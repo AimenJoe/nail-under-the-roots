@@ -384,7 +384,6 @@ impl Renderer {
                 draw_mushrooms(art, w, cam);
             }
             draw_cast_shadows(w, alpha, cam, self.silhouette.is_some());
-            draw_loot_glow(w, alpha);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);

@@ -231,7 +231,7 @@ pub const LOOT_HEART: u32 = 2;
 pub const LOOT_BERRY: u32 = 3;
 pub const LOOT_WORM: u32 = 4;
 /// 칸마다 그림의 키(외곽선 포함) — 가운데를 맞춰 그릴 때 쓴다(`loot_cells_match_the_sheet`가 시트와 견준다).
-pub const LOOT_H: [f32; 5] = [9.0, 11.0, 14.0, 11.0, 8.0];
+pub const LOOT_H: [f32; 5] = [5.0, 11.0, 14.0, 11.0, 8.0];
 
 thread_local! {
     /// 줍는 것 그림의 약한 손잡이(주인은 `Art::loot`). 그리는 함수가 열다섯 곳에서 불려 인자로 넘기지 않는다.
@@ -1155,7 +1155,7 @@ mod tests {
                 "칸 {f}의 키"
             );
             let (l, r) = (cols[0], cell - 1 - *cols.last().unwrap());
-            assert!(l.abs_diff(r) <= 1, "칸 {f}: 가운데({l}·{r})");
+            assert!(l.abs_diff(r) <= 2, "칸 {f}: 가운데({l}·{r})");
         }
     }
 

@@ -2163,33 +2163,6 @@ pub(super) fn draw_seed(p: Vec2) {
     draw_rectangle(p.x, p.y - 3.0, 2.0, 1.0, Color::new(0.45, 0.78, 0.35, 1.0));
 }
 
-/// 반딧불의 빛 무리를 **모든 것보다 먼저** 바닥에 깐다(받은 그림을 쓸 때만). 반딧불마다 제 그림 밑에 깔면 여럿이 뭉쳐 나올 때
-/// 뒤에 그린 빛이 앞에 그린 반딧불을 덮는다 — 빛은 한 패스에 모아 그림 밑에 둔다. 자리·숨쉬기는 `draw_loot`와 같다.
-pub(super) fn draw_loot_glow(w: &World, alpha: f32) {
-    if !art::LOOT_READY.with(|r| r.get()) {
-        return;
-    }
-    for l in w.loot.iter().filter(|l| l.kind == loot::LootKind::Glowbug) {
-        let q = lerp(l.prev_pos, l.pos, alpha);
-        let ph = w.time * 6.0 + l.phase * 10.0;
-        let hover = 3.0 + (ph * 0.5).sin() * 1.0;
-        let tail = vec2(q.x.round() - 1.0, (q.y - l.z - hover).round() + 2.0);
-        let pulse = 0.55 + 0.45 * (ph * 0.8).sin().abs();
-        draw_circle(
-            tail.x,
-            tail.y,
-            7.0,
-            Color::new(world::GLOW.r, world::GLOW.g, world::GLOW.b, 0.16 * pulse),
-        );
-        draw_circle(
-            tail.x,
-            tail.y,
-            4.5,
-            Color::new(1.0, 0.95, 0.6, 0.20 * pulse),
-        );
-    }
-}
-
 pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool) {
     let q = lerp(l.prev_pos, l.pos, alpha);
     let ph = time * 6.0 + l.phase * 10.0;
@@ -2206,26 +2179,22 @@ pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool)
                 if shadow_pass() {
                     return;
                 }
-                let tail = p + vec2(-1.0, 2.0);
+                // 작은 그림(6×5, 사장 2026-11-30 "좀 더 작고 빛나야"): 꽁무니(테두리 없는 밝은 알맹이)의 가운데가 p + (0, 2).
+                let tail = p + vec2(0.0, 2.0);
                 if light_only {
-                    // 어둠 위에 한 번 더 그리는 패스(밝은 방에서도 그림 위에 돈다): 옅은 빛 무리와 꽁무니의 밝은 점.
-                    // 빛을 그림 위에 진하게 덧칠하면 짙은 외곽선까지 물들어 올리브색 덩어리가 됐다 — 무리는 옅게, 점은 꽁무니 안쪽에만.
-                    draw_circle(
-                        tail.x,
-                        tail.y,
-                        3.5,
-                        Color::new(halo.r, halo.g, halo.b, 0.08 * pulse),
-                    );
+                    // 어둠 위에 한 번 더 그리는 패스(밝은 방에서도 그림 위에 돈다): 꽁무니의 밝은 점만.
+                    // 빛 무리는 여기서 그리지 않는다 — 반투명 원을 보통 섞기로 덧칠하면 빛이 아니라 올리브색 얼룩이 된다
+                    // (렌더 타깃의 알파까지 깎여 화면에서는 어두워진다). 빛은 더하기 재질로 `lights::draw_world_lights`가 그린다.
                     draw_rectangle(
                         tail.x - 1.0,
                         tail.y - 1.0,
                         2.0,
                         2.0,
-                        Color::new(1.0, 1.0, 0.8, 0.35 + 0.45 * pulse),
+                        Color::new(1.0, 1.0, 0.88, 0.45 + 0.55 * pulse),
                     );
                     return;
                 }
-                art::draw_loot_art(art::LOOT_GLOWBUG, p + vec2(1.0, 1.0), 1.0, WHITE, false);
+                art::draw_loot_art(art::LOOT_GLOWBUG, p + vec2(2.0, 1.5), 1.0, WHITE, false);
                 return;
             }
             draw_circle(p.x + 0.5, p.y + 1.5, 4.0, halo);

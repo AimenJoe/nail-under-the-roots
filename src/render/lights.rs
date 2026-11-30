@@ -54,15 +54,16 @@ pub(super) fn draw_world_lights(
     light: Option<&Material>,
     sheet: Option<&Texture2D>,
 ) {
-    if w.room.grid.is_none() {
-        return;
-    }
     if let Some(m) = light {
         gl_use_material(m);
     }
     let k = if light.is_some() { 1.0 } else { 0.5 };
     let t = w.time;
-    draw_light_shafts(w, cam, k);
+    // 격자 없는 방(아레나·개발 시험 방)에서는 지도에 붙은 빛(빛줄기·버섯·덤불)은 없고, 떨어진 반딧불의 빛만 그린다.
+    let mapped = w.room.grid.is_some();
+    if mapped {
+        draw_light_shafts(w, cam, k);
+    }
     for l in &w.loot {
         if l.kind != loot::LootKind::Glowbug {
             continue;
@@ -70,12 +71,29 @@ pub(super) fn draw_world_lights(
         let q = lerp(l.prev_pos, l.pos, alpha);
         let pulse = 0.55 + 0.45 * ((t * 6.0 + l.phase * 10.0) * 0.8).sin().abs();
         let g = world::GLOW;
+        // 받은 그림(`loot.png`)을 쓰면 작은 몸(6×6)보다 빛이 크다(사장 2026-11-30 "좀 더 작고 빛나야"): 꽁무니를 가운데로 세 겹.
+        // 더하기 재질이라 여럿이 뭉치면 더 밝아진다(보통 섞기로 겹치면 얼룩이 됐다).
+        if art::LOOT_READY.with(|r| r.get()) {
+            let hover = 3.0 + ((t * 6.0 + l.phase * 10.0) * 0.5).sin();
+            let c = vec2(q.x.round(), (q.y - l.z - hover).round() + 2.0);
+            // 세기는 한 마리 기준으로 은은하게: 적 하나가 열두 마리씩 떨어뜨려 뭉쳐 나오면 겹쳐서 하얗게 타 버린다.
+            draw_circle(c.x, c.y, 9.0, Color::new(g.r, g.g, g.b, 0.05 * pulse * k));
+            draw_circle(c.x, c.y, 5.5, Color::new(1.0, 0.95, 0.55, 0.09 * pulse * k));
+            draw_circle(c.x, c.y, 2.5, Color::new(1.0, 1.0, 0.8, 0.16 * pulse * k));
+            continue;
+        }
         draw_circle(
             q.x.round(),
             (q.y - l.z - 3.0).round(),
             6.0,
             Color::new(g.r, g.g, g.b, 0.16 * pulse * k),
         );
+    }
+    if !mapped {
+        if light.is_some() {
+            gl_use_default_material();
+        }
+        return;
     }
     // 지대 장애물(0149): 어둠이 덮은 뒤에도 보이게. 덤불은 붉은 기운, 떨어질 돌 자리는 붉은 고리가 조여 든다.
     for c in &w.room.thorns {
