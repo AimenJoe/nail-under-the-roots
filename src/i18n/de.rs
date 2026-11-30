@@ -1093,7 +1093,7 @@ pub static DE: Strings = Strings {
     vn_tr_clover: "Flaumbett",
     vn_tr_clover_d: "Der Löwenzahnflaum, den Klee für ihre Kleinen ausgebreitet hat. Wenn der Wind weht, schweben ein paar Härchen davon.",
     vn_lamps: "Laternen der Nachbarn",
-    vn_lamps_d: "Neben jedem Nachbarn, der seine Geschichte zu Ende erzählt hat, hängt eine Glühwürmchenlaterne. Nachts führen die Dorfwege von Licht zu Licht.",
+    vn_lamps_d: "Neben jedem Nachbarn, der eine Laterne bekommen hat, hängt eine Glühwürmchenlaterne. Mit jeder Geschichte leuchtet ein Glühwürmchen mehr im Glas.",
     ia_garden: "{0} Garten",
     garden_tab: "Garten",
     garden_say: "Pflanz einen Samen, dann wächst er jedes Mal ein Stück, wenn du zu einem Abenteuer aufbrichst. Blumen pflanzen wir im Dorf um, Himbeeren kommen für den nächsten Lauf in deine Tasche.",

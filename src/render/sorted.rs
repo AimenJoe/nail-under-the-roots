@@ -462,13 +462,14 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Neighbor(i) => {
             let n = &w.neighbors[i];
             let left = (w.player.pos.x < n.pos.x) != n.face_left;
-            // 이웃 등불(0304): 셋째 이야기까지 들은 이웃 곁, 뒤쪽(먼저 그린다). 그림자 패스에는 넣지 않는다.
+            // 이웃 등불(0304): 등불을 건넨 이웃 곁, 뒤쪽(먼저 그린다). 유리 속 반딧불은 들은 이야기 수만큼. 그림자 패스에는 넣지 않는다.
             let lamp = crate::lanterns::ALL
                 .iter()
                 .position(|l| l.who == n.who)
-                .is_some_and(|k| w.adv.village.is_some_and(|v| v.lamps[k]));
-            if lamp && !shadow_pass() {
-                draw_neighbor_lamp(art.hub.as_ref(), n.pos + LAMP_OFFSET, w.time);
+                .and_then(|k| w.adv.village.map(|v| v.lamps[k]))
+                .unwrap_or(0);
+            if lamp > 0 && !shadow_pass() {
+                draw_neighbor_lamp(art.hub.as_ref(), n.pos + LAMP_OFFSET, w.time, lamp);
             }
             // 몸은 `draw_neighbor_body` 하나(수첩·등불 아이콘과 같이 쓴다, 0307 R44). 마을에서만 하는 연출은 여기에:
             // 모모는 그루터기 위에 앉고, 토끼풀 곁에는 아기 둘.

@@ -1060,7 +1060,7 @@ impl Renderer {
             }
             Spot::Lamps => {
                 let hub = art.and_then(|a| a.hub.as_ref());
-                props::draw_neighbor_lamp(hub, foot + vec2(0.0, 2.0), t)
+                props::draw_neighbor_lamp(hub, foot + vec2(0.0, 2.0), t, 3)
             }
             _ => {}
         }

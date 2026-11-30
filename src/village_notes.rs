@@ -192,12 +192,12 @@ pub const NOTES: [Note; 21] = [
         body: |s| s.vn_tr_clover_d,
         gate: Some(|p| crate::quests::done(p, 6)),
     },
-    // 이웃 등불(0304): 셋째 이야기까지 들어 곁에 등불이 걸린 이웃이 하나라도 있으면.
+    // 이웃 등불(0304): 등불을 건네 곁에 걸린 이웃이 하나라도 있으면(첫 등불부터 걸린다, 사장 2026-11-30).
     Note {
         spot: Spot::Lamps,
         title: |s| s.vn_lamps,
         body: |s| s.vn_lamps_d,
-        gate: Some(|p| (0..crate::lanterns::ALL.len()).any(|i| crate::lanterns::level(p, i) >= 3)),
+        gate: Some(|p| (0..crate::lanterns::ALL.len()).any(|i| crate::lanterns::level(p, i) >= 1)),
     },
 ];
 
@@ -230,7 +230,7 @@ mod tests {
         let s = spots(&p);
         assert!(s.contains(&Spot::Halmae) && s.contains(&Spot::Loop));
         assert!(!s.contains(&Spot::Lamps), "등불은 걸린 뒤에");
-        p.set_count(crate::lanterns::ALL[0].key, 3);
-        assert!(spots(&p).contains(&Spot::Lamps));
+        p.set_count(crate::lanterns::ALL[0].key, 1);
+        assert!(spots(&p).contains(&Spot::Lamps), "첫 등불부터 곁에 걸린다");
     }
 }

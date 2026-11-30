@@ -1093,7 +1093,7 @@ pub static PT_BR: Strings = Strings {
     vn_tr_clover: "Caminha de penugem",
     vn_tr_clover_d: "A penugem de dente-de-leão que a Trevo forrou para os pequenos. Quando venta, alguns fiapos voam.",
     vn_lamps: "Lanternas dos vizinhos",
-    vn_lamps_d: "Ao lado de cada vizinho que contou a história até o fim, pende uma lanterna de vaga-lumes. À noite, os caminhos da vila vão de luz em luz.",
+    vn_lamps_d: "Ao lado de cada vizinho que ganhou uma lanterna, pende uma lanterna de vaga-lumes. A cada história ouvida, mais um vaga-lume brilha no vidro.",
     ia_garden: "{0} Horta",
     garden_tab: "Horta",
     garden_say: "Plante uma semente e ela cresce um pouco cada vez que você parte para uma aventura. As flores vão para a vila; as framboesas vão na sua bolsa para a próxima jornada.",

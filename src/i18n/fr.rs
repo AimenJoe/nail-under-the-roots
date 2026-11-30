@@ -1093,7 +1093,7 @@ pub static FR: Strings = Strings {
     vn_tr_clover: "Lit de duvet",
     vn_tr_clover_d: "Le duvet de pissenlit que Trèfle a étalé pour ses petits. Quand le vent souffle, quelques brins s'envolent.",
     vn_lamps: "Lanternes des voisins",
-    vn_lamps_d: "Près de chaque voisin qui a raconté son histoire jusqu'au bout pend une lanterne de lucioles. La nuit, les chemins du village vont de lumière en lumière.",
+    vn_lamps_d: "Près de chaque voisin qui a reçu une lanterne pend une lanterne de lucioles. À chaque histoire écoutée, une luciole de plus brille dans le verre.",
     ia_garden: "{0} Potager",
     garden_tab: "Potager",
     garden_say: "Plante une graine : elle pousse un peu chaque fois que tu pars à l'aventure. Les fleurs sont replantées au village ; les framboises vont dans ton sac pour la prochaine expédition.",

@@ -211,3 +211,46 @@ IMPORTANT: draw ONLY the objects. Do NOT draw any ground, grass or soil around t
 안 따른다. 다시 받지 않고 **변환기가 세로로 누른다**(`hub_ai.py` `SQUASH`: 물웅덩이 0.72·샘 0.64·길의 샘 0.76 → 폭이 높이의 두 배쯤).
 바닥에 누운 것을 받을 때는 각도를 글로 맞추려 하지 말고 받은 뒤 누르는 쪽이 빠르다.
 
+## 시트 F — 굴에서 줍는 것 (사장 닫기 판정 2026-11-30 "v1.1에 넣는다. 자주 보이는 줍는 것부터")
+
+코드로 그린 그림 목록(`code-drawn-inventory.md`)의 첫 묶음: 반딧불(4×5)·씨앗(4×7)·뿌리 심장(9×8)·산딸기(9×10)·쥬시 지렁이(9×5).
+게임에서 가장 자주 보이는 것들인데 네모와 타원 몇 개다. 시트 E와 같은 방법으로 받는다 — 그림체 판 `ref_hub_style.png` 한 장만 붙인다.
+- **아주 작게 쓰인다**(나일 키의 삼분의 일쯤). 줄이면 가는 선과 잔무늬가 사라지니 프롬프트에서 "단순하고 굵게, 색 넷까지"를 못 박는다
+  (KB `agent-sprite-forge-small-sprite-lessons`: 줄일 때 사라지는 것은 선과 얼굴이다).
+- 받은 뒤 게임 칸은 지금보다 조금 크게 잡는다(반딧불 7·씨앗 9·뿌리 심장 11·산딸기 11·지렁이 12×7px쯤 — 얹어 보고 정한다).
+- 빛(반딧불의 빛 무리·뿌리 심장의 은은한 빛)·떠오르는 움직임·줍는 것 표시(`draw_pickup_mark`)는 지금처럼 코드가 얹는다. 그림에는 넣지 않는다.
+- 같은 그림을 바닥·HUD·퀵 슬롯·마을 창 짐·가게가 같이 쓴다(지금도 한 함수다).
+- 받은 원본은 `tools/art/sources/ai/sprites/loot_f<1~2>_v1.png`로(✦는 `strip_logo.py`).
+
+### F1 — 반딧불 · 씨앗 · 뿌리 심장
+
+```
+Draw three new small pickup items in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+chunky pixels, each pixel a 6x6 block, dark plum 1px outline, soft 3-4 tone shading, light from the top-left,
+warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These items are shown VERY SMALL in the game (each about one third of the mole's height), so keep them SIMPLE and BOLD:
+big round shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Draw each one large and clear (about as wide as the mole in the reference) so the shape reads at a glance.
+Top-down 3/4 view. Solid magenta background (#FF00FF), one row, three items well separated, no text, no shadows, no glow, no sparkles.
+IMPORTANT: draw ONLY the objects. Do NOT draw any ground, grass or soil around them.
+1. A firefly: a small round bug seen from above, with a dark brown head, two short folded wings, and a big round pale-yellow tail that is half of its body. (The game adds the glow.)
+2. A seed: one plump teardrop-shaped brown seed standing upright, with a single bright green sprout leaf curling out of the top.
+3. A root heart: a chubby warm-red heart wrapped by two pale twisted roots, with two short root tips curling out at the top.
+```
+
+### F2 — 산딸기 · 쥬시 지렁이
+
+```
+Draw two new small pickup items in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+chunky pixels, each pixel a 6x6 block, dark plum 1px outline, soft 3-4 tone shading, light from the top-left,
+warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These items are shown VERY SMALL in the game (each about one third of the mole's height), so keep them SIMPLE and BOLD:
+big round shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Draw each one large and clear (about as wide as the mole in the reference) so the shape reads at a glance.
+Top-down 3/4 view. Solid magenta background (#FF00FF), one row, two items well separated, no text, no shadows, no glow, no sparkles.
+IMPORTANT: draw ONLY the objects. Do NOT draw any ground, grass or soil around them.
+1. A wild raspberry: one round bright red berry made of a few big bumpy drupelets, with a small green leafy cap on top.
+2. A juicy worm: a short fat pink worm curled in a gentle S shape, with four or five round segments and one shiny highlight.
+```

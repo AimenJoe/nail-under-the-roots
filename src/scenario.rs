@@ -1498,7 +1498,11 @@ mod tests {
         assert!(matches!(garden::plot(&p, 1), Plot::Growing { .. }));
         assert_eq!(p.count(KEY_SEEDS), 50);
         let v = State::of(&p, Character::Mole);
-        assert!(v.lamps[0] && !v.lamps[bori], "포포 곁에는 이미 등불");
+        assert_eq!(
+            (v.lamps[0], v.lamps[bori]),
+            (3, 2),
+            "포포 곁의 등불은 가득, 보리 곁은 둘"
+        );
         // 들어설 때의 한마디는 다 들은 것으로 되어 있다: 대화 없이 바로 걷는다(화면 기준선이 대화가 닫히는 때에 기대지 않는다).
         assert!(
             crate::story::candidates(&p, crate::story::When::Village, Character::Mole)

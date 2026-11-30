@@ -264,8 +264,9 @@ pub struct State {
     pub nail: bool,
     /// 들어준 부탁의 흔적(0273 B, `quests::ALL` 번호): 포포 샘 그릇·보리 피리·모모 꽃밭·큰 나무 밑동의 깍정이·모닥불 곁 풀 방석·콩이 버섯 등·토끼풀 솜털 잠자리.
     pub traces: [bool; 7],
-    /// 이웃 등불(0304): 셋째 이야기까지 들은 이웃 곁에 등불이 걸린다(`lanterns::ALL` 번호).
-    pub lamps: [bool; crate::lanterns::ALL.len()],
+    /// 이웃 등불(0304): 첫 등불을 건넨 이웃 곁에 걸리고, 들은 이야기 수(1~3)만큼 유리 속 반딧불이 는다(`lanterns::ALL` 번호, 0 = 없음 —
+    /// 사장 2026-11-30 "첫 등불부터 곁에 걸리고, 이야기를 들을 때마다 하나씩").
+    pub lamps: [u8; crate::lanterns::ALL.len()],
     /// 텃밭 칸(0304 G1)과 마을에 옮겨 심은 꽃 수.
     pub plots: [crate::garden::Plot; crate::garden::PLOTS],
     pub blooms: [Option<crate::garden::Bloom>; crate::garden::FLOWER_SPOTS.len()],
@@ -299,7 +300,7 @@ impl State {
             clover: p.flag(key::CLOVER_BACK),
             spring: p.flag(key::MUMU_FREED),
             traces: std::array::from_fn(|i| crate::quests::done(p, i)),
-            lamps: std::array::from_fn(|i| crate::lanterns::level(p, i) >= 3),
+            lamps: std::array::from_fn(|i| crate::lanterns::level(p, i).min(3) as u8),
             plots: crate::garden::plots(p),
             blooms: crate::garden::spots(p),
             // 거꾸로 Naïl은 다른 캐릭터로 걸을 때 큰 나무 곁에 남는다(0249).
@@ -429,7 +430,7 @@ mod tests {
         );
     }
 
-    /// 꾸미기·부탁의 흔적·등불(셋째 이야기 뒤)·텃밭·화단이 기록 그대로다.
+    /// 꾸미기·부탁의 흔적·등불(들은 이야기 수만큼)·텃밭·화단이 기록 그대로다.
     #[test]
     fn state_mirrors_decor_traces_lamps_and_garden() {
         use crate::equipment::Character;
@@ -438,7 +439,7 @@ mod tests {
         let mut p = Profile::default();
         let v = State::of(&p, Character::Mole);
         assert!(v.decor.iter().all(|d| !d) && v.traces.iter().all(|t| !t));
-        assert!(v.lamps.iter().all(|l| !l) && v.blooms.iter().all(|b| b.is_none()));
+        assert!(v.lamps.iter().all(|l| *l == 0) && v.blooms.iter().all(|b| b.is_none()));
         p.set(&key_decor(2));
         p.set(crate::quests::DONE_KEYS[crate::quests::DOTO]);
         p.set_count(crate::lanterns::ALL[0].key, 2);
@@ -448,9 +449,10 @@ mod tests {
         let v = State::of(&p, Character::Mole);
         assert!(v.decor[2] && !v.decor[0]);
         assert!(v.traces[crate::quests::DOTO] && !v.traces[crate::quests::POPO]);
-        assert!(
-            !v.lamps[0] && v.lamps[1],
-            "등불은 셋째 이야기까지 들은 이웃 곁에만"
+        assert_eq!(
+            (v.lamps[0], v.lamps[1], v.lamps[2]),
+            (2, 3, 0),
+            "등불은 건넨 이웃 곁에, 들은 이야기 수만큼"
         );
         assert!(matches!(v.plots[1], Plot::Growing { .. }) && v.plots[0] == Plot::Empty);
         assert_eq!(v.plots, garden::plots(&p));

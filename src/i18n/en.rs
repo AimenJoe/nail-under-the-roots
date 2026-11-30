@@ -1093,7 +1093,7 @@ pub static EN: Strings = Strings {
     vn_tr_clover: "Fluff bed",
     vn_tr_clover_d: "Dandelion fluff Clover laid out for her little ones. When the wind blows, a few wisps drift up.",
     vn_lamps: "Lanterns by the neighbors",
-    vn_lamps_d: "Glowbug lanterns hang beside the neighbors who told their whole story. At night, the village paths run from light to light.",
+    vn_lamps_d: "A glowbug lantern hangs beside each neighbor you gave one to. Every story you hear adds one more glowbug to the glass.",
     ia_garden: "{0} Garden",
     garden_tab: "Garden",
     garden_say: "Plant a seed and it grows a little each time you set out on an adventure. Flowers get replanted around the village; berries go in your bag for the next run.",

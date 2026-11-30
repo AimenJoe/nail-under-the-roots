@@ -1093,7 +1093,7 @@ pub static PL: Strings = Strings {
     vn_tr_clover: "Puchowe posłanie",
     vn_tr_clover_d: "Puch dmuchawca, który Koniczynka wyścieliła maluchom. Gdy wieje wiatr, kilka puszków odlatuje.",
     vn_lamps: "Lampiony sąsiadów",
-    vn_lamps_d: "Przy każdym sąsiedzie, który opowiedział swoją historię do końca, wisi lampion ze świetlików. Nocą wiejskie ścieżki biegną od światła do światła.",
+    vn_lamps_d: "Przy każdym sąsiedzie, który dostał lampion, wisi lampion ze świetlików. Z każdą opowieścią w szkle świeci o jednego świetlika więcej.",
     ia_garden: "{0} Grządka",
     garden_tab: "Grządka",
     garden_say: "Posadź nasionko, a będzie trochę rosło za każdym razem, gdy wyruszysz na wyprawę. Kwiaty przesadzimy w wiosce, a malinkę włożę ci do torby na następną wyprawę.",

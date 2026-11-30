@@ -1093,7 +1093,7 @@ pub static ES: Strings = Strings {
     vn_tr_clover: "Camita de pelusa",
     vn_tr_clover_d: "La pelusa de diente de león que Trébol extendió para sus pequeños. Cuando sopla el viento, unas hebras salen volando.",
     vn_lamps: "Faroles de los vecinos",
-    vn_lamps_d: "Junto a cada vecino que contó su historia hasta el final cuelga un farol de luciérnagas. De noche, los caminos de la aldea van de luz en luz.",
+    vn_lamps_d: "Junto a cada vecino que recibió un farol cuelga un farol de luciérnagas. Con cada historia escuchada, una luciérnaga más brilla en el cristal.",
     ia_garden: "{0} Huerto",
     garden_tab: "Huerto",
     garden_say: "Planta una semilla y crecerá un poco cada vez que salgas de aventura. Las flores se trasplantan a la aldea; las frambuesas irán a tu bolsa para la próxima expedición.",

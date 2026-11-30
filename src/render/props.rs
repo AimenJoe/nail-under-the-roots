@@ -1755,9 +1755,12 @@ pub(super) fn draw_decor_sunny(sunny: &art::Sunny, i: usize, at: Vec2, time: f32
 
 /// 이웃 곁에 걸린 등불 하나(0304). 그림은 `hub.png`의 등(막대에 걸린 유리 등, 시트 E1) — 유리 속 반딧불 빛만 코드가 얹는다.
 /// 그림이 없으면 예전 코드 그림(막대 + 숨 쉬는 빛). `at` = 막대 발.
-pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32) {
+pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, bugs: u8) {
     let (x, y) = (at.x.round(), at.y.round());
-    let pulse = 0.6 + 0.3 * (time * 1.6).sin();
+    // 들은 이야기 수(1~3)만큼 유리 속 반딧불이 늘고 빛도 커진다: 하나는 은은하게, 셋이면 가득.
+    let bugs = bugs.clamp(1, 3);
+    let full = [0.6, 0.8, 1.0][bugs as usize - 1];
+    let pulse = (0.6 + 0.3 * (time * 1.6).sin()) * full;
     let Some(hub) = hub else {
         draw_circle(x, y - 9.0, 6.0, Color::new(0.55, 0.95, 1.0, 0.14 * pulse));
         draw_rectangle(
@@ -1780,14 +1783,24 @@ pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32) {
     };
     draw_ellipse(x, y - 1.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
     art::draw_hub(hub, art::HUB_LAMP, vec2(x, y), WHITE);
-    // 유리 속 반딧불: 따뜻한 빛 무리 두 겹 + 천천히 도는 밝은 점 둘(우물 위 반딧불과 같은 색).
+    // 유리 속 반딧불: 따뜻한 빛 무리 두 겹 + 천천히 도는 밝은 점(우물 위 반딧불과 같은 색) — 점의 수가 들은 이야기 수.
     let g = vec2(x, y) + art::HUB_LAMP_GLASS;
-    let glow = 0.8 + 0.2 * (time * 1.6).sin();
-    draw_circle(g.x, g.y, 9.0, Color::new(1.0, 0.90, 0.35, 0.16 * glow));
-    draw_circle(g.x, g.y, 5.0, Color::new(1.0, 0.93, 0.45, 0.38 * glow));
+    let glow = (0.8 + 0.2 * (time * 1.6).sin()) * full;
+    draw_circle(
+        g.x,
+        g.y,
+        5.0 + 4.0 * full,
+        Color::new(1.0, 0.90, 0.35, 0.16 * glow),
+    );
+    draw_circle(
+        g.x,
+        g.y,
+        3.0 + 2.0 * full,
+        Color::new(1.0, 0.93, 0.45, 0.38 * glow),
+    );
     draw_circle(g.x, g.y, 2.5, Color::new(1.0, 0.96, 0.60, 0.90 * glow));
-    for k in 0..2 {
-        let a = time * 1.3 + k as f32 * 3.1;
+    for k in 0..bugs {
+        let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
         let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
         draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.82, 1.0));
     }
