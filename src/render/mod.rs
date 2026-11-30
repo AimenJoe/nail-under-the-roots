@@ -384,6 +384,7 @@ impl Renderer {
                 draw_mushrooms(art, w, cam);
             }
             draw_cast_shadows(w, alpha, cam, self.silhouette.is_some());
+            draw_loot_glow(w, alpha);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
@@ -984,8 +985,8 @@ impl Renderer {
             // 씨앗 주머니: 알 셋만. 바닥에 놓인 줍는 것의 표시(빛 자리·퍼지는 고리·별, `draw_pickup_mark`)는 창에서 그리지 않는다 —
             // 셋이 제각각 반짝여 너무 빨랐다(사장 2026-11-23).
             VillagePic::Pack(crate::village::PackKind::Pouch) => {
-                for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0)] {
-                    draw_seed((foot + vec2(dx, dy - 4.0)).round());
+                for (dx, dy) in [(0.0, -5.0), (-5.0, 0.0), (5.0, 0.0)] {
+                    draw_seed((foot + vec2(dx, dy - 5.0)).round());
                 }
             }
             VillagePic::Spot(spot) => self.draw_note_spot(spot, foot, t),

@@ -40,6 +40,11 @@ pub struct Art {
     pub plants_img: Option<Image>,
     /// 마을·쉼터 공용 물건(tools/art/hub_ai.py, 0224 A): 48칸(`HUB_*`) — 좌판·화덕·그루터기·바위·통나무 자리·뿌리 길 입구 + 이웃 등불·샘 그릇·갈대 피리(시트 E1)·큰 깍정이·풀 방석·버섯 등(시트 E2)·솜털 잠자리·꽃밭·바람종(E3)·텃밭 셋(E5)·물 셋(E6)·깃발 줄·실 그네·실 고리 막대(E4). 없으면 팩·코드 그림.
     pub hub: Option<Texture2D>,
+    /// 굴에서 줍는 것 다섯(tools/art/loot_ai.py, 사장 2026-11-30): 16칸(`LOOT_*`) — 반딧불·씨앗·뿌리 심장·산딸기·쥬시 지렁이.
+    /// 그리는 곳이 많아(바닥·HUD·안내·마을 창·먹는 동작) 인자로 넘기지 않고 `draw_loot_art`가 읽는다. 없으면 코드 그림.
+    /// 이 칸은 읽지 않는다 — 그림을 쥐고만 있다(약한 손잡이 `LOOT`가 가리키는 그림의 주인).
+    #[allow(dead_code)]
+    pub loot: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
     /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
@@ -218,6 +223,53 @@ pub fn draw_tree(tex: &Texture2D, growth: u8, base: Vec2) {
     );
 }
 
+/// 굴에서 줍는 것(`assets/art/loot.png`, `tools/art/loot_ai.py`): 16칸 한 줄, 그림은 칸 아래 가운데에 앉아 있다.
+pub const LOOT_CELL: f32 = 16.0;
+pub const LOOT_GLOWBUG: u32 = 0;
+pub const LOOT_SEED: u32 = 1;
+pub const LOOT_HEART: u32 = 2;
+pub const LOOT_BERRY: u32 = 3;
+pub const LOOT_WORM: u32 = 4;
+/// 칸마다 그림의 키(외곽선 포함) — 가운데를 맞춰 그릴 때 쓴다(`loot_cells_match_the_sheet`가 시트와 견준다).
+pub const LOOT_H: [f32; 5] = [9.0, 11.0, 14.0, 11.0, 8.0];
+
+thread_local! {
+    /// 줍는 것 그림의 약한 손잡이(주인은 `Art::loot`). 그리는 함수가 열다섯 곳에서 불려 인자로 넘기지 않는다.
+    static LOOT: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 줍는 것 그림을 읽었나(그리기 전에 갈래를 정해야 하는 곳 — 반딧불의 빛 자리 — 이 본다).
+    pub static LOOT_READY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// 줍는 것 한 칸을 **그림의 가운데**가 `c`에 오게 `k`배로 그린다(`flip` = 좌우 뒤집기). 그림이 없으면 아무것도 안 그리고 false —
+/// 부르는 쪽이 코드 그림으로 대신한다.
+pub fn draw_loot_art(frame: u32, c: Vec2, k: f32, tint: Color, flip: bool) -> bool {
+    LOOT.with(|l| {
+        let l = l.borrow();
+        let Some(tex) = l.as_ref() else {
+            return false;
+        };
+        let h = LOOT_H[frame as usize];
+        draw_texture_ex(
+            tex,
+            (c.x - LOOT_CELL / 2.0 * k).round(),
+            (c.y - (LOOT_CELL - h / 2.0) * k).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * LOOT_CELL,
+                    0.0,
+                    LOOT_CELL,
+                    LOOT_CELL,
+                ))),
+                dest_size: Some(vec2(LOOT_CELL * k, LOOT_CELL * k)),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
 /// 마을·쉼터 물건 한 칸을 발바닥 `feet`(가운데)에 그린다.
 pub fn draw_hub(tex: &Texture2D, frame: u32, feet: Vec2, tint: Color) {
     draw_texture_ex(
@@ -335,6 +387,7 @@ impl Art {
                 "art/props.png",
                 "art/plants.png",
                 "art/hub.png",
+                "art/loot.png",
                 "art/tree.png",
                 "art/dig.png",
             ]
@@ -390,6 +443,12 @@ impl Art {
         if let Some(h) = &hub {
             h.set_filter(FilterMode::Nearest);
         }
+        let loot = crate::loading::texture("art/loot.png").await.ok();
+        if let Some(l) = &loot {
+            l.set_filter(FilterMode::Nearest);
+        }
+        LOOT.with(|c| *c.borrow_mut() = loot.as_ref().map(|l| l.weak_clone()));
+        LOOT_READY.with(|r| r.set(loot.is_some()));
         let tree = crate::loading::texture("art/tree.png").await.ok();
         if let Some(t) = &tree {
             t.set_filter(FilterMode::Nearest);
@@ -460,6 +519,7 @@ impl Art {
             plants,
             plants_img,
             hub,
+            loot,
             tree,
             dig,
             illust,
@@ -1064,6 +1124,40 @@ impl Portrait {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 줍는 것 시트(`loot.png`)가 표와 맞다: 다섯 칸, 그림은 칸 아래(외곽선이 맨 아랫줄)·가운데에 앉아 있고 키가 `LOOT_H` 그대로다.
+    /// 가운데 맞춰 그리기(`draw_loot_art`)가 이 키에 기댄다 — 그림을 다시 만들어 키가 바뀌면 여기서 걸린다.
+    #[test]
+    fn loot_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/loot.png"), None).unwrap();
+        let cell = LOOT_CELL as u32;
+        assert_eq!(
+            (img.width() as u32, img.height() as u32),
+            (cell * LOOT_H.len() as u32, cell)
+        );
+        for (f, h) in LOOT_H.iter().enumerate() {
+            let solid = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell)
+                .filter(|&y| (0..cell).any(|x| solid(x, y)))
+                .collect();
+            let cols: Vec<u32> = (0..cell)
+                .filter(|&x| (0..cell).any(|y| solid(x, y)))
+                .collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(
+                (rows.len() as f32, rows[0]),
+                (*h, cell - *h as u32),
+                "칸 {f}의 키"
+            );
+            let (l, r) = (cols[0], cell - 1 - *cols.last().unwrap());
+            assert!(l.abs_diff(r) <= 1, "칸 {f}: 가운데({l}·{r})");
+        }
+    }
 
     /// PNG 머리의 가로·세로(IHDR).
     fn png_size(file: &str) -> (u32, u32) {

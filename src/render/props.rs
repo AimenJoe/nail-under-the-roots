@@ -998,6 +998,16 @@ pub(super) fn draw_floor_sign(p: Vec2, b: crate::dungeon::Bounty, hard: bool, ti
 /// 산딸기(0178): 작은 알(드루플렛)이 모인 송이 + 초록 꽃받침. `x`·`y`는 송이 가운데, `s`는 픽셀 크기(HUD는 배율),
 /// `dim`은 흐리게(가방이 비었을 때). 바닥 아이템과 가방 칸이 같은 그림을 쓴다.
 pub(super) fn draw_berry(x: f32, y: f32, s: f32, dim: f32) {
+    // 받은 그림(`loot.png`, 사장 2026-11-30)이 있으면 그것을, 없으면 아래 코드 그림.
+    if art::draw_loot_art(
+        art::LOOT_BERRY,
+        vec2(x + 0.5 * s, y),
+        s,
+        Color::new(dim, dim, dim, 1.0),
+        false,
+    ) {
+        return;
+    }
     // 9×10 비트맵. O 테두리, r 빨강, R 밝은 알, d 어두운 틈, g 꽃받침, G 밝은 잎, k 꼭지.
     const ROWS: [&str; 10] = [
         "...OkO...",
@@ -2136,6 +2146,9 @@ pub(super) fn draw_pickup_mark(feet: Vec2, top: Vec2, time: f32, seed: f32, glin
 
 /// 씨앗 한 알(몸만): 통통한 갈색 알 + 초록 새싹 한 잎. 바닥 표시 없이 — 마을 창 짐 그림도 이것(사장 2026-11-23).
 pub(super) fn draw_seed(p: Vec2) {
+    if art::draw_loot_art(art::LOOT_SEED, vec2(p.x, p.y), 1.0, WHITE, false) {
+        return;
+    }
     draw_rectangle(p.x - 2.0, p.y - 1.0, 4.0, 4.0, OUTLINE);
     draw_rectangle(p.x - 1.0, p.y - 2.0, 2.0, 6.0, OUTLINE);
     draw_rectangle(p.x - 1.0, p.y - 1.0, 2.0, 4.0, world::SEED);
@@ -2150,6 +2163,33 @@ pub(super) fn draw_seed(p: Vec2) {
     draw_rectangle(p.x, p.y - 3.0, 2.0, 1.0, Color::new(0.45, 0.78, 0.35, 1.0));
 }
 
+/// 반딧불의 빛 무리를 **모든 것보다 먼저** 바닥에 깐다(받은 그림을 쓸 때만). 반딧불마다 제 그림 밑에 깔면 여럿이 뭉쳐 나올 때
+/// 뒤에 그린 빛이 앞에 그린 반딧불을 덮는다 — 빛은 한 패스에 모아 그림 밑에 둔다. 자리·숨쉬기는 `draw_loot`와 같다.
+pub(super) fn draw_loot_glow(w: &World, alpha: f32) {
+    if !art::LOOT_READY.with(|r| r.get()) {
+        return;
+    }
+    for l in w.loot.iter().filter(|l| l.kind == loot::LootKind::Glowbug) {
+        let q = lerp(l.prev_pos, l.pos, alpha);
+        let ph = w.time * 6.0 + l.phase * 10.0;
+        let hover = 3.0 + (ph * 0.5).sin() * 1.0;
+        let tail = vec2(q.x.round() - 1.0, (q.y - l.z - hover).round() + 2.0);
+        let pulse = 0.55 + 0.45 * (ph * 0.8).sin().abs();
+        draw_circle(
+            tail.x,
+            tail.y,
+            7.0,
+            Color::new(world::GLOW.r, world::GLOW.g, world::GLOW.b, 0.16 * pulse),
+        );
+        draw_circle(
+            tail.x,
+            tail.y,
+            4.5,
+            Color::new(1.0, 0.95, 0.6, 0.20 * pulse),
+        );
+    }
+}
+
 pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool) {
     let q = lerp(l.prev_pos, l.pos, alpha);
     let ph = time * 6.0 + l.phase * 10.0;
@@ -2160,6 +2200,34 @@ pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool)
             let p = vec2(q.x.round(), (q.y - l.z - hover).round());
             let pulse = 0.55 + 0.45 * (ph * 0.8).sin().abs();
             let halo = Color::new(world::GLOW.r, world::GLOW.g, world::GLOW.b, 0.18 * pulse);
+            // 받은 그림(`loot.png`): 빛은 꽁무니(그림의 왼쪽 아래)에서 난다. 어둠 패스에서는 빛 무리와 꽁무니의 밝은 점만.
+            if art::LOOT_READY.with(|r| r.get()) {
+                // 떠 있는 빛이라 그림자는 드리우지 않는다(빛 무리가 그림자 패스에 들어가면 둥근 그늘 덩어리가 됐다).
+                if shadow_pass() {
+                    return;
+                }
+                let tail = p + vec2(-1.0, 2.0);
+                if light_only {
+                    // 어둠 위에 한 번 더 그리는 패스(밝은 방에서도 그림 위에 돈다): 옅은 빛 무리와 꽁무니의 밝은 점.
+                    // 빛을 그림 위에 진하게 덧칠하면 짙은 외곽선까지 물들어 올리브색 덩어리가 됐다 — 무리는 옅게, 점은 꽁무니 안쪽에만.
+                    draw_circle(
+                        tail.x,
+                        tail.y,
+                        3.5,
+                        Color::new(halo.r, halo.g, halo.b, 0.08 * pulse),
+                    );
+                    draw_rectangle(
+                        tail.x - 1.0,
+                        tail.y - 1.0,
+                        2.0,
+                        2.0,
+                        Color::new(1.0, 1.0, 0.8, 0.35 + 0.45 * pulse),
+                    );
+                    return;
+                }
+                art::draw_loot_art(art::LOOT_GLOWBUG, p + vec2(1.0, 1.0), 1.0, WHITE, false);
+                return;
+            }
             draw_circle(p.x + 0.5, p.y + 1.5, 4.0, halo);
             draw_rectangle(
                 p.x,
@@ -2223,6 +2291,9 @@ pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool)
                 light_only,
             );
             if light_only {
+                return;
+            }
+            if art::draw_loot_art(art::LOOT_HEART, p + vec2(0.5, 0.0), 1.0, WHITE, false) {
                 return;
             }
             let red = Color::new(0.90, 0.25, 0.32, 1.0);

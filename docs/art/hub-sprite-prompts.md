@@ -254,3 +254,17 @@ IMPORTANT: draw ONLY the objects. Do NOT draw any ground, grass or soil around t
 1. A wild raspberry: one round bright red berry made of a few big bumpy drupelets, with a small green leafy cap on top.
 2. A juicy worm: a short fat pink worm curled in a gentle S shape, with four or five round segments and one shiny highlight.
 ```
+
+### 받은 것(2026-11-30)
+- F1·F2: `loot_f1_v1.png`·`loot_f2_v1.png` → `tools/art/loot_ai.py` → `assets/art/loot.png`(16칸 다섯: 반딧불 9×9·씨앗 8×11·뿌리 심장 14×14·산딸기 10×11·쥬시 지렁이 13×8).
+  "단순하고 굵게"를 적은 덕에 한 번에 왔다 — 원본은 한 블록 15~23px, 키 17~27블록이라 두세 블록이 한 점으로 줄어도 모양이 남는다.
+- 발바닥 줄을 칸의 맨 아랫줄에 두면 외곽선 한 줄이 칸 밖으로 잘린다(처음에 그랬다) → 발바닥 14, 외곽선이 15줄.
+- 뿌리 심장은 키 10으로는 두 혹 사이가 메워져 덩어리로 보였다 → 12(외곽선 포함 14). 자주 나오지 않는 귀한 것이라 커도 된다.
+- 지렁이는 키 7이면 15px 폭이라 퀵 슬롯에서 넘친다 → 6(13×8). 한 칸 그림이라 꿈틀거림은 좌우를 번갈아 뒤집어서.
+- 게임 쪽: 그리는 곳이 열다섯(바닥·HUD·안내·마을 창·먹는 동작)이라 그림을 인자로 넘기지 않고 `art::draw_loot_art`가 읽는다(없으면 코드 그림).
+  칸마다 그림의 키(`art::LOOT_H`)로 가운데를 맞추고, 시험 `loot_cells_match_the_sheet`가 시트와 견준다.
+- **빛은 그림 위에 덧칠하지 않는다.** 처음에는 반딧불마다 그림 밑에 빛 무리를 깔고 꽁무니 위에 노란 원을 얹었는데, 게임에서는
+  올리브색 덩어리가 됐다. 까닭 둘: (가) 여럿이 뭉쳐 나오면 뒤에 그린 반딧불의 빛이 앞에 그린 반딧불을 덮는다, (나) 어둠 위에 한 번 더
+  그리는 패스(`draw_dark_extras`)가 밝은 방에서도 돌아 그림 위에 빛을 또 얹는다 — 노란 빛이 짙은 외곽선을 물들인다.
+  → 빛 무리는 `draw_loot_glow`가 **모든 것보다 먼저** 한 패스로 바닥에 깔고, 그림 위에는 꽁무니 안쪽의 2×2 점만 숨 쉬듯.
+  떠 있는 빛이라 그림자 패스에는 넣지 않는다. 네모 몇 개일 때는 덧칠이 "빛"이었지만 외곽선 있는 그림에는 얼룩이다.

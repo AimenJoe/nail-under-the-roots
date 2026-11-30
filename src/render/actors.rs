@@ -916,6 +916,17 @@ fn draw_reviving(pos: Vec2, face_left: bool, k: f32) {
 
 /// 쥬시 지렁이: 꿈틀대는 분홍 마디 + 반들거리는 하이라이트. `k`는 크기 배율(1 = 월드, HUD는 더 크게).
 pub fn draw_worm(p: Vec2, ph: f32, k: f32) {
+    // 받은 그림(`loot.png`, 사장 2026-11-30): 한 칸 그림이라 꿈틀거림은 좌우를 번갈아 뒤집고 한 점 들썩여서.
+    let wig = ph.sin();
+    if crate::art::draw_loot_art(
+        crate::art::LOOT_WORM,
+        vec2(p.x, p.y + (wig * 0.5 * k).round()),
+        k,
+        WHITE,
+        wig > 0.0,
+    ) {
+        return;
+    }
     let body = Color::new(0.95, 0.55, 0.62, 1.0);
     let dark = Color::new(0.70, 0.32, 0.42, 1.0);
     for i in 0..5 {
