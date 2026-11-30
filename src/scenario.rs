@@ -168,7 +168,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 66] = [
+pub const LIST: [Entry; 69] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -315,6 +315,27 @@ pub const LIST: [Entry; 66] = [
         desc: "반딧불 450·씨앗 50. 포포에게서 꾸미기를 사고, 등불 탭에서 보리에게 건네고(곁에 등불, 반딧불 150), 텃밭에서 라벤더를 거둔다(화단에 핀다). 창을 닫자마자 마을이 그대로 바뀌어 있어야 한다.",
         scenario: Scenario::Village,
         prep: Some(prep_check_village),
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 등불 이야기",
+        desc: "반딧불 4000, 이웃 여섯이 다 있고 등불은 하나도 건네지 않았다. 포포의 마을 창 → 등불 탭에서 이웃마다 셋씩 차례로 건네며 열여덟 장면의 글을 본다(조건은 다 채워 둠).",
+        scenario: Scenario::Village,
+        prep: Some(prep_check_lamps),
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 들어 둔 부탁",
+        desc: "모모의 부탁을 듣고 아직 못 찾았다. 일시정지 → 발자국: 받을 것 바로 다음 줄에 채운 네모로, 숫자 자리에 \"찾는 중\".",
+        scenario: Scenario::Village,
+        prep: Some(prep_check_quest_asked),
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 찾은 부탁",
+        desc: "모모의 부탁 물건을 찾았고 아직 돌려주지 않았다. 일시정지 → 발자국: 설명 자리에 누구에게 가져갈지. 모모에게 말을 걸면 돌려준다.",
+        scenario: Scenario::Village,
+        prep: Some(prep_check_quest_found),
     },
     Entry {
         cat: Cat::Places,
@@ -714,6 +735,42 @@ fn prep_check_village(p: &mut crate::profile::Profile) {
     garden::grow(p);
     let _ = garden::plant(p, 1, berry);
     garden::grow(p);
+    hear_village_lines(p);
+}
+
+/// "확인: 등불 이야기": 열여덟 장면을 한자리에서 다 들을 수 있는 기록 — 이웃이 다 있고, 짝 조건(부탁·엔딩)이 다 차 있고,
+/// 등불은 하나도 건네지 않았고, 반딧불은 다 건네고도 남는다(0304 글 결 확인).
+fn prep_check_lamps(p: &mut crate::profile::Profile) {
+    *p = check_village_base();
+    for q in 0..crate::quests::ALL.len() {
+        for step in [
+            crate::quests::ASKED,
+            crate::quests::FOUND,
+            crate::quests::DONE,
+        ] {
+            p.set(&crate::quests::key_of(q, step));
+        }
+    }
+    p.set_count(crate::talents::KEY_LIGHT, 4000);
+    hear_village_lines(p);
+}
+
+/// "확인: 들어 둔 부탁": 모모의 부탁을 들었고 아직 못 찾았다(발자국의 "찾는 중").
+fn prep_check_quest_asked(p: &mut crate::profile::Profile) {
+    *p = check_village_base();
+    p.set(&crate::quests::key_of(
+        crate::quests::MOMO,
+        crate::quests::ASKED,
+    ));
+    hear_village_lines(p);
+}
+
+/// "확인: 찾은 부탁": 모모의 부탁 물건을 찾았고 아직 돌려주지 않았다(발자국에 누구에게 가져갈지).
+fn prep_check_quest_found(p: &mut crate::profile::Profile) {
+    *p = check_village_base();
+    for step in [crate::quests::ASKED, crate::quests::FOUND] {
+        p.set(&crate::quests::key_of(crate::quests::MOMO, step));
+    }
     hear_village_lines(p);
 }
 
@@ -1455,6 +1512,51 @@ mod tests {
             None,
             "포포의 부탁은 끝나 있다"
         );
+        // 등불: 이웃 여섯의 열여덟 장면을 차례로 다 건넬 수 있고 반딧불이 모자라지 않는다.
+        let mut p = prep("확인: 등불 이야기");
+        let mut spent = 0;
+        for i in 0..lanterns::ALL.len() {
+            for stage in 0..3 {
+                match lanterns::next(&p, i, Character::Mole) {
+                    Next::Ready { stage: s, cost } => {
+                        assert_eq!(s, stage, "이웃 {i}");
+                        spent += cost;
+                        p.set_count(lanterns::ALL[i].key, stage as u32 + 1);
+                    }
+                    _ => panic!("이웃 {i}의 {stage}째 이야기가 열려 있어야 한다"),
+                }
+            }
+        }
+        assert!(spent <= 4000, "반딧불 {spent}");
+        assert_eq!(
+            crate::quests::talk(crate::world::Who::Popo, &prep("확인: 등불 이야기"))
+                .map(|(q, _)| q),
+            None,
+            "포포에게 말을 걸면 마을 창이 열린다"
+        );
+        // 부탁: 들어 둔 것은 발자국에서 "하는 중" 가운데 맨 위(받을 것 다음)이고, 찾았는지가 기록대로다.
+        for (name, found) in [("확인: 들어 둔 부탁", false), ("확인: 찾은 부탁", true)]
+        {
+            let p = prep(name);
+            assert_eq!(crate::quests::open(&p), Some(crate::quests::MOMO), "{name}");
+            assert_eq!(
+                p.flag(&crate::quests::key_of(
+                    crate::quests::MOMO,
+                    crate::quests::FOUND
+                )),
+                found,
+                "{name}"
+            );
+            let goals = crate::journal::visible(&p);
+            let first_open = goals
+                .iter()
+                .position(|g| !g.ready(&p))
+                .expect("하는 중인 목표");
+            assert!(
+                crate::journal::is_open_quest(goals[first_open], &p),
+                "{name}: 들어 둔 부탁이 받을 것 바로 다음 줄"
+            );
+        }
     }
 
     /// 개발 시나리오 전부: 가만히 서서 600틱(10초)을 돌려도 panic이 없고 플레이어가 살아 있거나 쓰러졌거나 둘 중 하나다.
