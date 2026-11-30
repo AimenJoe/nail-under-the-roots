@@ -18,6 +18,7 @@
 
 ## 갈래(0193)
 - `main` = 운영판, 패치만. `release/v1.0` = 개발판이자 작업 갈래(v0.9.0 배포 뒤, 작업을 여기에 바로 커밋·push — 사장 2026-11-02·11-04). `release/v0.6`은 v0.7.0 배포 뒤 지웠다 — 개발판 별칭 `dev`를 두 갈래가 같이 쓰면 마지막 push가 덮는다.
+- **지금(0310, 2026-11-30)**: 작업 갈래는 `release/v1.1`(2장 = v1.1.0이 쌓인다), `release/v1.0`은 1.0.x를 내는 곳. 버전은 장 = 마이너, 그 사이의 더하기·고침 = 패치. v1.0.2는 PR #30(v1.0.1)이 main에 들어간 뒤 `release/v1.1`의 끊는 자리(2장 코드 직전 커밋, 0310에 해시)를 `release/v1.0`에 합치고 → 버전·릴리스 노트 → PR `release/v1.0 → main`. PR #30보다 먼저 `release/v1.0`에 push하지 않는다(인증 중인 1.0.1이 바뀐다).
 - 패치를 main에 넣었으면 `git checkout release/v1.0 && git merge origin/main` 후 push.
 - 마일스톤을 닫을 때: release 갈래에 main을 합쳐 두고 → 버전 0.x.0·`docs/releases/v0.x.0.md`를 release 갈래에 커밋 → 그 커밋을 `git push origin HEAD:main`(아래 절차 5). 다음 마일스톤 갈래는 새 main에서 판다.
 
