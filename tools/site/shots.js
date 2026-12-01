@@ -28,7 +28,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.webmanifest': 'application/manifest+json' };
 
 // 이웃이 다 돌아왔고(반쪽 엔딩), 부탁 둘을 들어줬고, 등불은 이웃마다 다른 단계, 텃밭은 다 자란 칸·자라는 칸·빈 칸, 화단 꽃 넷.
-const PROFILE = ['nail-profile 1',
+// PROFILE_ONLY='flag a;count b 1'이면 아래 기록 대신 그것만 쓴다(마을이 자라는 단계를 찍을 때 — tools/store/trailer.py).
+const PROFILE = process.env.PROFILE_ONLY !== undefined
+  ? ['nail-profile 1'].concat(process.env.PROFILE_ONLY.split(';').filter(Boolean)).concat(['']).join('\n')
+  : ['nail-profile 1',
   'flag tutorial', 'flag bori', 'flag line.village_intro', 'flag momo', 'flag doto_memory', 'flag kongi', 'flag clover',
   'flag half_ending', 'flag line.halmae_arrive',
   'flag quest.popo.asked', 'flag quest.popo.found', 'flag quest.popo.done',
