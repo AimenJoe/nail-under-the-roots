@@ -30,8 +30,8 @@ FPS = 30
 # (찍은 장면 폴더, 시작 초, 길이 초, 곡). 곡 이름은 assets/music/<이름>.ogg(src/music.rs Track::file과 같은 이름),
 # "이름@초"면 그 초부터 튼다(머리가 조용한 곡).
 # 2026-12-01(v1.0.2, 새 나일)에 다시 찍음 — 줄(ENTRY)·초(SECS)·그 밖: wave "웨이브 3부터" 9 · hall "넓은 방" 7(지대가 실행마다 달라 풀빛 뿌리 굴이
-# 나올 때까지) · kongi "콩이" 6 PRE_ESC=1 · momo "모모: 아레나" 7 · mumu "무무(물길 아레나)" 8 · village "마을" 7 ENTERS=6
-# KEYS="ArrowUp:0.5,-:1.2,ArrowLeft:0.4,-:1.2,ArrowRight:0.7,-:3"(기록은 tools/site/steps_still.js 머리의 마을 PROFILE_EXTRA + 도감 깃발).
+# 나올 때까지) · kongi "콩이" 6 PRE_ESC=1 · momo "모모: 아레나" 7 · mumu "무무(물길 아레나)" 8 · village1~4 "마을" 3 ENTERS=10
+# KEYS="ArrowUp:0.5,-:9" + PROFILE_ONLY(단계마다 쌓는 기록 — 아래 `VILLAGE_STAGES`). 싸움 장면의 기록은 shots.js 기본 + 도감 깃발.
 # 같은 줄도 실행마다 흐름이 달라 **찍을 때마다 칸을 보고 시작 초를 다시 고른다.**
 SCENES = [
     ("wave", 6.0, 2.4, "field_overworld"),        # 들판: 무리 싸움("튜토리얼 보스"는 보스 체력이 이상해 보였다). 앞부분은 왼쪽 아래 구석이라 가운데로 온 뒤만
@@ -39,7 +39,24 @@ SCENES = [
     ("kongi", 0.5, 2.5, "boss"),                  # 보스: 물든 아르마딜로("The shell opened!")
     ("momo", 0.0, 3.5, "boss"),                   # 모모로 싸우기
     ("mumu", 0.5, 4.5, "side_keeper"),            # 넷째 길 물길 보스
-    ("village", 0.5, 3.5, "village_springs"),     # 다 자란 마을: 등불·텃밭·우물(아무 데로나 걸으면 벽에 박는다 — KEYS로 정해 둔 길)
+    # 마을은 **자라는 네 단계**를 같은 자리에서 이어 붙인다(사장 2026-12-01 "점점 기물이 많아지는 식으로"): 기록만 바꿔 네 번 찍고
+    # (PROFILE_ONLY — 포포·보리뿐 → 모모·첫 등불·싹 → 도토·우물·등불 여럿·화단 → 이웃 전부·꾸미기 전부), 나일이 멈춘 뒤(0.8초)부터.
+    ("village1", 0.8, 1.1, "village_springs"),
+    ("village2", 0.8, 1.1, "village_springs"),
+    ("village3", 0.8, 1.1, "village_springs"),
+    ("village4", 0.8, 2.2, "village_springs"),
+]
+# 마을 네 단계의 기록(PROFILE_ONLY에 앞 단계부터 `;`로 이어 붙인다 — 단계 n = 1..n을 합친 것).
+VILLAGE_STAGES = [
+    "flag tutorial;flag bori;flag line.village_intro;count village_seeds 20",
+    "flag momo;count momo_wins 3;count clears.Mole 1;flag decor.0;flag decor.2;count glowbugs_banked 120;flag quest.popo.asked;"
+    "flag quest.popo.found;flag quest.popo.done;count lamp.popo 1;count plot.0.crop 6;count plot.0.age 1",
+    "flag doto_memory;flag kongi;count clears.Mole 3;flag decor.1;flag decor.3;flag decor.4;flag decor.9;count glowbugs_banked 300;"
+    "flag quest.bori.asked;flag quest.bori.found;flag quest.bori.done;count lamp.popo 3;count lamp.bori 2;count lamp.momo 1;"
+    "count plot.0.age 2;count plot.1.crop 2;count plot.1.age 1;count garden.flowers 2;count garden.spot.0 1;count garden.spot.1 3",
+    "flag clover;flag half_ending;flag line.halmae_arrive;count clears.Mole 4;flag decor.5;flag decor.6;flag decor.7;flag decor.8;"
+    "count glowbugs_banked 450;count lamp.doto 2;count lamp.kongi 3;count lamp.clover 1;flag quest.momo.asked;flag quest.momo.found;"
+    "flag quest.momo.done;count garden.flowers 4;count garden.spot.2 4;count garden.spot.3 7;count garden.berries 1",
 ]
 INTRO = (3.0, "title_light")   # 처음 카드: 길이, 곡
 OUTRO = (4.0, "ending")        # 끝 카드
