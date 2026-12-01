@@ -103,7 +103,7 @@ pub(super) fn draw_world_lights(
             vec2(at.x.round() + 0.5, at.y.round()),
             11.0,
             c,
-            (0.10 + 0.06 * breathe) * k,
+            (0.06 + 0.05 * breathe) * k,
         );
     }
     if !mapped {
