@@ -18,6 +18,8 @@
 //   '실타래 굴: 뿌리' 14        318~404 / 0~104      '모모 세 번째' 8 PRE_ESC  50~154 / 50~154
 // 스크린숏으로 고른 칸(한국어): s_meadow '튜토리얼 보스' 45 · s_roots '실타래 굴: 뿌리' 362 · s_mobs '새 졸개 다섯' 135 ·
 //   s_silk '실타래 굴: 흰 실' 120 · s_boss '콩이'(PRE_ESC) 48 · s_hall '넓은 방: 모모' 120 · s_doto '넓은 방: 도토' 75
+// 영어(LOCALES=en-US, `s_*_en.png`): meadow 45 · roots '실타래 굴: 뿌리' 30 · mobs 135 · silk 30 · boss 48 · hall '넓은 방: 모모' 120 · doto 75
+//   (모모·도토 넓은 방은 첫 실행이 어두운 심층으로 나와 한 번 더 찍었다 — 한국어판과 같은 풀밭으로)
 const path = require('path');
 module.exports = async ({ tick, pg, key }) => {
   const N = Math.round(+(process.env.SECS || 6) * 30), skip = +(process.env.SKIP || 0);

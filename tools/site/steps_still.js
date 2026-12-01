@@ -6,6 +6,7 @@
 //              count momo_wins 3;count lamp.doto 2;count lamp.kongi 3;count lamp.clover 1;flag quest.momo.asked;flag quest.momo.found;flag quest.momo.done'
 //   s_camp     ENTRY='쉼터' ENTERS=4 의 s0          s_camp3  ENTRY='마지막 쉼터' ENTERS=4 의 s0
 // 싸움 장면의 스크린숏(s_meadow·s_roots·s_mobs·s_silk·s_boss·s_hall·s_doto)은 클립 녹화(tools/site/clip.js)의 칸에서 골랐다.
+// 영어 페이지(site/en)는 `_en` 장을 쓴다 — 같은 줄을 LOCALES=en-US로(화면 글자가 영어). s_village_en은 WALKS='ArrowUp:500'의 s1.
 // 길 지도(s_route·s_route_en)는 2026-12-01에 다시 찍지 않았다(나일이 안 나온다).
 module.exports = async ({ press, hold, shot, tick }) => {
   await tick(1200);
