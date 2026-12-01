@@ -111,6 +111,10 @@ pub(crate) fn draw_quest_item(i: u8, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let breathe = 0.5 + 0.5 * (time * 1.6).sin();
     let y = y + ((time * 1.4).sin() * 0.5).round();
+    // 받은 그림(`quests.png`, 사장 2026-12-01 판정: 네모 상자에 점)이 있으면 그것을.
+    if crate::art::draw_quest_art(i as usize, vec2(x + 0.5, y), 1.0, WHITE) {
+        return;
+    }
     quest_item_shape(i, breathe > 0.6, &mut |dx, dy, w, h, c| {
         draw_rectangle(x + dx, y + dy, w, h, c)
     });
@@ -511,6 +515,17 @@ pub(super) fn draw_web(c: Vec2, time: f32, near: f32) {
         0.0,
         Color::new(0.80, 0.74, 0.92, 0.12 + 0.08 * near),
     );
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 흐린 원판에 Y자)이 있으면 실 그물은 그것으로 — 바닥에 깔린 것이라 조금 비친다.
+    if crate::art::draw_den_art(
+        crate::art::DEN_WEB,
+        vec2(
+            x,
+            y + (crate::art::DEN_H[crate::art::DEN_WEB as usize] / 2.0).floor(),
+        ),
+        Color::new(1.0, 1.0, 1.0, 0.70 + 0.25 * near),
+    ) {
+        return;
+    }
     for i in 0..6 {
         let ang = i as f32 * 1.05 + seed * 0.1 + (time * 0.7 + i as f32).sin() * 0.05;
         let len = t::WEB_R - 1.0 + ((seed + i as f32 * 5.0) % 3.0);
@@ -807,14 +822,23 @@ fn draw_buried_at(pos: Vec2, age: f32, fuse: f32, r: f32, ours: bool, time: f32)
     draw_circle_lines(x, y, r, 1.0, c);
     draw_circle_lines(x, y, (r * (1.0 - k)).max(2.0), 1.0, c);
     let swell = (k * 2.0).round();
-    draw_ellipse(x, y + 1.0, 5.0 + swell, 2.5, 0.0, OUTLINE);
-    draw_ellipse(x, y, 4.0 + swell, 2.0, 0.0, world::DIRT);
-    // 갓(도토리 머리)
     let shake = if k > 0.5 && ((time * 40.0) as i32) % 2 == 0 {
         1.0
     } else {
         0.0
     };
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 어두운 뾰족 덩어리)이 있으면 흙 둔덕 + 삐죽 나온 도토리를 그것으로 — 터질 때가
+    // 가까우면 좌우로 떨고 한 점 솟는다.
+    if crate::art::draw_den_art(
+        crate::art::DEN_MINE,
+        vec2(x + shake, y + 4.0 - swell.min(1.0)),
+        WHITE,
+    ) {
+        return;
+    }
+    draw_ellipse(x, y + 1.0, 5.0 + swell, 2.5, 0.0, OUTLINE);
+    draw_ellipse(x, y, 4.0 + swell, 2.0, 0.0, world::DIRT);
+    // 갓(도토리 머리)
     draw_rectangle(
         x - 2.0 + shake,
         y - 2.0 - swell,
@@ -1179,6 +1203,19 @@ pub(super) fn draw_thorn(c: Vec2, time: f32, near: f32) {
         0.0,
         Color::new(0.30, 0.02, 0.08, 0.30 + 0.15 * pulse + 0.15 * near),
     );
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 낙서 같은 막대)이 있으면 덤불 몸은 그것으로. 가까이 가면 한 점 들썩인다.
+    let lift = if near > 0.5 && (time * 8.0 + seed).sin() > 0.0 {
+        1.0
+    } else {
+        0.0
+    };
+    if crate::art::draw_den_art(
+        crate::art::DEN_THORN,
+        vec2(c.x.round(), c.y.round() + 7.0 - lift),
+        WHITE,
+    ) {
+        return;
+    }
     let dark = Color::new(0.16, 0.05, 0.10, 1.0);
     let body = Color::new(0.34, 0.12, 0.20, 1.0);
     // 가시는 밝게(0150): 색약 시뮬레이션(1·2형)에서 붉은 가시가 몸과 같은 어둠으로 묻혔다. 밝기 차로 "뾰족한 것"이 읽히게.

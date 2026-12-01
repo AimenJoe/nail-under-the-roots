@@ -52,6 +52,12 @@ pub struct Art {
     /// 장신구 그림(tools/art/charms_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 장신구 번호. `draw_charm_art`가 읽는다.
     #[allow(dead_code)]
     pub charms: Option<Texture2D>,
+    /// 부탁 물건 일곱(tools/art/quests_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 부탁 번호. `draw_quest_art`가 읽는다.
+    #[allow(dead_code)]
+    pub quests: Option<Texture2D>,
+    /// 굴의 것 다섯(tools/art/den_ai.py, 사장 2026-12-01): 24칸(`DEN_*`) — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴.
+    #[allow(dead_code)]
+    pub den: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
     /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
@@ -253,9 +259,93 @@ pub const GEAR_H: [f32; 15] = [
 /// **칸 번호 = 장신구 번호**(`equipment::CHARMS`의 자리). 전에는 스물넷이 "끈에 매단 둥근 돌" 한 꼴에 색만 달랐다.
 /// 칸마다 그림의 키(외곽선 포함), 0 = 그림 없음(지금은 없다). `charm_cells_match_the_sheet`가 시트와 견준다.
 pub const CHARM_H: [f32; 24] = [
-    10.0, 11.0, 11.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0,
+    10.0, 11.0, 14.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 12.0, 13.0, 14.0,
     13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0,
 ];
+
+/// 부탁 물건 그림(`assets/art/quests.png`, `tools/art/quests_ai.py`): 무기·장신구와 같은 틀 — 16칸, 칸 번호 = 부탁 번호(`quests::ALL`).
+/// 전에는 네모 상자에 점 몇 개였다(사장 2026-12-01 화면 판정).
+pub const QUEST_H: [f32; 7] = [11.0, 9.0, 14.0, 11.0, 11.0, 14.0, 14.0];
+
+/// 굴의 것(`assets/art/den.png`, `tools/art/den_ai.py`): 24칸 한 줄. 앞 넷은 칸 바닥에 앉아 있고(키 `DEN_H`), 드릴은 칸 한가운데
+/// (게임이 나아가는 쪽으로 돌린다).
+pub const DEN_CELL: f32 = 24.0;
+pub const DEN_LAMP: u32 = 0;
+pub const DEN_THORN: u32 = 1;
+pub const DEN_MINE: u32 = 2;
+pub const DEN_WEB: u32 = 3;
+pub const DEN_DRILL: u32 = 4;
+/// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
+pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
+
+thread_local! {
+    /// 부탁 물건 그림의 약한 손잡이(주인은 `Art::quests`).
+    static QUEST: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 굴의 것 그림의 약한 손잡이(주인은 `Art::den`).
+    static DEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 부탁 물건 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 코드 그림).
+pub fn draw_quest_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = QUEST_H.get(i).copied().unwrap_or(0.0);
+    QUEST.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+/// 굴의 것 한 칸(드릴 빼고)을 **발밑** `feet`(가운데)에 그린다. 없으면 false.
+pub fn draw_den_art(frame: u32, feet: Vec2, tint: Color) -> bool {
+    DEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - DEN_CELL / 2.0).round(),
+            (feet.y - (DEN_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * DEN_CELL,
+                    0.0,
+                    DEN_CELL,
+                    DEN_CELL,
+                ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// Naïl의 드릴을 가운데 `c`에, `angle`(라디안, 오른쪽 = 0)로 돌려 `k`배로. `flip`이면 위아래를 뒤집는다 —
+/// 홈이 비스듬해서 번갈아 뒤집으면 도는 것처럼 보인다. 없으면 false.
+pub fn draw_den_drill(c: Vec2, angle: f32, k: f32, flip: bool, tint: Color) -> bool {
+    DEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            c.x - DEN_CELL / 2.0 * k,
+            c.y - DEN_CELL / 2.0 * k,
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    DEN_DRILL as f32 * DEN_CELL,
+                    0.0,
+                    DEN_CELL,
+                    DEN_CELL,
+                ))),
+                dest_size: Some(vec2(DEN_CELL * k, DEN_CELL * k)),
+                rotation: angle,
+                flip_y: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
 
 thread_local! {
     /// 무기 그림의 약한 손잡이(주인은 `Art::gear`).
@@ -461,6 +551,8 @@ impl Art {
                 "art/loot.png",
                 "art/gear.png",
                 "art/charms.png",
+                "art/quests.png",
+                "art/den.png",
                 "art/tree.png",
                 "art/dig.png",
             ]
@@ -532,6 +624,16 @@ impl Art {
             c.set_filter(FilterMode::Nearest);
         }
         CHARM.with(|c| *c.borrow_mut() = charms.as_ref().map(|t| t.weak_clone()));
+        let quests = crate::loading::texture("art/quests.png").await.ok();
+        if let Some(q) = &quests {
+            q.set_filter(FilterMode::Nearest);
+        }
+        QUEST.with(|c| *c.borrow_mut() = quests.as_ref().map(|t| t.weak_clone()));
+        let den = crate::loading::texture("art/den.png").await.ok();
+        if let Some(d) = &den {
+            d.set_filter(FilterMode::Nearest);
+        }
+        DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
         let tree = crate::loading::texture("art/tree.png").await.ok();
         if let Some(t) = &tree {
             t.set_filter(FilterMode::Nearest);
@@ -605,6 +707,8 @@ impl Art {
             loot,
             gear,
             charms,
+            quests,
+            den,
             tree,
             dig,
             illust,
@@ -1261,6 +1365,37 @@ mod tests {
             Image::from_file_with_format(include_bytes!("../assets/art/charms.png"), None).unwrap();
         assert_eq!(CHARM_H.len(), crate::equipment::CHARMS.len());
         item_cells_match(&img, &CHARM_H);
+    }
+
+    /// 부탁 물건 시트(`quests.png`): 칸 수 = 부탁 수(`quests::ALL`), 키는 `QUEST_H` 그대로.
+    #[test]
+    fn quest_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/quests.png"), None).unwrap();
+        assert_eq!(QUEST_H.len(), crate::quests::ALL.len());
+        item_cells_match(&img, &QUEST_H);
+    }
+
+    /// 굴의 것 시트(`den.png`): 다섯 칸, 앞 넷은 칸 바닥에 앉아 키가 `DEN_H` 그대로, 드릴은 칸 한가운데(위아래 여백 차 1 이하).
+    #[test]
+    fn den_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/den.png"), None).unwrap();
+        let cell = DEN_CELL as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * 5, cell));
+        let rows = |f: u32| -> Vec<u32> {
+            (0..cell)
+                .filter(|&y| (0..cell).any(|x| img.get_pixel(f * cell + x, y).a > 0.5))
+                .collect()
+        };
+        for (f, h) in DEN_H.iter().enumerate() {
+            let r = rows(f as u32);
+            assert_eq!(*r.last().unwrap(), cell - 1, "칸 {f}: 맨 아랫줄에 앉는다");
+            assert_eq!(r.len() as f32, *h, "칸 {f}의 키");
+        }
+        let r = rows(DEN_DRILL);
+        let (top, bottom) = (r[0], cell - 1 - *r.last().unwrap());
+        assert!(top.abs_diff(bottom) <= 1, "드릴은 한가운데({top}·{bottom})");
     }
 
     fn item_cells_match(img: &Image, heights: &[f32]) {

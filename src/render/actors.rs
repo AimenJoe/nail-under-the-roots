@@ -159,8 +159,17 @@ pub(super) fn draw_player_fx(p: &Player, alpha: f32) {
             let base = pos + dir * 3.0;
             let tip = pos + dir * (6.0 + 9.0 * k);
             let claw = Color::new(0.97, 0.93, 0.85, 1.0);
-            draw_triangle(base + side * 5.0, base - side * 5.0, tip, OUTLINE);
-            draw_triangle(base + side * 4.0, base - side * 4.0, tip - dir, claw);
+            // 받은 그림(`den.png`, 사장 2026-12-01 판정: 흰 세모)이 있으면 드릴은 그것으로: 시동 동안 작게 시작해 커지며 돈다.
+            if !crate::art::draw_den_drill(
+                pos + dir * (5.0 + 5.0 * k),
+                dir.to_angle(),
+                0.5 + 0.5 * k,
+                ((dt * 30.0) as i32) % 2 == 0,
+                WHITE,
+            ) {
+                draw_triangle(base + side * 5.0, base - side * 5.0, tip, OUTLINE);
+                draw_triangle(base + side * 4.0, base - side * 4.0, tip - dir, claw);
+            }
             let rage = world::RAGE;
             let spin = dt * 40.0;
             for i in 0..6 {
@@ -209,20 +218,29 @@ pub(super) fn draw_player_fx(p: &Player, alpha: f32) {
             let tip = pos + dir * 17.0;
             let claw = Color::new(0.97, 0.93, 0.85, 1.0);
             let shade = Color::new(0.62, 0.55, 0.48, 1.0);
-            draw_triangle(base + side * 7.0, base - side * 7.0, tip, OUTLINE);
-            draw_triangle(base + side * 6.0, base - side * 6.0, tip - dir, claw);
-            for k in 0..3 {
-                let f = ((dt * 22.0 + k as f32 / 3.0).fract() * 0.9) + 0.05;
-                let a = base + (tip - base) * f;
-                let w = 5.0 * (1.0 - f);
-                draw_line(
-                    a.x + side.x * w,
-                    a.y + side.y * w,
-                    a.x - side.x * w * 0.3,
-                    a.y - side.y * w * 0.3,
-                    1.0,
-                    shade,
-                );
+            // 받은 그림이 있으면 그것을 나아가는 쪽으로 돌리고, 위아래로 번갈아 뒤집어 돌게 한다(홈이 비스듬하다).
+            if !crate::art::draw_den_drill(
+                pos + dir * 10.0,
+                dir.to_angle(),
+                1.0,
+                ((dt * 30.0) as i32) % 2 == 0,
+                WHITE,
+            ) {
+                draw_triangle(base + side * 7.0, base - side * 7.0, tip, OUTLINE);
+                draw_triangle(base + side * 6.0, base - side * 6.0, tip - dir, claw);
+                for k in 0..3 {
+                    let f = ((dt * 22.0 + k as f32 / 3.0).fract() * 0.9) + 0.05;
+                    let a = base + (tip - base) * f;
+                    let w = 5.0 * (1.0 - f);
+                    draw_line(
+                        a.x + side.x * w,
+                        a.y + side.y * w,
+                        a.x - side.x * w * 0.3,
+                        a.y - side.y * w * 0.3,
+                        1.0,
+                        shade,
+                    );
+                }
             }
             // 바람 줄: 몸 양옆으로 길게, 깜빡이며.
             for k in 0..4 {

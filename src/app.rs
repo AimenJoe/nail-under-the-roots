@@ -2707,6 +2707,8 @@ fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     let c = r.center();
     let (cx, cy) = (c.x.floor(), c.y.floor());
     match f {
+        // 받은 그림(`quests.png`)이 있으면 바닥과 같은 그림을, 없으면 옛 도형을 두 배로.
+        Found::Quest(i) if crate::art::draw_quest_art(i as usize, ui.px(c), ui.scale, WHITE) => {}
         Found::Quest(i) => crate::render::quest_item_shape(i, true, &mut |dx, dy, w, h, col| {
             ui.rect(
                 Rect::new(cx + dx * 2.0, cy + dy * 2.0, w * 2.0, h * 2.0),

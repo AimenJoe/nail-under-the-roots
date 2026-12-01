@@ -253,6 +253,19 @@ pub(super) fn draw_world_lights(
                 Color::new(0.20, 0.68, 0.95, 1.0),
                 0.10 * pulse * k,
             );
+            // 받은 그림(`den.png`, 사장 2026-12-01 판정: 막대 둘이 글자 T로 보였다)이 있으면 버섯 몸은 그것으로. 그림은 더하지 않고
+            // 그대로 얹어야 하니 잠깐 보통 재질로 바꿨다 돌아온다(어둠 위라 굴에서도 보인다).
+            if light.is_some() {
+                gl_use_default_material();
+            }
+            let drawn =
+                art::draw_den_art(art::DEN_LAMP, vec2(p.x.round(), p.y.round() + 3.0), WHITE);
+            if let Some(m) = light {
+                gl_use_material(m);
+            }
+            if drawn {
+                continue;
+            }
             draw_rectangle(
                 (p.x - 0.5).round(),
                 (p.y - 1.0).round(),

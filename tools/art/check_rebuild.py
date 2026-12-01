@@ -32,6 +32,8 @@ SINGLE = [
     ("loot_ai", None, "loot.png", 16),
     ("gear_ai", None, "gear.png", 16),
     ("charms_ai", None, "charms.png", 16),
+    ("quests_ai", None, "quests.png", 16),
+    ("den_ai", None, "den.png", 24),
     ("tree_ai", None, "tree.png", 112),
 ]
 

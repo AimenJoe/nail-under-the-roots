@@ -588,3 +588,14 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
 4. Acorn-cap hat: one acorn cap worn as a little hat, shaped like a wide beret, LIGHT tan (not dark brown), with a clear pattern of big two-tone scale squares, a short stem on top, and one small green leaf tucked into the side like a feather.
 5. Moist soil: one round ball of medium-brown soil sitting on a big bright green leaf, with a big light-blue water drop on top of it and a tiny green sprout beside the drop.
 ```
+
+### 받은 것(2026-12-01) — K1~K3
+- `misc_k1_v1.png` → `tools/art/den_ai.py` → `assets/art/den.png`(24칸 다섯: 야광버섯 11×10·가시뿌리 덤불 17×14·묻힌 도토리 13×9·실 그물 16×13·드릴 16×13).
+  `misc_k2_v1.png`·`misc_k3_v1.png` → `quests_ai.py` → `quests.png`(16칸 일곱). K3의 뒤 두 칸(깍정이 모자·촉촉한 흙)은 `charms_ai.py`가 쓴다.
+- K2는 넷을 주문했는데 **여섯이 왔다**(짧은 갈대 토막·통째 깍정이가 덤) — 주문한 넷만 썼다.
+- **실 그물**: 가닥이 한 블록(5px)이라 그대로 줄이면 끊기고, 4px 불리면 구멍이 메워져 크림색 원판이 됐다 → 1px만 불린다. 가닥마다 외곽선을 두르면 검은 그물이라
+  외곽선 없이, 게임에서 조금 비치게(0.70~0.95).
+- **야광버섯**: 빛나는 갓 둘레의 외곽선을 걷었다(반딧불과 같은 처방). 몸은 더하기 패스 안에서 보통 재질로 잠깐 바꿔 그린다(그림을 더하면 하얗게 탄다).
+- **드릴**: 오른쪽을 보는 한 칸을 `draw_texture_ex`의 회전으로 나아가는 쪽에 맞추고, 0.03초마다 위아래를 뒤집는다 — 비스듬한 홈이 번갈아 뒤집혀 도는 것처럼 보인다.
+- 다시 받은 장신구: 깍정이 모자는 옅은 황갈색 + 초록 잎이라 "갈색 무더기"에서 벗어났고(작게는 빵·호박처럼도 읽힌다), 촉촉한 흙은 잎 위의 흙 + 물방울이라 뜻이 읽힌다.
+- ✦: K1·K3는 평소대로(n 1.05·1.04). K2는 잘려 와서 눈으로 자리를 보고 지웠다((981, 63), 배율 0.32 — 쓰지 않는 덤 칸 위였다).
