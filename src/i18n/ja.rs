@@ -66,7 +66,7 @@ pub static JA: Strings = Strings {
     equip_hint: "{0}：そうび",
     empty_slot: "からっぽ",
     empty_slot_desc: "武器とおまもりは宝箱、お店、村の仲間、あしあとのごほうびで手に入る。",
-    slots: "{0}のどうぐ {1}/{2}マス",
+    slots: "{0}のどうぐ {1}/{2}",
     map_floor: "地下1階・{0}",
     biome_meadow: "花さく入り口",
     biome_roots: "根っこエリア",
