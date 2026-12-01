@@ -396,3 +396,109 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
 4. Chestnut burr: one round dark-brown ball covered in many short thick spikes, split open a little to show a shiny chestnut inside.
 5. Sunflower seeds: THREE small flat teardrop seeds in a loose fan, cream with dark stripes.
 ```
+
+## 시트 H — 장신구 스물넷 (2026-12-01, 무기 다음)
+
+지금은 스물넷이 모두 "끈에 매단 둥근 돌" 한 꼴에 색만 다르다(`pause::draw_charm_icon`·바닥 `props::draw_charm_drop`).
+무기와 같은 틀로 받는다 — 16칸, 가방 칸·획득 창·바닥이 같은 그림. 시트 G에서 배운 것을 프롬프트에 넣었다:
+- **굵기를 블록 수로 적는다**("at least 3 blocks thick") — "thick"만으로는 발톱이 가늘게 왔다.
+- **바탕색은 그 장의 물건 색에서 먼 것으로**: 분홍·보랏빛이 있는 장(H2)과 붉은 단풍이 있는 장(H4)은 파랑(`ref_hub_style_blue.png`),
+  파란 이슬이 있는 장(H3)과 H1은 마젠타(`ref_hub_style.png`). H3에는 분홍을 쓰지 않게 꽃을 흰색·노랑으로 적었다.
+- 한 장에 여섯, 한 줄. 받은 원본은 `charm_h<1~4>_v1.png`.
+- 장신구 번호(`equipment::CHARMS`의 자리): H1 = 0 굳은 껍질·1 날쌘 수염·3 날 선 부싯돌·4 뿌리 부적·5 들쥐 방울·11 흰 실 매듭,
+  H2 = 2 촉촉한 흙·6 할매의 실·15 흙 묻은 장갑·16 지렁이 굴 지도·17 두더지 앞니·7 모모의 꽃잎,
+  H3 = 8 토끼풀 잎·9 솜꼬리·10 들꽃 화관·18 민들레 솜·19 아침 이슬·20 클로버 꽃반지,
+  H4 = 12 솔방울·13 깍정이 모자·14 단풍잎 목도리·21 볼주머니·22 꼬리털 빗·23 송진.
+
+### H1 — 누구나 쓰는 것 여섯 (마젠타 판)
+
+```
+Draw six new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lucky charm that a little forest animal would carry. The six must be easy to tell apart by SILHOUETTE, not only by color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, six items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Hardened shell: one thick domed plate of tan-brown shell, like a piece of armadillo armor, with two raised ridges across it.
+2. Swift whisker: three thick pale-grey whiskers bound together at one end with a red thread, fanning out to the right like a small brush.
+3. Sharp flint: one wedge-shaped blue-grey flint stone with one bright, sharp, chipped edge.
+4. Root amulet: a golden-yellow root twisted into a chunky pretzel-shaped knot, with one tiny green leaf on top.
+5. Field-mouse bell: one round golden jingle bell with a dark slit across the bottom, hanging from a short red cord loop.
+6. White thread knot: a thick white silk cord tied into a round flower-shaped knot with two short tails hanging down.
+```
+
+### H2 — Naïl의 것 다섯 + 모모의 꽃잎 (파란 판)
+
+```
+Draw six new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lucky charm that a little mole would carry. The six must be easy to tell apart by SILHOUETTE, not only by color.
+Background: solid pure BLUE (#0000FF), exactly like the attached image. Do NOT use white, grey or magenta for the background.
+One row, six items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Moist soil: one rounded clump of dark brown soil with one shiny wet highlight and a tiny pale root sticking out of the top.
+2. Grandma's thread: a fat round ball of pale lilac-white silk thread, with one loose end curling out to the side.
+3. Soiled glove: one chubby tan-brown work mitten, thumb out to the side, with dark dirt on the fingertips.
+4. Worm tunnel map: a small unrolled scrap of pinkish-tan parchment with curled corners and ONE thick dark winding line drawn across it.
+5. Mole incisor: one big curved cream-white front tooth, wide and blunt at the tip, with a brown root end.
+6. Momo's petal: one big heart-shaped pink flower petal with a paler pink center.
+```
+
+### H3 — 모모의 것 여섯 (마젠타 판)
+
+```
+Draw six new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lucky charm that a little rabbit would carry. The six must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink or purple in any of the items (only green, white, cream, yellow and light blue).
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, six items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Clover leaf: one bright green three-leaf clover with three big round leaves and a short thick stem.
+2. Cotton tail: one round fluffy white pom-pom, like a rabbit's tail, with soft cream shading at the bottom.
+3. Wildflower crown: a round wreath ring of green stems with four big daisies on it (white petals, yellow centers). The middle of the ring is empty.
+4. Dandelion fluff: one round white dandelion puffball on a short thick green stalk.
+5. Morning dew: one big teardrop-shaped water drop, light sky blue with a white highlight, sitting on a small green leaf.
+6. Clover flower ring: a small ring braided from a thick green stem, with one round white clover blossom on top like a gem.
+```
+
+### H4 — 도토의 것 여섯 (파란 판)
+
+```
+Draw six new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lucky charm that a little squirrel would carry. The six must be easy to tell apart by SILHOUETTE, not only by color.
+Background: solid pure BLUE (#0000FF), exactly like the attached image. Do NOT use white, grey or magenta for the background.
+One row, six items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Pine cone charm: one small round brown pine cone hanging from a thick loop of green twine, like a pendant.
+2. Acorn-cap hat: one empty bumpy brown acorn cap, shaped like a little beret, with its short stem on top. No nut inside.
+3. Maple-leaf scarf: one big orange-red maple leaf with five points, its thick stem tied in a knot like a scarf.
+4. Cheek pouch: one small round tan drawstring pouch, bulging full, with the top of one acorn peeking out.
+5. Tail comb: one chunky light-brown wooden comb with a rounded back and five thick short teeth.
+6. Resin: one big glossy amber-gold drop of tree resin, teardrop-shaped, with one white highlight.
+```
