@@ -2355,7 +2355,10 @@ pub(super) fn draw_pickup(p: &world::Pickup, time: f32) {
         }
         world::Gift::Weapon(w) => crate::equipment::WEAPONS[w].color,
         world::Gift::Charm(i) => {
-            draw_charm_drop(base, crate::equipment::CHARMS[i].color);
+            // 받은 그림(`charms.png`)이 있으면 가방 칸과 같은 그림을 바닥에도.
+            if !art::draw_charm_art(i, base + vec2(0.5, 2.0), 1.0, WHITE) {
+                draw_charm_drop(base, crate::equipment::CHARMS[i].color);
+            }
             draw_pickup_mark(
                 p.pos + vec2(0.0, 3.0),
                 base - vec2(-1.0, 1.0),

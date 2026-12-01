@@ -174,7 +174,13 @@ pub(super) fn draw_weapon_icon(ui: &Ui, r: Rect, w: usize) {
 }
 
 /// 가방 칸의 장신구 아이콘: 끈에 매단 둥근 돌.
-pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, color: Color) {
+pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, c: usize) {
+    // 받은 그림(`charms.png`, 사장 2026-12-01)이 있으면 그것을, 없으면 아래 색만 다른 코드 그림.
+    let mid = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0 + 2.0));
+    if crate::art::draw_charm_art(c, mid, ui.scale, WHITE) {
+        return;
+    }
+    let color = CHARMS[c].color;
     let dark = Color::new(color.r * 0.6, color.g * 0.6, color.b * 0.6, 1.0);
     ui.rect(Rect::new(r.x + 6.0, r.y + 4.0, 10.0, 1.0), ui::BORDER);
     ui.rect(Rect::new(r.x + 10.0, r.y + 5.0, 2.0, 3.0), ui::BORDER);
@@ -849,7 +855,7 @@ impl App {
                     }
                 }
                 Some(Item::Charm(c)) => {
-                    draw_charm_icon(ui, r, CHARMS[*c].color);
+                    draw_charm_icon(ui, r, *c);
                     if self.world.inv.charms.contains(c) {
                         ui.text("E", r.x + 2.0, r.y + 1.0, FONT_PX, ui::ACCENT);
                     }

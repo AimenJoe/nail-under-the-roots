@@ -502,3 +502,13 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
 5. Tail comb: one chunky light-brown wooden comb with a rounded back and five thick short teeth.
 6. Resin: one big glossy amber-gold drop of tree resin, teardrop-shaped, with one white highlight.
 ```
+
+### 받은 것(2026-12-01) — H1~H4
+- `charm_h1~h4_v1.png` → `tools/art/charms_ai.py` → `assets/art/charms.png`(16칸 스물넷, 칸 번호 = 장신구 번호). 가방 칸·획득 창·바닥이 같은 그림(`art::draw_charm_art`).
+- **"3블록 이상 굵게"가 통했다**: 수염·매듭·화관처럼 가늘어지기 쉬운 것이 줄여도 남았다. 솔방울 목걸이의 끈만 두 블록이라 줄이기 전에 불렸다(`charms_ai.twine`).
+- **바탕색**: H2·H4는 파랑, H3은 마젠타로 주문대로. H1은 옅은 마젠타(244,100,249)로 왔지만 변환기의 바탕 판정에는 걸린다.
+- **그림이 바싹 잘려 왔다**(H1 1024×123, H4 1024×106 — 등딱지·매듭·단풍잎·목걸이가 가장자리에 닿음). 잘린 쪽에는 원본 외곽선이 없지만 변환기가 외곽선을 벗기고 다시 두르니 닫힌다.
+  ✦는 잘린 그림에서 `strip_logo.py`가 자리를 못 맞춘다(크기·자리를 그림 넓이로 어림하기 때문) → 눈으로 자리를 보고 그 둘레만 훑어 지웠다
+  (H1 (981,80)·H3 (972,139)·H4 (981,63), 배율 0.34~0.43, n 1.0 — 지운 뒤 크게 봐서 확인). 잘리지 않은 H2는 평소대로(n 1.07).
+- **작게 줄이니 뜻이 흐려진 것**(사장 판정에 묻는다): 깍정이 모자와 촉촉한 흙이 둘 다 "갈색 무더기"로 읽힌다(깍정이의 오톨도톨한 무늬·흙의 물기가 사라짐).
+  다시 받는다면 깍정이는 비늘 무늬를 두 색으로 크게·옅은 회갈색으로, 흙은 큰 초록 싹과 물방울을 얹어서.

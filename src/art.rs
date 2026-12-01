@@ -49,6 +49,9 @@ pub struct Art {
     /// 줍는 것처럼 이 칸은 그림을 쥐고만 있다.
     #[allow(dead_code)]
     pub gear: Option<Texture2D>,
+    /// 장신구 그림(tools/art/charms_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 장신구 번호. `draw_charm_art`가 읽는다.
+    #[allow(dead_code)]
+    pub charms: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
     /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
@@ -246,41 +249,59 @@ pub const GEAR_H: [f32; 15] = [
     14.0, 14.0, 14.0, 0.0, 13.0, 14.0, 14.0, 11.0, 12.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0,
 ];
 
+/// 장신구 그림(`assets/art/charms.png`, `tools/art/charms_ai.py`, 사장 2026-12-01): 무기와 같은 틀 — 16칸 한 줄,
+/// **칸 번호 = 장신구 번호**(`equipment::CHARMS`의 자리). 전에는 스물넷이 "끈에 매단 둥근 돌" 한 꼴에 색만 달랐다.
+/// 칸마다 그림의 키(외곽선 포함), 0 = 그림 없음(지금은 없다). `charm_cells_match_the_sheet`가 시트와 견준다.
+pub const CHARM_H: [f32; 24] = [
+    10.0, 11.0, 11.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0,
+    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0,
+];
+
 thread_local! {
     /// 무기 그림의 약한 손잡이(주인은 `Art::gear`).
     static GEAR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 장신구 그림의 약한 손잡이(주인은 `Art::charms`).
+    static CHARM: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 장신구 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(`draw_gear_art`와 같은 약속 — 없으면 false).
+pub fn draw_charm_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = CHARM_H.get(i).copied().unwrap_or(0.0);
+    CHARM.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+/// 16칸 한 줄 시트(무기·장신구)의 칸 `i`를 그림의 가운데가 `c`에 오게 `k`배로. 키 `h`가 0이거나 시트가 없으면 false.
+fn draw_item_cell(tex: Option<&Texture2D>, i: usize, h: f32, c: Vec2, k: f32, tint: Color) -> bool {
+    let Some(tex) = tex else {
+        return false;
+    };
+    if h <= 0.0 {
+        return false;
+    }
+    draw_texture_ex(
+        tex,
+        (c.x - GEAR_CELL / 2.0 * k).round(),
+        (c.y - (GEAR_CELL - h / 2.0) * k).round(),
+        tint,
+        DrawTextureParams {
+            source: Some(inset(Rect::new(
+                i as f32 * GEAR_CELL,
+                0.0,
+                GEAR_CELL,
+                GEAR_CELL,
+            ))),
+            dest_size: Some(vec2(GEAR_CELL * k, GEAR_CELL * k)),
+            ..Default::default()
+        },
+    );
+    true
 }
 
 /// 무기 `w`의 그림을 **그림의 가운데**가 `c`에 오게 `k`배로 그린다. 그림이 없으면(시트가 없거나 그 무기의 칸이 비었으면)
 /// 아무것도 안 그리고 false — 부르는 쪽이 코드 그림으로 대신한다.
 pub fn draw_gear_art(w: usize, c: Vec2, k: f32, tint: Color) -> bool {
     let h = GEAR_H.get(w).copied().unwrap_or(0.0);
-    if h <= 0.0 {
-        return false;
-    }
-    GEAR.with(|g| {
-        let g = g.borrow();
-        let Some(tex) = g.as_ref() else {
-            return false;
-        };
-        draw_texture_ex(
-            tex,
-            (c.x - GEAR_CELL / 2.0 * k).round(),
-            (c.y - (GEAR_CELL - h / 2.0) * k).round(),
-            tint,
-            DrawTextureParams {
-                source: Some(inset(Rect::new(
-                    w as f32 * GEAR_CELL,
-                    0.0,
-                    GEAR_CELL,
-                    GEAR_CELL,
-                ))),
-                dest_size: Some(vec2(GEAR_CELL * k, GEAR_CELL * k)),
-                ..Default::default()
-            },
-        );
-        true
-    })
+    GEAR.with(|t| draw_item_cell(t.borrow().as_ref(), w, h, c, k, tint))
 }
 
 thread_local! {
@@ -439,6 +460,7 @@ impl Art {
                 "art/hub.png",
                 "art/loot.png",
                 "art/gear.png",
+                "art/charms.png",
                 "art/tree.png",
                 "art/dig.png",
             ]
@@ -505,6 +527,11 @@ impl Art {
             g.set_filter(FilterMode::Nearest);
         }
         GEAR.with(|c| *c.borrow_mut() = gear.as_ref().map(|g| g.weak_clone()));
+        let charms = crate::loading::texture("art/charms.png").await.ok();
+        if let Some(c) = &charms {
+            c.set_filter(FilterMode::Nearest);
+        }
+        CHARM.with(|c| *c.borrow_mut() = charms.as_ref().map(|t| t.weak_clone()));
         let tree = crate::loading::texture("art/tree.png").await.ok();
         if let Some(t) = &tree {
             t.set_filter(FilterMode::Nearest);
@@ -577,6 +604,7 @@ impl Art {
             hub,
             loot,
             gear,
+            charms,
             tree,
             dig,
             illust,
@@ -1222,13 +1250,26 @@ mod tests {
     fn gear_cells_match_the_sheet() {
         let img =
             Image::from_file_with_format(include_bytes!("../assets/art/gear.png"), None).unwrap();
-        let cell = GEAR_CELL as u32;
         assert_eq!(GEAR_H.len(), crate::equipment::WEAPONS.len());
+        item_cells_match(&img, &GEAR_H);
+    }
+
+    /// 장신구 시트(`charms.png`)도 같은 약속: 칸 수 = 장신구 수(`CHARMS`), 키는 `CHARM_H` 그대로.
+    #[test]
+    fn charm_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/charms.png"), None).unwrap();
+        assert_eq!(CHARM_H.len(), crate::equipment::CHARMS.len());
+        item_cells_match(&img, &CHARM_H);
+    }
+
+    fn item_cells_match(img: &Image, heights: &[f32]) {
+        let cell = GEAR_CELL as u32;
         assert_eq!(
             (img.width() as u32, img.height() as u32),
-            (cell * GEAR_H.len() as u32, cell)
+            (cell * heights.len() as u32, cell)
         );
-        for (f, h) in GEAR_H.iter().enumerate() {
+        for (f, h) in heights.iter().enumerate() {
             let solid = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell)
                 .filter(|&y| (0..cell).any(|x| solid(x, y)))

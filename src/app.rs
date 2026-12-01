@@ -2418,7 +2418,7 @@ impl App {
         ui.rect_lines(icon, ui::BORDER);
         match g.item {
             Card::Gear(crate::world::Gift::Weapon(w)) => draw_weapon_icon(ui, icon, w),
-            Card::Gear(crate::world::Gift::Charm(c)) => draw_charm_icon(ui, icon, CHARMS[c].color),
+            Card::Gear(crate::world::Gift::Charm(c)) => draw_charm_icon(ui, icon, c),
             Card::Found(f) => draw_found_icon(ui, icon, f),
         }
         ui.text(name, icon.right() + 8.0, r.y + 22.0, FONT_PX, ui::TEXT);

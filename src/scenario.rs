@@ -634,7 +634,7 @@ pub const LIST: [Entry; 69] = [
     Entry {
         cat: Cat::Items,
         name: "떨어지는 것 확인",
-        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열넷(Naïl 발톱 넷·모모 다섯·도토 다섯, 번호 순서).",
+        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열넷(Naïl 발톱 넷·모모 다섯·도토 다섯, 번호 순서), 아래쪽 두 줄엔 장신구 스물넷.",
         scenario: Scenario::Loot,
         prep: None,
     },
@@ -1383,6 +1383,15 @@ fn loot() -> World {
         w.pickups.push(crate::world::Pickup::new(
             top + vec2(n as f32 * 18.0, 0.0),
             crate::world::Gift::Weapon(i),
+        ));
+    }
+    // 바닥 장신구 스물넷(사장 2026-12-01 장신구 그림): 아래쪽 두 줄에 번호 순서로.
+    // 플레이어가 서 있는 자리에서 저절로 줍지 않게 멀리(가까우면 시작하자마자 획득 창이 뜬다), 왼쪽 아래 HUD도 피해서.
+    let low = w.room.center() + vec2(-62.0, 52.0);
+    for i in 0..crate::equipment::CHARMS.len() {
+        w.pickups.push(crate::world::Pickup::new(
+            low + vec2((i % 12) as f32 * 18.0, (i / 12) as f32 * 18.0),
+            crate::world::Gift::Charm(i),
         ));
     }
     w
