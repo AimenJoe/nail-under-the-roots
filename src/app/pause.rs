@@ -1214,6 +1214,8 @@ impl App {
         let s = i18n::s();
         let biome = tr(self.world.biome.name());
         let title = match self.world.adv.place {
+            // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
+            Place::Arena if self.world.dream => s.dream_title.to_string(),
             Place::Arena => fill(s.map_floor, &[&biome]),
             Place::Field => fill(s.map_field, &[&biome]),
             Place::Camp => fill(s.map_camp, &[&self.world.adv.stage]),
@@ -1233,8 +1235,9 @@ impl App {
             Place::Dungeon => self.draw_dungeon_map(ui, area),
             _ => self.draw_room_map(ui, area),
         }
+        // 아레나(실의 꿈·개발 방)는 방 하나라 풀이가 없다.
         let note = if self.world.adv.place == Place::Arena {
-            s.map_note
+            ""
         } else {
             s.map_legend
         };

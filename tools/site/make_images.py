@@ -67,6 +67,8 @@ FRONT = {"doto"}
 
 
 def shifted(cell: Image.Image, dx: int) -> Image.Image:
+    from PIL import Image  # main()처럼 여기서 — 맨 위에서 읽으면 Pillow 없는 러너의 --stamp가 죽는다
+
     out = Image.new("RGBA", cell.size)
     out.paste(cell, (dx, 0))
     return out

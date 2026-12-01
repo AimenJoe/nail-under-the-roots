@@ -355,7 +355,7 @@ strings! {
     // 가방
     bag_combo, equipped, equip_hint, empty_slot, empty_slot_desc, slots,
     // 지도
-    map_floor, map_note,
+    map_floor,
     // 저널
     // 환경
     biome_meadow, biome_roots, biome_deep, biome_silk, biome_water, side_ask_q, depth_m, depth_short,
