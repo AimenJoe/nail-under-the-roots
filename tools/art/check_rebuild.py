@@ -34,6 +34,7 @@ SINGLE = [
     ("charms_ai", None, "charms.png", 16),
     ("quests_ai", None, "quests.png", 16),
     ("den_ai", None, "den.png", 24),
+    ("sig_ai", None, "sig.png", 16),
     ("tree_ai", None, "tree.png", 112),
 ]
 

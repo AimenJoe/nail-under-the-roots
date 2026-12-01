@@ -736,7 +736,7 @@ fn pick_pic(ch: Character, slot: crate::talents::Slot, side: usize) -> Pic {
     Pic::Glyph(sub, pair[side.min(1)])
 }
 
-/// 고유 재주의 옛 7×7 그림과 색(그림 `sig.png`를 받기 전까지 두 배로 찍는다).
+/// 고유 재주의 옛 7×7 그림과 색(그림 `sig.png`가 없을 때 두 배로 찍는다).
 fn sig_pattern(sig: crate::talents::Signature) -> ([&'static str; 7], Color) {
     use crate::talents::Signature;
     match sig {
@@ -818,6 +818,24 @@ fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
             );
         }
         Pic::Sig(sig) => {
+            // 받은 그림(`sig.png`)이 있으면 그것을(상태는 투명도로), 없으면 옛 점 그림을 두 배로.
+            use crate::talents::Signature;
+            let i = match sig {
+                Signature::Venom => 0,
+                Signature::Thorns => 1,
+                Signature::Split => 2,
+            };
+            let mid = ui.px(vec2(cell.x + cell.w / 2.0, cell.y + cell.h / 2.0));
+            // 색이 있는 그림은 같은 투명도에서 한 색 기호보다 어둡게 가라앉는다 — 잠긴 칸도 무엇인지 보이게 조금 덜 흐리게.
+            if crate::art::draw_sig_art(i, mid, ui.scale, Color::new(1.0, 1.0, 1.0, alpha.sqrt())) {
+                if l.ready {
+                    ui.rect(
+                        Rect::new(cell.right() - 3.0, cell.y + 1.0, 2.0, 2.0),
+                        ui::ACCENT,
+                    );
+                }
+                return;
+            }
             let (rows, col) = sig_pattern(sig);
             dots(
                 &rows,

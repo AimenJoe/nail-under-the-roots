@@ -622,3 +622,7 @@ IMPORTANT: draw ONLY the objects. No ground, no characters.
 2. Thorn foot: one long white rabbit hind foot seen from the side, toes pointing right, with a thick green bramble vine with three big thorns sprouting from the ground right in front of the toes.
 3. Splitting nut: one orange-brown acorn broken into TWO halves flying apart to the left and right, with a jagged zigzag break between them and the dark cap split in two.
 ```
+
+### 받은 것(2026-12-01) — L
+- `sig_l_v1.png` → `tools/art/sig_ai.py` → `assets/art/sig.png`(16칸 셋: 독 발톱 14×15·가시 발 13×15·갈라지는 열매 16×12). ✦는 바탕 위라 평소대로(n 1.02).
+- 한 번에 썼다. 가시 발은 다리까지 길게 와서(프롬프트는 "발"만) 작게는 "흰 장화 + 덩굴"로 읽힌다 — 재주 칸에서는 이름이 같이 보인다.

@@ -58,6 +58,9 @@ pub struct Art {
     /// 굴의 것 다섯(tools/art/den_ai.py, 사장 2026-12-01): 24칸(`DEN_*`) — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴.
     #[allow(dead_code)]
     pub den: Option<Texture2D>,
+    /// 고유 재주 셋(tools/art/sig_ai.py, 사장 2026-12-01): 16칸 — 독 발톱·가시 발·갈라지는 열매. `draw_sig_art`가 읽는다(재주 나무 칸).
+    #[allow(dead_code)]
+    pub sig: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
     /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
@@ -277,6 +280,21 @@ pub const DEN_WEB: u32 = 3;
 pub const DEN_DRILL: u32 = 4;
 /// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
 pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
+
+/// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 셋 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토).
+/// 재주 나무의 다른 칸은 동작 그림 × 바뀌는 것으로 그리고(`app/tree.rs`), 고유 재주만 물건에 가까워 그림이다.
+pub const SIG_H: [f32; 3] = [15.0, 15.0, 12.0];
+
+thread_local! {
+    /// 고유 재주 그림의 약한 손잡이(주인은 `Art::sig`).
+    static SIG: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 고유 재주 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 점 그림).
+pub fn draw_sig_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = SIG_H.get(i).copied().unwrap_or(0.0);
+    SIG.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
 
 thread_local! {
     /// 부탁 물건 그림의 약한 손잡이(주인은 `Art::quests`).
@@ -553,6 +571,7 @@ impl Art {
                 "art/charms.png",
                 "art/quests.png",
                 "art/den.png",
+                "art/sig.png",
                 "art/tree.png",
                 "art/dig.png",
             ]
@@ -634,6 +653,11 @@ impl Art {
             d.set_filter(FilterMode::Nearest);
         }
         DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
+        let sig = crate::loading::texture("art/sig.png").await.ok();
+        if let Some(s) = &sig {
+            s.set_filter(FilterMode::Nearest);
+        }
+        SIG.with(|c| *c.borrow_mut() = sig.as_ref().map(|t| t.weak_clone()));
         let tree = crate::loading::texture("art/tree.png").await.ok();
         if let Some(t) = &tree {
             t.set_filter(FilterMode::Nearest);
@@ -709,6 +733,7 @@ impl Art {
             charms,
             quests,
             den,
+            sig,
             tree,
             dig,
             illust,
@@ -1374,6 +1399,14 @@ mod tests {
             Image::from_file_with_format(include_bytes!("../assets/art/quests.png"), None).unwrap();
         assert_eq!(QUEST_H.len(), crate::quests::ALL.len());
         item_cells_match(&img, &QUEST_H);
+    }
+
+    /// 고유 재주 시트(`sig.png`): 세 칸, 키는 `SIG_H` 그대로.
+    #[test]
+    fn sig_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/sig.png"), None).unwrap();
+        item_cells_match(&img, &SIG_H);
     }
 
     /// 굴의 것 시트(`den.png`): 다섯 칸, 앞 넷은 칸 바닥에 앉아 키가 `DEN_H` 그대로, 드릴은 칸 한가운데(위아래 여백 차 1 이하).
