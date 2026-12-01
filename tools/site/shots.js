@@ -8,6 +8,7 @@
 //     node tools/site/shots.js <dist> <저장 폴더>
 // 걸음 파일은 `module.exports = async ({ press, hold, shot, tick, key, pg }) => {…}` — 서 있는 장면은 tools/site/steps_still.js,
 // 클립(자동 조종 빌드에서 30fps로 한 칸씩)은 tools/site/clip.js. 2026-12-01에 찍은 장면 목록은 그 두 파일 머리에 있다.
+// 걸음 파일이 `module.exports.setup = async ({ pg, ctx }) => {…}`도 내면 페이지를 열기 전에 부른다. BROWSER_ARGS=<쉼표로 나눈 크롬 인자>.
 // 한 번에 하나씩 돌린다(여럿이면 swiftshader가 서로 느려진다 — 가짜 시계라 결과는 같지만 오래 걸린다).
 // 기록은 개발 판(sandbox)이라 슬롯에 쓰지 않는다. VERBOSE=1이면 로딩 프레임 수를 찍는다.
 const { chromium } = require('playwright');
@@ -72,7 +73,8 @@ async function run() {
   const srv = await serve();
   for (const locale of LOCALES) {
     // 언어마다 브라우저를 새로 띄운다(앞 언어의 상태가 남지 않게).
-    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+      ...(process.env.BROWSER_ARGS || '').split(',').filter(Boolean)] });
     const lang = locale.slice(0, 2);
     const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, locale });
     await ctx.addInitScript((p) => { try { localStorage.clear(); localStorage.setItem('nail.profile', p); } catch (e) {} }, PROFILE);
@@ -92,6 +94,8 @@ async function run() {
       };
     });
     const pg = await ctx.newPage();
+    const steps = require(path.resolve(process.env.STEPS));
+    if (steps.setup) await steps.setup({ pg, ctx });      // 페이지를 열기 전에 할 일(응답 바꿔치기 등 — tools/store/trailer_capture.js)
     const errors = [];
     // 알려진 잡음(smoke.js KNOWN_NOISE와 같다): 번들의 quad_net 플러그인.
     pg.on('pageerror', (e) => { if (!/register_plugin is not defined/.test(String(e))) errors.push(String(e)); });
@@ -156,7 +160,7 @@ async function run() {
     await press('Enter', 100); await settle(60); await tick(3000 - 100 - 60 * 16);
     // 확인용 줄은 들어설 때의 한마디를 다 들은 기록이라 대화가 없다(src/scenario.rs `hear_village_lines`) — 넘길 것 없이 바로 찍는다.
     await tick(1000);
-    await require(path.resolve(process.env.STEPS))({ press, hold, shot, tick, key, pg });
+    await steps({ press, hold, shot, tick, key, pg });
     if (errors.length) { console.error(`${lang}: 페이지 에러 ${JSON.stringify(errors)}`); process.exitCode = 1; }
     console.log(`${lang}: ${ENTRY} → ${OUT}`);
     await ctx.close();
