@@ -141,6 +141,11 @@ pub(super) fn draw_claw_icon(ui: &Ui, r: Rect, color: Color) {
 /// 가방 칸의 무기 아이콘: 종류마다 꼴이 다르다(0246) — 발톱은 세 갈래, 뒷발 무기는 발목에 감는 띠, 던지는 것은 열매.
 pub(super) fn draw_weapon_icon(ui: &Ui, r: Rect, w: usize) {
     use crate::equipment::WeaponKind;
+    // 받은 그림(`gear.png`, 사장 2026-12-01)이 있는 무기는 그것을, 없으면 아래 종류별 코드 그림.
+    let mid = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0 + 2.0));
+    if crate::art::draw_gear_art(w, mid, ui.scale, WHITE) {
+        return;
+    }
     let wp = &WEAPONS[w];
     let color = wp.color;
     let dark = Color::new(color.r * 0.6, color.g * 0.6, color.b * 0.6, 1.0);

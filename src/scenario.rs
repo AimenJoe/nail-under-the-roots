@@ -634,7 +634,7 @@ pub const LIST: [Entry; 69] = [
     Entry {
         cat: Cat::Items,
         name: "떨어지는 것 확인",
-        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시).",
+        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열다섯(번호 순서 — 그림을 받은 것과 아직 코드 그림인 것).",
         scenario: Scenario::Loot,
         prep: None,
     },
@@ -1375,6 +1375,14 @@ fn loot() -> World {
         left - vec2(20.0, 0.0),
         crate::world::Gift::Charm(0),
     ));
+    // 바닥 무기(사장 2026-12-01 무기 그림): 위쪽 줄에 무기를 다 — 그림을 받은 것은 그림으로, 아직 없는 것은 옛 코드 그림으로 보인다.
+    let top = w.room.center() + vec2(-126.0, -52.0);
+    for i in 0..crate::equipment::WEAPONS.len() {
+        w.pickups.push(crate::world::Pickup::new(
+            top + vec2(i as f32 * 18.0, 0.0),
+            crate::world::Gift::Weapon(i),
+        ));
+    }
     w
 }
 

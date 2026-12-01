@@ -30,6 +30,7 @@ SINGLE = [
     ("props_ai", None, "props.png", 24),
     ("hub_ai", None, "hub.png", 48),
     ("loot_ai", None, "loot.png", 16),
+    ("gear_ai", None, "gear.png", 16),
     ("tree_ai", None, "tree.png", 112),
 ]
 

@@ -358,6 +358,16 @@ IMPORTANT: draw ONLY the objects. No ground, no legs, no characters.
 5. Sprout sandal: a flat woven straw sandal, golden yellow, with one small green sprout with two leaves on the strap.
 ```
 
+### 받은 것(2026-12-01) — G1·G3
+- `gear_g1_v1.png`·`gear_g3_v1.png` → `tools/art/gear_ai.py` → `assets/art/gear.png`(16칸 열다섯 — **칸 번호 = 무기 번호**, 그림이 없는 무기 칸은 빈 칸).
+  들어간 것: 새싹·두더지·바위·딱정벌레 발톱, 도토리·솔방울·호두·밤송이·해바라기씨(모두 외곽선 포함 키 14). 가방 칸·획득 창·바닥 무기가 같은 그림(`art::draw_gear_art`).
+- **가는 발톱이 줄이며 사라졌다**: 새싹·두더지 발톱은 원본에서 한 블록(20px) 굵기인데 줄인 한 점이 30px쯤이라 다수결에서 져, 새싹 발톱이 발톱 없는 장갑으로 나왔다
+  → 줄이기 전에 발톱 색만 사방으로 7~9px 불린다(`gear_ai.fatten`). 프롬프트에 "THREE big thick claws"라고 썼지만 모델은 가늘게 넷·다섯을 그렸다 —
+  다음에 가는 것을 받을 때는 굵기를 블록 수로 적는다("each claw at least 3 blocks wide").
+- **해바라기씨의 줄무늬**는 외곽선과 같은 색이라 외곽선을 벗길 때 같이 뜯겨 씨앗이 조각났다 → 안쪽의 어두운 점만 옅은 갈색으로 바꾼 뒤 줄인다(`soften`).
+- 새싹 발톱은 갈색 장갑 + 초록 싹 + 잎이라 작게 보면 **화분**처럼도 읽힌다(사장 판정에 묻는다).
+- G2(모모)의 ✦는 그림이 잘려 와 `strip_logo.py`가 자리를 10px쯤 빗맞혔다(n 0.50, 반쯤 남음) — 잘린 그림은 지운 뒤 별 자리를 크게 봐서 확인한다.
+
 ### G3 — 도토가 던지는 것 다섯
 
 ```

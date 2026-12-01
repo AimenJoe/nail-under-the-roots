@@ -2342,6 +2342,17 @@ pub(super) fn draw_pickup(p: &world::Pickup, time: f32) {
     };
     let base = vec2(p.pos.x.round(), p.pos.y.round() - 6.0 + bob);
     let c = match p.item {
+        // 받은 그림(`gear.png`)이 있는 무기는 가방 칸과 같은 그림을 바닥에도.
+        world::Gift::Weapon(w) if art::draw_gear_art(w, base + vec2(0.5, 2.0), 1.0, WHITE) => {
+            draw_pickup_mark(
+                p.pos + vec2(0.0, 3.0),
+                base - vec2(-1.0, 1.0),
+                time,
+                p.pos.x * 0.07,
+                false,
+            );
+            return;
+        }
         world::Gift::Weapon(w) => crate::equipment::WEAPONS[w].color,
         world::Gift::Charm(i) => {
             draw_charm_drop(base, crate::equipment::CHARMS[i].color);
