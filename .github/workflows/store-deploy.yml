@@ -268,9 +268,9 @@ jobs:
           }
           list "$RUNNER_TEMP/labeled.json" -OnlyLabeled
           list "$RUNNER_TEMP/recent.json" -Num=12
-          # 아이디 값은 요약에 그대로 두지 않는다(공개 레포의 로그)
-          hide() { sed -e "s/$EPIC_ORG_ID/<org>/g" -e "s/$EPIC_PRODUCT_ID/<product>/g" -e "s/$EPIC_ARTIFACT_ID/<artifact>/g" "$1"; }
+          # 판·라벨·날짜만 적는다 — 원본 JSON에는 30분짜리 서명된 매니페스트 주소와 샌드박스 아이디가 들어 있다(공개 레포의 로그에 남기지 않는다)
+          brief() { jq -r '.[] | "\(.buildVersion)\t\([.labels[] | "\(.labelName)/\(.platform)"] | unique | join(", "))\t올림 \(.created[0:10])\t라벨 바뀜 \(.updated[0:10])"' "$1"; }
           {
-            echo "## Epic: 라벨이 붙은 바이너리(지금 살아 있는 판)"; echo '```json'; hide "$RUNNER_TEMP/labeled.json"; echo; echo '```'
-            echo "## Epic: 최근 올린 바이너리 12개"; echo '```json'; hide "$RUNNER_TEMP/recent.json"; echo; echo '```'
+            echo "## Epic: 라벨이 붙은 바이너리(Live = 지금 나가는 판)"; echo '```'; brief "$RUNNER_TEMP/labeled.json"; echo '```'
+            echo "## Epic: 최근 올린 바이너리 12개"; echo '```'; brief "$RUNNER_TEMP/recent.json"; echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"

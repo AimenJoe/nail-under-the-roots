@@ -220,6 +220,7 @@ PR #30(`release/v1.0 → main`)은 **MS Store 인증이 끝날 때까지 Merge�
 - [x] (Claude 실행 · 사람 승인 2026-11-23) store-deploy `epic` → Epic 아티팩트에 `1.0.1-9b4480d-windows`·`-macos` 등록, `toss` → 1.0.1 번들(deploymentId `01a208a4-c5b8-72c6-b12c-19e46f069850`, 메모 `v1.0.1 · 9b4480d — 1.0.1 후보`) — 올리기만, 출시는 아직
 - [ ] 사람: 토스 앱으로 1.0.1 번들 실기(QR — 내려 두기·큰 나무 고르기 칸)
 - [ ] 사람: Windows PC(VC++ 없는 것이면 더 좋음)에서 1.0.1 zip(build-desktop 아티팩트)이 켜지는지
+- [x] **Epic은 1.0.1이 나가 있다(2026-12-01 확인)**: store-deploy `epic-list`(BuildPatchTool `ListBinaries`, 읽기만)로 봄 — `1.0.1-9b4480d-windows`·`-macos`가 **Live**(라벨 2026-11-25), `1.0.0-be1ac3f`는 Rollback. 사장이 포털에서 활성화했다. 웹·APK·PC Release는 아직 1.0.0(PR #30 열림) — "같은 날"은 이미 어긋났다
 - [ ] MS 인증 통과 → 같은 날: PR #30 Merge·`web-production` 승인 → MS "지금 게시" → Epic 1.0.1 바이너리 활성화 + content notes → 토스 검수 요청
 - [ ] Steam: 앱·데포가 준비되면 같은 판으로(아직 대기)
 
