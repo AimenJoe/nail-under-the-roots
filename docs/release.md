@@ -125,4 +125,6 @@ store = **toss**는 운영판 웹 빌드를 `.ait`로 묶어(`tools/toss/build.s
 ### Microsoft Store(0301)
 store = **msstore**는 올리지 않고 **서명하지 않은 MSIX만 만든다**(아티팩트 `nail-windows-msstore-<sha>`, 운영판 그대로) — 상점이 서명한다. Environment가 필요 없다(상점 자격 없음). 패키지 아이디는 `pc/msix/identity.env`(Partner Center 제품 ID, 비밀 아님)에 커밋한다 — 비어 있으면 시험용 아이디로 묶이고 상점이 받지 않는다. 판은 `Cargo.toml` X.Y.Z + `.0`, 같은 판은 다시 못 올린다. 첫 제출·등급(Epic의 Global Rating ID 가져오기)은 `docs/msstore/store-text.md`.
 
+store = **epic-list**는 올리지 않고 읽기만 한다 — BuildPatchTool `-mode=ListBinaries`(`-OnlyLabeled`)로 아티팩트의 바이너리 가운데 **라벨이 붙은 것(지금 살아 있는 판)**과 최근 올린 것을 잡 요약에 적는다. Epic에 어느 판이 나가 있는지를 포털 밖에서 확인할 때 쓴다(공개 상점 페이지·egdata에는 빌드가 안 보인다, 2026-12-01 확인). Environment `store`의 Epic 값이 필요하다.
+
 Steam 파트너 사이트에서 사람이: 데포 셋(OS마다), 실행 옵션(Windows `Nail.exe`, macOS `Nail.app`, Linux `nail`), 업로드 뒤 빌드 목록에서 기본 갈래로 옮기기. Epic 포털에서: 올린 바이너리마다 플랫폼(Windows·macOS)과 업데이트 종류, 실행 파일·인자, 활성화·라벨, EOS·Epic 상점 업적 일괄 올리기(`python3 tools/epic/make_eos_zip.py` → EOS 탭 zip, `--egs` → Epic Games Store 탭 zip — 정의 표에 XP 칸 `user_epic_achievements_xp`, 값은 `docs/epic/epic-store-xp.csv`). 한국에 내면 업데이트마다 content notes.

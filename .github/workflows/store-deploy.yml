@@ -12,14 +12,16 @@ name: store-deploy
 # 5) msstore(0301): build-desktop.yml을 Microsoft Store 판으로 불러 서명하지 않은 MSIX(`nail-windows-msstore-<sha>`)를
 #    아티팩트로만 남긴다(상점 자격이 필요 없어 Environment에 들어가지 않는다). Partner Center에는 사람이 올린다 —
 #    패키지 아이디는 `pc/msix/identity.env`(비밀 아님), 자동 제출(msstore CLI)은 첫 제출이 통과한 뒤에 붙인다.
+# 6) epic-list: 올리지 않고 **읽기만** 한다 — BuildPatchTool `-mode=ListBinaries`로 아티팩트의 바이너리 목록과
+#    라벨이 붙은 것(= 지금 살아 있는 판)을 잡 요약에 적는다. "Epic에 어느 판이 나가 있나"를 포털 밖에서 확인하는 길.
 # 필요한 값(Environment `store`): docs/release.md "상점 업로드".
 on:
   workflow_dispatch:
     inputs:
       store:
-        description: 'steam | epic | play | toss | msstore'
+        description: 'steam | epic | play | toss | msstore | epic-list(읽기만: Epic에 살아 있는 판 확인)'
         type: choice
-        options: [steam, epic, play, toss, msstore]
+        options: [steam, epic, play, toss, msstore, epic-list]
       steam_branch:
         description: '(Steam만) 베타 갈래 이름(SetLive). 기본 갈래로는 사람이 옮긴다 — epic이면 안 쓴다'
         type: string
@@ -233,3 +235,42 @@ jobs:
           }
           up windows build/windows Nail.exe
           up macos build/macos Nail.app/Contents/MacOS/nail
+
+  # 읽기만: 아티팩트에 올라가 있는 바이너리와 라벨(BPT 문서 "How to List Existing Binaries" — 플랫폼을 고르면 Live 라벨이 붙는다).
+  epic-list:
+    if: inputs.store == 'epic-list'
+    runs-on: ubuntu-latest
+    environment: store
+    env:
+      ASSETS_REPO: ${{ secrets.ASSETS_REPO }}
+      ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+      EPIC_ORG_ID: ${{ vars.EPIC_ORG_ID }}
+      EPIC_PRODUCT_ID: ${{ vars.EPIC_PRODUCT_ID }}
+      EPIC_ARTIFACT_ID: ${{ vars.EPIC_ARTIFACT_ID }}
+      EPIC_BPT_CLIENT_ID: ${{ secrets.EPIC_BPT_CLIENT_ID }}
+      EPIC_BPT_CLIENT_SECRET: ${{ secrets.EPIC_BPT_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check settings
+        run: |
+          for v in EPIC_ORG_ID EPIC_PRODUCT_ID EPIC_ARTIFACT_ID EPIC_BPT_CLIENT_ID EPIC_BPT_CLIENT_SECRET; do
+            [ -n "${!v}" ] || { echo "::error::Environment store에 $v가 없다(docs/release.md 상점 업로드)"; exit 1; }
+          done
+          BPT=$(GH_TOKEN="$ASSETS_TOKEN" bash tools/epic/fetch_eos.sh bpt .eos | tail -1)
+          echo "BPT=$PWD/$BPT" >> "$GITHUB_ENV"
+      - name: List binaries
+        run: |
+          list() { # 파일 [덧붙일 인자…]
+            out=$1; shift
+            "$BPT" -OrganizationId="$EPIC_ORG_ID" -ProductId="$EPIC_PRODUCT_ID" -ArtifactId="$EPIC_ARTIFACT_ID" \
+              -ClientId="$EPIC_BPT_CLIENT_ID" -ClientSecretEnvVar=EPIC_BPT_CLIENT_SECRET \
+              -mode=ListBinaries -OutputFile="$out" "$@" > "$out.log" 2>&1 || { tail -n 40 "$out.log"; exit 1; }
+          }
+          list "$RUNNER_TEMP/labeled.json" -OnlyLabeled
+          list "$RUNNER_TEMP/recent.json" -Num=12
+          # 아이디 값은 요약에 그대로 두지 않는다(공개 레포의 로그)
+          hide() { sed -e "s/$EPIC_ORG_ID/<org>/g" -e "s/$EPIC_PRODUCT_ID/<product>/g" -e "s/$EPIC_ARTIFACT_ID/<artifact>/g" "$1"; }
+          {
+            echo "## Epic: 라벨이 붙은 바이너리(지금 살아 있는 판)"; echo '```json'; hide "$RUNNER_TEMP/labeled.json"; echo; echo '```'
+            echo "## Epic: 최근 올린 바이너리 12개"; echo '```json'; hide "$RUNNER_TEMP/recent.json"; echo; echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
