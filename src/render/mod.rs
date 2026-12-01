@@ -23,6 +23,7 @@ mod deep;
 mod descent;
 mod fx;
 pub(crate) use fx::quest_item_shape;
+pub(crate) use hud::icon_mask;
 mod help;
 mod hud;
 mod lights;

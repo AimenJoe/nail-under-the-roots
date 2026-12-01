@@ -599,3 +599,26 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
 - **드릴**: 오른쪽을 보는 한 칸을 `draw_texture_ex`의 회전으로 나아가는 쪽에 맞추고, 0.03초마다 위아래를 뒤집는다 — 비스듬한 홈이 번갈아 뒤집혀 도는 것처럼 보인다.
 - 다시 받은 장신구: 깍정이 모자는 옅은 황갈색 + 초록 잎이라 "갈색 무더기"에서 벗어났고(작게는 빵·호박처럼도 읽힌다), 촉촉한 흙은 잎 위의 흙 + 물방울이라 뜻이 읽힌다.
 - ✦: K1·K3는 평소대로(n 1.05·1.04). K2는 잘려 와서 눈으로 자리를 보고 지웠다((981, 63), 배율 0.32 — 쓰지 않는 덤 칸 위였다).
+
+## 시트 L — 고유 재주 셋 (2026-12-01)
+
+재주 나무의 다른 칸은 그림을 받지 않고 "동작 그림 × 바뀌는 것"으로 그린다(`code-drawn-inventory.md` 8). 고유 재주 셋만 물건에 가까워 받는다.
+마젠타 판(`ref_hub_style.png`). 받은 원본은 `sig_l_v1.png`, 칸은 18(그림 키 14쯤).
+
+```
+Draw three new small ability icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 14 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+The three must be easy to tell apart by SILHOUETTE, not only by color. Do NOT use purple.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, three icons well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no characters.
+1. Venom claws: one mole digging mitt (soft brown) with three big thick cream claws pointing up, the claw tips coated in bright green poison, and one big bright green drop falling from the middle claw.
+2. Thorn foot: one long white rabbit hind foot seen from the side, toes pointing right, with a thick green bramble vine with three big thorns sprouting from the ground right in front of the toes.
+3. Splitting nut: one orange-brown acorn broken into TWO halves flying apart to the left and right, with a jagged zigzag break between them and the dark cap split in two.
+```

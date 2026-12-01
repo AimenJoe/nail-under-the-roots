@@ -459,7 +459,7 @@ fn draw_touch_icon(icon: Icon, c: Vec2, r: f32, col: Color) {
 }
 
 /// 터치 아이콘 12×12(`#` = 칠함). 캐릭터 표(`characters::Icon`)가 버튼마다 고른다.
-fn icon_mask(icon: Icon) -> [&'static str; 12] {
+pub(crate) fn icon_mask(icon: Icon) -> [&'static str; 12] {
     match icon {
         Icon::Claw => [
             "##...##...##",
