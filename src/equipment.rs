@@ -455,6 +455,8 @@ impl Charm {
 /// 동시에 낄 수 있는 장신구 수.
 pub const CHARM_SLOTS: usize = 2;
 /// 들꽃 화관(저널 momo_deep의 보상).
+/// 할매의 실(Naïl의 장신구). 그림(`charms.png`)을 바닥의 "실의 기억"이 같이 쓴다 — 같은 물건이다.
+pub const THREAD: usize = 6;
 pub const CROWN: usize = 10;
 /// 흰 실 매듭(저널 "가족"의 보상, 0165).
 pub const SILK_KNOT: usize = 11;

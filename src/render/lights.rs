@@ -89,6 +89,23 @@ pub(super) fn draw_world_lights(
             Color::new(g.r, g.g, g.b, 0.16 * pulse * k),
         );
     }
+    // 이야기 물건(실의 기억·부탁 물건)의 빛 무리는 여기서 더해서(사장 2026-12-01 판정): 전에는 몸 밑에 보통 섞기의 반투명 원
+    // 하나를 깔아 풀밭에서는 탁한 얼룩, 어두운 굴에서는 회색 원판으로 보였다(반딧불과 같은 일 — KB "빛은 더해서").
+    for (item, at) in w.story.pickups() {
+        let breathe = 0.5 + 0.5 * (t * 1.6).sin();
+        let c = match item {
+            world::StoryItem::Memory => Color::new(0.80, 0.70, 1.0, 1.0),
+            world::StoryItem::Quest(_) => Color::new(1.0, 0.88, 0.62, 1.0),
+            // 시든 꽃잎은 꽃밭에서 "빛 자리"로 읽히게 따로 정한 그림이 있다(0198) — 여기서 더하지 않는다.
+            world::StoryItem::Petal => continue,
+        };
+        soft_glow(
+            vec2(at.x.round() + 0.5, at.y.round()),
+            11.0,
+            c,
+            (0.10 + 0.06 * breathe) * k,
+        );
+    }
     if !mapped {
         if light.is_some() {
             gl_use_default_material();
@@ -230,11 +247,11 @@ pub(super) fn draw_world_lights(
     if let Some(g) = &w.room.grid {
         for (i, p) in doorway_lamp_positions(g, cam, 8.0).into_iter().enumerate() {
             let pulse = 0.8 + 0.2 * (t * 3.0 + i as f32).sin();
-            draw_circle(
-                p.x.round(),
-                (p.y - 2.0).round(),
-                7.0,
-                Color::new(0.20, 0.68, 0.95, 0.10 * pulse * k),
+            soft_glow(
+                vec2(p.x.round(), (p.y - 2.0).round()),
+                9.0,
+                Color::new(0.20, 0.68, 0.95, 1.0),
+                0.10 * pulse * k,
             );
             draw_rectangle(
                 (p.x - 0.5).round(),
@@ -262,6 +279,14 @@ pub(super) fn draw_world_lights(
     draw_ambient(w, cam, true);
     if light.is_some() {
         gl_use_default_material();
+    }
+}
+
+/// 가장자리가 풀린 빛 무리: 같은 색 원 세 겹(바깥일수록 옅게). 원 하나를 한 번에 그리면 가장자리가 또렷해 빛이 아니라
+/// "원판"으로 읽힌다 — 어두운 바닥 위의 파란 빛 한 겹은 회색 딱지였다(사장 2026-12-01 판정). `a`는 가운데의 세기.
+pub(super) fn soft_glow(c: Vec2, r: f32, col: Color, a: f32) {
+    for (k, w) in [(1.0, 0.22), (0.66, 0.36), (0.34, 0.60)] {
+        draw_circle(c.x, c.y, r * k, Color::new(col.r, col.g, col.b, a * w));
     }
 }
 

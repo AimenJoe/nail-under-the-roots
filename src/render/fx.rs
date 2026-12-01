@@ -33,7 +33,7 @@ pub(super) fn draw_story_pickup(
     if glint_only {
         let (x, y) = (at.x.round(), at.y.round());
         let bob = ((time * 1.4).sin() * 0.5).round();
-        draw_circle(x + 0.5, y, 3.5, Color::new(1.0, 0.86, 0.90, 0.16));
+        // 빛 무리는 더하기 패스(`lights::draw_world_lights`)가 그린다 — 여기서 보통 섞기로 원을 얹으면 얼룩이 된다.
         draw_pickup_mark(
             vec2(x, y + 2.0),
             vec2(x, y + bob - 3.0),
@@ -54,18 +54,19 @@ pub(super) fn draw_story_pickup(
 fn draw_memory_thread(at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let breathe = 0.5 + 0.5 * (time * 1.6).sin();
-    draw_circle(
-        x + 0.5,
-        y,
-        9.0,
-        Color::new(0.92, 0.88, 1.0, 0.12 + 0.10 * breathe),
-    );
     let white = Color::new(0.96, 0.94, 0.98, 1.0);
     let lilac = Color::new(0.70, 0.56, 0.86, 1.0);
     let dark = Color::new(0.20, 0.14, 0.24, 1.0);
     // 바닥 장식(버섯·풀)보다 크게(9×7) — 꽃잎처럼 "놓인 물건"으로 읽히게, 숨 쉬듯 한 점씩 떠오른다.
     let bob = ((time * 1.4).sin() * 0.5).round();
     let y = y + bob;
+    // 장신구 "할매의 실"의 그림(`charms.png`)이 같은 물건이다(사장 2026-12-01 판정: 줄무늬 알은 성의 없다) — 있으면 그것을.
+    if crate::art::draw_charm_art(crate::equipment::THREAD, vec2(x + 0.5, y), 1.0, WHITE) {
+        if breathe > 0.85 {
+            draw_rectangle(x - 2.0, y - 3.0, 1.0, 1.0, WHITE);
+        }
+        return;
+    }
     // 둥근 실뭉치: 어두운 테두리 위에 흰 공, 감긴 줄은 비스듬히 두 가닥.
     for (dy, half) in [
         (-3.0, 2.0),
@@ -109,12 +110,6 @@ fn draw_memory_thread(at: Vec2, time: f32) {
 pub(crate) fn draw_quest_item(i: u8, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let breathe = 0.5 + 0.5 * (time * 1.6).sin();
-    draw_circle(
-        x + 0.5,
-        y,
-        9.0,
-        Color::new(1.0, 0.94, 0.80, 0.10 + 0.10 * breathe),
-    );
     let y = y + ((time * 1.4).sin() * 0.5).round();
     quest_item_shape(i, breathe > 0.6, &mut |dx, dy, w, h, c| {
         draw_rectangle(x + dx, y + dy, w, h, c)
@@ -374,12 +369,8 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
         let x = cam.x - 24.0 + (hx * tw + flow.x - cam.x).rem_euclid(tw);
         let y = cam.y - 24.0 + (hy * th + flow.y - cam.y).rem_euclid(th);
         if deep {
-            draw_circle(
-                x.round(),
-                y.round(),
-                3.0,
-                Color::new(color.r, color.g, color.b, color.a * 0.3),
-            );
+            // 빛 알갱이의 무리도 세 겹으로 풀어서(한 겹은 어두운 바닥에서 회색 원판으로 보였다).
+            super::lights::soft_glow(vec2(x.round(), y.round()), 4.5, color, color.a * 0.22);
         }
         draw_rectangle(x.round(), y.round(), size, size, color);
     }

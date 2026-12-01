@@ -512,3 +512,79 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
   (H1 (981,80)·H3 (972,139)·H4 (981,63), 배율 0.34~0.43, n 1.0 — 지운 뒤 크게 봐서 확인). 잘리지 않은 H2는 평소대로(n 1.07).
 - **작게 줄이니 뜻이 흐려진 것**(사장 판정에 묻는다): 깍정이 모자와 촉촉한 흙이 둘 다 "갈색 무더기"로 읽힌다(깍정이의 오톨도톨한 무늬·흙의 물기가 사라짐).
   다시 받는다면 깍정이는 비늘 무늬를 두 색으로 크게·옅은 회갈색으로, 흙은 큰 초록 싹과 물방울을 얹어서.
+
+## 시트 K — 화면으로 보고 고른 나쁜 것들 (2026-12-01)
+
+`code-drawn-inventory.md` "화면으로 본 판정"의 그림으로 바꿀 것 가운데 일곱(재주 나무 칸 그림 서른여섯은 따로). 실의 기억은 받지 않았다 —
+장신구 "할매의 실" 그림(`charms.png` 칸 6)이 같은 물건이라 그것을 쓴다. 세 장 모두 **마젠타 판**(`ref_hub_style.png`), 분홍은 쓰지 않게 적었다.
+받은 원본은 `misc_k<1~3>_v1.png`.
+- K1: 굴의 것 다섯 — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴. 크기가 서로 다르지만 한 장에 받고 변환기가 줄인다.
+  드릴은 **오른쪽을 보는 한 칸**만 받는다: 게임이 나아가는 쪽으로 돌리고, 도는 느낌은 칸을 위아래로 번갈아 뒤집어서(홈이 비스듬하면 뒤집을 때 돈다).
+- K2·K3: 부탁 물건 일곱. K3에는 작게 줄이니 "갈색 무더기"가 된 장신구 둘(깍정이 모자·촉촉한 흙)을 다시 받는 칸을 같이 넣었다.
+
+### K1 — 굴의 것 다섯
+
+```
+Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown SMALL in the game, so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each,
+one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each object is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Do NOT use pink or purple in any of the objects.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no grass, no characters.
+1. Glow mushrooms: two small mushrooms growing side by side, one taller than the other, with round bright cyan caps and short pale stems. (The game adds the glow.)
+2. Thorn root bush: a low, wide tangle of three thick dark wine-red roots arching out of the ground, covered with big pale bone-white thorns pointing outward. It must look painful to step on.
+3. Buried acorn: a small low mound of brown soil with the top half of one orange-brown acorn (with its dark cap) poking out of the middle.
+4. Silk web: a round spider web lying FLAT on the ground, seen from above at an angle so it looks like a wide oval: six thick white silk spokes and two thick white rings. The gaps between the threads are empty (background color).
+5. Claw drill: a short fat cone pointing to the RIGHT, like a drill bit made of ivory-cream mole claws twisted together, with three wide diagonal grooves in a darker tan. The wide round base is on the left, the sharp tip on the right.
+```
+
+### K2 — 부탁 물건 넷
+
+```
+Draw four new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lost thing that a little forest animal asked you to find. The four must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, four items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Wet pebble: one smooth round grey river pebble with a light blue wet shine across the top and one big light-blue water drop sitting on it.
+2. Reed pipe: one short thick flute cut from a pale green-tan reed, lying at a slant, with three big dark finger holes in a row.
+3. Flower seed pouch: one small plump cream cloth pouch tied at the top with a green string, with one big white-and-yellow daisy printed on the front.
+4. Old acorn cap: one big empty acorn cap lying upside down like a little bowl, so the hollow inside is visible, with a big crack on the rim. Pale grey-brown outside with large scale bumps, darker inside.
+```
+
+### K3 — 부탁 물건 셋 + 다시 받는 장신구 둘
+
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+The five must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Dry grass bundle: one sheaf of straw-yellow dry grass tied in the middle with a brown cord, fanning out at both ends like a bow tie.
+2. Glowing mushroom cap: one big round mushroom cap with no stem, bright cyan-blue on top with three big pale spots, seen slightly from above.
+3. Dandelion fluff: three big white dandelion seeds floating together, each one a small brown seed with a round white tuft on top like a tiny umbrella.
+4. Acorn-cap hat: one acorn cap worn as a little hat, shaped like a wide beret, LIGHT tan (not dark brown), with a clear pattern of big two-tone scale squares, a short stem on top, and one small green leaf tucked into the side like a feather.
+5. Moist soil: one round ball of medium-brown soil sitting on a big bright green leaf, with a big light-blue water drop on top of it and a tiny green sprout beside the drop.
+```
