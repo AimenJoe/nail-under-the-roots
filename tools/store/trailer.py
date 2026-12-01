@@ -3,6 +3,7 @@
 
     python3 tools/store/trailer.py <찍은 폴더(tr)> <출력.mp4>
     python3 tools/store/trailer.py --site <찍은 폴더(tr)> site/img/play_en.mp4   # 공식 페이지(영어)용: 같은 장면, 카드·소리 없이 960×540
+    python3 tools/store/trailer.py --cover docs/epic/media/video-cover-1920x1080  # 영상 덮개(.png·.jpg) = 영상의 처음 카드
 
 - 장면은 `tools/store/trailer_capture.js`로 찍는다(영어 화면, 칸 + audio.json + bufs/).
 - 효과음: 게임이 낸 그대로(언제·어느 소리·크기·멈춤)를 칸 시각에 맞춰 다시 섞는다 — 타격감은 게임의 것.
@@ -204,6 +205,11 @@ def site_clip(tr: Path, out: Path):
 def main():
     if sys.argv[1] == "--site":
         site_clip(Path(sys.argv[2]), Path(sys.argv[3]))
+        return
+    if sys.argv[1] == "--cover":  # 영상 덮개 = 영상의 처음 카드(타이틀 그림 + 로고) — <이름>.png와 .jpg
+        stem = Path(sys.argv[2])
+        card(stem.with_suffix(".png"))
+        Image.open(stem.with_suffix(".png")).convert("RGB").save(stem.with_suffix(".jpg"), quality=92, subsampling=0)
         return
     tr, out = Path(sys.argv[1]), Path(sys.argv[2])
     tmp = Path(tempfile.mkdtemp(prefix="trailer_"))
