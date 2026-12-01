@@ -6,7 +6,7 @@
 
 use macroquad::prelude::*;
 
-use super::{App, Hit, Scene};
+use super::{App, Hit, Say, Scene};
 use crate::adventure::{AdvEvent, Interact};
 use crate::cutscene::{self, Cutscene, Face, Speaker};
 use crate::equipment::CHARMS;
@@ -537,8 +537,9 @@ impl App {
                     // 이웃의 부탁(0273 B): 부탁 한마디 / 찾아 온 것을 돌려받는 한마디 + 마을의 흔적.
                     Talk::Quest(q, step) => {
                         use crate::quests::{Step, ALL};
+                        // 개발 시나리오도 기록 사본에는 적는다(슬롯에는 쓰지 않는다 — sandbox, 0269 B3).
+                        crate::quests::advance(&mut self.profile, q, step);
                         if self.recording() {
-                            crate::quests::advance(&mut self.profile, q, step);
                             self.save_profile();
                         }
                         let (line, face) = match step {
@@ -546,9 +547,7 @@ impl App {
                             Step::Thanks => (ALL[q].thanks, Face::Happy),
                         };
                         if step == Step::Thanks {
-                            if let Some(v) = self.world.adv.village.as_mut() {
-                                v.traces[q] = true;
-                            }
+                            self.sync_village();
                             self.journal_ready = crate::journal::ready_count(&self.profile);
                         }
                         self.play(cutscene::talk(
@@ -562,6 +561,8 @@ impl App {
             }
             // 실 고리: 실의 꿈 고르기(0055). 물웅덩이(털빛 비춰 보기)는 0272에서 뺐다 — 풍경으로만 남는다.
             Interact::Dream => self.open_dream(),
+            // 텃밭(0304 G1): 마을 창의 텃밭 탭.
+            Interact::Garden(i) => self.open_garden(i),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
@@ -845,9 +846,9 @@ impl App {
     }
 
     pub(super) fn update_shop(&mut self, a: &Actions, tap_hit: Option<Hit>, dt: f32) {
-        if let Some((_, time)) = self.shop_msg.as_mut() {
-            *time -= dt;
-            if *time <= 0.0 {
+        if let Some(m) = self.shop_msg.as_mut() {
+            m.secs -= dt;
+            if m.secs <= 0.0 {
                 self.shop_msg = None;
             }
         }
@@ -879,7 +880,7 @@ impl App {
             let ware = wares[self.shop_cursor];
             match self.cant_buy(ware) {
                 // 살 수 없으면 묻지 않고 바로 포포가 말한다.
-                Some(why) => self.shop_msg = Some((why, 2.0)),
+                Some(why) => self.shop_msg = Some(Say::plain(why, 2.0)),
                 None => self.shop_ask = Some((self.shop_cursor, true)),
             }
         }
@@ -925,9 +926,9 @@ impl App {
     fn buy(&mut self, ware: Ware) {
         let price = self.ware_cost(ware);
         let w = &mut self.world;
-        let msg: Tr = if w.inv.seeds < price {
+        let msg = if w.inv.seeds < price {
             self.sfx.play(crate::sfx::Id::Deny);
-            |s| s.shop_poor
+            Say::plain(|s| s.shop_poor, 2.0)
         } else {
             let ok = match ware {
                 Ware::Berry => {
@@ -963,13 +964,13 @@ impl App {
             if ok {
                 w.inv.seeds -= price;
                 self.sfx.play(crate::sfx::Id::Buy);
-                |s| s.shop_thanks
+                Say::thanks(|s| s.shop_thanks, 2.0)
             } else {
                 self.sfx.play(crate::sfx::Id::Deny);
-                |s| s.shop_full
+                Say::plain(|s| s.shop_full, 2.0)
             }
         };
-        self.shop_msg = Some((msg, 2.0));
+        self.shop_msg = Some(msg);
     }
 
     pub(super) fn draw_shop(&mut self, ui: &Ui) {
@@ -991,11 +992,11 @@ impl App {
         // 길 무기(0246)까지 물건이 다섯이 되면 넘쳐서 초상화 칸을 44 → 36으로(인사 세 줄 = 36px).
         let face = Rect::new(panel.x + 6.0, panel.y + 22.0, 36.0, 36.0);
         ui.rect(face, ui::PANEL_LIGHT);
-        let happy = self.shop_msg.is_some_and(|(m, _)| tr(m) == s.shop_thanks);
+        let happy = self.shop_msg.is_some_and(|m| m.happy);
         let frame = cutscene::Portrait::POPO.frame(if happy { Face::Happy } else { Face::Normal });
+        // 테두리는 두르지 않는다(마을 창과 같이, 사장 2026-11-27): 초상화가 칸 밖으로 나오게 그려져 있다.
         self.renderer.draw_portrait(ui, face, frame);
-        ui.rect_lines(face, ui::BORDER);
-        let say = self.shop_msg.map(|(m, _)| tr(m)).unwrap_or(s.shop_hi);
+        let say = self.shop_msg.map(|m| tr(m.text)).unwrap_or(s.shop_hi);
         let tx = face.right() + 6.0;
         for (k, l) in ui::wrap(ui, say, panel.right() - tx - 6.0, FONT_PX)
             .iter()
@@ -1220,6 +1221,7 @@ impl App {
             Interact::Seat => s.ia_look,
             Interact::Tree => s.ia_tree,
             Interact::Dream => s.ia_dream,
+            Interact::Garden(_) => s.ia_garden,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
@@ -1234,8 +1236,8 @@ impl App {
             tw,
             FONT_PX + 4.0,
         );
-        // 마을 오른쪽 위의 숫자 두 줄(y 14~39)과 겹치면 말풍선을 그 왼쪽으로 민다(할매·실 고리 곁, 0089).
-        if village && r.y < 40.0 {
+        // 마을 오른쪽 위의 숫자 두 줄(y 18~43)과 겹치면 말풍선을 그 왼쪽으로 민다(할매·실 고리 곁, 0089).
+        if village && r.y < 44.0 {
             let seeds = fill(
                 s.village_seeds,
                 &[&self.profile.count(crate::village::KEY_SEEDS)],
@@ -1279,8 +1281,16 @@ impl App {
             }
             self.profile.set_count(key_pack(p.kind), 0);
         }
+        // 텃밭에서 거둔 산딸기(0304 G1): 짐 꾸리기 한도와 따로.
+        // 가방이 가득이면 넘치는 것은 텃밭 쪽에 남아 다음 런에 들어온다.
+        let room = (t::BERRY_MAX as u32).saturating_sub(self.world.inv.bag.berries as u32);
+        let picked = crate::garden::take_berries(&mut self.profile, room);
+        if picked > 0 {
+            any = true;
+            self.world.inv.bag.berries += picked as u8;
+        }
         if any {
-            crate::profile::save(&self.profile);
+            self.write_profile();
             self.world.juice.toast = Some((|s| s.toast_pack, 3.5));
         }
     }
@@ -1310,7 +1320,7 @@ impl App {
         let n = self.world.knots.glow(n);
         self.profile.add(crate::talents::KEY_LIGHT, n);
         self.profile.add(crate::journal::stat::LIGHT, n);
-        crate::profile::save(&self.profile);
+        self.write_profile();
         n
     }
 
@@ -1351,13 +1361,9 @@ impl App {
         let Some(r) = claim(&mut self.profile, g) else {
             return;
         };
-        crate::profile::save(&self.profile);
+        self.write_profile();
         match r {
-            Reward::Decor(i) => {
-                if let Some(v) = self.world.adv.village.as_mut() {
-                    v.decor[i] = true;
-                }
-            }
+            Reward::Decor(_) => {}
             // 장신구는 바로 가방에(0050). 이번 런의 상자에서는 다시 안 나온다.
             Reward::Charm(c) => {
                 self.world.inv.charm_pool =
@@ -1373,6 +1379,8 @@ impl App {
             }
             Reward::Light(_) | Reward::Seeds(_) | Reward::Tale(_) => {}
         }
+        // 마을에서 받았으면 마을 모습도 기록대로: 꾸미기가 놓이고, 반딧불을 받았으면 우물 위 반딧불·큰 나무 밑동 빛이 따라온다(R41).
+        self.sync_village();
         self.journal_ready = crate::journal::ready_count(&self.profile);
         self.sfx.play(crate::sfx::Id::Heal);
     }

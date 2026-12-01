@@ -18,6 +18,7 @@
 
 ## 갈래(0193)
 - `main` = 운영판, 패치만. `release/v1.0` = 개발판이자 작업 갈래(v0.9.0 배포 뒤, 작업을 여기에 바로 커밋·push — 사장 2026-11-02·11-04). `release/v0.6`은 v0.7.0 배포 뒤 지웠다 — 개발판 별칭 `dev`를 두 갈래가 같이 쓰면 마지막 push가 덮는다.
+- **지금(0310, 2026-11-30)**: 작업 갈래는 `release/v1.1`(2장 = v1.1.0이 쌓인다), `release/v1.0`은 1.0.x를 내는 곳. 버전은 장 = 마이너, 그 사이의 더하기·고침 = 패치. v1.0.2는 PR #30(v1.0.1)이 main에 들어간 뒤 `release/v1.1`의 끊는 자리(2장 코드 직전 커밋, 0310에 해시)를 `release/v1.0`에 합치고 → 버전·릴리스 노트 → PR `release/v1.0 → main`. PR #30보다 먼저 `release/v1.0`에 push하지 않는다(인증 중인 1.0.1이 바뀐다).
 - 패치를 main에 넣었으면 `git checkout release/v1.0 && git merge origin/main` 후 push.
 - 마일스톤을 닫을 때: release 갈래에 main을 합쳐 두고 → 버전 0.x.0·`docs/releases/v0.x.0.md`를 release 갈래에 커밋 → 그 커밋을 `git push origin HEAD:main`(아래 절차 5). 다음 마일스톤 갈래는 새 main에서 판다.
 
@@ -123,5 +124,7 @@ store = **toss**는 운영판 웹 빌드를 `.ait`로 묶어(`tools/toss/build.s
 
 ### Microsoft Store(0301)
 store = **msstore**는 올리지 않고 **서명하지 않은 MSIX만 만든다**(아티팩트 `nail-windows-msstore-<sha>`, 운영판 그대로) — 상점이 서명한다. Environment가 필요 없다(상점 자격 없음). 패키지 아이디는 `pc/msix/identity.env`(Partner Center 제품 ID, 비밀 아님)에 커밋한다 — 비어 있으면 시험용 아이디로 묶이고 상점이 받지 않는다. 판은 `Cargo.toml` X.Y.Z + `.0`, 같은 판은 다시 못 올린다. 첫 제출·등급(Epic의 Global Rating ID 가져오기)은 `docs/msstore/store-text.md`.
+
+store = **epic-list**는 올리지 않고 읽기만 한다 — BuildPatchTool `-mode=ListBinaries`(`-OnlyLabeled`)로 아티팩트의 바이너리 가운데 **라벨이 붙은 것(지금 살아 있는 판)**과 최근 올린 것을 잡 요약에 적는다. Epic에 어느 판이 나가 있는지를 포털 밖에서 확인할 때 쓴다(공개 상점 페이지·egdata에는 빌드가 안 보인다, 2026-12-01 확인). Environment `store`의 Epic 값이 필요하다.
 
 Steam 파트너 사이트에서 사람이: 데포 셋(OS마다), 실행 옵션(Windows `Nail.exe`, macOS `Nail.app`, Linux `nail`), 업로드 뒤 빌드 목록에서 기본 갈래로 옮기기. Epic 포털에서: 올린 바이너리마다 플랫폼(Windows·macOS)과 업데이트 종류, 실행 파일·인자, 활성화·라벨, EOS·Epic 상점 업적 일괄 올리기(`python3 tools/epic/make_eos_zip.py` → EOS 탭 zip, `--egs` → Epic Games Store 탭 zip — 정의 표에 XP 칸 `user_epic_achievements_xp`, 값은 `docs/epic/epic-store-xp.csv`). 한국에 내면 업데이트마다 content notes.

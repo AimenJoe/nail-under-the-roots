@@ -5,7 +5,9 @@
   - ref_hub_b.png: 마을 꾸미기 여섯(꽃밭·반딧불 등·빛나는 버섯·통나무 의자·바람종·깃발 줄)
   - ref_hub_c.png: 마을 꾸미기 다섯(반딧불 병·들꽃 화분·실 그네·물웅덩이·실 고리)
   게임 크기 Naïl(24칸) 옆에 목표 크기로 칠한 색 안내, 마젠타 바탕 8배.
-  - ref_hub_style.png: 그림체 기준 — 이미 게임에 들어간 새 그림(Naïl·포포·부술 것·상자, 모두 나노바나나 원본에서 옮긴 우리 그림) 6배.
+  - ref_hub_style.png: 그림체 기준 — 이미 게임에 들어간 새 그림(Naïl·포포·수수·부술 것·상자·마을 물건·줍는 것, 모두 나노바나나 원본에서
+    옮긴 우리 그림) 6배. **게임 시트에서 읽어 만든다 — Naïl 같은 그림이 바뀌면 다시 돌려서 붙인다**(사장 2026-12-01: v5로 바뀐 뒤에도
+    옛 Naïl이 든 판을 보냈다).
 
 도형 판(a·b·c)은 **붙이지 않는다**(2026-10-28 시트 A 첫 시도): 도형을 그대로 베껴 납작한 색면 + 선뿐인 그림이 왔다
 (KB `image-model-for-game-illustrations` "구도 그림을 붙이면 그 모양을 따라 그린다"). 크기·자리를 우리가 볼 때만 쓰고,
@@ -214,8 +216,13 @@ CELL = 48
 def board(items):
     w = 4 + 24 + 8 + len(items) * (CELL + 6) + 4
     out = Image.new("RGBA", (w * Z, (CELL + 8) * Z), (255, 0, 255, 255))
-    nail = Image.open(HERE.parents[1] / "assets" / "art" / "nail.png").convert("RGBA").crop((0, 0, 24, 24))
-    out.alpha_composite(nail.resize((24 * Z, 24 * Z), Image.NEAREST), (4 * Z, (4 + CELL - 24) * Z))
+    # Naïl은 그림이 있는 자리만 잘라 발을 물건의 발 줄에 맞춘다(칸 크기가 바뀌어도 어긋나지 않게 — 지금 28칸).
+    nail = Image.open(HERE.parents[1] / "assets" / "art" / "nail.png").convert("RGBA").crop((0, 0, 32, 32))
+    nail = nail.crop(nail.getbbox())
+    out.alpha_composite(
+        nail.resize((nail.width * Z, nail.height * Z), Image.NEAREST),
+        ((4 + (24 - nail.width) // 2) * Z, (4 + FOOT - nail.height) * Z),
+    )
     for i, fn in enumerate(items):
         p = Pad(CELL, CELL)
         fn(p, CELL / 2)
@@ -223,21 +230,35 @@ def board(items):
     return out
 
 
-def style_board():
-    """그림체 판: 우리 새 그림 몇 칸을 발 줄을 맞춰 6배로(마젠타 바탕)."""
+def style_board(bg=(255, 0, 255)):
+    """그림체 판: 우리 새 그림 몇 칸을 발 줄을 맞춰 6배로(마젠타 바탕).
+
+    칸마다 그림이 있는 자리만 잘라 아래를 맞춘다 — 칸 크기를 숫자로 적어 두면 시트가 바뀔 때 어긋난다(Naïl이 24칸에서
+    28칸이 된 뒤에도 24로 잘라 몸이 잘린 채 붙였다, 사장 2026-11-27 "저 캐릭터 그림도 좀 이상한데"). 마을 물건을 받을 때
+    쓰는 판이라 이미 들어간 마을 물건(그루터기·바위·통나무 자리, `hub.png`)도 넣는다.
+    """
     art = HERE.parents[1] / "assets" / "art"
-    cells = [
-        (Image.open(art / "nail.png").convert("RGBA").crop((0, 0, 24, 24)), 22),
-        (Image.open(art / "popo.png").convert("RGBA").crop((0, 0, 32, 32)), 30),
-        (Image.open(art / "susu.png").convert("RGBA").crop((0, 0, 32, 32)), 30),
-    ] + [(Image.open(art / "props.png").convert("RGBA").crop((c * 24, 0, c * 24 + 24, 24)), 22) for c in (0, 1, 2, 4)]
-    k, foot = 6, 34
-    w = sum(c.width for c, _ in cells) + 4 * (len(cells) + 1)
-    out = Image.new("RGBA", (w, foot + 4), (255, 0, 255, 255))
-    x = 4
-    for c, f in cells:
-        out.alpha_composite(c, (x, foot - f))
-        x += c.width + 4
+
+    def cell(name, size, col):
+        im = Image.open(art / name).convert("RGBA").crop((col * size, 0, (col + 1) * size, size))
+        return im.crop(im.getbbox())
+
+    cells = [cell("nail.png", 32, 0), cell("popo.png", 32, 0), cell("susu.png", 32, 0)]
+    cells += [cell("props.png", 24, c) for c in (0, 1, 2, 4)]
+    # 화덕 돌 고리(칸 1)는 바닥에 누운 것의 각도 기준: 물웅덩이·샘을 받을 때 "이 고리와 같은 각도로"라고 쓴다(2026-11-27 —
+    # 각도 기준 없이 받은 샘은 돌 테두리 옆면이 보여 우물처럼 서 있었다).
+    cells += [cell("hub.png", 48, c) for c in (2, 3, 4, 1)]
+    # 줍는 것 넷(씨앗·뿌리 심장·산딸기·지렁이, `loot.png`): 작은 물건·아이콘(시트 G·H)을 받을 때 "작은 것은 이만큼 단순하게"의 기준.
+    # 반딧불은 뺀다 — 꽁무니 테두리를 일부러 걷은 그림이라(`loot_ai.bare_light`) 기준으로 주면 테두리 없는 그림이 온다.
+    cells += [cell("loot.png", 16, c) for c in (1, 2, 3, 4)]
+    k, gap = 6, 5
+    h = max(c.height for c in cells) + 2 * gap
+    w = sum(c.width for c in cells) + gap * (len(cells) + 1)
+    out = Image.new("RGBA", (w, h), (*bg, 255))
+    x = gap
+    for c in cells:
+        out.alpha_composite(c, (x, h - gap - c.height))
+        x += c.width + gap
     return out.resize((out.width * k, out.height * k), Image.NEAREST)
 
 
@@ -246,6 +267,8 @@ def main():
     for k, items in SHEETS.items():
         board(items).save(OUT / f"ref_hub_{k}.png")
     style_board().save(OUT / "ref_hub_style.png")
+    # 파란 바탕 판: 분홍·흰 물건을 받을 때(시트 G2 — 마젠타 바탕을 주문했더니 분홍 꽃잎 때문에 모델이 바탕을 흰색으로 바꿔 왔다).
+    style_board((0, 0, 255)).save(OUT / "ref_hub_style_blue.png")
     print(", ".join(f"ref_hub_{k}.png" for k in SHEETS), "+ ref_hub_style.png")
 
 

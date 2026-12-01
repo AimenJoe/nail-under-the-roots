@@ -3,7 +3,8 @@
 
 use macroquad::prelude::*;
 
-use super::{App, Hit, Scene};
+use super::{App, Hit, Say, Scene};
+use crate::characters::Icon;
 use crate::equipment::Character;
 use crate::i18n::{self, fill, tr, Tr};
 use crate::input::{Actions, Verb};
@@ -66,10 +67,7 @@ impl App {
 
     /// 맡긴 반딧불로 지금 깨울 수 있는 재주 칸이 있나(어느 캐릭터든). 나무 밑동 빛·HUD가 본다(0061).
     pub(super) fn tree_affordable(&self) -> bool {
-        let have = self.profile.count(crate::talents::KEY_LIGHT);
-        self.tree_chars()
-            .iter()
-            .any(|&ch| self.tree_view(ch).affordable(have))
+        crate::talents::any_affordable(&self.profile)
     }
 
     /// 큰 나무의 줄 수(갈래 셋 — 모든 캐릭터 같은 꼴, 0247).
@@ -99,9 +97,9 @@ impl App {
     /// 닫기: 뒤로·✕·바깥. 캐릭터 탭은 LB·RB(0142·0195).
     pub(super) fn update_tree(&mut self, a: &Actions, tap_hit: Option<Hit>, dt: f32) {
         use crate::talents::{key_awake, key_pick, Node, KEY_LIGHT};
-        if let Some((_, t)) = self.shop_msg.as_mut() {
-            *t -= dt;
-            if *t <= 0.0 {
+        if let Some(m) = self.shop_msg.as_mut() {
+            m.secs -= dt;
+            if m.secs <= 0.0 {
                 self.shop_msg = None;
             }
         }
@@ -157,30 +155,32 @@ impl App {
                         self.profile.set_count(KEY_LIGHT, have - cost);
                         self.profile.set(&key_awake(ch, slot, side));
                         self.profile.set_count(&pick, side as u32 + 1);
-                        self.shop_msg = Some((|s| s.tree_awake, 2.5));
+                        self.shop_msg = Some(Say::plain(|s| s.tree_awake, 2.5));
                         self.sfx.play(crate::sfx::Id::Heal);
                     } else if self.profile.count(&pick) == side as u32 + 1 {
                         self.profile.set_count(&pick, 0);
-                        self.shop_msg = Some((|s| s.tree_unequip, 2.0));
+                        self.shop_msg = Some(Say::plain(|s| s.tree_unequip, 2.0));
                     } else {
                         self.profile.set_count(&pick, side as u32 + 1);
-                        self.shop_msg = Some((|s| s.tree_equip, 2.0));
+                        self.shop_msg = Some(Say::plain(|s| s.tree_equip, 2.0));
                         self.sfx.play(crate::sfx::Id::Emerge);
                     }
                 }
                 Node::Plus(_) | Node::Sig if awake => {
-                    self.shop_msg = Some((|s| s.tree_always, 1.5));
+                    self.shop_msg = Some(Say::plain(|s| s.tree_always, 1.5));
                 }
                 Node::Plus(_) | Node::Sig => {
                     self.profile.set_count(KEY_LIGHT, have - cost);
                     if let Some(k) = self.tree_view(ch).key(row, depth) {
                         self.profile.set(&k);
                     }
-                    self.shop_msg = Some((|s| s.tree_awake, 2.5));
+                    self.shop_msg = Some(Say::plain(|s| s.tree_awake, 2.5));
                     self.sfx.play(crate::sfx::Id::Heal);
                 }
             }
-            crate::profile::save(&self.profile);
+            self.write_profile();
+            // 반딧불을 썼다: 우물 위 반딧불 단계와 밑동 빛이 바로 따라온다(R41 — 전에는 마을에 다시 들어와야 우물이 줄었다).
+            self.sync_village();
             if ch == self.world.character {
                 let before = self.world.player.stats.max_hp;
                 self.world.player.talents = self.talents();
@@ -272,7 +272,7 @@ impl App {
     /// 일시정지 재주 탭 그림: 큰 나무 칸 그대로 + 고른 칸의 이름·설명·상태.
     pub(super) fn draw_pause_tree(&mut self, ui: &Ui, c: Rect) {
         let ch = self.world.character;
-        let row_h = 16.0;
+        let row_h = CELL + 2.0;
         let cursor = self.pause_tree_cursor;
         self.draw_tree_grid(ui, ch, (c.x, c.x + 52.0), row_h, Some(cursor), &|y| {
             Some(c.y + y)
@@ -302,7 +302,7 @@ impl App {
         y_at: &dyn Fn(f32) -> Option<f32>,
     ) {
         use crate::talents::{key_pick, Node, KEY_LIGHT};
-        let (cell_w, gap) = (14.0, 4.0);
+        let (cell_w, gap) = (CELL, 4.0);
         let have = self.profile.count(KEY_LIGHT);
         let target = cursor.filter(|&(r, c)| !self.tree_cell_awake(ch, r, c));
         let label_w = x0 - label_x - 4.0;
@@ -353,15 +353,15 @@ impl App {
                     ready: open && !awake && cost <= have,
                 };
                 let pic = match nodes[d] {
-                    Node::Pick(_) => Pic::Pick(side as u8),
-                    Node::Plus(boon) => Pic::Boon(boon),
+                    Node::Pick(slot) => pick_pic(ch, slot, side),
+                    Node::Plus(boon) => boon_pic(boon),
                     Node::Sig => Pic::Sig(ch.def().signature),
                 };
                 draw_cell(ui, cell, pic, look);
                 if pick_pair && side == 1 {
                     // 고르기 짝(사장 2026-11-23 "둘 중 하나가 안 보인다"): 두 칸을 한 틀로 묶는다 — 칸 그림은 갈림의 왼쪽·오른쪽 가지.
                     ui.rect_lines(
-                        // 위아래는 1px만 — 일시정지 재주 탭은 줄 간격이 16px(칸 14)이라 더 크면 다음 줄 칸에 닿는다.
+                        // 위아래는 1px만 — 일시정지 재주 탭은 줄 간격이 칸 + 2px이라 더 크면 다음 줄 칸에 닿는다.
                         Rect::new(
                             cell.x - cell_w - 3.0,
                             cell.y - 1.0,
@@ -415,7 +415,7 @@ impl App {
                 other = Some(self.tree_node(ch, cur_r, d, 1 - side).1);
             }
             let state = match (self.shop_msg, tree(ch)[cur_r].1[d]) {
-                (Some((m, _)), _) => tr(m).to_string(),
+                (Some(m), _) => tr(m.text).to_string(),
                 _ if !awake => path_line(),
                 (None, Node::Pick(slot))
                     if self.profile.count(&key_pick(ch, slot)) == side as u32 + 1 =>
@@ -512,7 +512,7 @@ impl App {
             }
         }
         let rows = self.tree_rows();
-        let row_h = 18.0;
+        let row_h = CELL + 4.0;
         let y0 = panel.y + 21.0;
         let cursor = self.tree_cursor;
         self.draw_tree_grid(
@@ -564,230 +564,195 @@ struct Look {
     ready: bool,
 }
 
-/// 칸 속 그림(0247): 덤의 종류마다 하나, 고르기 칸은 갈림(쪽 0 = 왼쪽 가지, 1 = 오른쪽 가지가 밝다), 고유 재주는 캐릭터마다(독 방울·가시·갈라진 열매).
-#[derive(Clone, Copy)]
+/// 칸 속 그림(사장 2026-12-01 "응 그러자"): 재주는 물건이 아니라 **어느 동작이 어떻게 달라지나**라, 터치 버튼에 쓰는 동작 그림
+/// (`characters::Icon` — 플레이어가 이미 버튼으로 익힌 그림)에 "바뀌는 것" 표시를 붙인다. 전에는 덤마다 7×7 한 색 기호였고
+/// 뜻이 그림으로 읽히지 않았다(화면 판정). 고유 재주만은 물건에 가까워 따로 그림을 둔다.
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Pic {
-    Boon(crate::talents::Boon),
-    Pick(u8),
+    Glyph(Sub, Change),
     Sig(crate::talents::Signature),
 }
 
-/// 7×7 점 그림(`#` = 칠함)과 색.
-fn pic_pattern(p: Pic) -> ([&'static str; 7], Color) {
-    use crate::talents::{Boon, Signature};
-    match p {
-        Pic::Boon(Boon::DeepBreath) => (
-            [
-                "...#...", "..###..", ".......", "#######", "#.#.#.#", "#######", ".......",
-            ],
-            Color::new(0.74, 0.58, 0.4, 1.0),
-        ),
-        Pic::Boon(Boon::Quake) => (
-            [
-                "#.....#", ".#...#.", "..#.#..", "...#...", "..###..", ".#####.", "#######",
-            ],
-            Color::new(0.8, 0.62, 0.42, 1.0),
-        ),
-        Pic::Boon(Boon::Tremor) => (
-            [
-                "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#...",
-            ],
-            Color::new(0.98, 0.9, 0.4, 1.0),
-        ),
-        Pic::Boon(Boon::BeatClaw) => (
-            [
-                "..####.", "..#..#.", "..#..#.", "..#..#.", "###.##.", "###.##.", ".......",
-            ],
-            Color::new(0.78, 0.6, 0.98, 1.0),
-        ),
-        Pic::Boon(Boon::Edge) => (
-            [
-                ".....##", "....###", "...###.", "..###..", ".###...", "##.....", "#......",
-            ],
-            Color::new(0.9, 0.92, 0.96, 1.0),
-        ),
-        Pic::Boon(Boon::DrillEdge) => (
-            [
-                "#......", "###....", "#####..", "#######", "#####..", "###....", "#......",
-            ],
-            Color::new(0.86, 0.82, 0.74, 1.0),
-        ),
-        Pic::Boon(Boon::LongBore) => (
-            [
-                "#......", "##.....", "####...", "#######", "####...", "##.....", "#......",
-            ],
-            Color::new(0.7, 0.62, 0.52, 1.0),
-        ),
-        Pic::Boon(Boon::Ki) => (
-            [
-                "..###..", ".#...#.", "#..#..#", "#.###.#", "#..#..#", ".#...#.", "..###..",
-            ],
-            Color::new(0.45, 0.9, 0.9, 1.0),
-        ),
-        Pic::Boon(Boon::ParryLight) => (
-            [
-                "#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#",
-            ],
-            Color::new(1.0, 0.95, 0.7, 1.0),
-        ),
-        Pic::Boon(Boon::FarHop) => (
-            [
-                "....#..", "...#.#.", "..#...#", ".#.....", "#......", "##.....", ".......",
-            ],
-            Color::new(0.96, 0.7, 0.8, 1.0),
-        ),
-        Pic::Boon(Boon::QuickHop) => (
-            [
-                "...#...", "..#.#..", ".#...#.", ".......", "...#...", "..#.#..", ".#...#.",
-            ],
-            Color::new(0.96, 0.62, 0.84, 1.0),
-        ),
-        Pic::Boon(Boon::Fleet) => (
-            [
-                ".......", "####...", ".......", "######.", ".......", "###....", ".......",
-            ],
-            Color::new(0.58, 0.9, 0.52, 1.0),
-        ),
-        Pic::Boon(Boon::Haste) => (
-            [
-                "#..#...", ".#..#..", "..#..#.", "...#..#", "..#..#.", ".#..#..", "#..#...",
-            ],
-            Color::new(0.55, 0.8, 0.98, 1.0),
-        ),
-        Pic::Boon(Boon::Knock) => (
-            [
-                "...#...", "...##..", "#######", "#######", "...##..", "...#...", ".......",
-            ],
-            Color::new(0.96, 0.62, 0.3, 1.0),
-        ),
-        Pic::Boon(Boon::Stomp) => (
-            [
-                ".......", "..###..", "..###..", "..###..", "#######", "#.....#", ".......",
-            ],
-            Color::new(0.9, 0.7, 0.5, 1.0),
-        ),
-        Pic::Boon(Boon::Daze) => (
-            [
-                "#.#.#.#", ".......", "..###..", ".#...#.", ".#...#.", "..###..", ".......",
-            ],
-            Color::new(0.98, 0.9, 0.4, 1.0),
-        ),
-        Pic::Boon(Boon::ExtraHop) => (
-            [
-                "...#...", "...#...", "#######", "...#...", "...#...", ".......", "#.#.#.#",
-            ],
-            Color::new(0.96, 0.7, 0.8, 1.0),
-        ),
-        Pic::Boon(Boon::Spring) => (
-            [
-                "#######", ".....#.", "....#..", "...#...", "..#....", ".#.....", "#######",
-            ],
-            Color::new(0.62, 0.86, 0.62, 1.0),
-        ),
-        Pic::Boon(Boon::Charge) => (
-            [
-                "....##.", "...##..", "..####.", ".####..", "..##...", ".##....", ".#.....",
-            ],
-            Color::new(0.98, 0.8, 0.3, 1.0),
-        ),
-        Pic::Boon(Boon::Heft) => (
-            [
-                "..###..", ".#####.", "#######", "#######", "#######", ".#####.", "..###..",
-            ],
-            Color::new(0.8, 0.58, 0.34, 1.0),
-        ),
-        Pic::Boon(Boon::BigNut) => (
-            [
-                "..#.#..", ".#####.", "#######", "#######", "#######", ".#####.", "..###..",
-            ],
-            Color::new(0.86, 0.52, 0.3, 1.0),
-        ),
-        Pic::Boon(Boon::Cache) => (
-            [
-                ".......", "..#.#..", ".#####.", ".#####.", "#######", "#.....#", "#######",
-            ],
-            Color::new(0.74, 0.54, 0.34, 1.0),
-        ),
-        Pic::Boon(Boon::Blast) => (
-            [
-                "#..#..#", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "#..#..#",
-            ],
-            Color::new(0.98, 0.66, 0.32, 1.0),
-        ),
-        Pic::Boon(Boon::Fuse) => (
-            [
-                "....#..", "...#...", "..###..", ".#####.", ".#####.", "..###..", ".......",
-            ],
-            Color::new(0.95, 0.5, 0.3, 1.0),
-        ),
-        Pic::Boon(Boon::Bound) => (
-            [
-                "#......", "##.....", "#.#....", "#..#...", "#...#..", "#....#.", "#######",
-            ],
-            Color::new(0.8, 0.6, 0.4, 1.0),
-        ),
-        Pic::Boon(Boon::Nimble) => (
-            [
-                "...#...", "..###..", ".#.#.#.", "...#...", ".......", ".#####.", "#######",
-            ],
-            Color::new(0.74, 0.58, 0.4, 1.0),
-        ),
-        Pic::Boon(Boon::Scamper) => (
-            [
-                ".......", "###....", ".......", "#####..", ".......", "#######", ".......",
-            ],
-            Color::new(0.7, 0.86, 0.5, 1.0),
-        ),
-        Pic::Boon(Boon::Aftershock) => (
-            [
-                "#.....#", ".#.#.#.", ".......", "..###..", ".#####.", "#.....#", "#######",
-            ],
-            Color::new(0.86, 0.70, 0.46, 1.0),
-        ),
-        Pic::Boon(Boon::EarthClaw) => (
-            [
-                "#.#.#..", "#.#.#..", "#.#.#..", ".#.#.#.", ".......", ".#.#.#.", "#######",
-            ],
-            Color::new(0.78, 0.56, 0.34, 1.0),
-        ),
-        Pic::Boon(Boon::Pins) => (
-            [
-                "...#...", "..###..", "...#...", ".#...#.", "###.###", ".#...#.", "##...##",
-            ],
-            Color::new(0.96, 0.80, 0.88, 1.0),
-        ),
-        Pic::Boon(Boon::Ricochet) => (
-            [
-                "#......", "#.#....", "#..#...", "#...#..", "#..#...", "#.#....", "#......",
-            ],
-            Color::new(0.86, 0.62, 0.32, 1.0),
-        ),
-        // 갈림: 줄기 + 이 칸의 가지만(다른 가지는 `draw_cell`이 옅게).
-        Pic::Pick(0) => (
-            [
-                "##.....", "###....", ".###...", "..####.", "...#...", "...#...", "..###..",
-            ],
-            ui::ACCENT,
-        ),
-        Pic::Pick(_) => (
-            [
-                ".....##", "....###", "...###.", ".####..", "...#...", "...#...", "..###..",
-            ],
-            ui::ACCENT,
-        ),
-        Pic::Sig(Signature::Thorns) => (
+/// 어느 동작인가.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Sub {
+    /// 터치 버튼의 동작 그림.
+    Touch(Icon),
+    /// 받아치기(버튼이 따로 없다): 막대에서 튕겨 나가는 화살.
+    Parry,
+    /// 걷기·달리기: 내딛는 두 다리.
+    Walk,
+}
+
+/// 무엇이 바뀌나(5×5 표시, 색으로도 갈린다).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Change {
+    Far,
+    Wide,
+    Fast,
+    Hard,
+    Long,
+    Stun,
+    Gauge,
+    More,
+    Beat,
+    Guard,
+}
+
+impl Change {
+    fn mask(self) -> [&'static str; 5] {
+        match self {
+            Change::Far => ["..#..", "...#.", "#####", "...#.", "..#.."],
+            Change::Wide => [".###.", "#...#", "#...#", "#...#", ".###."],
+            Change::Fast => ["#.#..", ".#.#.", "..#.#", ".#.#.", "#.#.."],
+            Change::Hard => ["..#..", ".###.", "#####", ".###.", ".###."],
+            Change::Long => ["#####", ".###.", "..#..", ".###.", "#####"],
+            Change::Stun => ["#.#.#", ".###.", "#####", ".###.", "#.#.#"],
+            Change::Gauge => ["..#..", ".###.", "#####", "#####", ".###."],
+            Change::More => ["..#..", "..#..", "#####", "..#..", "..#.."],
+            Change::Beat => ["..###", "..#.#", "..#..", "###..", "###.."],
+            Change::Guard => ["#####", "#####", "#####", ".###.", "..#.."],
+        }
+    }
+
+    fn color(self) -> Color {
+        let (r, g, b) = match self {
+            Change::Far => (0.47, 0.78, 1.0),
+            Change::Wide => (1.0, 0.78, 0.35),
+            Change::Fast => (0.55, 0.92, 0.55),
+            Change::Hard => (1.0, 0.47, 0.43),
+            Change::Long => (0.78, 0.67, 1.0),
+            Change::Stun => (1.0, 0.94, 0.47),
+            Change::Gauge => (0.43, 0.90, 0.90),
+            Change::More => (1.0, 0.93, 0.70),
+            Change::Beat => (1.0, 0.60, 0.80),
+            Change::Guard => (0.70, 0.76, 0.88),
+        };
+        Color::new(r, g, b, 1.0)
+    }
+}
+
+const PARRY_MASK: [&str; 12] = [
+    "..##........",
+    "..##...#....",
+    "..##...##...",
+    "..##....##..",
+    "..##.....##.",
+    "..##.#######",
+    "..##.#######",
+    "..##.....##.",
+    "..##....##..",
+    "..##...##...",
+    "..##...#....",
+    "..##........",
+];
+const WALK_MASK: [&str; 12] = [
+    "............",
+    ".....##.....",
+    ".....##.....",
+    "....####....",
+    "....####....",
+    "...##..##...",
+    "...##..##...",
+    "..##....##..",
+    "..##....##..",
+    ".##......##.",
+    "###......###",
+    "............",
+];
+
+/// 늘 켜지는 덤 → 동작 × 바뀌는 것. `_` 없이 — 덤을 더하면 여기서 컴파일이 멈춘다.
+fn boon_pic(b: crate::talents::Boon) -> Pic {
+    use crate::talents::Boon;
+    use Change::*;
+    let t = Sub::Touch;
+    let (sub, ch) = match b {
+        // Naïl
+        Boon::DeepBreath => (t(Icon::Mound), Long),
+        Boon::Quake => (t(Icon::Mound), Wide),
+        Boon::Tremor => (t(Icon::Mound), Stun),
+        Boon::Aftershock => (t(Icon::Mound), More),
+        Boon::EarthClaw => (t(Icon::Mound), Hard),
+        Boon::BeatClaw => (t(Icon::Claw), Beat),
+        Boon::Edge => (t(Icon::Claw), Hard),
+        Boon::DrillEdge => (t(Icon::Drill), Hard),
+        Boon::LongBore => (t(Icon::Drill), Far),
+        Boon::Ki => (t(Icon::Drill), Gauge),
+        Boon::ParryLight => (Sub::Parry, Gauge),
+        // 모모
+        Boon::FarHop => (t(Icon::Hop), Far),
+        Boon::QuickHop => (t(Icon::Hop), Fast),
+        Boon::Fleet => (Sub::Walk, Fast),
+        Boon::Spring => (Sub::Walk, Far),
+        Boon::Haste => (t(Icon::Paw), Fast),
+        Boon::Knock => (t(Icon::Paw), Far),
+        Boon::Pins => (t(Icon::Paw), Hard),
+        Boon::Stomp => (t(Icon::Chain), Wide),
+        Boon::Daze => (t(Icon::Chain), Stun),
+        Boon::ExtraHop => (t(Icon::Chain), More),
+        // 도토
+        Boon::Charge => (t(Icon::Acorn), Fast),
+        Boon::Heft => (t(Icon::Acorn), Stun),
+        Boon::BigNut => (t(Icon::Acorn), Hard),
+        Boon::Ricochet => (t(Icon::Acorn), More),
+        Boon::Cache => (t(Icon::Bury), More),
+        Boon::Blast => (t(Icon::Bury), Wide),
+        Boon::Fuse => (t(Icon::Bury), Fast),
+        Boon::Bound => (t(Icon::Leap), Far),
+        Boon::Nimble => (t(Icon::Leap), Fast),
+        Boon::Scamper => (Sub::Walk, Fast),
+    };
+    Pic::Glyph(sub, ch)
+}
+
+/// 둘 중 하나 고르기 칸 → 동작(자리마다, 캐릭터의 버튼 그림) × 그 쪽이 바꾸는 것.
+fn pick_pic(ch: Character, slot: crate::talents::Slot, side: usize) -> Pic {
+    use crate::talents::Slot;
+    use Change::*;
+    let touch = ch.def().touch;
+    let sub = match slot {
+        Slot::Burrow => Sub::Touch(touch[1]),
+        Slot::Drill => Sub::Touch(touch[2]),
+        Slot::Parry => Sub::Parry,
+        Slot::Eat => Sub::Touch(Icon::Berry),
+    };
+    let pair = match (ch, slot) {
+        // Naïl: 깊은 굴·얕은 굴 / 되받아치기·빛 모으기 / 긴 드릴·짧은 드릴 / 꼭꼭 씹기·한입에
+        (Character::Mole, Slot::Burrow) => [Long, Fast],
+        (Character::Mole, Slot::Parry) => [Hard, Gauge],
+        (Character::Mole, Slot::Drill) => [Far, Gauge],
+        (Character::Mole, Slot::Eat) => [More, Fast],
+        // 모모: 먼 깡충·발 구르기 / 깡충 되감기·넘어뜨리기 / 네 번 뛰기·높이 뛰기 / 먹고 깡충·풀잎 숨기
+        (Character::Momo, Slot::Burrow) => [Far, Wide],
+        (Character::Momo, Slot::Parry) => [Fast, Stun],
+        (Character::Momo, Slot::Drill) => [More, Wide],
+        (Character::Momo, Slot::Eat) => [Fast, Guard],
+        // 도토: 떨구고 뛰기·가벼운 발 / 되던지기·다람쥐 눈 / 한가득 묻기·빨리 터지기 / 까먹기·씨 뱉기
+        (Character::Doto, Slot::Burrow) => [More, Fast],
+        (Character::Doto, Slot::Parry) => [More, Wide],
+        (Character::Doto, Slot::Drill) => [More, Fast],
+        (Character::Doto, Slot::Eat) => [Gauge, More],
+    };
+    Pic::Glyph(sub, pair[side.min(1)])
+}
+
+/// 고유 재주의 옛 7×7 그림과 색(그림 `sig.png`가 없을 때 두 배로 찍는다).
+fn sig_pattern(sig: crate::talents::Signature) -> ([&'static str; 7], Color) {
+    use crate::talents::Signature;
+    match sig {
+        Signature::Thorns => (
             [
                 "#..#..#", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "#..#..#",
             ],
             Color::new(0.62, 0.80, 0.40, 1.0),
         ),
-        Pic::Sig(Signature::Split) => (
+        Signature::Split => (
             [
                 "..#.#..", ".##.##.", "###.###", "###.###", "###.###", ".##.##.", "..#.#..",
             ],
             Color::new(0.80, 0.58, 0.34, 1.0),
         ),
-        Pic::Sig(Signature::Venom) => (
+        Signature::Venom => (
             [
                 "...#...", "...#...", "..###..", ".#####.", ".##.##.", ".#####.", "..###..",
             ],
@@ -795,6 +760,9 @@ fn pic_pattern(p: Pic) -> ([&'static str; 7], Color) {
         ),
     }
 }
+
+/// 칸의 한 변(동작 그림 12 + 둘레 3씩).
+const CELL: f32 = 18.0;
 
 /// 칸 하나: 바탕·테두리·그림·표시.
 fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
@@ -809,42 +777,119 @@ fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
         ui::BORDER
     };
     ui.rect_lines(cell, edge);
-    let (rows, col) = pic_pattern(pic);
+    // 잠긴 칸도 무슨 재주인지는 읽혀야 한다(앞을 보고 모으려면): 전의 0.2는 동작 그림이 거의 안 보였다.
     let alpha = if l.on {
         1.0
     } else if l.awake {
-        0.6
+        0.7
     } else if l.open {
-        0.45
+        0.5
     } else {
-        0.2
+        0.3
     };
-    let col = Color::new(col.r, col.g, col.b, alpha);
-    let (ox, oy) = (cell.x + 3.5, cell.y + 3.5);
-    if let Pic::Pick(side) = pic {
-        // 고르지 않은 쪽 가지를 옅게: 두 칸이 한 갈림의 왼쪽·오른쪽이라는 것이 보인다.
-        let (rows, _) = pic_pattern(Pic::Pick(1 - side));
-        let faint = Color::new(col.r, col.g, col.b, alpha * 0.3);
-        for (y, line) in rows.iter().take(3).enumerate() {
+    let dots = |rows: &[&str], x0: f32, y0: f32, k: f32, col: Color| {
+        for (y, line) in rows.iter().enumerate() {
             for (x, ch) in line.bytes().enumerate() {
                 if ch == b'#' {
-                    ui.rect(Rect::new(ox + x as f32, oy + y as f32, 1.0, 1.0), faint);
+                    ui.rect(Rect::new(x0 + x as f32 * k, y0 + y as f32 * k, k, k), col);
                 }
             }
         }
-    }
-    for (y, line) in rows.iter().enumerate() {
-        for (x, ch) in line.bytes().enumerate() {
-            if ch == b'#' {
-                ui.rect(Rect::new(ox + x as f32, oy + y as f32, 1.0, 1.0), col);
+    };
+    match pic {
+        Pic::Glyph(sub, change) => {
+            let ink = Color::new(ui::TEXT.r, ui::TEXT.g, ui::TEXT.b, alpha);
+            let mask = match sub {
+                Sub::Touch(icon) => crate::render::icon_mask(icon),
+                Sub::Parry => PARRY_MASK,
+                Sub::Walk => WALK_MASK,
+            };
+            dots(&mask, cell.x + 2.0, cell.y + 2.0, 1.0, ink);
+            // 바뀌는 것: 오른쪽 아래 어두운 칸 위에 색 표시.
+            let (bx, by) = (cell.right() - 8.0, cell.bottom() - 8.0);
+            ui.rect(Rect::new(bx, by, 7.0, 7.0), ui::PANEL);
+            let c = change.color();
+            dots(
+                &change.mask(),
+                bx + 1.0,
+                by + 1.0,
+                1.0,
+                Color::new(c.r, c.g, c.b, (alpha * 1.6).min(1.0)),
+            );
+        }
+        Pic::Sig(sig) => {
+            // 받은 그림(`sig.png`)이 있으면 그것을(상태는 투명도로), 없으면 옛 점 그림을 두 배로.
+            use crate::talents::Signature;
+            let i = match sig {
+                Signature::Venom => 0,
+                Signature::Thorns => 1,
+                Signature::Split => 2,
+            };
+            let mid = ui.px(vec2(cell.x + cell.w / 2.0, cell.y + cell.h / 2.0));
+            // 색이 있는 그림은 같은 투명도에서 한 색 기호보다 어둡게 가라앉는다 — 잠긴 칸도 무엇인지 보이게 조금 덜 흐리게.
+            if crate::art::draw_sig_art(i, mid, ui.scale, Color::new(1.0, 1.0, 1.0, alpha.sqrt())) {
+                if l.ready {
+                    ui.rect(
+                        Rect::new(cell.right() - 3.0, cell.y + 1.0, 2.0, 2.0),
+                        ui::ACCENT,
+                    );
+                }
+                return;
             }
+            let (rows, col) = sig_pattern(sig);
+            dots(
+                &rows,
+                cell.x + 2.0,
+                cell.y + 2.0,
+                2.0,
+                Color::new(col.r, col.g, col.b, alpha),
+            );
         }
     }
     if l.ready {
-        // 지금 깨울 수 있다: 오른쪽 아래 작은 빛.
+        // 지금 깨울 수 있다: 오른쪽 위 작은 빛(오른쪽 아래는 "바뀌는 것" 표시 자리).
         ui.rect(
-            Rect::new(cell.right() - 3.0, cell.bottom() - 3.0, 2.0, 2.0),
+            Rect::new(cell.right() - 3.0, cell.y + 1.0, 2.0, 2.0),
             ui::ACCENT,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::talents::Node;
+
+    /// 한 캐릭터의 나무 안에서 서로 다른 덤은 그림도 다르고, 고르기 칸의 두 쪽도 서로 다르다 — 같은 그림이 두 덤에 붙으면
+    /// 칸만 보고 무슨 재주인지 가를 수 없다. 덤을 더하거나 표(`boon_pic`·`pick_pic`)를 고치다 겹치면 여기서 걸린다.
+    #[test]
+    fn tree_pics_tell_talents_apart() {
+        for ch in [Character::Mole, Character::Momo, Character::Doto] {
+            let mut seen: Vec<(crate::talents::Boon, Pic)> = Vec::new();
+            for (_, nodes) in tree(ch).iter() {
+                for n in nodes.iter() {
+                    match *n {
+                        Node::Plus(b) => {
+                            let p = boon_pic(b);
+                            for (other, q) in &seen {
+                                assert!(
+                                    *other == b || *q != p,
+                                    "{ch:?}: {other:?}와 {b:?}의 그림이 같다"
+                                );
+                            }
+                            seen.push((b, p));
+                        }
+                        Node::Pick(slot) => {
+                            assert_ne!(
+                                pick_pic(ch, slot, 0),
+                                pick_pic(ch, slot, 1),
+                                "{ch:?} {slot:?}"
+                            );
+                        }
+                        Node::Sig => {}
+                    }
+                }
+            }
+        }
     }
 }

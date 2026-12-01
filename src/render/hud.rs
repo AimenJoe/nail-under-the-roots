@@ -131,15 +131,37 @@ pub(super) fn draw_deep_bar(ui: &Ui, w: &World, left_end: f32) {
                 Color::new(0.85, 0.80, 0.92, 0.9),
             );
         } else {
-            ui.rect(Rect::new(x - 4.0, y - 1.0, 8.0, 6.0), OUTLINE);
-            ui.rect(
-                Rect::new(x - 3.0, y, 6.0, 4.0),
-                Color::new(0.55, 0.35, 0.78, 1.0),
-            );
+            // 방 안의 매듭(`deep::draw_knot`)을 작게 옮긴 둥근 실뭉치(사장 2026-12-01 판정: 보라 네모는 성의 없다).
+            let cy = y + 2.0;
+            for (dy, wd) in [5.0, 7.0, 9.0, 9.0, 9.0, 9.0, 7.0, 5.0]
+                .into_iter()
+                .enumerate()
+            {
+                ui.rect(
+                    Rect::new(x - (wd - 1.0) / 2.0, cy - 4.0 + dy as f32, wd, 1.0),
+                    OUTLINE,
+                );
+            }
             let worn = (t::DEEP_KNOT_HP - k.hp).max(0) as f32 / t::DEEP_KNOT_HP as f32;
+            for (dy, wd) in [5.0, 7.0, 7.0, 7.0, 7.0, 5.0].into_iter().enumerate() {
+                let (x0, yy) = (x - (wd - 1.0) / 2.0, cy - 3.0 + dy as f32);
+                ui.rect(
+                    Rect::new(x0, yy, wd, 1.0),
+                    Color::new(0.50, 0.32, 0.72, 1.0),
+                );
+                // 닳은 만큼 왼쪽부터 희게 바랜다.
+                ui.rect(
+                    Rect::new(x0, yy, (wd * worn).round(), 1.0),
+                    Color::new(0.90, 0.85, 1.0, 0.8),
+                );
+            }
+            // 감긴 실의 결: 비스듬한 밝은 줄 둘 + 왼쪽 위 빛점.
+            let lilac = Color::new(0.72, 0.54, 0.92, 1.0);
+            ui.rect(Rect::new(x - 2.0, cy - 2.0, 3.0, 1.0), lilac);
+            ui.rect(Rect::new(x, cy, 3.0, 1.0), lilac);
             ui.rect(
-                Rect::new(x - 3.0, y, (6.0 * worn).round(), 4.0),
-                Color::new(0.90, 0.85, 1.0, 0.8),
+                Rect::new(x - 2.0, cy - 3.0, 1.0, 1.0),
+                Color::new(0.90, 0.85, 1.0, 1.0),
             );
         }
     }
@@ -437,7 +459,7 @@ fn draw_touch_icon(icon: Icon, c: Vec2, r: f32, col: Color) {
 }
 
 /// 터치 아이콘 12×12(`#` = 칠함). 캐릭터 표(`characters::Icon`)가 버튼마다 고른다.
-fn icon_mask(icon: Icon) -> [&'static str; 12] {
+pub(crate) fn icon_mask(icon: Icon) -> [&'static str; 12] {
     match icon {
         Icon::Claw => [
             "##...##...##",

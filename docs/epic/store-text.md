@@ -118,6 +118,15 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### 1.0.2 (빌드 이름은 올린 뒤에 적는다 — 앞 빌드 1.0.1-9b4480d, 2026-11-25부터 Live)
+    Content update: village side activities, new art, and fixes.
+    No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
+    - Neighbor lanterns: in the village hub, spend banked glowbugs (in-game currency earned by playing; no real money) to give a lantern to each of six neighbors and hear three short, gentle story scenes from each (18 dialogue scenes, text only, all 11 languages).
+    - Village garden: plant flower and berry seeds in three plots; they grow between runs. Berries are a healing item that already existed.
+    - Art: the player character's sprite was redrawn; weapons, charms, quest items, pickups and burrow hazards have new pixel art. No new enemies, weapons, or combat mechanics.
+    - Talent screen: cell icons redrawn. Attack warning markers on the floor are more transparent (visual aid only; damage and enemy behavior unchanged).
+    - Journal tab shows the neighbor favor in progress. Text in all 11 languages reviewed.
+
 ### 2026-11-23 — 1.0.1 (빌드 `1.0.1-9b4480d-windows`·`-macos`, 앞 빌드 1.0.0-be1ac3f)
     Bug fixes and quality-of-life changes only. No new content.
     No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.

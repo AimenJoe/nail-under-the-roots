@@ -15,7 +15,6 @@ pub enum Spot {
     Tree,
     Fire,
     Gate,
-    Puddle,
     /// 무무를 풀어 준 뒤 물웅덩이 자리(0275 P5).
     Spring,
     Stall,
@@ -29,21 +28,25 @@ pub enum Spot {
     Loop,
     /// 들어준 부탁의 흔적(0273 B, `quests::ALL` 번호) — 그림은 마을의 흔적 그대로.
     Trace(u8),
+    /// 이웃 곁의 등불(0304) — 그림은 걸린 등불 하나.
+    Lamps,
 }
 
 impl Spot {
-    /// 이웃이면 초상화로 그린다.
-    pub fn neighbor(self) -> bool {
-        matches!(
-            self,
-            Spot::Stall
-                | Spot::Bori
-                | Spot::Momo
-                | Spot::Doto
-                | Spot::Kongi
-                | Spot::Clover
-                | Spot::Halmae
-        )
+    /// 이 자리의 이웃(0307 R44): 이웃 줄은 그 이웃의 모습을 아이콘으로, 자세히 칸은 초상화로 그린다.
+    /// 그림·초상화는 `Who`가 안다(`render::draw_neighbor_body`·`art::Portrait::of`) — 자리마다 따로 고르지 않는다.
+    pub fn who(self) -> Option<crate::world::Who> {
+        use crate::world::Who;
+        match self {
+            Spot::Stall => Some(Who::Popo),
+            Spot::Bori => Some(Who::Bori),
+            Spot::Momo => Some(Who::Momo),
+            Spot::Doto => Some(Who::Doto),
+            Spot::Kongi => Some(Who::Kongi),
+            Spot::Clover => Some(Who::Clover),
+            Spot::Halmae => Some(Who::Halmae),
+            _ => None,
+        }
     }
 }
 
@@ -84,13 +87,7 @@ pub const NOTES: [Note; 21] = [
         body: |s| s.vn_gate_d,
         gate: None,
     },
-    // 물웅덩이는 무무를 풀어 주면(0275 P5) 다시 솟는 샘의 줄로 바뀐다.
-    Note {
-        spot: Spot::Puddle,
-        title: |s| s.vn_puddle,
-        body: |s| s.vn_puddle_d,
-        gate: Some(|p| !p.flag(key::MUMU_FREED)),
-    },
+    // 물웅덩이 줄은 뺐다(사장 2026-11-27 — 바닥의 웅덩이 그림은 그대로). 무무를 풀어 주면(0275 P5) 샘 줄이 생긴다.
     Note {
         spot: Spot::Spring,
         title: |s| s.vn_spring,
@@ -195,6 +192,13 @@ pub const NOTES: [Note; 21] = [
         body: |s| s.vn_tr_clover_d,
         gate: Some(|p| crate::quests::done(p, 6)),
     },
+    // 이웃 등불(0304): 등불을 건네 곁에 걸린 이웃이 하나라도 있으면(첫 등불부터 걸린다, 사장 2026-11-30).
+    Note {
+        spot: Spot::Lamps,
+        title: |s| s.vn_lamps,
+        body: |s| s.vn_lamps_d,
+        gate: Some(|p| (0..crate::lanterns::ALL.len()).any(|i| crate::lanterns::level(p, i) >= 1)),
+    },
 ];
 
 /// 지금 기록에서 보이는 수첩 줄(표 순서).
@@ -225,5 +229,8 @@ mod tests {
         p.set(key::HALF_ENDING);
         let s = spots(&p);
         assert!(s.contains(&Spot::Halmae) && s.contains(&Spot::Loop));
+        assert!(!s.contains(&Spot::Lamps), "등불은 걸린 뒤에");
+        p.set_count(crate::lanterns::ALL[0].key, 1);
+        assert!(spots(&p).contains(&Spot::Lamps), "첫 등불부터 곁에 걸린다");
     }
 }

@@ -93,7 +93,7 @@ pub const SPROUT_CLAW: usize = 0;
 /// 바위 발톱(콩이가 준다, 0054).
 pub const STONE_CLAW: usize = 2;
 /// 독 발톱(예전 무기, 0052). 지금은 Naïl의 고유 재주라(0247) 어디서도 주지 않는다 — 번호만 남는다.
-#[cfg(test)]
+/// 개발 판의 "무기 다 주기"·"바닥에 무기 다 놓기"가 이 줄을 건너뛴다.
 pub const VENOM_CLAW: usize = 3;
 /// 도토의 도토리(0195).
 pub const ACORN: usize = 5;
@@ -455,6 +455,8 @@ impl Charm {
 /// 동시에 낄 수 있는 장신구 수.
 pub const CHARM_SLOTS: usize = 2;
 /// 들꽃 화관(저널 momo_deep의 보상).
+/// 할매의 실(Naïl의 장신구). 그림(`charms.png`)을 바닥의 "실의 기억"이 같이 쓴다 — 같은 물건이다.
+pub const THREAD: usize = 6;
 pub const CROWN: usize = 10;
 /// 흰 실 매듭(저널 "가족"의 보상, 0165).
 pub const SILK_KNOT: usize = 11;

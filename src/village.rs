@@ -10,6 +10,7 @@
 //! - 꾸미기 자리 1~6: 산 것만 놓인다. 7~9: 저널 보상으로만(0048).
 //! - 물웅덩이(W): 풍경(옛 털빛 비춰 보기 0048은 0272에서 뺐다).
 //! - 실 고리(X, 할매 곁): 할매가 온 뒤, 실의 꿈에서 이긴 길의 주인과 다시 싸운다(0055).
+//! - 텃밭(f ×3, 뿌리 길 오른쪽 아래 — 우물 곁은 물길 자리): 마을 씨앗을 심어 런마다 기른다(0304 G1, `garden.rs`). 옮겨 심은 꽃은 `garden::FLOWER_SPOTS`.
 
 use crate::i18n::Tr;
 use crate::map::{self, Parsed};
@@ -29,7 +30,7 @@ pub const ROWS: [&str; 16] = [
     "#...M..j.................#",
     "#.......5..........6.T...#",
     "#..R........PG.......d.h.#",
-    "#.....u.............9....#",
+    "#.....u........fff..9....#",
     "##########################",
     "##########################",
 ];
@@ -193,6 +194,14 @@ pub const EXTRA_FIRST: usize = DECOR.len() + JOURNAL_DECOR.len();
 /// 꾸미기 전체 수(가게 + 저널 + 더한 것).
 pub const DECOR_ALL: usize = EXTRA_FIRST + EXTRA_DECOR.len();
 
+/// 놓으면 길을 막는 꾸미기의 자리(칸 가운데 `at` 기준). 돌 우물만: 몸이 커서 걸어 들어가면 우물 그림이 캐릭터를
+/// 덮었다(사장 2026-11-27). 나머지 꾸미기는 낮거나 가늘어 지나다닌다.
+/// 자리는 우물의 **몸 전체**(그림은 발 `at.y + 6`에서 위로 20px)에 맞춘다: 처음에는 바닥 쪽 9px만 막아 뒤에 선 캐릭터가
+/// 허리까지 가려졌다("우물이 너무 높은 느낌" — 위로 더 넓게, 아래로는 조금 작게).
+pub fn decor_blocker(i: usize, at: macroquad::prelude::Vec2) -> Option<macroquad::prelude::Rect> {
+    (i == EXTRA_FIRST).then(|| macroquad::prelude::Rect::new(at.x - 8.0, at.y - 11.0, 16.0, 14.0))
+}
+
 /// 지도 글자 → 꾸미기 번호.
 pub fn slot_decor(c: char) -> Option<usize> {
     match c {
@@ -255,6 +264,12 @@ pub struct State {
     pub nail: bool,
     /// 들어준 부탁의 흔적(0273 B, `quests::ALL` 번호): 포포 샘 그릇·보리 피리·모모 꽃밭·큰 나무 밑동의 깍정이·모닥불 곁 풀 방석·콩이 버섯 등·토끼풀 솜털 잠자리.
     pub traces: [bool; 7],
+    /// 이웃 등불(0304): 첫 등불을 건넨 이웃 곁에 걸리고, 들은 이야기 수(1~3)만큼 유리 속 반딧불이 는다(`lanterns::ALL` 번호, 0 = 없음 —
+    /// 사장 2026-11-30 "첫 등불부터 곁에 걸리고, 이야기를 들을 때마다 하나씩").
+    pub lamps: [u8; crate::lanterns::ALL.len()],
+    /// 텃밭 칸(0304 G1)과 마을에 옮겨 심은 꽃 수.
+    pub plots: [crate::garden::Plot; crate::garden::PLOTS],
+    pub blooms: [Option<crate::garden::Bloom>; crate::garden::FLOWER_SPOTS.len()],
     pub decor: [bool; DECOR_ALL],
     /// 큰 나무의 잎(0 = 거의 없음 … 4 = 꽃).
     pub growth: u8,
@@ -264,8 +279,49 @@ pub struct State {
     pub glow: u8,
 }
 
+impl State {
+    /// 기록 → 마을 모습(0307 R41). 마을의 모든 칸은 기록에서 나온다 — 기록이 바뀌면 이것으로 다시 만든다(`App::sync_village`),
+    /// 칸을 하나씩 손으로 맞추지 않는다. `walking`: 지금 걷는 캐릭터(그 이웃 자리는 빈다 — 플레이어가 그 자신이다, 0249).
+    pub fn of(p: &crate::profile::Profile, walking: crate::equipment::Character) -> State {
+        use crate::equipment::Character;
+        use crate::profile::key;
+        let mut decor = [false; DECOR_ALL];
+        for (i, d) in decor.iter_mut().enumerate() {
+            *d = p.flag(&key_decor(i));
+        }
+        State {
+            bori: p.flag(key::BORI_BACK),
+            halmae: p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING),
+            // 참 엔딩 뒤 할매는 눈을 뜬다(0270): 그림 칸 4·5.
+            halmae_awake: p.flag(key::TRUE_ENDING),
+            momo: p.flag(key::MOMO_BACK) && walking != Character::Momo,
+            doto: p.flag(key::DOTO_MEMORY) && walking != Character::Doto,
+            kongi: p.flag(key::KONGI_BACK),
+            clover: p.flag(key::CLOVER_BACK),
+            spring: p.flag(key::MUMU_FREED),
+            traces: std::array::from_fn(|i| crate::quests::done(p, i)),
+            lamps: std::array::from_fn(|i| crate::lanterns::level(p, i).min(3) as u8),
+            plots: crate::garden::plots(p),
+            blooms: crate::garden::spots(p),
+            // 거꾸로 Naïl은 다른 캐릭터로 걸을 때 큰 나무 곁에 남는다(0249).
+            nail: walking != Character::Mole,
+            decor,
+            // 토끼풀 가족이 돌아오면(0165) 큰 나무의 잎이 한 단계 더.
+            growth: growth(
+                crate::characters::ALL
+                    .iter()
+                    .map(|d| p.count(&key::clears(d.id)))
+                    .sum::<u32>()
+                    + u32::from(p.flag(key::CLOVER_BACK)),
+            ),
+            tree_ready: crate::talents::any_affordable(p),
+            glow: glow_level(p.count(crate::talents::KEY_LIGHT)),
+        }
+    }
+}
+
 /// 맡긴 반딧불 수 → 우물 위 반딧불 단계(0 = 없음, 4 = 많이). 큰 나무를 다 깨운 뒤에도 쌓이는 빛이 마을에 보이게(0269 2.9 A).
-/// 기준은 재주 한 칸 값(120~495, 0246)과 런 하나에 모이는 양(약 240, 0236)에서: 조금·한 런·나무 한 칸 넘게·많이.
+/// 기준은 재주 한 칸 값(120~495, 0246)과 런 하나에 모이는 양(약 240, 0236 — 지금은 끝까지 간 런 ≈ 285, 0305)에서: 조금·한 런·나무 한 칸 넘게·많이.
 pub fn glow_level(banked: u32) -> u8 {
     match banked {
         0 => 0,
@@ -319,6 +375,89 @@ pub fn growth(clears: u32) -> u8 {
 mod tests {
     use super::*;
     use crate::map::Cell;
+
+    /// 마을 모습은 기록의 함수(0307 R41): 걷는 캐릭터의 자리는 비고, Naïl은 다른 캐릭터로 걸을 때만 이웃으로 선다.
+    #[test]
+    fn state_leaves_the_walking_characters_seat_empty() {
+        use crate::equipment::Character;
+        use crate::profile::{key, Profile};
+        let mut p = Profile::default();
+        for k in [
+            key::BORI_BACK,
+            key::MOMO_BACK,
+            key::DOTO_MEMORY,
+            key::KONGI_BACK,
+        ] {
+            p.set(k);
+        }
+        let v = State::of(&p, Character::Mole);
+        assert!(v.bori && v.momo && v.doto && v.kongi && !v.nail);
+        assert!(!v.halmae && !v.clover && !v.spring);
+        let v = State::of(&p, Character::Momo);
+        assert!(
+            !v.momo && v.doto && v.nail,
+            "모모로 걸으면 모모 자리가 비고 Naïl이 선다"
+        );
+        let v = State::of(&p, Character::Doto);
+        assert!(v.momo && !v.doto && v.nail);
+        // 할매: 반쪽 엔딩이면 마을에, 참 엔딩이면 눈을 뜬다.
+        p.set(key::HALF_ENDING);
+        let v = State::of(&p, Character::Mole);
+        assert!(v.halmae && !v.halmae_awake);
+        p.set(key::TRUE_ENDING);
+        assert!(State::of(&p, Character::Mole).halmae_awake);
+    }
+
+    /// 맡긴 반딧불이 바뀌면 우물 위 반딧불 단계와 큰 나무 밑동 빛이 따라온다 — 재주를 깨우거나 등불을 건넨 뒤 다시 만들면 준다.
+    #[test]
+    fn state_follows_banked_light() {
+        use crate::equipment::Character;
+        use crate::profile::Profile;
+        use crate::talents::KEY_LIGHT;
+        let mut p = Profile::default();
+        let v = State::of(&p, Character::Mole);
+        assert_eq!((v.glow, v.tree_ready), (0, false));
+        p.set_count(KEY_LIGHT, 450);
+        let v = State::of(&p, Character::Mole);
+        assert_eq!(v.glow, glow_level(450));
+        assert!(v.tree_ready, "첫 칸 값(120)은 넘는다");
+        p.set_count(KEY_LIGHT, 30);
+        let v = State::of(&p, Character::Mole);
+        assert_eq!(
+            (v.glow, v.tree_ready),
+            (1, false),
+            "쓰고 나면 단계가 내려가고 밑동 빛이 꺼진다"
+        );
+    }
+
+    /// 꾸미기·부탁의 흔적·등불(들은 이야기 수만큼)·텃밭·화단이 기록 그대로다.
+    #[test]
+    fn state_mirrors_decor_traces_lamps_and_garden() {
+        use crate::equipment::Character;
+        use crate::garden::{self, Crop, Plot};
+        use crate::profile::Profile;
+        let mut p = Profile::default();
+        let v = State::of(&p, Character::Mole);
+        assert!(v.decor.iter().all(|d| !d) && v.traces.iter().all(|t| !t));
+        assert!(v.lamps.iter().all(|l| *l == 0) && v.blooms.iter().all(|b| b.is_none()));
+        p.set(&key_decor(2));
+        p.set(crate::quests::DONE_KEYS[crate::quests::DOTO]);
+        p.set_count(crate::lanterns::ALL[0].key, 2);
+        p.set_count(crate::lanterns::ALL[1].key, 3);
+        p.set_count(KEY_SEEDS, 20);
+        garden::plant(&mut p, 1, Crop::Berry).unwrap();
+        let v = State::of(&p, Character::Mole);
+        assert!(v.decor[2] && !v.decor[0]);
+        assert!(v.traces[crate::quests::DOTO] && !v.traces[crate::quests::POPO]);
+        assert_eq!(
+            (v.lamps[0], v.lamps[1], v.lamps[2]),
+            (2, 3, 0),
+            "등불은 건넨 이웃 곁에, 들은 이야기 수만큼"
+        );
+        assert!(matches!(v.plots[1], Plot::Growing { .. }) && v.plots[0] == Plot::Empty);
+        assert_eq!(v.plots, garden::plots(&p));
+        assert_eq!(v.blooms, garden::spots(&p));
+    }
 
     #[test]
     fn village_has_gate_neighbors_tree_and_six_decor_slots() {
@@ -420,6 +559,36 @@ mod glow_tests {
             let g = super::glow_level(n);
             assert!(g >= last);
             last = g;
+        }
+    }
+}
+
+#[cfg(test)]
+mod blocker_tests {
+    /// 놓인 돌 우물은 길을 막고(걸어 들어가 그림에 덮이지 않게), 놓기 전에는 막지 않는다. 다른 꾸미기는 지나다닌다.
+    #[test]
+    fn the_stone_well_blocks_once_placed() {
+        use crate::equipment::Character;
+        let mut p = crate::profile::Profile::default();
+        let mut w = crate::world::World::village(super::State::of(&p, Character::Mole));
+        let at = w
+            .adv
+            .marks
+            .iter()
+            .find(|(c, _)| *c == 'u')
+            .map(|(_, at)| *at)
+            .expect("우물 자리");
+        assert!(!w.room.is_solid(at, 1.0), "놓기 전에는 빈 땅");
+        p.set(&super::key_decor(super::EXTRA_FIRST));
+        w.adv.village = Some(super::State::of(&p, Character::Mole));
+        w.sync_village_blockers();
+        assert!(w.room.is_solid(at, 1.0), "놓으면 막는다");
+        for i in 0..super::DECOR_ALL {
+            assert_eq!(
+                super::decor_blocker(i, at).is_some(),
+                i == super::EXTRA_FIRST,
+                "꾸미기 {i}"
+            );
         }
     }
 }

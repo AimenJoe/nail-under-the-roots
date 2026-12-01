@@ -54,15 +54,16 @@ pub(super) fn draw_world_lights(
     light: Option<&Material>,
     sheet: Option<&Texture2D>,
 ) {
-    if w.room.grid.is_none() {
-        return;
-    }
     if let Some(m) = light {
         gl_use_material(m);
     }
     let k = if light.is_some() { 1.0 } else { 0.5 };
     let t = w.time;
-    draw_light_shafts(w, cam, k);
+    // 격자 없는 방(아레나·개발 시험 방)에서는 지도에 붙은 빛(빛줄기·버섯·덤불)은 없고, 떨어진 반딧불의 빛만 그린다.
+    let mapped = w.room.grid.is_some();
+    if mapped {
+        draw_light_shafts(w, cam, k);
+    }
     for l in &w.loot {
         if l.kind != loot::LootKind::Glowbug {
             continue;
@@ -70,12 +71,46 @@ pub(super) fn draw_world_lights(
         let q = lerp(l.prev_pos, l.pos, alpha);
         let pulse = 0.55 + 0.45 * ((t * 6.0 + l.phase * 10.0) * 0.8).sin().abs();
         let g = world::GLOW;
+        // 받은 그림(`loot.png`)을 쓰면 작은 몸(6×6)보다 빛이 크다(사장 2026-11-30 "좀 더 작고 빛나야"): 꽁무니를 가운데로 세 겹.
+        // 더하기 재질이라 여럿이 뭉치면 더 밝아진다(보통 섞기로 겹치면 얼룩이 됐다).
+        if art::LOOT_READY.with(|r| r.get()) {
+            let hover = 3.0 + ((t * 6.0 + l.phase * 10.0) * 0.5).sin();
+            let c = vec2(q.x.round(), (q.y - l.z - hover).round() + 2.0);
+            // 세기는 한 마리 기준으로 은은하게: 적 하나가 열두 마리씩 떨어뜨려 뭉쳐 나오면 겹쳐서 하얗게 타 버린다.
+            draw_circle(c.x, c.y, 9.0, Color::new(g.r, g.g, g.b, 0.05 * pulse * k));
+            draw_circle(c.x, c.y, 5.5, Color::new(1.0, 0.95, 0.55, 0.09 * pulse * k));
+            draw_circle(c.x, c.y, 2.5, Color::new(1.0, 1.0, 0.8, 0.16 * pulse * k));
+            continue;
+        }
         draw_circle(
             q.x.round(),
             (q.y - l.z - 3.0).round(),
             6.0,
             Color::new(g.r, g.g, g.b, 0.16 * pulse * k),
         );
+    }
+    // 이야기 물건(실의 기억·부탁 물건)의 빛 무리는 여기서 더해서(사장 2026-12-01 판정): 전에는 몸 밑에 보통 섞기의 반투명 원
+    // 하나를 깔아 풀밭에서는 탁한 얼룩, 어두운 굴에서는 회색 원판으로 보였다(반딧불과 같은 일 — KB "빛은 더해서").
+    for (item, at) in w.story.pickups() {
+        let breathe = 0.5 + 0.5 * (t * 1.6).sin();
+        let c = match item {
+            world::StoryItem::Memory => Color::new(0.80, 0.70, 1.0, 1.0),
+            world::StoryItem::Quest(_) => Color::new(1.0, 0.88, 0.62, 1.0),
+            // 시든 꽃잎은 꽃밭에서 "빛 자리"로 읽히게 따로 정한 그림이 있다(0198) — 여기서 더하지 않는다.
+            world::StoryItem::Petal => continue,
+        };
+        soft_glow(
+            vec2(at.x.round() + 0.5, at.y.round()),
+            11.0,
+            c,
+            (0.06 + 0.05 * breathe) * k,
+        );
+    }
+    if !mapped {
+        if light.is_some() {
+            gl_use_default_material();
+        }
+        return;
     }
     // 지대 장애물(0149): 어둠이 덮은 뒤에도 보이게. 덤불은 붉은 기운, 떨어질 돌 자리는 붉은 고리가 조여 든다.
     for c in &w.room.thorns {
@@ -212,12 +247,25 @@ pub(super) fn draw_world_lights(
     if let Some(g) = &w.room.grid {
         for (i, p) in doorway_lamp_positions(g, cam, 8.0).into_iter().enumerate() {
             let pulse = 0.8 + 0.2 * (t * 3.0 + i as f32).sin();
-            draw_circle(
-                p.x.round(),
-                (p.y - 2.0).round(),
-                7.0,
-                Color::new(0.20, 0.68, 0.95, 0.10 * pulse * k),
+            soft_glow(
+                vec2(p.x.round(), (p.y - 2.0).round()),
+                9.0,
+                Color::new(0.20, 0.68, 0.95, 1.0),
+                0.10 * pulse * k,
             );
+            // 받은 그림(`den.png`, 사장 2026-12-01 판정: 막대 둘이 글자 T로 보였다)이 있으면 버섯 몸은 그것으로. 그림은 더하지 않고
+            // 그대로 얹어야 하니 잠깐 보통 재질로 바꿨다 돌아온다(어둠 위라 굴에서도 보인다).
+            if light.is_some() {
+                gl_use_default_material();
+            }
+            let drawn =
+                art::draw_den_art(art::DEN_LAMP, vec2(p.x.round(), p.y.round() + 3.0), WHITE);
+            if let Some(m) = light {
+                gl_use_material(m);
+            }
+            if drawn {
+                continue;
+            }
             draw_rectangle(
                 (p.x - 0.5).round(),
                 (p.y - 1.0).round(),
@@ -244,6 +292,14 @@ pub(super) fn draw_world_lights(
     draw_ambient(w, cam, true);
     if light.is_some() {
         gl_use_default_material();
+    }
+}
+
+/// 가장자리가 풀린 빛 무리: 같은 색 원 세 겹(바깥일수록 옅게). 원 하나를 한 번에 그리면 가장자리가 또렷해 빛이 아니라
+/// "원판"으로 읽힌다 — 어두운 바닥 위의 파란 빛 한 겹은 회색 딱지였다(사장 2026-12-01 판정). `a`는 가운데의 세기.
+pub(super) fn soft_glow(c: Vec2, r: f32, col: Color, a: f32) {
+    for (k, w) in [(1.0, 0.22), (0.66, 0.36), (0.34, 0.60)] {
+        draw_circle(c.x, c.y, r * k, Color::new(col.r, col.g, col.b, a * w));
     }
 }
 

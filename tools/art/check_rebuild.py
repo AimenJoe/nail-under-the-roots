@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE))
 
 # (모듈, build 인자, 시트 파일, 칸 크기). 한 원본에서 여러 장이면 줄마다.
 SINGLE = [
-    ("nail_ai", None, "nail.png", 28),
+    ("nail_ai", None, "nail.png", 32),
     ("momo_ai", None, "momo.png", 32),
     ("doto_ai", None, "doto.png", 40),
     ("kongi_ai", None, "kongi.png", 32),
@@ -29,6 +29,12 @@ SINGLE = [
     ("halmae_ai", None, "halmae.png", 40),
     ("props_ai", None, "props.png", 24),
     ("hub_ai", None, "hub.png", 48),
+    ("loot_ai", None, "loot.png", 16),
+    ("gear_ai", None, "gear.png", 16),
+    ("charms_ai", None, "charms.png", 16),
+    ("quests_ai", None, "quests.png", 16),
+    ("den_ai", None, "den.png", 24),
+    ("sig_ai", None, "sig.png", 16),
     ("tree_ai", None, "tree.png", 112),
 ]
 

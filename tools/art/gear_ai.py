@@ -1,0 +1,132 @@
+"""무기 그림(사장 2026-12-01 "각종 무기 등의 아이템들은 이미지 필요 없어?") → `assets/art/gear.png`(16×16 칸, 발바닥 14, 한 줄).
+
+실행: python3 tools/art/gear_ai.py [출력 경로]
+
+원본: `sources/ai/sprites/gear_g1_v1.png`(Naïl 발톱 넷)·`gear_g2_v2.png`(모모의 뒷발 무기 다섯, 파란 바탕)·
+`gear_g3_v1.png`(도토가 던지는 것 다섯), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
+(`docs/art/hub-sprite-prompts.md` 시트 G).
+**칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
+(`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
+
+전에는 종류마다 한 꼴(막대 셋·띠·열매)에 색만 달랐다. 줍는 것(`loot_ai.py`)과 같은 길: 원본 외곽선(한 블록)을 벗기고
+줄인 뒤 한 겹을 다시 두른다. `H`는 외곽선 안 키 — 가방 칸(22px) 안에 들어가게 너비·키 어느 쪽도 12를 넘지 않게 잡는다.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from sprite_ai import Source, Spec, convert, seat  # noqa: E402
+
+CELL, FOOT = 16, 14
+COUNT = 15                      # `equipment::WEAPONS`의 줄 수
+SRC = HERE / "sources" / "ai" / "sprites"
+# 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
+ITEMS = [
+    (0, "sprout", "gear_g1_v1.png", (58, 51, 507, 488), 12, 21),
+    (1, "mole", "gear_g1_v1.png", (595, 51, 949, 488), 12, 21),
+    (2, "stone", "gear_g1_v1.png", (1061, 29, 1474, 488), 12, 21),
+    (12, "beetle", "gear_g1_v1.png", (1623, 29, 1971, 488), 12, 21),
+    (4, "kick", "gear_g2_v2.png", (12, 48, 197, 213), 11, 8),
+    (6, "briar", "gear_g2_v2.png", (220, 41, 398, 213), 12, 8),
+    (7, "pebble", "gear_g2_v2.png", (420, 71, 604, 213), 9, 8),
+    (8, "petal", "gear_g2_v2.png", (620, 56, 811, 213), 10, 8),
+    (13, "sandal", "gear_g2_v2.png", (827, 56, 1009, 213), 10, 8),
+    (5, "acorn", "gear_g3_v1.png", (113, 37, 380, 433), 12, 16),
+    (9, "pine", "gear_g3_v1.png", (540, 37, 847, 433), 12, 16),
+    (10, "walnut", "gear_g3_v1.png", (949, 37, 1310, 433), 12, 16),
+    (11, "chestnut", "gear_g3_v1.png", (1407, 37, 1811, 448), 12, 16),
+    (14, "seeds", "gear_g3_v1.png", (1910, 58, 2308, 433), 12, 16),
+]
+
+
+def fatten(img, box, is_part, px):
+    """상자 안에서 `is_part`(색 → 참)인 점을 사방으로 px만큼 불린다(새 점은 곁의 그 색).
+
+    가는 발톱은 원본에서 한 블록(약 20px) 굵기인데 줄이면 한 점이 30px쯤이라 다수결에서 져 사라졌다 — 새싹 발톱이
+    발톱 없는 장갑으로 나왔다. KB `agent-sprite-forge-small-sprite-lessons`: 줄일 때 사라지는 것은 선이고, 꼭 남아야
+    하는 것은 줄이기 전 큰 그림에서 손본다.
+    """
+    x0, y0, x1, y1 = box
+    a = img[y0:y1, x0:x1].copy()
+    m = is_part(a)
+    for _ in range(px):
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            src = np.roll(m, (dy, dx), (0, 1))
+            new = src & ~m
+            a[new] = np.roll(a, (dy, dx), (0, 1))[new]
+            m = m | new
+    img[y0:y1, x0:x1] = a
+    return img
+
+
+def soften(img, box, depth, to):
+    """상자 안에서 바탕에서 depth px보다 깊이 든 어두운 점(안쪽 줄무늬)을 `to` 색으로.
+
+    해바라기씨의 줄무늬는 외곽선과 같은 색이라 외곽선을 벗길 때 같이 뜯겨 씨앗이 조각났다.
+    """
+    x0, y0, x1, y1 = box
+    a = img[y0:y1, x0:x1]
+    near = (np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) >= 60
+    for _ in range(depth):
+        g = near.copy()
+        g[1:] |= near[:-1]
+        g[:-1] |= near[1:]
+        g[:, 1:] |= near[:, :-1]
+        g[:, :-1] |= near[:, 1:]
+        near = g
+    a[(a.sum(-1) < 200) & ~near] = to
+    return img
+
+
+def pale_green(a):
+    return (a[..., 1] > 200) & (a[..., 0] > 140) & (a[..., 2] > 110) & (a[..., 2] < 200)
+
+
+def cream(a):
+    return (a[..., 0] > 225) & (a[..., 1] > 200) & (a[..., 2] > 150)
+
+
+def prep_g1(img, frames):
+    img = fatten(img, frames["sprout"], pale_green, 9) if "sprout" in frames else img
+    img = fatten(img, frames["mole"], cream, 7) if "mole" in frames else img
+    return img, frames
+
+
+def prep_g3(img, frames):
+    if "seeds" in frames:
+        img = soften(img, frames["seeds"], 20, (176, 150, 104))
+    return img, frames
+
+
+def prep_g2(img, frames):
+    """파란 바탕 → 마젠타. 모모 것은 분홍(꽃잎·띠)이 있어 마젠타 바탕을 주문하면 모델이 바탕을 바꿔 왔다(처음 받은 G2는 흰 바탕에
+    흰 발) — 그래서 파랑으로 받고 여기서 변환기가 아는 바탕색으로 바꾼다. 파랑이 다른 색보다 뚜렷이 센 점만 바탕이다
+    (조약돌의 푸른 기 도는 회색은 차이가 20쯤이라 남는다)."""
+    r, g, b = img[..., 0], img[..., 1], img[..., 2]
+    bg = (b > r + 60) & (b > g + 60) & (b > 120)
+    img = img.copy()
+    img[bg] = (255, 0, 255)
+    return img, frames
+
+
+PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3}
+PINK = {"gear_g2_v2.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
+
+
+def build():
+    sheet = np.zeros((CELL, CELL * COUNT, 4), np.uint8)
+    for c, name, src, box, h, strip in ITEMS:
+        spr = convert(Spec(sources=[Source(SRC / src, {name: box}, groups={name: name}, tidy=0.0, strip=strip,
+                                           prep=PREP.get(src), pink=src in PINK)],
+                           palette_ref=(0, name), body_h=h))
+        sheet[:, c * CELL:(c + 1) * CELL] = seat(spr[name], CELL, FOOT)
+    return sheet
+
+
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else "assets/art/gear.png"
+    Image.fromarray(build(), "RGBA").save(out)

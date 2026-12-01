@@ -205,6 +205,8 @@ enum AfterCut {
     Respawn,
     /// 할매의 한마디 뒤 실뜨기 고르기(0270).
     KnotPick,
+    /// 앨범에서 다시 들은 등불 이야기(0304): 끝나면 앨범으로.
+    Album,
     /// 대화 검수에서 틀어 본 줄(0269, 개발판): 끝나면 그 화면으로.
     #[cfg(feature = "dev")]
     Dialogue,
@@ -381,7 +383,7 @@ enum Hit {
     ShopItem(usize),
     /// 마을 가게 탭(0259).
     ShopTab(usize),
-    /// 마을 창 짐 −·+ 단추(짐 번호, ±1, 0269).
+    /// 마을 창의 줄 안 단추: 짐 −·+(짐 번호, ±1, 0269), 텃밭의 씨앗 ◀·▶(칸 번호, ±1).
     PackStep(usize, i8),
     /// 묻는 창(가게 사기·다시 시작·타이틀로)의 단추.
     AskYes,
@@ -408,6 +410,33 @@ enum Hit {
     DreamRow(usize),
     /// 캐릭터 고르기 칸.
     CharCard(usize),
+}
+
+/// 가게·마을 창·큰 나무의 한마디: 글, 남은 시간, 웃으며 하는 말인가. 포포의 얼굴은 번역된 글을 견주지 않고 이것으로 정한다(0307 R42).
+#[derive(Clone, Copy)]
+pub(super) struct Say {
+    pub text: Tr,
+    pub secs: f32,
+    pub happy: bool,
+}
+
+impl Say {
+    pub fn plain(text: Tr, secs: f32) -> Say {
+        Say {
+            text,
+            secs,
+            happy: false,
+        }
+    }
+
+    /// 사거나 심거나 거둔 뒤의 고맙다는 한마디: 포포가 웃는다.
+    pub fn thanks(text: Tr, secs: f32) -> Say {
+        Say {
+            text,
+            secs,
+            happy: true,
+        }
+    }
 }
 
 pub struct App {
@@ -512,7 +541,7 @@ pub struct App {
     route_cancel: bool,
     /// 가게: 고른 줄, 방금 한 일(글, 남은 시간).
     shop_cursor: usize,
-    shop_msg: Option<(Tr, f32)>,
+    shop_msg: Option<Say>,
     /// 사기 전에 묻는 중: (물건 줄, "사기"에 커서가 있나).
     shop_ask: Option<(usize, bool)>,
     /// 일시정지 메뉴에서 묻는 중(다시 시작·타이틀로): (메뉴 항목, "예"에 커서가 있나). 기본은 "아니오"(사장 2026-11-03).
@@ -534,12 +563,8 @@ pub struct App {
     erase_armed: bool,
     /// 이 컷씬이 끝나면 갈 곳(엔딩 = 런의 끝).
     after_cutscene: AfterCut,
-    /// 마을 꾸미기 가게의 커서.
-    decor_cursor: usize,
-    /// 마을 가게 탭(0259): 0 꾸미기, 1 짐 꾸리기.
-    decor_tab: usize,
-    /// 마을 창 목록의 창(0269).
-    village_view: crate::ui::ListView,
+    /// 마을 창(포포의 탭 넷·텃밭 창)의 상태(0307 R42).
+    village_ui: village_menu::VillageUi,
     /// 재주 창 커서(자리, 갈래).
     tree_cursor: (usize, usize),
     /// 일시정지 재주 탭의 고른 칸(줄, 칸, 0247).
@@ -736,9 +761,7 @@ impl App {
             album_view: None,
             album_rows: Default::default(),
             after_cutscene: AfterCut::Game,
-            decor_cursor: 0,
-            decor_tab: 0,
-            village_view: Default::default(),
+            village_ui: Default::default(),
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_char: Character::Mole,
@@ -775,14 +798,34 @@ impl App {
         })
     }
 
-    /// 기록을 저장한다. 이번 런에서 만난 이웃도 함께 남긴다. 바뀐 것이 없으면 쓰지 않는다(`profile::put`).
+    /// 기록을 슬롯에 쓰는 **한 곳**(0269 R31 → 0307 R43): 쓰고, 상점 업적을 맞춘다. 바뀐 것이 없으면 쓰지 않는다(`profile::put`).
+    /// 앱의 모든 저장이 여기를 지난다(`profile_is_written_in_one_place`) — 꾸미기·큰 나무·발자국 보상처럼 런 밖에서 한 일도
+    /// 그 자리에서 업적이 맞춰진다. 개발 판(sandbox)은 슬롯에도 업적에도 쓰지 않는다(0269 B3).
+    /// 월드에서 만난 이웃은 적지 않는다 — 월드가 이 기록의 것이 아닐 수 있는 자리(슬롯 창·지우기·타이틀)에서도 부른다(0264).
+    pub(super) fn write_profile(&mut self) {
+        Self::write(&self.profile, &mut self.steam, &mut self.epic);
+    }
+
+    /// `write_profile`의 몸: 앱의 다른 칸(컷씬)을 빌린 채로도 부를 수 있게 칸만 받는다.
+    fn write(
+        profile: &crate::profile::Profile,
+        steam: &mut crate::steam::Steam,
+        epic: &mut crate::epic::Epic,
+    ) {
+        crate::profile::save(profile);
+        if crate::profile::sandbox() {
+            return;
+        }
+        steam.sync(profile);
+        epic.sync(profile);
+    }
+
+    /// 런의 기록을 저장한다: 이번 런에서 만난 이웃을 적고 쓴다(`write_profile`).
     fn save_profile(&mut self) {
         for k in &self.world.seen {
             self.profile.set(&crate::profile::key::mob(k));
         }
-        crate::profile::save(&self.profile);
-        self.steam.sync(&self.profile);
-        self.epic.sync(&self.profile);
+        self.write_profile();
     }
 
     /// 이벤트 저장(0265, 0264의 5초 주기 저장을 대신함): 굴의 방 경계(방을 비움·다음 방으로 넘어섬)·상자·물건 받기·일시정지에서
@@ -854,7 +897,7 @@ impl App {
         let Some(l) = crate::story::take(&mut self.profile, when, self.world.character) else {
             return false;
         };
-        crate::profile::save(&self.profile);
+        self.write_profile();
         let c = cutscene::talk(&self.world, &[(l.who, l.text, cutscene::Face::Happy)]);
         if self.cutscene.is_none() {
             self.cutscene = Some(c);
@@ -949,7 +992,7 @@ impl App {
                             .profile
                             .set(&crate::profile::key::illust(il.spec().file))
                         {
-                            crate::profile::save(&self.profile);
+                            Self::write(&self.profile, &mut self.steam, &mut self.epic);
                         }
                     }
                     // 컷씬에서 받은 무기는 컷씬이 끝난 뒤 창으로 보여 준다.
@@ -972,6 +1015,7 @@ impl App {
                                 self.lose_run(flow::back_to_village(self.current))
                             }
                             AfterCut::KnotPick => self.open_knot_pick(),
+                            AfterCut::Album => self.scene = Scene::Album,
                             #[cfg(feature = "dev")]
                             AfterCut::Dialogue => self.scene = Scene::Dialogue,
                             AfterCut::Respawn => {
@@ -1264,6 +1308,10 @@ impl App {
         self.fill_inventory(s, ch, start, veteran);
         // 마을에서 꾸려 둔 짐(0259): 새 이야기 런에만(이어하기는 이미 받았다).
         if s == Scenario::Normal && !self.resuming {
+            // 텃밭(0304 G1): 이야기 런을 새로 떠날 때마다 한 단계. 거둔 산딸기는 꾸린 짐과 함께 꺼낸다.
+            if self.recording() && crate::garden::grow(&mut self.profile) {
+                self.write_profile();
+            }
             self.unpack();
         }
         self.gift = None;
@@ -1281,7 +1329,7 @@ impl App {
     fn note_run_start(&mut self, s: Scenario) {
         if s == Scenario::Normal && !self.resuming {
             self.profile.add(crate::profile::key::RUNS, 1);
-            crate::profile::save(&self.profile);
+            self.write_profile();
         }
         // 새 런을 시작하거나 마을로 돌아오면 쉼터 이어하기는 끝났다(0080).
         if matches!(s, Scenario::Normal | Scenario::Village) && !self.resuming {
@@ -1382,7 +1430,10 @@ impl App {
             Scenario::Normal | Scenario::Tutorial => Inventory::new(ch, &[]),
             Scenario::AllClaws => {
                 // 그 캐릭터 무기 전부(가방이 주인 것만 받는다, 0246). 첫째(낀 것)는 시작 무기.
-                let all: Vec<usize> = std::iter::once(start).chain(0..WEAPONS.len()).collect();
+                // 독 발톱 줄은 뺀다: 옛 저장을 읽는 자리일 뿐 어디서도 주지 않는다(0247) — 가방에 있으면 발톱이 다섯으로 보인다.
+                let all: Vec<usize> = std::iter::once(start)
+                    .chain((0..WEAPONS.len()).filter(|&w| w != crate::equipment::VENOM_CLAW))
+                    .collect();
                 Inventory::new(ch, &all)
             }
             Scenario::Gear => {
@@ -1638,7 +1689,16 @@ impl App {
                 if let Some(i) = chosen.and_then(|k| items.get(k).copied()) {
                     // 개발 판(0269 B3): 여기서 연 판은 슬롯에 쓰지 않는다. 타이틀로 돌아오면 슬롯을 다시 읽는다.
                     crate::profile::set_sandbox(true);
-                    self.start(scenario::LIST[i].scenario);
+                    let e = &scenario::LIST[i];
+                    // 확인용 줄은 기록 사본을 그 상황으로 꾸민 뒤 시작한다(0307). 슬롯에는 쓰지 않는다.
+                    if let Some(prep) = e.prep {
+                        prep(&mut self.profile);
+                        self.apply_assist();
+                        // 꾸민 상황은 난수도 같은 자리에서 시작한다(0307): 화면 기준선(tools/test/village_shots.js)이 같은 빌드에서
+                        // 같은 그림을 내게 — 입자·떨어지는 것의 난수가 켤 때마다 다른 자리에서 시작하지 않게.
+                        macroquad::rand::srand(0x0307);
+                    }
+                    self.start(e.scenario);
                 }
             }
             Scene::Settings { back } => {
@@ -1718,7 +1778,7 @@ impl App {
                     if self.erase_armed {
                         self.erase_armed = false;
                         self.profile = crate::profile::Profile::default();
-                        crate::profile::save(&self.profile);
+                        self.write_profile();
                         self.apply_assist();
                         self.sfx.play(crate::sfx::Id::Hurt);
                     } else {
@@ -1883,31 +1943,31 @@ impl App {
                 let strata = self.world.descent().is_some_and(|d| d.cover > 0.5);
                 if self.world.adv.place == crate::adventure::Place::Village && !strata {
                     let ready = self.tree_affordable();
-                    if let Some(v) = self.world.adv.village.as_mut() {
-                        v.tree_ready = ready;
-                    }
                     let n = self.profile.count(crate::village::KEY_SEEDS);
                     let t = fill(i18n::s().village_seeds, &[&n]);
-                    ui.text_right(&t, 316.0, 14.0, FONT_PX, ui::TEXT);
+                    // 오른쪽 위 게이지 판(y 15까지) 아래에서 시작하고, 밝은 바닥·나무 위에서도 읽히게 테두리(사장 2026-11-27:
+                    // 글자가 게이지 판과 겹쳤다).
+                    let out = ui.with_outline();
+                    out.text_right(&t, 316.0, 18.0, FONT_PX, ui::TEXT);
                     let l = self.profile.count(crate::talents::KEY_LIGHT);
                     let t = fill(i18n::s().tree_light, &[&l]);
                     let pulse =
                         (0.5 + 0.5 * (self.world.time * 4.0).sin()) * f32::from(u8::from(ready));
                     let c = if ready { ui::ACCENT } else { ui::TEXT };
-                    ui.text_right(&t, 316.0, 27.0, FONT_PX, c);
+                    out.text_right(&t, 316.0, 31.0, FONT_PX, c);
                     // 반딧불 점(글 왼쪽): 깨울 수 있으면 숨 쉬듯 커진다.
                     let x = 316.0 - ui.text_w(&t, FONT_PX) - 6.0;
                     let g = crate::world::GLOW;
                     ui.rect(
                         Rect::new(
                             x - 1.0 - pulse,
-                            31.0 - pulse,
+                            35.0 - pulse,
                             3.0 + 2.0 * pulse,
                             3.0 + 2.0 * pulse,
                         ),
                         Color::new(g.r, g.g, g.b, 0.35 + 0.35 * pulse),
                     );
-                    ui.rect(Rect::new(x, 32.0, 1.0, 1.0), g);
+                    ui.rect(Rect::new(x, 36.0, 1.0, 1.0), g);
                 }
                 // 말풍선은 마을 숫자(오른쪽 위) 뒤에: 할매·실 고리 곁에서 숫자가 말풍선 위로 찍혔다(0089).
                 if self.gift.is_none() {
@@ -2002,38 +2062,16 @@ impl App {
         }
     }
 
-    /// 기록 → 마을 모습.
+    /// 기록 → 마을 모습(`village::State::of`, 0307 R41).
     fn village_state(&self) -> crate::village::State {
-        use crate::profile::key;
-        let mut decor = [false; crate::village::DECOR_ALL];
-        for (i, d) in decor.iter_mut().enumerate() {
-            *d = self.profile.flag(&crate::village::key_decor(i));
-        }
-        crate::village::State {
-            bori: self.profile.flag(key::BORI_BACK),
-            halmae: self.profile.flag(key::HALF_ENDING) || self.profile.flag(key::TRUE_ENDING),
-            // 참 엔딩 뒤 할매는 눈을 뜬다(0270): 그림 칸 4·5.
-            halmae_awake: self.profile.flag(key::TRUE_ENDING),
-            // 고른 캐릭터로 마을을 걸으면(모모·도토) 그 이웃은 자리에 따로 서 있지 않는다 — 플레이어가 그 자신이다.
-            momo: self.profile.flag(key::MOMO_BACK) && self.picked() != Character::Momo,
-            doto: self.profile.flag(key::DOTO_MEMORY) && self.picked() != Character::Doto,
-            kongi: self.profile.flag(key::KONGI_BACK),
-            clover: self.profile.flag(key::CLOVER_BACK),
-            spring: self.profile.flag(key::MUMU_FREED),
-            traces: std::array::from_fn(|i| crate::quests::done(&self.profile, i)),
-            // 거꾸로 Naïl은 다른 캐릭터로 걸을 때 큰 나무 곁에 남는다(0249).
-            nail: self.picked() != Character::Mole,
-            decor,
-            // 토끼풀 가족이 돌아오면(0165) 큰 나무의 잎이 한 단계 더.
-            growth: crate::village::growth(
-                crate::characters::ALL
-                    .iter()
-                    .map(|d| self.profile.count(&key::clears(d.id)))
-                    .sum::<u32>()
-                    + u32::from(self.profile.flag(key::CLOVER_BACK)),
-            ),
-            tree_ready: self.tree_affordable(),
-            glow: crate::village::glow_level(self.profile.count(crate::talents::KEY_LIGHT)),
+        crate::village::State::of(&self.profile, self.picked())
+    }
+
+    /// 기록이 바뀐 뒤: 마을에 서 있으면 마을 모습을 기록에서 다시 만든다(0307 R41). 칸을 하나씩 손으로 맞추지 않는다.
+    pub(super) fn sync_village(&mut self) {
+        if self.world.adv.village.is_some() {
+            self.world.adv.village = Some(self.village_state());
+            self.world.sync_village_blockers();
         }
     }
 
@@ -2050,7 +2088,7 @@ impl App {
             self.profile
                 .set_count(key::KNOT_PICK, self.knot_level as u32);
             self.profile.unset(key::KNOT_NEW);
-            crate::profile::save(&self.profile);
+            self.write_profile();
             // 마을로 돌아간다. 고른 단계는 뿌리 길로 내려갈 때 걸린다.
             self.scene = Scene::Game;
             return;
@@ -2380,7 +2418,7 @@ impl App {
         ui.rect_lines(icon, ui::BORDER);
         match g.item {
             Card::Gear(crate::world::Gift::Weapon(w)) => draw_weapon_icon(ui, icon, w),
-            Card::Gear(crate::world::Gift::Charm(c)) => draw_charm_icon(ui, icon, CHARMS[c].color),
+            Card::Gear(crate::world::Gift::Charm(c)) => draw_charm_icon(ui, icon, c),
             Card::Found(f) => draw_found_icon(ui, icon, f),
         }
         ui.text(name, icon.right() + 8.0, r.y + 22.0, FONT_PX, ui::TEXT);
@@ -2570,6 +2608,31 @@ impl App {
 mod bag_tests {
     use super::*;
 
+    /// 저장은 한 곳(0269 R31 → 0307 R43): 앱 코드에서 지금 기록을 슬롯에 쓰는 호출은 `App::write` 안 하나뿐이다.
+    /// 다른 곳에서 바로 쓰면 상점 업적 맞추기가 그 저장에서 빠진다 — `self.write_profile()`(런 중이면 `save_profile()`)을 부른다.
+    /// (다른 슬롯을 비우는 `save_slot`·이어하기 칸 `save_run`은 다른 일이라 세지 않는다.)
+    #[test]
+    fn profile_is_written_in_one_place() {
+        let call = concat!("profile::", "save(");
+        let mut files = vec![std::path::PathBuf::from("src/app.rs")];
+        for e in std::fs::read_dir("src/app").unwrap().flatten() {
+            if e.path().extension().is_some_and(|x| x == "rs") {
+                files.push(e.path());
+            }
+        }
+        let mut at = Vec::new();
+        for f in &files {
+            let text = std::fs::read_to_string(f).unwrap();
+            for (n, l) in text.lines().enumerate() {
+                if l.contains(call) {
+                    at.push(format!("{}:{}", f.display(), n + 1));
+                }
+            }
+        }
+        assert_eq!(at.len(), 1, "기록을 바로 쓰는 곳: {at:?}");
+        assert!(at[0].starts_with("src/app.rs:"), "{at:?}");
+    }
+
     /// 가방은 캐릭터마다(0246): 도토 가방엔 발톱·모모 장신구가 안 들어가고, 누구나 장신구·도토 것은 들어간다.
     #[test]
     fn bag_takes_only_what_its_owner_can_use() {
@@ -2644,6 +2707,8 @@ fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     let c = r.center();
     let (cx, cy) = (c.x.floor(), c.y.floor());
     match f {
+        // 받은 그림(`quests.png`)이 있으면 바닥과 같은 그림을, 없으면 옛 도형을 두 배로.
+        Found::Quest(i) if crate::art::draw_quest_art(i as usize, ui.px(c), ui.scale, WHITE) => {}
         Found::Quest(i) => crate::render::quest_item_shape(i, true, &mut |dx, dy, w, h, col| {
             ui.rect(
                 Rect::new(cx + dx * 2.0, cy + dy * 2.0, w * 2.0, h * 2.0),

@@ -198,3 +198,67 @@ Row 3: (1) settle: paws coming back down to the sides; (2) diving into the groun
 
 받으면: `nail_ai.py`에 v4 원본·칸 상자를 넣고 `chibi`는 끈 채(원본이 이미 머리 큰 비율) 줄여, 지금 시트와 8배 나란히 비교 그림을 만든다 →
 사장이 고른 쪽을 쓴다. 고르기 전에는 `assets/art/nail.png`를 바꾸지 않는다.
+
+## Naïl 5단계 — 초상화의 나일을 스프라이트로(사장 2026-11-27 "아직 예쁘지 않거든, 주인공인데도")
+지금 스프라이트(v4)는 거의 검은 갈색 한 덩어리·옆얼굴·점 하나 눈이라 초상화(따뜻한 갈색 털·밝은 주둥이·반짝이는 큰 눈·볼 홍조)와
+다른 캐릭터처럼 보인다. v4는 머리 키운 옛 스프라이트를 붙여 받아 어두운 색과 옆얼굴이 따라왔다 → 이번에는 **초상화를 붙여** 여섯 안을
+받았다(`sprites/nail_v5_concepts.png`). 줄인 시험에서 여섯 다 지금보다 잘 읽혔고, 사장이 **6번·4번**을 골랐다(둘 다 뾰족 털 머리).
+사장: "아기 느낌은 단순히 크기가 문제가 아니라 귀여움이 중요한 거야" — 키를 줄여 아기로 만들지 않는다. 큰 머리·큰 눈·둥근 몸이 먼저고,
+크기는 눈과 홍조가 읽히는 데서 정한다.
+
+붙이는 것(새 대화): **6번 안** `ref/ref_nail_v5_pick.png` + **그림체 판** `ref/ref_redo_style.png`. 4번에서 가져올 것(옆으로 벌린 앞발,
+끝이 늘어진 목도리)은 글로 적는다 — 두 안을 같이 붙이면 섞인다. 받은 원본은 `sprites/nail_v5_a.png`·`nail_v5_b.png`.
+
+### Naïl v5 시트 A — 서기·맞음·쓰러짐·걷기(붙임: ref_nail_v5_pick + ref_redo_style)
+```
+Redraw the baby mole hero from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of
+the second attached image (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left).
+The second image is only a style reference: do not draw those animals.
+
+CUTENESS IS THE MOST IMPORTANT RULE. He is a baby: a big round fluffy head that is HALF of his total height, a small
+soft chubby body, short stubby legs, everything rounded. Keep his design exactly as in the first image: warm mid-brown
+fluffy fur with little spiky tufts on the top and back of the head, a pale tan muzzle, a big round pink nose, a BIG
+shiny dark eye with a white highlight (the far eye partly visible), a pink blush on the cheek, big pink spade paws with
+cream claws, small pink feet, a tiny tail, and an orange knitted scarf tied in front with a short hanging end.
+The fur must stay clearly LIGHTER than the outline in every frame. The big shiny eye and the blush must be visible in
+every frame except where noted.
+
+2 rows x 4 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows, no ground,
+no effects. Every frame the same character size and the same pixel block size, facing right in a 3/4 top-down view,
+feet on the same baseline in each row.
+Row 1: (1) idle: standing, the big paws held out to the sides; (2) idle breathing: body 1 pixel lower, paws slightly
+       lower; (3) hurt: flinching backward, eye squeezed shut, paws up near the cheeks (not covering the face);
+       (4) knocked down: lying on his back, paws limp, eye closed.
+Row 2: walk cycle, 4 frames: short legs clearly stepping (one foot forward, then the other), the paws swinging forward
+       and back in opposition, head and body bobbing 1 pixel. The head size stays the same in every frame.
+```
+
+### Naïl v5 시트 B — 치기·모으기·거두기(A를 받은 뒤. 붙임: 받은 시트 A + ref_redo_style)
+```
+Using the attached sprite sheet of the baby mole (same character, same big fluffy head, same size, same pixel block
+size, same colors and outline), draw his attack frames in the same pixel style. 3 rows x 3 frames, evenly spaced on a
+solid magenta background (#FF00FF), no text, no grid lines, no shadows, no ground, no motion lines, no slash effects,
+facing right, feet on the same baseline. Keep him just as cute: the big shiny eye and the blush stay visible in every
+frame (do not hide the face behind the paws), the fur stays lighter than the outline.
+Row 1: (1) wind-up 1: right paw pulled back; (2) strike 1: right paw swiped forward, claws leading;
+       (3) wind-up 2: left paw pulled back across the body.
+Row 2: (1) strike 2: left paw swiped forward; (2) heavy wind-up: crouched low, both paws raised beside the head (not
+       covering it); (3) heavy strike: both paws slammed down in front, body leaning forward.
+Row 3: (1) settle: paws coming back down to the sides; (2) diving into the ground: head and front paws pointing down,
+       body tilted forward; (3) bursting up: jumping straight up, paws raised, body stretched.
+```
+
+### 받은 것과 변환(2026-11-27)
+- 시트 A·B(`nail_v5_a.png`·`nail_v5_b.png`), 걷기 영상에서 뽑은 네 칸(`nail_v5_walk.png` — GIF 30칸·한 바퀴 약 11.5칸에서 0·3·6·9).
+- `nail_ai.py` `SPEC_V5`·`build_v5`: 키 24px. 큰 눈과 볼 홍조는 줄이면 얼룩이 돼 원본의 눈 반짝 자리를 재서 같은 눈을 찍는다(`stamp_face`).
+- 사장 "외곽선이 좀 더 예술적으로 들어가야 잘 보일 듯" + agent-sprite-forge를 공부해 보자 → 그 저장소의 문서·코드를 읽고 두 가지를 옮겼다:
+  **곁의 색을 따르는 외곽선**(`tinted_outline` — 외곽선 점마다 맞닿은 안쪽 색을 어둡게, 빛 쪽은 조금 밝게),
+  **원본의 안쪽 선 살리기**(`ink_lines` — 줄이면 사라지는 한 블록 굵기의 선을 그 자리 색의 그늘로).
+  그 저장소가 말하는 더 근본적인 길은 "줄이지 말고 그림의 격자를 그대로 읽기"다: 우리 원본은 한 블록 6px에 키 60블록이라 24px로 줄이면
+  2.5블록이 한 점이 되어 모델이 그린 선과 눈이 사라진다. 처음부터 **한 블록 = 게임의 한 점**(키 24블록, 블록 약 30px)으로 받으려면
+  게임 크기 스프라이트를 크게 키운 "자" 그림 옆에 그리게 해야 한다(글로 크기를 말하면 두 배쯤 잘게 온다고 한다) — 아직 해 보지 않았다.
+- 맞음·쓰러짐 칸은 감은 눈(`stamp_shut`), 머리는 `HEAD_V5` 0.85배(`shrink_head`), 걷기는 영상 네 칸 — 2026-11-27 개발판에 넣었다(칸 32, docs/decisions/0308).
+- 파고들기는 영상(GIF 30칸)에서 두 칸(`nail_v5_dive.png`), 솟구치기는 시트 B의 칸 — 영상의 솟는 칸은 비율이 달라져 쓰지 않았다(0308 "파고들기·솟구치기 칸").
+- 맞음·쓰러짐도 영상에서(`nail_v5_fall.png`, 칸 12·25) — 16:9 첫 칸 + "옆모습·비율 유지" 한 줄을 붙여 받으니 카메라·비율이 지켜졌다.
+- 치기 여섯 칸도 영상에서(`nail_v5_attack.png`, 세 번 치는 클립 하나) — 그림이 작게 와 눈은 짙은 덩어리로 찾는다(0308 "치기 칸을 영상에서").
+

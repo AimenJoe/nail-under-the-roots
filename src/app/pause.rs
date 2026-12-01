@@ -141,6 +141,11 @@ pub(super) fn draw_claw_icon(ui: &Ui, r: Rect, color: Color) {
 /// 가방 칸의 무기 아이콘: 종류마다 꼴이 다르다(0246) — 발톱은 세 갈래, 뒷발 무기는 발목에 감는 띠, 던지는 것은 열매.
 pub(super) fn draw_weapon_icon(ui: &Ui, r: Rect, w: usize) {
     use crate::equipment::WeaponKind;
+    // 받은 그림(`gear.png`, 사장 2026-12-01)이 있는 무기는 그것을, 없으면 아래 종류별 코드 그림.
+    let mid = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0 + 2.0));
+    if crate::art::draw_gear_art(w, mid, ui.scale, WHITE) {
+        return;
+    }
     let wp = &WEAPONS[w];
     let color = wp.color;
     let dark = Color::new(color.r * 0.6, color.g * 0.6, color.b * 0.6, 1.0);
@@ -169,7 +174,13 @@ pub(super) fn draw_weapon_icon(ui: &Ui, r: Rect, w: usize) {
 }
 
 /// 가방 칸의 장신구 아이콘: 끈에 매단 둥근 돌.
-pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, color: Color) {
+pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, c: usize) {
+    // 받은 그림(`charms.png`, 사장 2026-12-01)이 있으면 그것을, 없으면 아래 색만 다른 코드 그림.
+    let mid = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0 + 2.0));
+    if crate::art::draw_charm_art(c, mid, ui.scale, WHITE) {
+        return;
+    }
+    let color = CHARMS[c].color;
     let dark = Color::new(color.r * 0.6, color.g * 0.6, color.b * 0.6, 1.0);
     ui.rect(Rect::new(r.x + 6.0, r.y + 4.0, 10.0, 1.0), ui::BORDER);
     ui.rect(Rect::new(r.x + 10.0, r.y + 5.0, 2.0, 3.0), ui::BORDER);
@@ -373,7 +384,7 @@ impl App {
         self.journal_view
             .scroll(self.scroll_in, &mut self.journal_cursor, n);
         if let Some(Hit::JournalItem(i)) = tap_hit {
-            // 고른 칸을 한 번 더 누르면 받는다.
+            // 고른 칸을 한 번 더 누르면 받는다. 자세히 칸의 받기 상자도 고른 칸의 번호로 온다(누르면 바로 받는다).
             take = i == self.journal_cursor;
             self.journal_cursor = i;
         }
@@ -844,7 +855,7 @@ impl App {
                     }
                 }
                 Some(Item::Charm(c)) => {
-                    draw_charm_icon(ui, r, CHARMS[*c].color);
+                    draw_charm_icon(ui, r, *c);
                     if self.world.inv.charms.contains(c) {
                         ui.text("E", r.x + 2.0, r.y + 1.0, FONT_PX, ui::ACCENT);
                     }
@@ -1041,6 +1052,9 @@ impl App {
                     vec2(cx, cy + 4.0),
                     col,
                 );
+            } else if crate::journal::is_open_quest(g, p) {
+                // 들어 둔 부탁: 채운 네모(하는 중인 다른 목표의 빈 네모와 구별).
+                ui.rect(Rect::new(cx - 3.0, cy - 3.0, 6.0, 6.0), ui::ACCENT);
             } else {
                 ui.rect_lines(Rect::new(cx - 3.0, cy - 3.0, 6.0, 6.0), ui::TEXT_DIM);
             }
@@ -1110,6 +1124,9 @@ impl App {
         // 아래에서부터 쌓는다: 상태(받기 상자 / 어디 있나 두 줄 / 진행 막대) 위에 보상(아이콘 + 두 줄까지), 남은 자리에 설명(세 줄까지).
         let claimed = g.claimed(p);
         let ready = g.ready(p);
+        // 지금 들어 둔 부탁의 목표인가(`quests::ALL` 번호).
+        let open_quest =
+            crate::journal::quest_of(g).filter(|_| crate::journal::is_open_quest(g, p));
         let state_l: Vec<String> = if claimed {
             let mut l = ui::wrap(ui, tr(crate::journal::reward_place(g.reward)), ww, FONT_PX);
             if l.len() > 2 {
@@ -1145,14 +1162,26 @@ impl App {
             ui.rect(b, ui::PANEL_LIGHT);
             ui.rect_lines(b, if blink { ui::ACCENT } else { ui::BORDER });
             ui.text(&state_l[0], dx + 3.0, ui::mid_y(b), FONT_PX, ui::ACCENT);
+            // 단추처럼 생겼으니 단추로: 누르면 받는다(고른 줄을 다시 누른 것과 같다 — `update_journal_tab`).
+            // 손가락에 맞게 누르는 자리는 상자보다 위아래로 조금 넓다.
+            self.hits.push((
+                Rect::new(b.x, b.y - 4.0, b.w, b.h + 8.0),
+                Hit::JournalItem(self.journal_cursor),
+            ));
         } else if claimed {
             for (k, l) in state_l.iter().enumerate() {
                 ui.text(l, dx, sy + k as f32 * 13.0, FONT_PX, ui::TEXT_DIM);
             }
         } else {
-            // 진행 막대 + 숫자.
-            let prog = fill(s.j_progress, &[&g.progress(p), &g.goal]);
-            ui.text_right(&prog, dx + dw, sy + 1.0, FONT_PX, ui::TEXT_DIM);
+            // 진행 막대 + 숫자. 들어 둔 부탁은 숫자 자리에 "찾는 중"(아직 못 찾았을 때).
+            let seeking = open_quest
+                .is_some_and(|q| !p.flag(&crate::quests::key_of(q, crate::quests::FOUND)));
+            if seeking {
+                ui.text_right(s.j_quest_seek, dx + dw, sy + 1.0, FONT_PX, ui::ACCENT);
+            } else {
+                let prog = fill(s.j_progress, &[&g.progress(p), &g.goal]);
+                ui.text_right(&prog, dx + dw, sy + 1.0, FONT_PX, ui::TEXT_DIM);
+            }
             let b = Rect::new(dx, sy + 14.0, dw, 3.0);
             ui.rect(b, bar_bg);
             let k = (g.progress(p) as f32 / g.goal.max(1) as f32).min(1.0);
@@ -1160,14 +1189,23 @@ impl App {
         }
         let top = c.y + 29.0;
         let room = (((by - 2.0 - top) / 13.0).floor().max(1.0) as usize).min(3);
-        let desc = ui::wrap(ui, tr(g.desc), ww, FONT_PX);
+        // 들어 둔 부탁은 강조 색으로: 찾는 중이면 설명 그대로(누구의 부탁·무엇을·어디서), 찾았으면 누구에게 가져갈지(주웠을 때 본 글).
+        let found = open_quest
+            .filter(|&q| p.flag(&crate::quests::key_of(q, crate::quests::FOUND)))
+            .map(|q| tr(crate::quests::ALL[q].found));
+        let desc = ui::wrap(ui, found.unwrap_or(tr(g.desc)), ww, FONT_PX);
         for (k, l) in desc.iter().take(room).enumerate() {
             let l = if k + 1 == room && desc.len() > room {
                 ui.fit(&format!("{l}…"), dw, FONT_PX)
             } else {
                 l.clone()
             };
-            ui.text(&l, dx, top + k as f32 * 13.0, FONT_PX, ui::TEXT);
+            let col = if open_quest.is_some() {
+                ui::ACCENT
+            } else {
+                ui::TEXT
+            };
+            ui.text(&l, dx, top + k as f32 * 13.0, FONT_PX, col);
         }
     }
 
@@ -1176,6 +1214,8 @@ impl App {
         let s = i18n::s();
         let biome = tr(self.world.biome.name());
         let title = match self.world.adv.place {
+            // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
+            Place::Arena if self.world.dream => s.dream_title.to_string(),
             Place::Arena => fill(s.map_floor, &[&biome]),
             Place::Field => fill(s.map_field, &[&biome]),
             Place::Camp => fill(s.map_camp, &[&self.world.adv.stage]),
@@ -1195,8 +1235,9 @@ impl App {
             Place::Dungeon => self.draw_dungeon_map(ui, area),
             _ => self.draw_room_map(ui, area),
         }
+        // 아레나(실의 꿈·개발 방)는 방 하나라 풀이가 없다.
         let note = if self.world.adv.place == Place::Arena {
-            s.map_note
+            ""
         } else {
             s.map_legend
         };

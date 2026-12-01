@@ -159,8 +159,17 @@ pub(super) fn draw_player_fx(p: &Player, alpha: f32) {
             let base = pos + dir * 3.0;
             let tip = pos + dir * (6.0 + 9.0 * k);
             let claw = Color::new(0.97, 0.93, 0.85, 1.0);
-            draw_triangle(base + side * 5.0, base - side * 5.0, tip, OUTLINE);
-            draw_triangle(base + side * 4.0, base - side * 4.0, tip - dir, claw);
+            // 받은 그림(`den.png`, 사장 2026-12-01 판정: 흰 세모)이 있으면 드릴은 그것으로: 시동 동안 작게 시작해 커지며 돈다.
+            if !crate::art::draw_den_drill(
+                pos + dir * (5.0 + 5.0 * k),
+                dir.to_angle(),
+                0.5 + 0.5 * k,
+                ((dt * 30.0) as i32) % 2 == 0,
+                WHITE,
+            ) {
+                draw_triangle(base + side * 5.0, base - side * 5.0, tip, OUTLINE);
+                draw_triangle(base + side * 4.0, base - side * 4.0, tip - dir, claw);
+            }
             let rage = world::RAGE;
             let spin = dt * 40.0;
             for i in 0..6 {
@@ -209,20 +218,29 @@ pub(super) fn draw_player_fx(p: &Player, alpha: f32) {
             let tip = pos + dir * 17.0;
             let claw = Color::new(0.97, 0.93, 0.85, 1.0);
             let shade = Color::new(0.62, 0.55, 0.48, 1.0);
-            draw_triangle(base + side * 7.0, base - side * 7.0, tip, OUTLINE);
-            draw_triangle(base + side * 6.0, base - side * 6.0, tip - dir, claw);
-            for k in 0..3 {
-                let f = ((dt * 22.0 + k as f32 / 3.0).fract() * 0.9) + 0.05;
-                let a = base + (tip - base) * f;
-                let w = 5.0 * (1.0 - f);
-                draw_line(
-                    a.x + side.x * w,
-                    a.y + side.y * w,
-                    a.x - side.x * w * 0.3,
-                    a.y - side.y * w * 0.3,
-                    1.0,
-                    shade,
-                );
+            // 받은 그림이 있으면 그것을 나아가는 쪽으로 돌리고, 위아래로 번갈아 뒤집어 돌게 한다(홈이 비스듬하다).
+            if !crate::art::draw_den_drill(
+                pos + dir * 10.0,
+                dir.to_angle(),
+                1.0,
+                ((dt * 30.0) as i32) % 2 == 0,
+                WHITE,
+            ) {
+                draw_triangle(base + side * 7.0, base - side * 7.0, tip, OUTLINE);
+                draw_triangle(base + side * 6.0, base - side * 6.0, tip - dir, claw);
+                for k in 0..3 {
+                    let f = ((dt * 22.0 + k as f32 / 3.0).fract() * 0.9) + 0.05;
+                    let a = base + (tip - base) * f;
+                    let w = 5.0 * (1.0 - f);
+                    draw_line(
+                        a.x + side.x * w,
+                        a.y + side.y * w,
+                        a.x - side.x * w * 0.3,
+                        a.y - side.y * w * 0.3,
+                        1.0,
+                        shade,
+                    );
+                }
             }
             // 바람 줄: 몸 양옆으로 길게, 깜빡이며.
             for k in 0..4 {
@@ -916,6 +934,17 @@ fn draw_reviving(pos: Vec2, face_left: bool, k: f32) {
 
 /// 쥬시 지렁이: 꿈틀대는 분홍 마디 + 반들거리는 하이라이트. `k`는 크기 배율(1 = 월드, HUD는 더 크게).
 pub fn draw_worm(p: Vec2, ph: f32, k: f32) {
+    // 받은 그림(`loot.png`, 사장 2026-11-30): 한 칸 그림이라 꿈틀거림은 좌우를 번갈아 뒤집고 한 점 들썩여서.
+    let wig = ph.sin();
+    if crate::art::draw_loot_art(
+        crate::art::LOOT_WORM,
+        vec2(p.x, p.y + (wig * 0.5 * k).round()),
+        k,
+        WHITE,
+        wig > 0.0,
+    ) {
+        return;
+    }
     let body = Color::new(0.95, 0.55, 0.62, 1.0);
     let dark = Color::new(0.70, 0.32, 0.42, 1.0);
     for i in 0..5 {
@@ -1087,6 +1116,15 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
             let k = (bt / t::BURROW_DIVE_TIME).clamp(0.0, 1.0);
             let o = art::nail_origin(pos);
             let sink = (art::NAIL_CELL * k).round();
+            // 가라앉는 몸은 파고드는 두 칸(0308): 앞으로 숙였다가 머리부터 내려간다.
+            let dive = art::nail_cell(
+                if k < 0.4 {
+                    art::NAIL_DIVE
+                } else {
+                    art::NAIL_DIVE + 1
+                },
+                0,
+            );
             if sink < art::NAIL_CELL {
                 draw_texture_ex(
                     &art.nail,
@@ -1094,7 +1132,12 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
                     o.y + sink,
                     WHITE,
                     DrawTextureParams {
-                        source: Some(Rect::new(0.0, 0.0, art::NAIL_CELL, art::NAIL_CELL - sink)),
+                        source: Some(Rect::new(
+                            dive.x,
+                            dive.y,
+                            art::NAIL_CELL,
+                            art::NAIL_CELL - sink,
+                        )),
                         dest_size: Some(vec2(art::NAIL_CELL, art::NAIL_CELL - sink)),
                         flip_x: p.face_left,
                         ..Default::default()
@@ -1138,7 +1181,8 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
         player::State::Burrow { time: bt } => {
             (((bt * (12.0 + 16.0 * p.burrow_charge())) as u32) % 2, 2)
         }
-        player::State::Emerge { .. } | player::State::Drill { .. } => (2, 1),
+        player::State::Emerge { .. } => (art::NAIL_BURST, 0),
+        player::State::Drill { .. } => (2, 1),
         player::State::Recover { .. } => (3, 1),
         // 한 타 = 들기 → 치기 → (마지막 타) 거두기. 1·2타는 가까운 발·먼 발을 번갈아, 마지막 타는 두 발(0082).
         player::State::Attack { idx, time: at, .. } => {

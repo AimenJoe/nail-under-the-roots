@@ -34,8 +34,33 @@ pub struct Art {
     pub halmae: Option<Texture2D>,
     /// 소품(tools/art/props_ai.py, 0222): 24칸 여섯(`PROP_*`) — 부술 수 있는 것 넷 + 상자 닫힘·열림. 없으면 코드 그림.
     pub props: Option<Texture2D>,
-    /// 마을·쉼터 공용 물건(tools/art/hub_ai.py, 0224 A): 48칸 여섯(`HUB_*`) — 좌판·화덕·그루터기·바위·통나무 자리·뿌리 길 입구. 없으면 팩·코드 그림.
+    /// CC0 식물(tools/art/plants_cc0.py, 0306): 0줄 마을 화단 꽃 여섯(16칸, `garden::Bloom`), 1줄 바탕 들꽃 열여섯(12×24, 굽기).
+    /// 굽기가 CPU 그림을 쓰니 그림도 둔다. 없으면 화단은 코드 그림, 바탕 들꽃은 없음.
+    pub plants: Option<Texture2D>,
+    pub plants_img: Option<Image>,
+    /// 마을·쉼터 공용 물건(tools/art/hub_ai.py, 0224 A): 48칸(`HUB_*`) — 좌판·화덕·그루터기·바위·통나무 자리·뿌리 길 입구 + 이웃 등불·샘 그릇·갈대 피리(시트 E1)·큰 깍정이·풀 방석·버섯 등(시트 E2)·솜털 잠자리·꽃밭·바람종(E3)·텃밭 셋(E5)·물 셋(E6)·깃발 줄·실 그네·실 고리 막대(E4). 없으면 팩·코드 그림.
     pub hub: Option<Texture2D>,
+    /// 굴에서 줍는 것 다섯(tools/art/loot_ai.py, 사장 2026-11-30): 16칸(`LOOT_*`) — 반딧불·씨앗·뿌리 심장·산딸기·쥬시 지렁이.
+    /// 그리는 곳이 많아(바닥·HUD·안내·마을 창·먹는 동작) 인자로 넘기지 않고 `draw_loot_art`가 읽는다. 없으면 코드 그림.
+    /// 이 칸은 읽지 않는다 — 그림을 쥐고만 있다(약한 손잡이 `LOOT`가 가리키는 그림의 주인).
+    #[allow(dead_code)]
+    pub loot: Option<Texture2D>,
+    /// 무기 그림(tools/art/gear_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 무기 번호. `draw_gear_art`가 읽는다(가방·획득 창·바닥).
+    /// 줍는 것처럼 이 칸은 그림을 쥐고만 있다.
+    #[allow(dead_code)]
+    pub gear: Option<Texture2D>,
+    /// 장신구 그림(tools/art/charms_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 장신구 번호. `draw_charm_art`가 읽는다.
+    #[allow(dead_code)]
+    pub charms: Option<Texture2D>,
+    /// 부탁 물건 일곱(tools/art/quests_ai.py, 사장 2026-12-01): 16칸, 칸 번호 = 부탁 번호. `draw_quest_art`가 읽는다.
+    #[allow(dead_code)]
+    pub quests: Option<Texture2D>,
+    /// 굴의 것 다섯(tools/art/den_ai.py, 사장 2026-12-01): 24칸(`DEN_*`) — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴.
+    #[allow(dead_code)]
+    pub den: Option<Texture2D>,
+    /// 고유 재주 셋(tools/art/sig_ai.py, 사장 2026-12-01): 16칸 — 독 발톱·가시 발·갈라지는 열매. `draw_sig_art`가 읽는다(재주 나무 칸).
+    #[allow(dead_code)]
+    pub sig: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
     /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
@@ -161,6 +186,34 @@ pub const HUB_BOULDER: u32 = 3;
 pub const HUB_LOG: u32 = 4;
 /// 뿌리 길 입구(팻말 + 첫 구멍). 구멍 가운데 = 발 + (5, -9).
 pub const HUB_GATE: u32 = 5;
+/// 시트 E1(사장 2026-11-27): 이웃 등불(막대에 걸린 유리 등 — 유리 가운데 = 발 + `HUB_LAMP_GLASS`, 빛은 코드가 얹는다),
+/// 샘 그릇(포포의 부탁 흔적), 통나무에 기댄 갈대 피리(보리의 부탁 흔적).
+pub const HUB_LAMP: u32 = 6;
+pub const HUB_LAMP_GLASS: Vec2 = Vec2::new(2.0, -6.0);
+pub const HUB_BOWL: u32 = 7;
+pub const HUB_PIPE: u32 = 8;
+/// 시트 E2: 큰 깍정이(도토)·풀 방석(수수)·버섯 등(콩이 — 갓 가운데 = 발 + `HUB_SHROOM_CAP`, 빛은 코드가 얹는다).
+pub const HUB_CAP: u32 = 9;
+pub const HUB_CUSHION: u32 = 10;
+pub const HUB_SHROOM: u32 = 11;
+pub const HUB_SHROOM_CAP: Vec2 = Vec2::new(0.0, -9.0);
+/// 시트 E3: 솜털 잠자리(토끼풀)·모모의 꽃밭·바람종(꾸미기 4).
+pub const HUB_NEST: u32 = 12;
+pub const HUB_FLOWERS: u32 = 13;
+pub const HUB_CHIME: u32 = 14;
+/// 시트 E5(텃밭): 빈 흙 칸·갓 심은 칸(씨앗 둔덕 + 표지 막대)·다 익은 산딸기 덤불.
+pub const HUB_PLOT: u32 = 15;
+pub const HUB_PLOT_SOWN: u32 = 16;
+pub const HUB_BERRY_BUSH: u32 = 17;
+/// 시트 E6(물, 세로로 눌러 넣음): 마을 물웅덩이·다시 솟는 샘·길의 샘. 물결·반짝임·솟는 물방울은 코드가 얹는다.
+pub const HUB_PUDDLE: u32 = 18;
+pub const HUB_SPRING: u32 = 19;
+pub const HUB_POOL: u32 = 20;
+/// 시트 E4: 깃발 줄(꾸미기 5)·실 그네(꾸미기 8)·실 고리의 막대(흰 실을 묶은 막대 — 막대 꼭대기 = 발 + `HUB_LOOP_TOP`).
+pub const HUB_BUNTING: u32 = 21;
+pub const HUB_SWING: u32 = 22;
+pub const HUB_LOOP: u32 = 23;
+pub const HUB_LOOP_TOP: Vec2 = Vec2::new(-1.0, -21.0);
 
 /// 큰 나무 칸(tree.png, 0238): 잎 단계 0~4 다섯 칸 한 줄. 밑동(줄기 아래 가운데)이 칸의 (W/2, `TREE_BASE`).
 pub const TREE_W: f32 = 128.0;
@@ -184,6 +237,216 @@ pub fn draw_tree(tex: &Texture2D, growth: u8, base: Vec2) {
             ..Default::default()
         },
     );
+}
+
+/// 굴에서 줍는 것(`assets/art/loot.png`, `tools/art/loot_ai.py`): 16칸 한 줄, 그림은 칸 아래 가운데에 앉아 있다.
+pub const LOOT_CELL: f32 = 16.0;
+pub const LOOT_GLOWBUG: u32 = 0;
+pub const LOOT_SEED: u32 = 1;
+pub const LOOT_HEART: u32 = 2;
+pub const LOOT_BERRY: u32 = 3;
+pub const LOOT_WORM: u32 = 4;
+/// 칸마다 그림의 키(외곽선 포함) — 가운데를 맞춰 그릴 때 쓴다(`loot_cells_match_the_sheet`가 시트와 견준다).
+pub const LOOT_H: [f32; 5] = [5.0, 11.0, 14.0, 11.0, 8.0];
+
+/// 무기 그림(`assets/art/gear.png`, `tools/art/gear_ai.py`, 사장 2026-12-01): 16칸 한 줄, **칸 번호 = 무기 번호**
+/// (`equipment::WEAPONS`의 자리). 전에는 종류마다 한 꼴(막대 셋·띠·열매)에 색만 달랐다.
+pub const GEAR_CELL: f32 = 16.0;
+/// 칸마다 그림의 키(외곽선 포함). **0 = 아직 그림이 없는 무기** — `draw_gear_art`가 false를 돌려주고 부르는 쪽이 옛 코드 그림을 그린다
+/// (독 발톱 — 자리만 남은 줄). `gear_cells_match_the_sheet`가 시트와 견준다.
+pub const GEAR_H: [f32; 15] = [
+    14.0, 14.0, 14.0, 0.0, 13.0, 14.0, 14.0, 11.0, 12.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0,
+];
+
+/// 장신구 그림(`assets/art/charms.png`, `tools/art/charms_ai.py`, 사장 2026-12-01): 무기와 같은 틀 — 16칸 한 줄,
+/// **칸 번호 = 장신구 번호**(`equipment::CHARMS`의 자리). 전에는 스물넷이 "끈에 매단 둥근 돌" 한 꼴에 색만 달랐다.
+/// 칸마다 그림의 키(외곽선 포함), 0 = 그림 없음(지금은 없다). `charm_cells_match_the_sheet`가 시트와 견준다.
+pub const CHARM_H: [f32; 24] = [
+    10.0, 11.0, 14.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 12.0, 13.0, 14.0,
+    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0,
+];
+
+/// 부탁 물건 그림(`assets/art/quests.png`, `tools/art/quests_ai.py`): 무기·장신구와 같은 틀 — 16칸, 칸 번호 = 부탁 번호(`quests::ALL`).
+/// 전에는 네모 상자에 점 몇 개였다(사장 2026-12-01 화면 판정).
+pub const QUEST_H: [f32; 7] = [11.0, 9.0, 14.0, 11.0, 11.0, 14.0, 14.0];
+
+/// 굴의 것(`assets/art/den.png`, `tools/art/den_ai.py`): 24칸 한 줄. 앞 넷은 칸 바닥에 앉아 있고(키 `DEN_H`), 드릴은 칸 한가운데
+/// (게임이 나아가는 쪽으로 돌린다).
+pub const DEN_CELL: f32 = 24.0;
+pub const DEN_LAMP: u32 = 0;
+pub const DEN_THORN: u32 = 1;
+pub const DEN_MINE: u32 = 2;
+pub const DEN_WEB: u32 = 3;
+pub const DEN_DRILL: u32 = 4;
+/// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
+pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
+
+/// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 셋 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토).
+/// 재주 나무의 다른 칸은 동작 그림 × 바뀌는 것으로 그리고(`app/tree.rs`), 고유 재주만 물건에 가까워 그림이다.
+pub const SIG_H: [f32; 3] = [15.0, 15.0, 12.0];
+
+thread_local! {
+    /// 고유 재주 그림의 약한 손잡이(주인은 `Art::sig`).
+    static SIG: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 고유 재주 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 점 그림).
+pub fn draw_sig_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = SIG_H.get(i).copied().unwrap_or(0.0);
+    SIG.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+thread_local! {
+    /// 부탁 물건 그림의 약한 손잡이(주인은 `Art::quests`).
+    static QUEST: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 굴의 것 그림의 약한 손잡이(주인은 `Art::den`).
+    static DEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 부탁 물건 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 코드 그림).
+pub fn draw_quest_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = QUEST_H.get(i).copied().unwrap_or(0.0);
+    QUEST.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+/// 굴의 것 한 칸(드릴 빼고)을 **발밑** `feet`(가운데)에 그린다. 없으면 false.
+pub fn draw_den_art(frame: u32, feet: Vec2, tint: Color) -> bool {
+    DEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - DEN_CELL / 2.0).round(),
+            (feet.y - (DEN_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * DEN_CELL,
+                    0.0,
+                    DEN_CELL,
+                    DEN_CELL,
+                ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// Naïl의 드릴을 가운데 `c`에, `angle`(라디안, 오른쪽 = 0)로 돌려 `k`배로. `flip`이면 위아래를 뒤집는다 —
+/// 홈이 비스듬해서 번갈아 뒤집으면 도는 것처럼 보인다. 없으면 false.
+pub fn draw_den_drill(c: Vec2, angle: f32, k: f32, flip: bool, tint: Color) -> bool {
+    DEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            c.x - DEN_CELL / 2.0 * k,
+            c.y - DEN_CELL / 2.0 * k,
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    DEN_DRILL as f32 * DEN_CELL,
+                    0.0,
+                    DEN_CELL,
+                    DEN_CELL,
+                ))),
+                dest_size: Some(vec2(DEN_CELL * k, DEN_CELL * k)),
+                rotation: angle,
+                flip_y: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+thread_local! {
+    /// 무기 그림의 약한 손잡이(주인은 `Art::gear`).
+    static GEAR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 장신구 그림의 약한 손잡이(주인은 `Art::charms`).
+    static CHARM: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 장신구 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(`draw_gear_art`와 같은 약속 — 없으면 false).
+pub fn draw_charm_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = CHARM_H.get(i).copied().unwrap_or(0.0);
+    CHARM.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+/// 16칸 한 줄 시트(무기·장신구)의 칸 `i`를 그림의 가운데가 `c`에 오게 `k`배로. 키 `h`가 0이거나 시트가 없으면 false.
+fn draw_item_cell(tex: Option<&Texture2D>, i: usize, h: f32, c: Vec2, k: f32, tint: Color) -> bool {
+    let Some(tex) = tex else {
+        return false;
+    };
+    if h <= 0.0 {
+        return false;
+    }
+    draw_texture_ex(
+        tex,
+        (c.x - GEAR_CELL / 2.0 * k).round(),
+        (c.y - (GEAR_CELL - h / 2.0) * k).round(),
+        tint,
+        DrawTextureParams {
+            source: Some(inset(Rect::new(
+                i as f32 * GEAR_CELL,
+                0.0,
+                GEAR_CELL,
+                GEAR_CELL,
+            ))),
+            dest_size: Some(vec2(GEAR_CELL * k, GEAR_CELL * k)),
+            ..Default::default()
+        },
+    );
+    true
+}
+
+/// 무기 `w`의 그림을 **그림의 가운데**가 `c`에 오게 `k`배로 그린다. 그림이 없으면(시트가 없거나 그 무기의 칸이 비었으면)
+/// 아무것도 안 그리고 false — 부르는 쪽이 코드 그림으로 대신한다.
+pub fn draw_gear_art(w: usize, c: Vec2, k: f32, tint: Color) -> bool {
+    let h = GEAR_H.get(w).copied().unwrap_or(0.0);
+    GEAR.with(|t| draw_item_cell(t.borrow().as_ref(), w, h, c, k, tint))
+}
+
+thread_local! {
+    /// 줍는 것 그림의 약한 손잡이(주인은 `Art::loot`). 그리는 함수가 열다섯 곳에서 불려 인자로 넘기지 않는다.
+    static LOOT: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 줍는 것 그림을 읽었나(그리기 전에 갈래를 정해야 하는 곳 — 반딧불의 빛 자리 — 이 본다).
+    pub static LOOT_READY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// 줍는 것 한 칸을 **그림의 가운데**가 `c`에 오게 `k`배로 그린다(`flip` = 좌우 뒤집기). 그림이 없으면 아무것도 안 그리고 false —
+/// 부르는 쪽이 코드 그림으로 대신한다.
+pub fn draw_loot_art(frame: u32, c: Vec2, k: f32, tint: Color, flip: bool) -> bool {
+    LOOT.with(|l| {
+        let l = l.borrow();
+        let Some(tex) = l.as_ref() else {
+            return false;
+        };
+        let h = LOOT_H[frame as usize];
+        draw_texture_ex(
+            tex,
+            (c.x - LOOT_CELL / 2.0 * k).round(),
+            (c.y - (LOOT_CELL - h / 2.0) * k).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * LOOT_CELL,
+                    0.0,
+                    LOOT_CELL,
+                    LOOT_CELL,
+                ))),
+                dest_size: Some(vec2(LOOT_CELL * k, LOOT_CELL * k)),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 마을·쉼터 물건 한 칸을 발바닥 `feet`(가운데)에 그린다.
@@ -230,10 +493,14 @@ pub const PORTRAIT: f32 = 88.0;
 pub const PORTRAIT_COLS: u32 = 12;
 
 pub const CELL: f32 = 16.0;
-/// Naïl 시트(nail.png)의 칸: 28×28(몸 키 약 22px + 벌린 발톱, 0238 — 0206의 24칸·몸 16은 모모·도토보다 작았다),
+/// Naïl 시트(nail.png)의 칸: 32×32(몸 키 23px + 뻗은 발톱·날리는 목도리, 0308 — 0238의 28칸은 v5의 치기 칸이 가장자리에 닿았다),
 /// 발바닥 줄 `NAIL_FOOT`(칸 위에서). 다른 시트는 `CELL`.
-pub const NAIL_CELL: f32 = 28.0;
-pub const NAIL_FOOT: f32 = 26.0;
+pub const NAIL_CELL: f32 = 32.0;
+pub const NAIL_FOOT: f32 = 30.0;
+/// 줄 0에서 파고드는 두 칸(숙임·머리부터)의 첫 열 — 걷기 넷(열 2~5) 다음(0308).
+pub const NAIL_DIVE: u32 = 6;
+/// 줄 0의 솟구치는 칸(두 발을 머리 곁으로 들고 뛰어오른다, 0308).
+pub const NAIL_BURST: u32 = 8;
 
 /// critters.png에서 실루엣 줄까지의 거리(그림 줄 수).
 pub const CRITTER_ROWS: u32 = 22;
@@ -297,7 +564,14 @@ impl Art {
                 "art/chief.png",
                 "art/halmae.png",
                 "art/props.png",
+                "art/plants.png",
                 "art/hub.png",
+                "art/loot.png",
+                "art/gear.png",
+                "art/charms.png",
+                "art/quests.png",
+                "art/den.png",
+                "art/sig.png",
                 "art/tree.png",
                 "art/dig.png",
             ]
@@ -343,10 +617,47 @@ impl Art {
         if let Some(p) = &props {
             p.set_filter(FilterMode::Nearest);
         }
+        let plants_img = crate::loading::image("art/plants.png").await.ok();
+        let plants = plants_img.as_ref().map(|img| {
+            let t = Texture2D::from_image(img);
+            t.set_filter(FilterMode::Nearest);
+            t
+        });
         let hub = crate::loading::texture("art/hub.png").await.ok();
         if let Some(h) = &hub {
             h.set_filter(FilterMode::Nearest);
         }
+        let loot = crate::loading::texture("art/loot.png").await.ok();
+        if let Some(l) = &loot {
+            l.set_filter(FilterMode::Nearest);
+        }
+        LOOT.with(|c| *c.borrow_mut() = loot.as_ref().map(|l| l.weak_clone()));
+        LOOT_READY.with(|r| r.set(loot.is_some()));
+        let gear = crate::loading::texture("art/gear.png").await.ok();
+        if let Some(g) = &gear {
+            g.set_filter(FilterMode::Nearest);
+        }
+        GEAR.with(|c| *c.borrow_mut() = gear.as_ref().map(|g| g.weak_clone()));
+        let charms = crate::loading::texture("art/charms.png").await.ok();
+        if let Some(c) = &charms {
+            c.set_filter(FilterMode::Nearest);
+        }
+        CHARM.with(|c| *c.borrow_mut() = charms.as_ref().map(|t| t.weak_clone()));
+        let quests = crate::loading::texture("art/quests.png").await.ok();
+        if let Some(q) = &quests {
+            q.set_filter(FilterMode::Nearest);
+        }
+        QUEST.with(|c| *c.borrow_mut() = quests.as_ref().map(|t| t.weak_clone()));
+        let den = crate::loading::texture("art/den.png").await.ok();
+        if let Some(d) = &den {
+            d.set_filter(FilterMode::Nearest);
+        }
+        DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
+        let sig = crate::loading::texture("art/sig.png").await.ok();
+        if let Some(s) = &sig {
+            s.set_filter(FilterMode::Nearest);
+        }
+        SIG.with(|c| *c.borrow_mut() = sig.as_ref().map(|t| t.weak_clone()));
         let tree = crate::loading::texture("art/tree.png").await.ok();
         if let Some(t) = &tree {
             t.set_filter(FilterMode::Nearest);
@@ -414,7 +725,15 @@ impl Art {
             chief_body,
             halmae,
             props,
+            plants,
+            plants_img,
             hub,
+            loot,
+            gear,
+            charms,
+            quests,
+            den,
+            sig,
             tree,
             dig,
             illust,
@@ -914,6 +1233,22 @@ pub struct Portrait {
 }
 
 impl Portrait {
+    /// 이웃의 초상화(0307 R44): 마을 창의 수첩처럼 이웃을 `Who`로 아는 화면이 쓴다(대화창은 화자 `Speaker`의 배우가 정한다).
+    pub fn of(who: crate::world::Who) -> Portrait {
+        use crate::world::Who;
+        match who {
+            Who::Popo => Portrait::POPO,
+            Who::Bori => Portrait::BORI,
+            Who::Halmae => Portrait::HALMAE,
+            Who::Momo => Portrait::MOMO,
+            Who::Doto => Portrait::DOTO,
+            Who::Susu => Portrait::SUSU,
+            Who::Kongi => Portrait::KONGI,
+            Who::Clover => Portrait::CLOVER,
+            Who::Nail => Portrait::NAIL,
+        }
+    }
+
     /// Naïl: 칸 0~3(보통·기쁨·걱정·결의). 칸 18~29는 옛 털빛 셋(0048 → 0272에서 뺐다) — 칸 번호가 밀리지 않게 시트에 남긴다.
     pub const NAIL: Portrait = Portrait { first: 0, faces: 4 };
     /// 물든 모모(굴토끼, 히로인): 칸 7 차가움(보통), 칸 8 괴로움(걱정). 이름은 나중에 밝혀진다 — 그때까지 "???"
@@ -1003,6 +1338,131 @@ impl Portrait {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 줍는 것 시트(`loot.png`)가 표와 맞다: 다섯 칸, 그림은 칸 아래(외곽선이 맨 아랫줄)·가운데에 앉아 있고 키가 `LOOT_H` 그대로다.
+    /// 가운데 맞춰 그리기(`draw_loot_art`)가 이 키에 기댄다 — 그림을 다시 만들어 키가 바뀌면 여기서 걸린다.
+    #[test]
+    fn loot_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/loot.png"), None).unwrap();
+        let cell = LOOT_CELL as u32;
+        assert_eq!(
+            (img.width() as u32, img.height() as u32),
+            (cell * LOOT_H.len() as u32, cell)
+        );
+        for (f, h) in LOOT_H.iter().enumerate() {
+            let solid = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell)
+                .filter(|&y| (0..cell).any(|x| solid(x, y)))
+                .collect();
+            let cols: Vec<u32> = (0..cell)
+                .filter(|&x| (0..cell).any(|y| solid(x, y)))
+                .collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(
+                (rows.len() as f32, rows[0]),
+                (*h, cell - *h as u32),
+                "칸 {f}의 키"
+            );
+            let (l, r) = (cols[0], cell - 1 - *cols.last().unwrap());
+            assert!(l.abs_diff(r) <= 2, "칸 {f}: 가운데({l}·{r})");
+        }
+    }
+
+    /// 무기 시트(`gear.png`)가 표와 맞다: 칸 수 = 무기 수(`WEAPONS`), `GEAR_H`가 0인 칸은 비어 있고 나머지는 칸 아래·가운데에
+    /// 앉아 키가 표 그대로다. 무기를 더하거나 그림을 다시 만들어 어긋나면 여기서 걸린다.
+    #[test]
+    fn gear_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/gear.png"), None).unwrap();
+        assert_eq!(GEAR_H.len(), crate::equipment::WEAPONS.len());
+        item_cells_match(&img, &GEAR_H);
+    }
+
+    /// 장신구 시트(`charms.png`)도 같은 약속: 칸 수 = 장신구 수(`CHARMS`), 키는 `CHARM_H` 그대로.
+    #[test]
+    fn charm_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/charms.png"), None).unwrap();
+        assert_eq!(CHARM_H.len(), crate::equipment::CHARMS.len());
+        item_cells_match(&img, &CHARM_H);
+    }
+
+    /// 부탁 물건 시트(`quests.png`): 칸 수 = 부탁 수(`quests::ALL`), 키는 `QUEST_H` 그대로.
+    #[test]
+    fn quest_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/quests.png"), None).unwrap();
+        assert_eq!(QUEST_H.len(), crate::quests::ALL.len());
+        item_cells_match(&img, &QUEST_H);
+    }
+
+    /// 고유 재주 시트(`sig.png`): 세 칸, 키는 `SIG_H` 그대로.
+    #[test]
+    fn sig_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/sig.png"), None).unwrap();
+        item_cells_match(&img, &SIG_H);
+    }
+
+    /// 굴의 것 시트(`den.png`): 다섯 칸, 앞 넷은 칸 바닥에 앉아 키가 `DEN_H` 그대로, 드릴은 칸 한가운데(위아래 여백 차 1 이하).
+    #[test]
+    fn den_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/den.png"), None).unwrap();
+        let cell = DEN_CELL as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * 5, cell));
+        let rows = |f: u32| -> Vec<u32> {
+            (0..cell)
+                .filter(|&y| (0..cell).any(|x| img.get_pixel(f * cell + x, y).a > 0.5))
+                .collect()
+        };
+        for (f, h) in DEN_H.iter().enumerate() {
+            let r = rows(f as u32);
+            assert_eq!(*r.last().unwrap(), cell - 1, "칸 {f}: 맨 아랫줄에 앉는다");
+            assert_eq!(r.len() as f32, *h, "칸 {f}의 키");
+        }
+        let r = rows(DEN_DRILL);
+        let (top, bottom) = (r[0], cell - 1 - *r.last().unwrap());
+        assert!(top.abs_diff(bottom) <= 1, "드릴은 한가운데({top}·{bottom})");
+    }
+
+    fn item_cells_match(img: &Image, heights: &[f32]) {
+        let cell = GEAR_CELL as u32;
+        assert_eq!(
+            (img.width() as u32, img.height() as u32),
+            (cell * heights.len() as u32, cell)
+        );
+        for (f, h) in heights.iter().enumerate() {
+            let solid = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell)
+                .filter(|&y| (0..cell).any(|x| solid(x, y)))
+                .collect();
+            if *h == 0.0 {
+                assert!(rows.is_empty(), "칸 {f}: 표는 빈 칸인데 그림이 있다");
+                continue;
+            }
+            let cols: Vec<u32> = (0..cell)
+                .filter(|&x| (0..cell).any(|y| solid(x, y)))
+                .collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(
+                (rows.len() as f32, rows[0]),
+                (*h, cell - *h as u32),
+                "칸 {f}의 키"
+            );
+            let (l, r) = (cols[0], cell - 1 - *cols.last().unwrap());
+            assert!(l.abs_diff(r) <= 2, "칸 {f}: 가운데({l}·{r})");
+        }
+    }
 
     /// PNG 머리의 가로·세로(IHDR).
     fn png_size(file: &str) -> (u32, u32) {

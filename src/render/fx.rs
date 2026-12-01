@@ -33,7 +33,7 @@ pub(super) fn draw_story_pickup(
     if glint_only {
         let (x, y) = (at.x.round(), at.y.round());
         let bob = ((time * 1.4).sin() * 0.5).round();
-        draw_circle(x + 0.5, y, 3.5, Color::new(1.0, 0.86, 0.90, 0.16));
+        // 빛 무리는 더하기 패스(`lights::draw_world_lights`)가 그린다 — 여기서 보통 섞기로 원을 얹으면 얼룩이 된다.
         draw_pickup_mark(
             vec2(x, y + 2.0),
             vec2(x, y + bob - 3.0),
@@ -54,18 +54,19 @@ pub(super) fn draw_story_pickup(
 fn draw_memory_thread(at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let breathe = 0.5 + 0.5 * (time * 1.6).sin();
-    draw_circle(
-        x + 0.5,
-        y,
-        9.0,
-        Color::new(0.92, 0.88, 1.0, 0.12 + 0.10 * breathe),
-    );
     let white = Color::new(0.96, 0.94, 0.98, 1.0);
     let lilac = Color::new(0.70, 0.56, 0.86, 1.0);
     let dark = Color::new(0.20, 0.14, 0.24, 1.0);
     // 바닥 장식(버섯·풀)보다 크게(9×7) — 꽃잎처럼 "놓인 물건"으로 읽히게, 숨 쉬듯 한 점씩 떠오른다.
     let bob = ((time * 1.4).sin() * 0.5).round();
     let y = y + bob;
+    // 장신구 "할매의 실"의 그림(`charms.png`)이 같은 물건이다(사장 2026-12-01 판정: 줄무늬 알은 성의 없다) — 있으면 그것을.
+    if crate::art::draw_charm_art(crate::equipment::THREAD, vec2(x + 0.5, y), 1.0, WHITE) {
+        if breathe > 0.85 {
+            draw_rectangle(x - 2.0, y - 3.0, 1.0, 1.0, WHITE);
+        }
+        return;
+    }
     // 둥근 실뭉치: 어두운 테두리 위에 흰 공, 감긴 줄은 비스듬히 두 가닥.
     for (dy, half) in [
         (-3.0, 2.0),
@@ -109,13 +110,11 @@ fn draw_memory_thread(at: Vec2, time: f32) {
 pub(crate) fn draw_quest_item(i: u8, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let breathe = 0.5 + 0.5 * (time * 1.6).sin();
-    draw_circle(
-        x + 0.5,
-        y,
-        9.0,
-        Color::new(1.0, 0.94, 0.80, 0.10 + 0.10 * breathe),
-    );
     let y = y + ((time * 1.4).sin() * 0.5).round();
+    // 받은 그림(`quests.png`, 사장 2026-12-01 판정: 네모 상자에 점)이 있으면 그것을.
+    if crate::art::draw_quest_art(i as usize, vec2(x + 0.5, y), 1.0, WHITE) {
+        return;
+    }
     quest_item_shape(i, breathe > 0.6, &mut |dx, dy, w, h, c| {
         draw_rectangle(x + dx, y + dy, w, h, c)
     });
@@ -374,12 +373,8 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
         let x = cam.x - 24.0 + (hx * tw + flow.x - cam.x).rem_euclid(tw);
         let y = cam.y - 24.0 + (hy * th + flow.y - cam.y).rem_euclid(th);
         if deep {
-            draw_circle(
-                x.round(),
-                y.round(),
-                3.0,
-                Color::new(color.r, color.g, color.b, color.a * 0.3),
-            );
+            // 빛 알갱이의 무리도 세 겹으로 풀어서(한 겹은 어두운 바닥에서 회색 원판으로 보였다).
+            super::lights::soft_glow(vec2(x.round(), y.round()), 4.5, color, color.a * 0.22);
         }
         draw_rectangle(x.round(), y.round(), size, size, color);
     }
@@ -520,6 +515,17 @@ pub(super) fn draw_web(c: Vec2, time: f32, near: f32) {
         0.0,
         Color::new(0.80, 0.74, 0.92, 0.12 + 0.08 * near),
     );
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 흐린 원판에 Y자)이 있으면 실 그물은 그것으로 — 바닥에 깔린 것이라 조금 비친다.
+    if crate::art::draw_den_art(
+        crate::art::DEN_WEB,
+        vec2(
+            x,
+            y + (crate::art::DEN_H[crate::art::DEN_WEB as usize] / 2.0).floor(),
+        ),
+        Color::new(1.0, 1.0, 1.0, 0.70 + 0.25 * near),
+    ) {
+        return;
+    }
     for i in 0..6 {
         let ang = i as f32 * 1.05 + seed * 0.1 + (time * 0.7 + i as f32).sin() * 0.05;
         let len = t::WEB_R - 1.0 + ((seed + i as f32 * 5.0) % 3.0);
@@ -816,14 +822,23 @@ fn draw_buried_at(pos: Vec2, age: f32, fuse: f32, r: f32, ours: bool, time: f32)
     draw_circle_lines(x, y, r, 1.0, c);
     draw_circle_lines(x, y, (r * (1.0 - k)).max(2.0), 1.0, c);
     let swell = (k * 2.0).round();
-    draw_ellipse(x, y + 1.0, 5.0 + swell, 2.5, 0.0, OUTLINE);
-    draw_ellipse(x, y, 4.0 + swell, 2.0, 0.0, world::DIRT);
-    // 갓(도토리 머리)
     let shake = if k > 0.5 && ((time * 40.0) as i32) % 2 == 0 {
         1.0
     } else {
         0.0
     };
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 어두운 뾰족 덩어리)이 있으면 흙 둔덕 + 삐죽 나온 도토리를 그것으로 — 터질 때가
+    // 가까우면 좌우로 떨고 한 점 솟는다.
+    if crate::art::draw_den_art(
+        crate::art::DEN_MINE,
+        vec2(x + shake, y + 4.0 - swell.min(1.0)),
+        WHITE,
+    ) {
+        return;
+    }
+    draw_ellipse(x, y + 1.0, 5.0 + swell, 2.5, 0.0, OUTLINE);
+    draw_ellipse(x, y, 4.0 + swell, 2.0, 0.0, world::DIRT);
+    // 갓(도토리 머리)
     draw_rectangle(
         x - 2.0 + shake,
         y - 2.0 - swell,
@@ -860,18 +875,21 @@ pub(super) struct TeleInk {
     pub mark_a: f32,
 }
 /// 밝은 바닥: 짙은 빨강.
+/// 진하기(0310 뒤, 사장 2026-12-01 "공격 예고가 너무 찐해 — 뚜렷하게 보이면 안 되고 안내의 뜻이니 투명도가 있었으면"):
+/// 0.25 → 0.14, 가운데 X 0.5 → 0.3. 설정 기본값(50%)에서 0.18 → 0.10. 풀밭에서 다 찬 띠가 짙은 그늘 띠로 보였다.
+/// 더 또렷하게 보고 싶은 사람은 설정 "공격 예고"를 올린다(100%면 0.20 — 전의 기본값보다 조금 진하다).
 pub(super) const TELE_INK_SHADE: TeleInk = TeleInk {
     rgb: (0.55, 0.10, 0.12),
-    a: 0.25,
-    base_a: 0.03,
-    mark_a: 0.5,
+    a: 0.14,
+    base_a: 0.02,
+    mark_a: 0.3,
 };
 /// 어두운 바닥: 원래 빨강(0196, 안내 그림의 어두운 판에도).
 pub(super) const TELE_INK_GLOW: TeleInk = TeleInk {
     rgb: (1.0, 0.32, 0.36),
-    a: 0.25,
-    base_a: 0.03,
-    mark_a: 0.5,
+    a: 0.14,
+    base_a: 0.02,
+    mark_a: 0.3,
 };
 thread_local! {
     /// 이번 그리기의 잉크(`draw_telegraphs`가 지대로 정한다). 안내 그림은 원래 빨강.
@@ -1185,6 +1203,19 @@ pub(super) fn draw_thorn(c: Vec2, time: f32, near: f32) {
         0.0,
         Color::new(0.30, 0.02, 0.08, 0.30 + 0.15 * pulse + 0.15 * near),
     );
+    // 받은 그림(`den.png`, 사장 2026-12-01 판정: 낙서 같은 막대)이 있으면 덤불 몸은 그것으로. 가까이 가면 한 점 들썩인다.
+    let lift = if near > 0.5 && (time * 8.0 + seed).sin() > 0.0 {
+        1.0
+    } else {
+        0.0
+    };
+    if crate::art::draw_den_art(
+        crate::art::DEN_THORN,
+        vec2(c.x.round(), c.y.round() + 7.0 - lift),
+        WHITE,
+    ) {
+        return;
+    }
     let dark = Color::new(0.16, 0.05, 0.10, 1.0);
     let body = Color::new(0.34, 0.12, 0.20, 1.0);
     // 가시는 밝게(0150): 색약 시뮬레이션(1·2형)에서 붉은 가시가 몸과 같은 어둠으로 묻혔다. 밝기 차로 "뾰족한 것"이 읽히게.

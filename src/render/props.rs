@@ -578,9 +578,19 @@ pub(super) fn draw_exit(p: Vec2, time: f32, down: bool) {
     }
 }
 
-pub(super) fn draw_spring(sp: &world::Spring, time: f32) {
+pub(super) fn draw_spring(hub: Option<&Texture2D>, sp: &world::Spring, time: f32) {
     let (x, y) = (sp.pos.x.round(), sp.pos.y.round() + 2.0);
     let live = if sp.drunk { 0.35 } else { 1.0 };
+    // 바탕: `hub.png`의 샘 그림(시트 E6), 없으면 코드 그림(젖은 흙 + 돌 테두리 + 물). 물결과 반짝임은 어느 쪽이든 코드.
+    if let Some(hub) = hub {
+        art::draw_hub(hub, art::HUB_POOL, vec2(x, y + 12.0), WHITE);
+    } else {
+        draw_spring_base(x, y);
+    }
+    draw_spring_ripples(x, y, live, time);
+}
+
+fn draw_spring_base(x: f32, y: f32) {
     // 젖은 흙 + 돌 테두리.
     draw_ellipse(
         x,
@@ -612,6 +622,9 @@ pub(super) fn draw_spring(sp: &world::Spring, time: f32) {
         0.0,
         Color::new(0.55, 0.80, 0.90, 1.0),
     );
+}
+
+fn draw_spring_ripples(x: f32, y: f32, live: f32, time: f32) {
     // 물결 고리: 가운데에서 퍼져 옅어진다.
     for k in 0..2 {
         let ph = (time * 0.45 + k as f32 * 0.5).fract();
@@ -985,6 +998,16 @@ pub(super) fn draw_floor_sign(p: Vec2, b: crate::dungeon::Bounty, hard: bool, ti
 /// 산딸기(0178): 작은 알(드루플렛)이 모인 송이 + 초록 꽃받침. `x`·`y`는 송이 가운데, `s`는 픽셀 크기(HUD는 배율),
 /// `dim`은 흐리게(가방이 비었을 때). 바닥 아이템과 가방 칸이 같은 그림을 쓴다.
 pub(super) fn draw_berry(x: f32, y: f32, s: f32, dim: f32) {
+    // 받은 그림(`loot.png`, 사장 2026-11-30)이 있으면 그것을, 없으면 아래 코드 그림.
+    if art::draw_loot_art(
+        art::LOOT_BERRY,
+        vec2(x + 0.5 * s, y),
+        s,
+        Color::new(dim, dim, dim, 1.0),
+        false,
+    ) {
+        return;
+    }
     // 9×10 비트맵. O 테두리, r 빨강, R 밝은 알, d 어두운 틈, g 꽃받침, G 밝은 잎, k 꼭지.
     const ROWS: [&str; 10] = [
         "...OkO...",
@@ -1203,32 +1226,48 @@ pub(super) fn draw_seat_sunny(sunny: &art::Sunny, r: Rect, petals: u8) {
 }
 
 /// 실 고리(0055): 막대 둘에 걸린 흰 실 고리(실뜨기 모양 하나). 둥실 떠오르며 보랏빛으로 숨 쉰다.
-pub(super) fn draw_dream_loop(at: Vec2, time: f32) {
+/// 막대는 `hub.png`의 그림(흰 실을 묶은 막대, 시트 E4)을 둘 세우고, 그 사이에 뜬 실뜨기와 빛은 코드 — 그림이 없으면 막대도 코드.
+pub(super) fn draw_dream_loop(hub: Option<&Texture2D>, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
-    // 막대 둘
-    for dx in [-7.0, 7.0] {
-        draw_rectangle(x + dx - 1.0, y - 14.0, 2.0, 18.0, OUTLINE);
-        draw_rectangle(
-            x + dx - 0.5,
-            y - 13.0,
-            1.0,
-            16.0,
-            Color::new(0.55, 0.40, 0.30, 1.0),
-        );
-    }
+    // 막대 둘: (실이 묶이는 꼭대기 x, y)와 실뜨기가 뜨는 높이.
+    let (half, top, mid) = match hub {
+        Some(hub) => {
+            for dx in [-9.0, 9.0] {
+                art::draw_hub(hub, art::HUB_LOOP, vec2(x + dx, y + 4.0), WHITE);
+            }
+            (
+                9.0 + art::HUB_LOOP_TOP.x,
+                y + 4.0 + art::HUB_LOOP_TOP.y,
+                15.0,
+            )
+        }
+        None => {
+            for dx in [-7.0, 7.0] {
+                draw_rectangle(x + dx - 1.0, y - 14.0, 2.0, 18.0, OUTLINE);
+                draw_rectangle(
+                    x + dx - 0.5,
+                    y - 13.0,
+                    1.0,
+                    16.0,
+                    Color::new(0.55, 0.40, 0.30, 1.0),
+                );
+            }
+            (7.0, y - 13.0, 12.0)
+        }
+    };
     let bob = ((time * 1.6).sin() * 1.5).round();
     let glow = 0.35 + 0.25 * (time * 2.2).sin().abs();
     if !shadow_pass() {
         draw_circle(
             x,
-            y - 12.0 + bob,
+            y - mid + bob,
             9.0,
             Color::new(0.72, 0.62, 0.95, glow * 0.35),
         );
     }
     // 실뜨기 마름모 + 가로줄
     let c = Color::new(0.95, 0.93, 1.0, 1.0);
-    let (cx, cy) = (x, y - 12.0 + bob);
+    let (cx, cy) = (x, y - mid + bob);
     let pts = [
         vec2(cx - 6.0, cy),
         vec2(cx, cy - 5.0),
@@ -1247,8 +1286,8 @@ pub(super) fn draw_dream_loop(at: Vec2, time: f32) {
         1.0,
         Color::new(0.80, 0.72, 1.0, 1.0),
     );
-    draw_line(x - 7.0, y - 13.0, cx - 6.0, cy, 1.0, c);
-    draw_line(x + 7.0, y - 13.0, cx + 6.0, cy, 1.0, c);
+    draw_line(x - half, top, cx - 6.0, cy, 1.0, c);
+    draw_line(x + half, top, cx + 6.0, cy, 1.0, c);
     // 떠오르는 빛 알갱이
     for k in (0..2).filter(|_| !shadow_pass()) {
         let ph = (time * 0.7 + k as f32 * 0.5).fract();
@@ -1263,18 +1302,22 @@ pub(super) fn draw_dream_loop(at: Vec2, time: f32) {
 }
 
 /// 마을 물웅덩이(0048): 파란 타원 + 떠다니는 반짝임 둘.
-pub(super) fn draw_puddle(at: Vec2, time: f32) {
+pub(super) fn draw_puddle(hub: Option<&Texture2D>, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round() + 3.0);
-    draw_ellipse(x, y, 11.0, 5.0, 0.0, Color::new(0.20, 0.30, 0.28, 1.0));
-    draw_ellipse(x, y, 10.0, 4.0, 0.0, Color::new(0.38, 0.62, 0.78, 1.0));
-    draw_ellipse(
-        x - 2.0,
-        y - 1.0,
-        5.0,
-        1.5,
-        0.0,
-        Color::new(0.62, 0.82, 0.92, 1.0),
-    );
+    if let Some(hub) = hub {
+        art::draw_hub(hub, art::HUB_PUDDLE, vec2(x, y + 5.0), WHITE);
+    } else {
+        draw_ellipse(x, y, 11.0, 5.0, 0.0, Color::new(0.20, 0.30, 0.28, 1.0));
+        draw_ellipse(x, y, 10.0, 4.0, 0.0, Color::new(0.38, 0.62, 0.78, 1.0));
+        draw_ellipse(
+            x - 2.0,
+            y - 1.0,
+            5.0,
+            1.5,
+            0.0,
+            Color::new(0.62, 0.82, 0.92, 1.0),
+        );
+    }
     for k in 0..2 {
         let ph = (time * 0.7 + k as f32 * 0.5).fract();
         let c = Color::new(1.0, 1.0, 1.0, 0.8 * (1.0 - ph));
@@ -1289,17 +1332,21 @@ pub(super) fn draw_puddle(at: Vec2, time: f32) {
 }
 
 /// 다시 솟는 샘(0275 P5): 물웅덩이 바탕에 가운데서 물이 솟아 고리가 퍼지고, 물방울이 튀며, 둘레에 젖은 이끼 테.
-pub(super) fn draw_village_spring(at: Vec2, time: f32) {
+pub(super) fn draw_village_spring(hub: Option<&Texture2D>, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round() + 3.0);
-    draw_ellipse(
-        x,
-        y + 1.0,
-        13.0,
-        6.0,
-        0.0,
-        Color::new(0.24, 0.42, 0.34, 1.0),
-    );
-    draw_puddle(at, time);
+    if let Some(hub) = hub {
+        art::draw_hub(hub, art::HUB_SPRING, vec2(x, y + 7.0), WHITE);
+    } else {
+        draw_ellipse(
+            x,
+            y + 1.0,
+            13.0,
+            6.0,
+            0.0,
+            Color::new(0.24, 0.42, 0.34, 1.0),
+        );
+        draw_puddle(None, at, time);
+    }
     // 솟는 자리: 밝은 둥근 물 + 퍼지는 고리 둘.
     let bob = (time * 5.0).sin() * 0.5;
     draw_ellipse(
@@ -1572,6 +1619,7 @@ pub(super) fn draw_great_tree(at: Vec2, growth: u8, time: f32) {
 /// 마을 꾸미기(0045): 0 꽃밭, 1 반딧불 등, 2 빛나는 버섯, 3 통나무 의자, 4 바람종, 5 깃발 줄.
 /// 마을 꾸미기, 팩 그림판(0066): 0 꽃밭 = 열매·꽃 덤불 + 들꽃, 2 빛나는 버섯 = 파란 버섯 셋(움직임).
 /// 돌 우물 위를 천천히 떠도는 반딧불(0269 2.9 A): 맡긴 반딧불 단계 `glow`(0..4)마다 둘씩, 빛은 숨 쉬듯.
+/// 한 점짜리는 풀밭 위에서 안 보였다(사장 2026-11-27 "우물에 불빛 안 보임") — 두 점 몸에 둥근 빛을 두르고 더 넓게 돈다.
 pub(super) fn draw_well_fireflies(at: Vec2, time: f32, glow: u8) {
     let n = glow.min(4) as usize * 2;
     for k in 0..n {
@@ -1579,23 +1627,49 @@ pub(super) fn draw_well_fireflies(at: Vec2, time: f32, glow: u8) {
         let a = time * (0.35 + 0.05 * (k % 3) as f32) + ph;
         // 우물 테두리보다 위 허공에서(풀 위 점과 섞이지 않게).
         let p = vec2(
-            at.x + a.cos() * (6.0 + (k % 2) as f32 * 5.0),
-            at.y - 22.0 + (a * 1.7).sin() * 4.0 - (k % 3) as f32 * 4.0,
+            at.x + a.cos() * (8.0 + (k % 2) as f32 * 7.0),
+            at.y - 20.0 + (a * 1.7).sin() * 5.0 - (k % 3) as f32 * 5.0,
         )
         .round();
         let on = 0.5 + 0.5 * (time * 2.1 + ph).sin();
-        // 낮에도 보이게: 따뜻한 노란 점 + 십자 모양으로 번지는 빛(풀의 초록 점과 모양·색 둘 다 다르게).
-        let halo = Color::new(1.0, 0.92, 0.35, 0.35 * on);
-        for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-            draw_rectangle(p.x + dx, p.y + dy, 1.0, 1.0, halo);
-        }
-        draw_rectangle(
-            p.x,
-            p.y,
-            1.0,
-            1.0,
-            Color::new(1.0, 1.0, 0.75, 0.55 + 0.45 * on),
+        // 낮에도 보이게: 따뜻한 노란 빛 무리(둥글게 두 겹) + 밝은 두 점 몸. 풀의 초록 점과 크기·모양·색이 다르다.
+        draw_circle(
+            p.x + 1.0,
+            p.y + 1.0,
+            5.0,
+            Color::new(1.0, 0.90, 0.35, 0.16 + 0.16 * on),
         );
+        draw_circle(
+            p.x + 1.0,
+            p.y + 1.0,
+            3.0,
+            Color::new(1.0, 0.93, 0.45, 0.34 + 0.34 * on),
+        );
+        draw_rectangle(p.x, p.y, 2.0, 2.0, Color::new(1.0, 1.0, 0.82, 1.0));
+    }
+}
+
+/// 꾸미기 하나를 가진 그림으로: `hub.png`의 그림(바람종·깃발 줄·실 그네, 시트 E3·E4) → 팩 그림 → 코드 그림 차례.
+/// 마을과 마을 창이 같이 쓴다.
+pub(super) fn draw_decor_art(art: Option<&art::Art>, i: usize, at: Vec2, time: f32) {
+    // (칸, 발밑 그늘의 반폭)
+    let frame = match i {
+        4 => Some((art::HUB_CHIME, 5.0)),
+        5 => Some((art::HUB_BUNTING, 18.0)),
+        8 => Some((art::HUB_SWING, 11.0)),
+        _ => None,
+    };
+    if let (Some(hub), Some((frame, half))) = (art.and_then(|a| a.hub.as_ref()), frame) {
+        let foot = vec2(at.x.round(), at.y.round() + 6.0);
+        if !shadow_pass() {
+            draw_ellipse(foot.x, foot.y - 1.0, half, 2.0, 0.0, SHADOW_SOFT);
+        }
+        art::draw_hub(hub, frame, foot, WHITE);
+        return;
+    }
+    match art.and_then(|a| a.sunny.as_ref()) {
+        Some(sunny) if decor_uses_pack(i) => draw_decor_sunny(sunny, i, at, time),
+        _ => draw_decor(i, at, time),
     }
 }
 
@@ -1686,6 +1760,59 @@ pub(super) fn draw_decor_sunny(sunny: &art::Sunny, i: usize, at: Vec2, time: f32
                 );
             }
         }
+    }
+}
+
+/// 이웃 곁에 걸린 등불 하나(0304). 그림은 `hub.png`의 등(막대에 걸린 유리 등, 시트 E1) — 유리 속 반딧불 빛만 코드가 얹는다.
+/// 그림이 없으면 예전 코드 그림(막대 + 숨 쉬는 빛). `at` = 막대 발.
+pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, bugs: u8) {
+    let (x, y) = (at.x.round(), at.y.round());
+    // 들은 이야기 수(1~3)만큼 유리 속 반딧불이 늘고 빛도 커진다: 하나는 은은하게, 셋이면 가득.
+    let bugs = bugs.clamp(1, 3);
+    let full = [0.6, 0.8, 1.0][bugs as usize - 1];
+    let pulse = (0.6 + 0.3 * (time * 1.6).sin()) * full;
+    let Some(hub) = hub else {
+        draw_circle(x, y - 9.0, 6.0, Color::new(0.55, 0.95, 1.0, 0.14 * pulse));
+        draw_rectangle(
+            x - 0.5,
+            y - 8.0,
+            1.0,
+            8.0,
+            Color::new(0.88, 0.90, 0.86, 1.0),
+        );
+        draw_ellipse(x, y - 9.0, 3.0, 2.0, 0.0, OUTLINE);
+        draw_ellipse(
+            x,
+            y - 9.0,
+            2.5,
+            1.5,
+            0.0,
+            Color::new(0.55, 0.95, 1.0, pulse),
+        );
+        return;
+    };
+    draw_ellipse(x, y - 1.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+    art::draw_hub(hub, art::HUB_LAMP, vec2(x, y), WHITE);
+    // 유리 속 반딧불: 따뜻한 빛 무리 두 겹 + 천천히 도는 밝은 점(우물 위 반딧불과 같은 색) — 점의 수가 들은 이야기 수.
+    let g = vec2(x, y) + art::HUB_LAMP_GLASS;
+    let glow = (0.8 + 0.2 * (time * 1.6).sin()) * full;
+    draw_circle(
+        g.x,
+        g.y,
+        5.0 + 4.0 * full,
+        Color::new(1.0, 0.90, 0.35, 0.16 * glow),
+    );
+    draw_circle(
+        g.x,
+        g.y,
+        3.0 + 2.0 * full,
+        Color::new(1.0, 0.93, 0.45, 0.38 * glow),
+    );
+    draw_circle(g.x, g.y, 2.5, Color::new(1.0, 0.96, 0.60, 0.90 * glow));
+    for k in 0..bugs {
+        let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
+        let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
+        draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.82, 1.0));
     }
 }
 
@@ -2019,6 +2146,9 @@ pub(super) fn draw_pickup_mark(feet: Vec2, top: Vec2, time: f32, seed: f32, glin
 
 /// 씨앗 한 알(몸만): 통통한 갈색 알 + 초록 새싹 한 잎. 바닥 표시 없이 — 마을 창 짐 그림도 이것(사장 2026-11-23).
 pub(super) fn draw_seed(p: Vec2) {
+    if art::draw_loot_art(art::LOOT_SEED, vec2(p.x, p.y), 1.0, WHITE, false) {
+        return;
+    }
     draw_rectangle(p.x - 2.0, p.y - 1.0, 4.0, 4.0, OUTLINE);
     draw_rectangle(p.x - 1.0, p.y - 2.0, 2.0, 6.0, OUTLINE);
     draw_rectangle(p.x - 1.0, p.y - 1.0, 2.0, 4.0, world::SEED);
@@ -2043,6 +2173,30 @@ pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool)
             let p = vec2(q.x.round(), (q.y - l.z - hover).round());
             let pulse = 0.55 + 0.45 * (ph * 0.8).sin().abs();
             let halo = Color::new(world::GLOW.r, world::GLOW.g, world::GLOW.b, 0.18 * pulse);
+            // 받은 그림(`loot.png`): 빛은 꽁무니(그림의 왼쪽 아래)에서 난다. 어둠 패스에서는 빛 무리와 꽁무니의 밝은 점만.
+            if art::LOOT_READY.with(|r| r.get()) {
+                // 떠 있는 빛이라 그림자는 드리우지 않는다(빛 무리가 그림자 패스에 들어가면 둥근 그늘 덩어리가 됐다).
+                if shadow_pass() {
+                    return;
+                }
+                // 작은 그림(6×5, 사장 2026-11-30 "좀 더 작고 빛나야"): 꽁무니(테두리 없는 밝은 알맹이)의 가운데가 p + (0, 2).
+                let tail = p + vec2(0.0, 2.0);
+                if light_only {
+                    // 어둠 위에 한 번 더 그리는 패스(밝은 방에서도 그림 위에 돈다): 꽁무니의 밝은 점만.
+                    // 빛 무리는 여기서 그리지 않는다 — 반투명 원을 보통 섞기로 덧칠하면 빛이 아니라 올리브색 얼룩이 된다
+                    // (렌더 타깃의 알파까지 깎여 화면에서는 어두워진다). 빛은 더하기 재질로 `lights::draw_world_lights`가 그린다.
+                    draw_rectangle(
+                        tail.x - 1.0,
+                        tail.y - 1.0,
+                        2.0,
+                        2.0,
+                        Color::new(1.0, 1.0, 0.88, 0.45 + 0.55 * pulse),
+                    );
+                    return;
+                }
+                art::draw_loot_art(art::LOOT_GLOWBUG, p + vec2(2.0, 1.5), 1.0, WHITE, false);
+                return;
+            }
             draw_circle(p.x + 0.5, p.y + 1.5, 4.0, halo);
             draw_rectangle(
                 p.x,
@@ -2106,6 +2260,9 @@ pub(super) fn draw_loot(l: &loot::Loot, alpha: f32, time: f32, light_only: bool)
                 light_only,
             );
             if light_only {
+                return;
+            }
+            if art::draw_loot_art(art::LOOT_HEART, p + vec2(0.5, 0.0), 1.0, WHITE, false) {
                 return;
             }
             let red = Color::new(0.90, 0.25, 0.32, 1.0);
@@ -2185,9 +2342,23 @@ pub(super) fn draw_pickup(p: &world::Pickup, time: f32) {
     };
     let base = vec2(p.pos.x.round(), p.pos.y.round() - 6.0 + bob);
     let c = match p.item {
+        // 받은 그림(`gear.png`)이 있는 무기는 가방 칸과 같은 그림을 바닥에도.
+        world::Gift::Weapon(w) if art::draw_gear_art(w, base + vec2(0.5, 2.0), 1.0, WHITE) => {
+            draw_pickup_mark(
+                p.pos + vec2(0.0, 3.0),
+                base - vec2(-1.0, 1.0),
+                time,
+                p.pos.x * 0.07,
+                false,
+            );
+            return;
+        }
         world::Gift::Weapon(w) => crate::equipment::WEAPONS[w].color,
         world::Gift::Charm(i) => {
-            draw_charm_drop(base, crate::equipment::CHARMS[i].color);
+            // 받은 그림(`charms.png`)이 있으면 가방 칸과 같은 그림을 바닥에도.
+            if !art::draw_charm_art(i, base + vec2(0.5, 2.0), 1.0, WHITE) {
+                draw_charm_drop(base, crate::equipment::CHARMS[i].color);
+            }
             draw_pickup_mark(
                 p.pos + vec2(0.0, 3.0),
                 base - vec2(-1.0, 1.0),
@@ -2383,4 +2554,180 @@ pub(super) fn ground_ellipse(g: Vec2, along: f32, across: f32) -> (f32, f32, f32
         (mid - d).max(0.0).sqrt(),
         ang.to_degrees(),
     )
+}
+
+/// 텃밭 칸의 흙(0304 G1): 바닥에 먼저 그린다. 테 + 갈아엎은 흙 + 고랑 두 줄. `at`은 칸 가운데.
+/// 텃밭 흙 칸. 그림은 `hub.png`(시트 E5): 빈 칸, 갓 심은 칸(`sown` — 씨앗 둔덕과 표지 막대). 그림이 없으면 코드 그림.
+pub(super) fn draw_plot_soil(hub: Option<&Texture2D>, at: Vec2, sown: bool) {
+    let (x, y) = (at.x.round(), at.y.round());
+    if let Some(hub) = hub {
+        let frame = if sown {
+            art::HUB_PLOT_SOWN
+        } else {
+            art::HUB_PLOT
+        };
+        art::draw_hub(hub, frame, vec2(x, y + 7.0), WHITE);
+        return;
+    }
+    let rim = Color::new(0.28, 0.19, 0.14, 1.0);
+    let soil = Color::new(0.47, 0.32, 0.22, 1.0);
+    let furrow = Color::new(0.36, 0.24, 0.17, 1.0);
+    draw_rectangle(x - 7.0, y - 4.0, 14.0, 10.0, rim);
+    draw_rectangle(x - 6.0, y - 3.0, 12.0, 8.0, soil);
+    draw_rectangle(x - 5.0, y - 1.0, 10.0, 1.0, furrow);
+    draw_rectangle(x - 5.0, y + 2.0, 10.0, 1.0, furrow);
+}
+
+/// 텃밭 칸에 자라는 것(0304 G1): 갓 심은 씨앗 → 새싹 → 다 자란 꽃·산딸기 덤불. 팩 칸(`sunny`)·식물 시트(`plants`)가 없으면 점으로.
+pub(super) fn draw_crop(
+    hub: Option<&Texture2D>,
+    sunny: Option<&art::Sunny>,
+    plants: Option<&Texture2D>,
+    plot: crate::garden::Plot,
+    at: Vec2,
+    time: f32,
+) {
+    use crate::garden::{Crop, Plot};
+    use crate::sunny as sn;
+    let foot = vec2(at.x.round(), at.y.round() + 4.0);
+    let sway = ((time * 1.3 + at.x * 0.1).sin() * 0.6).round();
+    match plot {
+        Plot::Empty => {}
+        // 갓 심은 칸: 흙 위에 씨앗 셋. 그림이 있으면 흙 칸 그림(`draw_plot_soil`의 `sown`)에 이미 들어 있다.
+        Plot::Growing { age: 0, .. } if hub.is_some() => {}
+        Plot::Growing { age: 0, .. } => {
+            let seed = Color::new(0.86, 0.74, 0.50, 1.0);
+            for dx in [-4.0, 0.0, 4.0] {
+                draw_rectangle(foot.x + dx, foot.y - 6.0, 1.0, 1.0, seed);
+            }
+        }
+        Plot::Growing { .. } => match sunny {
+            Some(s) => sn::draw_at_foot(&s.sheet, sn::SPROUT, foot + vec2(sway, -1.0), WHITE),
+            None => {
+                let g = Color::new(0.40, 0.68, 0.30, 1.0);
+                draw_rectangle(foot.x, foot.y - 6.0, 1.0, 5.0, g);
+                draw_rectangle(foot.x - 2.0 + sway, foot.y - 7.0, 2.0, 1.0, g);
+                draw_rectangle(foot.x + 1.0 + sway, foot.y - 8.0, 2.0, 1.0, g);
+            }
+        },
+        // 다 익은 산딸기: 그림이 있으면 열매까지 그려진 덤불 한 장(시트 E5).
+        Plot::Ripe(Crop::Berry) if hub.is_some() => {
+            if let Some(hub) = hub {
+                art::draw_hub(hub, art::HUB_BERRY_BUSH, foot + vec2(sway, 1.0), WHITE);
+            }
+        }
+        Plot::Ripe(Crop::Berry) => {
+            match sunny {
+                Some(s) => sn::draw_at_foot(&s.sheet, sn::BUSH_SMALL, foot, WHITE),
+                None => draw_ellipse(
+                    foot.x,
+                    foot.y - 6.0,
+                    7.0,
+                    6.0,
+                    0.0,
+                    Color::new(0.30, 0.55, 0.28, 1.0),
+                ),
+            }
+            let red = Color::new(0.86, 0.20, 0.24, 1.0);
+            let hi = Color::new(1.0, 0.62, 0.60, 1.0);
+            for (dx, dy) in [(-4.0, -7.0), (2.0, -10.0), (3.0, -5.0)] {
+                draw_rectangle(foot.x + dx, foot.y + dy, 2.0, 2.0, red);
+                draw_rectangle(foot.x + dx, foot.y + dy, 1.0, 1.0, hi);
+            }
+        }
+        Plot::Ripe(Crop::Flower(b)) => draw_bloom(sunny, plants, b, 0, foot - vec2(0.0, 1.0), sway),
+    }
+}
+
+/// 화단 꽃 하나(0306): 들꽃은 팩의 작은 꽃 둘(번호 `k`로 색을 돌린다), 나머지는 식물 시트 0줄의 16칸(CC0 Idylwild).
+fn draw_bloom(
+    sunny: Option<&art::Sunny>,
+    plants: Option<&Texture2D>,
+    b: crate::garden::Bloom,
+    k: usize,
+    foot: Vec2,
+    sway: f32,
+) {
+    match (b.sheet(), plants) {
+        (Some(i), Some(tex)) => draw_texture_ex(
+            tex,
+            foot.x - 8.0,
+            foot.y - 15.0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(Rect::new(i as f32 * 16.0, 0.0, 16.0, 16.0)),
+                ..Default::default()
+            },
+        ),
+        (Some(i), None) => {
+            // 시트가 없는 빌드: 꽃 빛깔만 점으로.
+            let c = [
+                Color::new(0.30, 0.45, 0.95, 1.0),
+                Color::new(0.50, 0.30, 0.80, 1.0),
+                Color::new(0.95, 0.40, 0.45, 1.0),
+                Color::new(0.72, 0.58, 0.95, 1.0),
+                Color::new(0.98, 0.58, 0.18, 1.0),
+                Color::new(0.98, 0.85, 0.25, 1.0),
+            ][i as usize % 6];
+            let g = Color::new(0.36, 0.58, 0.32, 1.0);
+            draw_rectangle(foot.x - 5.0, foot.y - 4.0, 10.0, 4.0, g);
+            for (dx, dy) in [(-4.0, -7.0), (0.0, -9.0), (3.0, -6.0)] {
+                draw_rectangle(foot.x + dx + sway, foot.y + dy, 2.0, 2.0, c);
+            }
+        }
+        (None, _) => draw_flower_tuft(sunny, k, foot, sway),
+    }
+}
+
+/// 꽃 한 무더기: 팩의 작은 꽃 둘(번호 `k`로 색을 돌린다).
+fn draw_flower_tuft(sunny: Option<&art::Sunny>, k: usize, foot: Vec2, sway: f32) {
+    use crate::sunny as sn;
+    let sets = [sn::FLOWERS_RED, sn::FLOWERS_WHITE, sn::FLOWERS_BLUE];
+    let (a, b) = (sets[k % 3], sets[(k + 1) % 3]);
+    match sunny {
+        Some(s) => {
+            sn::draw_at_foot(&s.sheet, a[3], foot + vec2(-3.0 + sway, 0.0), WHITE);
+            sn::draw_at_foot(&s.sheet, b[2], foot + vec2(4.0, 1.0), WHITE);
+        }
+        None => {
+            let cols = [
+                Color::new(0.90, 0.32, 0.36, 1.0),
+                Color::new(0.96, 0.94, 0.88, 1.0),
+                Color::new(0.45, 0.60, 0.95, 1.0),
+            ];
+            let g = Color::new(0.36, 0.58, 0.32, 1.0);
+            for (dx, c) in [(-3.0, cols[k % 3]), (3.0, cols[(k + 1) % 3])] {
+                draw_rectangle(foot.x + dx, foot.y - 4.0, 1.0, 4.0, g);
+                draw_rectangle(foot.x + dx - 1.0 + sway, foot.y - 6.0, 3.0, 2.0, c);
+            }
+        }
+    }
+}
+
+/// 마을 화단에 핀 꽃(0304 G1·0306, `garden::FLOWER_SPOTS`의 `k`째 자리). 들꽃은 풀 포기 위 같은 빛깔 셋(구운 작은 들꽃과
+/// 구별되게 한 무더기로), 나머지는 그 꽃 그림.
+pub(super) fn draw_garden_flower(
+    sunny: Option<&art::Sunny>,
+    plants: Option<&Texture2D>,
+    b: crate::garden::Bloom,
+    k: usize,
+    at: Vec2,
+    time: f32,
+) {
+    use crate::sunny as sn;
+    let foot = vec2(at.x.round(), at.y.round() + 4.0);
+    if !shadow_pass() {
+        draw_ellipse(foot.x, foot.y, 7.0, 2.0, 0.0, SHADOW_SOFT);
+    }
+    let sway = ((time * 1.1 + k as f32).sin() * 0.6).round();
+    match (b, sunny) {
+        (crate::garden::Bloom::Meadow, Some(s)) => {
+            let set = [sn::FLOWERS_RED, sn::FLOWERS_WHITE, sn::FLOWERS_BLUE][k % 3];
+            sn::draw_at_foot(&s.sheet, sn::GRASS[k % 2], foot + vec2(0.0, 1.0), WHITE);
+            sn::draw_at_foot(&s.sheet, set[3], foot + vec2(-4.0 + sway, -1.0), WHITE);
+            sn::draw_at_foot(&s.sheet, set[3], foot + vec2(4.0, -2.0), WHITE);
+            sn::draw_at_foot(&s.sheet, set[2], foot + vec2(sway, 1.0), WHITE);
+        }
+        _ => draw_bloom(sunny, plants, b, k + 1, foot, sway),
+    }
 }

@@ -23,6 +23,7 @@ mod deep;
 mod descent;
 mod fx;
 pub(crate) use fx::quest_item_shape;
+pub(crate) use hud::icon_mask;
 mod help;
 mod hud;
 mod lights;
@@ -44,8 +45,10 @@ pub enum VillagePic {
     Pack(crate::village::PackKind),
     /// 마을 수첩의 장소(0269 2.7). 이웃은 그림 칸 대신 초상화(`app/village_menu.rs`) — 여기서는 아무것도 그리지 않는다.
     Spot(crate::village_notes::Spot),
-    /// 수첩 목록 줄의 이웃 아이콘(사장 2026-11-23): 마을 지도에 선 그 모습 그대로. 자세히 칸은 초상화.
-    Neighbor(crate::village_notes::Spot),
+    /// 이웃 아이콘(수첩·등불 탭의 줄, 앨범의 등불 칸 — 사장 2026-11-23): 마을 지도에 선 그 모습 그대로(`draw_neighbor_body`).
+    Neighbor(crate::world::Who),
+    /// 텃밭 칸 하나(0304 G1): 흙 + 자라는 것.
+    Plot(crate::garden::Plot),
 }
 pub use shadow::*;
 use sorted::*;
@@ -318,7 +321,8 @@ impl Renderer {
                     .collect();
                 let key = crate::terrain::key(g, w.biome, &paths)
                     ^ u64::from(sunny_img.is_some())
-                    ^ crate::terrain::water_key(&water);
+                    ^ crate::terrain::water_key(&water)
+                    ^ (u64::from(art.plants_img.is_some()) << 1);
                 if let Some(i) = self.terrain.iter().position(|(k, _)| *k == key) {
                     let hit = self.terrain.remove(i);
                     self.terrain.insert(0, hit);
@@ -328,7 +332,8 @@ impl Renderer {
                         self.baking = Some((
                             key,
                             crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
-                                .with_water(&water),
+                                .with_water(&water)
+                                .with_wild(art.plants_img.as_ref()),
                         ));
                     }
                     let (_, baker) = self.baking.as_mut().unwrap();
@@ -359,7 +364,7 @@ impl Renderer {
                 draw_room_art(art, w);
             }
             if let Some(sp) = &w.spring {
-                draw_spring(sp, w.time);
+                draw_spring(art.hub.as_ref(), sp, w.time);
             }
             for (item, at) in w.story.pickups() {
                 draw_story_pickup(item, at, w.time, false);
@@ -521,6 +526,11 @@ impl Renderer {
             // 두 배 크기 글(타이틀 로고·쓰러짐)도 미리 굽는다. 그리는 도중 아틀라스가 커지면 그 프레임 글이 지워진 텍스처를 본다.
             let big = format!("Naïl{}", crate::i18n::s().dead);
             ui.warm(&big, crate::ui::FONT_PX * 2.0);
+            // 개발 화면(시나리오 목록·대화 검수 등)은 번역하지 않는 한국어라(0013) 다른 언어에서는 그 글자가 표 밖이다 —
+            // 처음 그릴 때 아틀라스가 넘쳐 "already deleted texture"(KB text-rendering). 개발 판에서만 Galmuri 한글 2,350자를 다 굽는다.
+            #[cfg(feature = "dev")]
+            ui.with_base_font()
+                .warm(include_str!("../dev_hangul.txt"), crate::ui::FONT_PX);
         }
         ui
     }
@@ -962,12 +972,10 @@ impl Renderer {
         // 그림 좌표(게임 px): 칸 가운데 아래.
         let foot = vec2(r.w / zoom / 2.0, r.h / zoom - 4.0);
         match pic {
-            VillagePic::Decor(i) => match self.art.as_ref().and_then(|a| a.sunny.as_ref()) {
-                Some(sunny) if matches!(i, 0 | 2 | 3 | 7) => {
-                    draw_decor_sunny(sunny, i, foot - vec2(0.0, 4.0), t)
-                }
-                _ => draw_decor(i, foot - vec2(0.0, 4.0), t),
-            },
+            // 마을에 놓이는 그림과 같은 것을 창에도(`draw_decor_art` 한 곳).
+            VillagePic::Decor(i) => {
+                props::draw_decor_art(self.art.as_ref(), i, foot - vec2(0.0, 4.0), t)
+            }
             VillagePic::Pack(crate::village::PackKind::Berry) => {
                 draw_berry(foot.x, foot.y - 5.0, 1.0, 1.0)
             }
@@ -977,34 +985,36 @@ impl Renderer {
             // 씨앗 주머니: 알 셋만. 바닥에 놓인 줍는 것의 표시(빛 자리·퍼지는 고리·별, `draw_pickup_mark`)는 창에서 그리지 않는다 —
             // 셋이 제각각 반짝여 너무 빨랐다(사장 2026-11-23).
             VillagePic::Pack(crate::village::PackKind::Pouch) => {
-                for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0)] {
-                    draw_seed((foot + vec2(dx, dy - 4.0)).round());
+                for (dx, dy) in [(0.0, -5.0), (-5.0, 0.0), (5.0, 0.0)] {
+                    draw_seed((foot + vec2(dx, dy - 5.0)).round());
                 }
             }
             VillagePic::Spot(spot) => self.draw_note_spot(spot, foot, t),
-            VillagePic::Neighbor(spot) => self.draw_note_neighbor(spot, foot, t),
+            // 아이콘은 몸만(모모의 자리 올림·토끼풀의 아기들은 마을에서만), 할매는 눈을 뜬 모습.
+            VillagePic::Neighbor(who) => {
+                if let Some(art) = self.art.as_ref() {
+                    draw_neighbor_body(art, who, foot, false, true, t);
+                }
+            }
+            VillagePic::Plot(p) => {
+                let at = foot - vec2(0.0, 4.0);
+                let art = self.art.as_ref();
+                let hub = art.and_then(|a| a.hub.as_ref());
+                let sown = matches!(p, crate::garden::Plot::Growing { age: 0, .. });
+                props::draw_plot_soil(hub, at, sown);
+                props::draw_crop(
+                    hub,
+                    art.and_then(|a| a.sunny.as_ref()),
+                    art.and_then(|a| a.plants.as_ref()),
+                    p,
+                    at,
+                    t,
+                );
+            }
         }
         let gl = unsafe { get_internal_gl() };
         gl.quad_gl.pop_model_matrix();
         gl.quad_gl.scissor(None);
-    }
-
-    /// 수첩 이웃 아이콘: 마을 지도에서 서 있는 모습 그대로(`sorted.rs` Neighbor와 같은 줄·함수, 발밑 `foot`).
-    fn draw_note_neighbor(&self, spot: crate::village_notes::Spot, foot: Vec2, t: f32) {
-        use crate::village_notes::Spot;
-        let Some(art) = self.art.as_ref() else {
-            return;
-        };
-        match spot {
-            Spot::Stall => draw_critter_at(art, art::RACCOON_ROW, foot, false, false, t),
-            Spot::Bori => draw_bori_at(art, foot, false, false, t),
-            Spot::Momo => draw_critter_at(art, art::MOMO_BLOOM_ROW, foot, false, false, t),
-            Spot::Doto => draw_critter_at(art, art::DOTO_BACK_ROW, foot, false, false, t),
-            Spot::Kongi => draw_critter_at(art, art::KONGI_BACK_ROW, foot, false, false, t),
-            Spot::Clover => draw_critter_at(art, art::CLOVER_BACK_ROW, foot, false, false, t),
-            Spot::Halmae => draw_halmae_at(art, foot, t, true),
-            _ => self.draw_note_spot(spot, foot, t),
-        }
     }
 
     /// 수첩 장소 그림: 마을 지도에서 쓰는 그림 그대로(발밑 `foot`).
@@ -1029,11 +1039,30 @@ impl Renderer {
                 Some(h) => art::draw_hub(h, art::HUB_GATE, foot + vec2(-5.0, 4.0), WHITE),
                 None => draw_exit(foot - vec2(0.0, 6.0), t, true),
             },
-            Spot::Puddle => draw_puddle(foot - vec2(0.0, 6.0), t),
-            Spot::Spring => props::draw_village_spring(foot - vec2(0.0, 6.0), t),
-            Spot::Seat => draw_seat(Rect::new(foot.x - 8.0, foot.y - 14.0, 16.0, 16.0), 0),
-            Spot::Loop => draw_dream_loop(foot - vec2(0.0, 2.0), t),
-            Spot::Trace(i) => sorted::draw_quest_trace(i as usize, foot - vec2(0.0, 3.0), t),
+            Spot::Spring => {
+                let hub = art.and_then(|a| a.hub.as_ref());
+                props::draw_village_spring(hub, foot - vec2(0.0, 6.0), t)
+            }
+            // 빈 자리: 마을에 놓인 통나무 자리 그림 그대로(전에는 그림이 있어도 대신 그림을 불렀다, 2026-11-27 조사).
+            Spot::Seat => {
+                let r = Rect::new(foot.x - 8.0, foot.y - 14.0, 16.0, 16.0);
+                match art.and_then(|a| a.hub.as_ref()) {
+                    Some(hub) => draw_seat_hub(hub, r, 0),
+                    None => draw_seat(r, 0),
+                }
+            }
+            Spot::Loop => {
+                let hub = art.and_then(|a| a.hub.as_ref());
+                draw_dream_loop(hub, foot - vec2(0.0, 2.0), t)
+            }
+            Spot::Trace(i) => {
+                let hub = art.and_then(|a| a.hub.as_ref());
+                sorted::draw_quest_trace(hub, i as usize, foot - vec2(0.0, 3.0), t)
+            }
+            Spot::Lamps => {
+                let hub = art.and_then(|a| a.hub.as_ref());
+                props::draw_neighbor_lamp(hub, foot + vec2(0.0, 2.0), t, 3)
+            }
             _ => {}
         }
     }

@@ -21,6 +21,9 @@ pub(super) enum Drawable {
     DreamLoop(Vec2),
     /// 들어준 부탁의 흔적(0273 B, `quests::ALL` 번호, 자리).
     Trace(usize, Vec2),
+    /// 텃밭 칸에 자라는 것(0304 G1)·마을에 옮겨 심은 꽃(번호, 자리).
+    Crop(crate::garden::Plot, Vec2),
+    Flower(crate::garden::Bloom, usize, Vec2),
 }
 
 /// 3/4 시점: 발 위치(y)가 아래인 것이 앞. 그림자는 모두 먼저.
@@ -30,179 +33,16 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLi
     let ground = sun.is_none();
     SHADOW_PASS.with(|c| c.set(!ground));
     let mut list: Vec<(f32, Drawable)> = Vec::new();
-    for (i, p) in w.room.props.iter().enumerate() {
-        list.push((p.rect.bottom(), Drawable::Pillar(i)));
-    }
-    for (i, p) in w.pickups.iter().enumerate() {
-        list.push((p.pos.y + 4.0, Drawable::Pickup(i)));
-        if ground {
-            draw_ellipse(p.pos.x, p.pos.y + 4.0, 5.0, 1.8, 0.0, SHADOW_SOFT);
-        }
-    }
-    for (i, l) in w.loot.iter().enumerate() {
-        if !ground {
-            continue;
-        }
-        let q = lerp(l.prev_pos, l.pos, alpha);
-        list.push((q.y + 2.0, Drawable::Loot(i)));
-        let r = if l.kind == loot::LootKind::Berry {
-            3.0
-        } else {
-            2.0
-        };
-        draw_ellipse(q.x, q.y + 2.0, r, 1.0, 0.0, SHADOW_SOFT);
-    }
+    collect_room(w, alpha, ground, &mut list);
     let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
     list.push((pp.y + 6.0, Drawable::Player));
-    if let Some(n) = &w.npc {
-        let q = lerp(n.prev_pos, n.pos, alpha);
-        list.push((q.y + 6.0, Drawable::Npc));
-        if ground {
-            draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
-        }
-    }
-    for (i, n) in w.neighbors.iter().enumerate() {
-        let big = n.who == world::Who::Bori;
-        if n.who == world::Who::Momo {
-            // 모모는 빈 자리 그루터기 위에 앉는다: 그루터기(칸 아래 끝) 뒤에 그린다, 그림자 없이.
-            list.push((n.pos.y + 9.0, Drawable::Neighbor(i)));
-            continue;
-        }
-        // 보리(32px 그림)는 발이 그림 맨 아래 줄(pos.y + 7)이고 몸이 발보다 넓다: 발밑 그림자를 발 줄에 크게 두어야
-        // 몸 밖으로 보인다(y + 6, 가로 12였을 때는 몸에 거의 다 가려 그림자가 없는 것처럼 보였다).
-        let (foot, shadow_y, rx, ry): (f32, f32, f32, f32) = if big {
-            (7.0, 7.5, 14.0, 3.0)
-        } else {
-            (6.0, 6.0, 6.0, 2.5)
-        };
-        list.push((n.pos.y + foot, Drawable::Neighbor(i)));
-        if ground {
-            draw_ellipse(n.pos.x, n.pos.y + shadow_y, rx, ry, 0.0, SHADOW_SOFT);
-        }
-    }
+    collect_folk(w, alpha, ground, &mut list);
     if let Some(v) = &w.adv.village {
-        for (c, at) in &w.adv.marks {
-            match c {
-                'Y' => {
-                    list.push((at.y + 8.0, Drawable::Tree(*at, v.growth)));
-                    if v.traces[crate::quests::DOTO] {
-                        let t = *at + TRACE_OFFSET[crate::quests::DOTO];
-                        list.push((t.y + 3.0, Drawable::Trace(crate::quests::DOTO, t)));
-                    }
-                    // 깨울 재주가 있으면 밑동이 빛난다(그림자처럼 먼저, 0061).
-                    if v.tree_ready && ground {
-                        draw_tree_glow(*at + vec2(0.0, 14.0), w.time);
-                    }
-                }
-                // 물웅덩이는 바닥: 맨 먼저. 무무를 풀어 주면(0275 P5) 다시 솟는 샘 — 누구로 걸어도 보인다.
-                'W' if ground && v.spring => draw_village_spring(*at, w.time),
-                'W' if ground && w.character == crate::equipment::Character::Mole => {
-                    draw_puddle(*at, w.time)
-                }
-                'X' if v.halmae => list.push((at.y + 6.0, Drawable::DreamLoop(*at))),
-                // 들어준 부탁의 흔적(0273 B): 그 이웃 자리 곁(이웃이 없어도 — 플레이어가 그 이웃이어도 흔적은 남는다).
-                'K' | 'b' | 'M' | 'n' | 'g' | 'j' if v.traces[trace_of(*c)] => {
-                    let i = trace_of(*c);
-                    let at = *at + TRACE_OFFSET[i];
-                    list.push((at.y + 3.0, Drawable::Trace(i, at)));
-                }
-                c if crate::village::slot_decor(*c).is_some() => {
-                    let i = crate::village::slot_decor(*c).unwrap_or(0);
-                    if v.decor.get(i).copied().unwrap_or(false) {
-                        list.push((at.y + 6.0, Drawable::Decor(i, *at)));
-                    }
-                }
-                _ => {}
-            }
-        }
+        collect_village(art, w, v, ground, &mut list);
     }
-    for (i, e) in w.enemies.iter().enumerate() {
-        let ep = lerp(e.prev_pos, e.pos, alpha);
-        if !e.hittable() {
-            // 땅속: 그림자 없이 둔덕만.
-            if ground {
-                list.push((ep.y + e.radius(), Drawable::Enemy(i)));
-            }
-            continue;
-        }
-        list.push((ep.y + e.radius(), Drawable::Enemy(i)));
-        if !ground {
-            continue;
-        }
-        draw_ellipse(
-            ep.x,
-            ep.y + e.radius(),
-            e.radius() + 1.0,
-            2.5,
-            0.0,
-            SHADOW_SOFT,
-        );
-    }
-    // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
-    for m in w.hazards.mines.iter().filter(|_| ground) {
-        draw_mine(m, w.time);
-    }
-    for b in w.toss.buried.iter().filter(|_| ground) {
-        draw_buried(b, w.time);
-    }
-    for p in w.toss.patches.iter().filter(|_| ground) {
-        draw_thorn_patch(p, w.time);
-    }
-    for c in w.hazards.clouds.iter().filter(|_| ground) {
-        draw_cloud(c, w.time);
-    }
-    let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
-    for c in w.room.thorns.iter().filter(|_| ground) {
-        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
-        draw_thorn(*c, w.time, near);
-    }
-    for c in w.room.webs.iter().filter(|_| ground) {
-        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
-        draw_web(*c, w.time, near);
-    }
-    // 물살(0275): 물 바닥은 지형에 구워 있고, 여기서는 움직이는 물결·반짝임과 물줄기 끝만.
-    let baked = w.room.grid.is_some();
-    for (c, d) in w.room.streams.iter().filter(|_| ground) {
-        let has = |p: Vec2| {
-            w.room
-                .streams
-                .iter()
-                .any(|(q, _)| q.distance_squared(p) < 1.0)
-        };
-        // 굽은 곳(다음 칸이 옆으로 한 칸 비껴 이어짐)도 이어진 것으로 — 끝이 아니다.
-        let perp = vec2(d.y.abs(), d.x.abs()) * 16.0;
-        let end = |p: Vec2| {
-            if has(p) || has(p + perp) || has(p - perp) {
-                StreamEnd::Open
-            } else if w.room.is_solid(p, 1.0) {
-                StreamEnd::Wall
-            } else {
-                StreamEnd::Floor
-            }
-        };
-        draw_stream(
-            *c,
-            *d,
-            w.time,
-            end(*c - *d * 16.0),
-            end(*c + *d * 16.0),
-            baked,
-        );
-    }
-    // 고인 웅덩이(0275): 물결 없이 반짝임만.
-    for c in w.room.pools.iter().filter(|_| ground) {
-        draw_pool_glint(*c, w.time, baked);
-    }
-    for (i, p) in w.projectiles.iter().enumerate().filter(|_| ground) {
-        let q = lerp(p.prev_pos, p.pos, alpha);
-        list.push((q.y + 3.0, Drawable::Projectile(i)));
-        draw_ellipse(q.x, q.y + 6.0, 2.5, 1.2, 0.0, SHADOW_SOFT);
-    }
-    for (i, s) in w.toss.shots.iter().enumerate().filter(|_| ground) {
-        let q = lerp(s.prev, s.pos, alpha);
-        list.push((q.y + 3.0, Drawable::Shot(i)));
-        draw_ellipse(q.x, q.y + 6.0, s.radius * 0.8, 1.2, 0.0, SHADOW_SOFT);
-    }
+    collect_enemies(w, alpha, ground, &mut list);
+    draw_ground_hazards(w, alpha, ground);
+    collect_shots(w, alpha, ground, &mut list);
     let standing = !matches!(
         w.player.state,
         player::State::Burrow { .. } | player::State::Dead
@@ -280,6 +120,227 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLi
         }
     }
     SHADOW_PASS.with(|c| c.set(false));
+}
+
+/// 방의 것(0307 R45 — `draw_sorted`의 단계, 본문 그대로): 기둥·소품, 줍는 것, 떨어진 것. 바닥 그림자는 그 자리에서 바로.
+fn collect_room(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
+    for (i, p) in w.room.props.iter().enumerate() {
+        list.push((p.rect.bottom(), Drawable::Pillar(i)));
+    }
+    for (i, p) in w.pickups.iter().enumerate() {
+        list.push((p.pos.y + 4.0, Drawable::Pickup(i)));
+        if ground {
+            draw_ellipse(p.pos.x, p.pos.y + 4.0, 5.0, 1.8, 0.0, SHADOW_SOFT);
+        }
+    }
+    for (i, l) in w.loot.iter().enumerate() {
+        if !ground {
+            continue;
+        }
+        let q = lerp(l.prev_pos, l.pos, alpha);
+        list.push((q.y + 2.0, Drawable::Loot(i)));
+        let r = if l.kind == loot::LootKind::Berry {
+            3.0
+        } else {
+            2.0
+        };
+        draw_ellipse(q.x, q.y + 2.0, r, 1.0, 0.0, SHADOW_SOFT);
+    }
+}
+
+/// 길동무·이웃: 발 줄과 발밑 그림자.
+fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
+    if let Some(n) = &w.npc {
+        let q = lerp(n.prev_pos, n.pos, alpha);
+        list.push((q.y + 6.0, Drawable::Npc));
+        if ground {
+            draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    for (i, n) in w.neighbors.iter().enumerate() {
+        let big = n.who == world::Who::Bori;
+        if n.who == world::Who::Momo {
+            // 모모는 빈 자리 그루터기 위에 앉는다: 그루터기(칸 아래 끝) 뒤에 그린다, 그림자 없이.
+            list.push((n.pos.y + 9.0, Drawable::Neighbor(i)));
+            continue;
+        }
+        // 보리(32px 그림)는 발이 그림 맨 아래 줄(pos.y + 7)이고 몸이 발보다 넓다: 발밑 그림자를 발 줄에 크게 두어야
+        // 몸 밖으로 보인다(y + 6, 가로 12였을 때는 몸에 거의 다 가려 그림자가 없는 것처럼 보였다).
+        let (foot, shadow_y, rx, ry): (f32, f32, f32, f32) = if big {
+            (7.0, 7.5, 14.0, 3.0)
+        } else {
+            (6.0, 6.0, 6.0, 2.5)
+        };
+        list.push((n.pos.y + foot, Drawable::Neighbor(i)));
+        if ground {
+            draw_ellipse(n.pos.x, n.pos.y + shadow_y, rx, ry, 0.0, SHADOW_SOFT);
+        }
+    }
+}
+
+/// 마을의 것: 텃밭 흙(바닥)과 자라는 것, 화단 꽃, 지도 표지 자리의 큰 나무·샘·실 고리·부탁의 흔적·꾸미기.
+/// 마을 물건을 더하면 여기와 `Drawable`·`draw_one`을 연다.
+fn collect_village(
+    art: &Art,
+    w: &World,
+    v: &crate::village::State,
+    ground: bool,
+    list: &mut Vec<(f32, Drawable)>,
+) {
+    // 텃밭(0304 G1): 흙은 바닥(먼저), 자라는 것은 앞뒤를 가린다. 옮겨 심은 꽃은 정한 자리에 수만큼.
+    for (k, at) in w.garden_plots().into_iter().enumerate() {
+        if ground {
+            let sown = matches!(
+                v.plots.get(k),
+                Some(crate::garden::Plot::Growing { age: 0, .. })
+            );
+            draw_plot_soil(art.hub.as_ref(), at, sown);
+        }
+        if let Some(&p) = v.plots.get(k) {
+            if p != crate::garden::Plot::Empty {
+                list.push((at.y + 4.0, Drawable::Crop(p, at)));
+            }
+        }
+    }
+    for (k, (&(cx, cy), bloom)) in crate::garden::FLOWER_SPOTS.iter().zip(v.blooms).enumerate() {
+        if let Some(b) = bloom {
+            let at = crate::map::cell_center(cx as usize, cy as usize);
+            list.push((at.y + 4.0, Drawable::Flower(b, k, at)));
+        }
+    }
+    for (c, at) in &w.adv.marks {
+        match c {
+            'Y' => {
+                list.push((at.y + 8.0, Drawable::Tree(*at, v.growth)));
+                if v.traces[crate::quests::DOTO] {
+                    let t = *at + TRACE_OFFSET[crate::quests::DOTO];
+                    list.push((t.y + 3.0, Drawable::Trace(crate::quests::DOTO, t)));
+                }
+                // 깨울 재주가 있으면 밑동이 빛난다(그림자처럼 먼저, 0061).
+                if v.tree_ready && ground {
+                    draw_tree_glow(*at + vec2(0.0, 14.0), w.time);
+                }
+            }
+            // 물웅덩이는 바닥: 맨 먼저. 무무를 풀어 주면(0275 P5) 다시 솟는 샘 — 누구로 걸어도 보인다.
+            'W' if ground && v.spring => draw_village_spring(art.hub.as_ref(), *at, w.time),
+            'W' if ground && w.character == crate::equipment::Character::Mole => {
+                draw_puddle(art.hub.as_ref(), *at, w.time)
+            }
+            'X' if v.halmae => list.push((at.y + 6.0, Drawable::DreamLoop(*at))),
+            // 들어준 부탁의 흔적(0273 B): 그 이웃 자리 곁(이웃이 없어도 — 플레이어가 그 이웃이어도 흔적은 남는다).
+            'K' | 'b' | 'M' | 'n' | 'g' | 'j' if v.traces[trace_of(*c)] => {
+                let i = trace_of(*c);
+                let at = *at + TRACE_OFFSET[i];
+                list.push((at.y + 3.0, Drawable::Trace(i, at)));
+            }
+            c if crate::village::slot_decor(*c).is_some() => {
+                let i = crate::village::slot_decor(*c).unwrap_or(0);
+                if v.decor.get(i).copied().unwrap_or(false) {
+                    list.push((at.y + 6.0, Drawable::Decor(i, *at)));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// 적: 발 줄과 발밑 그림자(땅속이면 둔덕만).
+fn collect_enemies(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
+    for (i, e) in w.enemies.iter().enumerate() {
+        let ep = lerp(e.prev_pos, e.pos, alpha);
+        if !e.hittable() {
+            // 땅속: 그림자 없이 둔덕만.
+            if ground {
+                list.push((ep.y + e.radius(), Drawable::Enemy(i)));
+            }
+            continue;
+        }
+        list.push((ep.y + e.radius(), Drawable::Enemy(i)));
+        if !ground {
+            continue;
+        }
+        draw_ellipse(
+            ep.x,
+            ep.y + e.radius(),
+            e.radius() + 1.0,
+            2.5,
+            0.0,
+            SHADOW_SOFT,
+        );
+    }
+}
+
+/// 바닥에 바로 그리는 것(세워 그리는 것들보다 먼저): 묻힌 도토리·덤불·구름·가시·그물·물살·웅덩이. 그림자 패스에는 없다.
+fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
+    // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
+    for m in w.hazards.mines.iter().filter(|_| ground) {
+        draw_mine(m, w.time);
+    }
+    for b in w.toss.buried.iter().filter(|_| ground) {
+        draw_buried(b, w.time);
+    }
+    for p in w.toss.patches.iter().filter(|_| ground) {
+        draw_thorn_patch(p, w.time);
+    }
+    for c in w.hazards.clouds.iter().filter(|_| ground) {
+        draw_cloud(c, w.time);
+    }
+    let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
+    for c in w.room.thorns.iter().filter(|_| ground) {
+        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
+        draw_thorn(*c, w.time, near);
+    }
+    for c in w.room.webs.iter().filter(|_| ground) {
+        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
+        draw_web(*c, w.time, near);
+    }
+    // 물살(0275): 물 바닥은 지형에 구워 있고, 여기서는 움직이는 물결·반짝임과 물줄기 끝만.
+    let baked = w.room.grid.is_some();
+    for (c, d) in w.room.streams.iter().filter(|_| ground) {
+        let has = |p: Vec2| {
+            w.room
+                .streams
+                .iter()
+                .any(|(q, _)| q.distance_squared(p) < 1.0)
+        };
+        // 굽은 곳(다음 칸이 옆으로 한 칸 비껴 이어짐)도 이어진 것으로 — 끝이 아니다.
+        let perp = vec2(d.y.abs(), d.x.abs()) * 16.0;
+        let end = |p: Vec2| {
+            if has(p) || has(p + perp) || has(p - perp) {
+                StreamEnd::Open
+            } else if w.room.is_solid(p, 1.0) {
+                StreamEnd::Wall
+            } else {
+                StreamEnd::Floor
+            }
+        };
+        draw_stream(
+            *c,
+            *d,
+            w.time,
+            end(*c - *d * 16.0),
+            end(*c + *d * 16.0),
+            baked,
+        );
+    }
+    // 고인 웅덩이(0275): 물결 없이 반짝임만.
+    for c in w.room.pools.iter().filter(|_| ground) {
+        draw_pool_glint(*c, w.time, baked);
+    }
+}
+
+/// 날아가는 것: 적의 탄·던진 도토리(바닥 패스만).
+fn collect_shots(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
+    for (i, p) in w.projectiles.iter().enumerate().filter(|_| ground) {
+        let q = lerp(p.prev_pos, p.pos, alpha);
+        list.push((q.y + 3.0, Drawable::Projectile(i)));
+        draw_ellipse(q.x, q.y + 6.0, 2.5, 1.2, 0.0, SHADOW_SOFT);
+    }
+    for (i, s) in w.toss.shots.iter().enumerate().filter(|_| ground) {
+        let q = lerp(s.prev, s.pos, alpha);
+        list.push((q.y + 3.0, Drawable::Shot(i)));
+        draw_ellipse(q.x, q.y + 6.0, s.radius * 0.8, 1.2, 0.0, SHADOW_SOFT);
+    }
 }
 
 /// 정렬 그리기 한 개(땅 위 그림, 해 그림자 패스에서는 눕힌 행렬 안에서).
@@ -401,45 +462,37 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Neighbor(i) => {
             let n = &w.neighbors[i];
             let left = (w.player.pos.x < n.pos.x) != n.face_left;
-            match n.who {
-                world::Who::Popo => {
-                    draw_critter_at(art, art::RACCOON_ROW, n.pos, left, false, w.time)
-                }
-                world::Who::Bori => draw_bori_at(art, n.pos, left, false, w.time),
-                world::Who::Halmae => draw_halmae_at(
-                    art,
-                    n.pos,
-                    w.time,
-                    w.adv.village.is_some_and(|v| v.halmae_awake),
-                ),
-                world::Who::Momo => {
-                    let on_seat = n.pos - vec2(0.0, 7.0);
-                    draw_critter_at(art, art::MOMO_BLOOM_ROW, on_seat, left, false, w.time);
-                }
-                world::Who::Doto => {
-                    draw_critter_at(art, art::DOTO_BACK_ROW, n.pos, left, false, w.time)
-                }
-                world::Who::Susu => draw_critter_at(art, art::SUSU_ROW, n.pos, left, false, w.time),
-                world::Who::Kongi => {
-                    draw_critter_at(art, art::KONGI_BACK_ROW, n.pos, left, false, w.time)
-                }
-                world::Who::Nail => draw_nail_at(art, n.pos, left, w.time),
-                world::Who::Clover => {
-                    // 토끼풀 + 아기 둘(0165): 어미 곁에서 아기들이 번갈아 깡충.
-                    draw_critter_at(art, art::CLOVER_BACK_ROW, n.pos, left, false, w.time);
-                    for (k, off) in [vec2(-13.0, 5.0), vec2(12.0, 7.0)].into_iter().enumerate() {
-                        let hop = ((w.time * 2.0 + k as f32 * 1.7).sin() * 2.0)
-                            .max(0.0)
-                            .round();
-                        draw_critter_at(
-                            art,
-                            art::BABY_ROW,
-                            n.pos + off - vec2(0.0, hop),
-                            k == 0,
-                            false,
-                            w.time,
-                        );
-                    }
+            // 이웃 등불(0304): 등불을 건넨 이웃 곁, 뒤쪽(먼저 그린다). 유리 속 반딧불은 들은 이야기 수만큼. 그림자 패스에는 넣지 않는다.
+            let lamp = crate::lanterns::ALL
+                .iter()
+                .position(|l| l.who == n.who)
+                .and_then(|k| w.adv.village.map(|v| v.lamps[k]))
+                .unwrap_or(0);
+            if lamp > 0 && !shadow_pass() {
+                draw_neighbor_lamp(art.hub.as_ref(), n.pos + LAMP_OFFSET, w.time, lamp);
+            }
+            // 몸은 `draw_neighbor_body` 하나(수첩·등불 아이콘과 같이 쓴다, 0307 R44). 마을에서만 하는 연출은 여기에:
+            // 모모는 그루터기 위에 앉고, 토끼풀 곁에는 아기 둘.
+            let awake = w.adv.village.is_some_and(|v| v.halmae_awake);
+            let at = match n.who {
+                world::Who::Momo => n.pos - vec2(0.0, 7.0),
+                _ => n.pos,
+            };
+            draw_neighbor_body(art, n.who, at, left, awake, w.time);
+            if n.who == world::Who::Clover {
+                // 토끼풀 + 아기 둘(0165): 어미 곁에서 아기들이 번갈아 깡충.
+                for (k, off) in [vec2(-13.0, 5.0), vec2(12.0, 7.0)].into_iter().enumerate() {
+                    let hop = ((w.time * 2.0 + k as f32 * 1.7).sin() * 2.0)
+                        .max(0.0)
+                        .round();
+                    draw_critter_at(
+                        art,
+                        art::BABY_ROW,
+                        n.pos + off - vec2(0.0, hop),
+                        k == 0,
+                        false,
+                        w.time,
+                    );
                 }
             }
         }
@@ -469,17 +522,25 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             }
         }
         Drawable::Decor(i, at) => {
-            match &art.sunny {
-                Some(sunny) if decor_uses_pack(i) => draw_decor_sunny(sunny, i, at, w.time),
-                _ => draw_decor(i, at, w.time),
-            }
+            draw_decor_art(Some(art), i, at, w.time);
             // 돌 우물 위의 반딧불: 맡긴 빛의 단계만큼(0269 2.9 A). 그림자 패스에는 넣지 않는다.
             if i == crate::village::EXTRA_FIRST && !shadow_pass() {
                 draw_well_fireflies(at, w.time, w.adv.village.map_or(0, |v| v.glow));
             }
         }
-        Drawable::DreamLoop(at) => draw_dream_loop(at, w.time),
-        Drawable::Trace(i, at) => draw_quest_trace(i, at, w.time),
+        Drawable::DreamLoop(at) => draw_dream_loop(art.hub.as_ref(), at, w.time),
+        Drawable::Trace(i, at) => draw_quest_trace(art.hub.as_ref(), i, at, w.time),
+        Drawable::Crop(p, at) => draw_crop(
+            art.hub.as_ref(),
+            art.sunny.as_ref(),
+            art.plants.as_ref(),
+            p,
+            at,
+            w.time,
+        ),
+        Drawable::Flower(b, k, at) => {
+            draw_garden_flower(art.sunny.as_ref(), art.plants.as_ref(), b, k, at, w.time)
+        }
     }
 }
 
@@ -497,15 +558,41 @@ fn trace_of(c: char) -> usize {
 
 /// 흔적 자리: 기호에서 얼마나 떨어져 있나(포포 왼쪽 아래 — 좌판과 사이 · 보리 오른쪽 · 모모 자리 오른쪽 · 큰 나무 밑동 오른쪽).
 /// 수수는 마을에 살지 않아 모닥불 곁(Naïl 자리 'n'에서 모닥불 왼쪽 아래), 콩이는 바위 곁, 토끼풀은 가족 자리 오른쪽.
+/// 이웃 등불 자리(이웃 발에서): 오른쪽 뒤. 21px는 몸과 겹쳤다(사장 2026-11-27 "너무 캐릭터 가까이").
+const LAMP_OFFSET: Vec2 = vec2(27.0, 1.0);
+
 const TRACE_OFFSET: [Vec2; 7] = [
-    vec2(-11.0, 12.0),
-    vec2(11.0, 5.0),
+    vec2(-15.0, 15.0),
+    vec2(26.0, 9.0),
     vec2(18.0, 7.0),
     vec2(17.0, 24.0),
     vec2(-2.0, 20.0),
-    vec2(14.0, 6.0),
-    vec2(16.0, 8.0),
+    vec2(25.0, 8.0),
+    vec2(2.0, 16.0),
 ];
+
+/// 이웃 한 명의 몸(0307 R44): 마을에 선 모습. 마을의 정렬 그리기와 마을 창·앨범의 이웃 아이콘이 같이 쓴다 —
+/// 이웃의 그림을 바꾸면 여기 한 곳. `awake`는 할매가 눈을 떴나(참 엔딩 뒤, 0270).
+pub(super) fn draw_neighbor_body(
+    art: &Art,
+    who: world::Who,
+    pos: Vec2,
+    left: bool,
+    awake: bool,
+    time: f32,
+) {
+    match who {
+        world::Who::Popo => draw_critter_at(art, art::RACCOON_ROW, pos, left, false, time),
+        world::Who::Bori => draw_bori_at(art, pos, left, false, time),
+        world::Who::Halmae => draw_halmae_at(art, pos, time, awake),
+        world::Who::Momo => draw_critter_at(art, art::MOMO_BLOOM_ROW, pos, left, false, time),
+        world::Who::Doto => draw_critter_at(art, art::DOTO_BACK_ROW, pos, left, false, time),
+        world::Who::Susu => draw_critter_at(art, art::SUSU_ROW, pos, left, false, time),
+        world::Who::Kongi => draw_critter_at(art, art::KONGI_BACK_ROW, pos, left, false, time),
+        world::Who::Nail => draw_nail_at(art, pos, left, time),
+        world::Who::Clover => draw_critter_at(art, art::CLOVER_BACK_ROW, pos, left, false, time),
+    }
+}
 
 /// 정렬 그리기 한 개의 발 x(그림자 패스가 모닥불까지 거리를 잴 때).
 pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
@@ -525,7 +612,9 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Tree(at, _)
         | Drawable::Decor(_, at)
         | Drawable::DreamLoop(at)
-        | Drawable::Trace(_, at) => at.x,
+        | Drawable::Trace(_, at)
+        | Drawable::Crop(_, at)
+        | Drawable::Flower(_, _, at) => at.x,
     }
 }
 
@@ -574,10 +663,53 @@ fn draw_root_grass(b: Vec2) {
 
 /// 들어준 부탁의 흔적(0273 B). 0 샘 그릇(물이 반짝), 1 갈대 피리(가끔 음표가 오른다), 2 꽃밭(분홍·흰 꽃 넷), 3 큰 깍정이,
 /// 4 풀 방석, 5 버섯 등(빛), 6 솜털 잠자리. 마을 수첩 그림도 이것(`pub(super)`).
-pub(super) fn draw_quest_trace(i: usize, at: Vec2, time: f32) {
+pub(super) fn draw_quest_trace(hub: Option<&Texture2D>, i: usize, at: Vec2, time: f32) {
     let (x, y) = (at.x.round(), at.y.round());
     let px = |dx: f32, dy: f32, w: f32, h: f32, c: Color| draw_rectangle(x + dx, y + dy, w, h, c);
     let dark = Color::new(0.22, 0.15, 0.13, 1.0);
+    // 흔적의 그림은 `hub.png`(시트 E, 사장 2026-11-27 — 코드로 찍은 그림이 "성의 없다"). 움직이는 것만 코드가 얹는다:
+    // 물 위 반짝임, 오르는 음표, 버섯 등의 빛. 그림이 없는 빌드는 아래 코드 그림.
+    let frame = match i {
+        0 => Some((art::HUB_BOWL, 8.0)),
+        1 => Some((art::HUB_PIPE, 13.0)),
+        2 => Some((art::HUB_FLOWERS, 10.0)),
+        3 => Some((art::HUB_CAP, 7.0)),
+        4 => Some((art::HUB_CUSHION, 8.0)),
+        5 => Some((art::HUB_SHROOM, 6.0)),
+        6 => Some((art::HUB_NEST, 9.0)),
+        _ => None,
+    };
+    if let (Some(hub), Some((frame, half))) = (hub, frame) {
+        let foot = vec2(x, y + 4.0);
+        if !shadow_pass() {
+            draw_ellipse(foot.x, foot.y - 1.0, half, 2.0, 0.0, SHADOW_SOFT);
+            if i == 5 {
+                let a = 0.12 + 0.08 * (time * 1.7).sin().abs();
+                let c = foot + art::HUB_SHROOM_CAP;
+                draw_circle(c.x, c.y, 10.0, Color::new(0.55, 0.85, 1.0, a));
+            }
+        }
+        art::draw_hub(hub, frame, foot, WHITE);
+        if shadow_pass() {
+            return;
+        }
+        if i == 0 {
+            if (time * 1.3).sin() > 0.4 {
+                px(-2.0, -4.0, 2.0, 1.0, Color::new(0.90, 0.97, 1.0, 1.0));
+            }
+        } else if i == 1 {
+            let t = (time * crate::tuning::PIPE_RATE).fract();
+            if t < 0.45 {
+                let k = t / 0.45;
+                let (nx, ny) = (x + 8.0 + (k * 6.0).sin() * 2.0, y - 14.0 - k * 12.0);
+                let c = Color::new(0.96, 0.92, 0.80, 1.0 - k);
+                draw_rectangle(nx.round(), ny.round(), 2.0, 2.0, c);
+                draw_rectangle(nx.round() + 1.0, ny.round() - 4.0, 1.0, 4.0, c);
+                draw_rectangle(nx.round() + 2.0, ny.round() - 4.0, 1.0, 1.0, c);
+            }
+        }
+        return;
+    }
     if !shadow_pass() {
         draw_ellipse(x, y + 3.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
     }
