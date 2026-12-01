@@ -627,14 +627,14 @@ pub const LIST: [Entry; 69] = [
     Entry {
         cat: Cat::Items,
         name: "무기 비교",
-        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 넷, 모모·도토 넷씩, 0246), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다.",
+        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 넷, 모모·도토 다섯씩, 0246·0266), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다.",
         scenario: Scenario::AllClaws,
         prep: None,
     },
     Entry {
         cat: Cat::Items,
         name: "떨어지는 것 확인",
-        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열다섯(번호 순서 — 넷째 독 발톱 자리만 옛 코드 그림).",
+        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열넷(Naïl 발톱 넷·모모 다섯·도토 다섯, 번호 순서).",
         scenario: Scenario::Loot,
         prep: None,
     },
@@ -1375,11 +1375,13 @@ fn loot() -> World {
         left - vec2(20.0, 0.0),
         crate::world::Gift::Charm(0),
     ));
-    // 바닥 무기(사장 2026-12-01 무기 그림): 위쪽 줄에 무기를 다 — 그림이 없는 것(독 발톱 자리)은 옛 코드 그림으로 보인다.
-    let top = w.room.center() + vec2(-126.0, -52.0);
-    for i in 0..crate::equipment::WEAPONS.len() {
+    // 바닥 무기(사장 2026-12-01 무기 그림): 위쪽 줄에 무기 열넷. 독 발톱 줄은 뺀다 — 무기가 아니라 Naïl의 재주가 됐고(0247)
+    // 어디서도 주지 않는 자리라, 놓아 두면 "그림이 빠진 발톱"으로 보였다(사장 "발톱은 한 종류가 빠졌나?").
+    let top = w.room.center() + vec2(-117.0, -52.0);
+    let real = (0..crate::equipment::WEAPONS.len()).filter(|&i| i != crate::equipment::VENOM_CLAW);
+    for (n, i) in real.enumerate() {
         w.pickups.push(crate::world::Pickup::new(
-            top + vec2(i as f32 * 18.0, 0.0),
+            top + vec2(n as f32 * 18.0, 0.0),
             crate::world::Gift::Weapon(i),
         ));
     }

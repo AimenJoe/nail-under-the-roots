@@ -93,7 +93,7 @@ pub const SPROUT_CLAW: usize = 0;
 /// 바위 발톱(콩이가 준다, 0054).
 pub const STONE_CLAW: usize = 2;
 /// 독 발톱(예전 무기, 0052). 지금은 Naïl의 고유 재주라(0247) 어디서도 주지 않는다 — 번호만 남는다.
-#[cfg(test)]
+/// 개발 판의 "무기 다 주기"·"바닥에 무기 다 놓기"가 이 줄을 건너뛴다.
 pub const VENOM_CLAW: usize = 3;
 /// 도토의 도토리(0195).
 pub const ACORN: usize = 5;

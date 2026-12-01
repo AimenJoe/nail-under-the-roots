@@ -1430,7 +1430,10 @@ impl App {
             Scenario::Normal | Scenario::Tutorial => Inventory::new(ch, &[]),
             Scenario::AllClaws => {
                 // 그 캐릭터 무기 전부(가방이 주인 것만 받는다, 0246). 첫째(낀 것)는 시작 무기.
-                let all: Vec<usize> = std::iter::once(start).chain(0..WEAPONS.len()).collect();
+                // 독 발톱 줄은 뺀다: 옛 저장을 읽는 자리일 뿐 어디서도 주지 않는다(0247) — 가방에 있으면 발톱이 다섯으로 보인다.
+                let all: Vec<usize> = std::iter::once(start)
+                    .chain((0..WEAPONS.len()).filter(|&w| w != crate::equipment::VENOM_CLAW))
+                    .collect();
                 Inventory::new(ch, &all)
             }
             Scenario::Gear => {
