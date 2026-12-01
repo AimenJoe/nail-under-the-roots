@@ -230,7 +230,7 @@ def board(items):
     return out
 
 
-def style_board():
+def style_board(bg=(255, 0, 255)):
     """그림체 판: 우리 새 그림 몇 칸을 발 줄을 맞춰 6배로(마젠타 바탕).
 
     칸마다 그림이 있는 자리만 잘라 아래를 맞춘다 — 칸 크기를 숫자로 적어 두면 시트가 바뀔 때 어긋난다(Naïl이 24칸에서
@@ -254,7 +254,7 @@ def style_board():
     k, gap = 6, 5
     h = max(c.height for c in cells) + 2 * gap
     w = sum(c.width for c in cells) + gap * (len(cells) + 1)
-    out = Image.new("RGBA", (w, h), (255, 0, 255, 255))
+    out = Image.new("RGBA", (w, h), (*bg, 255))
     x = gap
     for c in cells:
         out.alpha_composite(c, (x, h - gap - c.height))
@@ -267,6 +267,8 @@ def main():
     for k, items in SHEETS.items():
         board(items).save(OUT / f"ref_hub_{k}.png")
     style_board().save(OUT / "ref_hub_style.png")
+    # 파란 바탕 판: 분홍·흰 물건을 받을 때(시트 G2 — 마젠타 바탕을 주문했더니 분홍 꽃잎 때문에 모델이 바탕을 흰색으로 바꿔 왔다).
+    style_board((0, 0, 255)).save(OUT / "ref_hub_style_blue.png")
     print(", ".join(f"ref_hub_{k}.png" for k in SHEETS), "+ ref_hub_style.png")
 
 

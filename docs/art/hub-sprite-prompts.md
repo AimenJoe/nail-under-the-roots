@@ -327,6 +327,37 @@ IMPORTANT: draw ONLY the objects. No ground, no legs, no characters.
 5. Sprout sandal: a flat woven straw sandal, golden yellow, with one small green sprout with two leaves on the strap.
 ```
 
+### G2 다시(v2, 2026-12-01) — 파란 바탕
+
+처음 받은 G2는 쓰지 않는다. 그림 넷은 좋았지만:
+- **바탕이 마젠타가 아니라 흰색에 가까운 색**(245,249,250)으로 왔다 — 분홍 꽃잎·분홍 띠가 마젠타와 부딪혀 모델이 바탕을 바꾼 것으로 보인다
+  (KB `pixel-art-without-an-artist`: "바탕색은 대상의 주된 색에서 먼 것으로"). 그 바탕 위의 **흰 발**(254,254,254)은 색으로 떼어 낼 수 없다.
+- 발이 **위에서 잘려** 윤곽이 열려 있다(다리가 위로 이어지다 끊김).
+- 한 블록이 9.5px로 G1(20px)·G3(15.5px)의 절반 굵기 — 같은 가방에 놓이면 결이 다르다.
+그래서 바탕을 **파랑**으로(다섯 가운데 파란 것이 없다), 발은 발목에서 닫히게, 블록을 굵게. 붙이는 판도 파란 바탕 `ref_hub_style_blue.png`.
+받은 원본은 `gear_g2_v2.png`.
+
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide.
+Each icon is ONE piece of footwear for a rabbit's long hind foot, seen from the side, toes pointing right.
+The five must be easy to tell apart by SILHOUETTE, not only by color.
+Background: solid pure BLUE (#0000FF), exactly like the attached image. Do NOT use white, grey or magenta for the background.
+One row, five items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no legs, no characters.
+1. Sturdy hind foot: a short, chubby white rabbit foot that ENDS at the ankle with a rounded closed top (no leg above it), a pink sole pad at the toes, and a simple rose-pink cloth band tied around the ankle.
+2. Bramble wrap: a green vine wound three times into a thick ankle cuff, with four big thorns sticking outward.
+3. Pebble overshoe: a round, heavy grey river-stone boot, like a smooth pebble hollowed into a clog. Clearly the heaviest.
+4. Petal anklet: a pink ribbon tied in a bow, with three large round pink flower petals hanging from it.
+5. Sprout sandal: a flat woven straw sandal, golden yellow, with one small green sprout with two leaves on the strap.
+```
+
 ### G3 — 도토가 던지는 것 다섯
 
 ```
