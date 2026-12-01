@@ -274,3 +274,75 @@ IMPORTANT: draw ONLY the objects. Do NOT draw any ground, grass or soil around t
   5. **빛나는 것은 테두리 없이**(같은 KB 노트): 꽁무니 둘레의 외곽선을 걷었다(`loot_ai.bare_light` — 몸에 맞닿은 선은 남긴다).
      짙은 테가 있으면 "노란 알을 든 벌레"다.
   떠 있는 빛이라 그림자 패스에는 넣지 않는다.
+
+## 시트 G — 무기 (사장 2026-12-01 "각종 무기 등의 아이템들은 이미지 필요 없어?")
+
+필요하다. 지금 무기 열넷(독 발톱 자리 빼고)은 **종류마다 한 꼴에 색만 다르다** — 발톱은 막대 셋, 뒷발 무기는 띠, 던지는 것은 열매(`pause::draw_weapon_icon`).
+이름은 "가시덩굴 각반"·"밤송이"인데 그림은 초록 띠·갈색 열매라 가방에서 이름을 읽어야 구별된다. 바닥에 떨어진 무기(`props::draw_pickup`)도 같은 세 꼴이다.
+- 쓰이는 곳: 일시정지 가방 칸·획득 창(`App::draw_found_icon` 옆 `Card::Gear`)·바닥. 한 장의 그림을 같이 쓰게 한다(줍는 것 `draw_loot_art`와 같은 틀).
+- 칸은 16(줍는 것과 같게, 그림 키 12~13)부터 얹어 본다. 같은 종류 다섯이 나란히 놓이니 **색보다 윤곽**으로 갈려야 한다 — 프롬프트에 무기마다 윤곽을 바꾸는 한 가지를 적었다.
+- 캐릭터 그림에는 무기가 없다(발톱·발·던지는 손) — 이 그림은 아이콘·바닥 것만이다.
+- 붙이는 그림은 시트 F와 같은 그림체 판 `ref_hub_style.png` 한 장.
+- 받은 원본은 `tools/art/sources/ai/sprites/gear_g<1~3>_v1.png`로(✦는 `strip_logo.py`).
+- 장신구 스물넷(지금은 "끈에 매단 둥근 돌" 한 꼴)은 **시트 H**로 — 무기를 얹어 칸 크기와 프롬프트 문구를 확인한 뒤에 쓴다(F 때 크기를 두 번 고쳤다).
+
+### G1 — Naïl의 발톱 넷
+
+```
+Draw four new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+chunky pixels, each pixel a 6x6 block, dark plum 1px outline, soft 3-4 tone shading, light from the top-left,
+warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Each icon is ONE mole digging claw glove: a small rounded mitt at the bottom with THREE big thick claws pointing up, slightly fanned.
+The four must be easy to tell apart by SILHOUETTE, not only by color.
+Draw each one large and clear (about as wide as the mole in the reference). Front view, upright.
+Solid magenta background (#FF00FF), one row, four items well separated, no text, no shadows, no glow, no sparkles.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Sprout claws: short slim pale-green claws like young shoots, with ONE small round leaf growing from the side of the mitt.
+2. Mole claws: plain cream-ivory claws of medium length on a soft pink-brown mitt. The basic one, nothing added.
+3. Stone claws: very wide, blunt, heavy grey rock claws with flat chipped tips, on a dark grey mitt. Clearly the biggest and heaviest.
+4. Beetle claws: glossy teal-green beetle-shell claws, the middle claw much longer and curved like a stag beetle horn.
+```
+
+### G2 — 모모의 뒷발 무기 다섯
+
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+chunky pixels, each pixel a 6x6 block, dark plum 1px outline, soft 3-4 tone shading, light from the top-left,
+warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Each icon is ONE piece of footwear for a rabbit's long hind foot, seen from the side, toes pointing right.
+The five must be easy to tell apart by SILHOUETTE, not only by color.
+Draw each one large and clear (about as wide as the mole in the reference).
+Solid magenta background (#FF00FF), one row, five items well separated, no text, no shadows, no glow, no sparkles.
+IMPORTANT: draw ONLY the objects. No ground, no legs, no characters.
+1. Sturdy hind foot: a bare, long white rabbit foot with a pink sole pad and a simple pale-pink cloth band around the ankle.
+2. Bramble wrap: a green vine wound three times into a thick ankle cuff, with four big thorns sticking outward.
+3. Pebble overshoe: a round, heavy grey river-stone boot, like a smooth pebble hollowed into a clog. Clearly the heaviest.
+4. Petal anklet: a pink ribbon tied in a bow, with three large round pink flower petals hanging from it.
+5. Sprout sandal: a flat woven straw sandal, golden yellow, with one small green sprout with two leaves on the strap.
+```
+
+### G3 — 도토가 던지는 것 다섯
+
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+chunky pixels, each pixel a 6x6 block, dark plum 1px outline, soft 3-4 tone shading, light from the top-left,
+warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Each icon is a nut or seed that a squirrel throws. The five must be easy to tell apart by SILHOUETTE, not only by color.
+Draw each one large and clear (about as wide as the mole in the reference).
+Solid magenta background (#FF00FF), one row, five items well separated, no text, no shadows, no glow, no sparkles.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Acorn: one plump orange-brown acorn, upright, with a dark bumpy cap and a short stem.
+2. Pine cone: one tall egg-shaped brown pine cone made of a few big overlapping scales.
+3. Walnut: one big round pale-tan walnut with a clear seam down the middle and a few deep wrinkles. The roundest and heaviest.
+4. Chestnut burr: one round dark-brown ball covered in many short thick spikes, split open a little to show a shiny chestnut inside.
+5. Sunflower seeds: THREE small flat teardrop seeds in a loose fan, cream with dark stripes.
+```
