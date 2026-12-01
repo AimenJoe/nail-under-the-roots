@@ -9,7 +9,8 @@
 - 효과음: 게임이 낸 그대로(언제·어느 소리·크기·멈춤)를 칸 시각에 맞춰 다시 섞는다 — 타격감은 게임의 것.
   음악·환경음(웹은 mp3, 반복)은 기록에서 빼고, 장면마다 `SCENES`의 곡을 깐다(같은 곡이 이어지면 끊지 않고, 바뀌면 겹쳐 넘긴다).
 - 그림은 게임 화면(960×540 = 320×180의 3배)을 가장 가까운 칸으로 2배(도트가 흐려지지 않게). 처음·끝 카드는 타이틀 그림 ×3 + 로고.
-- 규격: Epic 권장(1920×1080 H.264, 30fps, AAC 스테레오 48kHz, ≤300MB) — docs/epic/store-text.md.
+- 규격: Epic Storefront Media Guide(2026-12-01 원문) — 1920×1080, 30fps, MP4, ≤300MB, 소리 AAC 스테레오 48kHz **320kbps**.
+  영상은 H.264 High@4.2(문서는 코덱을 적지 않는다 — 가장 널리 받는 것으로) — docs/epic/store-text.md.
 """
 import json
 import subprocess
@@ -181,6 +182,13 @@ def card(path: Path, sub: str = ""):
     im.convert("RGB").save(path)
 
 
+# 상점 영상의 H.264 인자(2026-12-01): 예전에는 `-preset slow -tune animation`만 줘서 1080p30인데 **레벨 5.0**으로 나왔다
+# (참조 프레임이 많아서) — 받아 주는 곳이 드문 레벨이라 High@4.2·참조 4·2초마다 키프레임·bt709 표시로 못 박는다.
+X264 = ["-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-profile:v", "high", "-level:v", "4.2", "-refs", "4", "-g", "60", "-keyint_min", "30",
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+
+
 def run(*args):
     subprocess.run(args, check=True)
 
@@ -224,11 +232,12 @@ def main():
         vf = ",".join(f) if f else "null"
         p = tmp / f"{name}.mp4"
         run("ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-i", str(img), "-t", str(secs),
-            "-vf", vf, "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p", str(p))
+            "-vf", vf, *X264, str(p))
         parts.append(p)
 
     card(tmp / "intro.png")
-    still(tmp / "intro.png", INTRO[0], "00_intro", fade_in=True)
+    # 처음 카드는 어둠에서 떠오르지 않는다 — 첫 칸이 검으면 캐러셀 미리 보기가 빈 칸으로 보인다(Epic: 덮개가 검으면 안 된다).
+    still(tmp / "intro.png", INTRO[0], "00_intro")
     blocks.append(INTRO)
     sfx.append(np.zeros((int(round(INTRO[0] * SR)), 2), np.float32))
 
@@ -237,8 +246,7 @@ def main():
         f0, nf = int(round(start * FPS)), int(round(dur * FPS))
         p = tmp / f"{k:02d}_{name}.mp4"
         run("ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-start_number", str(f0), "-i", str(sc / "f_%04d.png"),
-            "-frames:v", str(nf), "-vf", "scale=1920:1080:flags=neighbor", "-c:v", "libx264", "-preset", "slow",
-            "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p", str(p))
+            "-frames:v", str(nf), "-vf", "scale=1920:1080:flags=neighbor", *X264, str(p))
         parts.append(p)
         blocks.append((nf / FPS, track))
         sfx.append(sfx_bus(sc, f0 / FPS, nf / FPS))
@@ -262,7 +270,7 @@ def main():
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
         "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", str(wav),
-        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.8:level=disabled", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
+        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.8:level=disabled", "-c:a", "aac", "-b:a", "320k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
     print(out, f"{n / SR:.1f}s", f"peak {peak:.2f}")
 
 
