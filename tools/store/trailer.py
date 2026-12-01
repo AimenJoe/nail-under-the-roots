@@ -29,13 +29,17 @@ FPS = 30
 
 # (찍은 장면 폴더, 시작 초, 길이 초, 곡). 곡 이름은 assets/music/<이름>.ogg(src/music.rs Track::file과 같은 이름),
 # "이름@초"면 그 초부터 튼다(머리가 조용한 곡).
+# 2026-12-01(v1.0.2, 새 나일)에 다시 찍음 — 줄(ENTRY)·초(SECS)·그 밖: wave "웨이브 3부터" 9 · hall "넓은 방" 7(지대가 실행마다 달라 풀빛 뿌리 굴이
+# 나올 때까지) · kongi "콩이" 6 PRE_ESC=1 · momo "모모: 아레나" 7 · mumu "무무(물길 아레나)" 8 · village "마을" 7 ENTERS=6
+# KEYS="ArrowUp:0.5,-:1.2,ArrowLeft:0.4,-:1.2,ArrowRight:0.7,-:3"(기록은 tools/site/steps_still.js 머리의 마을 PROFILE_EXTRA + 도감 깃발).
+# 같은 줄도 실행마다 흐름이 달라 **찍을 때마다 칸을 보고 시작 초를 다시 고른다.**
 SCENES = [
-    ("wave", 5.6, 2.4, "field_overworld"),        # 들판: 무리 싸움("웨이브 3부터" — "튜토리얼 보스"는 보스 체력이 이상해 보였다). 앞부분은 왼쪽 아래 구석이라 가운데로 온 뒤만
-    ("hall", 0.3, 4.0, "roots_explorer@14"),      # 뿌리 굴: 넓은 방 무리
-    ("kongi", 0.2, 1.6, "boss"),                  # 보스: 물든 아르마딜로(자동 조종이 금방 이긴다 — 짧게)
-    ("momo", 0.5, 3.5, "boss"),                   # 모모로 싸우기
-    ("mumu", 0.0, 4.5, "side_keeper"),            # 넷째 길 물길 보스
-    ("village", 1.0, 4.0, "village_springs"),     # 다 자란 마을(KEYS="ArrowLeft:0.8,-:0.4,ArrowUp:0.5,-:4" — 아무 데로나 걸으면 벽에 박았다)
+    ("wave", 6.0, 2.4, "field_overworld"),        # 들판: 무리 싸움("튜토리얼 보스"는 보스 체력이 이상해 보였다). 앞부분은 왼쪽 아래 구석이라 가운데로 온 뒤만
+    ("hall", 0.7, 4.0, "roots_explorer@14"),      # 뿌리 굴: 넓은 방 무리
+    ("kongi", 0.5, 2.5, "boss"),                  # 보스: 물든 아르마딜로("The shell opened!")
+    ("momo", 0.0, 3.5, "boss"),                   # 모모로 싸우기
+    ("mumu", 0.5, 4.5, "side_keeper"),            # 넷째 길 물길 보스
+    ("village", 0.5, 3.5, "village_springs"),     # 다 자란 마을: 등불·텃밭·우물(아무 데로나 걸으면 벽에 박는다 — KEYS로 정해 둔 길)
 ]
 INTRO = (3.0, "title_light")   # 처음 카드: 길이, 곡
 OUTRO = (4.0, "ending")        # 끝 카드
@@ -230,11 +234,12 @@ def main():
     wav = tmp / "mix.f32"
     mix.astype(np.float32).tofile(wav)
 
+    # loudnorm 한 번으로는 큰 타격음 몇 표본이 AAC로 풀었을 때 1.0을 넘었다(2026-12-01, 최고 1.44) — 뒤에 제한기를 둔다.
     lst = tmp / "parts.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
         "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", str(wav),
-        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
+        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.8:level=disabled", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
     print(out, f"{n / SR:.1f}s", f"peak {peak:.2f}")
 
 
