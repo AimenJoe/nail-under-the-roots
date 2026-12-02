@@ -726,6 +726,10 @@ pub const ELITE_KNOCK: f32 = 0.5;
 pub const ELITE_ESCORTS: usize = 2;
 /// 넓은 굴(0244): 넓은 방을 만들 기회마다 실제로 만들 확률, 싸움방 지형의 누적 확률(굴 그대로·뿌리 기둥·골짜기, 나머지 돌밭).
 pub const HALL_CHANCE: f32 = 0.8;
+/// 큰 방·ㄱ자 방(0320): 넓은 방을 곁의 빈 칸으로 키울 확률 — 나란한 두 칸이 다 비어 있으면 2×2로, 아니면(또는 안 뽑히면) 한 칸이
+/// 비어 있을 때 ㄱ자로. 나머지는 둘짜리 그대로. 길의 굴에서 둘짜리 : ㄱ자 : 2×2가 대략 4 : 4 : 2.
+pub const HALL_SQUARE: f32 = 0.7;
+pub const HALL_BEND: f32 = 0.7;
 pub const LAYOUT_ODDS: [f32; 3] = [0.3, 0.55, 0.78];
 /// 손으로 짠 방 틀(0257, `dungeon::TEMPLATES`)이 나올 확률(나머지는 위 지형).
 pub const TEMPLATE_CHANCE: f32 = 0.35;

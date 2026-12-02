@@ -80,8 +80,8 @@ pub struct DRoom {
     pub enemies: Vec<(Kind, Vec2)>,
     /// 첫 적이 엘리트(실타래 칸의 끝방, 0147).
     pub elite: bool,
-    /// 넓은 방(0244)이면 짝 방이 있는 문 방향(`DIRS` 번호). 둘은 함께 잠기고 함께 비워진다.
-    pub hall: Option<usize>,
+    /// 넓은 방(0244·0320)이면 벽을 튼 쪽들(`DIRS` 번호). 튼 벽으로 이어진 칸들은 함께 잠기고 함께 비워진다.
+    pub hall: Hall,
     /// 싸움 짜임(0257): 다 잡기 · 물결 · 매복 · 버티기.
     pub encounter: Encounter,
     /// 뒤에 나오는 무리(0257): 물결이면 물결마다 한 줄, 버티기면 첫 줄이 솟아날 무리.
@@ -124,7 +124,7 @@ pub enum Bounty {
 /// 지도에서 방을 얼마나 아는가(0315).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Known {
-    /// 지금 있는 방(넓은 방이면 두 칸 다).
+    /// 지금 서 있는 칸. 넓은 방의 다른 칸들은 `Visited`고, 지도는 튼 벽(`Mark::hall`)을 따라 한 방으로 묶어 그린다.
     Here,
     Visited,
     /// 가 본 방의 문 너머 — 아직 들어가지 않았다.
@@ -144,8 +144,27 @@ pub struct Mark {
     pub doors: [bool; 4],
     /// 문의 자리(0317) — 지도의 문 선도 그 자리에, 넓게 튼 문은 길게.
     pub gates: [Gate; 4],
-    /// 넓은 방(0244)의 짝 방 방향. 안 가 본 방은 모른다.
-    pub hall: Option<usize>,
+    /// 넓은 방(0244·0320)의 튼 벽. 안 가 본 방은 모른다.
+    pub hall: Hall,
+}
+
+/// 넓은 방(0244·0320): 이 칸이 어느 쪽 이웃과 벽을 통째로 텄는가(`DIRS` 번호마다). 둘짜리는 한 쪽, ㄱ자의 모서리 칸과
+/// 2×2의 칸들은 두 쪽.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Hall(pub [bool; 4]);
+
+impl Hall {
+    pub const NONE: Hall = Hall([false; 4]);
+
+    /// 넓은 방의 한 칸인가.
+    pub fn any(self) -> bool {
+        self.0.iter().any(|b| *b)
+    }
+
+    /// `dir` 쪽 벽을 텄는가.
+    pub fn to(self, dir: usize) -> bool {
+        self.0[dir]
+    }
 }
 
 pub const MID_GATES: [Gate; 4] = [Gate::mid(0), Gate::mid(1), Gate::mid(2), Gate::mid(3)];
@@ -162,7 +181,7 @@ impl DRoom {
             visited: false,
             enemies: Vec::new(),
             elite: false,
-            hall: None,
+            hall: Hall::NONE,
             encounter: Encounter::Clear,
             reserve: Vec::new(),
             entry: Entry::Wake,
@@ -193,8 +212,7 @@ impl DRoom {
     /// 문에서 가운데 십자 길까지의 접근로인가(방 칸, 0317). 방 모양·소품·덤불이 이 칸을 비운다.
     /// 넓은 방의 짝 쪽은 벽을 통째로 트니 따로 세지 않는다.
     pub fn approach(&self, x: usize, y: usize) -> bool {
-        (0..4)
-            .any(|d| self.links[d] && self.hall != Some(d) && approach_cell(d, self.gates[d], x, y))
+        (0..4).any(|d| self.links[d] && !self.hall.to(d) && approach_cell(d, self.gates[d], x, y))
     }
 
     /// 장애물을 두지 않는 길: 가운데 십자 + 문 접근로 + 넓은 방 이음새.
@@ -225,6 +243,44 @@ pub fn room_rect(at: (i32, i32)) -> Rect {
         at.1 as f32 * ROOM_H as f32 * 16.0,
         ROOM_W as f32 * 16.0,
         ROOM_H as f32 * 16.0,
+    )
+}
+
+/// ㄱ자 방(0320)의 카메라: 화면(왼쪽 위 `p`, 크기 `view`)이 빈 모서리 칸 `notch`를 가로로 파고든 만큼 u와 세로로 파고든 만큼 v가
+/// u/U + v/V ≤ 1 안에 머물게 한다(U·V = 경계 `b` 안에서 파고들 수 있는 끝). 두 팔의 끝에서는 화면이 그 칸에 묶이고(빈 칸이 안
+/// 보인다), 모서리 칸을 비스듬히 지날 때만 빈 칸의 귀퉁이가 조금 보인다 — 카메라가 팔 사이에서 튀지 않고 이어진다.
+pub fn skirt(p: Vec2, view: Vec2, b: Rect, notch: Rect) -> Vec2 {
+    let right = notch.center().x > b.center().x;
+    let below = notch.center().y > b.center().y;
+    // (지금 파고든 만큼, 가장 많이 파고들 수 있는 만큼)
+    let (u, um) = if right {
+        (p.x + view.x - notch.x, b.right() - notch.x)
+    } else {
+        (notch.right() - p.x, notch.right() - b.x)
+    };
+    let (v, vm) = if below {
+        (p.y + view.y - notch.y, b.bottom() - notch.y)
+    } else {
+        (notch.bottom() - p.y, notch.bottom() - b.y)
+    };
+    if um <= 0.0 || vm <= 0.0 || u <= 0.0 || v <= 0.0 || u / um + v / vm <= 1.0 {
+        return p;
+    }
+    // 선분 (U, 0) — (0, V) 위의 가장 가까운 점.
+    let (a, ab) = (vec2(um, 0.0), vec2(-um, vm));
+    let k = ((vec2(u, v) - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+    let q = a + ab * k;
+    vec2(
+        if right {
+            q.x + notch.x - view.x
+        } else {
+            notch.right() - q.x
+        },
+        if below {
+            q.y + notch.y - view.y
+        } else {
+            notch.bottom() - q.y
+        },
     )
 }
 
@@ -272,31 +328,77 @@ impl Dungeon {
         Some(end.door_pos((back + 2) % 4))
     }
 
-    /// 넓은 방(0244)의 짝 방 칸.
-    pub fn partner(&self, at: (i32, i32)) -> Option<(i32, i32)> {
-        let d = self.room(at)?.hall?;
-        Some((at.0 + DIRS[d].0, at.1 + DIRS[d].1))
+    /// 넓은 방(0244·0320)을 이루는 칸들: 이 칸부터 튼 벽을 따라. 넓은 방이 아니면 이 칸 하나.
+    pub fn group(&self, at: (i32, i32)) -> Vec<(i32, i32)> {
+        let mut cells = vec![at];
+        let mut k = 0;
+        while k < cells.len() {
+            let c = cells[k];
+            k += 1;
+            let Some(r) = self.room(c) else { continue };
+            for (d, (dx, dy)) in DIRS.iter().enumerate() {
+                let next = (c.0 + dx, c.1 + dy);
+                if r.hall.to(d) && !cells.contains(&next) {
+                    cells.push(next);
+                }
+            }
+        }
+        cells
     }
 
-    /// 이 방이 차지하는 월드 사각형(넓은 방이면 둘을 합친 것). 카메라·떨어진 것이 이 안에 머문다.
+    /// 이 방이 차지하는 월드 사각형(넓은 방이면 칸들을 다 감싼 것). 카메라가 이 안에 머문다. ㄱ자 방은 빈 모서리 칸까지
+    /// 감싸니 `notch`를 같이 본다.
     pub fn area(&self, at: (i32, i32)) -> Rect {
-        let r = room_rect(at);
-        match self.partner(at) {
-            Some(p) => r.combine_with(room_rect(p)),
-            None => r,
+        self.group(at)
+            .into_iter()
+            .map(room_rect)
+            .reduce(|a, b| a.combine_with(b))
+            .unwrap_or_else(|| room_rect(at))
+    }
+
+    /// ㄱ자 방(세 칸, 0320)이 감싼 사각형에서 비어 있는 모서리 칸(월드 사각형). 다른 모양이면 None.
+    pub fn notch(&self, at: (i32, i32)) -> Option<Rect> {
+        let cells = self.group(at);
+        if cells.len() != 3 {
+            return None;
+        }
+        let (x0, y0) = (
+            cells.iter().map(|c| c.0).min()?,
+            cells.iter().map(|c| c.1).min()?,
+        );
+        (0..2)
+            .flat_map(|dy| (0..2).map(move |dx| (x0 + dx, y0 + dy)))
+            .find(|c| !cells.contains(c))
+            .map(room_rect)
+    }
+
+    /// 떨어진 것이 머무는 사각형(`p`가 있는 칸에서): 넓은 방이면 감싼 사각형, ㄱ자 방은 그 칸과 벽을 튼 이웃 하나까지 —
+    /// 빈 모서리 칸으로 굴러가지 않게.
+    pub fn hold(&self, p: Vec2) -> Rect {
+        let at = room_at(p);
+        if self.notch(at).is_none() {
+            return self.area(at);
+        }
+        let mate = self
+            .room(at)
+            .and_then(|r| (0..4).find(|&d| r.hall.to(d)))
+            .map(|d| room_rect((at.0 + DIRS[d].0, at.1 + DIRS[d].1)));
+        match mate {
+            Some(m) => room_rect(at).combine_with(m),
+            None => room_rect(at),
         }
     }
 
     /// 싸움 밖의 카메라가 머무는 곳(0313): 방의 사각형을 **문이 난 쪽으로만** 조금 넓힌 것 — 문에 다가가면 벽 너머의 다음 방이
-    /// 미리 보인다. 문이 없는 쪽은 넓히지 않는다(벽만 화면에 차지 않게). 넓은 방은 두 칸의 문을 합쳐서, 둘 사이의 튼 벽은 뺀다.
+    /// 미리 보인다. 문이 없는 쪽은 넓히지 않는다(벽만 화면에 차지 않게). 넓은 방은 칸들의 문을 합쳐서, 칸 사이의 튼 벽은 뺀다.
     pub fn peek_area(&self, at: (i32, i32)) -> Rect {
-        let partner = self.partner(at);
+        let cells = self.group(at);
         let mut open = [false; 4];
-        for cell in std::iter::once(at).chain(partner) {
-            let Some(r) = self.room(cell) else { continue };
+        for cell in &cells {
+            let Some(r) = self.room(*cell) else { continue };
             for (d, linked) in r.links.iter().enumerate() {
                 let next = (cell.0 + DIRS[d].0, cell.1 + DIRS[d].1);
-                if *linked && next != at && Some(next) != partner {
+                if *linked && !cells.contains(&next) {
                     open[d] = true;
                 }
             }
@@ -308,22 +410,24 @@ impl Dungeon {
         Rect::new(a.x - left, a.y - up, a.w + left + right, a.h + up + down)
     }
 
-    /// 잠그는 안쪽(넓은 방이면 둘의 안쪽을 합친 것).
-    pub fn area_interior(&self, at: (i32, i32)) -> Rect {
-        let Some(r) = self.room(at) else {
-            return room_rect(at);
-        };
-        match self.partner(at).and_then(|p| self.room(p)) {
-            Some(q) => r.interior().combine_with(q.interior()),
-            None => r.interior(),
-        }
+    /// 잠그는 안쪽에 `p`가 있는가: 방의 안쪽(벽에서 한 칸 들어온 곳), 넓은 방이면 칸마다의 안쪽과 튼 벽 자리까지.
+    pub fn inside(&self, at: (i32, i32), p: Vec2) -> bool {
+        self.group(at).into_iter().any(|c| {
+            let Some(r) = self.room(c) else { return false };
+            r.interior().contains(p)
+                || (0..4).any(|d| {
+                    r.hall.to(d)
+                        && self
+                            .room((c.0 + DIRS[d].0, c.1 + DIRS[d].1))
+                            .is_some_and(|q| r.interior().combine_with(q.interior()).contains(p))
+                })
+        })
     }
 
     /// 지도에 그릴 방들(0315): 화면 미니맵과 일시정지 지도 탭이 같은 모델을 본다. 가 본 방 + **가 본 방의 문 너머 방**(윤곽).
     /// 문 너머 방에 대해 아는 것은 문 앞 바닥 표지가 말해 주는 것(비우면 나오는 것·센 방인지)뿐 — 방 종류와 그 방의 다른 문은
     /// 들어가 봐야 안다. 순서는 방 목록 그대로(같은 굴 = 같은 지도).
     pub fn chart(&self, here: (i32, i32)) -> Vec<Mark> {
-        let here_too = self.partner(here);
         let glimpsed = |r: &DRoom| {
             DIRS.iter().enumerate().any(|(k, (dx, dy))| {
                 r.links[k]
@@ -335,7 +439,7 @@ impl Dungeon {
         self.rooms
             .iter()
             .filter_map(|r| {
-                let known = if r.at == here || Some(r.at) == here_too {
+                let known = if r.at == here {
                     Known::Here
                 } else if r.visited {
                     Known::Visited
@@ -355,7 +459,7 @@ impl Dungeon {
                         .map(|b| (b, matches!(r.encounter, Encounter::Waves | Encounter::Hold))),
                     doors: if seen { r.links } else { [false; 4] },
                     gates: r.gates,
-                    hall: r.hall.filter(|_| seen),
+                    hall: if seen { r.hall } else { Hall::NONE },
                 })
             })
             .collect()
@@ -431,6 +535,8 @@ pub struct Params {
     pub elite: bool,
     /// 넓은 방(이어진 싸움방 둘을 하나로, 0244)을 몇 개까지.
     pub halls: usize,
+    /// 넓은 방을 ㄱ자(세 칸)·큰 방(2×2)으로 키워도 되는가(0320). 곁의 빈 칸을 덧붙이니 방 배치와 싸움 수는 그대로다.
+    pub sprawl: bool,
     /// 통로 방(0318)을 몇 개까지. 싸움방 수는 그대로다(통로가 된 만큼 싸움방을 하나 더 뻗는다).
     pub passages: usize,
     /// 다음에 고를 굴이 몇인가(0319, 길 지도의 칸이 정한다). 둘 넘으면 끝방 너머에 갈림길 방을 붙이고 그 수만큼 구멍을 낸다.
@@ -452,6 +558,7 @@ impl Params {
             biome: Biome::Meadow,
             elite: false,
             halls: 0,
+            sprawl: false,
             passages: 0,
             forks: 0,
         }
@@ -466,6 +573,7 @@ impl Params {
             rest: true,
             start_exit: true,
             halls: 1,
+            sprawl: true,
             passages: 2,
             ..Self::new(depth)
         }
@@ -487,7 +595,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         visited: true,
         enemies: Vec::new(),
         elite: false,
-        hall: None,
+        hall: Hall::NONE,
         encounter: Encounter::Clear,
         reserve: Vec::new(),
         entry: Entry::Wake,
@@ -520,7 +628,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             visited: false,
             enemies: Vec::new(),
             elite: false,
-            hall: None,
+            hall: Hall::NONE,
             encounter: Encounter::Clear,
             reserve: Vec::new(),
             entry: Entry::Wake,
@@ -643,7 +751,6 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         }
     }
     let has_fork = rooms.last().is_some_and(|r| r.kind == RoomKind::Fork);
-    let dist = distances(&rooms, start);
     rooms[boss].kind = match prm.goal {
         Goal::Boss | Goal::Pack => RoomKind::Boss,
         Goal::Treasure => RoomKind::Treasure,
@@ -675,6 +782,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
 
     // 넓은 방(0244): 이어진 싸움방 둘(둘 다 아직 짝이 없는)을 하나로. 굴 모양 난수와 따로라 방 배치는 그대로다.
     let mut hrng = Rng::new((seed ^ 0x4A11_5EED) | 1);
+    let mut grown: Vec<(usize, usize, usize)> = Vec::new();
     for _ in 0..prm.halls {
         let pairs: Vec<(usize, usize, usize)> = (0..rooms.len())
             .flat_map(|i| (0..4).map(move |d| (i, d)))
@@ -684,8 +792,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 let j = rooms.iter().position(|r| r.at == at)?;
                 (j > i
                     && rooms[j].kind == RoomKind::Combat
-                    && rooms[i].hall.is_none()
-                    && rooms[j].hall.is_none())
+                    && !rooms[i].hall.any()
+                    && !rooms[j].hall.any())
                 .then_some((i, j, d))
             })
             .collect();
@@ -693,9 +801,77 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             continue;
         }
         let (i, j, d) = pairs[hrng.below(pairs.len() as u64) as usize];
-        rooms[i].hall = Some(d);
-        rooms[j].hall = Some((d + 2) % 4);
+        rooms[i].hall.0[d] = true;
+        rooms[j].hall.0[(d + 2) % 4] = true;
+        grown.push((i, j, d));
     }
+    // 큰 방·ㄱ자 방(0320): 넓은 방 짝의 곁에 빈 칸이 있으면 덧붙여 키운다 — 두 칸 다 비었으면 2×2, 한 칸이면 ㄱ자.
+    // 덧붙인 칸은 싸움방을 대신하지도, 적을 더하지도 않는다(방 배치·싸움 수·적 수는 그대로 — 같은 싸움이 더 넓은 자리에서). 다른 난수.
+    let annex_from = rooms.len();
+    if prm.sprawl {
+        let mut grng = Rng::new((seed ^ 0xB16_0320) | 1);
+        for (i, j, d) in grown {
+            let sides = [(d + 1) % 4, (d + 3) % 4];
+            let empty = |rooms: &[DRoom], k: usize, p: usize| free(rooms, k).contains(&p);
+            let squares: Vec<usize> = sides
+                .iter()
+                .copied()
+                .filter(|&p| empty(&rooms, i, p) && empty(&rooms, j, p))
+                .collect();
+            let bends: Vec<(usize, usize)> = [i, j]
+                .iter()
+                .flat_map(|&k| sides.iter().map(move |&p| (k, p)))
+                .filter(|&(k, p)| empty(&rooms, k, p))
+                .collect();
+            let add = |rooms: &mut Vec<DRoom>, k: usize, p: usize| -> usize {
+                let at = (rooms[k].at.0 + DIRS[p].0, rooms[k].at.1 + DIRS[p].1);
+                rooms[k].links[p] = true;
+                rooms[k].hall.0[p] = true;
+                let mut room = DRoom {
+                    at,
+                    ..rooms[k].blank()
+                };
+                room.links[(p + 2) % 4] = true;
+                room.hall.0[(p + 2) % 4] = true;
+                rooms.push(room);
+                rooms.len() - 1
+            };
+            if !squares.is_empty() && grng.chance(t::HALL_SQUARE) {
+                let p = squares[grng.below(squares.len() as u64) as usize];
+                let (a, b) = (add(&mut rooms, i, p), add(&mut rooms, j, p));
+                rooms[a].links[d] = true;
+                rooms[a].hall.0[d] = true;
+                rooms[b].links[(d + 2) % 4] = true;
+                rooms[b].hall.0[(d + 2) % 4] = true;
+            } else if !bends.is_empty() && grng.chance(t::HALL_BEND) {
+                let (k, p) = bends[grng.below(bends.len() as u64) as usize];
+                add(&mut rooms, k, p);
+            }
+        }
+    }
+    let dist = distances(&rooms, start);
+    // 넓은 방의 맏칸(가장 위·왼쪽 칸): 곁방 보상은 맏칸 하나에만.
+    let eldest: Vec<bool> = (0..rooms.len())
+        .map(|i| {
+            let mut cells = vec![i];
+            let mut k = 0;
+            while k < cells.len() {
+                for (d, (dx, dy)) in DIRS.iter().enumerate() {
+                    let c = cells[k];
+                    let at = (rooms[c].at.0 + dx, rooms[c].at.1 + dy);
+                    let mate = rooms.iter().position(|r| r.at == at);
+                    if let Some(n) = mate.filter(|n| rooms[c].hall.to(d) && !cells.contains(n)) {
+                        cells.push(n);
+                    }
+                }
+                k += 1;
+            }
+            cells
+                .iter()
+                .min_by_key(|&&c| (rooms[c].at.1, rooms[c].at.0))
+                == Some(&i)
+        })
+        .collect();
 
     let goal_at = rooms[boss].at;
     // 굴 안 세기 곡선(0257): 시작 바로 옆은 작은 싸움, 끝방 바로 앞(끝방과 이어진 방)은 숨 돌리는 작은 싸움, 넓은 방은 큰 싸움.
@@ -840,14 +1016,18 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 // 무리(0257): 지대 무리 표에서 하나, 몇 마리인지는 굴 안 세기 곡선으로. 다른 난수라 굴 모양·소품은 그대로.
                 let mut er = rng_at(seed, room.at, 0x5A0D_0257);
                 let goal_room = room.kind == RoomKind::Boss;
-                let small = !goal_room && room.hall.is_none() && (dist[ri] <= 1 || near_goal[ri]);
+                let small = !goal_room && !room.hall.any() && (dist[ri] <= 1 || near_goal[ri]);
+                // 덧붙인 칸(0320)은 처음엔 비어 있고, 뒤 물결이 여기서 솟는다 — 싸움이 방의 먼 쪽으로 옮겨 간다.
+                // 그 물결은 이 칸을 덧붙인 칸의 물결을 **대신한다**(아래에서 그 칸의 것을 걷는다): 큰 방이라고 적이 늘지 않는다.
+                let annex = ri >= annex_from;
                 let medium = 2 + depth.min(2) as usize + er.below(2) as usize;
                 let count = match (room.kind, prm.goal) {
                     (RoomKind::Boss, Goal::Boss) => 5 + depth as usize,
                     (RoomKind::Boss, _) => 3 + depth.min(2) as usize + prm.tough as usize,
                     _ if small => 2 + depth.min(1) as usize,
                     // 넓은 방(0244)은 둘이 함께 깨어나니 한 방에 하나씩 덜(둘 합쳐 한 방의 1.5배쯤) — 대신 물결이 온다.
-                    _ if room.hall.is_some() => medium.saturating_sub(1).max(2),
+                    _ if annex => 0,
+                    _ if room.hall.any() => medium.saturating_sub(1).max(2),
                     _ => medium,
                 };
                 let lvl = depth + prm.tough;
@@ -862,7 +1042,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 // 싸움 짜임(0257): 끝방은 다 잡기. 시작 옆·숨 돌리는 방은 다 잡기, 넓은 방은 물결, 나머지는 굴린다.
                 room.encounter = if goal_room || small {
                     Encounter::Clear
-                } else if room.hall.is_some() {
+                } else if room.hall.any() {
                     Encounter::Waves
                 } else {
                     let r = er.unit();
@@ -932,9 +1112,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                     }
                 };
                 // 곁방 보상(0257): 끝방·시작 옆 작은 방은 없다. 물결·버티기는 늘(버티기는 물건 기회), 나머지는 반쯤.
-                // 넓은 방은 짝 가운데 한 방(오른쪽·아래에 짝이 있는 방)에만.
-                let first_half = room.hall.is_none_or(|d| d == 1 || d == 2);
-                if !goal_room && !(dist[ri] <= 1 && room.hall.is_none()) && first_half {
+                // 넓은 방은 칸들 가운데 맏칸(가장 위·왼쪽)에만.
+                if !goal_room && !(dist[ri] <= 1 && !room.hall.any()) && eldest[ri] {
                     let mut br = rng_at(seed, room.at, 0xB0_0257);
                     let sure = matches!(room.encounter, Encounter::Waves | Encounter::Hold);
                     if sure || br.chance(t::BOUNTY_CHANCE) {
@@ -1057,26 +1236,37 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             n_break,
         );
     }
+    // 덧붙인 칸(0320)의 물결은 그 칸을 덧붙인 칸의 물결을 대신한다 — 싸움의 크기(적 수·물결 수)는 둘짜리 넓은 방 그대로.
+    for a in annex_from..rooms.len() {
+        let host = (0..4).find_map(|d| {
+            let at = (rooms[a].at.0 + DIRS[d].0, rooms[a].at.1 + DIRS[d].1);
+            rooms[a]
+                .hall
+                .to(d)
+                .then(|| rooms[..annex_from].iter().position(|r| r.at == at))
+                .flatten()
+        });
+        if let Some(h) = host {
+            rooms[h].reserve.clear();
+        }
+    }
     // 넓은 방(0244): 짝 방 사이 벽을 튼다(문 칸도 바닥으로). 방 모양을 다 만든 뒤라 둘 다 제 모양 그대로 이어진다.
     for room in &rooms {
         let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
-        match room.hall {
-            // 오른쪽 짝: 이 방 오른쪽 벽 줄 + 짝 방 왼쪽 벽 줄.
-            Some(1) => {
-                for y in 2..ROOM_H - 1 {
-                    grid.set(ox + ROOM_W - 1, oy + y, Cell::Floor);
-                    grid.set(ox + ROOM_W, oy + y, Cell::Floor);
-                }
+        // 오른쪽 짝: 이 방 오른쪽 벽 줄 + 짝 방 왼쪽 벽 줄.
+        if room.hall.to(1) {
+            for y in 2..ROOM_H - 1 {
+                grid.set(ox + ROOM_W - 1, oy + y, Cell::Floor);
+                grid.set(ox + ROOM_W, oy + y, Cell::Floor);
             }
-            // 아래 짝: 이 방 아래 벽 줄 + 짝 방 위 벽 두 줄.
-            Some(2) => {
-                for x in 1..ROOM_W - 1 {
-                    grid.set(ox + x, oy + ROOM_H - 1, Cell::Floor);
-                    grid.set(ox + x, oy + ROOM_H, Cell::Floor);
-                    grid.set(ox + x, oy + ROOM_H + 1, Cell::Floor);
-                }
+        }
+        // 아래 짝: 이 방 아래 벽 줄 + 짝 방 위 벽 두 줄.
+        if room.hall.to(2) {
+            for x in 1..ROOM_W - 1 {
+                grid.set(ox + x, oy + ROOM_H - 1, Cell::Floor);
+                grid.set(ox + x, oy + ROOM_H, Cell::Floor);
+                grid.set(ox + x, oy + ROOM_H + 1, Cell::Floor);
             }
-            _ => {}
         }
     }
     let dungeon = Dungeon {
@@ -1162,7 +1352,7 @@ fn stream_runs(
         (0..4).any(|d| {
             let g = room.gates[d].cells();
             room.links[d]
-                && room.hall != Some(d)
+                && !room.hall.to(d)
                 && match d {
                     0 => g.contains(&(x as usize)) && y <= 3,
                     1 => g.contains(&(y as usize)) && x >= 17,
@@ -1296,16 +1486,13 @@ fn pool_patches(
 }
 
 /// 문 앞 십자 길과 넓은 방의 열린 이음새까지 잇는 접근로는 장애물 없이 둔다.
-fn passage_lane(x: usize, y: usize, hall: Option<usize>) -> bool {
+fn passage_lane(x: usize, y: usize, hall: Hall) -> bool {
     (8..=11).contains(&x)
         || (5..=8).contains(&y)
-        || match hall {
-            Some(0) => (3..=4).contains(&y),
-            Some(1) => (15..=17).contains(&x),
-            Some(2) => (9..=10).contains(&y),
-            Some(3) => (2..=4).contains(&x),
-            _ => false,
-        }
+        || (hall.to(0) && (3..=4).contains(&y))
+        || (hall.to(1) && (15..=17).contains(&x))
+        || (hall.to(2) && (9..=10).contains(&y))
+        || (hall.to(3) && (2..=4).contains(&x))
 }
 
 /// 위·아래 문이 놓일 수 있는 x칸, 옆문이 놓일 수 있는 y칸(문의 모든 칸이 이 안, 0317). 모서리 둘레는 뺀다.
@@ -1355,7 +1542,7 @@ fn scatter_gates(rooms: &mut [DRoom], seed: u64, goal_at: (i32, i32)) {
         for d in [1usize, 2] {
             let at = rooms[i].at;
             let next = (at.0 + DIRS[d].0, at.1 + DIRS[d].1);
-            if !rooms[i].links[d] || rooms[i].hall == Some(d) || at == goal_at || next == goal_at {
+            if !rooms[i].links[d] || rooms[i].hall.to(d) || at == goal_at || next == goal_at {
                 continue;
             }
             let Some(j) = rooms.iter().position(|r| r.at == next) else {
@@ -1947,7 +2134,7 @@ fn shape_room(grid: &mut Grid, room: &DRoom, seed: u64) {
     }
     let mut rng = Rng::new(seed | 1);
     // 넓은 방의 이음새 길은 여기서 치지 않는다(예전 그대로 — 튼 벽 곁의 모양은 방 모양이 정한다).
-    let lane = |x: usize, y: usize| passage_lane(x, y, None) || room.approach(x, y);
+    let lane = |x: usize, y: usize| passage_lane(x, y, Hall::NONE) || room.approach(x, y);
     let kept = |x: usize, y: usize| {
         KEEP.iter()
             .any(|&(kx, ky)| kx.abs_diff(x) <= 1 && ky.abs_diff(y) <= 1)
@@ -2170,7 +2357,7 @@ mod tests {
                 let front = (0..4).any(|k| {
                     let g = r.gates[k].cells();
                     r.links[k]
-                        && r.hall != Some(k)
+                        && !r.hall.to(k)
                         && match k {
                             0 => g.contains(&xu) && y <= 3,
                             1 => g.contains(&yu) && x >= 17,
@@ -2327,7 +2514,7 @@ mod tests {
                     assert_eq!(m.known, Known::Glimpsed);
                     assert_eq!(m.kind, None, "안 가 본 방의 종류는 모른다");
                     assert_eq!(m.doors, [false; 4]);
-                    assert_eq!(m.hall, None);
+                    assert_eq!(m.hall, Hall::NONE);
                     assert_eq!(m.bounty.map(|b| b.0), r.bounty, "바닥 표지와 같은 것");
                 }
             }
@@ -2339,10 +2526,7 @@ mod tests {
             let all = d.chart(start);
             assert_eq!(all.len(), d.rooms.len());
             assert!(all.iter().all(|m| m.bounty.is_none() && m.kind.is_some()));
-            assert_eq!(
-                all.iter().filter(|m| m.known == Known::Here).count(),
-                1 + d.partner(start).is_some() as usize
-            );
+            assert_eq!(all.iter().filter(|m| m.known == Known::Here).count(), 1);
         }
     }
 
@@ -2364,7 +2548,7 @@ mod tests {
             let g = room.grid.as_ref().unwrap();
             for r in &d.rooms {
                 let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
-                if r.links[1] && r.hall != Some(1) {
+                if r.links[1] && !r.hall.to(1) {
                     let y = r.gates[1].at as usize;
                     assert_eq!(g.get(ox + ROOM_W - 1, oy + y), Cell::Door);
                     assert_eq!(g.get(ox + ROOM_W, oy + y), Cell::Door, "옆 방 왼쪽 문");
@@ -2429,7 +2613,7 @@ mod tests {
                     }
                 }
                 for dir in 0..4 {
-                    if !r.links[dir] || r.hall == Some(dir) {
+                    if !r.links[dir] || r.hall.to(dir) {
                         continue;
                     }
                     let gate = r.gates[dir];
@@ -2664,7 +2848,7 @@ mod tests {
                 let doors: Vec<usize> = (0..4).filter(|&k| r.links[k]).collect();
                 assert_eq!(doors.len(), 2, "seed {seed} 문 둘");
                 assert!(r.cleared && r.enemies.is_empty() && r.reserve.is_empty());
-                assert!(r.bounty.is_none() && r.hall.is_none());
+                assert!(r.bounty.is_none() && !r.hall.any());
                 for &k in &doors {
                     let n = d.room((r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1)).unwrap();
                     assert_ne!(n.kind, RoomKind::Passage, "seed {seed} 통로끼리 맞닿음");
@@ -2873,7 +3057,7 @@ mod tests {
                 assert!(
                     p.x <= a.x && p.y <= a.y && p.right() >= a.right() && p.bottom() >= a.bottom()
                 );
-                if r.hall.is_some() || d.rooms.iter().any(|q| d.partner(q.at) == Some(r.at)) {
+                if r.hall.any() {
                     continue;
                 }
                 // 넓은 방이 아니면: 문이 난 쪽으로만, 정해진 만큼.
@@ -2903,26 +3087,26 @@ mod tests {
         for seed in 1..60 {
             let (d, room) = generate(seed, &prm);
             let g = room.grid.as_ref().unwrap();
-            let halls: Vec<_> = d.rooms.iter().filter(|r| r.hall.is_some()).collect();
+            let halls: Vec<_> = d.rooms.iter().filter(|r| r.hall.any()).collect();
             assert!(halls.len() == 0 || halls.len() == 2, "seed {seed}");
             if halls.is_empty() {
                 continue;
             }
             with_hall += 1;
             for r in &halls {
-                let k = r.hall.unwrap();
+                let k = (0..4).find(|&k| r.hall.to(k)).unwrap();
+                assert_eq!(r.hall.0.iter().filter(|b| **b).count(), 1, "짝은 하나");
                 assert!(r.links[k], "이어진 쌍");
                 assert_eq!(r.kind, RoomKind::Combat);
-                let p = d.partner(r.at).unwrap();
-                assert_eq!(d.partner(p), Some(r.at), "서로를 가리킨다");
+                let p = d.group(r.at)[1];
+                assert_eq!(d.group(p), vec![p, r.at], "서로를 가리킨다");
                 let area = d.area(r.at);
                 assert!(area.w > room_rect(r.at).w || area.h > room_rect(r.at).h);
-                assert!(d
-                    .area_interior(r.at)
-                    .contains(d.room(p).unwrap().interior().center()));
+                assert!(d.inside(r.at, d.room(p).unwrap().interior().center()));
+                assert!(d.notch(r.at).is_none());
             }
             // 사이 벽이 트였다: 한쪽 방 가운데에서 짝 방 가운데까지 바닥으로 걸어갈 수 있다(문 칸 없이).
-            let (a, b) = (halls[0].at, d.partner(halls[0].at).unwrap());
+            let (a, b) = (halls[0].at, d.group(halls[0].at)[1]);
             let cell = |at: (i32, i32)| (at.0 as usize * ROOM_W + 10, at.1 as usize * ROOM_H + 6);
             let (from, to) = (cell(a), cell(b));
             let mut seen = std::collections::HashSet::from([from]);
@@ -2940,6 +3124,216 @@ mod tests {
         assert!(with_hall * 10 >= 59 * 6, "넓은 방이 자주: {with_hall}/59");
     }
 
+    /// 큰 방·ㄱ자 방(0320): 넓은 방 짝이 곁의 빈 칸으로 자란다 — 방 배치와 싸움 수는 그대로, 덧붙인 칸은 바깥 문이 없고
+    /// 처음엔 비어 있다가 제 무리가 뒤 물결로 솟는다. ㄱ자는 빈 모서리 칸을 알고, 세 모양이 다 나온다.
+    #[test]
+    fn halls_grow_into_bends_and_squares_on_spare_cells() {
+        let mut shapes = [0usize; 5];
+        for biome in [Biome::Meadow, Biome::Roots] {
+            for seed in 1..160u64 {
+                let plain = Params {
+                    rooms: 6,
+                    halls: 1,
+                    biome,
+                    ..Params::new(1)
+                };
+                let (was, _) = generate(seed, &plain);
+                let (d, room) = generate(
+                    seed,
+                    &Params {
+                        sprawl: true,
+                        ..plain
+                    },
+                );
+                let g = room.grid.as_ref().unwrap();
+                // 방 배치는 그대로: 예전 방들이 같은 자리·같은 종류·같은 처음 무리로 앞에 있다.
+                assert!(d.rooms.len() >= was.rooms.len());
+                for (a, b) in was.rooms.iter().zip(&d.rooms) {
+                    assert_eq!((a.at, a.kind), (b.at, b.kind), "seed {seed}");
+                    assert_eq!(a.enemies, b.enemies, "seed {seed} {:?}", a.at);
+                    assert_eq!(a.gates, b.gates, "seed {seed} {:?}", a.at);
+                }
+                let annex = &d.rooms[was.rooms.len()..];
+                let Some(first) = d.rooms.iter().find(|r| r.hall.any()) else {
+                    assert!(annex.is_empty());
+                    continue;
+                };
+                let cells = d.group(first.at);
+                assert_eq!(cells.len(), 2 + annex.len(), "seed {seed}");
+                assert!((2..=4).contains(&cells.len()));
+                shapes[cells.len()] += 1;
+                assert_eq!(
+                    d.rooms.iter().filter(|r| r.hall.any()).count(),
+                    cells.len(),
+                    "넓은 방은 하나"
+                );
+                for r in annex {
+                    assert_eq!(r.kind, RoomKind::Combat);
+                    assert_eq!(
+                        r.links, r.hall.0,
+                        "seed {seed}: 덧붙인 칸에는 바깥 문이 없다"
+                    );
+                    assert!(r.enemies.is_empty() && r.encounter == Encounter::Waves);
+                    assert!(r.reserve.len() == 1 && !r.reserve[0].is_empty());
+                    assert!(
+                        r.bounty.is_none() || cells.iter().all(|c| (r.at.1, r.at.0) <= (c.1, c.0))
+                    );
+                }
+                // 튼 벽은 서로 맞물리고, 맏칸에만 곁방 보상.
+                for c in &cells {
+                    let r = d.room(*c).unwrap();
+                    for k in 0..4 {
+                        if r.hall.to(k) {
+                            let n = d.room((c.0 + DIRS[k].0, c.1 + DIRS[k].1)).unwrap();
+                            assert!(r.links[k] && n.hall.to((k + 2) % 4));
+                        }
+                    }
+                }
+                let with_bounty: Vec<_> = cells
+                    .iter()
+                    .filter(|c| d.room(**c).unwrap().bounty.is_some())
+                    .collect();
+                assert_eq!(
+                    with_bounty,
+                    vec![cells.iter().min_by_key(|c| (c.1, c.0)).unwrap()]
+                );
+                // 감싼 사각형·빈 모서리·잠그는 안쪽·떨어진 것의 자리.
+                let area = d.area(first.at);
+                let notch = d.notch(first.at);
+                match cells.len() {
+                    2 => assert!(notch.is_none()),
+                    3 => {
+                        let n = notch.expect("ㄱ자는 빈 모서리를 안다");
+                        assert_eq!((area.w, area.h), (640.0, 384.0));
+                        assert!(area.contains(n.center()));
+                        assert!(cells.iter().all(|c| room_rect(*c) != n));
+                        for c in &cells {
+                            let h = d.hold(room_rect(*c).center());
+                            let over = h.intersect(n).map_or(0.0, |r| r.w * r.h);
+                            assert!(over < 1.0, "떨어진 것은 빈 칸으로 가지 않는다");
+                            assert!(h.contains(room_rect(*c).center()));
+                        }
+                    }
+                    _ => {
+                        assert!(notch.is_none());
+                        assert_eq!((area.w, area.h), (640.0, 384.0));
+                        assert_eq!(d.hold(room_rect(cells[0]).center()), area);
+                    }
+                }
+                for c in &cells {
+                    assert_eq!(d.area(*c), area);
+                    assert_eq!(d.notch(*c), notch);
+                    assert!(d.inside(first.at, d.room(*c).unwrap().interior().center()));
+                    // 문 칸(벽 줄)에 서 있는 동안은 아직 안쪽이 아니다.
+                    let r = d.room(*c).unwrap();
+                    for k in (0..4).filter(|&k| r.links[k] && !r.hall.to(k)) {
+                        let out = r.door_pos(k) + vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 12.0;
+                        assert!(
+                            !d.inside(first.at, out),
+                            "seed {seed}: 문턱은 안쪽이 아니다"
+                        );
+                    }
+                }
+                // 칸 가운데끼리 문 칸 없이 바닥으로 이어진다.
+                let cell =
+                    |at: (i32, i32)| (at.0 as usize * ROOM_W + 10, at.1 as usize * ROOM_H + 6);
+                let from = cell(cells[0]);
+                let mut seen = std::collections::HashSet::from([from]);
+                let mut q = std::collections::VecDeque::from([from]);
+                while let Some((x, y)) = q.pop_front() {
+                    for (dx, dy) in DIRS {
+                        let n = ((x as i32 + dx) as usize, (y as i32 + dy) as usize);
+                        if g.get(n.0, n.1) == Cell::Floor && seen.insert(n) {
+                            q.push_back(n);
+                        }
+                    }
+                }
+                for c in &cells {
+                    assert!(seen.contains(&cell(*c)), "seed {seed}: {c:?}까지 문 없이");
+                }
+                // 적 수도 그대로: 덧붙인 칸의 물결은 원래 칸의 물결을 대신한다(뒤 물결은 둘).
+                let foes = |d: &Dungeon, at: (i32, i32)| -> (usize, usize) {
+                    let rooms: Vec<&DRoom> =
+                        d.group(at).iter().map(|c| d.room(*c).unwrap()).collect();
+                    (
+                        rooms.iter().map(|r| r.enemies.len()).sum(),
+                        rooms.iter().flat_map(|r| &r.reserve).count(),
+                    )
+                };
+                let (now, then) = (foes(&d, first.at), foes(&was, first.at));
+                assert_eq!(now.0, then.0, "seed {seed}: 처음 무리");
+                assert_eq!((now.1, then.1), (2, 2), "seed {seed}: 뒤 물결은 둘");
+                let later = |d: &Dungeon| -> usize {
+                    d.group(first.at)
+                        .iter()
+                        .flat_map(|c| &d.room(*c).unwrap().reserve)
+                        .map(Vec::len)
+                        .sum()
+                };
+                assert_eq!(later(&d), later(&was), "seed {seed}: 뒤 물결의 적 수");
+                // 싸움 수는 그대로: 넓은 방 하나 + 그 밖의 싸움방.
+                let fights = |d: &Dungeon| {
+                    d.rooms
+                        .iter()
+                        .filter(|r| matches!(r.kind, RoomKind::Combat | RoomKind::Boss))
+                        .filter(|r| !r.hall.any())
+                        .count()
+                };
+                assert_eq!(fights(&was), fights(&d));
+            }
+        }
+        let total: usize = shapes.iter().sum();
+        assert!(shapes[2] * 6 >= total, "둘짜리도 남는다: {shapes:?}");
+        assert!(shapes[3] * 5 >= total, "ㄱ자가 나온다: {shapes:?}");
+        assert!(shapes[4] * 8 >= total, "2×2가 나온다: {shapes:?}");
+    }
+
+    /// ㄱ자 방의 카메라(0320): 팔 끝에서는 그 칸에 묶이고, 빈 모서리 칸은 비스듬한 선 너머로 보이지 않으며, 플레이어가 조금
+    /// 움직이면 카메라도 조금만 움직인다(팔 사이에서 튀지 않는다).
+    #[test]
+    fn bent_hall_camera_skirts_the_empty_corner() {
+        let view = vec2(t::VIEW_W, t::VIEW_H);
+        let b = Rect::new(0.0, 0.0, 640.0, 384.0);
+        let clamp = |want: Vec2| {
+            vec2(
+                want.x.clamp(b.x, b.right() - view.x),
+                want.y.clamp(b.y, b.bottom() - view.y),
+            )
+        };
+        for (nx, ny) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let notch = room_rect((nx, ny));
+            let shown = |p: Vec2| Rect::new(p.x, p.y, view.x, view.y).intersect(notch);
+            // 빈 칸과 가로로 이웃한 칸·세로로 이웃한 칸의 한가운데: 화면이 그 칸에 묶인다.
+            for arm in [(1 - nx, ny), (nx, 1 - ny)] {
+                let p = skirt(clamp(room_rect(arm).center() - view / 2.0), view, b, notch);
+                assert!(shown(p).is_none_or(|r| r.w * r.h < 1.0), "{arm:?} {p:?}");
+            }
+            let mut worst = 0.0f32;
+            let mut prev_row: Vec<Vec2> = Vec::new();
+            for y in 0..=96 {
+                let mut row: Vec<Vec2> = Vec::new();
+                for x in 0..=160 {
+                    let want = vec2(x as f32 * 4.0, y as f32 * 4.0) - view / 2.0;
+                    let p = skirt(clamp(want), view, b, notch);
+                    assert!(p.x >= b.x && p.y >= b.y);
+                    assert!(p.x + view.x <= b.right() + 0.01 && p.y + view.y <= b.bottom() + 0.01);
+                    worst = worst.max(shown(p).map_or(0.0, |r| r.w * r.h));
+                    if let Some(q) = row.last() {
+                        assert!((p - *q).length() <= 4.01, "가로로 튄다 {want:?}");
+                    }
+                    if let Some(q) = prev_row.get(x) {
+                        assert!((p - *q).length() <= 4.01, "세로로 튄다 {want:?}");
+                    }
+                    row.push(p);
+                }
+                prev_row = row;
+            }
+            // 빈 칸은 많아야 화면의 4분의 1쯤.
+            assert!(worst <= view.x * view.y * 0.27, "{worst}");
+            assert!(worst > 0.0);
+        }
+    }
+
     /// 넓은 방(0244)의 열린 이음새와 접근로에는 가시·그물·막는 소품이 생기지 않는다.
     #[test]
     fn hall_passages_stay_clear_of_hazards_and_props() {
@@ -2955,7 +3349,7 @@ mod tests {
             };
             for seed in 1..100 {
                 let (d, room) = generate(seed, &prm);
-                for r in d.rooms.iter().filter(|r| r.hall.is_some()) {
+                for r in d.rooms.iter().filter(|r| r.hall.any()) {
                     hall_rooms += 1;
                     let local = |p: Vec2| {
                         (
@@ -3083,20 +3477,34 @@ mod tests {
                     }
                     RoomKind::Combat => {
                         kinds.insert(r.encounter);
-                        if dist[i] <= 1 && r.hall.is_none() {
+                        if dist[i] <= 1 && !r.hall.any() {
                             assert_eq!(
                                 r.encounter,
                                 Encounter::Clear,
                                 "seed {seed}: 시작 옆은 다 잡기"
                             );
                         }
-                        if r.hall.is_some() {
+                        if r.hall.any() {
                             assert_eq!(r.encounter, Encounter::Waves);
                         }
                         if matches!(r.encounter, Encounter::Waves | Encounter::Hold) {
-                            assert!(!r.reserve.is_empty() && !r.reserve[0].is_empty());
-                            let half = r.hall.is_none_or(|h| h == 1 || h == 2);
-                            assert_eq!(r.bounty.is_some(), half, "seed {seed}");
+                            // 넓은 방(0320)은 칸들을 합쳐서: 덧붙인 칸의 물결이 원래 칸의 물결을 대신한다.
+                            let waves: usize = d
+                                .group(r.at)
+                                .iter()
+                                .map(|c| {
+                                    d.room(*c)
+                                        .unwrap()
+                                        .reserve
+                                        .iter()
+                                        .map(Vec::len)
+                                        .sum::<usize>()
+                                })
+                                .sum();
+                            assert!(waves > 0, "seed {seed}");
+                            // 넓은 방은 맏칸(가장 위·왼쪽)에만.
+                            let eldest = d.group(r.at).into_iter().min_by_key(|c| (c.1, c.0));
+                            assert_eq!(r.bounty.is_some(), eldest == Some(r.at), "seed {seed}");
                         }
                         fights += 1;
                         let mut c = std::collections::HashMap::new();

@@ -141,7 +141,7 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
     for m in marks {
         let r = rect(m.at);
         for (k, (dx, dy)) in DIRS.iter().enumerate() {
-            if !m.doors[k] || m.hall == Some(k) {
+            if !m.doors[k] || m.hall.to(k) {
                 continue;
             }
             // 문 선은 문이 난 자리에(0317): 변을 따라 같은 비율로, 넓게 튼 문은 그만큼 길게.
@@ -168,6 +168,26 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
     let mut here: Option<Rect> = None;
     // 지금 방에 종류 그림이 있으면(샘·상자·끝방) 흰 점은 왼쪽으로 비킨다.
     let mut here_icon = false;
+    // 지금 방의 칸들: 선 칸에서 튼 벽을 따라(넓은 방 0244·0320).
+    let mut mine: Vec<(i32, i32)> = marks
+        .iter()
+        .filter(|m| m.known == Known::Here)
+        .map(|m| m.at)
+        .collect();
+    let mut k = 0;
+    while k < mine.len() {
+        let at = mine[k];
+        k += 1;
+        let Some(m) = marks.iter().find(|m| m.at == at) else {
+            continue;
+        };
+        for (d, (dx, dy)) in DIRS.iter().enumerate() {
+            let next = (at.0 + dx, at.1 + dy);
+            if m.hall.to(d) && !mine.contains(&next) {
+                mine.push(next);
+            }
+        }
+    }
     for m in marks {
         let r = rect(m.at);
         match m.kind {
@@ -198,11 +218,12 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
                 } else {
                     paint(r, c);
                 }
-                // 넓은 방(0244): 짝 방 쪽 틈을 같은 색으로 메워 한 방으로.
-                match m.hall.map(|k| DIRS[k]) {
-                    Some((1, 0)) => paint(Rect::new(r.right(), r.y, st.gap.x, r.h), c),
-                    Some((0, 1)) => paint(Rect::new(r.x, r.bottom(), r.w, st.gap.y), c),
-                    _ => {}
+                // 넓은 방(0244·0320): 벽을 튼 쪽 틈을 같은 색으로 메워 한 방으로(ㄱ자·2×2도 칸마다 오른쪽·아래 틈).
+                if m.hall.to(1) {
+                    paint(Rect::new(r.right(), r.y, st.gap.x, r.h), c);
+                }
+                if m.hall.to(2) {
+                    paint(Rect::new(r.x, r.bottom(), r.w, st.gap.y), c);
                 }
             }
             None => {
@@ -247,17 +268,37 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
             }
         }
         if m.known == Known::Here {
-            here = Some(here.map_or(r, |h| h.combine_with(r)));
+            here = Some(r);
             here_icon |= glyphs && (m.kind.and_then(kind_glyph).is_some() || m.bounty.is_some());
         }
     }
-    // 지금 방: 밝은 테(넓은 방은 두 칸을 한 테로) + 숨 쉬는 흰 점.
-    if let Some(h) = here {
-        frame(
-            paint,
-            Rect::new(h.x - 1.0, h.y - 1.0, h.w + 2.0, h.h + 2.0),
-            crate::ui::ACCENT,
+    // 지금 방: 밝은 테 + 숨 쉬는 흰 점(선 칸에). 넓은 방은 칸들의 바깥 변만 이어 한 테로 — ㄱ자 방은 ㄱ자로.
+    for m in marks.iter().filter(|m| mine.contains(&m.at)) {
+        let r = rect(m.at);
+        let c = crate::ui::ACCENT;
+        // 튼 쪽으로는 틈을 건너 이웃 칸의 테와 잇는다.
+        let (l, rt) = (
+            if m.hall.to(3) { st.gap.x } else { 1.0 },
+            if m.hall.to(1) { st.gap.x } else { 1.0 },
         );
+        let (u, dn) = (
+            if m.hall.to(0) { st.gap.y } else { 1.0 },
+            if m.hall.to(2) { st.gap.y } else { 1.0 },
+        );
+        if !m.hall.to(0) {
+            paint(Rect::new(r.x - l, r.y - 1.0, r.w + l + rt, 1.0), c);
+        }
+        if !m.hall.to(2) {
+            paint(Rect::new(r.x - l, r.bottom(), r.w + l + rt, 1.0), c);
+        }
+        if !m.hall.to(3) {
+            paint(Rect::new(r.x - 1.0, r.y - u, 1.0, r.h + u + dn), c);
+        }
+        if !m.hall.to(1) {
+            paint(Rect::new(r.right(), r.y - u, 1.0, r.h + u + dn), c);
+        }
+    }
+    if let Some(h) = here {
         let a = 0.65 + 0.35 * (time * 4.0).sin();
         let s = (st.cell.y / 2.0).floor().max(2.0);
         let s = s.min(4.0);

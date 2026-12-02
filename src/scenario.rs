@@ -23,6 +23,8 @@ pub enum Scenario {
     /// 통로 방 확인(0318): 시작방 바로 옆이 통로인 굴.
     DenPassage,
     DenFork,
+    /// 큰 방·ㄱ자 방 확인(0320): 넓은 방이 그 칸 수(3 = ㄱ자, 4 = 2×2)로 자란 굴의 그 방 안에서.
+    DenBig(usize),
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -175,7 +177,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 73] = [
+pub const LIST: [Entry; 75] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -377,6 +379,20 @@ pub const LIST: [Entry; 73] = [
         name: "확인: 갈림길",
         desc: "굴 끝의 갈림길 방(0319) — 끝방(적은 치워 둠) 문 앞에서 시작한다. 문을 지나면 다음 굴로 내려가는 구멍이 둘·셋, 구멍 앞 바닥에 그 굴의 그림. 구멍 곁에 서면 위쪽에 이름·설명이 뜨고 공격 버튼으로 내려간다 — 길 지도 메뉴는 뜨지 않는다. 길 전체는 일시정지 → 지도 → 이번 길.",
         scenario: Scenario::DenFork,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: ㄱ자 방",
+        desc: "세 칸짜리 ㄱ자 넓은 방(0320)의 문턱에서 시작한다 — 한 걸음 들어서면 싸움이 걸린다. 모서리를 돌 때 카메라가 튀지 않고 따라오는지, 뒤 물결이 덧붙인 칸 쪽에서 솟는지, 작은 지도·지도 탭에 ㄱ자로 보이는지 본다.",
+        scenario: Scenario::DenBig(3),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 큰 방",
+        desc: "네 칸(2×2)짜리 큰 방(0320)의 문턱에서 시작한다 — 한 걸음 들어서면 싸움이 걸린다. 화면 네 장 넓이를 카메라가 따라다니고, 한가운데에 바위 기둥이 남는다. 뒤 물결은 처음엔 비어 있던 두 칸에서 솟는다.",
+        scenario: Scenario::DenBig(4),
         prep: None,
     },
     Entry {
@@ -887,6 +903,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::DenGates => den_gates(),
         Scenario::DenPassage => den_passage(),
         Scenario::DenFork => den_fork(),
+        Scenario::DenBig(cells) => den_big(cells),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1095,7 +1112,7 @@ fn rooms(i: u8) -> World {
 fn hall() -> World {
     let mut w = World::camp_start(2);
     w.adv.events.clear();
-    w.enter_route_hall_now();
+    w.enter_route_hall_now(2);
     w.juice.toast = None;
     w
 }
@@ -1124,8 +1141,8 @@ fn den_map() -> World {
             ring = next;
         }
         for at in seen {
-            // 넓은 방은 짝 방도 같이(둘은 함께 비워진다).
-            for cell in std::iter::once(at).chain(d.partner(at)) {
+            // 넓은 방은 벽을 튼 칸들도 같이(함께 비워진다).
+            for cell in d.group(at) {
                 if let Some(r) = d.room_mut(cell) {
                     r.visited = true;
                     r.cleared = true;
@@ -1226,6 +1243,34 @@ fn den_fork() -> World {
     });
     if let Some(p) = spot {
         w.adv.current_room = crate::dungeon::room_at(p);
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenBig`의 월드(0320): 첫 길의 보통 굴을 넓은 방이 `cells`칸으로 자랄 때까지 다시 지어 그 방 안에 선다.
+/// 같은 빌드는 같은 굴(길과 굴의 씨앗을 고정).
+fn den_big(cells: usize) -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::camp_start_seeded(0x0320);
+    w.adv.events.clear();
+    w.enter_route_hall_now(cells);
+    w.juice.toast = None;
+    // 방 한가운데가 아니라 바깥 문턱에서: 걸어 들어가며 방이 열리는 것부터 본다(문턱은 아직 잠그는 안쪽이 아니다).
+    let door = w.adv.dungeon.as_ref().and_then(|d| {
+        d.group(w.adv.current_room).into_iter().find_map(|c| {
+            let r = d.room(c)?;
+            let k = (0..4).find(|&k| r.links[k] && !r.hall.to(k))?;
+            Some((
+                c,
+                r.door_pos(k) - vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 2.0,
+            ))
+        })
+    });
+    if let Some((at, p)) = door {
+        w.adv.current_room = at;
         w.player.pos = p;
         w.player.prev_pos = p;
         w.snap_cam();

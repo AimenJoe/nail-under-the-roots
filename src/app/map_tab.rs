@@ -57,7 +57,7 @@ fn legend(marks: &[Mark]) -> Vec<(Mark, Tr)> {
         bounty,
         doors: [false; 4],
         gates: crate::dungeon::MID_GATES,
-        hall: None,
+        hall: crate::dungeon::Hall::NONE,
     };
     let has_kind = |k: RoomKind| marks.iter().any(|m| m.kind == Some(k));
     let reward = marks.iter().find_map(|m| m.bounty.filter(|b| !b.1));
@@ -338,7 +338,7 @@ mod tests {
             bounty,
             doors: [false; 4],
             gates: crate::dungeon::MID_GATES,
-            hall: None,
+            hall: crate::dungeon::Hall::NONE,
         };
         let bare = [m(Known::Here, Some(RoomKind::Start), None)];
         assert_eq!(legend(&bare).len(), 2);

@@ -287,6 +287,7 @@ impl Route {
                 rooms: 6,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
                 passages: 1,
                 ..Params::new(depth)
             },
@@ -294,6 +295,7 @@ impl Route {
                 rooms: 6,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
                 passages: 1,
                 tough: 2,
                 treasure: true,
@@ -308,6 +310,7 @@ impl Route {
                 rooms: 5,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
                 passages: 1,
                 elite: true,
                 ..Params::new(depth)
@@ -321,6 +324,7 @@ impl Route {
                 rooms: 6,
                 goal: Goal::Boss,
                 halls: 1,
+                sprawl: true,
                 passages: 1,
                 ..Params::new(depth + 1)
             },

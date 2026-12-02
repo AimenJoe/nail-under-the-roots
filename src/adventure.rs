@@ -430,7 +430,6 @@ impl World {
 
     /// 정한 시드로 첫 쉼터에서 시작. 길·굴은 이 시드에서 이어진다 — 시험이 "같은 시드 = 같은 길"을 본다
     /// (오늘의 굴 0044가 쓰던 입구, 0272에서 오늘의 굴은 뺐다).
-    #[cfg(test)]
     pub fn camp_start_seeded(seed: u64) -> World {
         let mut w = World::field();
         w.adv.boss = BossFight::Done;
@@ -502,7 +501,7 @@ impl World {
     }
 
     /// 개발: 길의 보통 굴(0244)에서 넓은 방 안으로 바로. 넓은 방이 나올 때까지 굴을 다시 짓는다.
-    pub fn enter_route_hall_now(&mut self) {
+    pub fn enter_route_hall_now(&mut self, cells: usize) {
         if let Some(r) = self.adv.route.as_mut() {
             let i = r.layers[0]
                 .iter()
@@ -510,19 +509,18 @@ impl World {
                 .unwrap_or(0);
             r.at = Some((0, i));
         }
-        for _ in 0..30 {
+        for _ in 0..200 {
             self.enter_node();
             let hall = self.adv.dungeon.as_ref().and_then(|d| {
                 d.rooms
                     .iter()
-                    .find(|r| r.hall.is_some())
-                    .map(|r| (r.at, d.area_interior(r.at)))
+                    .find(|r| r.hall.any() && d.group(r.at).len() == cells)
+                    .map(|r| r.at)
             });
-            if let Some((at, inside)) = hall {
+            if let Some(at) = hall {
                 self.adv.current_room = at;
                 self.player.pos = dungeon::room_rect(at).center() + vec2(0.0, 8.0);
                 self.player.prev_pos = self.player.pos;
-                debug_assert!(inside.contains(self.player.pos));
                 self.snap_cam();
                 return;
             }
@@ -1489,16 +1487,17 @@ impl World {
         let goal = d.goal;
         let named = d.boss;
         let fork_door = d.fork_door();
-        // 넓은 방(0244): 짝 방은 함께 들르고, 짝 방의 적도 함께 깨어나며, 함께 비워진다.
-        let partner = d.partner(self.adv.current_room);
-        let hall_inside = d.area_interior(self.adv.current_room);
-        let mut partner_enemies = Vec::new();
-        let mut partner_reserve = Vec::new();
-        if let Some(p) = partner.and_then(|p| d.room_mut(p)) {
+        // 넓은 방(0244·0320): 벽을 튼 칸들은 함께 들르고, 그 칸들의 적도 함께 깨어나며, 함께 비워진다.
+        let mates: Vec<(i32, i32)> = d.group(self.adv.current_room).into_iter().skip(1).collect();
+        let hall_inside = d.inside(self.adv.current_room, self.player.pos);
+        let mut mate_enemies = Vec::new();
+        let mut mate_reserves = Vec::new();
+        for m in &mates {
+            let Some(p) = d.room_mut(*m) else { continue };
             p.visited = true;
-            if !p.cleared && !self.room.doors_locked() && hall_inside.contains(self.player.pos) {
-                partner_enemies = std::mem::take(&mut p.enemies);
-                partner_reserve = std::mem::take(&mut p.reserve);
+            if !p.cleared && !self.room.doors_locked() && hall_inside {
+                mate_enemies.append(&mut p.enemies);
+                mate_reserves.append(&mut p.reserve);
             }
         }
         if let Some(m) = self
@@ -1550,9 +1549,9 @@ impl World {
         let fights = matches!(room.kind, RoomKind::Combat | RoomKind::Boss);
         // 매복(0257): 빈 방처럼 보이다가 가운데쯤 와야 잠긴다. 다른 방은 안에 들어서면.
         let trigger = if room.encounter == Encounter::Ambush {
-            (self.player.pos - hall_inside.center()).length() < t::AMBUSH_TRIGGER
+            (self.player.pos - room.interior().center()).length() < t::AMBUSH_TRIGGER
         } else {
-            hall_inside.contains(self.player.pos)
+            hall_inside
         };
         if fights && !room.cleared && !self.room.doors_locked() && trigger {
             self.room.set_doors_locked(true);
@@ -1561,9 +1560,9 @@ impl World {
             let encounter = room.encounter;
             let entry = room.entry;
             let mut wake = std::mem::take(&mut room.enemies);
-            wake.extend(partner_enemies);
+            wake.extend(mate_enemies);
             let mut reserve = std::mem::take(&mut room.reserve);
-            reserve.extend(partner_reserve);
+            reserve.extend(mate_reserves);
             for (n, (kind, pos)) in wake.into_iter().enumerate() {
                 for off in crate::species::pack_offsets(kind) {
                     let mut e = Enemy::new(kind, pos + off);
@@ -1593,7 +1592,7 @@ impl World {
                 Encounter::Waves | Encounter::Hold if !reserve.is_empty() => {
                     let hold = encounter == Encounter::Hold;
                     if hold {
-                        // 넓은 방이면 두 방의 솟아날 줄을 하나로.
+                        // 넓은 방이면 칸들의 솟아날 줄을 하나로.
                         let all: Vec<(Kind, Vec2)> = reserve.drain(..).flatten().collect();
                         reserve.push(all);
                     }
@@ -1618,7 +1617,7 @@ impl World {
             self.juice.feel.add_trauma(t::ENCOUNTER_SHAKE);
         }
         let mut gift_at = None;
-        let mut hall_cleared = None;
+        let mut hall_cleared = false;
         let mut bounty = None;
         let held = self.adv.fight.as_ref().is_some_and(Fight::holds);
         if self.room.doors_locked() && self.enemies.is_empty() && !held {
@@ -1626,7 +1625,7 @@ impl World {
             self.adv.fight = None;
             room.cleared = true;
             self.adv.events.push(AdvEvent::RoomCleared);
-            hall_cleared = partner;
+            hall_cleared = true;
             bounty = room.bounty.take().map(|b| (b, room.interior()));
             self.juice.audio.play(sfx::Id::Emerge);
             if room.kind == RoomKind::Boss {
@@ -1695,9 +1694,14 @@ impl World {
                 }
             }
         }
-        if let Some(p) = hall_cleared.and_then(|p| self.adv.dungeon.as_mut()?.room_mut(p)) {
-            p.cleared = true;
-            bounty = bounty.or(p.bounty.take().map(|b| (b, p.interior())));
+        if hall_cleared {
+            for m in &mates {
+                let Some(p) = self.adv.dungeon.as_mut().and_then(|d| d.room_mut(*m)) else {
+                    continue;
+                };
+                p.cleared = true;
+                bounty = bounty.or(p.bounty.take().map(|b| (b, p.interior())));
+            }
         }
         if let Some((b, inside)) = bounty {
             let at = vec2(
@@ -1875,7 +1879,7 @@ impl World {
 
     /// 무기·장신구 하나를 `at`에 떨어뜨린다(0246: 무기도 바닥에).
     fn drop_gift(&mut self, item: Gift, color: Color, at: Vec2) {
-        let at = match self.loot_bounds() {
+        let at = match self.loot_bounds(at) {
             Some(b) => vec2(
                 at.x.clamp(b.x + 8.0, b.right() - 8.0),
                 at.y.clamp(b.y + 8.0, b.bottom() - 8.0),
@@ -1902,11 +1906,12 @@ impl World {
         }
     }
 
-    /// 떨어진 것이 굴러갈 수 있는 곳: 던전이면 지금 방의 안쪽(벽 칸과 문 칸을 뺀 곳), 그 밖은 제한 없음.
-    pub fn loot_bounds(&self) -> Option<Rect> {
-        match self.adv.place {
-            Place::Dungeon => {
-                let r = self.dungeon_area();
+    /// `at`에 떨어진 것이 굴러갈 수 있는 곳: 던전이면 그 방의 안쪽(벽 칸과 문 칸을 뺀 곳), 그 밖은 제한 없음.
+    /// ㄱ자 방(0320)은 떨어진 칸과 벽을 튼 이웃까지 — 빈 모서리 칸으로 가지 않는다.
+    pub fn loot_bounds(&self, at: Vec2) -> Option<Rect> {
+        match (self.adv.place, &self.adv.dungeon) {
+            (Place::Dungeon, Some(d)) => {
+                let r = d.hold(at);
                 Some(Rect::new(r.x + 22.0, r.y + 38.0, r.w - 44.0, r.h - 60.0))
             }
             _ => None,
@@ -1914,7 +1919,7 @@ impl World {
     }
 
     pub fn push_loot(&mut self, l: Loot) {
-        let b = self.loot_bounds();
+        let b = self.loot_bounds(l.pos);
         self.loot.push(l.within(b));
     }
 
@@ -1938,7 +1943,7 @@ impl World {
         }
     }
 
-    /// 지금 방이 차지하는 사각형(넓은 방이면 둘을 합친 것, 0244).
+    /// 지금 방이 차지하는 사각형(넓은 방이면 칸들을 감싼 것, 0244·0320).
     fn dungeon_area(&self) -> Rect {
         match &self.adv.dungeon {
             Some(d) => d.area(self.adv.current_room),
@@ -1957,10 +1962,19 @@ impl World {
                 v.clamp(lo, lo + size - w)
             }
         };
-        vec2(
+        let p = vec2(
             axis(view.x, b.x, b.w, want.x),
             axis(view.y, b.y, b.h, want.y),
-        )
+        );
+        // ㄱ자 방(0320): 감싼 사각형의 빈 모서리 칸은 비스듬히 비켜 간다.
+        let notch = match (self.adv.place, &self.adv.dungeon) {
+            (Place::Dungeon, Some(d)) => d.notch(self.adv.current_room),
+            _ => None,
+        };
+        match notch {
+            Some(n) => dungeon::skirt(p, view, b, n),
+            None => p,
+        }
     }
 
     fn update_cam(&mut self) {
@@ -2342,7 +2356,7 @@ mod tests {
         let r = d
             .rooms
             .iter_mut()
-            .find(|r| r.kind == RoomKind::Combat && r.hall.is_none())
+            .find(|r| r.kind == RoomKind::Combat && !r.hall.any())
             .expect("싸움방");
         let c = r.interior().center();
         r.encounter = enc;
@@ -2389,6 +2403,54 @@ mod tests {
         w.dungeon_rooms();
         assert!(!w.room.doors_locked() && w.adv.fight.is_none());
         assert_eq!(w.loot.len(), seeds + t::BOUNTY_SEEDS as usize, "곁방 보상");
+    }
+
+    /// 큰 방·ㄱ자 방(0320): 칸이 셋·넷이어도 한 싸움 — 들어서면 칸들의 처음 무리가 함께 깨고, 뒤 물결은 둘까지(덧붙인 칸의 무리가
+    /// 앞의 두 물결에 얹힌다), 다 잡으면 칸이 모두 비워지고 곁방 보상은 한 번. ㄱ자 방의 카메라는 빈 모서리 칸을 비켜 간다.
+    #[test]
+    fn grown_halls_fight_as_one_room() {
+        for cells in [3usize, 4] {
+            let mut w = World::camp_start_seeded(0x0320);
+            w.adv.events.clear();
+            w.enter_route_hall_now(cells);
+            let d = w.adv.dungeon.as_ref().unwrap();
+            let group = d.group(w.adv.current_room);
+            assert_eq!(group.len(), cells);
+            let rooms: Vec<&dungeon::DRoom> = group.iter().map(|c| d.room(*c).unwrap()).collect();
+            let later: usize = rooms.iter().flat_map(|r| &r.reserve).map(Vec::len).sum();
+            let woken = rooms.iter().any(|r| !r.enemies.is_empty());
+            assert!(woken && later > 0);
+            assert_eq!(rooms.iter().filter(|r| r.bounty.is_some()).count(), 1);
+            w.dungeon_rooms();
+            assert!(w.room.doors_locked() && !w.enemies.is_empty());
+            let f = w.adv.fight.as_ref().expect("물결 싸움");
+            assert_eq!((f.waves.len(), f.total), (2, 3), "뒤 물결은 둘까지");
+            assert_eq!(f.waves.iter().map(Vec::len).sum::<usize>(), later);
+            // ㄱ자 방: 싸우는 동안에도 화면이 빈 모서리 칸을 4분의 1 넘게 보이지 않는다.
+            if let Some(n) = w.adv.dungeon.as_ref().unwrap().notch(w.adv.current_room) {
+                for c in &group {
+                    let r = dungeon::room_rect(*c);
+                    for (fx, fy) in [(0.2, 0.3), (0.5, 0.5), (0.8, 0.7), (0.9, 0.9), (0.1, 0.1)] {
+                        w.adv.current_room = *c;
+                        w.player.pos = vec2(r.x + r.w * fx, r.y + r.h * fy);
+                        w.snap_cam();
+                        let view = Rect::new(w.adv.cam.x, w.adv.cam.y, t::VIEW_W, t::VIEW_H);
+                        let over = view.intersect(n).map_or(0.0, |r| r.w * r.h);
+                        assert!(over <= t::VIEW_W * t::VIEW_H * 0.27, "{c:?} {over}");
+                    }
+                }
+            }
+            for _ in 0..6 {
+                w.enemies.clear();
+                w.dungeon_rooms();
+            }
+            assert!(!w.room.doors_locked() && w.adv.fight.is_none());
+            let d = w.adv.dungeon.as_ref().unwrap();
+            for c in &group {
+                let r = d.room(*c).unwrap();
+                assert!(r.cleared && r.visited && r.bounty.is_none(), "{c:?}");
+            }
+        }
     }
 
     /// 저장 경계(0265): 방을 비우면 `RoomCleared`, 문이 열린 채 다른 방으로 넘어서면 `RoomEntered`. 잠긴 싸움 한가운데에서는
@@ -2467,7 +2529,8 @@ mod tests {
             !w.room.doors_locked() && w.enemies.is_empty(),
             "가장자리에선 조용"
         );
-        let c = w.adv.dungeon.as_ref().unwrap().area_interior(at).center();
+        let d = w.adv.dungeon.as_ref().unwrap();
+        let c = d.room(at).unwrap().interior().center();
         w.player.pos = c;
         w.dungeon_rooms();
         assert!(w.room.doors_locked() && w.enemies.len() == 2);
@@ -2650,8 +2713,11 @@ mod tests {
     #[test]
     fn fork_holes_pick_the_next_burrow_without_a_menu() {
         let mut seen = 0;
-        for stage in 1..=3 {
+        // 길과 굴의 씨앗을 고정한다(같은 빌드 = 같은 시험).
+        for (stage, seed) in (1..=3u32).flat_map(|st| (1..=3u64).map(move |s| (st, s))) {
             let mut w = World::camp_start(stage);
+            w.adv.route = Some(crate::route::Route::generate(seed, stage, false));
+            w.adv.seed = seed.wrapping_mul(0x0319);
             let nodes: Vec<(usize, usize)> = {
                 let r = w.adv.route.as_ref().unwrap();
                 (0..crate::route::CHOICE_LAYERS)
@@ -2695,7 +2761,7 @@ mod tests {
                 w.adv.fade = None;
             }
         }
-        assert!(seen >= 4, "갈림길이 있는 굴을 충분히 봤다({seen})");
+        assert!(seen >= 12, "갈림길이 있는 굴을 충분히 봤다({seen})");
     }
 
     /// 마지막 길의 주인을 이기고 출구를 밟으면 쉼터가 아니라 가장 깊은 곳(한 번만).

@@ -897,12 +897,10 @@ fn draw_door_signs(w: &World) {
     use crate::dungeon::{Encounter, DIRS};
     let Some(d) = &w.adv.dungeon else { return };
     let here = w.adv.current_room;
-    let mut rooms = vec![here];
-    rooms.extend(d.partner(here));
-    for at in rooms {
+    for at in d.group(here) {
         let Some(room) = d.room(at) else { continue };
         for (k, (dx, dy)) in DIRS.iter().enumerate() {
-            if !room.links[k] || Some((at.0 + dx, at.1 + dy)) == d.partner(at) {
+            if !room.links[k] || room.hall.to(k) {
                 continue;
             }
             let Some(next) = d.room((at.0 + dx, at.1 + dy)) else {
