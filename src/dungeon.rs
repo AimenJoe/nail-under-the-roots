@@ -32,8 +32,6 @@ pub enum RoomKind {
     Boss,
     /// 통로(0318): 싸움 없는 굽은 길. 문 둘을 잇는다.
     Passage,
-    /// 갈림길(0319): 끝방 너머의 작은 방. 다음 굴로 내려가는 구멍이 둘·셋 나 있다(`Dungeon::forks`).
-    Fork,
 }
 
 /// 문 방향: 위, 오른쪽, 아래, 왼쪽.
@@ -305,8 +303,6 @@ pub struct Dungeon {
     pub goal: Goal,
     /// 보스방의 주인(있으면 무리 대신 혼자, 0046).
     pub boss: Option<Kind>,
-    /// 갈림길 방(0319)의 구멍들(월드 px, 왼쪽부터 = 길 지도의 위 칸부터). 갈림길 방이 없으면 비어 있다.
-    pub forks: Vec<Vec2>,
 }
 
 impl Dungeon {
@@ -316,22 +312,6 @@ impl Dungeon {
 
     pub fn room_mut(&mut self, at: (i32, i32)) -> Option<&mut DRoom> {
         self.rooms.iter_mut().find(|r| r.at == at)
-    }
-
-    /// 이 구멍(월드 px)이 갈림길 방(0319)의 몇째 구멍인가. 갈림길 방의 구멍이 아니면(끝방의 하나뿐인 출구) 0.
-    pub fn fork_index(&self, hole: Vec2) -> usize {
-        self.forks
-            .iter()
-            .position(|f| (*f - hole).length() < 1.0)
-            .unwrap_or(0)
-    }
-
-    /// 갈림길 방(0319)으로 가는 문턱(끝방 쪽, 월드 px). 갈림길 방이 없으면 None.
-    pub fn fork_door(&self) -> Option<Vec2> {
-        let fork = self.rooms.iter().find(|r| r.kind == RoomKind::Fork)?;
-        let back = (0..4).find(|&k| fork.links[k])?;
-        let end = self.room((fork.at.0 + DIRS[back].0, fork.at.1 + DIRS[back].1))?;
-        Some(end.door_pos((back + 2) % 4))
     }
 
     /// 넓은 방(0244·0320)을 이루는 칸들: 이 칸부터 튼 벽을 따라. 넓은 방이 아니면 이 칸 하나.
@@ -550,9 +530,6 @@ pub struct Params {
     pub sprawl: bool,
     /// 통로 방(0318)을 몇 개까지. 싸움방 수는 그대로다(통로가 된 만큼 싸움방을 하나 더 뻗는다).
     pub passages: usize,
-    /// 다음에 고를 굴이 몇인가(0319, 길 지도의 칸이 정한다). 둘 넘으면 끝방 너머에 갈림길 방을 붙이고 그 수만큼 구멍을 낸다.
-    /// 하나면 끝방의 출구가 곧 그 굴로 가는 구멍이다. 0 = 길이 아닌 굴.
-    pub forks: usize,
     /// 잠기지 않는 싸움방(0321)을 몇 개까지(자리마다 `OPEN_ROOM_CHANCE`). 다 잡기 싸움방 가운데서 고른다 — 방의 적·보상은 그대로다.
     pub open: usize,
 }
@@ -573,7 +550,6 @@ impl Params {
             halls: 0,
             sprawl: false,
             passages: 0,
-            forks: 0,
             open: 0,
         }
     }
@@ -735,41 +711,10 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             })
             .collect()
     };
-    // 갈림길 방(0319)을 붙일 굴이면 끝방 곁에 빈 칸이 있어야 한다 — 가장 먼 방이 막혀 있으면 빈 칸이 있는 가장 먼 방.
-    let wants_fork = prm.forks >= 2;
     let boss = (0..rooms.len())
         .filter(|&i| rooms[i].kind != RoomKind::Passage)
-        .filter(|&i| !wants_fork || (i != 0 && !free(&rooms, i).is_empty()))
         .max_by_key(|&i| dist[i])
-        .or_else(|| {
-            (0..rooms.len())
-                .filter(|&i| rooms[i].kind != RoomKind::Passage)
-                .max_by_key(|&i| dist[i])
-        })
         .unwrap_or(0);
-    // 갈림길 방: 끝방에서 들어온 쪽의 맞은편으로 뻗는다(막혀 있으면 빈 쪽 아무 데나). 굴 모양 난수와 따로.
-    if wants_fork {
-        let open = free(&rooms, boss);
-        let entry = (0..4).find(|&d| rooms[boss].links[d]);
-        let ahead = entry.map(|d| (d + 2) % 4).filter(|d| open.contains(d));
-        let mut frng = Rng::new((seed ^ 0xF04C_0319) | 1);
-        let d = ahead
-            .or_else(|| (!open.is_empty()).then(|| open[frng.below(open.len() as u64) as usize]));
-        if let Some(d) = d {
-            let at = (rooms[boss].at.0 + DIRS[d].0, rooms[boss].at.1 + DIRS[d].1);
-            rooms[boss].links[d] = true;
-            let mut links = [false; 4];
-            links[(d + 2) % 4] = true;
-            rooms.push(DRoom {
-                at,
-                links,
-                kind: RoomKind::Fork,
-                cleared: true,
-                ..rooms[boss].blank()
-            });
-        }
-    }
-    let has_fork = rooms.last().is_some_and(|r| r.kind == RoomKind::Fork);
     rooms[boss].kind = match prm.goal {
         Goal::Boss | Goal::Pack => RoomKind::Boss,
         Goal::Treasure => RoomKind::Treasure,
@@ -936,7 +881,6 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
     let mut webs = Vec::new();
     let mut streams: Vec<(Vec2, Vec2)> = Vec::new();
     let mut pools: Vec<Vec2> = Vec::new();
-    let mut forks: Vec<Vec2> = Vec::new();
     for (ri, room) in rooms.iter_mut().enumerate() {
         let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
         for y in 2..ROOM_H - 1 {
@@ -962,18 +906,11 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         }
         let is_goal = room.at == goal_at;
         // 끝방이 상자방·샘이면 출구는 처음부터(구석, 문 앞 길을 막지 않게).
-        // 갈림길 방(0319)이 붙은 굴은 끝방에 출구가 없다 — 구멍은 갈림길 방에.
-        if is_goal && matches!(prm.goal, Goal::Treasure | Goal::Spring) && !has_fork {
+        if is_goal && matches!(prm.goal, Goal::Treasure | Goal::Spring) {
             grid.set(ox + 16, oy + 3, Cell::Exit);
         }
         // 방 모양(0063): 모서리·가장자리 혹·바위 무리. 굴 모양 난수와 따로라 같은 시드면 방 배치·적은 그대로다.
         let layout = room.layout;
-        if room.kind == RoomKind::Fork {
-            let (holes, trail) = carve_fork(&mut grid, room, prm.forks);
-            forks = holes;
-            room.trail = trail;
-            continue;
-        }
         if room.kind == RoomKind::Passage {
             let (path, bend) = carve_passage(&mut grid, room, seed ^ hash_at(room.at));
             room.nook = Some(cell_center(ox + bend.0, oy + bend.1));
@@ -1223,14 +1160,14 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                     );
                 }
             }
-            RoomKind::Rest | RoomKind::Passage | RoomKind::Fork => {}
+            RoomKind::Rest | RoomKind::Passage => {}
         }
         // 부술 수 있는 것(0175): 싸움방·끝방 1~3개, 쉼방 2~3개, 시작방 1개. 굴 모양·적·덤불과 다른 난수.
         let n_break = match room.kind {
             RoomKind::Combat | RoomKind::Boss => 1 + rng_at(seed, room.at, 0xB4EA_4B1E).below(3),
             RoomKind::Rest => 2 + rng_at(seed, room.at, 0xB4EA_4B1E).below(2),
             RoomKind::Start => 1,
-            RoomKind::Treasure | RoomKind::Passage | RoomKind::Fork => 0,
+            RoomKind::Treasure | RoomKind::Passage => 0,
         } as usize;
         let marks: Vec<Vec2> = room
             .enemies
@@ -1322,7 +1259,6 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         depth,
         goal: prm.goal,
         boss: prm.boss,
-        forks,
     };
     let mut room = Room::from_grid(grid, props, Vec::new());
     room.thorns = thorns;
@@ -1655,49 +1591,6 @@ fn local_breakable(biome: Biome) -> crate::room::Breakable {
         // 물길 굴(0275): 젖은 강돌(사장이 시안 D를 고름, 2026-11-03).
         Biome::Water => Breakable::RiverStone,
     }
-}
-
-/// 갈림길 방(0319, 사장 "각 스테이지가 너무 따로따로 방처럼" — 굴과 굴 사이가 메뉴로 끊겼다): 벽으로 찬 칸에 둥근 방 하나를 파고
-/// 다음 굴로 내려가는 구멍을 `n`개(둘·셋) 한 줄로 낸다. 구멍 아래 칸은 표지 자리(바닥에 다음 굴의 그림), 그 아래로 문에서 오는 길.
-/// 방은 x 2~16 · y 3~8(가운데 x 9에 대칭), 구멍은 y 6(위쪽 가운데의 설명 칸에 가리지 않게). 돌려주는 것: 구멍들(월드 px, 왼쪽부터)과 흙길(문턱 → 갈림목 → 구멍마다).
-fn carve_fork(grid: &mut Grid, room: &DRoom, n: usize) -> (Vec<Vec2>, Vec<Vec2>) {
-    let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
-    for y in 2..ROOM_H - 1 {
-        for x in 1..ROOM_W - 1 {
-            grid.set(ox + x, oy + y, Cell::Wall);
-        }
-    }
-    for y in 3..=8usize {
-        for x in 2..=16usize {
-            // 모서리 세 칸씩은 벽으로 남겨 둥글게.
-            let corner = x.min(18 - x) - 2 + y.min(11 - y) - 3;
-            if corner >= 2 {
-                grid.set(ox + x, oy + y, Cell::Floor);
-            }
-        }
-    }
-    // 문(가운데 두 칸)에서 방까지.
-    let dir = (0..4).find(|&d| room.links[d]).unwrap_or(2);
-    for k in room.gates[dir].cells() {
-        match dir {
-            0 => grid.set(ox + k, oy + 2, Cell::Floor),
-            // 옆문은 방의 둥근 모서리를 지나니 방 안 첫 칸까지 튼다.
-            1 => (16..=18).for_each(|x| grid.set(ox + x, oy + k, Cell::Floor)),
-            2 => (9..=10).for_each(|y| grid.set(ox + k, oy + y, Cell::Floor)),
-            _ => (1..=2).for_each(|x| grid.set(ox + x, oy + k, Cell::Floor)),
-        }
-    }
-    let xs: &[usize] = if n >= 3 { &[4, 9, 14] } else { &[6, 12] };
-    let fork = cell_center(ox + 9, oy + 8);
-    let mut trail = vec![room.door_pos(dir), fork];
-    let mut holes = Vec::new();
-    for &x in xs {
-        grid.set(ox + x, oy + 6, Cell::Exit);
-        holes.push(cell_center(ox + x, oy + 6));
-        trail.push(cell_center(ox + x, oy + 7));
-        trail.push(fork);
-    }
-    (holes, trail)
 }
 
 /// 통로 방(0318, 사장 "각 스테이지가 너무 따로따로 방처럼"): 벽으로 찬 칸에 두 문을 잇는 **굽은 길**(세 칸 너비)을 판다.
@@ -2725,138 +2618,6 @@ mod tests {
         assert!(
             wide * 10 > all && wide * 2 < all,
             "넓게 튼 문은 일부: {wide}/{all}"
-        );
-    }
-
-    /// 갈림길 방(0319): 다음 칸이 둘·셋인 굴은 끝방 곁에 갈림길 방 하나를 붙이고 그 수만큼 구멍을 낸다(왼쪽부터). 끝방에는 구멍이 없다.
-    /// 구멍은 모두 문에서 걸어서 닿고, 방에는 싸움·소품이 없다. 갈래가 하나 아래면 갈림길 방이 없고 굴은 예전 그대로다.
-    #[test]
-    fn fork_rooms_hang_off_the_goal_room_with_a_hole_per_choice() {
-        let kinds = [
-            Params {
-                rooms: 6,
-                halls: 1,
-                passages: 1,
-                ..Params::new(1)
-            },
-            Params {
-                rooms: 4,
-                goal: Goal::Treasure,
-                ..Params::new(1)
-            },
-            Params {
-                rooms: 2,
-                goal: Goal::Spring,
-                ..Params::new(1)
-            },
-        ];
-        let mut moved = 0;
-        let mut total = 0;
-        for base in kinds {
-            for seed in 1..80u64 {
-                let (plain, pr) = generate(seed, &Params { forks: 1, ..base });
-                assert!(plain.forks.is_empty());
-                assert!(plain.rooms.iter().all(|r| r.kind != RoomKind::Fork));
-                let plain_exits = pr.grid.as_ref().unwrap().find(Cell::Exit).len();
-                assert_eq!(
-                    plain_exits,
-                    usize::from(base.goal != Goal::Pack),
-                    "seed {seed} 갈래 하나: 상자·샘 굴은 처음부터 출구 하나, 무리 굴은 비운 뒤"
-                );
-                for n in 2..=3usize {
-                    let (d, room) = generate(seed, &Params { forks: n, ..base });
-                    let g = room.grid.as_ref().unwrap();
-                    let forks: Vec<&DRoom> = d
-                        .rooms
-                        .iter()
-                        .filter(|r| r.kind == RoomKind::Fork)
-                        .collect();
-                    assert_eq!(forks.len(), 1, "seed {seed} 갈림길 방 하나");
-                    let f = forks[0];
-                    assert_eq!(f.links.iter().filter(|l| **l).count(), 1);
-                    assert!(f.cleared && f.enemies.is_empty() && f.bounty.is_none());
-                    let back = (0..4).find(|&k| f.links[k]).unwrap();
-                    let end = d
-                        .room((f.at.0 + DIRS[back].0, f.at.1 + DIRS[back].1))
-                        .unwrap();
-                    assert!(
-                        matches!(
-                            (end.kind, base.goal),
-                            (RoomKind::Boss, Goal::Pack)
-                                | (RoomKind::Treasure, Goal::Treasure)
-                                | (RoomKind::Rest, Goal::Spring)
-                        ),
-                        "seed {seed} 갈림길은 끝방 곁({:?})",
-                        end.kind
-                    );
-                    assert_eq!(f.gates[back], Gate::mid(back), "끝방 문은 가운데");
-                    assert_eq!(d.fork_door(), Some(end.door_pos((back + 2) % 4)));
-                    // 구멍: 수·차례·자리.
-                    assert_eq!(d.forks.len(), n);
-                    assert!(d
-                        .forks
-                        .windows(2)
-                        .all(|w| w[0].x < w[1].x && w[0].y == w[1].y));
-                    let exits = g.find(Cell::Exit);
-                    assert_eq!(exits.len(), n, "seed {seed} 구멍은 갈림길 방에만");
-                    for (k, h) in d.forks.iter().enumerate() {
-                        assert!(f.rect().contains(*h));
-                        assert!(exits.iter().any(|e| (*e - *h).length() < 1.0));
-                        assert_eq!(d.fork_index(*h), k);
-                        // 표지 자리(구멍 아래 칸)는 바닥.
-                        assert_eq!(
-                            g.get((h.x / 16.0) as usize, (h.y / 16.0) as usize + 1),
-                            Cell::Floor
-                        );
-                    }
-                    // 문에서 구멍마다 걸어서 닿는다. 방 안에 소품은 없다.
-                    assert!(!room.props.iter().any(|p| f.rect().overlaps(&p.rect)));
-                    let (ox, oy) = (f.at.0 as usize * ROOM_W, f.at.1 as usize * ROOM_H);
-                    let door = f.door_pos(back);
-                    let start = ((door.x / 16.0) as usize, (door.y / 16.0) as usize);
-                    let mut seen = vec![start];
-                    let mut queue = vec![start];
-                    while let Some((x, y)) = queue.pop() {
-                        for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
-                            let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                            if nx < ox as i32
-                                || ny < oy as i32
-                                || nx >= (ox + ROOM_W) as i32
-                                || ny >= (oy + ROOM_H) as i32
-                            {
-                                continue;
-                            }
-                            let c = (nx as usize, ny as usize);
-                            if g.get(c.0, c.1) != Cell::Wall && !seen.contains(&c) {
-                                seen.push(c);
-                                queue.push(c);
-                            }
-                        }
-                    }
-                    for h in &d.forks {
-                        let c = ((h.x / 16.0) as usize, (h.y / 16.0) as usize);
-                        assert!(seen.contains(&c), "seed {seed} 구멍에 닿는다");
-                    }
-                    // 흙길: 문턱에서 시작해 구멍 아래 칸마다 들른다.
-                    assert_eq!(f.trail.first(), Some(&door));
-                    for h in &d.forks {
-                        assert!(f.trail.iter().any(|t| *t == *h + vec2(0.0, 16.0)));
-                    }
-                    // 갈림길 방을 뺀 나머지는 갈래 하나인 굴과 같다(끝방이 막혀 다른 방이 끝방이 된 굴만 빼고).
-                    total += 1;
-                    let same = plain.rooms.len() + 1 == d.rooms.len()
-                        && plain
-                            .rooms
-                            .iter()
-                            .zip(&d.rooms)
-                            .all(|(a, b)| a.at == b.at && a.kind == b.kind);
-                    moved += usize::from(!same);
-                }
-            }
-        }
-        assert!(
-            moved * 10 < total,
-            "끝방이 바뀐 굴은 드물다({moved}/{total})"
         );
     }
 

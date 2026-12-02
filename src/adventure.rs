@@ -114,9 +114,11 @@ const CAMP_SEED_STEP: u64 = 0x0051_A7E5;
 pub enum AdvEvent {
     BossIntro,
     BossBeaten,
-    /// 굴의 구멍으로 다음 칸을 골랐다(0319 — 전에는 여기서 길 지도 메뉴를 열었다): 앱이 반딧불을 맡기고 이어하기를 적은 뒤
-    /// 그 칸으로 내려보낸다(`World::choose_node`).
+    /// 굴을 끝내고 구멍으로 내려간다, 다음 칸이 하나뿐이다(0319 → 0323): 앱이 반딧불을 맡기고 이어하기를 적은 뒤
+    /// 그 칸으로 내려보낸다(`World::choose_node`) — 고를 것이 없으니 길 지도를 열지 않는다.
     RoutePick((usize, usize)),
+    /// 굴을 끝내고 구멍으로 내려간다, 길이 갈린다(0323): 앱이 맡기고 적은 뒤 길 지도를 연다 — 고르는 것은 지도에서.
+    RouteOpen,
     /// 쉼터에 처음 닿음(번호).
     CampArrive(u32),
     /// 쓰러져 쉼터·저장 지점에서 다시 섰다(0259): 앱이 이어하기를 다시 적는다(감긴 실뿌리까지).
@@ -810,59 +812,59 @@ impl World {
             _ => return None,
         };
         let p = self.player.pos;
-        // 갈림길(0319)에는 구멍이 여럿이다 — 가장 가까운 것.
         self.room
             .grid
             .as_ref()?
             .find(cell)
             .into_iter()
-            .filter(|q| (*q - p).length() < t::INTERACT_RADIUS)
-            .min_by(|a, b| (*a - p).length().total_cmp(&(*b - p).length()))
+            .find(|q| (*q - p).length() < t::INTERACT_RADIUS)
     }
 
-    /// 굴의 구멍마다 그 아래가 어떤 굴인가(0319): 갈림길 방의 구멍들은 길 지도의 다음 칸들(왼쪽부터 = 위 칸부터),
-    /// 끝방에 하나뿐인 출구는 하나뿐인 다음 칸. 주인의 굴(다음이 쉼터)·길이 아닌 굴에는 없다.
-    /// 돌려주는 것: (구멍, 표지 자리, 그 굴의 종류). 표지는 구멍 아래 칸에 — 거기가 벽·소품이면 위·옆의 빈 바닥에.
-    pub fn exit_signs(&self) -> Vec<(Vec2, Vec2, NodeKind)> {
-        let (Place::Dungeon, Some(at), Some(r), Some(d)) = (
-            self.adv.place,
-            self.adv.node,
-            self.adv.route.as_ref(),
-            self.adv.dungeon.as_ref(),
-        ) else {
+    /// 지금 굴의 끝에서 고를 다음 칸들(길 지도의 위 칸부터). 주인의 굴(다음이 쉼터)·길이 아닌 굴이면 비어 있다.
+    fn exit_choices(&self) -> Vec<(usize, usize)> {
+        let (Place::Dungeon, Some(at), Some(r)) =
+            (self.adv.place, self.adv.node, self.adv.route.as_ref())
+        else {
             return Vec::new();
         };
         if r.at != Some(at) || matches!(r.node(at).kind, NodeKind::Boss | NodeKind::Warren) {
             return Vec::new();
         }
-        let choices = r.choices();
-        let holes = self
-            .room
-            .grid
-            .as_ref()
-            .map(|g| g.find(Cell::Exit))
-            .unwrap_or_default();
+        r.choices()
+    }
+
+    /// 굴의 구멍 아래가 어떤 굴인가(0319 → 0323): **다음 칸이 하나뿐일 때만** — 그 구멍은 길 지도 없이 곧장 그 굴로 간다.
+    /// 길이 갈리는 굴에는 표지가 없다(구멍이 길 지도를 연다 — 고르는 것은 지도에서).
+    /// 돌려주는 것: (구멍, 표지 자리, 그 굴의 종류). 표지는 구멍 아래 칸에 — 거기가 벽·소품이면 위·옆의 빈 바닥에.
+    pub fn exit_signs(&self) -> Vec<(Vec2, Vec2, NodeKind)> {
+        let (&[to], Some(r)) = (self.exit_choices().as_slice(), self.adv.route.as_ref()) else {
+            return Vec::new();
+        };
+        let kind = r.node(to).kind;
         let clear =
             |q: Vec2| {
                 self.room.grid.as_ref().is_some_and(|g| {
                     g.get((q.x / 16.0) as usize, (q.y / 16.0) as usize) == Cell::Floor
                 }) && !self.room.props.iter().any(|pr| pr.rect.contains(q))
             };
-        holes
+        self.room
+            .grid
+            .as_ref()
+            .map(|g| g.find(Cell::Exit))
+            .unwrap_or_default()
             .into_iter()
-            .filter_map(|p| {
-                let k = d.fork_index(p);
+            .map(|p| {
                 let sign = [(0.0, 18.0), (0.0, -15.0), (20.0, 2.0), (-20.0, 2.0)]
                     .into_iter()
                     .map(|(dx, dy)| p + vec2(dx, dy))
                     .find(|q| clear(*q))
                     .unwrap_or(p + vec2(0.0, 18.0));
-                choices.get(k).map(|c| (p, sign, r.node(*c).kind))
+                (p, sign, kind)
             })
             .collect()
     }
 
-    /// 지금 곁에 선 구멍 아래의 굴(0319): 종류와, 이 길이 마지막 길인가(주인 칸의 이름이 다르다).
+    /// 지금 곁에 선 구멍 아래의 굴(다음 칸이 하나뿐일 때): 종류와, 이 길이 마지막 길인가(주인 칸의 이름이 다르다).
     pub fn exit_choice(&self) -> Option<(NodeKind, bool)> {
         let p = self.exit_near()?;
         let last = self.adv.route.as_ref().is_some_and(|r| r.is_final());
@@ -870,6 +872,11 @@ impl World {
             .into_iter()
             .find(|(q, _, _)| (*q - p).length() < 1.0)
             .map(|(_, _, k)| (k, last))
+    }
+
+    /// 지금 곁에 선 구멍이 길 지도를 여는가(0323): 길이 갈리는 굴의 끝.
+    pub fn exit_opens_route(&self) -> bool {
+        self.exit_near().is_some() && self.exit_choices().len() >= 2
     }
 
     /// 앱이 부른다(묻는 창에서 "물길 굴", 0275): 셋째 길 끝에서 가장 깊은 곳으로 내려가지 않고 옆 굴 쉼터로.
@@ -880,12 +887,12 @@ impl World {
         }
     }
 
-    /// 앱이 부른다(`Interact::Exit`): 굴 출구로 내려간다. 길 칸은 그 구멍의 다음 굴로(0319 — 전에는 길 지도 메뉴가 떴다),
+    /// 앱이 부른다(`Interact::Exit`): 굴 출구로 내려간다. 길 칸은 다음 칸이 하나면 곧장 그 굴로, 갈리면 길 지도(0323),
     /// 보스 칸은 다음 쉼터·가장 깊은 곳.
     pub fn use_exit(&mut self) {
-        let Some(hole) = self.exit_near().filter(|_| self.adv.fade.is_none()) else {
+        if self.exit_near().is_none() || self.adv.fade.is_some() {
             return;
-        };
+        }
         if self.adv.place == Place::Field {
             // 공터의 굴 입구: 그 아래는 첫 쉼터.
             self.start_fade(Transition::EnterCamp);
@@ -907,13 +914,13 @@ impl World {
                 } else if boss {
                     self.start_fade(Transition::EnterCamp);
                 } else {
-                    // 구멍마다 다음 칸이 정해져 있다: 갈림길 방이면 왼쪽부터, 끝방의 하나뿐인 출구면 하나뿐인 칸.
-                    let k = self.adv.dungeon.as_ref().map_or(0, |d| d.fork_index(hole));
+                    // 고를 것이 없으면(다음 칸 하나) 곧장, 길이 갈리면 길 지도에서 고른다(0323).
                     let choices = route.map(|r| r.choices()).unwrap_or_default();
-                    if let Some(&to) = choices.get(k).or(choices.first()) {
-                        self.adv.route_done = Some(at);
-                        self.adv.events.push(AdvEvent::RoutePick(to));
-                    }
+                    self.adv.route_done = Some(at);
+                    self.adv.events.push(match choices.as_slice() {
+                        [to] => AdvEvent::RoutePick(*to),
+                        _ => AdvEvent::RouteOpen,
+                    });
                 }
             }
         }
@@ -1513,7 +1520,6 @@ impl World {
         }
         let goal = d.goal;
         let named = d.boss;
-        let fork_door = d.fork_door();
         let chased = d.chasing();
         // 넓은 방(0244·0320): 벽을 튼 칸들은 함께 들르고, 그 칸들의 적도 함께 깨어나며, 함께 비워진다.
         let cells = d.group(self.adv.current_room);
@@ -1549,10 +1555,6 @@ impl World {
                     pos: c,
                     drunk: false,
                 });
-            }
-            // 갈림길 방(0319)에 들어서면 구멍들이 보인다 — 화면 가장자리의 출구 표시는 끈다.
-            if room.kind == RoomKind::Fork {
-                self.exit_at = None;
             }
             // 통로 방(0318): 쉼 자리(가운데 굽이)에 반딧불 몇 마리가 떠 있다 — 싸움 없는 길에도 찾을 것 하나.
             if let Some(nook) = room.nook {
@@ -1646,8 +1648,8 @@ impl World {
                 }
                 _ => None,
             };
+            // 열린 싸움(0321)은 알림 없이: 문이 안 닫히는 것이 곧 설명이다(0323, 사장 "굳이 설명을 보여줄 필요없음").
             self.juice.toast = match encounter {
-                _ if open => Some((|s| s.enc_open, 3.0)),
                 Encounter::Waves => Some((|s| s.enc_waves, 2.5)),
                 Encounter::Ambush => Some((|s| s.enc_ambush, 2.0)),
                 Encounter::Hold => Some((|s| s.enc_hold, 3.0)),
@@ -1693,23 +1695,17 @@ impl World {
                         .y
                         .clamp(inside.y + 8.0, inside.bottom() - 8.0),
                 );
-                // 갈림길 방(0319)이 붙은 굴: 끝방에는 구멍이 나지 않는다 — 갈림길로 가는 문턱을 가리킨다.
-                let ep = match fork_door {
-                    Some(door) => door,
-                    None => {
-                        let (ex, ey) = exit_cell(
-                            &self.room,
-                            inside,
-                            room.rect().center(),
-                            &[at, self.player.pos],
-                        );
-                        if let Some(g) = self.room.grid.as_mut() {
-                            g.set(ex, ey, Cell::Exit);
-                        }
-                        vec2(ex as f32 * 16.0 + 8.0, ey as f32 * 16.0 + 8.0)
-                    }
-                };
+                let (ex, ey) = exit_cell(
+                    &self.room,
+                    inside,
+                    room.rect().center(),
+                    &[at, self.player.pos],
+                );
+                if let Some(g) = self.room.grid.as_mut() {
+                    g.set(ex, ey, Cell::Exit);
+                }
                 // 출구가 열린다(0159): 흙이 꺼지며 흙덩이가 튀고 빛 고리. 화면 밖이면 HUD 표시가 가리킨다.
+                let ep = vec2(ex as f32 * 16.0 + 8.0, ey as f32 * 16.0 + 8.0);
                 self.exit_at = Some(ep);
                 self.exit_age = 0.0;
                 self.juice
@@ -2988,10 +2984,9 @@ mod tests {
         assert!(w.adv.fade.is_none());
     }
 
-    /// 길의 굴: 출구 곁에서 버튼을 누르면 그 구멍의 다음 칸을 골랐다고 알린다(0319 — 전에는 길 지도 메뉴를 열었다).
-    /// 보스 칸의 출구는 다음 쉼터로.
+    /// 길의 굴: 출구는 밟아도 안 내려가고 버튼으로. 보스 칸의 출구는 다음 쉼터로.
     #[test]
-    fn route_exit_picks_the_next_node_then_boss_exit_goes_to_next_camp() {
+    fn route_exit_waits_for_the_button_then_boss_exit_goes_to_next_camp() {
         let mut w = World::camp_start(1);
         w.adv.events.clear();
         let first = w.adv.route.as_ref().unwrap().choices()[0];
@@ -3003,14 +2998,10 @@ mod tests {
         if let Some(g) = w.room.grid.as_mut() {
             g.set((p.x / 16.0) as usize, (p.y / 16.0) as usize, Cell::Exit);
         }
-        let next = w.adv.route.as_ref().unwrap().choices()[0];
+        assert!(w.adv.events.is_empty(), "밟아도 안 내려가고 버튼으로");
+        assert_eq!(w.interactable(), Some(Interact::Exit));
         w.use_exit();
-        assert_eq!(
-            w.interactable(),
-            Some(Interact::Exit),
-            "밟아도 안 내려가고 버튼으로"
-        );
-        assert_eq!(w.adv.events, vec![AdvEvent::RoutePick(next)]);
+        assert_eq!(w.adv.events.len(), 1);
         // 보스 칸까지 건너뛰고 출구 → 다음 쉼터.
         let r = w.adv.route.as_mut().unwrap();
         let boss = (r.layers.len() - 1, 0);
@@ -3028,16 +3019,16 @@ mod tests {
         assert_eq!((w.adv.place, w.adv.stage), (Place::Camp, 2));
     }
 
-    /// 갈림길(0319): 다음 칸이 둘 넘게 갈리는 굴에는 갈림길 방이 붙고, 구멍마다 다음 칸 하나 — 왼쪽부터 길 지도의 위 칸부터.
-    /// 구멍 곁에서 버튼을 누르면 메뉴 없이 그 칸을 고른다. 표지는 구멍마다 그 칸의 종류.
+    /// 굴 끝의 구멍(0323): 길이 갈리면 길 지도를 연다(고르는 것은 지도에서 — 구멍 앞 표지는 없다), 다음 칸이 하나뿐이면
+    /// 길 지도 없이 그 칸으로(구멍 앞 표지 = 그 칸의 그림). 어느 쪽이든 내려보내는 것은 앱이 맡기고 적은 뒤다.
     #[test]
-    fn fork_holes_pick_the_next_burrow_without_a_menu() {
-        let mut seen = 0;
+    fn den_exit_opens_the_map_only_where_the_road_forks() {
+        let (mut forked, mut straight) = (0, 0);
         // 길과 굴의 씨앗을 고정한다(같은 빌드 = 같은 시험).
         for (stage, seed) in (1..=3u32).flat_map(|st| (1..=3u64).map(move |s| (st, s))) {
             let mut w = World::camp_start(stage);
             w.adv.route = Some(crate::route::Route::generate(seed, stage, false));
-            w.adv.seed = seed.wrapping_mul(0x0319);
+            w.adv.seed = seed.wrapping_mul(0x0323);
             let nodes: Vec<(usize, usize)> = {
                 let r = w.adv.route.as_ref().unwrap();
                 (0..crate::route::CHOICE_LAYERS)
@@ -3045,43 +3036,49 @@ mod tests {
                     .collect()
             };
             for at in nodes {
-                w.adv.events.clear();
                 w.adv.route.as_mut().unwrap().at = Some(at);
                 w.enter_node();
-                let (choices, kinds): (Vec<_>, Vec<_>) = {
+                let (choices, kinds): (Vec<_>, Vec<NodeKind>) = {
                     let r = w.adv.route.as_ref().unwrap();
                     let c = r.choices();
                     let k = c.iter().map(|c| r.node(*c).kind).collect();
                     (c, k)
                 };
-                let holes = w.adv.dungeon.as_ref().unwrap().forks.clone();
-                if choices.len() < 2 {
-                    assert!(holes.is_empty(), "갈래가 하나면 갈림길 방이 없다");
-                    continue;
+                // 끝방을 깬 것처럼 출구 하나를 발밑에.
+                let p = w.player.pos;
+                if let Some(g) = w.room.grid.as_mut() {
+                    assert!(g.find(Cell::Exit).len() <= 1, "굴의 구멍은 하나");
+                    g.set((p.x / 16.0) as usize, (p.y / 16.0) as usize, Cell::Exit);
                 }
-                seen += 1;
-                assert_eq!(holes.len(), choices.len(), "{stage} {at:?} 구멍 = 다음 칸");
-                let signs = w.exit_signs();
-                assert_eq!(signs.len(), holes.len());
-                for (k, hole) in holes.iter().enumerate() {
-                    let sign = signs.iter().find(|s| (s.0 - *hole).length() < 1.0).unwrap();
-                    assert_eq!(sign.2, kinds[k], "{stage} {at:?} 구멍 {k}의 표지");
-                    w.player.pos = *hole + vec2(0.0, 12.0);
-                    assert_eq!(w.interactable(), Some(Interact::Exit));
-                    assert_eq!(w.exit_choice().map(|c| c.0), Some(kinds[k]));
-                    w.adv.events.clear();
-                    w.use_exit();
-                    assert_eq!(w.adv.events, vec![AdvEvent::RoutePick(choices[k])]);
-                    assert!(w.adv.fade.is_none(), "내려보내는 것은 앱이 적은 뒤에");
+                assert_eq!(w.interactable(), Some(Interact::Exit));
+                w.adv.events.clear();
+                w.use_exit();
+                assert!(w.adv.fade.is_none(), "내려보내는 것은 앱이 적은 뒤에");
+                assert_eq!(w.adv.route_done, Some(at));
+                if choices.len() >= 2 {
+                    forked += 1;
+                    assert_eq!(w.adv.events, vec![AdvEvent::RouteOpen], "{stage} {at:?}");
+                    assert!(w.exit_opens_route());
+                    assert!(w.exit_signs().is_empty(), "갈리는 길에는 표지가 없다");
+                    assert_eq!(w.exit_choice(), None);
+                } else {
+                    straight += 1;
+                    assert_eq!(w.adv.events, vec![AdvEvent::RoutePick(choices[0])]);
+                    assert!(!w.exit_opens_route());
+                    assert!(w.exit_signs().iter().all(|s| s.2 == kinds[0]));
+                    assert_eq!(w.exit_choice().map(|c| c.0), Some(kinds[0]));
                 }
-                // 앱이 하는 일: 그 칸으로.
+                // 앱이 하는 일(지도에서 고른 칸·하나뿐인 칸): 그 칸으로.
                 let to = *choices.last().unwrap();
                 assert!(w.choose_node(to));
                 assert_eq!(w.adv.fade.map(|f| f.kind), Some(Transition::EnterNode));
                 w.adv.fade = None;
             }
         }
-        assert!(seen >= 12, "갈림길이 있는 굴을 충분히 봤다({seen})");
+        assert!(
+            forked >= 12 && straight >= 9,
+            "갈리는 굴·곧은 굴을 충분히 봤다({forked}·{straight})"
+        );
     }
 
     /// 마지막 길의 주인을 이기고 출구를 밟으면 쉼터가 아니라 가장 깊은 곳(한 번만).

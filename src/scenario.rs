@@ -22,7 +22,8 @@ pub enum Scenario {
     DenGates,
     /// 통로 방 확인(0318): 시작방 바로 옆이 통로인 굴.
     DenPassage,
-    DenFork,
+    /// 굴 끝의 구멍 확인(0323): 길이 갈리는 굴(참 — 구멍이 길 지도를 연다)·다음 굴이 하나뿐인 굴(거짓 — 곧장 내려간다)의 끝방에서.
+    DenEnd(bool),
     /// 큰 방·ㄱ자 방 확인(0320): 넓은 방이 그 칸 수(3 = ㄱ자, 4 = 2×2)로 자란 굴의 그 방 안에서.
     DenBig(usize),
     /// 잠기지 않는 싸움방(0321)의 문턱: 들어서도 문이 안 잠기고, 물러서면 적이 문을 넘어 쫓아온다.
@@ -179,7 +180,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 76] = [
+pub const LIST: [Entry; 77] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -378,9 +379,16 @@ pub const LIST: [Entry; 76] = [
     },
     Entry {
         cat: Cat::Places,
-        name: "확인: 갈림길",
-        desc: "굴 끝의 갈림길 방(0319) — 끝방(적은 치워 둠) 문 앞에서 시작한다. 문을 지나면 다음 굴로 내려가는 구멍이 둘·셋, 구멍 앞 바닥에 그 굴의 그림. 구멍 곁에 서면 위쪽에 이름·설명이 뜨고 공격 버튼으로 내려간다 — 길 지도 메뉴는 뜨지 않는다. 길 전체는 일시정지 → 지도 → 이번 길.",
-        scenario: Scenario::DenFork,
+        name: "확인: 굴 끝(길이 갈림)",
+        desc: "길이 갈리는 굴의 끝방(0323) — 적은 치워 뒀고 구멍이 열려 있다. 구멍 곁에서 공격 버튼을 누르면 길 지도가 열리고 거기서 다음 굴을 고른다. 닫으면 구멍 곁에 그대로 서 있다. 구멍 앞 바닥에 그림은 없다.",
+        scenario: Scenario::DenEnd(true),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 굴 끝(길이 하나)",
+        desc: "다음 굴이 하나뿐인 굴의 끝방(0323) — 구멍 앞 바닥에 그 굴의 그림, 곁에 서면 위쪽에 이름·설명. 공격 버튼을 누르면 길 지도 없이 곧장 내려간다.",
+        scenario: Scenario::DenEnd(false),
         prep: None,
     },
     Entry {
@@ -911,7 +919,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::DenMap => den_map(),
         Scenario::DenGates => den_gates(),
         Scenario::DenPassage => den_passage(),
-        Scenario::DenFork => den_fork(),
+        Scenario::DenEnd(forked) => den_end(forked),
         Scenario::DenBig(cells) => den_big(cells),
         Scenario::DenOpen => den_open(),
         Scenario::Camp => camp(),
@@ -1220,25 +1228,29 @@ fn den_passage() -> World {
     w
 }
 
-/// 시나리오 `Scenario::DenFork`의 월드(0319): 다음 칸이 가장 많이 갈리는 길 칸의 굴로 들어가, 적을 치운 끝방의 갈림길 문 앞에 선다.
-fn den_fork() -> World {
-    use crate::route::{Route, CHOICE_LAYERS};
+/// 시나리오 `Scenario::DenEnd`의 월드(0323): 길이 갈리는(`forked`)·다음 굴이 하나뿐인 길 칸의 보통 굴로 들어가, 적을 치운 끝방의 문 안쪽에 선다.
+fn den_end(forked: bool) -> World {
+    use crate::route::{NodeKind, Route, CHOICE_LAYERS};
     let mut w = World::camp_start(1);
     w.adv.events.clear();
-    // 같은 빌드는 같은 굴: 길과 굴의 씨앗을 고정한다(세 갈래가 나는 첫 씨앗).
-    let widest = |r: &Route| {
+    // 같은 빌드는 같은 굴: 길과 굴의 씨앗을 고정한다(그런 칸이 있는 첫 씨앗).
+    let pick = |r: &Route| {
         (0..CHOICE_LAYERS)
             .flat_map(|l| (0..r.layers[l].len()).map(move |i| (l, i)))
-            .max_by_key(|&(l, i)| r.layers[l][i].next.len())
-            .unwrap_or((0, 0))
+            .find(|&at| {
+                let n = r.node(at);
+                n.kind == NodeKind::Burrow && (n.next.len() >= 2) == forked
+            })
     };
-    let mut route = (1..200u64)
+    let found = (1..200u64)
         .map(|seed| Route::generate(seed, 1, false))
-        .find(|r| r.node(widest(r)).next.len() >= 3)
-        .unwrap_or_else(|| Route::generate(1, 1, false));
-    route.at = Some(widest(&route));
+        .find_map(|r| pick(&r).map(|at| (r, at)));
+    let Some((mut route, at)) = found else {
+        return w;
+    };
+    route.at = Some(at);
     w.adv.route = Some(route);
-    w.adv.seed = 0x0319;
+    w.adv.seed = 0x0323;
     w.enter_route_node_now();
     if let Some(d) = w.adv.dungeon.as_mut() {
         for r in &mut d.rooms {
@@ -1247,12 +1259,16 @@ fn den_fork() -> World {
         }
     }
     let spot = w.adv.dungeon.as_ref().and_then(|d| {
-        let door = d.fork_door()?;
-        let c = crate::dungeon::room_rect(crate::dungeon::room_at(door)).center();
-        Some(door + (c - door).normalize_or_zero() * 44.0)
+        let end = d
+            .rooms
+            .iter()
+            .find(|r| r.kind == crate::dungeon::RoomKind::Boss)?;
+        let door = end.door_pos((0..4).find(|&k| end.links[k])?);
+        let c = end.rect().center();
+        Some((end.at, door + (c - door).normalize_or_zero() * 44.0))
     });
-    if let Some(p) = spot {
-        w.adv.current_room = crate::dungeon::room_at(p);
+    if let Some((room, p)) = spot {
+        w.adv.current_room = room;
         w.player.pos = p;
         w.player.prev_pos = p;
         w.snap_cam();
