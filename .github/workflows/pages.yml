@@ -1,5 +1,5 @@
 name: pages
-# 공식 페이지(site/)를 GitHub Pages에 올린다(docs/decisions/0069). 게임 자체는 Netlify(deploy-web.yml, 0001).
+# 공식 페이지(site/)를 GitHub Pages에 올린다(docs/decisions/0069). 게임 자체는 Cloudflare `/play`(deploy-web.yml, 0294 — 개발판은 Netlify).
 # 글꼴 서브셋·캐시 해시는 레포에 두지 않고 여기서 만든다(make_images.py --stamp, 0287 — 갈래끼리 생성물이 충돌했다).
 # 처음 한 번 사람이 레포 Settings → Pages → Source를 "GitHub Actions"로 둬야 한다(GITHUB_TOKEN으로는 켤 수 없다).
 on:

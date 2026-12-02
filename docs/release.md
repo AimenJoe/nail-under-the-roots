@@ -5,7 +5,7 @@
 ## 무엇이 어디로 나가나
 | 대상 | 트리거 | 워크플로 | 결과 |
 |---|---|---|---|
-| 웹(게임) | `main` push | `deploy-web.yml` | fmt·clippy(두 갈래)·test·운영판 wasm 빌드(`--no-default-features`) → Cloudflare Worker `web-game-nail`(https://nail.beardworks.io/play/, 0294) — 확인 뒤 옛 Netlify 프로덕션은 기록 넘김 페이지로. PR은 빌드·dry-run만 |
+| 웹(게임) | `main` push | `deploy-web.yml` | fmt·clippy(두 갈래)·test·운영판 wasm 빌드(`--no-default-features`) → Cloudflare Worker `web-game-nail`(https://nail.beardworks.io/play/, 0294) + 옛 Netlify 프로덕션 주소에 기록 넘김 페이지(`web/moved/`, 2026-12-01 PR #30부터). PR은 빌드·dry-run만 |
 | 웹(개발판, 0193) | `release/**` push | `deploy-web.yml` | 개발 기능을 넣은 빌드 → 별칭 `dev`(https://dev--nail-under-the-roots.netlify.app, noindex). 올린 뒤 `build.txt`가 그 커밋인지 확인 |
 | APK(개발판, 0193) | `release/**` push(`src/`·`assets/`·…) | `build-android.yml` | 패키지 `io.github.aimenjoe.dev.nail`("Naïl dev" — 마지막 조각은 `nail`이어야 한다: 네이티브 라이브러리 이름, 0286) → 미리 보기 Release `dev`의 `nail-dev.apk`를 갈아 끼움(태그 `dev`도 그 커밋으로) |
 | Release + APK + PC | `main` push에 `Cargo.toml` 버전이 새 값 **그리고** `docs/releases/v<버전>.md`가 있음 | `release.yml` → `build-android.yml` → `build-desktop.yml` | 태그 `v<버전>`, GitHub Release(본문 = 그 md), `nail.apk` + PC 셋 첨부 |
@@ -18,14 +18,14 @@
 
 ## 갈래(0193)
 - `main` = 운영판, 패치만. `release/v1.0` = 개발판이자 작업 갈래(v0.9.0 배포 뒤, 작업을 여기에 바로 커밋·push — 사장 2026-11-02·11-04). `release/v0.6`은 v0.7.0 배포 뒤 지웠다 — 개발판 별칭 `dev`를 두 갈래가 같이 쓰면 마지막 push가 덮는다.
-- **지금(0310, 2026-11-30)**: 작업 갈래는 `release/v1.1`(2장 = v1.1.0이 쌓인다), `release/v1.0`은 1.0.x를 내는 곳. 버전은 장 = 마이너, 그 사이의 더하기·고침 = 패치. v1.0.2는 PR #30(v1.0.1)이 main에 들어간 뒤 `release/v1.1`의 끊는 자리(2장 코드 직전 커밋, 0310에 해시)를 `release/v1.0`에 합치고 → 버전·릴리스 노트 → PR `release/v1.0 → main`. PR #30보다 먼저 `release/v1.0`에 push하지 않는다(인증 중인 1.0.1이 바뀐다).
+- (옛 규칙 0310, v1.0.2까지 — 아래 0314가 바꿈) 작업 갈래는 `release/v1.1`(2장 = v1.1.0이 쌓인다), `release/v1.0`은 1.0.x를 내는 곳. 버전은 장 = 마이너, 그 사이의 더하기·고침 = 패치. v1.0.2는 PR #30(v1.0.1)이 main에 들어간 뒤 `release/v1.1`의 끊는 자리(2장 코드 직전 커밋, 0310에 해시)를 `release/v1.0`에 합치고 → 버전·릴리스 노트 → PR `release/v1.0 → main`. PR #30보다 먼저 `release/v1.0`에 push하지 않는다(인증 중인 1.0.1이 바뀐다).
 - **지금(0314, 2026-12-02 — 위 줄을 바꿈)**: 1.0.x 고침·더하기는 `release/v1.0`에 커밋·push하고 곧바로 `release/v1.1`에 합친다(`git checkout release/v1.1 && git merge release/v1.0` → push). `release/v1.1`에는 2장만 쌓고, `release/v1.1`을 `release/v1.0`에 합치지 않는다. v1.0.x는 `release/v1.0`에서 버전·릴리스 노트 → PR `release/v1.0 → main`. "끊는 자리"는 더 쓰지 않는다. Dependabot도 `release/v1.0`으로(올린 액션은 v1.1로 합쳐 올라간다).
 - 패치를 main에 넣었으면 `git checkout release/v1.0 && git merge origin/main` 후 push, 이어서 `release/v1.1`에도 합친다.
-- 마일스톤을 닫을 때: release 갈래에 main을 합쳐 두고 → 버전 0.x.0·`docs/releases/v0.x.0.md`를 release 갈래에 커밋 → 그 커밋을 `git push origin HEAD:main`(아래 절차 5). 다음 마일스톤 갈래는 새 main에서 판다.
+- 장을 닫을 때(v1.x.0): 그 장의 release 갈래에 main을 합쳐 두고 → 버전·`docs/releases/v1.x.0.md`를 그 갈래에 커밋 → PR `release/v1.x → main`(사장 Merge, 아래 절차 5 — main에 직접 push하지 않는다). 다음 장의 갈래는 그 뒤 새 main에서 판다.
 
 ## 버전 규칙(0079)
 - **패치(0.x.y)**: 고친 것·더한 것. 사장이 기기에서 볼 것이 생기면 언제든. 사장이 "배포해"라고 할 때만.
-- **마이너(0.x.0)**: 마일스톤 조건표를 마쳤을 때만. v0.6.0 "팔 수 있는 판"은 PC 빌드와 함께 2026-10-29 배포했고, v0.7.0 "놓아준 뒤"는 2026-11-02(0269), v0.8.0 "실의 기억"은 2026-11-03(0273), v0.8.1·v0.8.2는 2026-11-03, v0.9.0 "옆 굴"은 2026-11-04(0275), 현재 v0.9.0이다. 0232에 정한 나머지 판매 준비는 v0.6.x에서 진행한다. 패치는 사장이 배포를 정했을 때 낸다(0079·0227·0232).
+- **마이너(0.x.0)**: 마일스톤 조건표를 마쳤을 때만. v0.6.0 "팔 수 있는 판"은 PC 빌드와 함께 2026-10-29 배포했고, v0.7.0 "놓아준 뒤"는 2026-11-02(0269), v0.8.0 "실의 기억"은 2026-11-03(0273), v0.8.1·v0.8.2는 2026-11-03, v0.9.0 "옆 굴"은 2026-11-04(0275), v1.0.0 정식 출시는 2026-11-10(0289), 현재 v1.0.2(2026-12-01). **1.0 뒤로는 장 = 마이너(2장 = v1.1.0), 그 사이의 더하기·고침 = 패치(0310)** — 아래 절차의 `0.x.y`는 `1.0.x`로 읽는다. 패치는 사장이 배포를 정했을 때 낸다(0079·0227·0232).
 - Android `version_code`는 **릴리스마다 하나씩** 올린다(0.3.18 = 48, 0.4.0 = 49 — 처음엔 "0.3.8 = 38"이었지만 0.3.10부터 맞지 않는다). 버전 숫자에서 만들면 0.4.0 = 40처럼 **작아져** 덮어 설치가 막힌다. 덮어 설치는 같은 서명 키 + 큰 version_code일 때만 된다.
 
 ## 릴리스 절차(v0.3.8에서 그대로 한 것)
@@ -38,7 +38,7 @@
    - **페이지 기능 글 대조**: 이번 판(과 지난 판들)에서 바뀐 규칙·수·설정이 페이지 글(조작·지대·이웃·마을·기능·접근성·FAQ·"다음" 칸)과 맞는지 두 언어로 본다 — 소식 한 줄만 고치면 글이 낡는다(v0.7.1에서 찾은 낡은 글 여덟: 발톱 수·재화·포포의 응원·흔들림 설정·PC 기록·"다음" 칸 등). 엔딩 뒤 이야기는 쓰지 않는다(스포일러).
    - 페이지 글꼴 서브셋·캐시 해시는 따로 만들지 않는다 — `pages.yml`이 배포 때 `make_images.py --stamp`로 만든다(0287). 새 글자가 맞게 나오는지 보려면 `python3 tools/site/make_images.py --stamp /tmp/site`로 찍어 띄운다.
 4. 전체 검사(`CONTRIBUTING.md`의 목록 전부). `Cargo.lock`이 버전 때문에 바뀐다 — 함께 커밋.
-5. 커밋 메시지 `v0.x.y: <한 줄>`. 작업 브랜치에 push → **`release/vX`(또는 패치 갈래 `fix/…`) → main PR을 만들고 사장이 Merge**(2026-11-04부터 — main은 규칙 `main-only`로 PR로만·CI 초록일 때만, 승인 0명, 아래 "파이프라인 지키기"). Claude는 Merge하지 않는다. Merge 뒤 운영 배포 잡이 `web-production` 승인을 기다리면 사장이 Approve.
+5. 커밋 메시지 `v0.x.y: <한 줄>`. 작업 브랜치에 push → **`release/vX`(또는 패치 갈래 `fix/…`) → main PR을 만들고 사장이 Merge**(2026-11-04부터 — main은 규칙 `main-only`로 PR로만·CI 초록일 때만, 승인 0명, 아래 "파이프라인 지키기"). Merge는 사장이 한다(사장이 "머지해 줘"라고 한 PR만 Claude가 대신 — PR #30·#33이 그랬다). Merge 뒤 운영 배포 잡이 `web-production` 승인을 기다리면 사장이 Approve.
 6. 확인(5~10분 뒤): Actions에서 main의 `deploy-web`·`release`·`build-android`·`pages`·`build-ios`가 모두 success, Release `v0.x.y`에 `nail.apk`(약 18 MB)가 붙었는지, 웹 타이틀 오른쪽 아래 버전 글자. Claude 세션이면 `send_later`로 확인 예약을 걸고, 확인 뒤 지운다.
 7. 사장에게 보고: 무엇이 들어갔는지, 볼 것(결정 기록의 "사람이 볼 것").
 
@@ -58,15 +58,15 @@
 - 되돌린 것은 결정 기록에 "덧붙임: 철회(새 번호)"로 남긴다.
 
 ## 필요한 Secrets
-`NETLIFY_AUTH_TOKEN`·`NETLIFY_SITE_ID`(웹 — **Environment `web-production`·`web-dev`에**, 아래 "파이프라인 지키기"), `ANDROID_DEBUG_KEYSTORE_B64`(APK 서명 고정), `ASSETS_REPO`·`ASSETS_TOKEN`(비공개 에셋 레포, 만료 최대 1년 — 만료되면 받기 단계가 실패한다. 시크릿 자체가 없으면 개발판은 직접 그린 타일로 빌드되지만 운영·상점 판은 실패한다, 0277). 없는 시크릿은 그 단계만 건너뛴다.
+`CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID`(운영 웹 — **Environment `web-production`에만**, 0294), `NETLIFY_AUTH_TOKEN`·`NETLIFY_SITE_ID`(개발판 웹·옛 주소의 기록 넘김 페이지 — **Environment `web-production`·`web-dev`에**, 아래 "파이프라인 지키기"), `ANDROID_DEBUG_KEYSTORE_B64`(APK 서명 고정), `ASSETS_REPO`·`ASSETS_TOKEN`(비공개 에셋 레포, 만료 최대 1년 — 만료되면 받기 단계가 실패한다. 시크릿 자체가 없으면 개발판은 직접 그린 타일로 빌드되지만 운영·상점 판은 실패한다, 0277). 없는 시크릿은 그 단계만 건너뛴다.
 
 ## 파이프라인 지키기(사장 2026-11-04: "공개 레포지만 배포 파이프라인은 다른 개발자가 손댈 수 없게")
 레포는 공개라 누구나 보고 포크·PR은 할 수 있다. 막아야 하는 것은 셋: **배포 갈래(main·release/**)에 직접 쓰기**, **배포 시크릿을 읽기**, **워크플로를 고쳐 시크릿을 빼돌리기**. 원리(GitHub 문서, 2026-11-04 확인): 포크 PR에는 시크릿이 가지 않는다. 같은 레포의 PR·다른 갈래는 레포 시크릿을 읽을 수 있다 — 그래서 배포 시크릿은 Environment에 두고, 그 환경은 정한 갈래에서만 열리게 한다(공개 레포면 무료 플랜에도 다 된다). 파일 경로로 push를 막는 규칙(push ruleset)은 Team 플랜 비공개 레포 전용이라 쓰지 않는다.
 
 레포가 한 것:
-- `deploy-web.yml`: 빌드·시험(`build`)과 배포(`publish`)를 나눴다. `publish`만 Environment(`web-production` = main, `web-dev` = release/**)에 들어가 Netlify 시크릿을 읽는다. PR은 빌드·시험만(PR 미리 보기 배포는 뺐다).
+- `deploy-web.yml`: 빌드·시험(`build`)과 배포(`publish`)를 나눴다. `publish`만 Environment(`web-production` = main, `web-dev` = release/**)에 들어가 배포 시크릿(운영 Cloudflare·개발판 Netlify)을 읽는다. PR은 빌드·시험만(PR 미리 보기 배포는 뺐다).
 - `.github/CODEOWNERS`: 워크플로·릴리스 문서·배포 도구의 주인 = 사장(PR이 그 파일을 고치면 사장 검토가 걸린다).
-- 앞으로 붙는 Steam·Epic 업로드(0276 S4·E4)는 처음부터 Environment `store`(main만 + 사장 승인)에서만 시크릿을 읽는다.
+- 상점 업로드(`store-deploy.yml` — Steam·Epic·Google Play·Microsoft Store·토스)는 Environment `store`(main만 + 사장 승인)에서만 시크릿을 읽는다.
 - 공급망·재현성(0277): 워크플로의 액션은 모두 **커밋 SHA로 고정**(`uses: 주인/이름@<40자> # v태그`). 고정 값은 Dependabot(`.github/dependabot.yml`, github-actions만, 달마다 묶음 PR 하나, `release/v1.0`으로)이 올린다 — **새 마일스톤 갈래를 만들면 `target-branch`도 바꾼다**. Rust 버전은 `rust-toolchain.toml`의 숫자 한 곳(CI는 `.github/actions/rust`가 그 줄을 읽는다).
 - 운영판 확인(0277): smoke-web이 운영판 빌드도 띄워 본다(시나리오 없이 PWA·모바일·타이틀). 운영 배포도 개발판처럼 운영 주소의 `build.txt`가 이 커밋인지 본다(`tools/web/check_live.sh`).
 
@@ -89,7 +89,7 @@
 
 남은 틈(알고 둔다): `ASSETS_TOKEN`(비공개 에셋 레포 읽기 전용)·`ANDROID_DEBUG_KEYSTORE_B64`는 아직 레포 시크릿이다 — Write 권한자가 없으면 읽을 사람이 없다(1·4). 협업자를 들이게 되면 이 둘도 Environment로 옮긴다(빌드 워크플로마다 `environment:` 한 줄).
 
-## 상점 업로드(Steam·Epic 0276 S4·E4, Google Play 0295, Microsoft Store 0301 — 실기 확인 전)
+## 상점 업로드(Steam·Epic 0276 S4·E4, Google Play 0295, Microsoft Store 0301 — Epic·토스 올리기는 실제로 씀(1.0.1·1.0.2), Steam·Play·MS Store는 아직)
 `store-deploy.yml`을 손으로 돌린다(Actions → store-deploy → Run workflow → store = steam | epic). 순서: `build-desktop.yml`이 상점 판(운영판 + `--features steam|epic`)을 묶고 → Environment **`store`**에 들어간 업로드 잡만 상점 자격을 읽어 올린다. Steam은 **베타 갈래에만**(`SetLive`, 기본 갈래로는 사람이 파트너 사이트에서 옮긴다 — SteamPipe가 자동으로 못 건다), Epic은 아티팩트에 바이너리만(라벨·출시는 사람이 포털에서).
 
 Environment `store` 만들기(사람): Settings → Environments → New `store` → Deployment branches = `main`(+ 출시 전 베타 시험을 하려면 `release/**`), **Required reviewers = 사장**. 넣을 값:

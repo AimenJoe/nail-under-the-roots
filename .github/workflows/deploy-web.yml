@@ -5,7 +5,7 @@ name: deploy-web
 # - release/**: 마일스톤 개발판. 개발 기능을 넣은 빌드를 같은 사이트의 별칭 `dev`(dev--<사이트>.netlify.app)에.
 #   운영과 주소(= 브라우저 저장소)가 달라 기록이 섞이지 않는다. 배포 뒤 그 주소의 build.txt가 이 커밋인지 확인한다.
 # - PR: 빌드·시험만(배포 없음).
-# 배포는 따로 떨어진 `publish` 잡이 한다(2026-11-04, 파이프라인 지키기 — docs/release.md): Netlify 시크릿은
+# 배포는 따로 떨어진 `publish` 잡이 한다(2026-11-04, 파이프라인 지키기 — docs/release.md): 배포 시크릿(운영 Cloudflare·개발판 Netlify)은
 # GitHub Environment(`web-production` = main만, `web-dev` = release/**만)에 두고 그 잡만 읽는다. PR·다른 갈래의
 # 워크플로(고친 워크플로 포함)는 시크릿에 닿지 못한다.
 on:

@@ -3,10 +3,10 @@
 이 레포는 1인 개발(사장) + Claude가 함께 만든다. 공개 레포지만 오픈소스 라이선스는 없다(모든 권리 보유). 외부 PR을 받을 준비는 되어 있지 않지만, 규칙은 누가 와도 같다. 코드 규칙의 전문은 `CLAUDE.md`, 설계의 "왜"는 `docs/decisions/`.
 
 ## 브랜치와 배포
-- **main = 운영판 배포.** main에 push하면 웹이 바로 배포되고(Netlify), 버전이 올라가 있으면 Release(APK)가 만들어진다. 그래서 **main에는 배포하기로 정한 것만** push한다. 운영판은 개발 기능 없이 빌드한다(`--no-default-features`, 0193).
-- **`release/v<마일스톤>` = 개발판**(지금 `release/v0.6` — v0.6.0 "팔 수 있는 판"은 2026-10-29 배포했고, 0232의 나머지는 v0.6.x에서 진행한다). 작업 브랜치는 여기로 합친다. push하면 개발판 웹(https://dev--nail-under-the-roots.netlify.app)과 APK(미리 보기 Release `dev`의 `nail-dev.apk`, 운영 앱과 나란히 깔린다)가 갈린다. main에 넣은 패치는 이 갈래에도 합친다. main에는 사장이 배포를 정한 패치만 넣는다.
+- **main = 운영판 배포.** main에 들어가면(`release/vX → main` PR, 사장 Merge — 직접 push하지 않는다, 규칙 `main-only`) 웹이 Cloudflare `nail.beardworks.io/play/`로 배포되고(0294), 버전이 올라가 있으면 Release(APK·PC 묶음·ipa)가 만들어진다. 그래서 **main에는 배포하기로 정한 것만** 넣는다. 운영판은 개발 기능 없이 빌드한다(`--no-default-features`, 0193).
+- **`release/v<마일스톤>` = 개발판**(지금 둘: `release/v1.0` = 1.0.x의 고침·더하기 — 커밋한 뒤 `release/v1.1`에 합친다, `release/v1.1` = 2장(v1.1.0)만. 거꾸로는 합치지 않는다, 0314). 작업은 이 갈래에 바로 커밋하거나 작업 브랜치에서 합친다. push하면 개발판 웹(https://dev--nail-under-the-roots.netlify.app)과 APK(미리 보기 Release `dev`의 `nail-dev.apk`, 운영 앱과 나란히 깔린다)가 갈린다. main에 넣은 패치는 이 갈래에도 합친다. main에는 사장이 배포를 정한 패치만 넣는다.
 - 평소 작업은 작업 브랜치(`claude/…` 등)에 커밋·push한다. 운영판 배포는 사장이 정한다: 고친 것을 모아 "이것들을 고쳤는데 v<버전>으로 배포할까요?"라고 묻고, 답을 받은 뒤 `docs/release.md`대로.
-- PR은 필수가 아니다(1인). PR을 열면 `deploy-web.yml`이 `pr-<번호>--nail-under-the-roots.netlify.app`에 미리보기를 올린다.
+- release 갈래에는 PR이 필수가 아니다(1인). main에는 PR로만 넣는다(규칙 `main-only`, 사장 Merge). PR은 빌드·시험만 하고 배포하지 않는다(미리 보기 배포는 뺐다, 0277).
 - 커밋 메시지·문서는 **한국어**, 코드 식별자는 영어. 커밋 첫 줄에 결정 번호를 붙인다(예: `박자 콤보(0167): …`). 모델 이름·ID는 커밋에 쓰지 않는다.
 
 ## 커밋 전 검사(전부 통과해야 push)
@@ -47,6 +47,6 @@ CI(`deploy-web.yml`)는 fmt·clippy·test·wasm 빌드를 다시 돈다. 로컬�
 - 손맛은 테스트로 못 잰다. "사람이 볼 것"에 남기고 사장이 판정한다.
 
 ## 하지 않는 것
-- 마일스톤(`docs/decisions/0145`) 밖의 큰 기능을 사장 지시 없이 먼저 만들지 않는다. 마이너 버전은 마일스톤을 마쳤을 때만.
+- 마일스톤(1.0 뒤로는 장 — `docs/decisions/0310`) 밖의 큰 기능을 사장 지시 없이 먼저 만들지 않는다. 마이너 버전은 마일스톤을 마쳤을 때만.
 - `web/*.js` 복사본·`cargo-quad-apk` 커밋(`build-android.yml`의 `CARGO_QUAD_APK_REV`)·`third_party/miniquad`는 의도적으로만 바꾼다. 바꾸면 CI 로그를 본다.
 - 외부 URL 핫링크, 라이선스 미확인 에셋, 코드 안의 글 리터럴.
