@@ -252,6 +252,7 @@ impl Renderer {
             lights: &lights,
             fires: &fires,
             sky,
+            sunlit: w.biome.sunlit(),
             stamps,
         };
         let dc = Camera2D {
@@ -266,6 +267,7 @@ impl Renderer {
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
         draw_sorted(art, w, alpha, Some(Shade::Lamps(&pass)));
         set_camera(&self.cam);
+        m.set_uniform("Cap", t::LAMP_SHADE_CAP);
         gl_use_material(m);
         draw_texture_ex(
             &self.sun_rt.texture,

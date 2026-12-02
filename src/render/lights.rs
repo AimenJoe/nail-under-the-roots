@@ -516,7 +516,14 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
 /// `own`: 플레이어 제 몸이면 든 빛은 뺀다. 읽힘용 어둠 걷기(`Aid`)는 빛이 아니라 그림자가 없다.
 /// 진하기는 셋째 빛의 세기를 뺀 값이다: 둘째와 셋째가 자리를 바꿀 때 둘 다 0이라 그림자가 튀지 않고,
 /// 사방에서 고르게 비추는 자리(버섯 한가운데)는 실제처럼 그림자가 옅어진다.
-pub(super) fn lamp_casts(lights: &[LightSrc], foot: Vec2, own: bool) -> [Option<(f32, Vec2)>; 2] {
+pub(super) fn lamp_casts(
+    lights: &[LightSrc],
+    foot: Vec2,
+    own: bool,
+    sunlit: f32,
+) -> [Option<(f32, Vec2)>; 2] {
+    // 해가 드는 곳일수록 놓인 빛의 그림자는 옅다(가장 센 빛 = 해의 그림자가 가장 진하게 남는다).
+    let dim = 1.0 - sunlit * t::SUNLIT_LAMP_DIM;
     let mut seen: Vec<(f32, Vec2)> = lights
         .iter()
         .filter(|l| match l.kind {
@@ -538,7 +545,7 @@ pub(super) fn lamp_casts(lights: &[LightSrc], foot: Vec2, own: bool) -> [Option<
     let floor = seen.get(2).map_or(0.0, |s| s.0);
     let pick = |i: usize| {
         seen.get(i).and_then(|&(k, dir)| {
-            let a = ((k - floor) * t::LAMP_SHADOW_GAIN).min(t::LAMP_SHADOW_MAX);
+            let a = ((k - floor) * t::LAMP_SHADOW_GAIN).min(t::LAMP_SHADOW_MAX) * dim;
             (a >= 0.03).then_some((a, dir))
         })
     };
@@ -546,11 +553,12 @@ pub(super) fn lamp_casts(lights: &[LightSrc], foot: Vec2, own: bool) -> [Option<
 }
 
 /// 하늘빛 그림자의 진하기(0312): 굴에도 그림자 없는 자리는 없다 — 곁에 빛이 없으면 `sky`(지대의 `Biome::sky_shadow`) 그대로,
-/// 센 빛(놓인 빛·모닥불 `fires`·남이 든 빛) 곁일수록 옅어진다(그 빛의 그림자가 맡는다). 방향은 `shade::sky_dir`.
+/// 센 빛(놓인 빛·모닥불 `fires`·남이 든 빛) 곁일수록 옅어진다(그 빛의 그림자가 맡는다 — 해가 드는 곳 `sunlit`에서는 놓인 빛이 덜 메운다). 방향은 `shade::sky_dir`.
 pub(super) fn sky_cast(
     lights: &[LightSrc],
     fires: &[Vec2],
     sky: f32,
+    sunlit: f32,
     foot: Vec2,
     own: bool,
 ) -> Option<f32> {
@@ -564,7 +572,9 @@ pub(super) fn sky_cast(
             LightKind::Carried => !own,
             LightKind::Aid => false,
         })
-        .map(|l| (1.0 - (foot - l.pos).length() / (l.radius * t::LAMP_SHADOW_REACH)) * l.strength);
+        .map(|l| (1.0 - (foot - l.pos).length() / (l.radius * t::LAMP_SHADOW_REACH)) * l.strength)
+        // 해가 드는 곳에서는 버섯 빛이 해의 그림자를 다 메우지 못한다(모닥불은 제 패스가 맡으니 그대로 메운다).
+        .map(|k| k * (1.0 - sunlit * t::SUNLIT_FILL_DIM).max(0.0));
     let fires = fires
         .iter()
         .map(|f| 1.0 - (foot - *f).length() / t::FIRE_SHADOW_REACH);
@@ -588,15 +598,30 @@ mod tests {
 
     #[test]
     fn lamp_shadows_point_away_and_fade_with_distance() {
-        let near = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(20.0, 0.0), false);
-        let far = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(55.0, 0.0), false);
+        let near = lamp_casts(
+            &[lamp(0.0, 0.0, LightKind::Lamp)],
+            vec2(20.0, 0.0),
+            false,
+            0.0,
+        );
+        let far = lamp_casts(
+            &[lamp(0.0, 0.0, LightKind::Lamp)],
+            vec2(55.0, 0.0),
+            false,
+            0.0,
+        );
         let (a_near, dir) = near[0].unwrap();
         let (a_far, _) = far[0].unwrap();
         assert!(dir.x > 0.0, "빛 반대쪽으로 눕는다");
         assert!(a_near > a_far, "멀수록 옅다");
         assert!(near[1].is_none());
         // 닿는 거리 밖은 그림자가 없다.
-        let out = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(200.0, 0.0), false);
+        let out = lamp_casts(
+            &[lamp(0.0, 0.0, LightKind::Lamp)],
+            vec2(200.0, 0.0),
+            false,
+            0.0,
+        );
         assert!(out[0].is_none());
     }
 
@@ -606,7 +631,7 @@ mod tests {
             lamp(-50.0, 0.0, LightKind::Lamp),
             lamp(60.0, 0.0, LightKind::Lamp),
         ];
-        let c = lamp_casts(&two, Vec2::ZERO, false);
+        let c = lamp_casts(&two, Vec2::ZERO, false, 0.0);
         let (a0, d0) = c[0].unwrap();
         let (a1, d1) = c[1].unwrap();
         assert!(a0 > a1, "가까운 빛의 그림자가 더 진하다");
@@ -617,22 +642,55 @@ mod tests {
             lamp(30.0, 0.0, LightKind::Lamp),
             lamp(0.0, 30.0, LightKind::Lamp),
         ];
-        assert_eq!(lamp_casts(&three, Vec2::ZERO, false), [None, None]);
+        assert_eq!(lamp_casts(&three, Vec2::ZERO, false, 0.0), [None, None]);
     }
 
     #[test]
     fn no_spot_is_without_a_shadow() {
         // 곁에 빛이 없으면 하늘빛 그림자가 그대로, 센 빛 곁에서는 옅어지거나 그 빛에 맡긴다.
-        assert_eq!(sky_cast(&[], &[], 0.2, Vec2::ZERO, false), Some(0.2));
+        assert_eq!(sky_cast(&[], &[], 0.2, 0.0, Vec2::ZERO, false), Some(0.2));
         let l = [lamp(10.0, 0.0, LightKind::Lamp)];
-        assert_eq!(sky_cast(&l, &[], 0.2, Vec2::ZERO, false), None);
-        assert!(lamp_casts(&l, Vec2::ZERO, false)[0].is_some());
-        let far = sky_cast(&l, &[], 0.2, vec2(60.0, 0.0), false).unwrap();
+        assert_eq!(sky_cast(&l, &[], 0.2, 0.0, Vec2::ZERO, false), None);
+        assert!(lamp_casts(&l, Vec2::ZERO, false, 0.0)[0].is_some());
+        let far = sky_cast(&l, &[], 0.2, 0.0, vec2(60.0, 0.0), false).unwrap();
         assert!(far > 0.03 && far < 0.2);
         // 제가 든 빛은 제 하늘빛 그림자를 지우지 않는다. 밝은 곳(0)은 해 그림자가 따로 맡는다.
         let own = [lamp(0.0, 0.0, LightKind::Carried)];
-        assert_eq!(sky_cast(&own, &[], 0.2, Vec2::ZERO, true), Some(0.2));
-        assert_eq!(sky_cast(&[], &[], 0.0, Vec2::ZERO, false), None);
+        assert_eq!(sky_cast(&own, &[], 0.2, 0.0, Vec2::ZERO, true), Some(0.2));
+        assert_eq!(sky_cast(&[], &[], 0.0, 0.0, Vec2::ZERO, false), None);
+    }
+
+    #[test]
+    fn the_sun_casts_the_strongest_shadow_where_it_reaches() {
+        // 설문 2026-12-02: "태양이 가장 강하니 나머지 그림자는 옅은 식이어야". 해가 드는 지대일수록 버섯 그림자는 옅고
+        // 버섯 곁에서도 하늘빛 그림자가 남는다. 해가 닿지 않는 곳(0)은 버섯 그림자가 그대로다.
+        use crate::biome::Biome;
+        let l = [lamp(25.0, 0.0, LightKind::Lamp)];
+        let deep = lamp_casts(&l, Vec2::ZERO, false, Biome::Deep.sunlit())[0]
+            .unwrap()
+            .0;
+        let roots = lamp_casts(&l, Vec2::ZERO, false, Biome::Roots.sunlit())[0]
+            .unwrap()
+            .0;
+        assert!(roots < deep * 0.6);
+        let sky = sky_cast(
+            &l,
+            &[],
+            Biome::Roots.sky_shadow(),
+            Biome::Roots.sunlit(),
+            Vec2::ZERO,
+            false,
+        )
+        .unwrap();
+        assert!(
+            sky > roots,
+            "해가 드는 곳은 하늘빛 그림자가 버섯 그림자보다 진하다"
+        );
+        // 지대 차례: 해가 셀수록 하늘빛 그림자는 진하고, 겹쳐도 한도를 넘지 않게 버섯 그림자의 천장은 한도 아래.
+        assert!(Biome::Roots.sky_shadow() > Biome::Water.sky_shadow());
+        assert!(Biome::Water.sky_shadow() > Biome::Deep.sky_shadow());
+        assert!(Biome::Deep.sky_shadow() > 0.0);
+        assert!(t::LAMP_SHADOW_MAX < t::LAMP_SHADE_CAP);
     }
 
     #[test]
@@ -641,8 +699,8 @@ mod tests {
             lamp(10.0, 0.0, LightKind::Carried),
             lamp(-10.0, 0.0, LightKind::Aid),
         ];
-        assert_eq!(lamp_casts(&l, Vec2::ZERO, true), [None, None]);
-        let c = lamp_casts(&l, Vec2::ZERO, false);
+        assert_eq!(lamp_casts(&l, Vec2::ZERO, true, 0.0), [None, None]);
+        let c = lamp_casts(&l, Vec2::ZERO, false, 0.0);
         assert!(c[0].is_some() && c[1].is_none());
     }
 

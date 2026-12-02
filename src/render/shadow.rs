@@ -32,6 +32,8 @@ pub(super) struct LampPass<'a> {
     pub(super) lights: &'a [LightSrc],
     pub(super) fires: &'a [Vec2],
     pub(super) sky: f32,
+    /// 해가 얼마나 드는 곳인가(`Biome::sunlit`) — 셀수록 놓인 빛의 그림자가 옅다.
+    pub(super) sunlit: f32,
     pub(super) stamps: &'a [Material; 3],
 }
 
@@ -157,7 +159,7 @@ pub(super) fn stamp_material(channel: usize) -> Option<Material> {
 }
 
 /// 도장으로 모은 그림자 지도를 바닥에 얹는 재질: 빨강·초록 = 두 빛의 그림자, 파랑 = 하늘빛의 그림자. 겹친 자리는 그 빛들이 다
-/// 가려진 자리라 더 어둡다(1 − (1 − r)(1 − g)(1 − b)). 색은 해 그림자와 같다(`SUN_SHADE`).
+/// 가려진 자리라 더 어둡다(1 − (1 − r)(1 − g)(1 − b), `LAMP_SHADE_CAP`까지). 색은 해 그림자와 같다(`SUN_SHADE`).
 pub(super) fn lamp_shade_material() -> Option<Material> {
     const VERTEX: &str = r#"#version 100
     attribute vec3 position;
@@ -177,9 +179,10 @@ pub(super) fn lamp_shade_material() -> Option<Material> {
     varying lowp vec4 color;
     varying lowp vec2 uv;
     uniform sampler2D Texture;
+    uniform float Cap;
     void main() {
         vec4 s = texture2D(Texture, uv);
-        float a = 1.0 - (1.0 - s.r) * (1.0 - s.g) * (1.0 - s.b);
+        float a = min(1.0 - (1.0 - s.r) * (1.0 - s.g) * (1.0 - s.b), Cap);
         gl_FragColor = vec4(0.10, 0.06, 0.14, a * color.a);
     }"#;
     use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
@@ -197,6 +200,7 @@ pub(super) fn lamp_shade_material() -> Option<Material> {
                 )),
                 ..Default::default()
             },
+            uniforms: vec![UniformDesc::new("Cap", UniformType::Float1)],
             ..Default::default()
         },
     )
@@ -295,7 +299,10 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, lights: &[LightSrc]) {
     }
     for (foot, size, is_player) in casters {
         // 가장 센 빛 둘만(0149): 버섯이 많은 방에서 빛마다 하나씩 그리면 발밑에서 별처럼 뾰족하게 뻗었다.
-        for (k, dir) in lamp_casts(lights, foot, is_player).into_iter().flatten() {
+        for (k, dir) in lamp_casts(lights, foot, is_player, w.biome.sunlit())
+            .into_iter()
+            .flatten()
+        {
             // 바닥 위 타원을 세로 절반으로 눌러 그린다(0150): 3/4 시점에서 바닥은 세로가 반이다.
             let dir = dir.normalize_or(vec2(1.0, 0.0));
             let g = vec2(dir.x, dir.y * 2.0).normalize_or(vec2(1.0, 0.0));

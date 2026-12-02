@@ -126,9 +126,21 @@ impl Biome {
     pub fn sky_shadow(self) -> f32 {
         match self {
             Biome::Meadow => 0.0,
-            Biome::Roots => 0.24,
+            Biome::Roots => 0.26,
             Biome::Silk | Biome::Water => 0.20,
-            Biome::Deep => 0.18,
+            Biome::Deep => 0.16,
+        }
+    }
+
+    /// 해가 얼마나 드는 곳인가(0..1, 사장 2026-12-02 설문 "지형이 야외인지 — 밤인지 낮인지, 해가 잘 드는지 — 구분되어서"):
+    /// 들판은 한낮(1), 뿌리 지대는 천장 틈으로 빛줄기가 내리는 곳, 흰 실 굴·물길 굴은 어스름, 심층은 해가 닿지 않는다(0).
+    /// 해가 셀수록 놓인 빛(야광버섯 …)의 그림자는 옅고 하늘빛 그림자가 남는다 — 가장 센 빛의 그림자가 가장 진하다.
+    pub fn sunlit(self) -> f32 {
+        match self {
+            Biome::Meadow => 1.0,
+            Biome::Roots => 0.6,
+            Biome::Silk | Biome::Water => 0.3,
+            Biome::Deep => 0.0,
         }
     }
 

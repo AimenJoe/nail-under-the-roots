@@ -123,11 +123,11 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
             ],
             Shade::Lamps(p) => {
                 let own = matches!(d, Drawable::Player);
-                let c = lamp_casts(p.lights, at, own);
+                let c = lamp_casts(p.lights, at, own, p.sunlit);
                 [
                     c[0].map(|(a, k)| (k, Some((0, a)))),
                     c[1].map(|(a, k)| (k, Some((1, a)))),
-                    sky_cast(p.lights, p.fires, p.sky, at, own)
+                    sky_cast(p.lights, p.fires, p.sky, p.sunlit, at, own)
                         .map(|a| (crate::shade::sky_dir(), Some((2, a)))),
                 ]
             }

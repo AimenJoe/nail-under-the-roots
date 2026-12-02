@@ -476,7 +476,14 @@ pub const PEEK_Y: f32 = 80.0;
 /// 곁의 것들에 모양 그림자를 드리운다(센 빛 둘까지). 닿는 거리 = 빛 반지름 × `REACH`, 진하기 = 남은 세기 × `GAIN`(`MAX`까지).
 pub const LAMP_SHADOW_REACH: f32 = 1.15;
 pub const LAMP_SHADOW_GAIN: f32 = 1.5;
-pub const LAMP_SHADOW_MAX: f32 = 0.46;
+pub const LAMP_SHADOW_MAX: f32 = 0.40;
+/// 해가 드는 지대일수록 놓인 빛의 그림자는 옅다(사장 2026-12-02 설문 "태양이 가장 강하니 나머지 그림자는 옅은 식이어야"): 진하기 ×
+/// (1 − `Biome::sunlit` × `LAMP_DIM`). 그런 곳에서는 놓인 빛이 하늘빛 그림자를 메우는 힘도 (1 − sunlit × `FILL_DIM`)배로 준다 —
+/// 뿌리 지대(0.6)에서는 버섯 바로 곁에서도 하늘빛 그림자(0.22 위)가 버섯 그림자(0.18 아래)보다 진하다.
+pub const SUNLIT_LAMP_DIM: f32 = 0.9;
+pub const SUNLIT_FILL_DIM: f32 = 1.5;
+/// 그림자들이 겹친 자리의 진하기 한도(설문 "그림자가 너무 진한 경우도 있음"): 빛 둘 + 하늘빛이 한 자리에 겹쳐도 이보다 어둡지 않다.
+pub const LAMP_SHADE_CAP: f32 = 0.5;
 /// 굴의 하늘빛 그림자(진하기는 `Biome::sky_shadow`): 길이는 해 그림자의 이 배(해와 같게), 곁의 빛이 셀수록 옅어진다
 /// (진하기 × (1 − 가장 센 빛의 세기 × `SKY_SHADOW_FILL`) — 센 빛 곁에서는 그 빛의 그림자가 맡는다).
 pub const SKY_SHADOW_LEN: f32 = 1.0;
