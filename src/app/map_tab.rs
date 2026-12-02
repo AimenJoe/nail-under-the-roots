@@ -83,7 +83,6 @@ fn legend(marks: &[Mark]) -> Vec<(Mark, Tr)> {
         (RoomKind::Rest, (|s| s.node_spring) as Tr),
         (RoomKind::Treasure, |s| s.map_chest),
         (RoomKind::Boss, |s| s.map_end),
-        (RoomKind::Fork, |s| s.map_fork),
     ] {
         if has_kind(k) {
             v.push((sample(Known::Visited, Some(k), None), name));

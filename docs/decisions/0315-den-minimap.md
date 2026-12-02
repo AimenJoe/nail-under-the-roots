@@ -1,7 +1,7 @@
 # 0315. 굴 미니맵 — 가 본 방·문 너머 윤곽·보상 점을 화면 오른쪽 위에
 
 - 날짜: 2026-12-02
-- 상태: 들어감(`release/v1.0`, v1.0.3 묶음) — 사장 판정 전(설문).
+- 상태: 들어감(`release/v1.0`, v1.0.3 묶음) — 사장 판정 좋음(설문 2026-12-02 저녁, 0323).
 - 바탕: 제안서 `docs/research/2026-12-02-den-continuity.md`의 G1(사장 설문 2026-12-02 "v1.0.3에 넣는다"), 곁방 보상 표지 0257·0259·0263,
   작은 HUD 0091. KB `concepts/hud-readability-and-quick-slots.md`(바탕판·밝기로 가르기), `concepts/wayfinding-without-a-minimap.md`
   ("미니맵은 길이 거의 한 줄이면 짐" — 굴은 나무 + 고리 하나에 곁방이 있어 고를 것이 있다), `concepts/roguelite-room-variety.md`(방마다 할 판단).

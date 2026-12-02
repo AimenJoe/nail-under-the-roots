@@ -365,7 +365,7 @@ pub(super) fn draw_grid_art(
     draw_exit_signs(w);
 }
 
-/// 구멍 앞 바닥 표지(0319): 그 구멍 아래가 어떤 굴인지 — 길 지도의 칸 그림 그대로(`node_icon`)를 바닥에 박힌 돌판처럼.
+/// 구멍 앞 바닥 표지(0319 → 0323, 다음 굴이 하나뿐일 때): 그 구멍 아래가 어떤 굴인지 — 길 지도의 칸 그림 그대로(`node_icon`)를 바닥에 박힌 돌판처럼.
 /// 줍는 것의 문법(빛·고리·떠다님)은 쓰지 않는다(0259). 움직이지 않는다.
 fn draw_exit_signs(w: &World) {
     let pen = super::node_icon::Pen {

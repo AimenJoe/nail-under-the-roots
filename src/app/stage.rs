@@ -316,16 +316,16 @@ impl App {
                     self.after.camp(n);
                 }
                 AdvEvent::RoutePick(to) => {
-                    // 굴 하나를 끝냈다(0259): 반딧불은 마을로, 이어하기는 이 칸까지. 전에는 쉼터에서만 적어 굴 몇 개를 잃었다.
-                    if self.bank_glowbugs() > 0 {
-                        self.world.juice.toast = Some((|s| s.toast_node_bank, 3.0));
-                    }
-                    self.save_profile();
-                    self.checkpoint_run();
-                    // 구멍이 곧 고르기다(0319): 길 지도 메뉴를 열지 않고 그 칸으로 내려간다.
+                    self.finish_burrow();
+                    // 다음 칸이 하나뿐이다(0319 → 0323): 고를 것이 없으니 길 지도를 열지 않고 그 칸으로 내려간다.
                     if self.world.choose_node(to) {
                         self.sfx.play(crate::sfx::Id::Burrow);
                     }
+                }
+                AdvEvent::RouteOpen => {
+                    self.finish_burrow();
+                    // 길이 갈린다(0323, 사장 "갈림길은 기존의 지도에서 선택하는게 더 직관적이야"): 길 지도에서 고른다.
+                    self.open_route();
                 }
                 // 굴의 방 경계(0265): 방을 비웠을 때·문이 열린 채 다음 방으로 넘어설 때. 바뀐 것이 없으면 쓰지 않는다.
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
@@ -616,7 +616,17 @@ impl App {
         self.open_route();
     }
 
-    /// 길 지도를 연다(쉼터·마을의 뿌리 길 — 뒤로 닫을 수 있다). 굴의 출구에서는 열지 않는다: 구멍이 곧 고르기다(0319).
+    /// 굴 하나를 끝냈다(0259): 반딧불은 마을로, 이어하기는 이 칸까지. 전에는 쉼터에서만 적어 굴 몇 개를 잃었다.
+    fn finish_burrow(&mut self) {
+        if self.bank_glowbugs() > 0 {
+            self.world.juice.toast = Some((|s| s.toast_node_bank, 3.0));
+        }
+        self.save_profile();
+        self.checkpoint_run();
+    }
+
+    /// 길 지도를 연다: 쉼터·마을의 뿌리 길, 그리고 길이 갈리는 굴의 끝(0323). 늘 뒤로 닫을 수 있다 —
+    /// 굴 끝에서 닫으면 구멍 곁에 그대로 서 있고, 다시 누르면 다시 열린다.
     pub(super) fn open_route(&mut self) {
         if self.world.adv.route.is_none() {
             return;
@@ -1120,7 +1130,7 @@ impl App {
             return;
         }
         let s = i18n::s();
-        // 다음 굴을 아는 구멍(0319): 말풍선 대신 위쪽 칸에 그 굴의 이름·설명과 함께.
+        // 다음 굴이 하나뿐인 구멍(0319 → 0323): 말풍선 대신 위쪽 칸에 그 굴의 이름·설명과 함께.
         if i == Interact::Exit {
             if let Some((kind, last)) = w.exit_choice() {
                 self.draw_exit_info(ui, kind, last);
@@ -1148,6 +1158,8 @@ impl App {
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
+            // 길이 갈리는 굴의 끝(0323): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
+            Interact::Exit if w.exit_opens_route() => s.ia_route,
             Interact::Exit => s.ia_descend,
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);
@@ -1182,8 +1194,8 @@ impl App {
         ui.text_center(&text, r.center().x, r.y + 2.0, FONT_PX, ui::TEXT);
     }
 
-    /// 구멍 곁에 서면(0319): 그 아래가 어떤 굴인지 — 길 지도 창의 설명 칸과 같은 그림·이름·글 + 내려가는 버튼.
-    /// 전에는 굴을 끝낼 때마다 길 지도 메뉴가 떴다. 자리는 위쪽 가운데(체력과 작은 지도 사이 — 아래쪽은 터치 버튼과 가방).
+    /// 다음 굴이 하나뿐인 구멍 곁에 서면(0319 → 0323): 그 아래가 어떤 굴인지 — 길 지도 창의 설명 칸과 같은 그림·이름·글 + 내려가는 버튼.
+    /// 고를 것이 없는 자리라 길 지도는 뜨지 않는다. 자리는 위쪽 가운데(체력과 작은 지도 사이 — 아래쪽은 터치 버튼과 가방).
     fn draw_exit_info(&self, ui: &Ui, kind: NodeKind, last: bool) {
         let s = i18n::s();
         let (name, desc) = node_text(Some(kind), last);
