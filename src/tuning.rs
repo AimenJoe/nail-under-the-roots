@@ -731,6 +731,10 @@ pub const HALL_CHANCE: f32 = 0.8;
 pub const HALL_SQUARE: f32 = 0.7;
 pub const HALL_BEND: f32 = 0.7;
 pub const LAYOUT_ODDS: [f32; 3] = [0.3, 0.55, 0.78];
+/// 잠기지 않는 싸움(0321): 굴마다 열린 싸움방 자리 하나가 실제로 나올 확률(다 잡기 싸움방이 없으면 안 나온다).
+pub const OPEN_ROOM_CHANCE: f32 = 0.7;
+/// 문을 넘어 쫓기(0321): 거리 지도를 따라 앞으로 몇 칸까지 보고 곧게 갈 수 있는 가장 먼 칸을 겨누나.
+pub const CHASE_AHEAD: usize = 8;
 /// 손으로 짠 방 틀(0257, `dungeon::TEMPLATES`)이 나올 확률(나머지는 위 지형).
 pub const TEMPLATE_CHANCE: f32 = 0.35;
 /// 문 자리 흩기(0317): 이음 가운데 이만큼은 넓게 튼다(위·아래 4~6칸, 옆 3~4칸). 나머지는 두 칸 문을 변 어디에나.

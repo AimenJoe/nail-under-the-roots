@@ -25,6 +25,8 @@ pub enum Scenario {
     DenFork,
     /// 큰 방·ㄱ자 방 확인(0320): 넓은 방이 그 칸 수(3 = ㄱ자, 4 = 2×2)로 자란 굴의 그 방 안에서.
     DenBig(usize),
+    /// 잠기지 않는 싸움방(0321)의 문턱: 들어서도 문이 안 잠기고, 물러서면 적이 문을 넘어 쫓아온다.
+    DenOpen,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -177,7 +179,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 75] = [
+pub const LIST: [Entry; 76] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -393,6 +395,13 @@ pub const LIST: [Entry; 75] = [
         name: "확인: 큰 방",
         desc: "네 칸(2×2)짜리 큰 방(0320)의 문턱에서 시작한다 — 한 걸음 들어서면 싸움이 걸린다. 화면 네 장 넓이를 카메라가 따라다니고, 한가운데에 바위 기둥이 남는다. 뒤 물결은 처음엔 비어 있던 두 칸에서 솟는다.",
         scenario: Scenario::DenBig(4),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 열린 싸움",
+        desc: "잠기지 않는 싸움방(0321)의 문턱에서 시작한다 — 한 걸음 들어서면 적이 깨어나지만 문은 안 잠긴다. 들어온 문으로 물러서면 적이 문을 넘어 쫓아온다(벽에 비비지 않고 문으로 돌아온다). 어디서든 다 쓰러뜨리면 그 방이 비워진다(작은 지도). 쫓기는 채로 다른 싸움방에 들어서면 문이 잠기고, 밖에 남은 적은 문 밖에서 기다린다.",
+        scenario: Scenario::DenOpen,
         prep: None,
     },
     Entry {
@@ -904,6 +913,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::DenPassage => den_passage(),
         Scenario::DenFork => den_fork(),
         Scenario::DenBig(cells) => den_big(cells),
+        Scenario::DenOpen => den_open(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1268,6 +1278,47 @@ fn den_big(cells: usize) -> World {
                 r.door_pos(k) - vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 2.0,
             ))
         })
+    });
+    if let Some((at, p)) = door {
+        w.adv.current_room = at;
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenOpen`의 월드(0321): 첫 길의 보통 굴을 열린 싸움방이 나올 때까지 다시 지어 그 방의 문턱에 선다.
+fn den_open() -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::camp_start_seeded(0x0321);
+    w.adv.events.clear();
+    // 쫓아오는 것이 잘 보이는 굴: 열린 싸움방의 무리가 셋 넘고 빨리 걷는 종이 있다.
+    for _ in 0..40 {
+        w.enter_route_open_now();
+        let lively = w.adv.dungeon.as_ref().is_some_and(|d| {
+            d.rooms.iter().any(|r| {
+                r.open
+                    && r.enemies.len() >= 3
+                    && r.enemies.iter().any(|(k, _)| k.species().speed >= 45.0)
+            })
+        });
+        if lively {
+            break;
+        }
+    }
+    w.juice.toast = None;
+    // 시작방 쪽 문(들어온 길 — 그 너머는 이미 비운 방이라 물러서며 쫓기는 것을 본다)의 문턱에서.
+    let door = w.adv.dungeon.as_ref().and_then(|d| {
+        let r = d.rooms.iter().find(|r| r.open)?;
+        let k = (0..4).filter(|&k| r.links[k]).min_by_key(|&k| {
+            let n = (r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1);
+            d.room(n).map_or(usize::MAX, |q| q.enemies.len())
+        })?;
+        Some((
+            r.at,
+            r.door_pos(k) - vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 2.0,
+        ))
     });
     if let Some((at, p)) = door {
         w.adv.current_room = at;

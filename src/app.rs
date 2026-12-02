@@ -842,7 +842,8 @@ impl App {
             return;
         }
         self.save_profile();
-        if run && self.world.adv.fade.is_none() {
+        // 쫓기는 열린 싸움(0321) 한가운데의 상자·물건 받기도 싸움 중이다: 기록만.
+        if run && !self.world.fighting() && self.world.adv.fade.is_none() {
             self.checkpoint_run();
         }
     }
@@ -1251,8 +1252,8 @@ impl App {
     }
 
     fn open_pause(&mut self) {
-        // 일시정지는 끄기 전에 흔히 누르는 곳(0265): 기록은 늘, 이어하기는 싸움 중(문이 잠긴 방)이 아닐 때.
-        let fighting = self.world.room.doors_locked();
+        // 일시정지는 끄기 전에 흔히 누르는 곳(0265): 기록은 늘, 이어하기는 싸움 중(문이 잠긴 방·쫓기는 열린 싸움 0321)이 아닐 때.
+        let fighting = self.world.fighting();
         self.save_progress(!fighting);
         self.world.freeze();
         self.pause_tab = 0;

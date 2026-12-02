@@ -96,6 +96,10 @@ pub struct DRoom {
     pub nook: Option<Vec2>,
     /// 통로 방(0318)의 길(가운데 줄의 꺾이는 점들, 문턱에서 문턱까지, 월드 px) — 흙길이 이 줄을 따라 난다.
     pub trail: Vec<Vec2>,
+    /// 잠기지 않는 싸움(0321): 들어서도 문이 안 잠기고, 이 방의 적은 문을 넘어 쫓아온다(`Enemy::home`).
+    pub open: bool,
+    /// 열린 싸움방의 적이 깨어났다(런타임). 이 방의 적이 다 쓰러지면 `cleared`.
+    pub woke: bool,
 }
 
 /// 방의 싸움 짜임(0257, 사장 "방들이 너무 반복되는 느낌"): 늘 "들어서면 잠기고 다 잡으면 열림"이던 것을 넷으로.
@@ -189,6 +193,8 @@ impl DRoom {
             layout: Layout::Plain,
             nook: None,
             trail: Vec::new(),
+            open: false,
+            woke: false,
         }
     }
 
@@ -372,6 +378,11 @@ impl Dungeon {
             .map(room_rect)
     }
 
+    /// 열린 싸움(0321)이 벌어지고 있나: 깨어났는데 아직 다 쓰러지지 않은 열린 싸움방이 있다 — 적이 문을 넘어 쫓아오는 중.
+    pub fn chasing(&self) -> bool {
+        self.rooms.iter().any(|r| r.open && r.woke && !r.cleared)
+    }
+
     /// 떨어진 것이 머무는 사각형(`p`가 있는 칸에서): 넓은 방이면 감싼 사각형, ㄱ자 방은 그 칸과 벽을 튼 이웃 하나까지 —
     /// 빈 모서리 칸으로 굴러가지 않게.
     pub fn hold(&self, p: Vec2) -> Rect {
@@ -542,6 +553,8 @@ pub struct Params {
     /// 다음에 고를 굴이 몇인가(0319, 길 지도의 칸이 정한다). 둘 넘으면 끝방 너머에 갈림길 방을 붙이고 그 수만큼 구멍을 낸다.
     /// 하나면 끝방의 출구가 곧 그 굴로 가는 구멍이다. 0 = 길이 아닌 굴.
     pub forks: usize,
+    /// 잠기지 않는 싸움방(0321)을 몇 개까지(자리마다 `OPEN_ROOM_CHANCE`). 다 잡기 싸움방 가운데서 고른다 — 방의 적·보상은 그대로다.
+    pub open: usize,
 }
 
 impl Params {
@@ -561,6 +574,7 @@ impl Params {
             sprawl: false,
             passages: 0,
             forks: 0,
+            open: 0,
         }
     }
 
@@ -575,6 +589,7 @@ impl Params {
             halls: 1,
             sprawl: true,
             passages: 2,
+            open: 1,
             ..Self::new(depth)
         }
     }
@@ -603,6 +618,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         layout: Layout::Plain,
         nook: None,
         trail: Vec::new(),
+        open: false,
+        woke: false,
     }];
     // 가지 뻗기
     let mut guard = 0;
@@ -636,6 +653,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             layout: Layout::Plain,
             nook: None,
             trail: Vec::new(),
+            open: false,
+            woke: false,
         });
     }
     // 고리 하나: 이웃인데 안 이어진 쌍(큰 굴만)
@@ -1249,6 +1268,34 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         if let Some(h) = host {
             rooms[h].reserve.clear();
         }
+    }
+    // 잠기지 않는 싸움(0321): 다 잡기 싸움방 하나는 문이 안 잠긴다. 굴 모양·적·보상을 다 정한 뒤에 다른 난수로 표시만 하니
+    // 방들은 예전 그대로다. 넓은 방·끝방·물결·매복·버티기는 빼고, 문이 둘 넘는 방(물러설 길이 있는 방)을 먼저 고른다.
+    let mut orng = Rng::new((seed ^ 0x0FE1_0321) | 1);
+    for _ in 0..prm.open {
+        if !orng.chance(t::OPEN_ROOM_CHANCE) {
+            continue;
+        }
+        let fits = |r: &DRoom| {
+            r.kind == RoomKind::Combat
+                && !r.open
+                && !r.hall.any()
+                && !r.elite
+                && r.encounter == Encounter::Clear
+                && !r.enemies.is_empty()
+        };
+        let doors = |r: &DRoom| r.links.iter().filter(|l| **l).count();
+        let mut picks: Vec<usize> = (0..rooms.len())
+            .filter(|i| fits(&rooms[*i]) && doors(&rooms[*i]) >= 2)
+            .collect();
+        if picks.is_empty() {
+            picks = (0..rooms.len()).filter(|i| fits(&rooms[*i])).collect();
+        }
+        if picks.is_empty() {
+            break;
+        }
+        let i = picks[orng.below(picks.len() as u64) as usize];
+        rooms[i].open = true;
     }
     // 넓은 방(0244): 짝 방 사이 벽을 튼다(문 칸도 바닥으로). 방 모양을 다 만든 뒤라 둘 다 제 모양 그대로 이어진다.
     for room in &rooms {
@@ -3122,6 +3169,61 @@ mod tests {
             assert!(seen.contains(&to), "seed {seed}: 문 없이 이어진다");
         }
         assert!(with_hall * 10 >= 59 * 6, "넓은 방이 자주: {with_hall}/59");
+    }
+
+    /// 잠기지 않는 싸움방(0321): 표시만 한다 — 굴의 방·적·보상·지형은 표시가 없는 굴과 점 하나까지 같다. 고른 방은 넓은 방·끝방이
+    /// 아닌 다 잡기 싸움방이고, 문이 둘 넘는 후보가 있으면 그중에서 고른다. 굴마다 하나까지, 반 넘는 굴에 나온다.
+    #[test]
+    fn open_rooms_only_mark_a_clear_fight_room() {
+        let (mut dens, mut with) = (0, 0);
+        for biome in [Biome::Meadow, Biome::Roots, Biome::Deep] {
+            for seed in 1..200u64 {
+                let plain = Params {
+                    rooms: 6,
+                    halls: 1,
+                    sprawl: true,
+                    passages: 1,
+                    biome,
+                    ..Params::new(1)
+                };
+                let (was, was_room) = generate(seed, &plain);
+                let (d, room) = generate(seed, &Params { open: 1, ..plain });
+                dens += 1;
+                let mut same = d.rooms.clone();
+                for r in &mut same {
+                    r.open = false;
+                }
+                assert_eq!(
+                    format!("{same:?}"),
+                    format!("{:?}", was.rooms),
+                    "seed {seed}"
+                );
+                assert_eq!(room.solids, was_room.solids, "seed {seed}");
+                assert!(was.rooms.iter().all(|r| !r.open && !r.woke));
+                let open: Vec<&DRoom> = d.rooms.iter().filter(|r| r.open).collect();
+                assert!(open.len() <= 1);
+                let fits = |r: &DRoom| {
+                    r.kind == RoomKind::Combat
+                        && !r.hall.any()
+                        && !r.elite
+                        && r.encounter == Encounter::Clear
+                        && !r.enemies.is_empty()
+                };
+                let doors = |r: &DRoom| r.links.iter().filter(|l| **l).count();
+                if let Some(r) = open.first() {
+                    with += 1;
+                    assert!(fits(r) && r.reserve.is_empty() && !r.woke, "seed {seed}");
+                    if d.rooms.iter().any(|q| fits(q) && doors(q) >= 2) {
+                        assert!(doors(r) >= 2, "물러설 문이 있는 방을 먼저: seed {seed}");
+                    }
+                    assert!(!d.chasing());
+                }
+            }
+        }
+        assert!(
+            with * 2 > dens && with < dens,
+            "열린 싸움방이 나온 굴 {with}/{dens}"
+        );
     }
 
     /// 큰 방·ㄱ자 방(0320): 넓은 방 짝이 곁의 빈 칸으로 자란다 — 방 배치와 싸움 수는 그대로, 덧붙인 칸은 바깥 문이 없고
