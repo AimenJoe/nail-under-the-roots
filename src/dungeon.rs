@@ -146,6 +146,27 @@ impl Dungeon {
         }
     }
 
+    /// 싸움 밖의 카메라가 머무는 곳(0313): 방의 사각형을 **문이 난 쪽으로만** 조금 넓힌 것 — 문에 다가가면 벽 너머의 다음 방이
+    /// 미리 보인다. 문이 없는 쪽은 넓히지 않는다(벽만 화면에 차지 않게). 넓은 방은 두 칸의 문을 합쳐서, 둘 사이의 튼 벽은 뺀다.
+    pub fn peek_area(&self, at: (i32, i32)) -> Rect {
+        let partner = self.partner(at);
+        let mut open = [false; 4];
+        for cell in std::iter::once(at).chain(partner) {
+            let Some(r) = self.room(cell) else { continue };
+            for (d, linked) in r.links.iter().enumerate() {
+                let next = (cell.0 + DIRS[d].0, cell.1 + DIRS[d].1);
+                if *linked && next != at && Some(next) != partner {
+                    open[d] = true;
+                }
+            }
+        }
+        let side = |d: usize, by: f32| if open[d] { by } else { 0.0 };
+        let (up, right) = (side(0, t::PEEK_Y), side(1, t::PEEK_X));
+        let (down, left) = (side(2, t::PEEK_Y), side(3, t::PEEK_X));
+        let a = self.area(at);
+        Rect::new(a.x - left, a.y - up, a.w + left + right, a.h + up + down)
+    }
+
     /// 잠그는 안쪽(넓은 방이면 둘의 안쪽을 합친 것).
     pub fn area_interior(&self, at: (i32, i32)) -> Rect {
         let Some(r) = self.room(at) else {
@@ -1757,6 +1778,34 @@ mod tests {
 
     /// 넓은 방(0244): 짝은 서로를 가리키는 이어진 싸움방 둘이고, 사이 벽이 트여 있으며, 카메라 사각형은 둘을 합친 것.
     /// 길의 굴(방 여섯)이면 대부분 넓은 방이 하나 있다.
+    #[test]
+    fn camera_peeks_only_towards_doors() {
+        for seed in 0..40u64 {
+            let (d, _) = generate(seed, &Params::classic(1));
+            for r in &d.rooms {
+                let (a, p) = (d.area(r.at), d.peek_area(r.at));
+                assert!(
+                    p.x <= a.x && p.y <= a.y && p.right() >= a.right() && p.bottom() >= a.bottom()
+                );
+                if r.hall.is_some() || d.rooms.iter().any(|q| d.partner(q.at) == Some(r.at)) {
+                    continue;
+                }
+                // 넓은 방이 아니면: 문이 난 쪽으로만, 정해진 만큼.
+                let grew = [
+                    a.y - p.y,
+                    p.right() - a.right(),
+                    p.bottom() - a.bottom(),
+                    a.x - p.x,
+                ];
+                let by = [t::PEEK_Y, t::PEEK_X, t::PEEK_Y, t::PEEK_X];
+                for dir in 0..4 {
+                    let want = if r.links[dir] { by[dir] } else { 0.0 };
+                    assert_eq!(grew[dir], want, "씨앗 {seed} 방 {:?} 쪽 {dir}", r.at);
+                }
+            }
+        }
+    }
+
     #[test]
     fn halls_pair_two_linked_combat_rooms_with_an_open_seam() {
         let prm = Params {

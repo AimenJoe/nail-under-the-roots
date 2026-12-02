@@ -1841,7 +1841,13 @@ impl World {
                 _ => self.room.inner,
             },
             Place::Camp | Place::Village => self.room.inner,
-            Place::Dungeon => self.dungeon_area(),
+            // 싸우는 동안만 방에 꼭 묶는다(0313, 사장 2026-12-02 "각 스테이지가 따로따로 방처럼"): 문이 열려 있으면 문이 난 쪽으로
+            // 조금 넘겨다본다 — 걸어가는 동안 다음 방이 미리 보여, 방이 "화면 한 장"으로 끊기지 않는다.
+            Place::Dungeon if self.room.doors_locked() => self.dungeon_area(),
+            Place::Dungeon => match &self.adv.dungeon {
+                Some(d) => d.peek_area(self.adv.current_room),
+                None => self.dungeon_area(),
+            },
         }
     }
 
