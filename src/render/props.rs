@@ -362,6 +362,23 @@ pub(super) fn draw_grid_art(
         }
     }
     draw_door_signs(w);
+    draw_exit_signs(w);
+}
+
+/// 구멍 앞 바닥 표지(0319): 그 구멍 아래가 어떤 굴인지 — 길 지도의 칸 그림 그대로(`node_icon`)를 바닥에 박힌 돌판처럼.
+/// 줍는 것의 문법(빛·고리·떠다님)은 쓰지 않는다(0259). 움직이지 않는다.
+fn draw_exit_signs(w: &World) {
+    let pen = super::node_icon::Pen {
+        rect: &|r, c| draw_rectangle(r.x, r.y, r.w, r.h, c),
+        disc: &|p, r, c| draw_circle(p.x, p.y, r, c),
+        ring: &|p, r, c| draw_circle_lines(p.x, p.y, r, 1.0, c),
+    };
+    for (_, at, kind) in w.exit_signs() {
+        let p = at.round();
+        // 돌판 아래 가장자리의 옅은 빛 한 줄(바닥에 박힌 턱).
+        draw_circle(p.x, p.y + 1.0, 8.0, Color::new(1.0, 0.94, 0.82, 0.14));
+        super::node_icon::draw(&pen, p, Some(kind), false);
+    }
 }
 
 /// 저장 지점: 빛나는 버섯 고리(버섯만, 빛은 `draw_save_lights`). 고리 자국은 짙게(실제 균환처럼).

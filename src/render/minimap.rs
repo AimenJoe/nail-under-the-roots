@@ -41,12 +41,14 @@ pub const SWATCH: Style = Style {
 /// 칸이 이만큼 높으면 색 점 대신 그림(방 종류·보상)을 찍는다.
 const GLYPH_MIN_H: f32 = 7.0;
 
-/// 가 본 방의 종류 그림(지도 탭): 샘 = 물방울, 상자, 끝방 = 내려가는 화살. 시작·싸움방은 없다.
+/// 가 본 방의 종류 그림(지도 탭): 샘 = 물방울, 상자, 끝방 = 내려가는 화살, 갈림길 = 갈라지는 길. 시작·싸움방은 없다.
 fn kind_glyph(k: RoomKind) -> Option<&'static [&'static str]> {
     match k {
         RoomKind::Rest => Some(&["..#..", ".###.", "#####", "#####", ".###."]),
         RoomKind::Treasure => Some(&["#######", "#.....#", "###.###", "#.....#", "#######"]),
         RoomKind::Boss => Some(&["#######", ".#####.", "..###..", "...#..."]),
+        // 갈림길(0319): 두 갈래로 갈라지는 길.
+        RoomKind::Fork => Some(&["#.....#", ".#...#.", "..#.#..", "...#...", "...#..."]),
         RoomKind::Start | RoomKind::Combat | RoomKind::Passage => None,
     }
 }
@@ -98,6 +100,7 @@ pub fn kind_color(k: RoomKind) -> Color {
         RoomKind::Boss => Color::new(0.62, 0.20, 0.22, 1.0),
         RoomKind::Treasure => Color::new(0.86, 0.70, 0.28, 1.0),
         RoomKind::Rest => Color::new(0.30, 0.62, 0.42, 1.0),
+        RoomKind::Fork => Color::new(0.66, 0.50, 0.34, 1.0),
         RoomKind::Start | RoomKind::Combat | RoomKind::Passage => Color::new(0.40, 0.33, 0.44, 1.0),
     }
 }

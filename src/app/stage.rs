@@ -263,108 +263,27 @@ fn dotted(ui: &Ui, a: Vec2, b: Vec2, c: Color) {
     }
 }
 
-/// 칸 그림: 종류마다 다른 작은 기호(글자 없이 읽히게).
-fn draw_node_icon(ui: &Ui, p: Vec2, kind: Option<NodeKind>, dim: bool) {
-    let a = if dim { 0.45 } else { 1.0 };
-    let col = |r: f32, g: f32, b: f32| Color::new(r, g, b, a);
-    let big = matches!(kind, Some(NodeKind::Boss | NodeKind::Warren));
-    let r = if big { 8.0 } else { 6.0 };
-    circle(ui, p, r + 1.0, col(0.17, 0.11, 0.16));
-    circle(ui, p, r, col(0.30, 0.22, 0.20));
-    match kind {
-        Some(NodeKind::Burrow) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 1.0, 6.0, 3.0),
-                col(0.05, 0.03, 0.06),
-            );
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y + 2.0, 8.0, 1.0),
-                col(0.55, 0.40, 0.28),
-            );
-        }
-        Some(NodeKind::Nest) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-            ui.rect(
-                Rect::new(p.x + 1.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y - 4.0, 2.0, 1.0),
-                col(0.6, 0.35, 0.7),
-            );
-            ui.rect(
-                Rect::new(p.x + 2.0, p.y - 4.0, 2.0, 1.0),
-                col(0.6, 0.35, 0.7),
-            );
-        }
-        Some(NodeKind::Cache) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 2.0, 6.0, 5.0),
-                col(0.55, 0.36, 0.22),
-            );
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 2.0, 6.0, 1.0),
-                col(0.36, 0.22, 0.14),
-            );
-            ui.rect(Rect::new(p.x - 1.0, p.y, 2.0, 1.0), col(0.95, 0.8, 0.35));
-        }
-        Some(NodeKind::Spring) => {
-            circle(ui, p + vec2(0.0, 1.0), 2.5, col(0.45, 0.75, 1.0));
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 3.0, 2.0, 2.0),
-                col(0.45, 0.75, 1.0),
-            );
-            ui.rect(Rect::new(p.x - 1.0, p.y, 1.0, 1.0), col(0.9, 0.97, 1.0));
-        }
-        Some(NodeKind::Elite) => {
-            // 실타래(0147): 엇갈려 감긴 보라 실 + 가운데 붉은 눈 하나.
-            circle_lines(ui, p, 4.0, col(0.75, 0.50, 0.95));
-            for (dx, dy) in [(-3.0, -1.0), (-2.0, 1.0), (1.0, -3.0), (2.0, 2.0)] {
-                ui.rect(
-                    Rect::new(p.x + dx, p.y + dy, 2.0, 1.0),
-                    col(0.75, 0.50, 0.95),
-                );
-            }
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-        }
-        Some(NodeKind::Boss) => {
-            // 뿌리 왕관 + 붉은 눈.
-            for dx in [-4.0, -1.0, 2.0] {
-                ui.rect(
-                    Rect::new(p.x + dx, p.y - 5.0, 2.0, 3.0),
-                    col(0.6, 0.35, 0.7),
-                );
-            }
-            ui.rect(Rect::new(p.x - 3.0, p.y, 2.0, 2.0), col(1.0, 0.25, 0.4));
-            ui.rect(Rect::new(p.x + 1.0, p.y, 2.0, 2.0), col(1.0, 0.25, 0.4));
-        }
-        Some(NodeKind::Warren) => {
-            // 흰 실이 감긴 굴 구멍 + 시든 꽃잎 하나(0165).
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y - 2.0, 8.0, 5.0),
-                col(0.05, 0.03, 0.06),
-            );
-            for (dx, dy, w) in [
-                (-5.0, -3.0, 4.0),
-                (1.0, -4.0, 4.0),
-                (-2.0, 3.0, 5.0),
-                (3.0, 1.0, 3.0),
-            ] {
-                ui.rect(Rect::new(p.x + dx, p.y + dy, w, 1.0), col(0.94, 0.92, 0.99));
-            }
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 1.0),
-                col(0.74, 0.56, 0.60),
-            );
-            ui.rect(Rect::new(p.x, p.y - 1.0, 1.0, 1.0), col(0.98, 0.70, 0.78));
-        }
-        None => ui.text_center("?", p.x, p.y - 6.0, FONT_PX, col(0.75, 0.70, 0.66)),
+/// 칸 그림(길 지도): 그림은 `render::node_icon`(굴의 바닥 표지와 같이 쓴다, 0319), 모르는 칸은 "?".
+pub(super) fn draw_node_icon(ui: &Ui, p: Vec2, kind: Option<NodeKind>, dim: bool) {
+    crate::render::node_icon::draw(
+        &crate::render::node_icon::Pen {
+            rect: &|r, c| ui.rect(r, c),
+            disc: &|q, r, c| circle(ui, q, r, c),
+            ring: &|q, r, c| circle_lines(ui, q, r, c),
+        },
+        p,
+        kind,
+        dim,
+    );
+    if kind.is_none() {
+        let a = if dim { 0.45 } else { 1.0 };
+        ui.text_center(
+            "?",
+            p.x,
+            p.y - 6.0,
+            FONT_PX,
+            Color::new(0.75, 0.70, 0.66, a),
+        );
     }
 }
 
@@ -396,14 +315,17 @@ impl App {
                     // 도착 한마디는 내려가는 단면이 다 흐른 뒤에(0225): 가운데서 대화가 뜨면 월드가 멈춰 단면이 중간 깊이에 섰다.
                     self.after.camp(n);
                 }
-                AdvEvent::RouteOpen => {
+                AdvEvent::RoutePick(to) => {
                     // 굴 하나를 끝냈다(0259): 반딧불은 마을로, 이어하기는 이 칸까지. 전에는 쉼터에서만 적어 굴 몇 개를 잃었다.
                     if self.bank_glowbugs() > 0 {
                         self.world.juice.toast = Some((|s| s.toast_node_bank, 3.0));
                     }
                     self.save_profile();
                     self.checkpoint_run();
-                    self.open_route(false);
+                    // 구멍이 곧 고르기다(0319): 길 지도 메뉴를 열지 않고 그 칸으로 내려간다.
+                    if self.world.choose_node(to) {
+                        self.sfx.play(crate::sfx::Id::Burrow);
+                    }
                 }
                 // 굴의 방 경계(0265): 방을 비웠을 때·문이 열린 채 다음 방으로 넘어설 때. 바뀐 것이 없으면 쓰지 않는다.
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
@@ -681,7 +603,7 @@ impl App {
                 self.scene = Scene::CharPick;
             }
             Interact::Gate if village => self.village_route(),
-            Interact::Gate => self.open_route(true),
+            Interact::Gate => self.open_route(),
         }
     }
 
@@ -691,16 +613,15 @@ impl App {
         let warren = self.profile.flag(crate::profile::key::MOMO_BACK);
         self.world.preview_first_route(seed, warren);
         self.village_pick = Some(seed);
-        self.open_route(true);
+        self.open_route();
     }
 
-    /// 길 지도를 연다. 쉼터의 뿌리 길에서 열면 뒤로 닫을 수 있고, 굴의 출구에서 열면 골라야 한다.
-    pub(super) fn open_route(&mut self, can_cancel: bool) {
+    /// 길 지도를 연다(쉼터·마을의 뿌리 길 — 뒤로 닫을 수 있다). 굴의 출구에서는 열지 않는다: 구멍이 곧 고르기다(0319).
+    pub(super) fn open_route(&mut self) {
         if self.world.adv.route.is_none() {
             return;
         }
         self.route_cursor = 0;
-        self.route_cancel = can_cancel;
         self.world.freeze();
         self.scene = Scene::Route;
     }
@@ -742,7 +663,7 @@ impl App {
         if go && self.world.choose_node(choices[self.route_cursor]) {
             self.sfx.play(crate::sfx::Id::Burrow);
             self.scene = Scene::Game;
-        } else if (a.cancel || a.menu || tap_hit == Some(Hit::Close)) && self.route_cancel {
+        } else if a.cancel || a.menu || tap_hit == Some(Hit::Close) {
             if self.village_pick.take().is_some() {
                 self.world.adv.route = None;
             }
@@ -757,7 +678,6 @@ impl App {
         let s = i18n::s();
         let panel = Rect::new(8.0, 4.0, 304.0, 160.0);
         ui.panel(panel, Some(&fill(s.route_title, &[&r.stage])));
-        let can_close = self.route_cancel;
         let area = Rect::new(panel.x + 6.0, panel.y + 22.0, panel.w - 12.0, 88.0);
         let choices = r.choices();
         let sel = choices.get(self.route_cursor.min(choices.len().saturating_sub(1)));
@@ -800,22 +720,12 @@ impl App {
                 );
             }
         }
-        if can_close {
-            self.close_button(ui, panel);
-        }
-        let hint = if self.route_cancel {
-            super::device_hint(
-                s.route_hint_back,
-                s.route_hint_back_touch,
-                &[Verb::Confirm, Verb::Pick, Verb::Back],
-            )
-        } else {
-            super::device_hint(
-                s.route_hint,
-                s.route_hint_touch,
-                &[Verb::Confirm, Verb::Pick],
-            )
-        };
+        self.close_button(ui, panel);
+        let hint = super::device_hint(
+            s.route_hint_back,
+            s.route_hint_back_touch,
+            &[Verb::Confirm, Verb::Pick, Verb::Back],
+        );
         let hint = ui.fit(&hint, panel.w - 8.0, FONT_PX);
         ui.text_right(
             &hint,
@@ -1210,6 +1120,13 @@ impl App {
             return;
         }
         let s = i18n::s();
+        // 다음 굴을 아는 구멍(0319): 말풍선 대신 위쪽 칸에 그 굴의 이름·설명과 함께.
+        if i == Interact::Exit {
+            if let Some((kind, last)) = w.exit_choice() {
+                self.draw_exit_info(ui, kind, last);
+                return;
+            }
+        }
         let village = w.adv.place == crate::adventure::Place::Village;
         let verb = match i {
             Interact::Talk(Who::Popo) if village => s.ia_decor,
@@ -1263,6 +1180,34 @@ impl App {
         ui.rect(r, ui::PANEL);
         ui.rect_lines(r, ui::BORDER);
         ui.text_center(&text, r.center().x, r.y + 2.0, FONT_PX, ui::TEXT);
+    }
+
+    /// 구멍 곁에 서면(0319): 그 아래가 어떤 굴인지 — 길 지도 창의 설명 칸과 같은 그림·이름·글 + 내려가는 버튼.
+    /// 전에는 굴을 끝낼 때마다 길 지도 메뉴가 떴다. 자리는 위쪽 가운데(체력과 작은 지도 사이 — 아래쪽은 터치 버튼과 가방).
+    fn draw_exit_info(&self, ui: &Ui, kind: NodeKind, last: bool) {
+        let s = i18n::s();
+        let (name, desc) = node_text(Some(kind), last);
+        let r0 = Rect::new(76.0, 3.0, 194.0, 0.0);
+        let lines = ui::wrap(ui, tr(desc), r0.w - 12.0, FONT_PX);
+        let n = lines.len().min(4);
+        let r = Rect::new(r0.x, r0.y, r0.w, 17.0 + n as f32 * 11.0);
+        ui.rect(r, ui::PANEL);
+        ui.rect_lines(r, ui::BORDER);
+        draw_node_icon(ui, vec2(r.x + 10.0, r.y + 9.0), Some(kind), false);
+        let go = fill(s.ia_descend, &[&crate::ui::key(input::prompt(Act::Attack))]);
+        let gw = ui.text_w(&go, FONT_PX);
+        let name = ui.fit(tr(name), r.w - 22.0 - gw - 12.0, FONT_PX);
+        ui.text(&name, r.x + 22.0, r.y + 3.0, FONT_PX, ui::ACCENT);
+        ui.text_right(&go, r.right() - 5.0, r.y + 3.0, FONT_PX, ui::TEXT);
+        for (k, l) in lines.iter().take(n).enumerate() {
+            ui.text(
+                l,
+                r.x + 6.0,
+                r.y + 15.0 + k as f32 * 11.0,
+                FONT_PX,
+                ui::TEXT,
+            );
+        }
     }
 
     /// 마을 가게(마을의 포포, 0045): 탭 둘(0259) — 꾸미기(놓기)·짐 꾸리기(다음 런 가방). 위아래로 고르고 확인, 좌우로 탭.

@@ -196,7 +196,7 @@ impl App {
         self.scene = Scene::Game;
         // 길 가운데서 이었으면 곧장 다음 갈래를 고른다(닫으면 쉼터에 선다).
         if r.route.is_some() {
-            self.open_route(true);
+            self.open_route();
         }
     }
 }

@@ -276,7 +276,13 @@ impl Route {
     pub fn params(&self, at: (usize, usize)) -> Params {
         let n = self.node(at);
         let depth = self.depth_at(at.0);
-        match n.kind {
+        // 이 굴 끝에서 고를 다음 칸의 수(0319): 둘 넘으면 굴이 갈림길 방을 붙인다. 주인의 굴 다음은 쉼터라 없다.
+        let forks = if matches!(n.kind, NodeKind::Boss | NodeKind::Warren) {
+            0
+        } else {
+            n.next.len()
+        };
+        let prm = match n.kind {
             NodeKind::Burrow => Params {
                 rooms: 6,
                 goal: Goal::Pack,
@@ -318,7 +324,8 @@ impl Route {
                 passages: 1,
                 ..Params::new(depth + 1)
             },
-        }
+        };
+        Params { forks, ..prm }
     }
 }
 

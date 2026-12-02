@@ -381,11 +381,11 @@ strings! {
     // 튜토리얼: 라쿤 포포(docs/decisions/0023)
     popo_name, popo_hi, popo_hi2, popo_hi0, op_stop, petal_desc, toast_petal_trail, best_petal, popo_pickup, popo_combo, popo_heavy, popo_burrow, popo_emerge, popo_parry, popo_parry_skip, popo_special, popo_item, popo_item2, popo_menu, popo_save, popo_bye, tut_step, tut_heavy, tut_parry, tut_special, tut_item,
     // 스테이지 고리: 튜토리얼 보스·쉼터·길 지도·가게 (docs/decisions/0030~0032)
-    mob_chief, mob_chief_lore, mob_chief_atk, mob_chief_tip, toast_chief, toast_camp, toast_spring, toast_eat_full, toast_goal, tut_boss, popo_glade, bori_name, chief_intro_1, chief_intro_2, chief_beaten_1, chief_beaten_2, chief_beaten_3, chief_beaten_4, chief_beaten_5, camp_1, camp_2, camp_3, camp_again, bori_1, bori_2, bori_3, seat_1, node_burrow, node_burrow_desc, node_nest, node_nest_desc, node_cache, node_cache_desc, node_spring, node_spring_desc, node_elite, node_elite_desc, node_boss, node_boss_desc, node_warren, node_warren_desc, node_unknown, node_unknown_desc, route_title, route_hint, route_hint_back, shop_title, shop_seeds, shop_hi, shop_poor, shop_full, shop_thanks, shop_price, shop_heart, shop_heart_desc, shop_hint, ia_shop, ia_talk, ia_look, ia_open, ia_route, map_camp,
+    mob_chief, mob_chief_lore, mob_chief_atk, mob_chief_tip, toast_chief, toast_camp, toast_spring, toast_eat_full, toast_goal, tut_boss, popo_glade, bori_name, chief_intro_1, chief_intro_2, chief_beaten_1, chief_beaten_2, chief_beaten_3, chief_beaten_4, chief_beaten_5, camp_1, camp_2, camp_3, camp_again, bori_1, bori_2, bori_3, seat_1, node_burrow, node_burrow_desc, node_nest, node_nest_desc, node_cache, node_cache_desc, node_spring, node_spring_desc, node_elite, node_elite_desc, node_boss, node_boss_desc, node_warren, node_warren_desc, node_unknown, node_unknown_desc, route_title, route_hint_back, shop_title, shop_seeds, shop_hi, shop_poor, shop_full, shop_thanks, shop_price, shop_heart, shop_heart_desc, shop_hint, ia_shop, ia_talk, ia_look, ia_open, ia_route, map_camp,
     // 가게: 사기 전에 묻기
     shop_confirm, shop_yes, shop_no,
     // 장치별 안내(키보드·패드·터치)
-    v_touch, v_touch_out, v_touch_here, v_drag, v_stick, title_controls_touch, tab_hint_touch, route_hint_touch, route_hint_back_touch,
+    v_touch, v_touch_out, v_touch_here, v_drag, v_stick, title_controls_touch, tab_hint_touch, route_hint_back_touch,
     // 이야기 컷씬: 오프닝·보리·모모·엔딩(docs/decisions/0037, 0039)
     name_mom, name_halmae, name_momo, op_n1, op_n2, op_n3, op_mom_1, op_mom_2, bori_free, momo_r1, momo_r2, momo_r3, momo_r4, momo_r5, half_1, half_2, half_3, half_4, half_5, true_1, true_2, true_3, true_4, epi_1, epi_2, epi_clover,
     // 다회차: 앨범·도움 모드·기록 지우기·깨어날 때 한마디(docs/decisions/0041)
@@ -434,7 +434,7 @@ strings! {
     // 굴 미니맵·지도(0315)
     set_minimap, h_map, h_map_d,
     // 지도 탭의 층·범례(0316)
-    map_layer_here, map_layer_road, map_here, map_unseen, map_reward, map_long, map_chest, map_end,
+    map_layer_here, map_layer_road, map_here, map_unseen, map_reward, map_long, map_chest, map_end, map_fork,
     // 안내 나누기·마을 수첩(0269 2.6·2.7)
     h_signs, h_signs_d, h_road, h_road_d, h_hazards, h_hazards_d, h_nodes, h_nodes_d, h_tree, h_tree_d, h_journal, h_journal_d, h_knot, h_knot_d, notes_tab, vn_tree, vn_tree_d, vn_fire, vn_fire_d, vn_gate, vn_gate_d, vn_popo_d, vn_seat, vn_seat_d, vn_bori_d, vn_momo_d, vn_doto_d, vn_kongi_d, vn_clover_d, vn_halmae_d, vn_loop, vn_loop_d,
     h_doto, h_doto_d, h_run, h_run_d, h_rooms, h_rooms_d, enc_waves, enc_wave_next, enc_ambush, enc_hold, enc_hold_done, enc_hold_hud, enc_waves_hud,

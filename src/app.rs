@@ -543,7 +543,6 @@ pub struct App {
     last_ui: (f32, f32, f32),
     /// 길 지도: 고른 칸, 뒤로 닫을 수 있나(쉼터에서 열었을 때만).
     route_cursor: usize,
-    route_cancel: bool,
     /// 가게: 고른 줄, 방금 한 일(글, 남은 시간).
     shop_cursor: usize,
     shop_msg: Option<Say>,
@@ -752,7 +751,6 @@ impl App {
             hits: Vec::new(),
             last_ui: (1.0, 0.0, 0.0),
             route_cursor: 0,
-            route_cancel: false,
             shop_cursor: 0,
             shop_msg: None,
             shop_ask: None,
@@ -1160,7 +1158,7 @@ impl App {
                 Some(after::Do::SayRunStart) => {
                     self.say_story(crate::story::When::RunStart);
                 }
-                Some(after::Do::OpenRoute) => self.open_route(true),
+                Some(after::Do::OpenRoute) => self.open_route(),
                 None => {}
             }
         }

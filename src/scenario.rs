@@ -22,6 +22,7 @@ pub enum Scenario {
     DenGates,
     /// 통로 방 확인(0318): 시작방 바로 옆이 통로인 굴.
     DenPassage,
+    DenFork,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -174,7 +175,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 72] = [
+pub const LIST: [Entry; 73] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -369,6 +370,13 @@ pub const LIST: [Entry; 72] = [
         name: "확인: 통로 방",
         desc: "시작방 바로 옆이 통로 방인 굴(0318) — 싸움 없는 굽은 길, 굽이의 쉼 자리에 반딧불 하나, 길가에 부술 것. 통로를 지나면 싸움방이다. 작은 지도에서 통로는 칸이 아니라 띠로 보인다.",
         scenario: Scenario::DenPassage,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 갈림길",
+        desc: "굴 끝의 갈림길 방(0319) — 끝방(적은 치워 둠) 문 앞에서 시작한다. 문을 지나면 다음 굴로 내려가는 구멍이 둘·셋, 구멍 앞 바닥에 그 굴의 그림. 구멍 곁에 서면 위쪽에 이름·설명이 뜨고 공격 버튼으로 내려간다 — 길 지도 메뉴는 뜨지 않는다. 길 전체는 일시정지 → 지도 → 이번 길.",
+        scenario: Scenario::DenFork,
         prep: None,
     },
     Entry {
@@ -878,6 +886,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::DenMap => den_map(),
         Scenario::DenGates => den_gates(),
         Scenario::DenPassage => den_passage(),
+        Scenario::DenFork => den_fork(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1181,6 +1190,46 @@ fn den_passage() -> World {
     };
     w.adv.seed = (1..400).find(|&s| fits(s)).unwrap_or(1);
     w.enter_dungeon_now();
+    w
+}
+
+/// 시나리오 `Scenario::DenFork`의 월드(0319): 다음 칸이 가장 많이 갈리는 길 칸의 굴로 들어가, 적을 치운 끝방의 갈림길 문 앞에 선다.
+fn den_fork() -> World {
+    use crate::route::{Route, CHOICE_LAYERS};
+    let mut w = World::camp_start(1);
+    w.adv.events.clear();
+    // 같은 빌드는 같은 굴: 길과 굴의 씨앗을 고정한다(세 갈래가 나는 첫 씨앗).
+    let widest = |r: &Route| {
+        (0..CHOICE_LAYERS)
+            .flat_map(|l| (0..r.layers[l].len()).map(move |i| (l, i)))
+            .max_by_key(|&(l, i)| r.layers[l][i].next.len())
+            .unwrap_or((0, 0))
+    };
+    let mut route = (1..200u64)
+        .map(|seed| Route::generate(seed, 1, false))
+        .find(|r| r.node(widest(r)).next.len() >= 3)
+        .unwrap_or_else(|| Route::generate(1, 1, false));
+    route.at = Some(widest(&route));
+    w.adv.route = Some(route);
+    w.adv.seed = 0x0319;
+    w.enter_route_node_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        for r in &mut d.rooms {
+            r.enemies.clear();
+            r.reserve.clear();
+        }
+    }
+    let spot = w.adv.dungeon.as_ref().and_then(|d| {
+        let door = d.fork_door()?;
+        let c = crate::dungeon::room_rect(crate::dungeon::room_at(door)).center();
+        Some(door + (c - door).normalize_or_zero() * 44.0)
+    });
+    if let Some(p) = spot {
+        w.adv.current_room = crate::dungeon::room_at(p);
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
     w
 }
 

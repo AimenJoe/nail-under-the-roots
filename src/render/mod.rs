@@ -28,6 +28,7 @@ mod help;
 mod hud;
 mod lights;
 pub mod minimap;
+pub mod node_icon;
 mod props;
 mod shadow;
 mod sorted;
