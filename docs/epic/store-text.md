@@ -120,6 +120,17 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### (낼 때 날짜) — 1.0.3 (빌드 `1.0.3-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.2-15e3cca)
+    Quality-of-life update: burrow minimap, lighting, and room layout variety.
+    No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
+    - Minimap: a small map in the top-right corner of burrows shows visited rooms, outlines of rooms behind doors, and the reward each room gives. It can be turned off in Settings.
+    - Map tab (pause menu): draws the terrain of visited rooms and marks the current screen; a second layer shows the whole route.
+    - Lighting: glowing mushrooms and carried light cast shadows shaped like nearby characters and objects; a faint ambient shadow is always present. Visual only.
+    - Burrow layout: doors are placed at varying spots and some are wide; short winding passages with no combat connect some rooms; wide rooms can be L-shaped or 2x2; the camera leans toward the next room near an open door.
+    - About one combat room per burrow does not lock its doors; its enemies follow the player through the doors. Same enemies, same damage, same rewards as before.
+    - The route map opened at the end of a burrow can be closed and reopened.
+    - No new enemies, weapons, items, currencies, or story content. Text updated in all 11 languages.
+
 ### 2026-12-01 — 1.0.2 (빌드 `1.0.2-15e3cca-windows`·`-macos`, 앞 빌드 1.0.1-9b4480d — 2026-11-25부터 Live)
     Content update: village side activities, new art, and fixes.
     No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
