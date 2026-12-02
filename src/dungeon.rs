@@ -30,6 +30,8 @@ pub enum RoomKind {
     Treasure,
     Rest,
     Boss,
+    /// 통로(0318): 싸움 없는 굽은 길. 문 둘을 잇는다.
+    Passage,
 }
 
 /// 문 방향: 위, 오른쪽, 아래, 왼쪽.
@@ -88,6 +90,10 @@ pub struct DRoom {
     pub bounty: Option<Bounty>,
     /// 방 지형(0244·0257).
     pub layout: Layout,
+    /// 통로 방(0318)의 쉼 자리(가운데 굽이, 월드 px) — 처음 들어서면 여기에 반딧불이 떠 있다.
+    pub nook: Option<Vec2>,
+    /// 통로 방(0318)의 길(가운데 줄의 꺾이는 점들, 문턱에서 문턱까지, 월드 px) — 흙길이 이 줄을 따라 난다.
+    pub trail: Vec<Vec2>,
 }
 
 /// 방의 싸움 짜임(0257, 사장 "방들이 너무 반복되는 느낌"): 늘 "들어서면 잠기고 다 잡으면 열림"이던 것을 넷으로.
@@ -143,6 +149,28 @@ pub struct Mark {
 pub const MID_GATES: [Gate; 4] = [Gate::mid(0), Gate::mid(1), Gate::mid(2), Gate::mid(3)];
 
 impl DRoom {
+    /// 아직 아무것도 정하지 않은 싸움방(자리·문은 부르는 쪽이 채운다).
+    fn blank(&self) -> DRoom {
+        DRoom {
+            at: self.at,
+            kind: RoomKind::Combat,
+            links: [false; 4],
+            gates: MID_GATES,
+            cleared: false,
+            visited: false,
+            enemies: Vec::new(),
+            elite: false,
+            hall: None,
+            encounter: Encounter::Clear,
+            reserve: Vec::new(),
+            entry: Entry::Wake,
+            bounty: None,
+            layout: Layout::Plain,
+            nook: None,
+            trail: Vec::new(),
+        }
+    }
+
     /// 이 방의 월드 사각형.
     pub fn rect(&self) -> Rect {
         room_rect(self.at)
@@ -383,6 +411,8 @@ pub struct Params {
     pub elite: bool,
     /// 넓은 방(이어진 싸움방 둘을 하나로, 0244)을 몇 개까지.
     pub halls: usize,
+    /// 통로 방(0318)을 몇 개까지. 싸움방 수는 그대로다(통로가 된 만큼 싸움방을 하나 더 뻗는다).
+    pub passages: usize,
 }
 
 impl Params {
@@ -399,6 +429,7 @@ impl Params {
             biome: Biome::Meadow,
             elite: false,
             halls: 0,
+            passages: 0,
         }
     }
 
@@ -411,6 +442,7 @@ impl Params {
             rest: true,
             start_exit: true,
             halls: 1,
+            passages: 2,
             ..Self::new(depth)
         }
     }
@@ -437,6 +469,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         entry: Entry::Wake,
         bounty: None,
         layout: Layout::Plain,
+        nook: None,
+        trail: Vec::new(),
     }];
     // 가지 뻗기
     let mut guard = 0;
@@ -468,6 +502,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             entry: Entry::Wake,
             bounty: None,
             layout: Layout::Plain,
+            nook: None,
+            trail: Vec::new(),
         });
     }
     // 고리 하나: 이웃인데 안 이어진 쌍(큰 굴만)
@@ -484,9 +520,62 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             }
         }
     }
-    // 시작에서의 거리(BFS) → 보스
+    // 통로 방(0318): 문이 꼭 둘인 싸움방을 통로로 바꾸고, 그만큼 싸움방을 하나 더 뻗는다(싸움방 수는 그대로).
+    // 통로끼리는 맞닿지 않게. 굴 모양 난수와 따로라 통로가 없는 굴은 예전 그대로다.
+    let mut prng = Rng::new((seed ^ 0x9A55_0318) | 1);
+    for _ in 0..prm.passages {
+        let next_to = |rooms: &[DRoom], i: usize, d: usize| {
+            let at = (rooms[i].at.0 + DIRS[d].0, rooms[i].at.1 + DIRS[d].1);
+            rooms.iter().position(|r| r.at == at)
+        };
+        let fit: Vec<usize> = (1..rooms.len())
+            .filter(|&i| {
+                rooms[i].kind == RoomKind::Combat
+                    && rooms[i].links.iter().filter(|l| **l).count() == 2
+                    && (0..4).all(|d| {
+                        !rooms[i].links[d]
+                            || next_to(&rooms, i, d)
+                                .is_some_and(|j| rooms[j].kind != RoomKind::Passage)
+                    })
+            })
+            .collect();
+        if fit.is_empty() {
+            break;
+        }
+        let i = fit[prng.below(fit.len() as u64) as usize];
+        rooms[i].kind = RoomKind::Passage;
+        rooms[i].cleared = true;
+        for _ in 0..400 {
+            let j = prng.below(rooms.len() as u64) as usize;
+            let d = prng.below(4) as usize;
+            let at = (rooms[j].at.0 + DIRS[d].0, rooms[j].at.1 + DIRS[d].1);
+            let taken = rooms.iter().any(|r| r.at == at);
+            if rooms[j].kind == RoomKind::Passage
+                || taken
+                || at.0 < 0
+                || at.1 < 0
+                || at.0 >= GRID
+                || at.1 >= GRID
+            {
+                continue;
+            }
+            rooms[j].links[d] = true;
+            let mut links = [false; 4];
+            links[(d + 2) % 4] = true;
+            rooms.push(DRoom {
+                at,
+                links,
+                ..rooms[i].blank()
+            });
+            break;
+        }
+    }
+    // 시작에서의 거리(BFS) → 보스(통로는 끝방이 되지 않는다)
     let dist = distances(&rooms, start);
-    let boss = (0..rooms.len()).max_by_key(|&i| dist[i]).unwrap_or(0);
+    let boss = (0..rooms.len())
+        .filter(|&i| rooms[i].kind != RoomKind::Passage)
+        .max_by_key(|&i| dist[i])
+        .unwrap_or(0);
     rooms[boss].kind = match prm.goal {
         Goal::Boss | Goal::Pack => RoomKind::Boss,
         Goal::Treasure => RoomKind::Treasure,
@@ -614,6 +703,34 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         }
         // 방 모양(0063): 모서리·가장자리 혹·바위 무리. 굴 모양 난수와 따로라 같은 시드면 방 배치·적은 그대로다.
         let layout = room.layout;
+        if room.kind == RoomKind::Passage {
+            let (path, bend) = carve_passage(&mut grid, room, seed ^ hash_at(room.at));
+            room.nook = Some(cell_center(ox + bend.0, oy + bend.1));
+            // 흙길: 문턱 → 길의 꺾이는 점들 → 문턱.
+            let dirs: Vec<usize> = (0..4).filter(|&d| room.links[d]).collect();
+            let turns = (1..path.len().saturating_sub(1))
+                .filter(|&k| (path[k].0 == path[k - 1].0) != (path[k + 1].0 == path[k].0));
+            room.trail = std::iter::once(room.door_pos(dirs[0]))
+                .chain(
+                    std::iter::once(0)
+                        .chain(turns)
+                        .chain(std::iter::once(path.len() - 1))
+                        .map(|k| cell_center(ox + path[k].0, oy + path[k].1)),
+                )
+                .chain(std::iter::once(
+                    room.door_pos(*dirs.last().unwrap_or(&dirs[0])),
+                ))
+                .collect();
+            passage_breakables(
+                &grid,
+                &mut props,
+                room,
+                &path,
+                seed ^ hash_at(room.at) ^ 0xB4EA_4B1E,
+                prm.biome,
+            );
+            continue;
+        }
         shape_room(&mut grid, room, seed ^ hash_at(room.at));
         match room.kind {
             RoomKind::Start => {
@@ -832,14 +949,14 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                     );
                 }
             }
-            RoomKind::Rest => {}
+            RoomKind::Rest | RoomKind::Passage => {}
         }
         // 부술 수 있는 것(0175): 싸움방·끝방 1~3개, 쉼방 2~3개, 시작방 1개. 굴 모양·적·덤불과 다른 난수.
         let n_break = match room.kind {
             RoomKind::Combat | RoomKind::Boss => 1 + rng_at(seed, room.at, 0xB4EA_4B1E).below(3),
             RoomKind::Rest => 2 + rng_at(seed, room.at, 0xB4EA_4B1E).below(2),
             RoomKind::Start => 1,
-            RoomKind::Treasure => 0,
+            RoomKind::Treasure | RoomKind::Passage => 0,
         } as usize;
         let marks: Vec<Vec2> = room
             .enemies
@@ -1170,14 +1287,32 @@ fn scatter_gates(rooms: &mut [DRoom], seed: u64, goal_at: (i32, i32)) {
             let back = (d + 2) % 4;
             let mut rng = rng_at(seed, at, 0x6A7E_0317 ^ d as u64);
             let (lo, hi) = if d == 2 { GATE_X } else { GATE_Y };
+            // 통로(0318)의 두 문이 이웃한 변에 나면 서로 먼 쪽으로: 가까우면 길을 굽혀도 모서리로 질러간다.
+            let far = |k: usize, dir: usize, g: Gate| {
+                rooms[k].kind != RoomKind::Passage
+                    || (0..4).all(|o| {
+                        !rooms[k].links[o]
+                            || o == dir
+                            || o % 2 == dir % 2
+                            || match o {
+                                0 => g.at >= 6,
+                                1 => g.at <= 8,
+                                2 => g.at <= 5,
+                                _ => g.at >= 10,
+                            }
+                    })
+            };
             let pick = |len: u8, rng: &mut Rng| -> Option<Gate> {
                 let fit: Vec<Gate> = (lo..=hi + 1 - len)
                     .map(|at| Gate { at, len })
                     .filter(|g| gate_fits(&rooms[i], d, *g) && gate_fits(&rooms[j], back, *g))
+                    .filter(|g| far(i, d, *g) && far(j, back, *g))
                     .collect();
                 (!fit.is_empty()).then(|| fit[rng.below(fit.len() as u64) as usize])
             };
-            let wide = rng.chance(t::GATE_WIDE_CHANCE);
+            // 통로(0318)에 닿는 문은 두 칸만 — 길이 세 칸 너비다.
+            let narrow = [i, j].iter().any(|&k| rooms[k].kind == RoomKind::Passage);
+            let wide = rng.chance(t::GATE_WIDE_CHANCE) && !narrow;
             let len = if d == 2 {
                 4 + rng.below(3) as u8
             } else {
@@ -1198,6 +1333,215 @@ fn rng_at(seed: u64, at: (i32, i32), salt: u64) -> Rng {
     Rng::new((seed ^ hash_at(at) ^ salt) | 1)
 }
 
+/// 그 지대의 부술 수 있는 것.
+fn local_breakable(biome: Biome) -> crate::room::Breakable {
+    use crate::room::Breakable;
+    match biome {
+        Biome::Meadow => Breakable::Mound,
+        Biome::Roots => Breakable::Gall,
+        Biome::Deep => Breakable::RockPile,
+        Biome::Silk => Breakable::SilkBall,
+        // 물길 굴(0275): 젖은 강돌(사장이 시안 D를 고름, 2026-11-03).
+        Biome::Water => Breakable::RiverStone,
+    }
+}
+
+/// 통로 방(0318, 사장 "각 스테이지가 너무 따로따로 방처럼"): 벽으로 찬 칸에 두 문을 잇는 **굽은 길**(세 칸 너비)을 판다.
+/// 문에서는 곧게 들어서고, 굽이 하나(마주 보는 문이면 둘)를 거쳐 다른 문으로 곧게 나간다 — 굽이는 길이 제 몸과 겹치지 않고
+/// 걷는 길이가 `PASSAGE_WALK`칸쯤 되는 것 가운데서 고른다. 굽이 둘레는 한 칸 더 넓다(쉼 자리). 돌려주는 것: 길의 가운데 줄(문에서 문까지 차례대로)과 굽이 칸(방 칸).
+fn carve_passage(
+    grid: &mut Grid,
+    room: &DRoom,
+    seed: u64,
+) -> (Vec<(usize, usize)>, (usize, usize)) {
+    let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
+    for y in 2..ROOM_H - 1 {
+        for x in 1..ROOM_W - 1 {
+            grid.set(ox + x, oy + y, Cell::Wall);
+        }
+    }
+    let mut rng = Rng::new((seed ^ 0x9A55_0318) | 1);
+    // 문 안쪽 첫 칸(길의 가운데 줄): 세 칸 너비가 두 칸 문을 다 덮는다.
+    let mouth = |d: usize| {
+        let a = room.gates[d].at as usize;
+        match d {
+            0 => (a, 3),
+            1 => (17, a),
+            2 => (a, 9),
+            _ => (2, a),
+        }
+    };
+    let dirs: Vec<usize> = (0..4).filter(|&d| room.links[d]).collect();
+    let (da, db) = (dirs[0], *dirs.last().unwrap_or(&dirs[0]));
+    let (a, b) = (mouth(da), mouth(db));
+    // 굽이(들)를 거치는 가운데 줄. 문에서는 벽에 곧게: 위·아래 문은 세로 먼저, 옆문은 가로 먼저 — 나가는 문에도 곧게 닿는다.
+    let trace = |via: &[(usize, usize)]| -> Vec<(usize, usize)> {
+        let mut path: Vec<(usize, usize)> = Vec::new();
+        let mut at = a;
+        let mut walk =
+            |to: (usize, usize), vertical_first: bool, path: &mut Vec<(usize, usize)>| {
+                let corner = if vertical_first {
+                    (at.0, to.1)
+                } else {
+                    (to.0, at.1)
+                };
+                for stop in [corner, to] {
+                    while at != stop {
+                        path.push(at);
+                        at.0 = at.0 + (at.0 < stop.0) as usize - (at.0 > stop.0) as usize;
+                        at.1 = at.1 + (at.1 < stop.1) as usize - (at.1 > stop.1) as usize;
+                    }
+                }
+            };
+        for (k, &m) in via.iter().enumerate() {
+            walk(
+                m,
+                if k == 0 { da.is_multiple_of(2) } else { false },
+                &mut path,
+            );
+        }
+        walk(b, !db.is_multiple_of(2), &mut path);
+        path.push(b);
+        path
+    };
+    // 길이 제 몸에 다가붙지 않는가: 길을 따라 여섯 칸 넘게 떨어진 두 칸이 네 칸 안에 있으면(세 칸 너비의 띠 둘이 맞닿는다)
+    // 길이 아니라 빈터가 되거나, 갔다가 되돌아오는 막다른 가지가 된다.
+    // 곧은 구간은 세 걸음 넘게: 한두 칸 비끼는 굽이는 띠가 겹쳐 굽이로 안 보이고 길만 뚱뚱해진다.
+    let clean = |path: &[(usize, usize)]| -> bool {
+        let apart = path.iter().enumerate().all(|(i, p)| {
+            path.iter()
+                .skip(i + 7)
+                .all(|q| p.0.abs_diff(q.0).max(p.1.abs_diff(q.1)) >= 4)
+        });
+        let mut run = 0;
+        let mut runs_ok = true;
+        for k in 1..path.len() {
+            let turn = k >= 2 && (path[k].0 == path[k - 1].0) != (path[k - 1].0 == path[k - 2].0);
+            if turn {
+                runs_ok &= run >= 3;
+                run = 0;
+            }
+            run += 1;
+        }
+        apart && runs_ok && run >= 3
+    };
+    // 후보: 굽이 하나(어디든)와, 같은 줄이나 같은 칸에 놓인 굽이 둘(Z자·옆으로 비껴 갔다 돌아오기). 제 몸에 붙는 길은 `clean`이 거른다.
+    let spots: Vec<(usize, usize)> = (3..=9)
+        .flat_map(|y| (4..=15).map(move |x| (x, y)))
+        .collect();
+    let mut cands: Vec<Vec<(usize, usize)>> = spots.iter().map(|m| vec![*m]).collect();
+    for &m in &spots {
+        for &n in &spots {
+            if m != n && (m.0 == n.0 || m.1 == n.1) {
+                cands.push(vec![m, n]);
+            }
+        }
+    }
+    let want =
+        t::PASSAGE_WALK.0 + rng.below((t::PASSAGE_WALK.1 - t::PASSAGE_WALK.0 + 1) as u64) as usize;
+    let scored: Vec<(usize, &Vec<(usize, usize)>)> = cands
+        .iter()
+        .map(|v| (trace(v), v))
+        .filter(|(p, _)| clean(p))
+        .map(|(p, v)| (p.len().abs_diff(want), v))
+        .collect();
+    let best = scored.iter().map(|(d, _)| *d).min();
+    let close: Vec<&Vec<(usize, usize)>> = scored
+        .iter()
+        .filter(|(d, _)| Some(*d) == best)
+        .map(|(_, v)| *v)
+        .collect();
+    let via = if close.is_empty() {
+        vec![(10, 6)]
+    } else {
+        close[rng.below(close.len() as u64) as usize].clone()
+    };
+    let path = trace(&via);
+    // 쉼 자리: 굽이(둘이면 그 사이 한가운데).
+    let bend = (
+        (via[0].0 + via[via.len() - 1].0) / 2,
+        (via[0].1 + via[via.len() - 1].1) / 2,
+    );
+    let mut open = |x: usize, y: usize| {
+        if (1..=18).contains(&x) && (2..=10).contains(&y) {
+            grid.set(ox + x, oy + y, Cell::Floor);
+        }
+    };
+    for &(x, y) in &path {
+        for dy in 0..3 {
+            for dx in 0..3 {
+                open(x + dx - 1, y + dy - 1);
+            }
+        }
+    }
+    // 쉼 자리: 굽이 둘레 5×5(모서리는 뺀다 — 둥글게).
+    for dy in 0..5usize {
+        for dx in 0..5usize {
+            if !(dx % 4 == 0 && dy % 4 == 0) {
+                open(bend.0 + dx - 2, bend.1 + dy - 2);
+            }
+        }
+    }
+    (path, bend)
+}
+
+/// 통로 방의 부술 것(0318) 하나~둘: 길 가장자리(가운데 줄 바로 옆 칸)에, 문 앞 세 칸과 굽이 한가운데는 비운다. 서로 두 칸 넘게 띄운다.
+fn passage_breakables(
+    grid: &Grid,
+    props: &mut Vec<Prop>,
+    room: &DRoom,
+    path: &[(usize, usize)],
+    seed: u64,
+    biome: Biome,
+) {
+    use crate::room::Breakable;
+    let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
+    let mut rng = Rng::new(seed | 1);
+    let (Some(&a), Some(&b)) = (path.first(), path.last()) else {
+        return;
+    };
+    let far =
+        |c: (usize, usize), p: (usize, usize), n: usize| c.0.abs_diff(p.0) + c.1.abs_diff(p.1) > n;
+    let mut edge: Vec<(usize, usize)> = Vec::new();
+    for y in 2..=10usize {
+        for x in 1..=18usize {
+            let on_path = path.contains(&(x, y));
+            let beside = path
+                .iter()
+                .any(|p| p.0.abs_diff(x) <= 1 && p.1.abs_diff(y) <= 1);
+            if !on_path
+                && beside
+                && grid.get(ox + x, oy + y) == Cell::Floor
+                && far((x, y), a, 3)
+                && far((x, y), b, 3)
+            {
+                edge.push((x, y));
+            }
+        }
+    }
+    let mut put: Vec<(usize, usize)> = Vec::new();
+    for _ in 0..1 + rng.below(2) {
+        for _ in 0..12 {
+            if edge.is_empty() {
+                return;
+            }
+            let c = edge[rng.below(edge.len() as u64) as usize];
+            if put.iter().all(|p| far(c, *p, 2)) {
+                put.push(c);
+                props.push(Prop {
+                    rect: cell_rect(ox + c.0, oy + c.1),
+                    kind: PropKind::Breakable(if rng.chance(0.25) {
+                        Breakable::Mound
+                    } else {
+                        local_breakable(biome)
+                    }),
+                });
+                break;
+            }
+        }
+    }
+}
+
 /// 부술 수 있는 것(0175) `n`개: 문 앞 십자 길·`KEEP` 자리·소품·덤불·그물 칸을 피해 바닥 칸에. 생김새는 지대 것이
 /// 대부분, 가끔 흙더미. 소품이라 막고, 깨지면 빠진다(`World::prop_break`).
 #[allow(clippy::too_many_arguments)]
@@ -1215,14 +1559,7 @@ fn breakables(
     use crate::room::Breakable;
     let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
     let mut rng = Rng::new(seed | 1);
-    let local = match biome {
-        Biome::Meadow => Breakable::Mound,
-        Biome::Roots => Breakable::Gall,
-        Biome::Deep => Breakable::RockPile,
-        Biome::Silk => Breakable::SilkBall,
-        // 물길 굴(0275): 젖은 강돌(사장이 시안 D를 고름, 2026-11-03).
-        Biome::Water => Breakable::RiverStone,
-    };
+    let local = local_breakable(biome);
     for _ in 0..n {
         for _ in 0..12 {
             let x = 2 + rng.below(16) as usize;
@@ -1951,10 +2288,13 @@ mod tests {
                 .unwrap();
             for r in &d.rooms {
                 let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
-                // 가운데에서 걸어서 닿는 칸(문 칸까지).
+                // 가운데(통로 방은 쉼 자리)에서 걸어서 닿는 칸(문 칸까지).
+                let from = r.nook.map_or((10usize, 6usize), |n| {
+                    ((n.x / 16.0) as usize - ox, (n.y / 16.0) as usize - oy)
+                });
                 let mut seen = vec![false; ROOM_W * ROOM_H];
-                let mut q = std::collections::VecDeque::from([(10usize, 6usize)]);
-                seen[6 * ROOM_W + 10] = true;
+                let mut q = std::collections::VecDeque::from([from]);
+                seen[from.1 * ROOM_W + from.0] = true;
                 while let Some((x, y)) = q.pop_front() {
                     for (dx, dy) in DIRS {
                         let (nx, ny) = (x as i32 + dx, y as i32 + dy);
@@ -2037,6 +2377,115 @@ mod tests {
         );
     }
 
+    /// 통로 방(0318): 싸움방 수는 그대로고(통로만큼 방이 는다), 통로는 문이 꼭 둘·적 없음·이미 비움·끝방 아님, 통로끼리 맞닿지 않는다.
+    /// 길은 두 문을 잇고(문 칸에서 문 칸까지 걸어서 닿는다) 방의 대부분은 벽, 쉼 자리는 바닥, 부술 것은 길 위 바닥에 하나~둘.
+    #[test]
+    fn passages_wind_between_two_doors_and_keep_the_fight_count() {
+        let mut seen = 0;
+        for seed in 1..80u64 {
+            let with = Params {
+                passages: 2,
+                rooms: 7,
+                halls: 1,
+                ..Params::new(1)
+            };
+            let (d, room) = generate(seed, &with);
+            let (plain, _) = generate(
+                seed,
+                &Params {
+                    passages: 0,
+                    ..with
+                },
+            );
+            let fights = |d: &Dungeon| {
+                d.rooms
+                    .iter()
+                    .filter(|r| matches!(r.kind, RoomKind::Combat | RoomKind::Boss))
+                    .count()
+            };
+            assert_eq!(fights(&d), fights(&plain), "seed {seed} 싸움방 수");
+            let dist = distances(&d.rooms, d.start);
+            assert!(dist.iter().all(|x| *x != u32::MAX), "seed {seed} 이어짐");
+            let g = room.grid.as_ref().unwrap();
+            for r in d.rooms.iter().filter(|r| r.kind == RoomKind::Passage) {
+                seen += 1;
+                let doors: Vec<usize> = (0..4).filter(|&k| r.links[k]).collect();
+                assert_eq!(doors.len(), 2, "seed {seed} 문 둘");
+                assert!(r.cleared && r.enemies.is_empty() && r.reserve.is_empty());
+                assert!(r.bounty.is_none() && r.hall.is_none());
+                for &k in &doors {
+                    let n = d.room((r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1)).unwrap();
+                    assert_ne!(n.kind, RoomKind::Passage, "seed {seed} 통로끼리 맞닿음");
+                    assert_eq!(r.gates[k].len, 2, "seed {seed} 통로 문은 두 칸");
+                }
+                let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
+                let door_cell = |k: usize| {
+                    let a = r.gates[k].at as usize;
+                    match k {
+                        0 => (a, 1),
+                        1 => (ROOM_W - 1, a),
+                        2 => (a, ROOM_H - 1),
+                        _ => (0, a),
+                    }
+                };
+                // 한 문에서 다른 문까지(소품이 막은 칸은 피해서) 걸어서 닿는다.
+                let blocked = |x: usize, y: usize| {
+                    g.get(ox + x, oy + y) == Cell::Wall
+                        || room
+                            .props
+                            .iter()
+                            .any(|p| p.rect.contains(cell_center(ox + x, oy + y)))
+                };
+                let mut seen_cell = vec![false; ROOM_W * ROOM_H];
+                let s = door_cell(doors[0]);
+                let mut q = std::collections::VecDeque::from([s]);
+                seen_cell[s.1 * ROOM_W + s.0] = true;
+                while let Some((x, y)) = q.pop_front() {
+                    for (dx, dy) in DIRS {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx < 0 || ny < 0 || nx >= ROOM_W as i32 || ny >= ROOM_H as i32 {
+                            continue;
+                        }
+                        let (nx, ny) = (nx as usize, ny as usize);
+                        if !seen_cell[ny * ROOM_W + nx] && !blocked(nx, ny) {
+                            seen_cell[ny * ROOM_W + nx] = true;
+                            q.push_back((nx, ny));
+                        }
+                    }
+                }
+                let e = door_cell(doors[1]);
+                assert!(
+                    seen_cell[e.1 * ROOM_W + e.0],
+                    "seed {seed} {:?} 길이 끊김",
+                    r.at
+                );
+                let floor = (2..=10)
+                    .flat_map(|y| (1..=18).map(move |x| (x, y)))
+                    .filter(|&(x, y)| g.get(ox + x, oy + y) == Cell::Floor)
+                    .count();
+                assert!((40..=110).contains(&floor), "seed {seed} 길 넓이 {floor}");
+                let nook = r.nook.expect("쉼 자리");
+                assert_eq!(room.cell_at(nook), Some(Cell::Floor));
+                assert!(r.rect().contains(nook));
+                let n = room
+                    .props
+                    .iter()
+                    .filter(|p| r.rect().contains(p.rect.center()))
+                    .inspect(|p| {
+                        assert!(matches!(p.kind, PropKind::Breakable(_)));
+                        assert_eq!(room.cell_at(p.rect.center()), Some(Cell::Floor));
+                        assert!(
+                            p.rect.center().distance(nook) > 12.0,
+                            "쉼 자리 한가운데는 비운다"
+                        );
+                    })
+                    .count();
+                assert!((1..=2).contains(&n), "seed {seed} 부술 것 {n}");
+            }
+        }
+        assert!(seen > 80, "통로가 대부분의 굴에 있다: {seen}");
+    }
+
     /// 방 모양(0063): 적·상자·출구 자리와 문 앞 길은 바닥이고, 방 안 바닥은 다 이어지며, 대부분 방은 네모가 아니다.
     #[test]
     fn shaped_rooms_keep_spawns_and_stay_connected() {
@@ -2047,6 +2496,10 @@ mod tests {
             let g = room.grid.as_ref().unwrap();
             for r in &d.rooms {
                 let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
+                if r.kind == RoomKind::Passage {
+                    // 통로 방(0318)은 `passages_wind_between_two_doors_and_keep_the_fight_count`가 본다.
+                    continue;
+                }
                 if let Layout::Template(..) = r.layout {
                     // 틀 방(0257)은 `templates_keep_lanes_spots_and_connect`가 본다. 적은 바닥에.
                     for (_, p) in r.enemies.iter().chain(r.reserve.iter().flatten()) {

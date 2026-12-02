@@ -47,7 +47,7 @@ fn kind_glyph(k: RoomKind) -> Option<&'static [&'static str]> {
         RoomKind::Rest => Some(&["..#..", ".###.", "#####", "#####", ".###."]),
         RoomKind::Treasure => Some(&["#######", "#.....#", "###.###", "#.....#", "#######"]),
         RoomKind::Boss => Some(&["#######", ".#####.", "..###..", "...#..."]),
-        RoomKind::Start | RoomKind::Combat => None,
+        RoomKind::Start | RoomKind::Combat | RoomKind::Passage => None,
     }
 }
 
@@ -98,7 +98,7 @@ pub fn kind_color(k: RoomKind) -> Color {
         RoomKind::Boss => Color::new(0.62, 0.20, 0.22, 1.0),
         RoomKind::Treasure => Color::new(0.86, 0.70, 0.28, 1.0),
         RoomKind::Rest => Color::new(0.30, 0.62, 0.42, 1.0),
-        RoomKind::Start | RoomKind::Combat => Color::new(0.40, 0.33, 0.44, 1.0),
+        RoomKind::Start | RoomKind::Combat | RoomKind::Passage => Color::new(0.40, 0.33, 0.44, 1.0),
     }
 }
 
@@ -170,7 +170,31 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
         match m.kind {
             Some(k) => {
                 let c = kind_color(k);
-                paint(r, c);
+                if k == RoomKind::Passage {
+                    // 통로(0318): 칸을 채우지 않고 문에서 가운데로 가는 띠만 — 방이 아니라 길로 읽히게.
+                    let (bw, bh) = ((r.w / 3.0).floor().max(2.0), (r.h / 3.0).floor().max(1.0));
+                    let (cx, cy) = (
+                        (r.x + (r.w - bw) / 2.0).round(),
+                        (r.y + (r.h - bh) / 2.0).round(),
+                    );
+                    paint(Rect::new(cx, cy, bw, bh), c);
+                    for (k, open) in m.doors.iter().enumerate() {
+                        if !open {
+                            continue;
+                        }
+                        paint(
+                            match k {
+                                0 => Rect::new(cx, r.y, bw, cy - r.y),
+                                1 => Rect::new(cx + bw, cy, r.right() - cx - bw, bh),
+                                2 => Rect::new(cx, cy + bh, bw, r.bottom() - cy - bh),
+                                _ => Rect::new(r.x, cy, cx - r.x, bh),
+                            },
+                            c,
+                        );
+                    }
+                } else {
+                    paint(r, c);
+                }
                 // 넓은 방(0244): 짝 방 쪽 틈을 같은 색으로 메워 한 방으로.
                 match m.hall.map(|k| DIRS[k]) {
                     Some((1, 0)) => paint(Rect::new(r.right(), r.y, st.gap.x, r.h), c),

@@ -281,6 +281,11 @@ pub fn decor_cell(d: Decor) -> (u32, u32) {
 pub fn dungeon_paths(d: &crate::dungeon::Dungeon) -> Vec<(Vec2, Vec2)> {
     let mut out = Vec::new();
     for r in &d.rooms {
+        // 통로 방(0318)은 굽은 길을 따라.
+        if !r.trail.is_empty() {
+            out.extend(r.trail.windows(2).map(|w| (w[0], w[1])));
+            continue;
+        }
         let c = r.rect().center() + vec2(0.0, 8.0);
         for (i, linked) in r.links.iter().enumerate() {
             if !*linked {

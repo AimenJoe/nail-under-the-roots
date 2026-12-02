@@ -20,6 +20,8 @@ pub enum Scenario {
     DenMap,
     /// 문 자리 확인(0317): 시작방에 옮겨진 문과 넓게 튼 문이 있는 굴, 방은 모두 비운 채로.
     DenGates,
+    /// 통로 방 확인(0318): 시작방 바로 옆이 통로인 굴.
+    DenPassage,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -172,7 +174,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 71] = [
+pub const LIST: [Entry; 72] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -360,6 +362,13 @@ pub const LIST: [Entry; 71] = [
         name: "확인: 문 자리",
         desc: "문이 변 가운데가 아닌 굴(0317) — 시작방 위쪽은 넓게 튼 문, 옆문은 가운데에서 옮겨진 문. 방은 모두 비워 두었으니 걸어 다니며 문 자리·넓은 문 너머로 보이는 옆 방·문 앞 버섯과 바닥 표지를 본다.",
         scenario: Scenario::DenGates,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 통로 방",
+        desc: "시작방 바로 옆이 통로 방인 굴(0318) — 싸움 없는 굽은 길, 굽이의 쉼 자리에 반딧불 하나, 길가에 부술 것. 통로를 지나면 싸움방이다. 작은 지도에서 통로는 칸이 아니라 띠로 보인다.",
+        scenario: Scenario::DenPassage,
         prep: None,
     },
     Entry {
@@ -868,6 +877,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Exit => exit(),
         Scenario::DenMap => den_map(),
         Scenario::DenGates => den_gates(),
+        Scenario::DenPassage => den_passage(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1149,6 +1159,28 @@ fn den_gates() -> World {
             r.reserve.clear();
         }
     }
+    w
+}
+
+/// 시나리오 `Scenario::DenPassage`의 월드(0318): 시작방과 맞닿은 방이 통로인 굴을 찾아 들어간다(싸움은 그대로 — 통로 뒤의 박자를 본다).
+fn den_passage() -> World {
+    use crate::dungeon::{generate, Params, RoomKind, DIRS};
+    let mut w = World::field();
+    let fits = |seed: u64| {
+        let (d, _) = generate(
+            seed.wrapping_add(0x9E37_79B9),
+            &Params::classic(w.adv.depth),
+        );
+        d.room(d.start).is_some_and(|r| {
+            (0..4).any(|k| {
+                r.links[k]
+                    && d.room((r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1))
+                        .is_some_and(|n| n.kind == RoomKind::Passage)
+            })
+        })
+    };
+    w.adv.seed = (1..400).find(|&s| fits(s)).unwrap_or(1);
+    w.enter_dungeon_now();
     w
 }
 

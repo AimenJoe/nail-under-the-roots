@@ -1455,6 +1455,16 @@ impl World {
                     drunk: false,
                 });
             }
+            // 통로 방(0318): 쉼 자리(가운데 굽이)에 반딧불 몇 마리가 떠 있다 — 싸움 없는 길에도 찾을 것 하나.
+            if let Some(nook) = room.nook {
+                for k in 0..t::PASSAGE_GLOWBUGS {
+                    let side = k as f32 - (t::PASSAGE_GLOWBUGS - 1) as f32 / 2.0;
+                    self.loot.push(Loot::place(
+                        LootKind::Glowbug,
+                        nook + vec2(side * 14.0, 0.0),
+                    ));
+                }
+            }
             if room.kind == RoomKind::Rest {
                 // 산딸기는 방 가운데(샘이 있으면 샘 아래)에 놓는다(굴러가지 않으니 묶을 필요 없음).
                 let dy = if spring { 24.0 } else { 8.0 };
@@ -2970,7 +2980,7 @@ mod economy_probe {
 
     /// 경제 재기(0305): 런 하나(길 셋)를 여러 번 돌려 반딧불·런 씨앗의 기대값과 분포를 낸다.
     /// 처치(물결 남은 무리 다, 버티기 남은 무리는 70% 잡는다고 보고)·길의 주인·끝방 보상·상자(반딧불 90%)·
-    /// 곁방 보상·부술 것·숨은 자리(마을에서 내려가면 첫 쉼터는 지나치니 둘째·셋째 쉼터만)까지. 실타래 칸의 장신구·가게는 뺀다.
+    /// 곁방 보상·부술 것·통로 방의 반딧불·숨은 자리(마을에서 내려가면 첫 쉼터는 지나치니 둘째·셋째 쉼터만)까지. 실타래 칸의 장신구·가게는 뺀다.
     /// `cargo test economy_probe -- --ignored --nocapture`
     #[test]
     #[ignore]
@@ -3025,6 +3035,10 @@ mod economy_probe {
                                 Some(dungeon::Bounty::Berry) | None => {}
                             }
                             bounties += dr.bounty.is_some() as u8 as f32;
+                            // 통로 방의 쉼 자리(0318).
+                            if dr.nook.is_some() {
+                                b += t::PASSAGE_GLOWBUGS as f32;
+                            }
                         }
                         if let Some(k) = d.boss {
                             let (lo, hi) = crate::loot::glowbugs_for(k);
