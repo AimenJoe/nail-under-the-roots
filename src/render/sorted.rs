@@ -24,13 +24,19 @@ pub(super) enum Drawable {
     /// 텃밭 칸에 자라는 것(0304 G1)·마을에 옮겨 심은 꽃(번호, 자리).
     Crop(crate::garden::Plot, Vec2),
     Flower(crate::garden::Bloom, usize, Vec2),
+    /// 문가의 야광버섯(자리). 몸은 여기서 발 줄로 정렬해 그리고 빛만 빛 패스에 — 빛 패스에 몸까지 그리면 늘 캐릭터 위에 얹혀
+    /// 문 곁에 선 캐릭터를 가렸다(사장 2026-12-02).
+    Lamp(Vec2),
 }
+
+/// 그림자 하나: 눕는 벡터(`sun_shear`의 k)와, 굴의 빛 그림자면 도장 채널·진하기.
+type Cast = (Vec2, Option<(usize, f32)>);
 
 /// 3/4 시점: 발 위치(y)가 아래인 것이 앞. 그림자는 모두 먼저.
 /// `sun`이 있으면 해 그림자 패스(0102): 바닥 것(발밑 그림자·웅덩이·지뢰)은 빼고, 서 있는 것마다 발 줄을 축으로
 /// 바닥에 눕혀(`sun_shear`) 그대로 다시 그린다. 색은 버리고 모양만 쓴다(`Renderer::draw_sun_shadows`).
-pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLight>) {
-    let ground = sun.is_none();
+pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>) {
+    let ground = shade.is_none();
     SHADOW_PASS.with(|c| c.set(!ground));
     let mut list: Vec<(f32, Drawable)> = Vec::new();
     collect_room(w, alpha, ground, &mut list);
@@ -70,8 +76,12 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLi
     list.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (foot, d) in list {
         // 해·모닥불 그림자: 발 줄(foot)을 축으로 눕힌다. 끝에서 되돌린다. 빛이 닿지 않으면 그리지 않는다.
-        if let (Some(_), Drawable::Pillar(i)) = (sun, &d) {
+        if let (Some(pass), Drawable::Pillar(i)) = (shade, &d) {
             let p = w.room.props[*i];
+            // 굴의 빛 패스: 모닥불은 빛이라 그림자가 없다(돌 그림자는 모닥불 패스가 맡는다).
+            if p.kind == PropKind::Campfire && matches!(pass, Shade::Lamps(..)) {
+                continue;
+            }
             if p.kind == PropKind::Campfire {
                 // 모닥불 돌(0105): 불꽃은 빛이라 빼고, 돌만 키워 그려 돌마다 바깥쪽 그림자가 되게 한다.
                 // 가로는 불 한가운데를 축으로 양옆으로, 세로는 돌무더기 뒤 끝을 축으로: 3/4 시점에서 뒤(위)로 눕는
@@ -99,25 +109,51 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLi
             d,
             Drawable::Player | Drawable::Enemy(_) | Drawable::Npc | Drawable::Neighbor(_)
         );
-        let Some(l) = sun else {
+        let Some(pass) = shade else {
             draw_one(art, w, alpha, d);
             continue;
         };
-        let Some(k) = shadow_dir(vec2(drawable_x(w, alpha, &d), foot), l.fire, l.bright) else {
-            continue;
+        // 이 물체의 그림자들: (눕는 벡터, 굴의 빛이면 도장 채널과 진하기). 빛이 닿지 않으면 없다.
+        let at = vec2(drawable_x(w, alpha, &d), foot);
+        let casts: [Option<Cast>; 3] = match pass {
+            Shade::Sun(l) => [
+                shadow_dir(at, l.fire, l.bright).map(|k| (k, None)),
+                None,
+                None,
+            ],
+            Shade::Lamps(p) => {
+                let own = matches!(d, Drawable::Player);
+                let c = lamp_casts(p.lights, at, own, p.sunlit);
+                [
+                    c[0].map(|(a, k)| (k, Some((0, a)))),
+                    c[1].map(|(a, k)| (k, Some((1, a)))),
+                    sky_cast(p.lights, p.fires, p.sky, p.sunlit, at, own)
+                        .map(|a| (crate::shade::sky_dir(), Some((2, a)))),
+                ]
+            }
         };
         let gl = unsafe { get_internal_gl() };
-        for dy in if body {
-            &[-1.0, 0.0, 1.0][..]
-        } else {
-            &[0.0][..]
-        } {
-            gl.quad_gl.push_model_matrix(
-                Mat4::from_translation(vec3(0.0, *dy, 0.0)) * sun_shear(foot, k),
-            );
-            draw_one(art, w, alpha, d);
-            gl.quad_gl.pop_model_matrix();
+        for (k, stamp) in casts.into_iter().flatten() {
+            if let (Some((channel, a)), Shade::Lamps(p)) = (stamp, pass) {
+                // 진하기는 그리기 묶음이 새로 열릴 때 함께 잡힌다 — 아래에서 물체마다 행렬이 바뀌어 묶음이 늘 새로 열린다.
+                p.stamps[channel].set_uniform("Strength", a);
+                gl_use_material(&p.stamps[channel]);
+            }
+            for dy in if body {
+                &[-1.0, 0.0, 1.0][..]
+            } else {
+                &[0.0][..]
+            } {
+                gl.quad_gl.push_model_matrix(
+                    Mat4::from_translation(vec3(0.0, *dy, 0.0)) * sun_shear(foot, k),
+                );
+                draw_one(art, w, alpha, d);
+                gl.quad_gl.pop_model_matrix();
+            }
         }
+    }
+    if matches!(shade, Some(Shade::Lamps(..))) {
+        gl_use_default_material();
     }
     SHADOW_PASS.with(|c| c.set(false));
 }
@@ -126,6 +162,14 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, sun: Option<ShadowLi
 fn collect_room(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
     for (i, p) in w.room.props.iter().enumerate() {
         list.push((p.rect.bottom(), Drawable::Pillar(i)));
+    }
+    // 문가의 야광버섯: 빛나는 것이라 그림자 패스에는 넣지 않는다. 그림(`den.png`)이 없으면 빛 패스의 작은 막대가 대신한다.
+    if ground && crate::art::has_den_art() {
+        if let Some(g) = &w.room.grid {
+            for p in super::lights::doorway_lamp_positions(g, w.adv.cam, 24.0) {
+                list.push((p.y + 3.0, Drawable::Lamp(p)));
+            }
+        }
     }
     for (i, p) in w.pickups.iter().enumerate() {
         list.push((p.pos.y + 4.0, Drawable::Pickup(i)));
@@ -541,6 +585,13 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Flower(b, k, at) => {
             draw_garden_flower(art.sunny.as_ref(), art.plants.as_ref(), b, k, at, w.time)
         }
+        Drawable::Lamp(p) => {
+            crate::art::draw_den_art(
+                crate::art::DEN_LAMP,
+                vec2(p.x.round(), p.y.round() + 3.0),
+                WHITE,
+            );
+        }
     }
 }
 
@@ -615,6 +666,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Trace(_, at)
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
+        Drawable::Lamp(at) => at.x,
     }
 }
 

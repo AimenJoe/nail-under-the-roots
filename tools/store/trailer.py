@@ -3,12 +3,14 @@
 
     python3 tools/store/trailer.py <찍은 폴더(tr)> <출력.mp4>
     python3 tools/store/trailer.py --site <찍은 폴더(tr)> site/img/play_en.mp4   # 공식 페이지(영어)용: 같은 장면, 카드·소리 없이 960×540
+    python3 tools/store/trailer.py --cover docs/epic/media/video-cover-1920x1080  # 영상 덮개(.png·.jpg) = 영상의 처음 카드
 
 - 장면은 `tools/store/trailer_capture.js`로 찍는다(영어 화면, 칸 + audio.json + bufs/).
 - 효과음: 게임이 낸 그대로(언제·어느 소리·크기·멈춤)를 칸 시각에 맞춰 다시 섞는다 — 타격감은 게임의 것.
   음악·환경음(웹은 mp3, 반복)은 기록에서 빼고, 장면마다 `SCENES`의 곡을 깐다(같은 곡이 이어지면 끊지 않고, 바뀌면 겹쳐 넘긴다).
 - 그림은 게임 화면(960×540 = 320×180의 3배)을 가장 가까운 칸으로 2배(도트가 흐려지지 않게). 처음·끝 카드는 타이틀 그림 ×3 + 로고.
-- 규격: Epic 권장(1920×1080 H.264, 30fps, AAC 스테레오 48kHz, ≤300MB) — docs/epic/store-text.md.
+- 규격: Epic Storefront Media Guide(2026-12-01 원문) — 1920×1080, 30fps, MP4, ≤300MB, 소리 AAC 스테레오 48kHz **320kbps**.
+  영상은 H.264 High@4.2(문서는 코덱을 적지 않는다 — 가장 널리 받는 것으로) — docs/epic/store-text.md.
 """
 import json
 import subprocess
@@ -29,13 +31,34 @@ FPS = 30
 
 # (찍은 장면 폴더, 시작 초, 길이 초, 곡). 곡 이름은 assets/music/<이름>.ogg(src/music.rs Track::file과 같은 이름),
 # "이름@초"면 그 초부터 튼다(머리가 조용한 곡).
+# 2026-12-01(v1.0.2, 새 나일)에 다시 찍음 — 줄(ENTRY)·초(SECS)·그 밖: wave "웨이브 3부터" 9 · hall "넓은 방" 7(지대가 실행마다 달라 풀빛 뿌리 굴이
+# 나올 때까지) · kongi "콩이" 6 PRE_ESC=1 · momo "모모: 아레나" 7 · mumu "무무(물길 아레나)" 8 · village1~4 "마을" 3 ENTERS=10
+# KEYS="ArrowUp:0.5,-:9" + PROFILE_ONLY(단계마다 쌓는 기록 — 아래 `VILLAGE_STAGES`). 싸움 장면의 기록은 shots.js 기본 + 도감 깃발.
+# 같은 줄도 실행마다 흐름이 달라 **찍을 때마다 칸을 보고 시작 초를 다시 고른다.**
 SCENES = [
-    ("wave", 5.6, 2.4, "field_overworld"),        # 들판: 무리 싸움("웨이브 3부터" — "튜토리얼 보스"는 보스 체력이 이상해 보였다). 앞부분은 왼쪽 아래 구석이라 가운데로 온 뒤만
-    ("hall", 0.3, 4.0, "roots_explorer@14"),      # 뿌리 굴: 넓은 방 무리
-    ("kongi", 0.2, 1.6, "boss"),                  # 보스: 물든 아르마딜로(자동 조종이 금방 이긴다 — 짧게)
-    ("momo", 0.5, 3.5, "boss"),                   # 모모로 싸우기
-    ("mumu", 0.0, 4.5, "side_keeper"),            # 넷째 길 물길 보스
-    ("village", 1.0, 4.0, "village_springs"),     # 다 자란 마을(KEYS="ArrowLeft:0.8,-:0.4,ArrowUp:0.5,-:4" — 아무 데로나 걸으면 벽에 박았다)
+    ("wave", 6.0, 2.4, "field_overworld"),        # 들판: 무리 싸움("튜토리얼 보스"는 보스 체력이 이상해 보였다). 앞부분은 왼쪽 아래 구석이라 가운데로 온 뒤만
+    ("hall", 0.7, 4.0, "roots_explorer@14"),      # 뿌리 굴: 넓은 방 무리
+    ("kongi", 0.5, 2.5, "boss"),                  # 보스: 물든 아르마딜로("The shell opened!")
+    ("momo", 0.0, 3.5, "boss"),                   # 모모로 싸우기
+    ("mumu", 0.5, 4.5, "side_keeper"),            # 넷째 길 물길 보스
+    # 마을은 **자라는 네 단계**를 같은 자리에서 이어 붙인다(사장 2026-12-01 "점점 기물이 많아지는 식으로"): 기록만 바꿔 네 번 찍고
+    # (PROFILE_ONLY — 포포·보리뿐 → 모모·첫 등불·싹 → 도토·우물·등불 여럿·화단 → 이웃 전부·꾸미기 전부), 나일이 멈춘 뒤(0.8초)부터.
+    ("village1", 0.8, 1.1, "village_springs"),
+    ("village2", 0.8, 1.1, "village_springs"),
+    ("village3", 0.8, 1.1, "village_springs"),
+    ("village4", 0.8, 2.2, "village_springs"),
+]
+# 마을 네 단계의 기록(PROFILE_ONLY에 앞 단계부터 `;`로 이어 붙인다 — 단계 n = 1..n을 합친 것).
+VILLAGE_STAGES = [
+    "flag tutorial;flag bori;flag line.village_intro;count village_seeds 20",
+    "flag momo;count momo_wins 3;count clears.Mole 1;flag decor.0;flag decor.2;count glowbugs_banked 120;flag quest.popo.asked;"
+    "flag quest.popo.found;flag quest.popo.done;count lamp.popo 1;count plot.0.crop 6;count plot.0.age 1",
+    "flag doto_memory;flag kongi;count clears.Mole 3;flag decor.1;flag decor.3;flag decor.4;flag decor.9;count glowbugs_banked 300;"
+    "flag quest.bori.asked;flag quest.bori.found;flag quest.bori.done;count lamp.popo 3;count lamp.bori 2;count lamp.momo 1;"
+    "count plot.0.age 2;count plot.1.crop 2;count plot.1.age 1;count garden.flowers 2;count garden.spot.0 1;count garden.spot.1 3",
+    "flag clover;flag half_ending;flag line.halmae_arrive;count clears.Mole 4;flag decor.5;flag decor.6;flag decor.7;flag decor.8;"
+    "count glowbugs_banked 450;count lamp.doto 2;count lamp.kongi 3;count lamp.clover 1;flag quest.momo.asked;flag quest.momo.found;"
+    "flag quest.momo.done;count garden.flowers 4;count garden.spot.2 4;count garden.spot.3 7;count garden.berries 1",
 ]
 INTRO = (3.0, "title_light")   # 처음 카드: 길이, 곡
 OUTRO = (4.0, "ending")        # 끝 카드
@@ -159,6 +182,13 @@ def card(path: Path, sub: str = ""):
     im.convert("RGB").save(path)
 
 
+# 상점 영상의 H.264 인자(2026-12-01): 예전에는 `-preset slow -tune animation`만 줘서 1080p30인데 **레벨 5.0**으로 나왔다
+# (참조 프레임이 많아서) — 받아 주는 곳이 드문 레벨이라 High@4.2·참조 4·2초마다 키프레임·bt709 표시로 못 박는다.
+X264 = ["-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-profile:v", "high", "-level:v", "4.2", "-refs", "4", "-g", "60", "-keyint_min", "30",
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+
+
 def run(*args):
     subprocess.run(args, check=True)
 
@@ -184,6 +214,11 @@ def main():
     if sys.argv[1] == "--site":
         site_clip(Path(sys.argv[2]), Path(sys.argv[3]))
         return
+    if sys.argv[1] == "--cover":  # 영상 덮개 = 영상의 처음 카드(타이틀 그림 + 로고) — <이름>.png와 .jpg
+        stem = Path(sys.argv[2])
+        card(stem.with_suffix(".png"))
+        Image.open(stem.with_suffix(".png")).convert("RGB").save(stem.with_suffix(".jpg"), quality=92, subsampling=0)
+        return
     tr, out = Path(sys.argv[1]), Path(sys.argv[2])
     tmp = Path(tempfile.mkdtemp(prefix="trailer_"))
     parts, blocks, sfx = [], [], []
@@ -197,11 +232,12 @@ def main():
         vf = ",".join(f) if f else "null"
         p = tmp / f"{name}.mp4"
         run("ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-i", str(img), "-t", str(secs),
-            "-vf", vf, "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p", str(p))
+            "-vf", vf, *X264, str(p))
         parts.append(p)
 
     card(tmp / "intro.png")
-    still(tmp / "intro.png", INTRO[0], "00_intro", fade_in=True)
+    # 처음 카드는 어둠에서 떠오르지 않는다 — 첫 칸이 검으면 캐러셀 미리 보기가 빈 칸으로 보인다(Epic: 덮개가 검으면 안 된다).
+    still(tmp / "intro.png", INTRO[0], "00_intro")
     blocks.append(INTRO)
     sfx.append(np.zeros((int(round(INTRO[0] * SR)), 2), np.float32))
 
@@ -210,8 +246,7 @@ def main():
         f0, nf = int(round(start * FPS)), int(round(dur * FPS))
         p = tmp / f"{k:02d}_{name}.mp4"
         run("ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-start_number", str(f0), "-i", str(sc / "f_%04d.png"),
-            "-frames:v", str(nf), "-vf", "scale=1920:1080:flags=neighbor", "-c:v", "libx264", "-preset", "slow",
-            "-tune", "animation", "-crf", "16", "-pix_fmt", "yuv420p", str(p))
+            "-frames:v", str(nf), "-vf", "scale=1920:1080:flags=neighbor", *X264, str(p))
         parts.append(p)
         blocks.append((nf / FPS, track))
         sfx.append(sfx_bus(sc, f0 / FPS, nf / FPS))
@@ -230,11 +265,12 @@ def main():
     wav = tmp / "mix.f32"
     mix.astype(np.float32).tofile(wav)
 
+    # loudnorm 한 번으로는 큰 타격음 몇 표본이 AAC로 풀었을 때 1.0을 넘었다(2026-12-01, 최고 1.44) — 뒤에 제한기를 둔다.
     lst = tmp / "parts.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
         "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", str(wav),
-        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
+        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.8:level=disabled", "-c:a", "aac", "-b:a", "320k", "-ar", str(SR), "-shortest", "-movflags", "+faststart", str(out))
     print(out, f"{n / SR:.1f}s", f"peak {peak:.2f}")
 
 

@@ -139,7 +139,44 @@ impl Pilot {
     }
 }
 
-/// 굴에서 가장 가까운(방 사이 걸음 수) 안 비운 싸움방 쪽으로 한 걸음. 길은 방 가운데를 거쳐 문 가운데로.
+/// 격자 위 너비 우선으로 `to`에 가는 길의 다음 칸 한가운데. 벽만 막는다(소품은 몸이 비껴 간다). 길이 없으면 `None`.
+fn step_toward(w: &World, from: Vec2, to: Vec2) -> Option<Vec2> {
+    use crate::map::Cell;
+    let g = w.room.grid.as_ref()?;
+    let cell = |p: Vec2| ((p.x / 16.0).floor() as i32, (p.y / 16.0).floor() as i32);
+    let (start, end) = (cell(from), cell(to));
+    if start == end {
+        return Some(to);
+    }
+    let at = |x: i32, y: i32| (y.max(0) as usize) * g.w + x.max(0) as usize;
+    // 목적지에서 거꾸로 퍼뜨려, 지금 칸의 이웃 가운데 목적지에 가장 가까운 칸으로.
+    let mut dist = vec![u32::MAX; g.w * g.h];
+    if g.get_i(end.0, end.1) == Cell::Wall {
+        return None;
+    }
+    dist[at(end.0, end.1)] = 0;
+    let mut q = std::collections::VecDeque::from([end]);
+    while let Some((x, y)) = q.pop_front() {
+        if (x, y) == start {
+            break;
+        }
+        for (dx, dy) in crate::dungeon::DIRS {
+            let (nx, ny) = (x + dx, y + dy);
+            if g.get_i(nx, ny) != Cell::Wall && dist[at(nx, ny)] == u32::MAX {
+                dist[at(nx, ny)] = dist[at(x, y)] + 1;
+                q.push_back((nx, ny));
+            }
+        }
+    }
+    crate::dungeon::DIRS
+        .iter()
+        .map(|(dx, dy)| (start.0 + dx, start.1 + dy))
+        .filter(|&(x, y)| g.get_i(x, y) != Cell::Wall && dist[at(x, y)] != u32::MAX)
+        .min_by_key(|&(x, y)| dist[at(x, y)])
+        .map(|(x, y)| vec2(x as f32 * 16.0 + 8.0, y as f32 * 16.0 + 8.0))
+}
+
+/// 굴에서 가장 가까운(방 사이 걸음 수) 안 비운 싸움방 쪽으로 한 걸음. 방 안의 길은 격자에서 찾는다(`step_toward`).
 fn explore(w: &World) -> Vec2 {
     use crate::dungeon::{room_rect, RoomKind, DIRS};
     let Some(d) = w.adv.dungeon.as_ref() else {
@@ -187,13 +224,9 @@ fn explore(w: &World) -> Vec2 {
     let Some(k) = first else {
         return Vec2::ZERO;
     };
-    let next = room_rect((from.0 + DIRS[k].0, from.1 + DIRS[k].1)).center() + vec2(0.0, 16.0);
-    // 문 줄에 들어서지 않았으면 먼저 방 가운데로.
-    let on_lane = if DIRS[k].0 != 0 {
-        (p.y - c.y).abs() < 8.0
-    } else {
-        (p.x - c.x).abs() < 8.0
-    };
-    let goal = if on_lane { next } else { c };
+    // 문은 변 어디에나 나고(0317) 통로 방은 굽은 길이라(0318) 격자에서 길을 찾는다: 문을 지나 다음 방 안 두 칸까지.
+    let door = d.room(from).map_or(c, |r| r.door_pos(k));
+    let through = door + vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 56.0;
+    let goal = step_toward(w, p, through).unwrap_or(through);
     (goal - p).normalize_or_zero()
 }

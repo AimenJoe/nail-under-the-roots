@@ -309,6 +309,11 @@ pub fn draw_quest_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
     QUEST.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
 }
 
+/// 굴의 것 그림(`den.png`)을 읽었나.
+pub fn has_den_art() -> bool {
+    DEN.with(|t| t.borrow().is_some())
+}
+
 /// 굴의 것 한 칸(드릴 빼고)을 **발밑** `feet`(가운데)에 그린다. 없으면 false.
 pub fn draw_den_art(frame: u32, feet: Vec2, tint: Color) -> bool {
     DEN.with(|t| {

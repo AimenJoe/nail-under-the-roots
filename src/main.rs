@@ -22,6 +22,7 @@ mod biome;
 mod bosses;
 mod camp;
 mod characters;
+mod chase;
 mod combat;
 mod cutscene;
 mod depth;

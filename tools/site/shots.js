@@ -8,6 +8,7 @@
 //     node tools/site/shots.js <dist> <저장 폴더>
 // 걸음 파일은 `module.exports = async ({ press, hold, shot, tick, key, pg }) => {…}` — 서 있는 장면은 tools/site/steps_still.js,
 // 클립(자동 조종 빌드에서 30fps로 한 칸씩)은 tools/site/clip.js. 2026-12-01에 찍은 장면 목록은 그 두 파일 머리에 있다.
+// 걸음 파일이 `module.exports.setup = async ({ pg, ctx }) => {…}`도 내면 페이지를 열기 전에 부른다. BROWSER_ARGS=<쉼표로 나눈 크롬 인자>.
 // 한 번에 하나씩 돌린다(여럿이면 swiftshader가 서로 느려진다 — 가짜 시계라 결과는 같지만 오래 걸린다).
 // 기록은 개발 판(sandbox)이라 슬롯에 쓰지 않는다. VERBOSE=1이면 로딩 프레임 수를 찍는다.
 const { chromium } = require('playwright');
@@ -27,7 +28,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.webmanifest': 'application/manifest+json' };
 
 // 이웃이 다 돌아왔고(반쪽 엔딩), 부탁 둘을 들어줬고, 등불은 이웃마다 다른 단계, 텃밭은 다 자란 칸·자라는 칸·빈 칸, 화단 꽃 넷.
-const PROFILE = ['nail-profile 1',
+// PROFILE_ONLY='flag a;count b 1'이면 아래 기록 대신 그것만 쓴다(마을이 자라는 단계를 찍을 때 — tools/store/trailer.py).
+const PROFILE = process.env.PROFILE_ONLY !== undefined
+  ? ['nail-profile 1'].concat(process.env.PROFILE_ONLY.split(';').filter(Boolean)).concat(['']).join('\n')
+  : ['nail-profile 1',
   'flag tutorial', 'flag bori', 'flag line.village_intro', 'flag momo', 'flag doto_memory', 'flag kongi', 'flag clover',
   'flag half_ending', 'flag line.halmae_arrive',
   'flag quest.popo.asked', 'flag quest.popo.found', 'flag quest.popo.done',
@@ -72,7 +76,8 @@ async function run() {
   const srv = await serve();
   for (const locale of LOCALES) {
     // 언어마다 브라우저를 새로 띄운다(앞 언어의 상태가 남지 않게).
-    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+      ...(process.env.BROWSER_ARGS || '').split(',').filter(Boolean)] });
     const lang = locale.slice(0, 2);
     const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, locale });
     await ctx.addInitScript((p) => { try { localStorage.clear(); localStorage.setItem('nail.profile', p); } catch (e) {} }, PROFILE);
@@ -92,6 +97,8 @@ async function run() {
       };
     });
     const pg = await ctx.newPage();
+    const steps = require(path.resolve(process.env.STEPS));
+    if (steps.setup) await steps.setup({ pg, ctx });      // 페이지를 열기 전에 할 일(응답 바꿔치기 등 — tools/store/trailer_capture.js)
     const errors = [];
     // 알려진 잡음(smoke.js KNOWN_NOISE와 같다): 번들의 quad_net 플러그인.
     pg.on('pageerror', (e) => { if (!/register_plugin is not defined/.test(String(e))) errors.push(String(e)); });
@@ -156,7 +163,7 @@ async function run() {
     await press('Enter', 100); await settle(60); await tick(3000 - 100 - 60 * 16);
     // 확인용 줄은 들어설 때의 한마디를 다 들은 기록이라 대화가 없다(src/scenario.rs `hear_village_lines`) — 넘길 것 없이 바로 찍는다.
     await tick(1000);
-    await require(path.resolve(process.env.STEPS))({ press, hold, shot, tick, key, pg });
+    await steps({ press, hold, shot, tick, key, pg });
     if (errors.length) { console.error(`${lang}: 페이지 에러 ${JSON.stringify(errors)}`); process.exitCode = 1; }
     console.log(`${lang}: ${ENTRY} → ${OUT}`);
     await ctx.close();

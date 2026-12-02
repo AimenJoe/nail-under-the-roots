@@ -105,9 +105,11 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     캐릭터 스프라이트·초상화·일러스트는 Google Gemini 이미지 모델로 그린 원본을 도트로 옮겨 손으로 다듬은 것입니다.
 
 ## 페이지 → Media carousel (필수: 1개 이상, 1920×1080)
-**영상(2026-11-17)**: 영어 게임 화면 + 게임이 낸 효과음 + 장면마다 고른 곡, 29초 1920×1080 H.264 30fps·AAC 48kHz(Epic 권장). 레포에는 넣지 않고(바뀔 때마다 12MB) 도구로 다시 만든다:
-영상 덮개(썸네일) `docs/epic/media/video-cover-1920x1080.png`·`.jpg` = 영상 속 한 칸(넓은 방 "Parried!", 찍은 칸 ×2 — 꾸민 카드는 영상과 달라 어색했다, 사장 2026-11-17), 대안 `video-cover-alt-*`(무무). `cargo build --release --target wasm32-unknown-unknown --features clip` → `tools/web/assemble.py` + clip wasm → `node tools/store/trailer_capture.js`(장면마다, 이름은 `trailer.py`의 `SCENES`) → `python3 tools/store/trailer.py <찍은 폴더> nail_trailer_en.mp4`. 효과음은 녹음이 아니라 오디오 플러그인 기록으로 다시 섞는다(가짜 시계로 찍으니 실제 소리가 칸과 맞지 않는다).
-순서대로 `carousel-1-meadow` → `2-hall` → `3-boss` → `4-village` → `5-water` → `6-doto`.
+**영상(2026-11-17, 2026-12-01 새 나일로 다시)**: 영어 게임 화면 + 게임이 낸 효과음 + 장면마다 고른 곡, 29초 1920×1080 H.264 30fps·AAC 48kHz(Epic 권장). 레포에는 넣지 않고(바뀔 때마다 12MB) 도구로 다시 만든다:
+영상 덮개(썸네일) `docs/epic/media/video-cover-1920x1080.png`·`.jpg` = 영상 속 한 칸(넓은 방 "Parried!", 찍은 칸 ×2 — 꾸민 카드는 영상과 달라 어색했다, 사장 2026-11-17), 대안 `video-cover-alt-*`(무무). `cargo build --release --target wasm32-unknown-unknown --features clip` → `tools/web/assemble.py` + clip wasm → `tools/store/trailer_capture.js`(장면마다 — `tools/site/shots.js`의 걸음 파일, 줄 이름·초는 `trailer.py`의 `SCENES` 위 주석) → `python3 tools/store/trailer.py <찍은 폴더> nail_trailer_en.mp4`. 효과음은 녹음이 아니라 오디오 플러그인 기록으로 다시 섞는다(가짜 시계로 찍으니 실제 소리가 칸과 맞지 않는다).
+**영상 규격(Epic Storefront Media Guide "Media Carousel Assets File Specifications", 2026-12-01 원문 확인)**: 1920×1080 · ≤300MB · 30 또는 60fps · MP4 · Quality "High" · 소리 AAC 스테레오 48kHz **320kbps**. 코덱 이름은 문서에 없다. 영상 정책(Content Requirements "Media Asset Policies"): **덮개가 검으면 안 된다**(캐러셀 미리 보기가 빈 칸으로 보인다) · 영상은 내 것이어야 한다 · 등급 기관의 등급 표시를 넣지 않는다 · 다른 플랫폼을 언급할 때만 Epic 법적 고지.
+**2026-12-01 "저번에도 비디오가 안 올라갔던 것 같은데"**: 원인은 KB에 적혀 있었다(`guides/game-trailer-from-web-build.md` 함정) — **휴대폰(iPhone 사파리)에서 대화 앱·파일 앱의 파일을 바로 고르면 올리기 진행 막대가 조금 차고 멈췄다. 기기에 다운로드한 뒤 다시 고르니 올라갔다(2026-11-17). 영상 파일 탓이 아니었다**(해시가 원본과 같았다). PC 브라우저가 가장 무난하다. 대화 앱으로 받은 그림은 줄어들어 "1920×1080이어야 한다"로 거절되니 그림은 레포의 raw 주소로 받는다. — 처음에 Claude가 이 기록을 찾지 못하고 파일을 의심해 규격과 견줬는데, 그때 찾은 다른 점 셋(소리 192kbps → 규격 320 · H.264 레벨 5.0 → 4.2 · 검은 첫 칸)은 원인이 아니라 **미리 맞춘 것**이다. 영상 원본은 비공개 에셋 레포의 Release `media` 첨부(세션에서는 첨부를 올릴 수 없다 — 사장이 끌어다 놓는다).
+순서대로 `carousel-1-meadow` → `2-hall` → `3-boss` → `4-village` → `5-water` → `6-doto`. **2026-12-01 새 나일로 다시 만듦**(v1.0.2) — `docs/epic/shots`는 공식 페이지 영어 장 `site/img/s_*_en.png`(`tools/site/shots.js`로 찍음)와 물길 굴 한 장(같은 도구의 클립 칸). 세로 표지 `offer-portrait`의 나일도 새 걷는 띠. 영상(트레일러)과 덮개도 같은 날 새 나일로 다시 만들었다(사장 "트레일러 다시 만들어") — 29.4초, 장면·구간은 `tools/store/trailer.py`의 `SCENES`, 마을은 자라는 네 단계를 같은 자리에서 이어 붙임(사장 "점점 기물이 많아지는 식으로"), 덮개는 **영상의 처음 카드**(타이틀 그림 + 로고, `trailer.py --cover` — 사장 2026-12-01 "그냥 타이틀 같은 느낌으로": 영상이 이 카드로 시작하니 덮개와 영상이 이어진다), 대안 `video-cover-alt-*`는 넓은 방 36번 칸(×2).
 **게임 화면은 영어로**(Epic 검토 2026-11-13 반려: "Media Carousel 그림에 영어가 아닌 글" — 처음엔 한국어 공식 페이지 스크린숏을 썼다). 원본은 `docs/epic/shots/*.png`(960×540, `tools/store/shots_en.js`가 en-US로 찍은 것에서 고름) → `epic_media.py`가 ×2. 다른 언어 화면을 보이고 싶으면 그 언어의 현지화(Localization) 페이지에만 넣는다. Epic은 영상 하나를 권한다(1920×1080 MP4, 30·60fps, ≤300MB, AAC 스테레오 48kHz) — 트레일러는 따로.
 
 ## IARC 등급 (2026-11-06 설문, Epic Games Store에서)
@@ -118,7 +120,18 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### 1.0.2 (빌드 이름은 올린 뒤에 적는다 — 앞 빌드 1.0.1-9b4480d, 2026-11-25부터 Live)
+### (낼 때 날짜) — 1.0.3 (빌드 `1.0.3-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.2-15e3cca)
+    Quality-of-life update: burrow minimap, lighting, and room layout variety.
+    No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
+    - Minimap: a small map in the top-right corner of burrows shows visited rooms, outlines of rooms behind doors, and the reward each room gives. It can be turned off in Settings.
+    - Map tab (pause menu): draws the terrain of visited rooms and marks the current screen; a second layer shows the whole route.
+    - Lighting: glowing mushrooms and carried light cast shadows shaped like nearby characters and objects; a faint ambient shadow is always present. Visual only.
+    - Burrow layout: doors are placed at varying spots and some are wide; short winding passages with no combat connect some rooms; wide rooms can be L-shaped or 2x2; the camera leans toward the next room near an open door.
+    - About one combat room per burrow does not lock its doors; its enemies follow the player through the doors. Same enemies, same damage, same rewards as before.
+    - The route map opened at the end of a burrow can be closed and reopened.
+    - No new enemies, weapons, items, currencies, or story content. Text updated in all 11 languages.
+
+### 2026-12-01 — 1.0.2 (빌드 `1.0.2-15e3cca-windows`·`-macos`, 앞 빌드 1.0.1-9b4480d — 2026-11-25부터 Live)
     Content update: village side activities, new art, and fixes.
     No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
     - Neighbor lanterns: in the village hub, spend banked glowbugs (in-game currency earned by playing; no real money) to give a lantern to each of six neighbors and hear three short, gentle story scenes from each (18 dialogue scenes, text only, all 11 languages).

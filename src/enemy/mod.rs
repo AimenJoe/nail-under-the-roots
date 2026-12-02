@@ -219,6 +219,11 @@ pub struct Enemy {
     pub webbed: f32,
     /// 토끼풀(0165): 지키는 자리의 가운데(아기들의 고치). 늘 여기와 플레이어 사이에 선다.
     pub guard: Option<Vec2>,
+    /// 잠기지 않는 싸움(0321): 이 적이 깨어난 열린 싸움방(굴의 칸). 문을 넘어 쫓아오고, 그 방은 이 적들이 다 쓰러져야 비워진다.
+    pub home: Option<(i32, i32)>,
+    /// 문을 넘어 쫓기(0321): 이번 틱에 길을 따라 걸을 쪽 — 플레이어가 안 보일 때만 월드가 준다(0이면 서서 기다린다).
+    /// 걷는 동안은 공격을 고르지 않는다. 한 틱 쓰고 비운다.
+    pub trail: Option<Vec2>,
     /// 가재(0275 P4): 다음 꼬리 튀기까지(초). 연달아 맞으면 한 번만 튄다.
     pub flip_cd: f32,
 }
@@ -299,6 +304,11 @@ impl Enemy {
         self.speed_mul *= k.enemy_speed_mul();
     }
 
+    /// 문을 넘어 쫓아오는 적인가(0321): 열린 싸움방에서 깨어났고, 걷는 종이다(실버섯처럼 제자리인 것은 방에 남는다).
+    pub fn chases(&self) -> bool {
+        self.home.is_some() && self.alive && !self.is_boss() && self.kind.species().speed > 0.0
+    }
+
     /// 걷기(거리 맞추기) 속도(종 수치 × 실뜨기 배율).
     pub fn speed(&self) -> f32 {
         let web = if self.webbed > 0.0 { t::WEB_SLOW } else { 1.0 };
@@ -353,6 +363,8 @@ impl Enemy {
             elite: false,
             webbed: 0.0,
             guard: None,
+            home: None,
+            trail: None,
             flip_cd: 0.0,
         }
     }
@@ -576,6 +588,19 @@ impl Enemy {
             self.rouse(events);
         }
 
+        // 문을 넘어 쫓기(0321): 플레이어가 안 보이면 공격을 고르지 않고 길을 따라 걷는다. 하던 공격·경직은 끝까지 한다.
+        let trail = self
+            .trail
+            .take()
+            .filter(|_| player_targetable && matches!(self.state, State::Approach | State::Keep));
+        if let Some(dir) = trail {
+            if dir != Vec2::ZERO {
+                self.facing = dir;
+                self.pos += dir * self.speed() * dt;
+            }
+            self.after_think(room, dt);
+            return;
+        }
         let mut c = Ctx {
             player_pos,
             targetable: player_targetable,
@@ -626,7 +651,11 @@ impl Enemy {
             self.lane_mem = 0.0;
         }
         self.lane_mem = self.lane_fill().unwrap_or(0.0);
+        self.after_think(room, dt);
+    }
 
+    /// 상태를 한 틱 돌린 뒤: 밀려난 속도·마찰·벽, 벽 쿵.
+    fn after_think(&mut self, room: &Room, dt: f32) {
         self.launched = (self.launched - dt).max(0.0);
         self.bowl_cd = (self.bowl_cd - dt).max(0.0);
         let before = self.vel;

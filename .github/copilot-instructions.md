@@ -15,7 +15,7 @@
 
 ## 브랜치와 배포
 
-- 개발 갈래는 지금 마일스톤의 `release/vX`(지금은 `release/v1.0`, `CLAUDE.md` "갈래"가 기준), `main`은 운영 배포 갈래다.
+- 개발 갈래는 `release/vX`(지금 1.0.x는 `release/v1.0` — 커밋 뒤 `release/v1.1`에 합친다, `release/v1.1`에는 2장만. `CLAUDE.md` "갈래"가 기준), `main`은 운영 배포 갈래다.
 - `main`에는 직접 push하지 않는다. `release/vX → main` PR을 만들고 사장(사용자)이 Merge한다 — 합쳐지면 운영 웹이 바로 배포된다. 승인 없이 버전을 올리거나 릴리스를 만들지 않는다(`docs/release.md` "파이프라인 지키기").
 - 워크플로의 액션은 커밋 SHA로 고정하고(`# v태그` 주석), Rust 버전은 `rust-toolchain.toml` 한 곳에서 올린다(0277).
 - 커밋 메시지와 문서는 한국어, 코드 식별자는 영어로 쓴다. 커밋 메시지에 모델 이름이나 ID를 넣지 않는다.

@@ -1794,7 +1794,7 @@ mod tests {
         assert!(a.attack && a.attack_held && a.confirm);
         assert!(
             a.move_dir.y < -0.9,
-            "위로 기울이면 화면 위(−y): {:?}",
+            "위로 기울이면 화면 위(-y): {:?}",
             a.move_dir
         );
         // 누르고 있는 다음 프레임: 에지는 없고 누르고 있기만.

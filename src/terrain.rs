@@ -277,22 +277,33 @@ pub fn decor_cell(d: Decor) -> (u32, u32) {
     }
 }
 
-/// 던전 흙길: 문 칸 가운데 → 방 가운데. (시작, 끝) 월드 px.
+/// 던전 흙길: 문턱 → 가운데 십자 길 → 방 가운데. (시작, 끝) 월드 px. 문이 변 가운데가 아니면(0317) 십자 길에서 한 번 꺾는다.
 pub fn dungeon_paths(d: &crate::dungeon::Dungeon) -> Vec<(Vec2, Vec2)> {
     let mut out = Vec::new();
     for r in &d.rooms {
-        let rect = r.rect();
-        let c = rect.center() + vec2(0.0, 8.0);
-        let doors = [
-            vec2(rect.x + 10.0 * 16.0, rect.y + 2.0 * 16.0),
-            vec2(rect.right() - 16.0, rect.y + 7.0 * 16.0),
-            vec2(rect.x + 10.0 * 16.0, rect.bottom() - 16.0),
-            vec2(rect.x + 16.0, rect.y + 7.0 * 16.0),
-        ];
+        // 통로 방(0318)은 굽은 길을 따라.
+        if !r.trail.is_empty() {
+            out.extend(r.trail.windows(2).map(|w| (w[0], w[1])));
+            continue;
+        }
+        let c = r.rect().center() + vec2(0.0, 8.0);
         for (i, linked) in r.links.iter().enumerate() {
-            if *linked {
-                out.push((doors[i], c));
+            if !*linked {
+                continue;
             }
+            let door = r.door_pos(i);
+            // 가운데 문은 예전 그대로 곧게.
+            if r.gates[i] == crate::dungeon::Gate::mid(i) {
+                out.push((door, c));
+                continue;
+            }
+            let bend = if i.is_multiple_of(2) {
+                vec2(door.x, c.y)
+            } else {
+                vec2(c.x, door.y)
+            };
+            out.push((door, bend));
+            out.push((bend, c));
         }
     }
     out
@@ -767,7 +778,15 @@ impl Baker {
                 .iter()
                 .copied()
                 .min_by(|a, c| (*a - foot).length().total_cmp(&(*c - foot).length()));
-            let k = crate::shade::shadow_dir(foot, fire, bright)?;
+            let Some(k) = crate::shade::shadow_dir(foot, fire, bright) else {
+                // 굴(0312): 모닥불 빛이 닿지 않는 장식도 하늘빛 그림자를 둔다 — 서 있는 것들의 그림자와 같은 쪽·같은 진하기.
+                let sky = b.sky_shadow();
+                return (sky > 0.0).then(|| crate::sunny::StampShadow {
+                    k: crate::shade::sky_dir() * lift,
+                    alpha: sky,
+                    fade: None,
+                });
+            };
             Some(crate::sunny::StampShadow {
                 k: k * lift,
                 alpha: if bright {

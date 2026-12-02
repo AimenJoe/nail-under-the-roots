@@ -281,12 +281,18 @@ impl Route {
                 rooms: 6,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
+                passages: 1,
+                open: 1,
                 ..Params::new(depth)
             },
             NodeKind::Nest => Params {
                 rooms: 6,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
+                passages: 1,
+                open: 1,
                 tough: 2,
                 treasure: true,
                 ..Params::new(depth)
@@ -300,6 +306,9 @@ impl Route {
                 rooms: 5,
                 goal: Goal::Pack,
                 halls: 1,
+                sprawl: true,
+                passages: 1,
+                open: 1,
                 elite: true,
                 ..Params::new(depth)
             },
@@ -312,6 +321,9 @@ impl Route {
                 rooms: 6,
                 goal: Goal::Boss,
                 halls: 1,
+                sprawl: true,
+                passages: 1,
+                open: 1,
                 ..Params::new(depth + 1)
             },
         }

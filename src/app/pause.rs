@@ -66,10 +66,14 @@ pub(super) const PAUSE_TABS: &[PauseTab] = &[
         },
         draw: |app, ui, c| app.draw_bestiary(ui, c),
     },
+    // 지도 탭(0316): 위아래로 층(이곳 · 이번 길)을 바꾼다 — `app/map_tab.rs`의 `MAP_LAYERS`.
     PauseTab {
         name: |s| s.tab_map,
         lr: false,
-        update: |_, _, _, _| None,
+        update: |app, a, tap, _| {
+            app.update_map_tab(a, tap);
+            None
+        },
         draw: |app, ui, c| app.draw_map(ui, c),
     },
     PauseTab {
@@ -1206,168 +1210,6 @@ impl App {
                 ui::TEXT
             };
             ui.text(&l, dx, top + k as f32 * 13.0, FONT_PX, col);
-        }
-    }
-
-    pub(super) fn draw_map(&self, ui: &Ui, c: Rect) {
-        use crate::adventure::Place;
-        let s = i18n::s();
-        let biome = tr(self.world.biome.name());
-        let title = match self.world.adv.place {
-            // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
-            Place::Arena if self.world.dream => s.dream_title.to_string(),
-            Place::Arena => fill(s.map_floor, &[&biome]),
-            Place::Field => fill(s.map_field, &[&biome]),
-            Place::Camp => fill(s.map_camp, &[&self.world.adv.stage]),
-            Place::Village => s.village_name.to_string(),
-            Place::Deep => s.node_deepest.to_string(),
-            Place::Dungeon => fill(
-                s.map_dungeon,
-                &[
-                    &(self.world.adv.dungeon.as_ref().map_or(0, |d| d.depth) + 1),
-                    &biome,
-                ],
-            ),
-        };
-        ui.text(&ui.fit(&title, c.w, FONT_PX), c.x, c.y, FONT_PX, ui::ACCENT);
-        let area = Rect::new(c.x, c.y + 16.0, c.w, c.h - 32.0);
-        match self.world.adv.place {
-            Place::Dungeon => self.draw_dungeon_map(ui, area),
-            _ => self.draw_room_map(ui, area),
-        }
-        // 아레나(실의 꿈·개발 방)는 방 하나라 풀이가 없다.
-        let note = if self.world.adv.place == Place::Arena {
-            ""
-        } else {
-            s.map_legend
-        };
-        ui.text(
-            &ui.fit(note, c.w, FONT_PX),
-            c.x,
-            area.bottom() + 3.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-    }
-
-    /// 아레나·필드: 지금 지도 전체를 칸에 맞게 줄여서. 벽·소품·특별한 칸·적·나.
-    pub(super) fn draw_room_map(&self, ui: &Ui, area: Rect) {
-        use crate::map::Cell;
-        let room = &self.world.room;
-        let b = room.inner;
-        let (bw, bh) = match &room.grid {
-            Some(g) => (g.w as f32 * 16.0, g.h as f32 * 16.0),
-            None => (t::VIEW_W, t::VIEW_H),
-        };
-        let k = (area.w / bw).min(area.h / bh);
-        let origin = vec2(
-            area.x + (area.w - bw * k) / 2.0,
-            area.y + (area.h - bh * k) / 2.0,
-        );
-        let m = |p: Vec2| origin + p * k;
-        let wall = Color::new(0.30, 0.22, 0.20, 1.0);
-        let floor = Color::new(0.12, 0.09, 0.14, 1.0);
-        ui.rect(Rect::new(origin.x, origin.y, bw * k, bh * k), wall);
-        match &room.grid {
-            Some(g) => {
-                let cell = 16.0 * k;
-                for y in 0..g.h {
-                    for x in 0..g.w {
-                        let col = match g.get(x, y) {
-                            Cell::Wall => continue,
-                            Cell::Save => Color::new(0.45, 0.95, 0.5, 1.0),
-                            Cell::Entrance | Cell::Exit => Color::new(0.02, 0.02, 0.02, 1.0),
-                            _ => floor,
-                        };
-                        let p = m(vec2(x as f32 * 16.0, y as f32 * 16.0));
-                        ui.rect(Rect::new(p.x, p.y, cell + 0.05, cell + 0.05), col);
-                    }
-                }
-            }
-            None => {
-                ui.rect(
-                    Rect::new(origin.x + b.x * k, origin.y + b.y * k, b.w * k, b.h * k),
-                    floor,
-                );
-            }
-        }
-        for p in &room.solids {
-            if room.grid.is_none() {
-                ui.rect(
-                    Rect::new(origin.x + p.x * k, origin.y + p.y * k, p.w * k, p.h * k),
-                    wall,
-                );
-            }
-        }
-        for e in &self.world.enemies {
-            let p = m(e.pos);
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 2.0),
-                crate::world::enemy_color(e.kind),
-            );
-        }
-        let p = m(self.world.player.pos);
-        ui.rect(Rect::new(p.x - 1.5, p.y - 1.5, 3.0, 3.0), WHITE);
-    }
-
-    /// 던전: 들른 방만 칸으로, 문은 짧은 선. 지금 방은 강조.
-    pub(super) fn draw_dungeon_map(&self, ui: &Ui, area: Rect) {
-        use crate::dungeon::{RoomKind, DIRS};
-        let Some(d) = &self.world.adv.dungeon else {
-            return;
-        };
-        let (cw, ch, gap) = (30.0, 18.0, 6.0);
-        let origin = vec2(area.center().x - 2.5 * (cw + gap), area.y + 2.0);
-        let at =
-            |r: (i32, i32)| origin + vec2(r.0 as f32 * (cw + gap), r.1 as f32 * (ch + gap) * 0.62);
-        for r in d.rooms.iter().filter(|r| r.visited) {
-            let p = at(r.at);
-            let rect = Rect::new(p.x, p.y, cw, ch * 0.62);
-            let current = r.at == self.world.adv.current_room;
-            let fill_c = match r.kind {
-                RoomKind::Boss => Color::new(0.45, 0.15, 0.18, 1.0),
-                RoomKind::Treasure => Color::new(0.45, 0.38, 0.15, 1.0),
-                RoomKind::Rest => Color::new(0.18, 0.38, 0.22, 1.0),
-                _ => Color::new(0.16, 0.12, 0.18, 1.0),
-            };
-            ui.rect(rect, fill_c);
-            // 넓은 방(0244): 짝 방 쪽 틈을 같은 색으로 메워 한 방으로 보인다.
-            if let Some(k) = r.hall {
-                let (dx, dy) = DIRS[k];
-                let bridge = match (dx, dy) {
-                    (1, 0) => Rect::new(rect.right(), rect.y, gap, rect.h),
-                    (0, 1) => Rect::new(rect.x, rect.bottom(), rect.w, (ch + gap) * 0.62 - rect.h),
-                    _ => Rect::new(0.0, 0.0, 0.0, 0.0),
-                };
-                ui.rect(bridge, fill_c);
-            }
-            let partner_current = d.partner(r.at) == Some(self.world.adv.current_room);
-            ui.rect_lines(
-                rect,
-                if current || partner_current {
-                    ui::ACCENT
-                } else {
-                    ui::BORDER
-                },
-            );
-            for (k, (dx, dy)) in DIRS.iter().enumerate() {
-                if r.links[k] && r.hall != Some(k) {
-                    let c = rect.center();
-                    let e = c + vec2(
-                        *dx as f32 * (cw / 2.0 + gap / 2.0),
-                        *dy as f32 * (ch * 0.31 + gap * 0.31),
-                    );
-                    ui.line(
-                        c + vec2(*dx as f32 * cw / 2.0, *dy as f32 * ch * 0.31),
-                        e,
-                        ui::BORDER,
-                    );
-                }
-            }
-            if current {
-                let c = rect.center();
-                ui.rect(Rect::new(c.x - 1.5, c.y - 1.5, 3.0, 3.0), WHITE);
-            }
         }
     }
 }

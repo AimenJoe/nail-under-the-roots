@@ -836,6 +836,8 @@ pub struct World {
     /// 볼링 타격 번호(0267, 맞은 적이 같은 부딪힘에 두 번 맞지 않게).
     bowl_id: u32,
     enemy_events: Vec<enemy::Event>,
+    /// 문을 넘어 쫓는 적(0321)이 같이 읽는 거리 지도. 쫓는 적이 있을 때만 세고, 플레이어의 칸·문·상자가 바뀔 때만 다시 센다.
+    chase: Option<crate::chase::Flow>,
 }
 
 impl Default for Hazards {
@@ -972,6 +974,7 @@ impl World {
             run_rumble: false,
             bowl_id: 0,
             enemy_events: Vec::new(),
+            chase: None,
         };
         w.next_wave();
         w
@@ -1624,7 +1627,26 @@ impl World {
         self.enemy_events.clear();
         // 필살기 시동 중에는 적·투사체가 멈춘다(필살기 정지 연출).
         let frozen = self.player.drill_revving();
+        // 문을 넘어 쫓기(0321): 열린 싸움방의 적이 있으면 플레이어 칸에서 퍼진 거리 지도 한 장을 같이 쓴다.
+        if targetable && !frozen && self.enemies.iter().any(|e| e.chases()) {
+            if !self
+                .chase
+                .as_ref()
+                .is_some_and(|f| f.fresh(&self.room, self.player.pos))
+            {
+                self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
+            }
+        } else {
+            self.chase = None;
+        }
         for e in self.enemies.iter_mut().filter(|_| !frozen) {
+            // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
+            // 길이 없으면(잠긴 문 너머) 그 자리에서 기다린다.
+            e.trail = self.chase.as_ref().filter(|_| e.chases()).and_then(|f| {
+                let r = e.radius();
+                (!f.clear(e.pos, self.player.pos, r))
+                    .then(|| f.steer(e.pos, r).unwrap_or(Vec2::ZERO))
+            });
             // 흰 실 그물(0165): 걷는 적은 느려진다. 나는 것·보스는 그대로.
             e.webbed = (e.webbed - dt).max(0.0);
             if !self.room.webs.is_empty() && !e.flying() && !e.is_boss() {

@@ -84,6 +84,8 @@ pub enum Pic {
     Rooms,
     /// 방 표지(0259·0263): 문 안쪽 바닥에 새긴 보상 그림 넷, 붉은 겹테.
     Signs,
+    /// 굴 지도(0315): 미니맵 한 장 — 지금 방·가 본 방·문 너머 윤곽·보상 점.
+    Map,
     /// 길 위의 것: 샘 · 상자 · 내려가는 구멍.
     Road,
     /// 위험물(0147·0165): 가시뿌리 덤불 · 무너지는 천장의 예고 · 흰 실 그물.
@@ -106,7 +108,7 @@ pub enum Pic {
     Garden,
 }
 
-pub const TOPICS: [Topic; 26] = [
+pub const TOPICS: [Topic; 27] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -192,6 +194,13 @@ pub const TOPICS: [Topic; 26] = [
         title: |s| s.h_signs,
         body: |s| s.h_signs_d,
         pic: Pic::Signs,
+        gate: Some(ran),
+    },
+    Topic {
+        id: "map",
+        title: |s| s.h_map,
+        body: |s| s.h_map_d,
+        pic: Pic::Map,
         gate: Some(ran),
     },
     Topic {

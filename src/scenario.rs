@@ -16,6 +16,18 @@ pub enum Scenario {
     Field,
     /// 필드에서 곧장 던전으로.
     Dungeon,
+    /// 굴 지도 확인(0315): 굴의 반쯤을 이미 돌아본 채로 시작방에.
+    DenMap,
+    /// 문 자리 확인(0317): 시작방에 옮겨진 문과 넓게 튼 문이 있는 굴, 방은 모두 비운 채로.
+    DenGates,
+    /// 통로 방 확인(0318): 시작방 바로 옆이 통로인 굴.
+    DenPassage,
+    /// 굴 끝의 구멍 확인(0323·0324): 길이 갈리는 굴(참)·다음 굴이 하나뿐인 굴(거짓)의 끝방에서 — 어느 쪽이든 구멍이 길 지도를 연다.
+    DenEnd(bool),
+    /// 큰 방·ㄱ자 방 확인(0320): 넓은 방이 그 칸 수(3 = ㄱ자, 4 = 2×2)로 자란 굴의 그 방 안에서.
+    DenBig(usize),
+    /// 잠기지 않는 싸움방(0321)의 문턱: 들어서도 문이 안 잠기고, 물러서면 적이 문을 넘어 쫓아온다.
+    DenOpen,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -168,7 +180,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 69] = [
+pub const LIST: [Entry; 77] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -342,6 +354,62 @@ pub const LIST: [Entry; 69] = [
         name: "던전 바로",
         desc: "새로 생성한 던전 시작방에서. 전투방은 들어서면 문이 닫힌다. 보스를 잡으면 출구.",
         scenario: Scenario::Dungeon,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 굴 지도",
+        desc: "굴의 시작방 — 문 둘 너머까지는 이미 돌아본 것으로(0315). 오른쪽 위 작은 지도: 지금 방(밝은 테)·가 본 방·문 너머 윤곽·보상 색 점. 일시정지 → 지도, 설정 → 작은 지도로 끈다.",
+        scenario: Scenario::DenMap,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 문 자리",
+        desc: "문이 변 가운데가 아닌 굴(0317) — 시작방 위쪽은 넓게 튼 문, 옆문은 가운데에서 옮겨진 문. 방은 모두 비워 두었으니 걸어 다니며 문 자리·넓은 문 너머로 보이는 옆 방·문 앞 버섯과 바닥 표지를 본다.",
+        scenario: Scenario::DenGates,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 통로 방",
+        desc: "시작방 바로 옆이 통로 방인 굴(0318) — 싸움 없는 굽은 길, 굽이의 쉼 자리에 반딧불 하나, 길가에 부술 것. 통로를 지나면 싸움방이다. 작은 지도에서 통로는 칸이 아니라 띠로 보인다.",
+        scenario: Scenario::DenPassage,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 굴 끝(길이 갈림)",
+        desc: "길이 갈리는 굴의 끝방(0323) — 적은 치워 뒀고 구멍이 열려 있다. 구멍 곁에서 공격 버튼을 누르면 길 지도가 열리고 거기서 다음 굴을 고른다. 닫으면 구멍 곁에 그대로 서 있다.",
+        scenario: Scenario::DenEnd(true),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 굴 끝(길이 하나)",
+        desc: "다음 굴이 하나뿐인 굴의 끝방(0324) — 고를 것이 없어도 구멍에서 길 지도가 열린다: 남은 길을 보고 내려간다.",
+        scenario: Scenario::DenEnd(false),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: ㄱ자 방",
+        desc: "세 칸짜리 ㄱ자 넓은 방(0320)의 문턱에서 시작한다 — 한 걸음 들어서면 싸움이 걸린다. 모서리를 돌 때 카메라가 튀지 않고 따라오는지, 뒤 물결이 덧붙인 칸 쪽에서 솟는지, 작은 지도·지도 탭에 ㄱ자로 보이는지 본다.",
+        scenario: Scenario::DenBig(3),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 큰 방",
+        desc: "네 칸(2×2)짜리 큰 방(0320)의 문턱에서 시작한다 — 한 걸음 들어서면 싸움이 걸린다. 화면 네 장 넓이를 카메라가 따라다니고, 한가운데에 바위 기둥이 남는다. 뒤 물결은 처음엔 비어 있던 두 칸에서 솟는다.",
+        scenario: Scenario::DenBig(4),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 열린 싸움",
+        desc: "잠기지 않는 싸움방(0321)의 문턱에서 시작한다 — 한 걸음 들어서면 적이 깨어나지만 문은 안 잠긴다. 들어온 문으로 물러서면 적이 문을 넘어 쫓아온다(벽에 비비지 않고 문으로 돌아온다). 어디서든 다 쓰러뜨리면 그 방이 비워진다(작은 지도). 쫓기는 채로 다른 싸움방에 들어서면 문이 잠기고, 밖에 남은 적은 문 밖에서 기다린다.",
+        scenario: Scenario::DenOpen,
         prep: None,
     },
     Entry {
@@ -848,6 +916,12 @@ pub fn build(s: Scenario) -> World {
         Scenario::Hall(_) => hall(),
         Scenario::Rooms(i) => rooms(i),
         Scenario::Exit => exit(),
+        Scenario::DenMap => den_map(),
+        Scenario::DenGates => den_gates(),
+        Scenario::DenPassage => den_passage(),
+        Scenario::DenEnd(forked) => den_end(forked),
+        Scenario::DenBig(cells) => den_big(cells),
+        Scenario::DenOpen => den_open(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1056,8 +1130,218 @@ fn rooms(i: u8) -> World {
 fn hall() -> World {
     let mut w = World::camp_start(2);
     w.adv.events.clear();
-    w.enter_route_hall_now();
+    w.enter_route_hall_now(2);
     w.juice.toast = None;
+    w
+}
+
+/// 시나리오 `Scenario::DenMap`의 월드(0315): 보통 굴의 시작방, 문 둘 너머까지의 방은 이미 비운 것으로 — 지도에 가 본 방·
+/// 문 너머 윤곽·보상 점이 함께 보인다.
+fn den_map() -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::field();
+    w.enter_dungeon_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        let mut ring = vec![d.start];
+        let mut seen = ring.clone();
+        for _ in 0..2 {
+            let mut next = vec![];
+            for at in &ring {
+                let links = d.room(*at).map_or([false; 4], |r| r.links);
+                for (k, (dx, dy)) in DIRS.iter().enumerate() {
+                    let n = (at.0 + dx, at.1 + dy);
+                    if links[k] && !seen.contains(&n) {
+                        seen.push(n);
+                        next.push(n);
+                    }
+                }
+            }
+            ring = next;
+        }
+        for at in seen {
+            // 넓은 방은 벽을 튼 칸들도 같이(함께 비워진다).
+            for cell in d.group(at) {
+                if let Some(r) = d.room_mut(cell) {
+                    r.visited = true;
+                    r.cleared = true;
+                    r.enemies.clear();
+                    r.reserve.clear();
+                }
+            }
+        }
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenGates`의 월드(0317): 시작방에 가운데를 벗어난 두 칸 문과 넓게 튼 문이 다 있는 굴을 찾아 들어간다.
+/// 방은 모두 비워 두어(가 본 것은 아니다 — 지도는 걸으며 열린다) 문과 문 너머만 본다.
+fn den_gates() -> World {
+    use crate::dungeon::{generate, Gate, Params};
+    let mut w = World::field();
+    let fits = |seed: u64| {
+        // `build_dungeon`이 굴을 지을 때 쓰는 씨앗과 같은 값.
+        let (d, _) = generate(
+            seed.wrapping_add(0x9E37_79B9),
+            &Params::classic(w.adv.depth),
+        );
+        // 위쪽 문은 넓게 튼 것, 옆문 하나는 가운데에서 두 칸 넘게 옮겨진 두 칸 문.
+        d.room(d.start).is_some_and(|r| {
+            r.links[0]
+                && r.gates[0].len > 2
+                && [1, 3].iter().any(|&k| {
+                    let g = r.gates[k];
+                    r.links[k] && g.len == 2 && g.at.abs_diff(Gate::mid(k).at) >= 2
+                })
+        })
+    };
+    w.adv.seed = (1..400).find(|&s| fits(s)).unwrap_or(1);
+    w.enter_dungeon_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        for r in &mut d.rooms {
+            r.cleared = true;
+            r.enemies.clear();
+            r.reserve.clear();
+        }
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenPassage`의 월드(0318): 시작방과 맞닿은 방이 통로인 굴을 찾아 들어간다(싸움은 그대로 — 통로 뒤의 박자를 본다).
+fn den_passage() -> World {
+    use crate::dungeon::{generate, Params, RoomKind, DIRS};
+    let mut w = World::field();
+    let fits = |seed: u64| {
+        let (d, _) = generate(
+            seed.wrapping_add(0x9E37_79B9),
+            &Params::classic(w.adv.depth),
+        );
+        d.room(d.start).is_some_and(|r| {
+            (0..4).any(|k| {
+                r.links[k]
+                    && d.room((r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1))
+                        .is_some_and(|n| n.kind == RoomKind::Passage)
+            })
+        })
+    };
+    w.adv.seed = (1..400).find(|&s| fits(s)).unwrap_or(1);
+    w.enter_dungeon_now();
+    w
+}
+
+/// 시나리오 `Scenario::DenEnd`의 월드(0323): 길이 갈리는(`forked`)·다음 굴이 하나뿐인 길 칸의 보통 굴로 들어가, 적을 치운 끝방의 문 안쪽에 선다.
+fn den_end(forked: bool) -> World {
+    use crate::route::{NodeKind, Route, CHOICE_LAYERS};
+    let mut w = World::camp_start(1);
+    w.adv.events.clear();
+    // 같은 빌드는 같은 굴: 길과 굴의 씨앗을 고정한다(그런 칸이 있는 첫 씨앗).
+    let pick = |r: &Route| {
+        (0..CHOICE_LAYERS)
+            .flat_map(|l| (0..r.layers[l].len()).map(move |i| (l, i)))
+            .find(|&at| {
+                let n = r.node(at);
+                n.kind == NodeKind::Burrow && (n.next.len() >= 2) == forked
+            })
+    };
+    let found = (1..200u64)
+        .map(|seed| Route::generate(seed, 1, false))
+        .find_map(|r| pick(&r).map(|at| (r, at)));
+    let Some((mut route, at)) = found else {
+        return w;
+    };
+    route.at = Some(at);
+    w.adv.route = Some(route);
+    w.adv.seed = 0x0323;
+    w.enter_route_node_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        for r in &mut d.rooms {
+            r.enemies.clear();
+            r.reserve.clear();
+        }
+    }
+    let spot = w.adv.dungeon.as_ref().and_then(|d| {
+        let end = d
+            .rooms
+            .iter()
+            .find(|r| r.kind == crate::dungeon::RoomKind::Boss)?;
+        let door = end.door_pos((0..4).find(|&k| end.links[k])?);
+        let c = end.rect().center();
+        Some((end.at, door + (c - door).normalize_or_zero() * 44.0))
+    });
+    if let Some((room, p)) = spot {
+        w.adv.current_room = room;
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenBig`의 월드(0320): 첫 길의 보통 굴을 넓은 방이 `cells`칸으로 자랄 때까지 다시 지어 그 방 안에 선다.
+/// 같은 빌드는 같은 굴(길과 굴의 씨앗을 고정).
+fn den_big(cells: usize) -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::camp_start_seeded(0x0320);
+    w.adv.events.clear();
+    w.enter_route_hall_now(cells);
+    w.juice.toast = None;
+    // 방 한가운데가 아니라 바깥 문턱에서: 걸어 들어가며 방이 열리는 것부터 본다(문턱은 아직 잠그는 안쪽이 아니다).
+    let door = w.adv.dungeon.as_ref().and_then(|d| {
+        d.group(w.adv.current_room).into_iter().find_map(|c| {
+            let r = d.room(c)?;
+            let k = (0..4).find(|&k| r.links[k] && !r.hall.to(k))?;
+            Some((
+                c,
+                r.door_pos(k) - vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 2.0,
+            ))
+        })
+    });
+    if let Some((at, p)) = door {
+        w.adv.current_room = at;
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenOpen`의 월드(0321): 첫 길의 보통 굴을 열린 싸움방이 나올 때까지 다시 지어 그 방의 문턱에 선다.
+fn den_open() -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::camp_start_seeded(0x0321);
+    w.adv.events.clear();
+    // 쫓아오는 것이 잘 보이는 굴: 열린 싸움방의 무리가 셋 넘고 빨리 걷는 종이 있다.
+    for _ in 0..40 {
+        w.enter_route_open_now();
+        let lively = w.adv.dungeon.as_ref().is_some_and(|d| {
+            d.rooms.iter().any(|r| {
+                r.open
+                    && r.enemies.len() >= 3
+                    && r.enemies.iter().any(|(k, _)| k.species().speed >= 45.0)
+            })
+        });
+        if lively {
+            break;
+        }
+    }
+    w.juice.toast = None;
+    // 시작방 쪽 문(들어온 길 — 그 너머는 이미 비운 방이라 물러서며 쫓기는 것을 본다)의 문턱에서.
+    let door = w.adv.dungeon.as_ref().and_then(|d| {
+        let r = d.rooms.iter().find(|r| r.open)?;
+        let k = (0..4).filter(|&k| r.links[k]).min_by_key(|&k| {
+            let n = (r.at.0 + DIRS[k].0, r.at.1 + DIRS[k].1);
+            d.room(n).map_or(usize::MAX, |q| q.enemies.len())
+        })?;
+        Some((
+            r.at,
+            r.door_pos(k) - vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 2.0,
+        ))
+    });
+    if let Some((at, p)) = door {
+        w.adv.current_room = at;
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.snap_cam();
+    }
     w
 }
 

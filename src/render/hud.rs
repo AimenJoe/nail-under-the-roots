@@ -245,6 +245,34 @@ pub(super) fn hud_plate(ui: &Ui, r: Rect) {
     ui.rect_lines(r, Color::new(0.02, 0.01, 0.03, 0.75));
 }
 
+/// 굴 미니맵(0315): 오른쪽 위 게이지 판 아래. 가 본 방·지금 방·문 너머의 안 가 본 방(윤곽)과 곁방 보상의 색 점.
+/// 굴에서만, 방이 둘 넘게 보일 때만. 설정에서 끈다.
+pub(super) fn draw_minimap(ui: &Ui, w: &World) {
+    if w.adv.place != crate::adventure::Place::Dungeon {
+        return;
+    }
+    let Some(d) = &w.adv.dungeon else { return };
+    let marks = d.chart(w.adv.current_room);
+    if marks.len() < 2 {
+        return;
+    }
+    let size = minimap::size(&marks, minimap::HUD);
+    let plate = Rect::new(
+        t::VIEW_W - 1.0 - (size.x + 6.0),
+        16.0,
+        size.x + 6.0,
+        size.y + 6.0,
+    );
+    hud_plate(ui, plate);
+    minimap::draw_ui(
+        ui,
+        &marks,
+        vec2(plate.x + 3.0, plate.y + 3.0),
+        minimap::HUD,
+        w.time,
+    );
+}
+
 /// 퀵 슬롯(0091): 칸 22px·아이콘 2배, 고른 칸은 두꺼운 금빛 테두리, 안 고른 칸은 흐리게.
 /// 저절로 바뀐 칸(`Bag::flash`)은 하얗게 깜빡인다. 수는 테두리 글자로 칸 오른쪽 아래.
 pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {

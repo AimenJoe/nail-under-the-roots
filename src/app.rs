@@ -22,6 +22,7 @@ mod dialogue;
 mod help;
 #[cfg(feature = "dev")]
 mod lab;
+mod map_tab;
 mod pause;
 mod settings;
 mod title;
@@ -351,6 +352,8 @@ enum Hit {
     SlotPlay(usize),
     SlotErase(usize),
     PauseTab(usize),
+    /// 지도 탭의 층(`map_tab::MAP_LAYERS` 번호, 0316).
+    MapLayer(usize),
     PauseItem(usize),
     SettingRow(usize),
     SettingLeft(usize),
@@ -465,6 +468,8 @@ pub struct App {
     bestiary_cursor: usize,
     /// 도감 설명 쪽(0 이야기 · 1 공격 · 2 요령). 칸마다 두 줄로 자르던 것을 쪽으로 나눴다(0051).
     bestiary_page: usize,
+    /// 지도 탭에서 보는 층(0316).
+    map_layer: usize,
     help_cursor: usize,
     help_page: usize,
     /// 상태 탭을 내린 만큼(논리 px)과 내릴 수 있는 끝. 끝은 그릴 때 잰다.
@@ -538,7 +543,6 @@ pub struct App {
     last_ui: (f32, f32, f32),
     /// 길 지도: 고른 칸, 뒤로 닫을 수 있나(쉼터에서 열었을 때만).
     route_cursor: usize,
-    route_cancel: bool,
     /// 가게: 고른 줄, 방금 한 일(글, 남은 시간).
     shop_cursor: usize,
     shop_msg: Option<Say>,
@@ -658,6 +662,7 @@ impl App {
             debug_overlay: false,
             lang: saved.and_then(|p| p.lang),
             fullscreen: crate::DESKTOP && saved.is_some_and(|p| p.fullscreen),
+            minimap: saved.is_none_or(|p| p.minimap),
         };
         if settings.fullscreen {
             macroquad::window::set_fullscreen(true);
@@ -695,6 +700,7 @@ impl App {
             journal_cursor: 0,
             bestiary_cursor: 0,
             bestiary_page: 0,
+            map_layer: 0,
             help_cursor: 0,
             help_page: 0,
             status_scroll: 0.0,
@@ -745,7 +751,6 @@ impl App {
             hits: Vec::new(),
             last_ui: (1.0, 0.0, 0.0),
             route_cursor: 0,
-            route_cancel: false,
             shop_cursor: 0,
             shop_msg: None,
             shop_ask: None,
@@ -837,7 +842,8 @@ impl App {
             return;
         }
         self.save_profile();
-        if run && self.world.adv.fade.is_none() {
+        // 쫓기는 열린 싸움(0321) 한가운데의 상자·물건 받기도 싸움 중이다: 기록만.
+        if run && !self.world.fighting() && self.world.adv.fade.is_none() {
             self.checkpoint_run();
         }
     }
@@ -1153,7 +1159,7 @@ impl App {
                 Some(after::Do::SayRunStart) => {
                     self.say_story(crate::story::When::RunStart);
                 }
-                Some(after::Do::OpenRoute) => self.open_route(true),
+                Some(after::Do::OpenRoute) => self.open_route(),
                 None => {}
             }
         }
@@ -1207,6 +1213,8 @@ impl App {
         } else if open_map {
             self.open_pause();
             self.pause_tab = TAB_MAP;
+            // 지도 키는 늘 "이곳"부터(0316).
+            self.map_layer = 0;
         }
     }
 
@@ -1244,8 +1252,8 @@ impl App {
     }
 
     fn open_pause(&mut self) {
-        // 일시정지는 끄기 전에 흔히 누르는 곳(0265): 기록은 늘, 이어하기는 싸움 중(문이 잠긴 방)이 아닐 때.
-        let fighting = self.world.room.doors_locked();
+        // 일시정지는 끄기 전에 흔히 누르는 곳(0265): 기록은 늘, 이어하기는 싸움 중(문이 잠긴 방·쫓기는 열린 싸움 0321)이 아닐 때.
+        let fighting = self.world.fighting();
         self.save_progress(!fighting);
         self.world.freeze();
         self.pause_tab = 0;
@@ -1821,6 +1829,7 @@ impl App {
             1.0
         };
         self.renderer.effects = self.settings.effects_f();
+        self.renderer.minimap = self.settings.minimap;
         self.renderer.begin_world(
             if in_world { Some(&self.world) } else { None },
             alpha,

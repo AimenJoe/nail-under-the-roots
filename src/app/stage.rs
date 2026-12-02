@@ -64,7 +64,7 @@ impl Ware {
 }
 
 /// 길 칸 종류의 이름·설명(모르는 칸은 "?").
-fn node_text(kind: Option<NodeKind>, last: bool) -> (Tr, Tr) {
+pub(super) fn node_text(kind: Option<NodeKind>, last: bool) -> (Tr, Tr) {
     match kind {
         Some(NodeKind::Boss) if last => (|s| s.node_deepest, |s| s.node_deepest_desc),
         Some(NodeKind::Burrow) => (|s| s.node_burrow, |s| s.node_burrow_desc),
@@ -137,6 +137,107 @@ fn draw_route_strata(ui: &Ui, area: Rect) {
     }
 }
 
+/// 길 지도 그림의 읽기만 하는 부분(0316): 흙 띠·뿌리 길·쉼터·깊이 자·칸·지금 자리. 길 지도 창(`draw_route`)과
+/// 일시정지 지도 탭의 "이번 길" 층이 같이 쓴다 — 고르는 표시(테·누르는 자리)는 창이 위에 얹는다.
+pub(super) fn draw_route_chart(ui: &Ui, r: &Route, area: Rect) {
+    let s = i18n::s();
+    let root = Color::new(0.55, 0.40, 0.28, 0.55);
+    let lit = Color::new(0.90, 0.71, 0.47, 1.0);
+    let walked = |l: usize, i: usize| r.at.is_some_and(|(al, ai)| l < al || (l == al && i == ai));
+    draw_route_strata(ui, area);
+    // 길(뒤에서 앞으로): 쉼터 → 첫 층, 층 → 다음 층.
+    for i in 0..r.layers[0].len() {
+        let on = r.at.is_none() || walked(0, i);
+        dotted(
+            ui,
+            camp_pos(area),
+            node_pos(r, area, 0, i),
+            if on { lit } else { root },
+        );
+    }
+    for l in 0..r.layers.len() - 1 {
+        for (i, node) in r.layers[l].iter().enumerate() {
+            for &j in &node.next {
+                let from_here = r.at == Some((l, i));
+                let c = if from_here || (walked(l, i) && walked(l + 1, j)) {
+                    lit
+                } else {
+                    root
+                };
+                dotted(ui, node_pos(r, area, l, i), node_pos(r, area, l + 1, j), c);
+            }
+        }
+    }
+    // 쉼터(모닥불)
+    let cp = camp_pos(area);
+    circle(ui, cp, 6.0, Color::new(0.17, 0.11, 0.16, 1.0));
+    circle(ui, cp, 3.0, Color::new(1.0, 0.6, 0.25, 1.0));
+    circle(
+        ui,
+        cp + vec2(0.0, -1.0),
+        1.5,
+        Color::new(1.0, 0.9, 0.5, 1.0),
+    );
+    // 깊이(0156): 오른쪽 위(비어 있는 쪽)에 지금 쉼터의 깊이, 보스 위에 길이 끝나는 깊이.
+    let label = |m: u32| fill(s.depth_m, &[&m]);
+    ui.text_right(
+        &label(crate::depth::camp(r.stage)),
+        area.right() - 2.0,
+        area.y + 2.0,
+        FONT_PX,
+        ui::TEXT_DIM,
+    );
+    let last = r.layers.len() - 1;
+    let bp = node_pos(r, area, last, 0);
+    // 두 깊이 사이 오른쪽 끝에 점선 자(아래로 내려간다).
+    let (y0, y1) = (area.y + 14.0, bp.y - 25.0);
+    let mut y = y0;
+    while y < y1 - 3.0 {
+        ui.rect(Rect::new(area.right() - 6.0, y, 1.0, 2.0), ui::TEXT_DIM);
+        y += 4.0;
+    }
+    ui.rect(
+        Rect::new(area.right() - 8.0, y1 - 3.0, 5.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    ui.rect(
+        Rect::new(area.right() - 7.0, y1 - 2.0, 3.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    ui.rect(
+        Rect::new(area.right() - 6.0, y1 - 1.0, 1.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    // 아래쪽은 마지막 층 칸과 가까워 짧은 꼴("48m", 긴 언어에서 칸과 겹쳤다).
+    ui.text_right(
+        &fill(s.depth_short, &[&crate::depth::stage_end(r.stage)]),
+        area.right() - 2.0,
+        bp.y - 22.0,
+        FONT_PX,
+        ui::TEXT_DIM,
+    );
+    // 칸
+    for l in 0..r.layers.len() {
+        for (i, node) in r.layers[l].iter().enumerate() {
+            let p = node_pos(r, area, l, i);
+            let kind = r.revealed(l).then_some(node.kind);
+            let passed = r.at.is_some_and(|(al, _)| l <= al) && !walked(l, i);
+            draw_node_icon(ui, p, kind, passed);
+        }
+    }
+    // 지금 자리: Naïl 머리(작은 흙빛 동그라미 + 분홍 코).
+    let here = match r.at {
+        Some((l, i)) => node_pos(r, area, l, i),
+        None => cp,
+    } + vec2(0.0, -11.0);
+    circle(ui, here, 3.5, Color::new(0.17, 0.11, 0.16, 1.0));
+    circle(ui, here, 2.5, crate::world::MOLE);
+    ui.rect(
+        Rect::new(here.x + 1.0, here.y, 1.0, 1.0),
+        Color::new(0.94, 0.59, 0.64, 1.0),
+    );
+}
+
 fn circle(ui: &Ui, p: Vec2, r: f32, c: Color) {
     let q = ui.px(p);
     draw_circle(q.x, q.y, r * ui.scale, c);
@@ -162,108 +263,27 @@ fn dotted(ui: &Ui, a: Vec2, b: Vec2, c: Color) {
     }
 }
 
-/// 칸 그림: 종류마다 다른 작은 기호(글자 없이 읽히게).
-fn draw_node_icon(ui: &Ui, p: Vec2, kind: Option<NodeKind>, dim: bool) {
-    let a = if dim { 0.45 } else { 1.0 };
-    let col = |r: f32, g: f32, b: f32| Color::new(r, g, b, a);
-    let big = matches!(kind, Some(NodeKind::Boss | NodeKind::Warren));
-    let r = if big { 8.0 } else { 6.0 };
-    circle(ui, p, r + 1.0, col(0.17, 0.11, 0.16));
-    circle(ui, p, r, col(0.30, 0.22, 0.20));
-    match kind {
-        Some(NodeKind::Burrow) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 1.0, 6.0, 3.0),
-                col(0.05, 0.03, 0.06),
-            );
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y + 2.0, 8.0, 1.0),
-                col(0.55, 0.40, 0.28),
-            );
-        }
-        Some(NodeKind::Nest) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-            ui.rect(
-                Rect::new(p.x + 1.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y - 4.0, 2.0, 1.0),
-                col(0.6, 0.35, 0.7),
-            );
-            ui.rect(
-                Rect::new(p.x + 2.0, p.y - 4.0, 2.0, 1.0),
-                col(0.6, 0.35, 0.7),
-            );
-        }
-        Some(NodeKind::Cache) => {
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 2.0, 6.0, 5.0),
-                col(0.55, 0.36, 0.22),
-            );
-            ui.rect(
-                Rect::new(p.x - 3.0, p.y - 2.0, 6.0, 1.0),
-                col(0.36, 0.22, 0.14),
-            );
-            ui.rect(Rect::new(p.x - 1.0, p.y, 2.0, 1.0), col(0.95, 0.8, 0.35));
-        }
-        Some(NodeKind::Spring) => {
-            circle(ui, p + vec2(0.0, 1.0), 2.5, col(0.45, 0.75, 1.0));
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 3.0, 2.0, 2.0),
-                col(0.45, 0.75, 1.0),
-            );
-            ui.rect(Rect::new(p.x - 1.0, p.y, 1.0, 1.0), col(0.9, 0.97, 1.0));
-        }
-        Some(NodeKind::Elite) => {
-            // 실타래(0147): 엇갈려 감긴 보라 실 + 가운데 붉은 눈 하나.
-            circle_lines(ui, p, 4.0, col(0.75, 0.50, 0.95));
-            for (dx, dy) in [(-3.0, -1.0), (-2.0, 1.0), (1.0, -3.0), (2.0, 2.0)] {
-                ui.rect(
-                    Rect::new(p.x + dx, p.y + dy, 2.0, 1.0),
-                    col(0.75, 0.50, 0.95),
-                );
-            }
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 2.0),
-                col(1.0, 0.25, 0.4),
-            );
-        }
-        Some(NodeKind::Boss) => {
-            // 뿌리 왕관 + 붉은 눈.
-            for dx in [-4.0, -1.0, 2.0] {
-                ui.rect(
-                    Rect::new(p.x + dx, p.y - 5.0, 2.0, 3.0),
-                    col(0.6, 0.35, 0.7),
-                );
-            }
-            ui.rect(Rect::new(p.x - 3.0, p.y, 2.0, 2.0), col(1.0, 0.25, 0.4));
-            ui.rect(Rect::new(p.x + 1.0, p.y, 2.0, 2.0), col(1.0, 0.25, 0.4));
-        }
-        Some(NodeKind::Warren) => {
-            // 흰 실이 감긴 굴 구멍 + 시든 꽃잎 하나(0165).
-            ui.rect(
-                Rect::new(p.x - 4.0, p.y - 2.0, 8.0, 5.0),
-                col(0.05, 0.03, 0.06),
-            );
-            for (dx, dy, w) in [
-                (-5.0, -3.0, 4.0),
-                (1.0, -4.0, 4.0),
-                (-2.0, 3.0, 5.0),
-                (3.0, 1.0, 3.0),
-            ] {
-                ui.rect(Rect::new(p.x + dx, p.y + dy, w, 1.0), col(0.94, 0.92, 0.99));
-            }
-            ui.rect(
-                Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 1.0),
-                col(0.74, 0.56, 0.60),
-            );
-            ui.rect(Rect::new(p.x, p.y - 1.0, 1.0, 1.0), col(0.98, 0.70, 0.78));
-        }
-        None => ui.text_center("?", p.x, p.y - 6.0, FONT_PX, col(0.75, 0.70, 0.66)),
+/// 칸 그림(길 지도): 그림은 `render::node_icon`, 모르는 칸은 "?".
+pub(super) fn draw_node_icon(ui: &Ui, p: Vec2, kind: Option<NodeKind>, dim: bool) {
+    crate::render::node_icon::draw(
+        &crate::render::node_icon::Pen {
+            rect: &|r, c| ui.rect(r, c),
+            disc: &|q, r, c| circle(ui, q, r, c),
+            ring: &|q, r, c| circle_lines(ui, q, r, c),
+        },
+        p,
+        kind,
+        dim,
+    );
+    if kind.is_none() {
+        let a = if dim { 0.45 } else { 1.0 };
+        ui.text_center(
+            "?",
+            p.x,
+            p.y - 6.0,
+            FONT_PX,
+            Color::new(0.75, 0.70, 0.66, a),
+        );
     }
 }
 
@@ -302,7 +322,9 @@ impl App {
                     }
                     self.save_profile();
                     self.checkpoint_run();
-                    self.open_route(false);
+                    // 길 지도에서 고른다(0323, 사장 "갈림길은 기존의 지도에서 선택하는게 더 직관적이야") — 다음 칸이 하나뿐이어도
+                    // 연다(0324, "길이 하나여도 지도를 보여줘야 앞으로를 계획하지 않겠어?").
+                    self.open_route();
                 }
                 // 굴의 방 경계(0265): 방을 비웠을 때·문이 열린 채 다음 방으로 넘어설 때. 바뀐 것이 없으면 쓰지 않는다.
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
@@ -580,7 +602,7 @@ impl App {
                 self.scene = Scene::CharPick;
             }
             Interact::Gate if village => self.village_route(),
-            Interact::Gate => self.open_route(true),
+            Interact::Gate => self.open_route(),
         }
     }
 
@@ -590,16 +612,16 @@ impl App {
         let warren = self.profile.flag(crate::profile::key::MOMO_BACK);
         self.world.preview_first_route(seed, warren);
         self.village_pick = Some(seed);
-        self.open_route(true);
+        self.open_route();
     }
 
-    /// 길 지도를 연다. 쉼터의 뿌리 길에서 열면 뒤로 닫을 수 있고, 굴의 출구에서 열면 골라야 한다.
-    pub(super) fn open_route(&mut self, can_cancel: bool) {
+    /// 길 지도를 연다: 쉼터·마을의 뿌리 길, 그리고 굴의 끝(0323·0324). 늘 뒤로 닫을 수 있다 —
+    /// 굴 끝에서 닫으면 구멍 곁에 그대로 서 있고, 다시 누르면 다시 열린다.
+    pub(super) fn open_route(&mut self) {
         if self.world.adv.route.is_none() {
             return;
         }
         self.route_cursor = 0;
-        self.route_cancel = can_cancel;
         self.world.freeze();
         self.scene = Scene::Route;
     }
@@ -641,7 +663,7 @@ impl App {
         if go && self.world.choose_node(choices[self.route_cursor]) {
             self.sfx.play(crate::sfx::Id::Burrow);
             self.scene = Scene::Game;
-        } else if (a.cancel || a.menu || tap_hit == Some(Hit::Close)) && self.route_cancel {
+        } else if a.cancel || a.menu || tap_hit == Some(Hit::Close) {
             if self.village_pick.take().is_some() {
                 self.world.adv.route = None;
             }
@@ -656,123 +678,27 @@ impl App {
         let s = i18n::s();
         let panel = Rect::new(8.0, 4.0, 304.0, 160.0);
         ui.panel(panel, Some(&fill(s.route_title, &[&r.stage])));
-        let can_close = self.route_cancel;
         let area = Rect::new(panel.x + 6.0, panel.y + 22.0, panel.w - 12.0, 88.0);
         let choices = r.choices();
         let sel = choices.get(self.route_cursor.min(choices.len().saturating_sub(1)));
-        let root = Color::new(0.55, 0.40, 0.28, 0.55);
-        let lit = Color::new(0.90, 0.71, 0.47, 1.0);
-        let walked =
-            |l: usize, i: usize| r.at.is_some_and(|(al, ai)| l < al || (l == al && i == ai));
-        draw_route_strata(ui, area);
-        // 길(뒤에서 앞으로): 쉼터 → 첫 층, 층 → 다음 층.
-        for i in 0..r.layers[0].len() {
-            let on = r.at.is_none() || walked(0, i);
-            dotted(
-                ui,
-                camp_pos(area),
-                node_pos(r, area, 0, i),
-                if on { lit } else { root },
-            );
-        }
-        for l in 0..r.layers.len() - 1 {
-            for (i, node) in r.layers[l].iter().enumerate() {
-                for &j in &node.next {
-                    let from_here = r.at == Some((l, i));
-                    let c = if from_here || (walked(l, i) && walked(l + 1, j)) {
-                        lit
-                    } else {
-                        root
-                    };
-                    dotted(ui, node_pos(r, area, l, i), node_pos(r, area, l + 1, j), c);
-                }
-            }
-        }
-        // 쉼터(모닥불)
-        let cp = camp_pos(area);
-        circle(ui, cp, 6.0, Color::new(0.17, 0.11, 0.16, 1.0));
-        circle(ui, cp, 3.0, Color::new(1.0, 0.6, 0.25, 1.0));
-        circle(
-            ui,
-            cp + vec2(0.0, -1.0),
-            1.5,
-            Color::new(1.0, 0.9, 0.5, 1.0),
-        );
-        // 깊이(0156): 오른쪽 위(비어 있는 쪽)에 지금 쉼터의 깊이, 보스 위에 길이 끝나는 깊이.
-        let label = |m: u32| fill(s.depth_m, &[&m]);
-        ui.text_right(
-            &label(crate::depth::camp(r.stage)),
-            area.right() - 2.0,
-            area.y + 2.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        let last = r.layers.len() - 1;
-        let bp = node_pos(r, area, last, 0);
-        // 두 깊이 사이 오른쪽 끝에 점선 자(아래로 내려간다).
-        let (y0, y1) = (area.y + 14.0, bp.y - 25.0);
-        let mut y = y0;
-        while y < y1 - 3.0 {
-            ui.rect(Rect::new(area.right() - 6.0, y, 1.0, 2.0), ui::TEXT_DIM);
-            y += 4.0;
-        }
-        ui.rect(
-            Rect::new(area.right() - 8.0, y1 - 3.0, 5.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        ui.rect(
-            Rect::new(area.right() - 7.0, y1 - 2.0, 3.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        ui.rect(
-            Rect::new(area.right() - 6.0, y1 - 1.0, 1.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        // 아래쪽은 마지막 층 칸과 가까워 짧은 꼴("48m", 긴 언어에서 칸과 겹쳤다).
-        ui.text_right(
-            &fill(s.depth_short, &[&crate::depth::stage_end(r.stage)]),
-            area.right() - 2.0,
-            bp.y - 22.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        // 칸
+        draw_route_chart(ui, r, area);
+        // 고를 수 있는 칸: 테와 누르는 자리.
         let pulse = 0.5 + 0.5 * (get_time() as f32 * 5.0).sin();
-        for l in 0..r.layers.len() {
-            for (i, node) in r.layers[l].iter().enumerate() {
-                let p = node_pos(r, area, l, i);
-                let kind = r.revealed(l).then_some(node.kind);
-                let choosable = choices.contains(&(l, i));
-                let passed = r.at.is_some_and(|(al, _)| l <= al) && !walked(l, i);
-                draw_node_icon(ui, p, kind, passed);
-                if choosable {
-                    let rr = if matches!(node.kind, NodeKind::Boss | NodeKind::Warren) {
-                        10.0
-                    } else {
-                        8.0
-                    };
-                    let hit = Rect::new(p.x - rr, p.y - rr, rr * 2.0, rr * 2.0);
-                    let k = choices.iter().position(|c| *c == (l, i)).unwrap_or(0);
-                    self.hits.push((hit, Hit::RouteNode(k)));
-                    if sel == Some(&(l, i)) {
-                        circle_lines(ui, p, rr + 1.0 + pulse, Color::new(1.0, 0.85, 0.5, 1.0));
-                    } else {
-                        circle_lines(ui, p, rr, Color::new(0.90, 0.71, 0.47, 0.6));
-                    }
-                }
+        for (k, &(l, i)) in choices.iter().enumerate() {
+            let p = node_pos(r, area, l, i);
+            let rr = if matches!(r.node((l, i)).kind, NodeKind::Boss | NodeKind::Warren) {
+                10.0
+            } else {
+                8.0
+            };
+            let hit = Rect::new(p.x - rr, p.y - rr, rr * 2.0, rr * 2.0);
+            self.hits.push((hit, Hit::RouteNode(k)));
+            if sel == Some(&(l, i)) {
+                circle_lines(ui, p, rr + 1.0 + pulse, Color::new(1.0, 0.85, 0.5, 1.0));
+            } else {
+                circle_lines(ui, p, rr, Color::new(0.90, 0.71, 0.47, 0.6));
             }
         }
-        // 지금 자리: Naïl 머리(작은 흙빛 동그라미 + 분홍 코).
-        let here = match r.at {
-            Some((l, i)) => node_pos(r, area, l, i),
-            None => cp,
-        } + vec2(0.0, -11.0);
-        circle(ui, here, 3.5, Color::new(0.17, 0.11, 0.16, 1.0));
-        circle(ui, here, 2.5, crate::world::MOLE);
-        ui.rect(
-            Rect::new(here.x + 1.0, here.y, 1.0, 1.0),
-            Color::new(0.94, 0.59, 0.64, 1.0),
-        );
         // 고른 칸 설명
         let info = Rect::new(panel.x + 6.0, area.bottom() + 4.0, panel.w - 12.0, 40.0);
         ui.rect(info, ui::PANEL_LIGHT);
@@ -794,22 +720,12 @@ impl App {
                 );
             }
         }
-        if can_close {
-            self.close_button(ui, panel);
-        }
-        let hint = if self.route_cancel {
-            super::device_hint(
-                s.route_hint_back,
-                s.route_hint_back_touch,
-                &[Verb::Confirm, Verb::Pick, Verb::Back],
-            )
-        } else {
-            super::device_hint(
-                s.route_hint,
-                s.route_hint_touch,
-                &[Verb::Confirm, Verb::Pick],
-            )
-        };
+        self.close_button(ui, panel);
+        let hint = super::device_hint(
+            s.route_hint_back,
+            s.route_hint_back_touch,
+            &[Verb::Confirm, Verb::Pick, Verb::Back],
+        );
         let hint = ui.fit(&hint, panel.w - 8.0, FONT_PX);
         ui.text_right(
             &hint,
@@ -1225,6 +1141,8 @@ impl App {
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
+            // 길의 굴의 끝(0323·0324): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
+            Interact::Exit if w.exit_opens_route() => s.ia_route,
             Interact::Exit => s.ia_descend,
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);

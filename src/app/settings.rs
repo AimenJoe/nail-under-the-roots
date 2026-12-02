@@ -16,6 +16,8 @@ pub(super) enum Row {
     Rumble,
     Effects,
     Tells,
+    /// 굴 미니맵 켬·끔(0315).
+    Minimap,
     Debug,
     Language,
     /// 포포의 응원 창(0256).
@@ -39,6 +41,7 @@ const ROWS: &[Row] = &[
     Row::Rumble,
     Row::Effects,
     Row::Tells,
+    Row::Minimap,
     Row::Debug,
     Row::Language,
     Row::Assist,
@@ -77,6 +80,7 @@ impl Row {
             Row::Rumble => |s| s.set_rumble,
             Row::Effects => |s| s.set_effects,
             Row::Tells => |s| s.set_tells,
+            Row::Minimap => |s| s.set_minimap,
             Row::Debug => |s| s.set_debug,
             Row::Language => |s| s.set_language,
             Row::Assist => |s| s.set_assist,
@@ -166,6 +170,8 @@ pub struct Settings {
     pub lang: Option<i18n::Lang>,
     /// 전체 화면(데스크톱, 0240). F11로도 바꾼다.
     pub fullscreen: bool,
+    /// 굴 미니맵(0315). 기본 켬.
+    pub minimap: bool,
 }
 
 impl Settings {
@@ -214,6 +220,7 @@ impl App {
             Row::Effects => self.settings.effects = step(self.settings.effects, 0),
             // 0은 두지 않는다: 예고는 놀이 정보라 아예 끄지는 못한다.
             Row::Tells => self.settings.tells = step(self.settings.tells, 1),
+            Row::Minimap => self.settings.minimap = !self.settings.minimap,
             Row::Debug => {
                 self.settings.debug_overlay = !self.settings.debug_overlay;
                 self.world.debug.overlay = self.settings.debug_overlay;
@@ -259,6 +266,7 @@ impl App {
             tells: self.settings.tells,
             lang: self.settings.lang,
             fullscreen: self.settings.fullscreen,
+            minimap: self.settings.minimap,
             bindings: crate::input::bindings(),
         });
     }
@@ -363,6 +371,7 @@ impl App {
                 Row::Rumble => pct(self.settings.rumble),
                 Row::Effects => pct(self.settings.effects),
                 Row::Tells => pct(self.settings.tells),
+                Row::Minimap => on_off(self.settings.minimap),
                 Row::Debug => on_off(self.settings.debug_overlay),
                 Row::Language => s.lang_name.to_string(),
                 Row::Fullscreen => on_off(self.settings.fullscreen),
