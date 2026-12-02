@@ -1,4 +1,4 @@
-//! 일시정지 지도 탭(0316): **층 표** `MAP_LAYERS` — 이곳(굴이면 방 그래프, 그 밖은 지도 전체) · 이번 길(길 지도).
+//! 일시정지 지도 탭(0316): **층 표** `MAP_LAYERS` — 이곳(굴이면 지형 지도 0322, 그 밖은 지도 전체) · 이번 길(길 지도).
 //! 위아래로 층을 바꾼다(좌우는 탭 넘기기 그대로). 새 층 = 표 한 줄 + 그리는 함수 하나 — 2장은 지역·여행 지도를 여기 더한다
 //! (docs/chapter-2/systems.md S2·S8).
 
@@ -143,7 +143,7 @@ impl App {
         (MAP_LAYERS[at].draw)(self, ui, body);
     }
 
-    /// 층 "이곳": 굴이면 방 그래프(가 본 방·문 너머 윤곽·보상, 0315의 모델) + 범례, 그 밖은 지금 지도 전체.
+    /// 층 "이곳": 굴이면 지형 지도(가 본 방의 칸·문 너머 윤곽·보상·지금 화면의 네모, 0315의 모델 + 0322) + 범례, 그 밖은 지금 지도 전체.
     fn draw_map_here(&mut self, ui: &Ui, c: Rect) {
         use crate::adventure::Place;
         let s = i18n::s();
@@ -186,7 +186,7 @@ impl App {
         );
     }
 
-    /// 굴의 방 그래프: 범례를 아래에 흘려 놓고 남은 자리에 들어가는 가장 큰 칸으로.
+    /// 굴의 지형 지도(0322): 범례를 아래에 흘려 놓고 남은 자리에 아는 방들이 다 들어가는 가장 큰 칸으로.
     fn draw_den_chart(&self, ui: &Ui, area: Rect) {
         let Some(d) = &self.world.adv.dungeon else {
             return;
@@ -214,19 +214,18 @@ impl App {
             ui.text(tr(*name), area.x + x + sw.x + 4.0, y, FONT_PX, ui::TEXT_DIM);
         }
         let room = Rect::new(area.x, area.y, area.w, top - 4.0 - area.y);
-        let style = [minimap::TAB_BIG, minimap::TAB_MID, minimap::TAB_SMALL]
-            .into_iter()
-            .find(|st| {
-                let sz = minimap::size(&marks, *st);
-                sz.x <= room.w && sz.y <= room.h
-            })
-            .unwrap_or(minimap::TAB_SMALL);
-        let sz = minimap::size(&marks, style);
-        let o = vec2(
-            (room.x + (room.w - sz.x) / 2.0).round(),
-            (room.y + (room.h - sz.y) / 2.0).round(),
+        let lay = minimap::terrain_lay(&marks, room);
+        let w = &self.world;
+        let view = Rect::new(w.adv.cam.x, w.adv.cam.y, t::VIEW_W, t::VIEW_H);
+        minimap::draw_terrain(
+            &|r, c| ui.rect(r, c),
+            &marks,
+            &w.room,
+            view,
+            w.player.pos,
+            lay,
+            time,
         );
-        minimap::draw_ui(ui, &marks, o, style, time);
     }
 
     /// 층 "이번 길": 길 지도를 읽기만(길 지도 창과 같은 그림) + 지금 있는 칸의 이름.
