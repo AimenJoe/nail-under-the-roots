@@ -718,7 +718,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>) {
+    let ui = &base.pin(-1, -1);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
     for i in 0..w.player.stats.max_hp {
@@ -780,6 +781,7 @@ pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
             }
         }
     }
+    let ui = &base.pin(1, -1);
     // 오른쪽 위(0091): 굴파기 대기(위, 가늘게)와 SP 게이지(아래, 굵게). 24px·3~4px로는 눈에 안 띄었다 →
     // 34px, 바탕판, 칸마다 어두운 테두리, 가득 찬 SP는 금빛 테두리가 숨 쉰다.
     let cd = (w.player.burrow_cd / w.player.burrow_cd_full()).min(1.0);

@@ -915,6 +915,10 @@ impl App {
     /// 프레임마다 한 번: 입력 → 장면 갱신 → 그리기.
     pub fn frame(&mut self) {
         self.renderer.fit_view();
+        // 시안: 시험장·실의 꿈은 카메라를 굴리지 않는다(늘 0) — 시야가 방보다 넓으면 가운데에 놓는다.
+        if self.world.adv.place == crate::adventure::Place::Arena {
+            self.world.snap_cam();
+        }
         self.steam.tick(&self.profile);
         self.epic.tick(&self.profile);
         self.input.set_menu_mode(self.scene != Scene::Game);
@@ -1957,6 +1961,8 @@ impl App {
                     let t = fill(i18n::s().village_seeds, &[&n]);
                     // 오른쪽 위 게이지 판(y 15까지) 아래에서 시작하고, 밝은 바닥·나무 위에서도 읽히게 테두리(사장 2026-11-27:
                     // 글자가 게이지 판과 겹쳤다).
+                    // 시안: 오른쪽 위 가장자리에 붙인다.
+                    let ui = &ui.pin(1, -1);
                     let out = ui.with_outline();
                     out.text_right(&t, 316.0, 18.0, FONT_PX, ui::TEXT);
                     let l = self.profile.count(crate::talents::KEY_LIGHT);

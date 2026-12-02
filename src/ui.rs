@@ -81,6 +81,24 @@ pub struct Ui {
 }
 
 impl Ui {
+    /// 시안: 같은 UI를 시야의 가장자리에 붙인 것. `ax`·`ay`가 -1이면 왼쪽·위, 1이면 오른쪽·아래, 0이면 가운데 칸 그대로.
+    pub fn pin(&self, ax: i8, ay: i8) -> Ui {
+        let m = crate::view::margin();
+        let far = crate::view::size()
+            - macroquad::prelude::vec2(crate::tuning::VIEW_W, crate::tuning::VIEW_H)
+            - m;
+        let pick = |a: i8, near: f32, far: f32| match a {
+            -1 => -near,
+            1 => far,
+            _ => 0.0,
+        };
+        Ui {
+            ox: self.ox + pick(ax, m.x, far.x) * self.scale,
+            oy: self.oy + pick(ay, m.y, far.y) * self.scale,
+            ..self.clone()
+        }
+    }
+
     /// 논리 좌표 → 화면 px.
     pub fn px(&self, p: Vec2) -> Vec2 {
         vec2(self.ox + p.x * self.scale, self.oy + p.y * self.scale)

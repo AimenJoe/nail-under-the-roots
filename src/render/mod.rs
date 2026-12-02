@@ -971,6 +971,9 @@ impl Renderer {
             .as_ref()
             .and_then(|a| a.sunny.as_ref())
             .map(|s| &s.sheet);
+        // 시안: HUD 조각을 시야의 가장자리에 붙인다.
+        let base = ui;
+        let ui = &base.pin(-1, -1);
         // 왼쪽 위 바탕판(0091): 체력·반딧불·씨앗이 밝은 바닥 위에서 묻혔다. 오른쪽 끝은 가운데 이름표가 피한다(0253).
         let left_end = {
             let gx = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -980,7 +983,7 @@ impl Renderer {
             hud_plate(ui, Rect::new(0.0, -1.0, end + 3.0, 13.0));
             end + 3.0
         };
-        draw_hud_bars(ui, w, sheet);
+        draw_hud_bars(base, w, sheet);
         let out = ui.with_outline();
         // 반딧불: 체력 칸 오른쪽. 숫자는 언어 폰트(숫자는 모든 폰트에 있다). 글자 윗부분이 화면 밖으로 잘리지 않게 y ≥ 1.
         let x = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -1029,13 +1032,14 @@ impl Renderer {
             crate::ui::FONT_PX,
             crate::ui::TEXT,
         );
-        draw_quick_slots(ui, w);
+        draw_quick_slots(&base.pin(-1, 1), w);
         if self.minimap {
-            draw_minimap(ui, w);
+            draw_minimap(&base.pin(1, -1), w);
         }
-        self.draw_biome_card(ui, w);
-        self.draw_boss_card(ui, w);
-        draw_exit_mark(ui, w);
+        self.draw_biome_card(base, w);
+        self.draw_boss_card(base, w);
+        draw_exit_mark(base, w);
+        let ui = &base.pin(0, -1);
         if let Some((text, time)) = w.juice.toast {
             let s = crate::i18n::tr(text);
             let a = (time / 0.4).min(1.0);
@@ -1076,7 +1080,7 @@ impl Renderer {
         draw_boss_bar(ui, w, left_end);
         draw_deep_bar(ui, w, left_end);
         draw_fight_bar(ui, w, left_end);
-        draw_hud_screen(w, ui.scale, ui.ox, ui.oy, gamepad_count);
+        draw_hud_screen(w, base.scale, base.ox, base.oy, gamepad_count);
     }
 
     /// 마을 창 그림(0269, 요구 2.5): 꾸미기·짐을 월드에서 그리는 그 함수 그대로 `r` 안에 `zoom`배로(그림 두 벌을 두지 않는다).
