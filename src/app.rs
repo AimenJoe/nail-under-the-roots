@@ -658,6 +658,7 @@ impl App {
             debug_overlay: false,
             lang: saved.and_then(|p| p.lang),
             fullscreen: crate::DESKTOP && saved.is_some_and(|p| p.fullscreen),
+            minimap: saved.is_none_or(|p| p.minimap),
         };
         if settings.fullscreen {
             macroquad::window::set_fullscreen(true);
@@ -1821,6 +1822,7 @@ impl App {
             1.0
         };
         self.renderer.effects = self.settings.effects_f();
+        self.renderer.minimap = self.settings.minimap;
         self.renderer.begin_world(
             if in_world { Some(&self.world) } else { None },
             alpha,

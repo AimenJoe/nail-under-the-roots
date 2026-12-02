@@ -27,6 +27,7 @@ pub(crate) use hud::icon_mask;
 mod help;
 mod hud;
 mod lights;
+pub mod minimap;
 mod props;
 mod shadow;
 mod sorted;
@@ -91,6 +92,8 @@ pub struct Renderer {
     art: Option<Art>,
     /// 입자 효과 설정(0..=1, 0141): 일러스트·타이틀의 입자를 이 비율만 그린다. 앱이 프레임마다 넣는다.
     pub effects: f32,
+    /// 굴 미니맵을 그린다(설정, 0315). 앱이 프레임마다 넣는다.
+    pub minimap: bool,
     /// 글자를 미리 구운 (언어, 배율, dpi). 바뀌면(언어 전환·창 크기) 다시 굽는다.
     warmed: std::cell::Cell<Option<(crate::i18n::Lang, u32, u32)>>,
     /// 이번 프레임 월드 화면의 왼쪽 위(월드 좌표, 흔들림 포함). 월드 패스 뒤에는 카메라가 화면 고정이라
@@ -137,6 +140,7 @@ impl Renderer {
             fonts,
             art,
             effects: 1.0,
+            minimap: true,
             warmed: std::cell::Cell::new(None),
             view_origin: Vec2::ZERO,
             subpixel: Vec2::ZERO,
@@ -973,6 +977,9 @@ impl Renderer {
             crate::ui::TEXT,
         );
         draw_quick_slots(ui, w);
+        if self.minimap {
+            draw_minimap(ui, w);
+        }
         self.draw_biome_card(ui, w);
         self.draw_boss_card(ui, w);
         draw_exit_mark(ui, w);

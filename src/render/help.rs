@@ -148,6 +148,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Run => pic_run(c),
         Pic::Rooms => pic_rooms(c),
         Pic::Signs => pic_signs(c),
+        Pic::Map => pic_map(c),
         Pic::Road => pic_road(c),
         Pic::Hazards => pic_hazards(c),
         Pic::Water => pic_water(c),
@@ -964,6 +965,59 @@ fn pic_signs(c: PicCtx) {
         let x = (w * [0.12, 0.34, 0.6, 0.86][i]).round();
         props::draw_floor_sign(vec2(x, 20.0), b, hard, time);
     }
+}
+
+/// 굴 지도(0315): 미니맵을 크게 한 장 — 가 본 방 셋(시작·샘·지금 방), 문 너머의 윤곽 둘(씨앗 점·붉은 윤곽의 산딸기 점).
+fn pic_map(c: PicCtx) {
+    use crate::dungeon::{Bounty, Known, Mark, RoomKind};
+    let PicCtx { w, time, y, .. } = c;
+    let room = |at, known, kind, bounty, doors| Mark {
+        at,
+        known,
+        kind,
+        bounty,
+        doors,
+        hall: None,
+    };
+    let (v, g) = (Known::Visited, Known::Glimpsed);
+    let marks = [
+        room(
+            (0, 0),
+            v,
+            Some(RoomKind::Start),
+            None,
+            [false, true, false, false],
+        ),
+        room(
+            (1, 0),
+            Known::Here,
+            Some(RoomKind::Combat),
+            None,
+            [false, true, true, true],
+        ),
+        room((2, 0), g, None, Some((Bounty::Seeds, false)), [false; 4]),
+        room(
+            (1, 1),
+            v,
+            Some(RoomKind::Rest),
+            None,
+            [true, true, false, false],
+        ),
+        room((2, 1), g, None, Some((Bounty::Berry, true)), [false; 4]),
+    ];
+    let st = minimap::Style {
+        cell: vec2(16.0, 10.0),
+        gap: vec2(5.0, 4.0),
+    };
+    let size = minimap::size(&marks, st);
+    let o = vec2(((w - size.x) / 2.0).round(), (y - size.y).round());
+    minimap::draw(
+        &|r, col| draw_rectangle(r.x, r.y, r.w, r.h, col),
+        &marks,
+        o,
+        st,
+        time,
+    );
 }
 
 fn pic_road(c: PicCtx) {

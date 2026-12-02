@@ -4,7 +4,8 @@
 //!
 //! 칸: 0 표식(MAGIC), 1 소리+1, 2 흔들림+1, 3 언어(0 = 기기 언어), 4..11 키 번호+1, 11..18 패드 번호+1,
 //! 18 음악+1(0081), 19 입자 효과+1(0141), 20 공격 예고 진하기+1(0198), 21 전체 화면+1(데스크톱, 0240),
-//! 22 번쩍임+1·23 패드 진동+1(0269), 24..28 이동 키 번호+1(0283, 위·왼쪽·아래·오른쪽 — 0이면 기본 W·A·S·D). 뒤에 붙인 칸이라 옛 저장은 0 = 기본값으로 읽는다 → MAGIC은 그대로.
+//! 22 번쩍임+1·23 패드 진동+1(0269), 24..28 이동 키 번호+1(0283, 위·왼쪽·아래·오른쪽 — 0이면 기본 W·A·S·D),
+//! 28 굴 미니맵+1(0315, 0이면 켬). 뒤에 붙인 칸이라 옛 저장은 0 = 기본값으로 읽는다 → MAGIC은 그대로.
 //! 0은 "없음"(플러그인이 없거나 저장 전). 표식이 다르면 통째로 무시한다(형식이 바뀌면 MAGIC을 올린다).
 
 use crate::i18n::Lang;
@@ -12,7 +13,7 @@ use crate::input::Bindings;
 
 const MAGIC: u32 = 0x4E41_0001;
 /// 저장 칸 수.
-const CELLS: usize = 28;
+const CELLS: usize = 29;
 /// 공격 예고 진하기 기본값(1..=10, 0198).
 pub const TELLS_DEFAULT: u8 = 5;
 /// 패드 진동 기본값(0..=10, 0269).
@@ -35,6 +36,8 @@ pub struct Prefs {
     pub lang: Option<Lang>,
     /// 전체 화면(데스크톱만 쓴다, 0240).
     pub fullscreen: bool,
+    /// 굴 미니맵(0315). 칸이 없던 옛 저장은 켬.
+    pub minimap: bool,
     pub bindings: Bindings,
 }
 
@@ -85,6 +88,7 @@ fn encode(p: &Prefs) -> [u32; CELLS] {
     v[19] = p.effects as u32 + 1;
     v[20] = p.tells as u32 + 1;
     v[21] = p.fullscreen as u32 + 1;
+    v[28] = p.minimap as u32 + 1;
     v[22] = p.flash as u32 + 1;
     v[23] = p.rumble as u32 + 1;
     for i in 0..7 {
@@ -147,6 +151,8 @@ fn decode(v: &[u32; CELLS]) -> Option<Prefs> {
         lang: lang_from(v[3]),
         // 칸이 없던 옛 저장(0)은 창.
         fullscreen: v[21] == 2,
+        // 칸이 없던 옛 저장(0)은 켬.
+        minimap: v[28] != 1,
         bindings: b.sanitized(),
     })
 }
@@ -264,6 +270,7 @@ mod tests {
             tells: 3,
             lang: Some(Lang::Pl),
             fullscreen: true,
+            minimap: false,
             bindings: Bindings::DEFAULT,
         };
         store::write_to(&p, &encode(&prefs));
@@ -308,6 +315,8 @@ mod tests {
         assert_eq!(encode(&p)[..20], v[..20]);
         // 전체 화면 칸(21, 0240)도 없었다: 창으로.
         assert!(!p.fullscreen);
+        // 미니맵 칸(28, 0315)도 없었다: 켬.
+        assert!(p.minimap);
         // 음악(0081)·입자(0141) 칸이 없던 옛 저장: 0은 기본값 7·10.
         v[18] = 0;
         v[19] = 0;
@@ -334,6 +343,7 @@ mod tests {
             tells: 9,
             lang: Some(Lang::Ja),
             fullscreen: false,
+            minimap: true,
             bindings: b,
         };
         assert_eq!(decode(&encode(&p)), Some(p));

@@ -16,6 +16,8 @@ pub enum Scenario {
     Field,
     /// 필드에서 곧장 던전으로.
     Dungeon,
+    /// 굴 지도 확인(0315): 굴의 반쯤을 이미 돌아본 채로 시작방에.
+    DenMap,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -168,7 +170,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 69] = [
+pub const LIST: [Entry; 70] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -342,6 +344,13 @@ pub const LIST: [Entry; 69] = [
         name: "던전 바로",
         desc: "새로 생성한 던전 시작방에서. 전투방은 들어서면 문이 닫힌다. 보스를 잡으면 출구.",
         scenario: Scenario::Dungeon,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 굴 지도",
+        desc: "굴의 시작방 — 문 둘 너머까지는 이미 돌아본 것으로(0315). 오른쪽 위 작은 지도: 지금 방(밝은 테)·가 본 방·문 너머 윤곽·보상 색 점. 일시정지 → 지도, 설정 → 작은 지도로 끈다.",
+        scenario: Scenario::DenMap,
         prep: None,
     },
     Entry {
@@ -848,6 +857,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Hall(_) => hall(),
         Scenario::Rooms(i) => rooms(i),
         Scenario::Exit => exit(),
+        Scenario::DenMap => den_map(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1058,6 +1068,44 @@ fn hall() -> World {
     w.adv.events.clear();
     w.enter_route_hall_now();
     w.juice.toast = None;
+    w
+}
+
+/// 시나리오 `Scenario::DenMap`의 월드(0315): 보통 굴의 시작방, 문 둘 너머까지의 방은 이미 비운 것으로 — 지도에 가 본 방·
+/// 문 너머 윤곽·보상 점이 함께 보인다.
+fn den_map() -> World {
+    use crate::dungeon::DIRS;
+    let mut w = World::field();
+    w.enter_dungeon_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        let mut ring = vec![d.start];
+        let mut seen = ring.clone();
+        for _ in 0..2 {
+            let mut next = vec![];
+            for at in &ring {
+                let links = d.room(*at).map_or([false; 4], |r| r.links);
+                for (k, (dx, dy)) in DIRS.iter().enumerate() {
+                    let n = (at.0 + dx, at.1 + dy);
+                    if links[k] && !seen.contains(&n) {
+                        seen.push(n);
+                        next.push(n);
+                    }
+                }
+            }
+            ring = next;
+        }
+        for at in seen {
+            // 넓은 방은 짝 방도 같이(둘은 함께 비워진다).
+            for cell in std::iter::once(at).chain(d.partner(at)) {
+                if let Some(r) = d.room_mut(cell) {
+                    r.visited = true;
+                    r.cleared = true;
+                    r.enemies.clear();
+                    r.reserve.clear();
+                }
+            }
+        }
+    }
     w
 }
 

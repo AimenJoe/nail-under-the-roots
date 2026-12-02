@@ -83,6 +83,31 @@ pub enum Bounty {
     Gift,
 }
 
+/// 지도에서 방을 얼마나 아는가(0315).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Known {
+    /// 지금 있는 방(넓은 방이면 두 칸 다).
+    Here,
+    Visited,
+    /// 가 본 방의 문 너머 — 아직 들어가지 않았다.
+    Glimpsed,
+}
+
+/// 지도의 방 한 칸(`Dungeon::chart`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mark {
+    pub at: (i32, i32),
+    pub known: Known,
+    /// 방 종류. 안 가 본 방은 모른다.
+    pub kind: Option<RoomKind>,
+    /// 아직 안 받은 곁방 보상과 센 방(물결·버티기)인지 — 문 앞 바닥 표지(0259)와 같은 것.
+    pub bounty: Option<(Bounty, bool)>,
+    /// 문(방향마다). 안 가 본 방의 문은 모른다 — 가 본 쪽에서 난 문만 그려진다.
+    pub doors: [bool; 4],
+    /// 넓은 방(0244)의 짝 방 방향. 안 가 본 방은 모른다.
+    pub hall: Option<usize>,
+}
+
 impl DRoom {
     /// 이 방의 월드 사각형.
     pub fn rect(&self) -> Rect {
@@ -176,6 +201,47 @@ impl Dungeon {
             Some(q) => r.interior().combine_with(q.interior()),
             None => r.interior(),
         }
+    }
+
+    /// 지도에 그릴 방들(0315): 화면 미니맵과 일시정지 지도 탭이 같은 모델을 본다. 가 본 방 + **가 본 방의 문 너머 방**(윤곽).
+    /// 문 너머 방에 대해 아는 것은 문 앞 바닥 표지가 말해 주는 것(비우면 나오는 것·센 방인지)뿐 — 방 종류와 그 방의 다른 문은
+    /// 들어가 봐야 안다. 순서는 방 목록 그대로(같은 굴 = 같은 지도).
+    pub fn chart(&self, here: (i32, i32)) -> Vec<Mark> {
+        let here_too = self.partner(here);
+        let glimpsed = |r: &DRoom| {
+            DIRS.iter().enumerate().any(|(k, (dx, dy))| {
+                r.links[k]
+                    && self
+                        .room((r.at.0 + dx, r.at.1 + dy))
+                        .is_some_and(|n| n.visited)
+            })
+        };
+        self.rooms
+            .iter()
+            .filter_map(|r| {
+                let known = if r.at == here || Some(r.at) == here_too {
+                    Known::Here
+                } else if r.visited {
+                    Known::Visited
+                } else if glimpsed(r) {
+                    Known::Glimpsed
+                } else {
+                    return None;
+                };
+                let seen = known != Known::Glimpsed;
+                Some(Mark {
+                    at: r.at,
+                    known,
+                    kind: seen.then_some(r.kind),
+                    bounty: r
+                        .bounty
+                        .filter(|_| !r.cleared)
+                        .map(|b| (b, matches!(r.encounter, Encounter::Waves | Encounter::Hold))),
+                    doors: if seen { r.links } else { [false; 4] },
+                    hall: r.hall.filter(|_| seen),
+                })
+            })
+            .collect()
     }
 
     /// 시작방에서 처음 서는 곳(출구 아래).
@@ -1626,6 +1692,46 @@ mod tests {
         assert_eq!(boss.enemies.len(), 1);
         assert_eq!(boss.enemies[0].0, Kind::Momo);
         assert_eq!(b.boss, Some(Kind::Momo));
+    }
+
+    /// 지도(0315): 가 본 방과 그 문 너머 방만 — 문 너머 방은 종류·문을 모르고, 바닥 표지가 말하는 보상만 안다.
+    #[test]
+    fn chart_shows_visited_rooms_and_what_their_doors_lead_to() {
+        for seed in 1..40 {
+            let (mut d, _) = generate(seed, &Params::classic(1));
+            let start = d.start;
+            d.room_mut(start).unwrap().visited = true;
+            let chart = d.chart(start);
+            let links = d.room(start).unwrap().links;
+            let doors = links.iter().filter(|l| **l).count();
+            assert_eq!(chart.len(), 1 + doors, "seed {seed}: 시작방 + 문 너머 방");
+            for m in &chart {
+                let r = d.room(m.at).unwrap();
+                if m.at == start {
+                    assert_eq!(m.known, Known::Here);
+                    assert_eq!(m.kind, Some(RoomKind::Start));
+                    assert_eq!(m.doors, links);
+                } else {
+                    assert_eq!(m.known, Known::Glimpsed);
+                    assert_eq!(m.kind, None, "안 가 본 방의 종류는 모른다");
+                    assert_eq!(m.doors, [false; 4]);
+                    assert_eq!(m.hall, None);
+                    assert_eq!(m.bounty.map(|b| b.0), r.bounty, "바닥 표지와 같은 것");
+                }
+            }
+            // 다 돌면 모든 방이 보이고, 비운 방의 보상 표시는 사라진다.
+            for r in &mut d.rooms {
+                r.visited = true;
+                r.cleared = true;
+            }
+            let all = d.chart(start);
+            assert_eq!(all.len(), d.rooms.len());
+            assert!(all.iter().all(|m| m.bounty.is_none() && m.kind.is_some()));
+            assert_eq!(
+                all.iter().filter(|m| m.known == Known::Here).count(),
+                1 + d.partner(start).is_some() as usize
+            );
+        }
     }
 
     #[test]
