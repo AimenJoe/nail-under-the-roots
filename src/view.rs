@@ -28,9 +28,11 @@ pub fn size() -> Vec2 {
 pub fn margin() -> Vec2 {
     ((size() - vec2(t::VIEW_W, t::VIEW_H)) / 2.0).floor()
 }
+#[cfg(feature = "dev")]
 pub fn toggle() {
     OFF.fetch_xor(true, Relaxed);
 }
+#[cfg(feature = "dev")]
 pub fn toggle_dim() {
     DIM.fetch_xor(true, Relaxed);
 }
