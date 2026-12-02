@@ -911,28 +911,28 @@ fn draw_door_signs(w: &World) {
 /// `draw_pickup_mark`)을 하나도 쓰지 않는다. 납작한 타원 테를 바닥보다 어두운 홈으로 파고, 가운데 그림은 홈에 색 흙을 메운 것처럼
 /// (0263, 사장 "잘 구분이 안 됨" — 색 없는 홈은 종류가 안 갈렸다): 씨앗 초록·반딧불 노랑(숨 쉬듯 밝아짐)·산딸기 빨강·상자 금빛.
 /// 홈 아래 가장자리에만 옅은 빛 한 줄. 센 방은 바깥 테가 하나 더(점선)이고 붉다(0257의 붉은 테). 움직이지 않는다.
+/// 곁방 보상의 그림(바닥 표지·지도가 같이 쓴다, 0315): 씨앗 둘 · 반딧불 · 산딸기 · 상자.
+pub(super) fn bounty_glyph(b: crate::dungeon::Bounty) -> &'static [&'static str] {
+    use crate::dungeon::Bounty;
+    match b {
+        Bounty::Seeds => &["..#...#..", ".###.###.", ".###.###.", "..#...#.."],
+        Bounty::Glowbugs => &["#.....#", ".#.#.#.", "..###..", ".#.#.#.", "#.....#"],
+        Bounty::Berry => &["...#...", "..###..", ".#####.", ".#####.", "..###.."],
+        Bounty::Gift => &["#######", "#######", "#..#..#", "#######"],
+    }
+}
+
 pub(super) fn draw_floor_sign(p: Vec2, b: crate::dungeon::Bounty, hard: bool, time: f32) {
     use crate::dungeon::Bounty;
-    let (glyph, inlay): (&[&str], Color) = match b {
-        Bounty::Seeds => (
-            &["..#...#..", ".###.###.", ".###.###.", "..#...#.."],
-            Color::new(0.50, 0.82, 0.36, 0.85),
-        ),
+    let glyph = bounty_glyph(b);
+    let inlay = match b {
+        Bounty::Seeds => Color::new(0.50, 0.82, 0.36, 0.85),
         Bounty::Glowbugs => {
             let k = 0.75 + 0.25 * (time * 2.2).sin();
-            (
-                &["#.....#", ".#.#.#.", "..###..", ".#.#.#.", "#.....#"],
-                Color::new(1.0, 0.92 * k + 0.05, 0.45 * k, 0.9),
-            )
+            Color::new(1.0, 0.92 * k + 0.05, 0.45 * k, 0.9)
         }
-        Bounty::Berry => (
-            &["...#...", "..###..", ".#####.", ".#####.", "..###.."],
-            Color::new(0.92, 0.30, 0.38, 0.85),
-        ),
-        Bounty::Gift => (
-            &["#######", "#######", "#..#..#", "#######"],
-            Color::new(0.96, 0.74, 0.32, 0.85),
-        ),
+        Bounty::Berry => Color::new(0.92, 0.30, 0.38, 0.85),
+        Bounty::Gift => Color::new(0.96, 0.74, 0.32, 0.85),
     };
     let mut ring: Vec<(i32, i32)> = vec![];
     // 테: 가로 11·세로 7의 타원(3/4 탑다운이라 바닥의 원이 납작하다).

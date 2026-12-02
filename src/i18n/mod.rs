@@ -433,6 +433,8 @@ strings! {
     set_tells,
     // 굴 미니맵·지도(0315)
     set_minimap, h_map, h_map_d,
+    // 지도 탭의 층·범례(0316)
+    map_layer_here, map_layer_road, map_here, map_unseen, map_reward, map_long, map_chest, map_end,
     // 안내 나누기·마을 수첩(0269 2.6·2.7)
     h_signs, h_signs_d, h_road, h_road_d, h_hazards, h_hazards_d, h_nodes, h_nodes_d, h_tree, h_tree_d, h_journal, h_journal_d, h_knot, h_knot_d, notes_tab, vn_tree, vn_tree_d, vn_fire, vn_fire_d, vn_gate, vn_gate_d, vn_popo_d, vn_seat, vn_seat_d, vn_bori_d, vn_momo_d, vn_doto_d, vn_kongi_d, vn_clover_d, vn_halmae_d, vn_loop, vn_loop_d,
     h_doto, h_doto_d, h_run, h_run_d, h_rooms, h_rooms_d, enc_waves, enc_wave_next, enc_ambush, enc_hold, enc_hold_done, enc_hold_hud, enc_waves_hud,

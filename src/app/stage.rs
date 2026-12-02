@@ -64,7 +64,7 @@ impl Ware {
 }
 
 /// 길 칸 종류의 이름·설명(모르는 칸은 "?").
-fn node_text(kind: Option<NodeKind>, last: bool) -> (Tr, Tr) {
+pub(super) fn node_text(kind: Option<NodeKind>, last: bool) -> (Tr, Tr) {
     match kind {
         Some(NodeKind::Boss) if last => (|s| s.node_deepest, |s| s.node_deepest_desc),
         Some(NodeKind::Burrow) => (|s| s.node_burrow, |s| s.node_burrow_desc),
@@ -135,6 +135,107 @@ fn draw_route_strata(ui: &Ui, area: Rect) {
             }
         }
     }
+}
+
+/// 길 지도 그림의 읽기만 하는 부분(0316): 흙 띠·뿌리 길·쉼터·깊이 자·칸·지금 자리. 길 지도 창(`draw_route`)과
+/// 일시정지 지도 탭의 "이번 길" 층이 같이 쓴다 — 고르는 표시(테·누르는 자리)는 창이 위에 얹는다.
+pub(super) fn draw_route_chart(ui: &Ui, r: &Route, area: Rect) {
+    let s = i18n::s();
+    let root = Color::new(0.55, 0.40, 0.28, 0.55);
+    let lit = Color::new(0.90, 0.71, 0.47, 1.0);
+    let walked = |l: usize, i: usize| r.at.is_some_and(|(al, ai)| l < al || (l == al && i == ai));
+    draw_route_strata(ui, area);
+    // 길(뒤에서 앞으로): 쉼터 → 첫 층, 층 → 다음 층.
+    for i in 0..r.layers[0].len() {
+        let on = r.at.is_none() || walked(0, i);
+        dotted(
+            ui,
+            camp_pos(area),
+            node_pos(r, area, 0, i),
+            if on { lit } else { root },
+        );
+    }
+    for l in 0..r.layers.len() - 1 {
+        for (i, node) in r.layers[l].iter().enumerate() {
+            for &j in &node.next {
+                let from_here = r.at == Some((l, i));
+                let c = if from_here || (walked(l, i) && walked(l + 1, j)) {
+                    lit
+                } else {
+                    root
+                };
+                dotted(ui, node_pos(r, area, l, i), node_pos(r, area, l + 1, j), c);
+            }
+        }
+    }
+    // 쉼터(모닥불)
+    let cp = camp_pos(area);
+    circle(ui, cp, 6.0, Color::new(0.17, 0.11, 0.16, 1.0));
+    circle(ui, cp, 3.0, Color::new(1.0, 0.6, 0.25, 1.0));
+    circle(
+        ui,
+        cp + vec2(0.0, -1.0),
+        1.5,
+        Color::new(1.0, 0.9, 0.5, 1.0),
+    );
+    // 깊이(0156): 오른쪽 위(비어 있는 쪽)에 지금 쉼터의 깊이, 보스 위에 길이 끝나는 깊이.
+    let label = |m: u32| fill(s.depth_m, &[&m]);
+    ui.text_right(
+        &label(crate::depth::camp(r.stage)),
+        area.right() - 2.0,
+        area.y + 2.0,
+        FONT_PX,
+        ui::TEXT_DIM,
+    );
+    let last = r.layers.len() - 1;
+    let bp = node_pos(r, area, last, 0);
+    // 두 깊이 사이 오른쪽 끝에 점선 자(아래로 내려간다).
+    let (y0, y1) = (area.y + 14.0, bp.y - 25.0);
+    let mut y = y0;
+    while y < y1 - 3.0 {
+        ui.rect(Rect::new(area.right() - 6.0, y, 1.0, 2.0), ui::TEXT_DIM);
+        y += 4.0;
+    }
+    ui.rect(
+        Rect::new(area.right() - 8.0, y1 - 3.0, 5.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    ui.rect(
+        Rect::new(area.right() - 7.0, y1 - 2.0, 3.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    ui.rect(
+        Rect::new(area.right() - 6.0, y1 - 1.0, 1.0, 1.0),
+        ui::TEXT_DIM,
+    );
+    // 아래쪽은 마지막 층 칸과 가까워 짧은 꼴("48m", 긴 언어에서 칸과 겹쳤다).
+    ui.text_right(
+        &fill(s.depth_short, &[&crate::depth::stage_end(r.stage)]),
+        area.right() - 2.0,
+        bp.y - 22.0,
+        FONT_PX,
+        ui::TEXT_DIM,
+    );
+    // 칸
+    for l in 0..r.layers.len() {
+        for (i, node) in r.layers[l].iter().enumerate() {
+            let p = node_pos(r, area, l, i);
+            let kind = r.revealed(l).then_some(node.kind);
+            let passed = r.at.is_some_and(|(al, _)| l <= al) && !walked(l, i);
+            draw_node_icon(ui, p, kind, passed);
+        }
+    }
+    // 지금 자리: Naïl 머리(작은 흙빛 동그라미 + 분홍 코).
+    let here = match r.at {
+        Some((l, i)) => node_pos(r, area, l, i),
+        None => cp,
+    } + vec2(0.0, -11.0);
+    circle(ui, here, 3.5, Color::new(0.17, 0.11, 0.16, 1.0));
+    circle(ui, here, 2.5, crate::world::MOLE);
+    ui.rect(
+        Rect::new(here.x + 1.0, here.y, 1.0, 1.0),
+        Color::new(0.94, 0.59, 0.64, 1.0),
+    );
 }
 
 fn circle(ui: &Ui, p: Vec2, r: f32, c: Color) {
@@ -660,119 +761,24 @@ impl App {
         let area = Rect::new(panel.x + 6.0, panel.y + 22.0, panel.w - 12.0, 88.0);
         let choices = r.choices();
         let sel = choices.get(self.route_cursor.min(choices.len().saturating_sub(1)));
-        let root = Color::new(0.55, 0.40, 0.28, 0.55);
-        let lit = Color::new(0.90, 0.71, 0.47, 1.0);
-        let walked =
-            |l: usize, i: usize| r.at.is_some_and(|(al, ai)| l < al || (l == al && i == ai));
-        draw_route_strata(ui, area);
-        // 길(뒤에서 앞으로): 쉼터 → 첫 층, 층 → 다음 층.
-        for i in 0..r.layers[0].len() {
-            let on = r.at.is_none() || walked(0, i);
-            dotted(
-                ui,
-                camp_pos(area),
-                node_pos(r, area, 0, i),
-                if on { lit } else { root },
-            );
-        }
-        for l in 0..r.layers.len() - 1 {
-            for (i, node) in r.layers[l].iter().enumerate() {
-                for &j in &node.next {
-                    let from_here = r.at == Some((l, i));
-                    let c = if from_here || (walked(l, i) && walked(l + 1, j)) {
-                        lit
-                    } else {
-                        root
-                    };
-                    dotted(ui, node_pos(r, area, l, i), node_pos(r, area, l + 1, j), c);
-                }
-            }
-        }
-        // 쉼터(모닥불)
-        let cp = camp_pos(area);
-        circle(ui, cp, 6.0, Color::new(0.17, 0.11, 0.16, 1.0));
-        circle(ui, cp, 3.0, Color::new(1.0, 0.6, 0.25, 1.0));
-        circle(
-            ui,
-            cp + vec2(0.0, -1.0),
-            1.5,
-            Color::new(1.0, 0.9, 0.5, 1.0),
-        );
-        // 깊이(0156): 오른쪽 위(비어 있는 쪽)에 지금 쉼터의 깊이, 보스 위에 길이 끝나는 깊이.
-        let label = |m: u32| fill(s.depth_m, &[&m]);
-        ui.text_right(
-            &label(crate::depth::camp(r.stage)),
-            area.right() - 2.0,
-            area.y + 2.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        let last = r.layers.len() - 1;
-        let bp = node_pos(r, area, last, 0);
-        // 두 깊이 사이 오른쪽 끝에 점선 자(아래로 내려간다).
-        let (y0, y1) = (area.y + 14.0, bp.y - 25.0);
-        let mut y = y0;
-        while y < y1 - 3.0 {
-            ui.rect(Rect::new(area.right() - 6.0, y, 1.0, 2.0), ui::TEXT_DIM);
-            y += 4.0;
-        }
-        ui.rect(
-            Rect::new(area.right() - 8.0, y1 - 3.0, 5.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        ui.rect(
-            Rect::new(area.right() - 7.0, y1 - 2.0, 3.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        ui.rect(
-            Rect::new(area.right() - 6.0, y1 - 1.0, 1.0, 1.0),
-            ui::TEXT_DIM,
-        );
-        // 아래쪽은 마지막 층 칸과 가까워 짧은 꼴("48m", 긴 언어에서 칸과 겹쳤다).
-        ui.text_right(
-            &fill(s.depth_short, &[&crate::depth::stage_end(r.stage)]),
-            area.right() - 2.0,
-            bp.y - 22.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        // 칸
+        draw_route_chart(ui, r, area);
+        // 고를 수 있는 칸: 테와 누르는 자리.
         let pulse = 0.5 + 0.5 * (get_time() as f32 * 5.0).sin();
-        for l in 0..r.layers.len() {
-            for (i, node) in r.layers[l].iter().enumerate() {
-                let p = node_pos(r, area, l, i);
-                let kind = r.revealed(l).then_some(node.kind);
-                let choosable = choices.contains(&(l, i));
-                let passed = r.at.is_some_and(|(al, _)| l <= al) && !walked(l, i);
-                draw_node_icon(ui, p, kind, passed);
-                if choosable {
-                    let rr = if matches!(node.kind, NodeKind::Boss | NodeKind::Warren) {
-                        10.0
-                    } else {
-                        8.0
-                    };
-                    let hit = Rect::new(p.x - rr, p.y - rr, rr * 2.0, rr * 2.0);
-                    let k = choices.iter().position(|c| *c == (l, i)).unwrap_or(0);
-                    self.hits.push((hit, Hit::RouteNode(k)));
-                    if sel == Some(&(l, i)) {
-                        circle_lines(ui, p, rr + 1.0 + pulse, Color::new(1.0, 0.85, 0.5, 1.0));
-                    } else {
-                        circle_lines(ui, p, rr, Color::new(0.90, 0.71, 0.47, 0.6));
-                    }
-                }
+        for (k, &(l, i)) in choices.iter().enumerate() {
+            let p = node_pos(r, area, l, i);
+            let rr = if matches!(r.node((l, i)).kind, NodeKind::Boss | NodeKind::Warren) {
+                10.0
+            } else {
+                8.0
+            };
+            let hit = Rect::new(p.x - rr, p.y - rr, rr * 2.0, rr * 2.0);
+            self.hits.push((hit, Hit::RouteNode(k)));
+            if sel == Some(&(l, i)) {
+                circle_lines(ui, p, rr + 1.0 + pulse, Color::new(1.0, 0.85, 0.5, 1.0));
+            } else {
+                circle_lines(ui, p, rr, Color::new(0.90, 0.71, 0.47, 0.6));
             }
         }
-        // 지금 자리: Naïl 머리(작은 흙빛 동그라미 + 분홍 코).
-        let here = match r.at {
-            Some((l, i)) => node_pos(r, area, l, i),
-            None => cp,
-        } + vec2(0.0, -11.0);
-        circle(ui, here, 3.5, Color::new(0.17, 0.11, 0.16, 1.0));
-        circle(ui, here, 2.5, crate::world::MOLE);
-        ui.rect(
-            Rect::new(here.x + 1.0, here.y, 1.0, 1.0),
-            Color::new(0.94, 0.59, 0.64, 1.0),
-        );
         // 고른 칸 설명
         let info = Rect::new(panel.x + 6.0, area.bottom() + 4.0, panel.w - 12.0, 40.0);
         ui.rect(info, ui::PANEL_LIGHT);

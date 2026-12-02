@@ -18,6 +18,52 @@ pub const HUD: Style = Style {
     gap: Vec2::new(2.0, 2.0),
 };
 
+/// 지도 탭(0316): 큰 칸 — 방 종류·보상을 그림으로. 굴이 커서 안 들어가면 `TAB_MID`.
+pub const TAB_BIG: Style = Style {
+    cell: Vec2::new(36.0, 16.0),
+    gap: Vec2::new(8.0, 6.0),
+};
+pub const TAB_MID: Style = Style {
+    cell: Vec2::new(28.0, 11.0),
+    gap: Vec2::new(6.0, 4.0),
+};
+/// 5×5 굴에 범례가 세 줄일 때도 들어가는 칸.
+pub const TAB_SMALL: Style = Style {
+    cell: Vec2::new(22.0, 9.0),
+    gap: Vec2::new(5.0, 3.0),
+};
+/// 범례의 본보기 칸.
+pub const SWATCH: Style = Style {
+    cell: Vec2::new(11.0, 7.0),
+    gap: Vec2::new(2.0, 2.0),
+};
+
+/// 칸이 이만큼 높으면 색 점 대신 그림(방 종류·보상)을 찍는다.
+const GLYPH_MIN_H: f32 = 7.0;
+
+/// 가 본 방의 종류 그림(지도 탭): 샘 = 물방울, 상자, 끝방 = 내려가는 화살. 시작·싸움방은 없다.
+fn kind_glyph(k: RoomKind) -> Option<&'static [&'static str]> {
+    match k {
+        RoomKind::Rest => Some(&["..#..", ".###.", "#####", "#####", ".###."]),
+        RoomKind::Treasure => Some(&["#######", "#.....#", "###.###", "#.....#", "#######"]),
+        RoomKind::Boss => Some(&["#######", ".#####.", "..###..", "...#..."]),
+        RoomKind::Start | RoomKind::Combat => None,
+    }
+}
+
+/// 점 그림을 `c` 가운데에 찍는다.
+fn stamp(paint: &dyn Fn(Rect, Color), c: Vec2, glyph: &[&str], col: Color) {
+    let (gw, gh) = (glyph[0].len() as f32, glyph.len() as f32);
+    let o = vec2((c.x - gw / 2.0).round(), (c.y - gh / 2.0).round());
+    for (j, row) in glyph.iter().enumerate() {
+        for (i, ch) in row.bytes().enumerate() {
+            if ch == b'#' {
+                paint(Rect::new(o.x + i as f32, o.y + j as f32, 1.0, 1.0), col);
+            }
+        }
+    }
+}
+
 /// 그릴 방들이 차지하는 칸 범위(왼쪽 위 칸, 가로·세로 칸 수).
 pub fn extent(marks: &[Mark]) -> ((i32, i32), (i32, i32)) {
     let xs = marks.iter().map(|m| m.at.0);
@@ -106,6 +152,8 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
         }
     }
     let mut here: Option<Rect> = None;
+    // 지금 방에 종류 그림이 있으면(샘·상자·끝방) 흰 점은 왼쪽으로 비킨다.
+    let mut here_icon = false;
     for m in marks {
         let r = rect(m.at);
         match m.kind {
@@ -129,20 +177,40 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
                 frame(paint, r, edge);
             }
         }
+        let glyphs = st.cell.y >= GLYPH_MIN_H;
+        let ink = Color::new(0.09, 0.06, 0.11, 0.9);
+        if let Some(g) = m.kind.and_then(kind_glyph).filter(|_| glyphs) {
+            stamp(paint, r.center(), g, ink);
+        }
         if let Some((b, _)) = m.bounty {
             let c = r.center();
-            let s = (st.cell.y / 2.0).floor().max(2.0);
-            let pip = Rect::new((c.x - s / 2.0).round(), (c.y - s / 2.0).round(), s, s);
-            if st.cell.y >= 8.0 {
+            if glyphs {
+                let g = props::bounty_glyph(b);
+                // 가 본 방(채운 칸) 위에서는 어두운 판을 깔아 색 그림이 묻히지 않게.
+                if m.kind.is_some() {
+                    let (gw, gh) = (g[0].len() as f32, g.len() as f32);
+                    paint(
+                        Rect::new(
+                            (c.x - gw / 2.0).round() - 1.0,
+                            (c.y - gh / 2.0).round() - 1.0,
+                            gw + 2.0,
+                            gh + 2.0,
+                        ),
+                        ink,
+                    );
+                }
+                stamp(paint, c, g, bounty_color(b));
+            } else {
+                let s = (st.cell.y / 2.0).floor().max(2.0);
                 paint(
-                    Rect::new(pip.x - 1.0, pip.y - 1.0, pip.w + 2.0, pip.h + 2.0),
-                    OUTLINE,
+                    Rect::new((c.x - s / 2.0).round(), (c.y - s / 2.0).round(), s, s),
+                    bounty_color(b),
                 );
             }
-            paint(pip, bounty_color(b));
         }
         if m.known == Known::Here {
             here = Some(here.map_or(r, |h| h.combine_with(r)));
+            here_icon |= glyphs && (m.kind.and_then(kind_glyph).is_some() || m.bounty.is_some());
         }
     }
     // 지금 방: 밝은 테(넓은 방은 두 칸을 한 테로) + 숨 쉬는 흰 점.
@@ -154,7 +222,12 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
         );
         let a = 0.65 + 0.35 * (time * 4.0).sin();
         let s = (st.cell.y / 2.0).floor().max(2.0);
-        let c = h.center();
+        let s = s.min(4.0);
+        let c = if here_icon {
+            vec2(h.x + 2.0 + s / 2.0, h.center().y)
+        } else {
+            h.center()
+        };
         paint(
             Rect::new((c.x - s / 2.0).round(), (c.y - s / 2.0).round(), s, s),
             Color::new(1.0, 1.0, 1.0, a),

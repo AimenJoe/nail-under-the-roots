@@ -22,6 +22,7 @@ mod dialogue;
 mod help;
 #[cfg(feature = "dev")]
 mod lab;
+mod map_tab;
 mod pause;
 mod settings;
 mod title;
@@ -351,6 +352,8 @@ enum Hit {
     SlotPlay(usize),
     SlotErase(usize),
     PauseTab(usize),
+    /// 지도 탭의 층(`map_tab::MAP_LAYERS` 번호, 0316).
+    MapLayer(usize),
     PauseItem(usize),
     SettingRow(usize),
     SettingLeft(usize),
@@ -465,6 +468,8 @@ pub struct App {
     bestiary_cursor: usize,
     /// 도감 설명 쪽(0 이야기 · 1 공격 · 2 요령). 칸마다 두 줄로 자르던 것을 쪽으로 나눴다(0051).
     bestiary_page: usize,
+    /// 지도 탭에서 보는 층(0316).
+    map_layer: usize,
     help_cursor: usize,
     help_page: usize,
     /// 상태 탭을 내린 만큼(논리 px)과 내릴 수 있는 끝. 끝은 그릴 때 잰다.
@@ -696,6 +701,7 @@ impl App {
             journal_cursor: 0,
             bestiary_cursor: 0,
             bestiary_page: 0,
+            map_layer: 0,
             help_cursor: 0,
             help_page: 0,
             status_scroll: 0.0,
@@ -1208,6 +1214,8 @@ impl App {
         } else if open_map {
             self.open_pause();
             self.pause_tab = TAB_MAP;
+            // 지도 키는 늘 "이곳"부터(0316).
+            self.map_layer = 0;
         }
     }
 
