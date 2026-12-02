@@ -977,6 +977,7 @@ fn pic_map(c: PicCtx) {
         kind,
         bounty,
         doors,
+        gates: crate::dungeon::MID_GATES,
         hall: None,
     };
     let (v, g) = (Known::Visited, Known::Glimpsed);

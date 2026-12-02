@@ -18,6 +18,8 @@ pub enum Scenario {
     Dungeon,
     /// 굴 지도 확인(0315): 굴의 반쯤을 이미 돌아본 채로 시작방에.
     DenMap,
+    /// 문 자리 확인(0317): 시작방에 옮겨진 문과 넓게 튼 문이 있는 굴, 방은 모두 비운 채로.
+    DenGates,
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
@@ -170,7 +172,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 70] = [
+pub const LIST: [Entry; 71] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -351,6 +353,13 @@ pub const LIST: [Entry; 70] = [
         name: "확인: 굴 지도",
         desc: "굴의 시작방 — 문 둘 너머까지는 이미 돌아본 것으로(0315). 오른쪽 위 작은 지도: 지금 방(밝은 테)·가 본 방·문 너머 윤곽·보상 색 점. 일시정지 → 지도, 설정 → 작은 지도로 끈다.",
         scenario: Scenario::DenMap,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 문 자리",
+        desc: "문이 변 가운데가 아닌 굴(0317) — 시작방 위쪽은 넓게 튼 문, 옆문은 가운데에서 옮겨진 문. 방은 모두 비워 두었으니 걸어 다니며 문 자리·넓은 문 너머로 보이는 옆 방·문 앞 버섯과 바닥 표지를 본다.",
+        scenario: Scenario::DenGates,
         prep: None,
     },
     Entry {
@@ -858,6 +867,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Rooms(i) => rooms(i),
         Scenario::Exit => exit(),
         Scenario::DenMap => den_map(),
+        Scenario::DenGates => den_gates(),
         Scenario::Camp => camp(),
         Scenario::Dungeon => {
             let mut w = World::field();
@@ -1104,6 +1114,39 @@ fn den_map() -> World {
                     r.reserve.clear();
                 }
             }
+        }
+    }
+    w
+}
+
+/// 시나리오 `Scenario::DenGates`의 월드(0317): 시작방에 가운데를 벗어난 두 칸 문과 넓게 튼 문이 다 있는 굴을 찾아 들어간다.
+/// 방은 모두 비워 두어(가 본 것은 아니다 — 지도는 걸으며 열린다) 문과 문 너머만 본다.
+fn den_gates() -> World {
+    use crate::dungeon::{generate, Gate, Params};
+    let mut w = World::field();
+    let fits = |seed: u64| {
+        // `build_dungeon`이 굴을 지을 때 쓰는 씨앗과 같은 값.
+        let (d, _) = generate(
+            seed.wrapping_add(0x9E37_79B9),
+            &Params::classic(w.adv.depth),
+        );
+        // 위쪽 문은 넓게 튼 것, 옆문 하나는 가운데에서 두 칸 넘게 옮겨진 두 칸 문.
+        d.room(d.start).is_some_and(|r| {
+            r.links[0]
+                && r.gates[0].len > 2
+                && [1, 3].iter().any(|&k| {
+                    let g = r.gates[k];
+                    r.links[k] && g.len == 2 && g.at.abs_diff(Gate::mid(k).at) >= 2
+                })
+        })
+    };
+    w.adv.seed = (1..400).find(|&s| fits(s)).unwrap_or(1);
+    w.enter_dungeon_now();
+    if let Some(d) = w.adv.dungeon.as_mut() {
+        for r in &mut d.rooms {
+            r.cleared = true;
+            r.enemies.clear();
+            r.reserve.clear();
         }
     }
     w

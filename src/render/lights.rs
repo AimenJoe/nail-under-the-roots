@@ -307,7 +307,7 @@ pub(super) fn soft_glow(c: Vec2, r: f32, col: Color, a: f32) {
     }
 }
 
-/// 문짝 두 칸을 한 입구로 묶고, 입구 안쪽 길가의 야광버섯 자리 하나를 돌려준다.
+/// 이어진 문 칸을 한 입구로 묶고, 입구 안쪽 길가의 야광버섯 자리 하나를 돌려준다.
 pub(super) fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Vec2> {
     let mut out = Vec::new();
     let scan_margin = margin + 16.0;
@@ -326,20 +326,24 @@ pub(super) fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Ve
             else {
                 continue;
             };
-            let (tx, ty) = (-ny, nx);
-            let peer = [(tx, ty), (-tx, -ty)]
-                .into_iter()
-                .map(|(dx, dy)| (x + dx, y + dy))
-                .find(|&(px, py)| g.get_i(px, py) == Cell::Door);
-            if peer.is_some_and(|(px, py)| (px, py) < (x, y)) {
+            // 문 한 줄(두 칸 문도, 넓게 튼 문도, 0317)에 하나: 줄의 첫 칸에서만 세고, 줄 끝까지 가서 한가운데를 잰다.
+            let (tx, ty) = (ny.abs(), nx.abs());
+            if g.get_i(x - tx, y - ty) == Cell::Door {
                 continue;
             }
-            let mut center = vec2(x as f32 * 16.0 + 8.0, y as f32 * 16.0 + 8.0);
-            if let Some((px, py)) = peer {
-                center = (center + vec2(px as f32 * 16.0 + 8.0, py as f32 * 16.0 + 8.0)) * 0.5;
+            let mut len = 1;
+            while g.get_i(x + tx * len, y + ty * len) == Cell::Door {
+                len += 1;
             }
-            let pos =
-                center + vec2(nx as f32, ny as f32) * 14.0 + vec2(tx as f32, ty as f32) * 11.0;
+            let half = (len - 1) as f32 * 8.0;
+            let center = vec2(x as f32 * 16.0 + 8.0, y as f32 * 16.0 + 8.0)
+                + vec2(tx as f32, ty as f32) * half;
+            // 버섯은 문 가장자리에서 5px 안쪽 곁에(두 칸 문이면 한가운데에서 11px), 방 안으로 14px.
+            // 어느 곁인지는 예전 그대로: 위 문은 왼쪽, 아래 문은 오른쪽, 왼 문은 아래, 오른 문은 위.
+            let side = (nx - ny) as f32;
+            let pos = center
+                + vec2(nx as f32, ny as f32) * 14.0
+                + vec2(tx as f32, ty as f32) * side * (half + 3.0);
             if pos.x >= cam.x - margin
                 && pos.x <= cam.x + t::VIEW_W + margin
                 && pos.y >= cam.y - margin

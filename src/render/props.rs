@@ -877,14 +877,13 @@ fn draw_breakable_code(b: crate::room::Breakable, cx: f32, foot: f32, c: Vec2, t
 /// 곁방 보상 표지(0257, Hades의 문 보상): 지금 방의 문마다, 그 너머 방을 비우면 나오는 것을 문 안쪽 바닥에.
 /// 물결·버티기 방(더 센 방)은 테가 겹이고 홈이 붉다. 비운 방·보상 없는 방은 표지가 없다.
 fn draw_door_signs(w: &World) {
-    use crate::dungeon::{room_rect, Encounter, DIRS};
+    use crate::dungeon::{Encounter, DIRS};
     let Some(d) = &w.adv.dungeon else { return };
     let here = w.adv.current_room;
     let mut rooms = vec![here];
     rooms.extend(d.partner(here));
     for at in rooms {
         let Some(room) = d.room(at) else { continue };
-        let r = room_rect(at);
         for (k, (dx, dy)) in DIRS.iter().enumerate() {
             if !room.links[k] || Some((at.0 + dx, at.1 + dy)) == d.partner(at) {
                 continue;
@@ -895,12 +894,14 @@ fn draw_door_signs(w: &World) {
             let Some(b) = next.bounty.filter(|_| !next.cleared) else {
                 continue;
             };
-            let p = match k {
-                0 => vec2(r.x + 160.0, r.y + 42.0),
-                1 => vec2(r.right() - 34.0, r.y + 112.0),
-                2 => vec2(r.x + 160.0, r.bottom() - 30.0),
-                _ => vec2(r.x + 34.0, r.y + 112.0),
-            };
+            // 문턱에서 방 안쪽으로 조금 들어온 바닥(문이 어디에 났든 그 문 앞, 0317).
+            let p = room.door_pos(k)
+                + match k {
+                    0 => vec2(0.0, 10.0),
+                    1 => vec2(-18.0, 0.0),
+                    2 => vec2(0.0, -14.0),
+                    _ => vec2(18.0, 0.0),
+                };
             let hard = matches!(next.encounter, Encounter::Waves | Encounter::Hold);
             draw_floor_sign(p.round(), b, hard, w.time);
         }

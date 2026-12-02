@@ -35,11 +35,41 @@ pub enum RoomKind {
 /// 문 방향: 위, 오른쪽, 아래, 왼쪽.
 pub const DIRS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
+/// 문 하나의 자리(0317): 그 변을 따라 몇째 칸부터 몇 칸 — 위·아래 문은 x칸, 옆문은 y칸(방 칸). 맞닿은 두 방이 같은 값을 든다.
+/// 예전에는 모든 문이 변 한가운데 두 칸이었다(`Gate::mid`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gate {
+    pub at: u8,
+    pub len: u8,
+}
+
+impl Gate {
+    /// 변 한가운데의 두 칸 문.
+    pub const fn mid(dir: usize) -> Self {
+        Gate {
+            at: if dir.is_multiple_of(2) { 9 } else { 6 },
+            len: 2,
+        }
+    }
+
+    /// 문이 차지하는 칸들(변을 따라).
+    pub fn cells(self) -> std::ops::Range<usize> {
+        self.at as usize..(self.at + self.len) as usize
+    }
+
+    /// 문 한가운데(변을 따라, px).
+    pub fn center(self) -> f32 {
+        (self.at as f32 + self.len as f32 / 2.0) * 16.0
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DRoom {
     pub at: (i32, i32),
     pub kind: RoomKind,
     pub links: [bool; 4],
+    /// 문의 자리(0317). `links`가 참인 방향만 뜻이 있다.
+    pub gates: [Gate; 4],
     pub cleared: bool,
     pub visited: bool,
     /// 들어설 때 나오는 적(월드 좌표).
@@ -104,9 +134,13 @@ pub struct Mark {
     pub bounty: Option<(Bounty, bool)>,
     /// 문(방향마다). 안 가 본 방의 문은 모른다 — 가 본 쪽에서 난 문만 그려진다.
     pub doors: [bool; 4],
+    /// 문의 자리(0317) — 지도의 문 선도 그 자리에, 넓게 튼 문은 길게.
+    pub gates: [Gate; 4],
     /// 넓은 방(0244)의 짝 방 방향. 안 가 본 방은 모른다.
     pub hall: Option<usize>,
 }
+
+pub const MID_GATES: [Gate; 4] = [Gate::mid(0), Gate::mid(1), Gate::mid(2), Gate::mid(3)];
 
 impl DRoom {
     /// 이 방의 월드 사각형.
@@ -114,10 +148,44 @@ impl DRoom {
         room_rect(self.at)
     }
 
+    /// 문 `dir`의 문턱 한가운데(월드 px): 벽 줄의 안쪽 가장자리 — 바닥 표지·흙길·자동 조종이 여기서 잰다.
+    pub fn door_pos(&self, dir: usize) -> Vec2 {
+        let r = self.rect();
+        let c = self.gates[dir].center();
+        match dir {
+            0 => vec2(r.x + c, r.y + 32.0),
+            1 => vec2(r.right() - 16.0, r.y + c),
+            2 => vec2(r.x + c, r.bottom() - 16.0),
+            _ => vec2(r.x + 16.0, r.y + c),
+        }
+    }
+
+    /// 문에서 가운데 십자 길까지의 접근로인가(방 칸, 0317). 방 모양·소품·덤불이 이 칸을 비운다.
+    /// 넓은 방의 짝 쪽은 벽을 통째로 트니 따로 세지 않는다.
+    pub fn approach(&self, x: usize, y: usize) -> bool {
+        (0..4)
+            .any(|d| self.links[d] && self.hall != Some(d) && approach_cell(d, self.gates[d], x, y))
+    }
+
+    /// 장애물을 두지 않는 길: 가운데 십자 + 문 접근로 + 넓은 방 이음새.
+    fn lane(&self, x: usize, y: usize) -> bool {
+        passage_lane(x, y, self.hall) || self.approach(x, y)
+    }
+
     /// 문이 닫히는 안쪽(벽에서 한 칸 들어온 곳). 여기 들어서면 잠근다.
     pub fn interior(&self) -> Rect {
         let r = self.rect();
         Rect::new(r.x + 24.0, r.y + 40.0, r.w - 48.0, r.h - 64.0)
+    }
+}
+
+/// 문 `dir`(자리 `g`)에서 가운데 십자 길(가로 5~8줄·세로 8~11칸)에 닿기까지의 칸.
+fn approach_cell(dir: usize, g: Gate, x: usize, y: usize) -> bool {
+    match dir {
+        0 => g.cells().contains(&x) && (2..=5).contains(&y),
+        1 => g.cells().contains(&y) && (11..=18).contains(&x),
+        2 => g.cells().contains(&x) && (8..=10).contains(&y),
+        _ => g.cells().contains(&y) && (1..=8).contains(&x),
     }
 }
 
@@ -238,6 +306,7 @@ impl Dungeon {
                         .filter(|_| !r.cleared)
                         .map(|b| (b, matches!(r.encounter, Encounter::Waves | Encounter::Hold))),
                     doors: if seen { r.links } else { [false; 4] },
+                    gates: r.gates,
                     hall: r.hall.filter(|_| seen),
                 })
             })
@@ -357,6 +426,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
         at: start,
         kind: RoomKind::Start,
         links: [false; 4],
+        gates: MID_GATES,
         cleared: true,
         visited: true,
         enemies: Vec::new(),
@@ -387,6 +457,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             at,
             kind: RoomKind::Combat,
             links,
+            gates: MID_GATES,
             cleared: false,
             visited: false,
             enemies: Vec::new(),
@@ -494,6 +565,18 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             })
         })
         .collect();
+    // 방 지형(0244): 싸움방(이름 있는 주인의 방은 빼고)마다 하나. 다른 난수라 굴 모양 난수는 그대로다.
+    // 문 자리가 지형을 보고 정해지니 격자보다 먼저 굴린다.
+    for room in rooms.iter_mut() {
+        room.layout = match room.kind {
+            RoomKind::Combat => Layout::roll(&mut rng_at(seed, room.at, 0x1A70_0F17)),
+            RoomKind::Boss if prm.boss.is_none() => {
+                Layout::roll(&mut rng_at(seed, room.at, 0x1A70_0F17))
+            }
+            _ => Layout::Plain,
+        };
+    }
+    scatter_gates(&mut rooms, seed, goal_at);
     // 격자
     let mut grid = Grid::filled(GRID as usize * ROOM_W, GRID as usize * ROOM_H, Cell::Wall);
     let mut props = Vec::new();
@@ -508,24 +591,21 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 grid.set(ox + x, oy + y, Cell::Floor);
             }
         }
-        let [n, e, s, w] = room.links;
-        if n {
-            for y in 0..2 {
-                grid.set(ox + 9, oy + y, Cell::Door);
-                grid.set(ox + 10, oy + y, Cell::Door);
+        for dir in 0..4 {
+            if !room.links[dir] {
+                continue;
             }
-        }
-        if s {
-            grid.set(ox + 9, oy + ROOM_H - 1, Cell::Door);
-            grid.set(ox + 10, oy + ROOM_H - 1, Cell::Door);
-        }
-        if w {
-            grid.set(ox, oy + 6, Cell::Door);
-            grid.set(ox, oy + 7, Cell::Door);
-        }
-        if e {
-            grid.set(ox + ROOM_W - 1, oy + 6, Cell::Door);
-            grid.set(ox + ROOM_W - 1, oy + 7, Cell::Door);
+            for k in room.gates[dir].cells() {
+                match dir {
+                    0 => {
+                        grid.set(ox + k, oy, Cell::Door);
+                        grid.set(ox + k, oy + 1, Cell::Door);
+                    }
+                    1 => grid.set(ox + ROOM_W - 1, oy + k, Cell::Door),
+                    2 => grid.set(ox + k, oy + ROOM_H - 1, Cell::Door),
+                    _ => grid.set(ox, oy + k, Cell::Door),
+                }
+            }
         }
         let is_goal = room.at == goal_at;
         // 끝방이 상자방·샘이면 출구는 처음부터(구석, 문 앞 길을 막지 않게).
@@ -533,23 +613,8 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
             grid.set(ox + 16, oy + 3, Cell::Exit);
         }
         // 방 모양(0063): 모서리·가장자리 혹·바위 무리. 굴 모양 난수와 따로라 같은 시드면 방 배치·적은 그대로다.
-        // 방 지형(0244): 싸움방(이름 있는 주인의 방은 빼고)마다 하나. 다른 난수라 굴 모양 난수는 그대로다.
-        let layout = match room.kind {
-            RoomKind::Combat => Layout::roll(&mut rng_at(seed, room.at, 0x1A70_0F17)),
-            RoomKind::Boss if prm.boss.is_none() => {
-                Layout::roll(&mut rng_at(seed, room.at, 0x1A70_0F17))
-            }
-            _ => Layout::Plain,
-        };
-        room.layout = layout;
-        shape_room(
-            &mut grid,
-            ox,
-            oy,
-            room.kind,
-            layout,
-            seed ^ hash_at(room.at),
-        );
+        let layout = room.layout;
+        shape_room(&mut grid, room, seed ^ hash_at(room.at));
         match room.kind {
             RoomKind::Start => {
                 if prm.start_exit {
@@ -566,7 +631,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 for _ in 0..n_props {
                     let x = 2 + rng.below(16) as usize;
                     let y = 3 + rng.below(7) as usize;
-                    let lane = passage_lane(x, y, room.hall);
+                    let lane = room.lane(x, y);
                     // 방 모양이 벽으로 만든 칸에는 놓지 않는다(난수는 그대로 써서 뒤의 적 배치가 같다).
                     if !lane && grid.get(ox + x, oy + y) == Cell::Floor {
                         props.push(Prop {
@@ -595,7 +660,7 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 let lvl = depth + prm.tough;
                 let squad = crate::species::squad(er.unit(), lvl, prm.biome);
                 let spots = room_spots(layout);
-                let door = entry_dir[ri];
+                let door = entry_dir[ri].map(|d| (d, room.gates[d]));
                 let kinds = squad.members(count, || er.unit(), lvl, prm.biome);
                 room.enemies = place(&kinds, &spots, door, &mut er)
                     .into_iter()
@@ -793,11 +858,9 @@ pub fn generate(seed: u64, prm: &Params) -> (Dungeon, Room) {
                 .chain(streams.iter().map(|s| s.0))
                 .chain(pools.iter().copied())
                 .collect::<Vec<_>>(),
-            ox,
-            oy,
+            room,
             seed ^ hash_at(room.at) ^ 0xB4EA_4B1E,
             prm.biome,
-            room.hall,
             n_break,
         );
     }
@@ -853,7 +916,7 @@ fn thorn_patches(
         let c = cell_center(ox + x, oy + y);
         (2..=17).contains(&x)
             && (3..=10).contains(&y)
-            && !passage_lane(x, y, room.hall)
+            && !room.lane(x, y)
             && !KEEP.contains(&(x, y))
             && grid.get(ox + x, oy + y) == Cell::Floor
             && !props.iter().any(|p| p.rect.contains(c))
@@ -900,10 +963,19 @@ fn stream_runs(
     let _ = avoid;
     let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
     let mut rng = Rng::new(seed | 1);
-    // 문 바로 앞: 위·아래 문(가운데 9~10칸, 줄 2~3 / 9~10), 옆문(줄 6~7, 칸 1~2 / 17~18).
+    // 문 바로 앞: 문에서 두 칸(위·아래 문은 줄 2~3 / 9~10, 옆문은 칸 1~2 / 17~18) — 문이 난 자리만(0317).
     let door_front = |x: i32, y: i32| {
-        ((9..=10).contains(&x) && (y <= 3 || y >= 9))
-            || ((6..=7).contains(&y) && (x <= 2 || x >= 17))
+        (0..4).any(|d| {
+            let g = room.gates[d].cells();
+            room.links[d]
+                && room.hall != Some(d)
+                && match d {
+                    0 => g.contains(&(x as usize)) && y <= 3,
+                    1 => g.contains(&(y as usize)) && x >= 17,
+                    2 => g.contains(&(x as usize)) && y >= 9,
+                    _ => g.contains(&(y as usize)) && x <= 2,
+                }
+        })
     };
     let ok = |x: i32, y: i32, mine: &[(i32, i32)], out: &Vec<(Vec2, Vec2)>| {
         if !(1..=18).contains(&x) || !(2..=10).contains(&y) || door_front(x, y) {
@@ -998,7 +1070,7 @@ fn pool_patches(
         }
         let (xu, yu) = (x as usize, y as usize);
         let c = cell_center(ox + xu, oy + yu);
-        !passage_lane(xu, yu, room.hall)
+        !room.lane(xu, yu)
             && grid.get(ox + xu, oy + yu) == Cell::Floor
             && !props.iter().any(|p| p.rect.contains(c))
             && !streams
@@ -1042,6 +1114,86 @@ fn passage_lane(x: usize, y: usize, hall: Option<usize>) -> bool {
         }
 }
 
+/// 위·아래 문이 놓일 수 있는 x칸, 옆문이 놓일 수 있는 y칸(문의 모든 칸이 이 안, 0317). 모서리 둘레는 뺀다.
+const GATE_X: (u8, u8) = (3, 16);
+const GATE_Y: (u8, u8) = (3, 9);
+
+/// 뿌리 기둥(`Layout::Pillars`)의 칸.
+const PILLARS: [(usize, usize); 12] = [
+    (6, 3),
+    (7, 3),
+    (6, 4),
+    (7, 4),
+    (12, 3),
+    (13, 3),
+    (12, 4),
+    (13, 4),
+    (6, 9),
+    (7, 9),
+    (12, 9),
+    (13, 9),
+];
+
+/// 문 접근로가 지나면 안 되는 칸: 지형이 벽으로 쓰는 칸(틀·기둥·능선)과 시작방 출구 둘레.
+/// (출구를 동선 위에 두면 지나가다 밟는다 — KB `adventure-field-and-procedural-dungeon`.)
+fn layout_blocks(room: &DRoom, x: usize, y: usize) -> bool {
+    let near = |(kx, ky): (usize, usize)| kx.abs_diff(x) <= 1 && ky.abs_diff(y) <= 1;
+    (room.kind == RoomKind::Start && near((3, 3)))
+        || match room.layout {
+            Layout::Template(i, flip) => template_wall(i as usize, flip, x, y),
+            Layout::Pillars => PILLARS.contains(&(x, y)),
+            Layout::Canyon => [6, 13].contains(&x) && [2, 3, 4, 9, 10].contains(&y),
+            Layout::Plain | Layout::Rubble => false,
+        }
+}
+
+/// 이 방의 `dir` 변에 문 `g`를 내도 되는가: 접근로에 막는 칸이 없다.
+fn gate_fits(room: &DRoom, dir: usize, g: Gate) -> bool {
+    (2..=10).all(|y| (1..=18).all(|x| !approach_cell(dir, g, x, y) || !layout_blocks(room, x, y)))
+}
+
+/// 문 자리 흩기(0317, 사장 "각 스테이지가 너무 따로따로 방처럼"): 이음마다 문을 변 가운데에서 옮기고, 일부는 넓게 튼다
+/// (위·아래 4~6칸, 옆 3~4칸). 맞닿은 두 방 모두에서 문 → 가운데 십자 길의 접근로에 지형과 출구 자리가 없는 자리만 고른다 —
+/// 가운데는 늘 된다. 끝방으로 가는 이음은 가운데 그대로(주인의 방은 무대다), 넓은 방의 짝 사이는 벽을 통째로 트니 뺀다.
+/// 굴 모양·적과 다른 난수라 방 배치·무리는 예전 그대로다. 이음은 왼쪽·위쪽 방이 정한다(오른쪽·아래 문).
+fn scatter_gates(rooms: &mut [DRoom], seed: u64, goal_at: (i32, i32)) {
+    for i in 0..rooms.len() {
+        for d in [1usize, 2] {
+            let at = rooms[i].at;
+            let next = (at.0 + DIRS[d].0, at.1 + DIRS[d].1);
+            if !rooms[i].links[d] || rooms[i].hall == Some(d) || at == goal_at || next == goal_at {
+                continue;
+            }
+            let Some(j) = rooms.iter().position(|r| r.at == next) else {
+                continue;
+            };
+            let back = (d + 2) % 4;
+            let mut rng = rng_at(seed, at, 0x6A7E_0317 ^ d as u64);
+            let (lo, hi) = if d == 2 { GATE_X } else { GATE_Y };
+            let pick = |len: u8, rng: &mut Rng| -> Option<Gate> {
+                let fit: Vec<Gate> = (lo..=hi + 1 - len)
+                    .map(|at| Gate { at, len })
+                    .filter(|g| gate_fits(&rooms[i], d, *g) && gate_fits(&rooms[j], back, *g))
+                    .collect();
+                (!fit.is_empty()).then(|| fit[rng.below(fit.len() as u64) as usize])
+            };
+            let wide = rng.chance(t::GATE_WIDE_CHANCE);
+            let len = if d == 2 {
+                4 + rng.below(3) as u8
+            } else {
+                3 + rng.below(2) as u8
+            };
+            let g = wide
+                .then(|| pick(len, &mut rng))
+                .flatten()
+                .or_else(|| pick(2, &mut rng))
+                .unwrap_or(Gate::mid(d));
+            rooms[i].gates[d] = g;
+            rooms[j].gates[back] = g;
+        }
+    }
+}
+
 fn rng_at(seed: u64, at: (i32, i32), salt: u64) -> Rng {
     Rng::new((seed ^ hash_at(at) ^ salt) | 1)
 }
@@ -1055,14 +1207,13 @@ fn breakables(
     avoid: &[Vec2],
     thorns: &[Vec2],
     webs: &[Vec2],
-    ox: usize,
-    oy: usize,
+    room: &DRoom,
     seed: u64,
     biome: Biome,
-    hall: Option<usize>,
     n: usize,
 ) {
     use crate::room::Breakable;
+    let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
     let mut rng = Rng::new(seed | 1);
     let local = match biome {
         Biome::Meadow => Breakable::Mound,
@@ -1077,7 +1228,7 @@ fn breakables(
             let x = 2 + rng.below(16) as usize;
             let y = 3 + rng.below(8) as usize;
             let c = cell_center(ox + x, oy + y);
-            let free = !passage_lane(x, y, hall)
+            let free = !room.lane(x, y)
                 && !KEEP.contains(&(x, y))
                 && grid.get(ox + x, oy + y) == Cell::Floor
                 && !props.iter().any(|p| p.rect.contains(c))
@@ -1219,14 +1370,18 @@ pub fn room_spots(layout: Layout) -> Vec<(usize, usize)> {
 fn place(
     kinds: &[Kind],
     spots: &[(usize, usize)],
-    door: Option<usize>,
+    door: Option<(usize, Gate)>,
     rng: &mut Rng,
 ) -> Vec<(Kind, (usize, usize))> {
-    let door_at = door.map(|d| match d {
-        0 => (9.5, 0.0),
-        1 => (19.0, 6.5),
-        2 => (9.5, 11.0),
-        _ => (0.0, 6.5),
+    // 들어오는 문의 한가운데(방 칸).
+    let door_at = door.map(|(d, g)| {
+        let c = g.center() / 16.0 - 0.5;
+        match d {
+            0 => (c, 0.0),
+            1 => (19.0, c),
+            2 => (c, 11.0),
+            _ => (0.0, c),
+        }
     });
     let mut order: Vec<usize> = (0..spots.len()).collect();
     for i in (1..order.len()).rev() {
@@ -1319,7 +1474,9 @@ impl Layout {
 /// 네모난 방을 굴처럼(0063): 모서리를 메우고, 가장자리에 1~2칸 혹을 내고, 가운데 쪽에 바위 무리를 하나 둔다.
 /// 문 앞 십자 길(가로 5~8줄, 세로 8~11칸)과 `KEEP` 자리(둘레 한 칸까지)는 건드리지 않는다.
 /// 다 만든 뒤 모든 바닥이 방 가운데에서 이어지는지 보고, 안 이어지면 네모로 되돌린다.
-fn shape_room(grid: &mut Grid, ox: usize, oy: usize, kind: RoomKind, layout: Layout, seed: u64) {
+fn shape_room(grid: &mut Grid, room: &DRoom, seed: u64) {
+    let (ox, oy) = (room.at.0 as usize * ROOM_W, room.at.1 as usize * ROOM_H);
+    let (kind, layout) = (room.kind, room.layout);
     if let Layout::Template(i, flip) = layout {
         // 손으로 짠 틀(0257): 틀이 방 모양 전부. 이어짐은 시험이 본다(`templates_keep_lanes_spots_and_connect`).
         for y in 2..=10 {
@@ -1332,7 +1489,8 @@ fn shape_room(grid: &mut Grid, ox: usize, oy: usize, kind: RoomKind, layout: Lay
         return;
     }
     let mut rng = Rng::new(seed | 1);
-    let lane = |x: usize, y: usize| (8..=11).contains(&x) || (5..=8).contains(&y);
+    // 넓은 방의 이음새 길은 여기서 치지 않는다(예전 그대로 — 튼 벽 곁의 모양은 방 모양이 정한다).
+    let lane = |x: usize, y: usize| passage_lane(x, y, None) || room.approach(x, y);
     let kept = |x: usize, y: usize| {
         KEEP.iter()
             .any(|&(kx, ky)| kx.abs_diff(x) <= 1 && ky.abs_diff(y) <= 1)
@@ -1409,20 +1567,7 @@ fn shape_room(grid: &mut Grid, ox: usize, oy: usize, kind: RoomKind, layout: Lay
     match layout {
         Layout::Plain => {}
         Layout::Pillars => {
-            for (x, y) in [
-                (6, 3),
-                (7, 3),
-                (6, 4),
-                (7, 4),
-                (12, 3),
-                (13, 3),
-                (12, 4),
-                (13, 4),
-                (6, 9),
-                (7, 9),
-                (12, 9),
-                (13, 9),
-            ] {
+            for (x, y) in PILLARS {
                 wall(x, y);
             }
         }
@@ -1552,7 +1697,7 @@ mod tests {
         };
         let (mut any, mut pools) = (false, false);
         for seed in 1..40 {
-            let (_, room) = generate(seed, &water);
+            let (dun, room) = generate(seed, &water);
             let (_, again) = generate(seed, &water);
             assert_eq!(room.streams, again.streams, "seed {seed}");
             any |= !room.streams.is_empty();
@@ -1562,11 +1707,21 @@ mod tests {
                     ((c.x / 16.0) as i32).rem_euclid(ROOM_W as i32),
                     ((c.y / 16.0) as i32).rem_euclid(ROOM_H as i32),
                 );
-                assert!(
-                    !((9..=10).contains(&x) && (y <= 3 || y >= 9))
-                        && !((6..=7).contains(&y) && (x <= 2 || x >= 17)),
-                    "seed {seed}: 문 바로 앞"
-                );
+                // 문이 난 자리 앞 두 칸(문은 변 어디에나 난다, 0317).
+                let r = dun.room(room_at(*c)).expect("물살은 방 안");
+                let (xu, yu) = (x as usize, y as usize);
+                let front = (0..4).any(|k| {
+                    let g = r.gates[k].cells();
+                    r.links[k]
+                        && r.hall != Some(k)
+                        && match k {
+                            0 => g.contains(&xu) && y <= 3,
+                            1 => g.contains(&yu) && x >= 17,
+                            2 => g.contains(&xu) && y >= 9,
+                            _ => g.contains(&yu) && x <= 2,
+                        }
+                });
+                assert!(!front, "seed {seed}: 문 바로 앞");
                 assert!(
                     !room.props.iter().any(|p| p.rect.contains(*c)),
                     "seed {seed}: 소품 위"
@@ -1753,13 +1908,133 @@ mod tests {
             for r in &d.rooms {
                 let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
                 if r.links[1] && r.hall != Some(1) {
-                    assert_eq!(g.get(ox + ROOM_W - 1, oy + 6), Cell::Door);
-                    assert_eq!(g.get(ox + ROOM_W, oy + 6), Cell::Door, "옆 방 왼쪽 문");
+                    let y = r.gates[1].at as usize;
+                    assert_eq!(g.get(ox + ROOM_W - 1, oy + y), Cell::Door);
+                    assert_eq!(g.get(ox + ROOM_W, oy + y), Cell::Door, "옆 방 왼쪽 문");
                 }
             }
             // 시작 위치는 바닥.
             assert_eq!(room.cell_at(d.start_pos()), Some(Cell::Floor));
         }
+    }
+
+    /// 문 자리 흩기(0317): 문은 변 가운데를 벗어나고 일부는 넓게 트이지만, 맞닿은 두 방의 문 칸은 맞물리고, 모든 문 칸은
+    /// 방 가운데에서 걸어서 닿는다(지대·깊이·굴 종류마다). 끝방으로 가는 문은 가운데 그대로, 시작방 출구는 문 접근로 밖.
+    #[test]
+    fn scattered_gates_line_up_and_reach_the_room_center() {
+        let (mut moved, mut wide, mut all) = (0, 0, 0);
+        let kinds = [
+            Params::classic(1),
+            Params::classic(3),
+            Params::new(1),
+            Params::new(2),
+            Params {
+                biome: Biome::Roots,
+                ..Params::new(2)
+            },
+            Params {
+                biome: Biome::Water,
+                ..Params::new(3)
+            },
+        ];
+        for seed in 1..80u64 {
+            let prm = &kinds[seed as usize % kinds.len()];
+            let (d, room) = generate(seed, prm);
+            let g = room.grid.as_ref().unwrap();
+            let goal = d
+                .rooms
+                .iter()
+                .max_by_key(|r| {
+                    distances(&d.rooms, d.start)[d.rooms.iter().position(|q| q.at == r.at).unwrap()]
+                })
+                .map(|r| r.at)
+                .unwrap();
+            for r in &d.rooms {
+                let (ox, oy) = (r.at.0 as usize * ROOM_W, r.at.1 as usize * ROOM_H);
+                // 가운데에서 걸어서 닿는 칸(문 칸까지).
+                let mut seen = vec![false; ROOM_W * ROOM_H];
+                let mut q = std::collections::VecDeque::from([(10usize, 6usize)]);
+                seen[6 * ROOM_W + 10] = true;
+                while let Some((x, y)) = q.pop_front() {
+                    for (dx, dy) in DIRS {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx < 0 || ny < 0 || nx >= ROOM_W as i32 || ny >= ROOM_H as i32 {
+                            continue;
+                        }
+                        let (nx, ny) = (nx as usize, ny as usize);
+                        if !seen[ny * ROOM_W + nx] && g.get(ox + nx, oy + ny) != Cell::Wall {
+                            seen[ny * ROOM_W + nx] = true;
+                            q.push_back((nx, ny));
+                        }
+                    }
+                }
+                for dir in 0..4 {
+                    if !r.links[dir] || r.hall == Some(dir) {
+                        continue;
+                    }
+                    let gate = r.gates[dir];
+                    let next = d
+                        .room((r.at.0 + DIRS[dir].0, r.at.1 + DIRS[dir].1))
+                        .unwrap();
+                    assert_eq!(next.gates[(dir + 2) % 4], gate, "seed {seed} 맞닿은 문");
+                    let (lo, hi) = if dir.is_multiple_of(2) {
+                        GATE_X
+                    } else {
+                        GATE_Y
+                    };
+                    assert!(
+                        gate.len >= 2 && gate.at >= lo && gate.at + gate.len - 1 <= hi,
+                        "seed {seed} 문 자리 {gate:?}"
+                    );
+                    if r.at == goal || next.at == goal {
+                        assert_eq!(gate, Gate::mid(dir), "seed {seed} 끝방 문은 가운데");
+                    }
+                    // 문 줄 전체: 문 칸은 문, 그 밖의 벽 줄은 벽.
+                    let line = |k: usize| match dir {
+                        0 => (k, 1),
+                        1 => (ROOM_W - 1, k),
+                        2 => (k, ROOM_H - 1),
+                        _ => (0, k),
+                    };
+                    let span = if dir.is_multiple_of(2) {
+                        ROOM_W
+                    } else {
+                        ROOM_H
+                    };
+                    for k in 0..span {
+                        let (x, y) = line(k);
+                        let door = g.get(ox + x, oy + y) == Cell::Door;
+                        assert_eq!(
+                            door,
+                            gate.cells().contains(&k),
+                            "seed {seed} {:?} {dir}",
+                            r.at
+                        );
+                        if door {
+                            assert!(
+                                seen[y * ROOM_W + x],
+                                "seed {seed} {:?} 문 {dir}에 못 닿는다",
+                                r.at
+                            );
+                        }
+                    }
+                    if r.kind == RoomKind::Start {
+                        assert!(!r.approach(3, 3), "seed {seed} 출구가 문 길 위");
+                    }
+                    all += 1;
+                    moved += (gate != Gate::mid(dir)) as u32;
+                    wide += (gate.len > 2) as u32;
+                }
+            }
+        }
+        assert!(
+            moved * 2 > all,
+            "문 대부분은 가운데를 벗어난다: {moved}/{all}"
+        );
+        assert!(
+            wide * 10 > all && wide * 2 < all,
+            "넓게 튼 문은 일부: {wide}/{all}"
+        );
     }
 
     /// 방 모양(0063): 적·상자·출구 자리와 문 앞 길은 바닥이고, 방 안 바닥은 다 이어지며, 대부분 방은 네모가 아니다.

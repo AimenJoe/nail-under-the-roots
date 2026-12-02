@@ -56,6 +56,7 @@ fn legend(marks: &[Mark]) -> Vec<(Mark, Tr)> {
         kind,
         bounty,
         doors: [false; 4],
+        gates: crate::dungeon::MID_GATES,
         hall: None,
     };
     let has_kind = |k: RoomKind| marks.iter().any(|m| m.kind == Some(k));
@@ -335,6 +336,7 @@ mod tests {
             kind,
             bounty,
             doors: [false; 4],
+            gates: crate::dungeon::MID_GATES,
             hall: None,
         };
         let bare = [m(Known::Here, Some(RoomKind::Start), None)];

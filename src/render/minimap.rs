@@ -3,7 +3,7 @@
 //! (문 앞 바닥 표지와 같은 색, 0263), 센 방(물결·버티기)은 윤곽이 붉다.
 
 use super::*;
-use crate::dungeon::{Bounty, Known, Mark, RoomKind, DIRS};
+use crate::dungeon::{Bounty, Known, Mark, RoomKind, DIRS, ROOM_H, ROOM_W};
 
 /// 칸 크기와 칸 사이(게임 px).
 #[derive(Clone, Copy)]
@@ -141,12 +141,23 @@ pub fn draw(paint: &dyn Fn(Rect, Color), marks: &[Mark], o: Vec2, st: Style, tim
             if !m.doors[k] || m.hall == Some(k) {
                 continue;
             }
-            let c = r.center();
+            // 문 선은 문이 난 자리에(0317): 변을 따라 같은 비율로, 넓게 튼 문은 그만큼 길게.
+            let g = m.gates[k];
+            let side = if k.is_multiple_of(2) { ROOM_W } else { ROOM_H } as f32 * 16.0;
+            let (span, base) = if k.is_multiple_of(2) {
+                (r.w, dh)
+            } else {
+                (r.h, dw)
+            };
+            let len = (base * g.len as f32 / 2.0).round().min(span);
+            let from = (span * g.center() / side - len / 2.0)
+                .round()
+                .clamp(0.0, span - len);
             let d = match (dx, dy) {
-                (1, 0) => Rect::new(r.right(), (c.y - dw / 2.0).round(), st.gap.x, dw),
-                (-1, 0) => Rect::new(r.x - st.gap.x, (c.y - dw / 2.0).round(), st.gap.x, dw),
-                (0, 1) => Rect::new((c.x - dh / 2.0).round(), r.bottom(), dh, st.gap.y),
-                _ => Rect::new((c.x - dh / 2.0).round(), r.y - st.gap.y, dh, st.gap.y),
+                (1, 0) => Rect::new(r.right(), r.y + from, st.gap.x, len),
+                (-1, 0) => Rect::new(r.x - st.gap.x, r.y + from, st.gap.x, len),
+                (0, 1) => Rect::new(r.x + from, r.bottom(), len, st.gap.y),
+                _ => Rect::new(r.x + from, r.y - st.gap.y, len, st.gap.y),
             };
             paint(d, door);
         }

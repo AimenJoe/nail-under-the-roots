@@ -187,13 +187,28 @@ fn explore(w: &World) -> Vec2 {
     let Some(k) = first else {
         return Vec2::ZERO;
     };
-    let next = room_rect((from.0 + DIRS[k].0, from.1 + DIRS[k].1)).center() + vec2(0.0, 16.0);
-    // 문 줄에 들어서지 않았으면 먼저 방 가운데로.
-    let on_lane = if DIRS[k].0 != 0 {
-        (p.y - c.y).abs() < 8.0
+    // 문은 변 어디에나 난다(0317): 방 가운데 → 십자 길을 따라 문 앞 → 문을 지나 다음 방 안으로.
+    let door = d.room(from).map_or(c, |r| r.door_pos(k));
+    let through = door + vec2(DIRS[k].0 as f32, DIRS[k].1 as f32) * 56.0;
+    let (before, lined_up, on_cross) = if DIRS[k].0 != 0 {
+        (
+            vec2(c.x, door.y),
+            (p.y - door.y).abs() < 6.0,
+            (p.x - c.x).abs() < 8.0,
+        )
     } else {
-        (p.x - c.x).abs() < 8.0
+        (
+            vec2(door.x, c.y),
+            (p.x - door.x).abs() < 6.0,
+            (p.y - c.y).abs() < 8.0,
+        )
     };
-    let goal = if on_lane { next } else { c };
+    let goal = if lined_up {
+        through
+    } else if on_cross {
+        before
+    } else {
+        c
+    };
     (goal - p).normalize_or_zero()
 }
