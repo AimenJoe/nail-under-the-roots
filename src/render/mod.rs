@@ -112,6 +112,9 @@ pub struct Renderer {
     sun_rt: RenderTarget,
     /// 모은 모양을 한 가지 진하기의 그림자로 얹는 재질. 못 만들면 해 그림자 없이 그린다.
     silhouette: Option<Material>,
+    /// 굴의 빛 그림자(사장 2026-12-02): 도장 둘(가장 센 빛·둘째 빛의 채널)과 얹는 재질. 하나라도 못 만들면 예전 타원 그림자.
+    lamp_stamps: Option<[Material; 2]>,
+    lamp_shade: Option<Material>,
     /// 내려가는 전환(0156)이 시작된 뒤 흐른 실제 시간. 굽는 동안(월드 시계가 멈춘 동안)에도 흙 부스러기가 움직인다.
     descent_clock: f32,
 }
@@ -152,6 +155,10 @@ impl Renderer {
                 d
             },
             silhouette: silhouette_material(),
+            lamp_stamps: stamp_material(0)
+                .zip(stamp_material(1))
+                .map(|(a, b)| [a, b]),
+            lamp_shade: lamp_shade_material(),
             descent_clock: 0.0,
         }
     }
@@ -180,7 +187,12 @@ impl Renderer {
         };
         set_camera(&dc);
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        draw_sorted(art, w, alpha, Some(ShadowLight { fire, bright }));
+        draw_sorted(
+            art,
+            w,
+            alpha,
+            Some(Shade::Sun(ShadowLight { fire, bright })),
+        );
         set_camera(&self.cam);
         // 어두운 곳은 모닥불에서 멀수록 옅게(셰이더가 그림자 자리마다 모닥불까지 거리를 잰다).
         let f = fire.unwrap_or_default();
@@ -214,6 +226,46 @@ impl Renderer {
         gl_use_default_material();
     }
 
+    /// 굴의 빛 그림자(사장 2026-12-02 "광원과 여러 광원이 있을 때의 그림자"): 야광버섯·문가 버섯·저장 지점·출구·플레이어가 든
+    /// 빛이 곁의 것들(적·이웃·그루터기·돌·플레이어)에 스프라이트 모양 그림자를 드리운다. 물체마다 센 빛 둘까지, 빛마다 진하기가
+    /// 달라 `sun_rt`의 두 채널에 도장으로 모은 뒤 한 번에 얹는다(둘이 겹친 자리가 더 어둡다). 예전엔 옅은 타원 둘이었다.
+    /// 재질을 못 만들면 그 타원(`draw_cast_shadows`)으로 돌아간다.
+    fn draw_lamp_shadows(&self, art: &Art, w: &World, alpha: f32, cam: Vec2) {
+        let lights = cast_lights(w, alpha, cam, self.silhouette.is_some());
+        if lights.is_empty() {
+            return;
+        }
+        let (Some(stamps), Some(m)) = (&self.lamp_stamps, &self.lamp_shade) else {
+            draw_cast_shadows(w, alpha, &lights);
+            return;
+        };
+        let dc = Camera2D {
+            target: self.cam.target,
+            zoom: self.cam.zoom,
+            offset: self.cam.offset,
+            rotation: self.cam.rotation,
+            render_target: Some(self.sun_rt.clone()),
+            viewport: None,
+        };
+        set_camera(&dc);
+        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+        draw_sorted(art, w, alpha, Some(Shade::Lamps(&lights, stamps)));
+        set_camera(&self.cam);
+        gl_use_material(m);
+        draw_texture_ex(
+            &self.sun_rt.texture,
+            self.view_origin.x,
+            self.view_origin.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(RW, RH)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+        gl_use_default_material();
+    }
+
     /// 어둠 지도(0095): 어둠으로 채운 렌더 타깃에 빛 자리(플레이어·야광버섯·모닥불·반딧불·저장 지점·문·출구)마다
     /// 어둠을 빼고, 월드 위에 덮는다. 예전엔 플레이어 둘레 하나만 뚫려 버섯 곁 바닥도 깜깜했다.
     fn draw_light_map(&self, art: &Art, w: &World, alpha: f32, cam: Vec2) {
@@ -230,7 +282,8 @@ impl Renderer {
             viewport: None,
         };
         set_camera(&dc);
-        clear_background(Color::new(0.0, 0.0, 0.0, dark));
+        let (sr, sg, sb) = w.biome.shade();
+        clear_background(Color::new(sr, sg, sb, dark));
         if let Some(m) = &self.cut {
             gl_use_material(m);
         }
@@ -384,7 +437,7 @@ impl Renderer {
             if self.cut.is_some() {
                 draw_mushrooms(art, w, cam);
             }
-            draw_cast_shadows(w, alpha, cam, self.silhouette.is_some());
+            self.draw_lamp_shadows(art, w, alpha, cam);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);

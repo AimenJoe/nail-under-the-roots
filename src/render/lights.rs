@@ -225,6 +225,18 @@ pub(super) fn draw_world_lights(
                     Color::new(0.35, 0.65, 1.0, 0.035 * pulse * k),
                 );
             }
+            // 바닥에 번지는 빛 웅덩이(사장 2026-12-02 "빛이 스테이지에도 잘 표현되었으면"): 어둠을 걷는 것만으로는 빛의 색이
+            // 바닥에 남지 않는다 — 넓고 옅게 두 겹 더. 3/4 시점의 바닥이라 세로는 납작하게.
+            for (rx, a) in [(34.0, 0.016), (24.0, 0.022)] {
+                draw_ellipse(
+                    x + 8.0,
+                    y + 11.0,
+                    rx,
+                    rx * 0.62,
+                    0.0,
+                    Color::new(0.30, 0.60, 1.0, a * pulse * k),
+                );
+            }
         }
     }
     // 잠긴 문의 실과 빛(0094): 어둠 마스크 위에 더해 그려 어두운 심층에서도 막힌 문이 보인다.
@@ -253,17 +265,9 @@ pub(super) fn draw_world_lights(
                 Color::new(0.20, 0.68, 0.95, 1.0),
                 0.10 * pulse * k,
             );
-            // 받은 그림(`den.png`, 사장 2026-12-01 판정: 막대 둘이 글자 T로 보였다)이 있으면 버섯 몸은 그것으로. 그림은 더하지 않고
-            // 그대로 얹어야 하니 잠깐 보통 재질로 바꿨다 돌아온다(어둠 위라 굴에서도 보인다).
-            if light.is_some() {
-                gl_use_default_material();
-            }
-            let drawn =
-                art::draw_den_art(art::DEN_LAMP, vec2(p.x.round(), p.y.round() + 3.0), WHITE);
-            if let Some(m) = light {
-                gl_use_material(m);
-            }
-            if drawn {
+            // 받은 그림(`den.png`)이 있으면 버섯 몸은 정렬 그리기(`Drawable::Lamp`)가 발 줄에 맞춰 그린다 — 여기서는 빛만.
+            // 몸까지 여기서 그렸을 때는 늘 캐릭터 위에 얹혀 문 곁에 선 캐릭터를 가렸다(사장 2026-12-02).
+            if art::has_den_art() {
                 continue;
             }
             draw_rectangle(
@@ -304,7 +308,7 @@ pub(super) fn soft_glow(c: Vec2, r: f32, col: Color, a: f32) {
 }
 
 /// 문짝 두 칸을 한 입구로 묶고, 입구 안쪽 길가의 야광버섯 자리 하나를 돌려준다.
-fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Vec2> {
+pub(super) fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Vec2> {
     let mut out = Vec::new();
     let scan_margin = margin + 16.0;
     let x0 = (((cam.x - scan_margin) / 16.0).floor() as i32).clamp(0, g.w as i32);
@@ -353,6 +357,18 @@ pub struct LightSrc {
     pub pos: Vec2,
     pub radius: f32,
     pub strength: f32,
+    pub kind: LightKind,
+}
+
+/// 빛의 갈래: 그림자를 드리우는가.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LightKind {
+    /// 자리에 놓인 빛(야광버섯·모닥불·저장 지점·출구 …): 곁의 것들에 그림자를 드리운다.
+    Lamp,
+    /// 플레이어가 든 빛: 남에게는 그림자를 드리우고 제 몸에는 아니다.
+    Carried,
+    /// 읽히라고 걷어 주는 어둠(적·이웃의 몸 둘레): 빛이 아니라 그림자를 만들지 않는다.
+    Aid,
 }
 
 /// 지금 화면 둘레의 빛. 어둠 지도와 그림자(빛 반대쪽으로 늘어남)가 같이 쓴다.
@@ -366,12 +382,14 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
             pos: d.center,
             radius: 96.0 + 90.0 * rel,
             strength: 0.9 + 0.6 * rel,
+            kind: LightKind::Lamp,
         });
         for k in d.knots.iter().filter(|k| !k.cut) {
             v.push(LightSrc {
                 pos: k.pos,
                 radius: 36.0,
                 strength: 0.55,
+                kind: LightKind::Lamp,
             });
         }
     }
@@ -381,6 +399,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
             pos: *c,
             radius: 30.0,
             strength: 0.5,
+            kind: LightKind::Lamp,
         });
     }
     // 길의 샘(0159): 어두운 굴에서도 샘이 먼저 보인다.
@@ -389,6 +408,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
             pos: sp.pos,
             radius: 46.0,
             strength: if sp.drunk { 0.4 } else { 0.65 },
+            kind: LightKind::Lamp,
         });
     }
     // 플레이어(예전 어둠 막의 구멍과 같은 크기, 가운데는 거의 다 걷힌다).
@@ -396,7 +416,27 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
         pos: lerp(w.player.prev_pos, w.player.pos, alpha),
         radius: player_radius,
         strength: 1.0,
+        kind: LightKind::Carried,
     });
+    // 어둠 속의 배우(사장 2026-12-02 "어두운 스테이지는 캐릭터들이 잘 보이지 않는다"): 적·길동무·이웃의 몸 둘레는 어둠을 걷는다.
+    // 빛을 켜는 것이 아니라 어둠이 배우를 덮지 않게 하는 것 — 바닥은 어두운 채로 두고, 봐야 할 것만 읽히게 한다.
+    // 세기는 그 지대 어둠의 몫: 옅은 어둠(뿌리 지대)에서 다 걷으면 적이 등불을 든 것처럼 바닥에 밝은 원이 생긴다.
+    let dark = w.biome.darkness().0;
+    let aid = |pos: Vec2, body: f32| LightSrc {
+        pos,
+        radius: body * 1.3 + t::ACTOR_AID_R,
+        strength: dark * t::ACTOR_AID,
+        kind: LightKind::Aid,
+    };
+    for e in w.enemies.iter().filter(|e| e.alive) {
+        v.push(aid(lerp(e.prev_pos, e.pos, alpha), e.radius()));
+    }
+    if let Some(n) = &w.npc {
+        v.push(aid(lerp(n.prev_pos, n.pos, alpha), 6.0));
+    }
+    for n in &w.neighbors {
+        v.push(aid(n.pos, 6.0));
+    }
     for (x, y, d) in floor_decor(w, cam) {
         if d == Decor::Mushroom {
             let pulse = 0.85 + 0.15 * ((t * 2.0 + x * 0.1).sin());
@@ -404,6 +444,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
                 pos: vec2(x + 8.0, y + 10.0),
                 radius: t::MUSH_LIGHT_R,
                 strength: t::MUSH_LIGHT * pulse,
+                kind: LightKind::Lamp,
             });
         }
     }
@@ -414,6 +455,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
                 pos: vec2(p.rect.center().x, p.rect.bottom() - 6.0),
                 radius: 80.0,
                 strength: 0.95 * flick,
+                kind: LightKind::Lamp,
             });
         }
     }
@@ -423,6 +465,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
                 pos: lerp(l.prev_pos, l.pos, alpha),
                 radius: 18.0,
                 strength: 0.55,
+                kind: LightKind::Lamp,
             });
         }
     }
@@ -430,8 +473,9 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
         for pos in doorway_lamp_positions(g, cam, 40.0) {
             v.push(LightSrc {
                 pos,
-                radius: 32.0,
-                strength: 0.5,
+                radius: 38.0,
+                strength: 0.65,
+                kind: LightKind::Lamp,
             });
         }
         let (x0, y0) = (
@@ -446,16 +490,19 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
                         pos: c,
                         radius: 44.0,
                         strength: 0.7,
+                        kind: LightKind::Lamp,
                     }),
                     Cell::Exit => v.push(LightSrc {
                         pos: c,
                         radius: 34.0,
                         strength: 0.65,
+                        kind: LightKind::Lamp,
                     }),
                     Cell::Door if w.room.door_anim > 0.0 => v.push(LightSrc {
                         pos: c,
                         radius: 22.0,
                         strength: 0.4 * w.room.door_anim,
+                        kind: LightKind::Lamp,
                     }),
                     _ => {}
                 }
@@ -465,9 +512,96 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
     v
 }
 
+/// 발이 `foot`인 것에 그림자를 드리우는 빛 둘(센 것부터): (진하기 0..1, 눕는 벡터 — `shade::sun_shear`의 k).
+/// `own`: 플레이어 제 몸이면 든 빛은 뺀다. 읽힘용 어둠 걷기(`Aid`)는 빛이 아니라 그림자가 없다.
+/// 진하기는 셋째 빛의 세기를 뺀 값이다: 둘째와 셋째가 자리를 바꿀 때 둘 다 0이라 그림자가 튀지 않고,
+/// 사방에서 고르게 비추는 자리(버섯 한가운데)는 실제처럼 그림자가 옅어진다.
+pub(super) fn lamp_casts(lights: &[LightSrc], foot: Vec2, own: bool) -> [Option<(f32, Vec2)>; 2] {
+    let mut seen: Vec<(f32, Vec2)> = lights
+        .iter()
+        .filter(|l| match l.kind {
+            LightKind::Lamp => true,
+            LightKind::Carried => !own,
+            LightKind::Aid => false,
+        })
+        .filter_map(|l| {
+            let dist = (foot - l.pos).length();
+            let reach = l.radius * t::LAMP_SHADOW_REACH;
+            if dist < 3.0 || dist > reach {
+                return None;
+            }
+            let k = (1.0 - dist / reach) * l.strength;
+            (k > 0.0).then(|| (k, crate::shade::cast_dir(foot, l.pos, reach)))
+        })
+        .collect();
+    seen.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let floor = seen.get(2).map_or(0.0, |s| s.0);
+    let pick = |i: usize| {
+        seen.get(i).and_then(|&(k, dir)| {
+            let a = ((k - floor) * t::LAMP_SHADOW_GAIN).min(t::LAMP_SHADOW_MAX);
+            (a >= 0.03).then_some((a, dir))
+        })
+    };
+    [pick(0), pick(1)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lamp(x: f32, y: f32, kind: LightKind) -> LightSrc {
+        LightSrc {
+            pos: vec2(x, y),
+            radius: 60.0,
+            strength: 1.0,
+            kind,
+        }
+    }
+
+    #[test]
+    fn lamp_shadows_point_away_and_fade_with_distance() {
+        let near = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(20.0, 0.0), false);
+        let far = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(55.0, 0.0), false);
+        let (a_near, dir) = near[0].unwrap();
+        let (a_far, _) = far[0].unwrap();
+        assert!(dir.x > 0.0, "빛 반대쪽으로 눕는다");
+        assert!(a_near > a_far, "멀수록 옅다");
+        assert!(near[1].is_none());
+        // 닿는 거리 밖은 그림자가 없다.
+        let out = lamp_casts(&[lamp(0.0, 0.0, LightKind::Lamp)], vec2(200.0, 0.0), false);
+        assert!(out[0].is_none());
+    }
+
+    #[test]
+    fn two_lamps_cast_two_shadows_and_even_light_casts_none() {
+        let two = [
+            lamp(-50.0, 0.0, LightKind::Lamp),
+            lamp(60.0, 0.0, LightKind::Lamp),
+        ];
+        let c = lamp_casts(&two, Vec2::ZERO, false);
+        let (a0, d0) = c[0].unwrap();
+        let (a1, d1) = c[1].unwrap();
+        assert!(a0 > a1, "가까운 빛의 그림자가 더 진하다");
+        assert!(d0.x > 0.0 && d1.x < 0.0, "빛마다 반대쪽으로");
+        // 같은 거리의 빛 셋: 셋째의 세기를 빼면 남는 것이 없다 — 자리 바꿈에서 튀지 않는다.
+        let three = [
+            lamp(-30.0, 0.0, LightKind::Lamp),
+            lamp(30.0, 0.0, LightKind::Lamp),
+            lamp(0.0, 30.0, LightKind::Lamp),
+        ];
+        assert_eq!(lamp_casts(&three, Vec2::ZERO, false), [None, None]);
+    }
+
+    #[test]
+    fn carried_light_spares_its_carrier_and_aid_casts_nothing() {
+        let l = [
+            lamp(10.0, 0.0, LightKind::Carried),
+            lamp(-10.0, 0.0, LightKind::Aid),
+        ];
+        assert_eq!(lamp_casts(&l, Vec2::ZERO, true), [None, None]);
+        let c = lamp_casts(&l, Vec2::ZERO, false);
+        assert!(c[0].is_some() && c[1].is_none());
+    }
 
     #[test]
     fn doorway_lamps_mark_each_two_tile_entry_once() {

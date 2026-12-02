@@ -19,6 +19,13 @@ pub(super) struct ShadowLight {
     pub(super) bright: bool,
 }
 
+/// 그림자 패스의 갈래: 해·모닥불(한 빛, 한 가지 진하기 — 0102·0103)이거나 굴의 빛들(물체마다 센 빛 둘, 빛마다 진하기 — 도장 둘).
+#[derive(Clone, Copy)]
+pub(super) enum Shade<'a> {
+    Sun(ShadowLight),
+    Lamps(&'a [LightSrc], &'a [Material; 2]),
+}
+
 /// 장소의 모닥불 자리(불 밑동, 빛 자리와 같다).
 pub fn campfires(w: &World) -> Vec<Vec2> {
     w.room
@@ -94,6 +101,99 @@ pub(super) fn silhouette_material() -> Option<Material> {
     .ok()
 }
 
+/// 굴의 빛 그림자 도장(사장 2026-12-02): 눕힌 모양을 렌더 타깃의 한 채널(`channel` 0 = 빨강 · 1 = 초록)에 그 그림자의 진하기
+/// (`Strength`)로 찍는다. 섞지 않고 덮어쓴다 — 한 몸을 여러 번 겹쳐 찍어도(위아래 1px 메우기·몸 + 무기) 더 진해지지 않는다.
+/// 채널이 둘인 까닭: 가장 센 빛의 그림자와 둘째 빛의 그림자를 따로 모아야, 얹을 때 둘이 겹친 자리만 더 어둡게 할 수 있다.
+pub(super) fn stamp_material(channel: usize) -> Option<Material> {
+    const VERTEX: &str = r#"#version 100
+    attribute vec3 position;
+    attribute vec2 texcoord;
+    attribute vec4 color0;
+    varying lowp vec2 uv;
+    varying lowp vec4 color;
+    uniform mat4 Model;
+    uniform mat4 Projection;
+    void main() {
+        gl_Position = Projection * Model * vec4(position, 1);
+        color = color0 / 255.0;
+        uv = texcoord;
+    }"#;
+    // 반투명(빛 원·잔상·사라지는 몸)은 그림자를 드리우지 않는다: 반쯤 넘게 채운 점만 모양으로 친다(0106).
+    const FRAGMENT: &str = r#"#version 100
+    precision mediump float;
+    varying lowp vec4 color;
+    varying lowp vec2 uv;
+    uniform sampler2D Texture;
+    uniform float Strength;
+    void main() {
+        if (texture2D(Texture, uv).a * color.a < 0.5) discard;
+        gl_FragColor = vec4(Strength);
+    }"#;
+    load_material(
+        ShaderSource::Glsl {
+            vertex: VERTEX,
+            fragment: FRAGMENT,
+        },
+        MaterialParams {
+            pipeline_params: PipelineParams {
+                color_blend: None,
+                color_write: (channel == 0, channel == 1, false, false),
+                ..Default::default()
+            },
+            uniforms: vec![UniformDesc::new("Strength", UniformType::Float1)],
+            ..Default::default()
+        },
+    )
+    .ok()
+}
+
+/// 도장으로 모은 그림자 지도를 바닥에 얹는 재질: 빨강·초록 = 두 빛의 그림자 진하기. 둘이 겹친 자리는 두 빛이 다 가려진
+/// 자리라 더 어둡다(1 − (1 − r)(1 − g)). 색은 해 그림자와 같다(`SUN_SHADE`).
+pub(super) fn lamp_shade_material() -> Option<Material> {
+    const VERTEX: &str = r#"#version 100
+    attribute vec3 position;
+    attribute vec2 texcoord;
+    attribute vec4 color0;
+    varying lowp vec2 uv;
+    varying lowp vec4 color;
+    uniform mat4 Model;
+    uniform mat4 Projection;
+    void main() {
+        gl_Position = Projection * Model * vec4(position, 1);
+        color = color0 / 255.0;
+        uv = texcoord;
+    }"#;
+    const FRAGMENT: &str = r#"#version 100
+    precision mediump float;
+    varying lowp vec4 color;
+    varying lowp vec2 uv;
+    uniform sampler2D Texture;
+    void main() {
+        vec4 s = texture2D(Texture, uv);
+        float a = 1.0 - (1.0 - s.r) * (1.0 - s.g);
+        gl_FragColor = vec4(0.10, 0.06, 0.14, a * color.a);
+    }"#;
+    use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
+    load_material(
+        ShaderSource::Glsl {
+            vertex: VERTEX,
+            fragment: FRAGMENT,
+        },
+        MaterialParams {
+            pipeline_params: PipelineParams {
+                color_blend: Some(BlendState::new(
+                    Equation::Add,
+                    BlendFactor::Value(BlendValue::SourceAlpha),
+                    BlendFactor::OneMinusValue(BlendValue::SourceAlpha),
+                )),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    )
+    .ok()
+}
+
 /// 어둠 빼기 재질(0095): 어둠 지도에서 그린 만큼 알파를 뺀다(결과 = 바탕 − 그림, 0 아래는 0).
 pub(super) fn cut_material() -> Option<Material> {
     const VERTEX: &str = r#"#version 100
@@ -142,14 +242,18 @@ pub(super) fn cut_material() -> Option<Material> {
     .ok()
 }
 
-/// 빛 반대쪽으로 늘어나는 그림자(0095). 야광버섯·모닥불·저장 지점 곁의 캐릭터는 빛에서 먼 쪽으로 그림자가 길어지고,
-/// 어두운 곳에서는 플레이어의 빛이 적에게 그림자를 드리운다. 바닥 위(정렬 그리기 전)에 그려 어둠 지도가 함께 덮는다.
-/// `fire_silhouettes`: 모닥불 그림자는 모양 그림자(`draw_sun_shadows`, 0103)가 맡으므로 여기서 뺀다. 밝은 곳은 통째로 해 그림자에 맡긴다(0106).
-pub(super) fn draw_cast_shadows(w: &World, alpha: f32, cam: Vec2, fire_silhouettes: bool) {
+/// 굴에서 그림자를 드리우는 빛(0095): 화면 둘레의 빛에서, 모양 그림자(`draw_sun_shadows`, 0103)가 따로 맡는 모닥불은 뺀다
+/// (`fire_silhouettes`) — 한 빛은 한 방식만. 밝은 곳은 통째로 해 그림자에 맡겨 빈 목록이다(0106: 낮에는 버섯·저장 지점·반딧불
+/// 같은 약한 빛이 그림자를 만들지 않는다).
+pub(super) fn cast_lights(
+    w: &World,
+    alpha: f32,
+    cam: Vec2,
+    fire_silhouettes: bool,
+) -> Vec<LightSrc> {
     let (dark, radius) = w.biome.darkness();
-    // 밝은 곳은 해 그림자(0102)가 맡는다: 낮에는 버섯·저장 지점·반딧불 같은 약한 빛이 그림자를 만들지 않는다(0106).
-    if fire_silhouettes && dark <= 0.0 {
-        return;
+    if dark <= 0.0 && fire_silhouettes {
+        return Vec::new();
     }
     let fires = if fire_silhouettes {
         campfires(w)
@@ -157,17 +261,17 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, cam: Vec2, fire_silhouett
         Vec::new()
     };
     let mut lights = light_sources(w, alpha, cam, radius);
-    // 플레이어 빛(0번)은 자리를 지킨다: 아래 skip_player가 0번을 본다.
-    let mut i = 1;
-    while i < lights.len() {
-        if fires.iter().any(|f| (lights[i].pos - *f).length() < 0.5) {
-            lights.remove(i);
-        } else {
-            i += 1;
-        }
-    }
-    // 밝은 들판에서는 플레이어 빛이 없다(어둠이 없으니 비추는 빛이 아니다).
-    let skip_player = if dark > 0.0 { 0 } else { 1 };
+    lights.retain(|l| {
+        // 밝은 들판에서는 플레이어가 든 빛이 없다(어둠이 없으니 비추는 빛이 아니다).
+        !(dark <= 0.0 && l.kind == LightKind::Carried)
+            && !fires.iter().any(|f| (l.pos - *f).length() < 0.5)
+    });
+    lights
+}
+
+/// 빛 반대쪽으로 늘어나는 타원 그림자(0095) — 모양 그림자 재질을 못 만들었을 때의 대신. 보통은 `Renderer::draw_lamp_shadows`가
+/// 같은 빛으로 스프라이트 모양 그림자를 드리운다. 바닥 위(정렬 그리기 전)에 그려 어둠 지도가 함께 덮는다.
+pub(super) fn draw_cast_shadows(w: &World, alpha: f32, lights: &[LightSrc]) {
     let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
     let mut casters: Vec<(Vec2, f32, bool)> = vec![(pp + vec2(0.0, 6.0), 6.0, true)];
     for e in &w.enemies {
@@ -182,31 +286,14 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, cam: Vec2, fire_silhouett
     }
     for (foot, size, is_player) in casters {
         // 가장 센 빛 둘만(0149): 버섯이 많은 방에서 빛마다 하나씩 그리면 발밑에서 별처럼 뾰족하게 뻗었다.
-        let mut shades: Vec<(f32, Vec2)> = lights
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i >= skip_player && !(is_player && *i == 0))
-            .filter_map(|(_, l)| {
-                let d = foot - l.pos;
-                let dist = d.length();
-                let reach = l.radius * 1.15;
-                if dist < 3.0 || dist > reach {
-                    return None;
-                }
-                let k = (1.0 - dist / reach) * l.strength;
-                (k >= 0.05).then_some((k, d / dist))
-            })
-            .collect();
-        shades.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (k, dir) in shades.into_iter().take(2) {
+        for (k, dir) in lamp_casts(lights, foot, is_player).into_iter().flatten() {
             // 바닥 위 타원을 세로 절반으로 눌러 그린다(0150): 3/4 시점에서 바닥은 세로가 반이다.
-            // 예전엔 화면에서 돌리기만 해서, 남북으로 눕는 그림자는 폭 3px 그대로 길게 서 막대처럼 얇았다.
+            let dir = dir.normalize_or(vec2(1.0, 0.0));
             let g = vec2(dir.x, dir.y * 2.0).normalize_or(vec2(1.0, 0.0));
             let along = size * 0.45 + 4.0 * k + 2.0;
             let across = size * 0.6 + 1.0;
             let (rx, ry, ang) = ground_ellipse(g, along, across);
             let c = foot + vec2(g.x, g.y * 0.5) * (along * 0.8);
-            let a = (0.5 * k).min(0.4);
             // 가장자리를 한 겹 옅게 둘러 끝이 뾰족하지 않게.
             draw_ellipse(
                 c.x.round(),
@@ -214,7 +301,7 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, cam: Vec2, fire_silhouett
                 rx + 1.5,
                 ry + 1.0,
                 ang,
-                Color::new(0.03, 0.01, 0.05, a * 0.45),
+                Color::new(0.03, 0.01, 0.05, k * 0.45),
             );
             draw_ellipse(
                 c.x.round(),
@@ -222,7 +309,7 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, cam: Vec2, fire_silhouett
                 rx,
                 ry,
                 ang,
-                Color::new(0.03, 0.01, 0.05, a * 0.6),
+                Color::new(0.03, 0.01, 0.05, k * 0.6),
             );
         }
     }
