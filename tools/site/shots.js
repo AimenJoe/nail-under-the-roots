@@ -79,7 +79,7 @@ async function run() {
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
       ...(process.env.BROWSER_ARGS || '').split(',').filter(Boolean)] });
     const lang = locale.slice(0, 2);
-    const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, locale });
+    const ctx = await browser.newContext({ viewport: { width: +(process.env.SHOT_W || 960), height: +(process.env.SHOT_H || 540) }, locale });
     await ctx.addInitScript((p) => { try { localStorage.clear(); localStorage.setItem('nail.profile', p); } catch (e) {} }, PROFILE);
     await ctx.addInitScript(() => {
       // 풀고 있는 소리 수를 센다(기준선 도구가 "다 끝났나"를 보려고).

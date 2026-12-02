@@ -914,6 +914,7 @@ impl App {
 
     /// 프레임마다 한 번: 입력 → 장면 갱신 → 그리기.
     pub fn frame(&mut self) {
+        self.renderer.fit_view();
         self.steam.tick(&self.profile);
         self.epic.tick(&self.profile);
         self.input.set_menu_mode(self.scene != Scene::Game);

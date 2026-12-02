@@ -69,6 +69,7 @@ mod terrain;
 mod tuning;
 mod tutorial;
 mod ui;
+mod view;
 mod village;
 mod village_notes;
 mod web;
@@ -174,6 +175,12 @@ async fn main() {
         {
             if is_key_pressed(KeyCode::F3) {
                 ui::check::toggle();
+            }
+            if is_key_pressed(KeyCode::F4) {
+                view::toggle();
+            }
+            if is_key_pressed(KeyCode::F5) {
+                view::toggle_dim();
             }
             ui::check::end_frame(tuning::VIEW_W, tuning::VIEW_H);
         }

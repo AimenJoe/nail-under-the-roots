@@ -3,23 +3,29 @@
 use super::*;
 
 pub(super) fn draw_room(w: &World) {
-    for gx in (0..VW).step_by(16) {
-        draw_line(gx as f32, 0.0, gx as f32, t::VIEW_H, 1.0, GRID);
+    for gx in (0..vw()).step_by(16) {
+        draw_line(gx as f32, 0.0, gx as f32, crate::view::h(), 1.0, GRID);
     }
-    for gy in (0..VH).step_by(16) {
-        draw_line(0.0, gy as f32, t::VIEW_W, gy as f32, 1.0, GRID);
+    for gy in (0..vh()).step_by(16) {
+        draw_line(0.0, gy as f32, crate::view::w(), gy as f32, 1.0, GRID);
     }
     let r = w.room.inner;
-    draw_rectangle(0.0, 0.0, t::VIEW_W, r.y, WALL_COLOR);
+    draw_rectangle(0.0, 0.0, crate::view::w(), r.y, WALL_COLOR);
     draw_rectangle(
         0.0,
         r.bottom(),
-        t::VIEW_W,
-        t::VIEW_H - r.bottom(),
+        crate::view::w(),
+        crate::view::h() - r.bottom(),
         WALL_COLOR,
     );
-    draw_rectangle(0.0, 0.0, r.x, t::VIEW_H, WALL_COLOR);
-    draw_rectangle(r.right(), 0.0, t::VIEW_W - r.right(), t::VIEW_H, WALL_COLOR);
+    draw_rectangle(0.0, 0.0, r.x, crate::view::h(), WALL_COLOR);
+    draw_rectangle(
+        r.right(),
+        0.0,
+        crate::view::w() - r.right(),
+        crate::view::h(),
+        WALL_COLOR,
+    );
     for p in &w.room.solids {
         draw_rectangle(p.x, p.y, p.w, p.h, WALL_COLOR);
         draw_rectangle(p.x + 2.0, p.y + 2.0, p.w - 4.0, p.h - 4.0, world::DIRT);
@@ -255,7 +261,12 @@ pub(super) fn draw_grid_art(
     hub: Option<&Texture2D>,
 ) {
     let Some(g) = &w.room.grid else { return };
-    let view = Rect::new(cam.x.floor() - 1.0, cam.y.floor() - 1.0, RW + 3.0, RH + 3.0);
+    let view = Rect::new(
+        cam.x.floor() - 1.0,
+        cam.y.floor() - 1.0,
+        rw() + 3.0,
+        rh() + 3.0,
+    );
     let bounds = Rect::new(0.0, 0.0, baked.width(), baked.height());
     if let Some(src) = view.intersect(bounds) {
         draw_texture_ex(
@@ -2023,8 +2034,8 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
     let ft = w.biome.floor_tint();
     let wt = w.biome.wall_tint();
     // 바닥
-    let cols = (t::VIEW_W / 16.0) as i32;
-    let rows = (t::VIEW_H / 16.0).ceil() as i32;
+    let cols = (crate::view::w() / 16.0) as i32;
+    let rows = (crate::view::h() / 16.0).ceil() as i32;
     let dirt = w.biome.dirt_floor();
     for cy in 0..rows {
         for cx in 0..cols {
@@ -2446,7 +2457,10 @@ pub(super) fn draw_darkness(art: &Art, w: &World, alpha: f32, cam: Vec2) {
     let black = Color::new(0.0, 0.0, 0.0, dark);
     // 보이는 화면(카메라 기준, 흔들림 여유 8px)에서 빛 원 바깥을 덮는다.
     let (l, tp) = (cam.x - 8.0, cam.y - 8.0);
-    let (r, b) = (cam.x + t::VIEW_W + 8.0, cam.y + t::VIEW_H + 8.0);
+    let (r, b) = (
+        cam.x + crate::view::w() + 8.0,
+        cam.y + crate::view::h() + 8.0,
+    );
     draw_rectangle(l, tp, r - l, (y0 - tp).max(0.0), black);
     draw_rectangle(l, y0 + s, r - l, (b - (y0 + s)).max(0.0), black);
     draw_rectangle(l, y0, (x0 - l).max(0.0), s, black);

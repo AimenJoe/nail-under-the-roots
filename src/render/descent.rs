@@ -81,9 +81,9 @@ pub(super) fn draw_descent(
     let top = (d.depth_m * px - DESCENT_DIG_Y).round();
     // 지층: 4m 띠마다 색이 조금씩 다르고, 8px 기둥마다 경계가 물결친다. 2px 줄 단위.
     let col_w = 8.0;
-    let cols = (RW / col_w).ceil() as i32;
+    let cols = (rw() / col_w).ceil() as i32;
     let mut y = 0.0;
-    while y < RH {
+    while y < rh() {
         let abs_y = top + y;
         for c in 0..cols {
             let x = c as f32 * col_w;
@@ -107,13 +107,13 @@ pub(super) fn draw_descent(
     for c in 0..cols {
         let x = c as f32 * col_w;
         let b0 = (top / (4.0 * px)).floor() as i32;
-        for b in b0..=b0 + (RH / (4.0 * px)).ceil() as i32 + 1 {
+        for b in b0..=b0 + (rh() / (4.0 * px)).ceil() as i32 + 1 {
             if b <= 0 {
                 continue;
             }
             let wob = (hash01(c as u32, b as u32 + 7) - 0.5) * 6.0;
             let yy = (b as f32 * 4.0 * px - wob - top).round();
-            if (0.0..RH).contains(&yy) {
+            if (0.0..rh()).contains(&yy) {
                 let base = strata_color(b as f32 * 4.0);
                 draw_rectangle(x, yy, col_w, 1.0, shade(base, 0.72, a));
             }
@@ -122,12 +122,12 @@ pub(super) fn draw_descent(
     // 큰 돌: 32px 칸에 하나쯤, 반지름 3~6px 덩어리(외곽선 + 윗면 밝게).
     let big = 32.0;
     let bfirst = (top / big).floor() as i32;
-    for r in 0..=(RH / big).ceil() as i32 + 1 {
+    for r in 0..=(rh() / big).ceil() as i32 + 1 {
         let by = bfirst + r;
         if by < 0 {
             continue;
         }
-        for c in 0..(RW / big).ceil() as i32 {
+        for c in 0..(rw() / big).ceil() as i32 {
             let id = (by as u32).wrapping_mul(131) ^ (c as u32).wrapping_mul(7);
             if hash01(id, 31) > 0.32 {
                 continue;
@@ -170,7 +170,7 @@ pub(super) fn draw_descent(
     // 긴 뿌리: 24px 줄마다 가끔 옆으로 길게(얕은 곳은 가늘게, 뿌리 지대는 굵게, 심층은 보라 실이 감긴다).
     let lane = 24.0;
     let lfirst = (top / lane).floor() as i32;
-    for r in 0..=(RH / lane).ceil() as i32 + 1 {
+    for r in 0..=(rh() / lane).ceil() as i32 + 1 {
         let ly = lfirst + r;
         if ly < 0 {
             continue;
@@ -207,16 +207,16 @@ pub(super) fn draw_descent(
         }
     }
     // 풀 줄(땅 위와 흙 사이).
-    if top < 0.0 && top > -RH {
+    if top < 0.0 && top > -rh() {
         let gy = -top;
-        draw_rectangle(0.0, gy - 3.0, RW, 3.0, Color::new(0.36, 0.56, 0.26, a));
-        draw_rectangle(0.0, gy - 4.0, RW, 1.0, Color::new(0.52, 0.72, 0.36, a));
+        draw_rectangle(0.0, gy - 3.0, rw(), 3.0, Color::new(0.36, 0.56, 0.26, a));
+        draw_rectangle(0.0, gy - 4.0, rw(), 1.0, Color::new(0.52, 0.72, 0.36, a));
     }
     // 장식: 8px 칸 해시. 깊이마다 나오는 것이 다르다(조약돌 늘, 잔뿌리·지렁이는 얕은 곳, 굵은 뿌리·보라 실은 가운데,
     // 빛버섯·수정은 깊은 곳). 칸은 절대 깊이에 붙어 있어 내려가면 위로 흘러간다.
     let cell = 8.0;
     let first = (top / cell).floor() as i32;
-    let rows = (RH / cell).ceil() as i32 + 1;
+    let rows = (rh() / cell).ceil() as i32 + 1;
     for r in 0..rows {
         let cy = first + r;
         if cy < 0 {
@@ -293,7 +293,7 @@ pub(super) fn draw_descent(
     } else {
         (-top).max(0.0)
     };
-    let bottom = if up { RH } else { DESCENT_DIG_Y + 4.0 };
+    let bottom = if up { rh() } else { DESCENT_DIG_Y + 4.0 };
     if ty < bottom {
         let h = bottom - ty;
         let soil = strata_color(d.depth_m);
@@ -305,7 +305,7 @@ pub(super) fn draw_descent(
             let ph = (clock * 1.3 + hash01(i, 21)).fract();
             let bx = tx + 1.0 + (hash01(i, 22) * (tw - 2.0)).floor();
             let by = if up {
-                DESCENT_DIG_Y + ph * (RH - DESCENT_DIG_Y)
+                DESCENT_DIG_Y + ph * (rh() - DESCENT_DIG_Y)
             } else {
                 DESCENT_DIG_Y - ph * (DESCENT_DIG_Y - ty)
             };
@@ -386,17 +386,17 @@ pub(super) fn draw_descent(
             },
         );
         let c = Color::new(0.0, 0.0, 0.0, dark * a);
-        draw_rectangle(0.0, 0.0, RW, (my - size / 2.0).max(0.0), c);
-        draw_rectangle(0.0, my + size / 2.0, RW, RH, c);
-        draw_rectangle(0.0, 0.0, (mx - size / 2.0).max(0.0), RH, c);
-        draw_rectangle(mx + size / 2.0, 0.0, RW, RH, c);
+        draw_rectangle(0.0, 0.0, rw(), (my - size / 2.0).max(0.0), c);
+        draw_rectangle(0.0, my + size / 2.0, rw(), rh(), c);
+        draw_rectangle(0.0, 0.0, (mx - size / 2.0).max(0.0), rh(), c);
+        draw_rectangle(mx + size / 2.0, 0.0, rw(), rh(), c);
     }
     // 위아래 가장자리 어둠(깊을수록 더 어둡다).
     let dark = (d.depth_m / 130.0).clamp(0.0, 1.0);
     for i in 0..12 {
         let k = 1.0 - i as f32 / 12.0;
         let c = Color::new(0.0, 0.0, 0.0, a * k * (0.25 + 0.45 * dark));
-        draw_rectangle(0.0, i as f32 * 2.0, RW, 2.0, c);
-        draw_rectangle(0.0, RH - (i as f32 + 1.0) * 2.0, RW, 2.0, c);
+        draw_rectangle(0.0, i as f32 * 2.0, rw(), 2.0, c);
+        draw_rectangle(0.0, rh() - (i as f32 + 1.0) * 2.0, rw(), 2.0, c);
     }
 }

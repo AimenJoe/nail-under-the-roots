@@ -1,0 +1,75 @@
+//! 시안(화면 채우기): 배율은 정수 그대로 두고, 보이는 넓이만 화면이 정한다 — 시야 = 화면 ÷ 배율.
+//! UI는 가운데 320×180 칸에 그대로 둔다(`margin`만큼 안쪽). 시험·로직의 기본값은 320×180.
+use crate::tuning as t;
+use macroquad::prelude::{vec2, Vec2};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+
+static W: AtomicU32 = AtomicU32::new(t::VIEW_W as u32);
+static H: AtomicU32 = AtomicU32::new(t::VIEW_H as u32);
+/// 시야 맞추기 끄기(F4, 앞뒤 견주기).
+static OFF: AtomicBool = AtomicBool::new(false);
+/// 방 밖 어둡게(F5).
+static DIM: AtomicBool = AtomicBool::new(true);
+
+/// 가장 넓게·높게 보이는 한도(21:9 폰 · 4:3 태블릿).
+const MAX_W: f32 = 432.0;
+const MAX_H: f32 = 256.0;
+
+pub fn w() -> f32 {
+    W.load(Relaxed) as f32
+}
+pub fn h() -> f32 {
+    H.load(Relaxed) as f32
+}
+pub fn size() -> Vec2 {
+    vec2(w(), h())
+}
+/// UI 칸(320×180)이 시야 안에서 놓이는 자리(게임 px).
+pub fn margin() -> Vec2 {
+    ((size() - vec2(t::VIEW_W, t::VIEW_H)) / 2.0).floor()
+}
+pub fn toggle() {
+    OFF.fetch_xor(true, Relaxed);
+}
+pub fn toggle_dim() {
+    DIM.fetch_xor(true, Relaxed);
+}
+pub fn dim() -> bool {
+    DIM.load(Relaxed)
+}
+
+/// 화면 크기 → (정수 배율, 시야 너비, 시야 높이).
+pub fn fit(sw: f32, sh: f32) -> (f32, u32, u32) {
+    let scale = (sw / t::VIEW_W).min(sh / t::VIEW_H).floor().max(1.0);
+    if OFF.load(Relaxed) {
+        return (scale, t::VIEW_W as u32, t::VIEW_H as u32);
+    }
+    let vw = (sw / scale).floor().clamp(t::VIEW_W, MAX_W);
+    let vh = (sh / scale).floor().clamp(t::VIEW_H, MAX_H);
+    (scale, vw as u32, vh as u32)
+}
+
+/// 시야를 바꾼다. 바뀌었으면 참(렌더 타깃을 다시 만든다).
+pub fn set(vw: u32, vh: u32) -> bool {
+    let old = (W.swap(vw, Relaxed), H.swap(vh, Relaxed));
+    old != (vw, vh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_keeps_integer_scale_and_only_grows() {
+        for (sw, sh, want) in [
+            (1920.0, 1080.0, (6.0, 320, 180)),
+            (1920.0, 969.0, (5.0, 384, 193)),
+            (1280.0, 800.0, (4.0, 320, 200)),
+            (2400.0, 1080.0, (6.0, 400, 180)),
+            (2048.0, 1536.0, (6.0, 341, 256)),
+            (300.0, 100.0, (1.0, 320, 180)),
+        ] {
+            assert_eq!(fit(sw, sh), want, "{sw}×{sh}");
+        }
+    }
+}

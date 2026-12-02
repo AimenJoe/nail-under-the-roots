@@ -2040,7 +2040,7 @@ impl World {
 
     fn cam_target(&self) -> Vec2 {
         let b = self.cam_bounds();
-        let view = vec2(t::VIEW_W, t::VIEW_H);
+        let view = crate::view::size();
         let want = self.adv.cam_hold.unwrap_or(self.player.pos) - view / 2.0;
         let axis = |w: f32, lo: f32, size: f32, v: f32| {
             if size <= w {

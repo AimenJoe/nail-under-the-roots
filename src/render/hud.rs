@@ -192,7 +192,7 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     if w.adv.fade.is_some() || w.exit_age < t::EXIT_MARK_DELAY {
         return;
     }
-    let v = e - w.adv.cam;
+    let v = e - w.adv.cam - crate::view::margin();
     let inside = Rect::new(-8.0, -8.0, t::VIEW_W + 16.0, t::VIEW_H + 16.0);
     if inside.contains(v) {
         return;
@@ -387,10 +387,10 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
 
 /// 타이틀 배경: 격자 위에 뿌리 몇 가닥.
 pub(super) fn draw_title_background() {
-    for gx in (0..VW).step_by(16) {
+    for gx in (0..vw()).step_by(16) {
         draw_line(gx as f32, 0.0, gx as f32, t::VIEW_H, 1.0, GRID);
     }
-    for gy in (0..VH).step_by(16) {
+    for gy in (0..vh()).step_by(16) {
         draw_line(0.0, gy as f32, t::VIEW_W, gy as f32, 1.0, GRID);
     }
     let root = Color::new(0.30, 0.22, 0.20, 1.0);
