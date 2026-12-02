@@ -27,6 +27,12 @@ pub fn shadow_dir(foot: Vec2, fire: Option<Vec2>, bright: bool) -> Option<Vec2> 
     Some(radial.lerp(sun, u))
 }
 
+/// 굴에 드는 하늘빛의 그림자(높이 1px당 바닥 위 px): 해와 같은 쪽(오른쪽 아래 — 뿌리 지대의 빛줄기가 내리는 쪽)·같은 길이
+/// (`SKY_SHADOW_LEN` — 0.8배로 줄였더니 키 작은 캐릭터의 그림자가 몸에 다 가렸다). 실시간 그림자와 지도 굽기가 같이 쓴다.
+pub fn sky_dir() -> Vec2 {
+    vec2(t::SUN_SHADOW_X, t::SUN_SHADOW_Y) * t::SKY_SHADOW_LEN
+}
+
 /// 낮은 점광원(모닥불·야광버섯·플레이어가 든 빛)이 발 `foot`인 것에 드리우는 그림자(높이 1px당 바닥 위 px).
 /// 빛에서 바깥쪽으로, 멀수록(닿는 거리 `reach`에 가까울수록) 길게. 모닥불 그림자와 굴의 빛 그림자가 같은 꼴을 쓴다.
 pub fn cast_dir(foot: Vec2, light: Vec2, reach: f32) -> Vec2 {

@@ -113,7 +113,7 @@ pub struct Renderer {
     /// 모은 모양을 한 가지 진하기의 그림자로 얹는 재질. 못 만들면 해 그림자 없이 그린다.
     silhouette: Option<Material>,
     /// 굴의 빛 그림자(사장 2026-12-02): 도장 둘(가장 센 빛·둘째 빛의 채널)과 얹는 재질. 하나라도 못 만들면 예전 타원 그림자.
-    lamp_stamps: Option<[Material; 2]>,
+    lamp_stamps: Option<[Material; 3]>,
     lamp_shade: Option<Material>,
     /// 내려가는 전환(0156)이 시작된 뒤 흐른 실제 시간. 굽는 동안(월드 시계가 멈춘 동안)에도 흙 부스러기가 움직인다.
     descent_clock: f32,
@@ -155,9 +155,10 @@ impl Renderer {
                 d
             },
             silhouette: silhouette_material(),
-            lamp_stamps: stamp_material(0)
-                .zip(stamp_material(1))
-                .map(|(a, b)| [a, b]),
+            lamp_stamps: match (stamp_material(0), stamp_material(1), stamp_material(2)) {
+                (Some(a), Some(b), Some(c)) => Some([a, b, c]),
+                _ => None,
+            },
             lamp_shade: lamp_shade_material(),
             descent_clock: 0.0,
         }
@@ -232,12 +233,26 @@ impl Renderer {
     /// 재질을 못 만들면 그 타원(`draw_cast_shadows`)으로 돌아간다.
     fn draw_lamp_shadows(&self, art: &Art, w: &World, alpha: f32, cam: Vec2) {
         let lights = cast_lights(w, alpha, cam, self.silhouette.is_some());
-        if lights.is_empty() {
+        // 하늘빛(0312 — "광원은 태양도 포함, 그림자 없는 세계는 없다"): 어두운 곳에서는 곁에 빛이 없는 것도 그림자를 둔다.
+        // 밝은 곳은 해 그림자(`draw_sun_shadows`)가 통째로 맡는다.
+        let sky = w.biome.sky_shadow();
+        if lights.is_empty() && sky <= 0.0 {
             return;
         }
         let (Some(stamps), Some(m)) = (&self.lamp_stamps, &self.lamp_shade) else {
             draw_cast_shadows(w, alpha, &lights);
             return;
+        };
+        let fires = if self.silhouette.is_some() {
+            campfires(w)
+        } else {
+            Vec::new()
+        };
+        let pass = LampPass {
+            lights: &lights,
+            fires: &fires,
+            sky,
+            stamps,
         };
         let dc = Camera2D {
             target: self.cam.target,
@@ -249,7 +264,7 @@ impl Renderer {
         };
         set_camera(&dc);
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        draw_sorted(art, w, alpha, Some(Shade::Lamps(&lights, stamps)));
+        draw_sorted(art, w, alpha, Some(Shade::Lamps(&pass)));
         set_camera(&self.cam);
         gl_use_material(m);
         draw_texture_ex(

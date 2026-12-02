@@ -545,6 +545,34 @@ pub(super) fn lamp_casts(lights: &[LightSrc], foot: Vec2, own: bool) -> [Option<
     [pick(0), pick(1)]
 }
 
+/// 하늘빛 그림자의 진하기(0312): 굴에도 그림자 없는 자리는 없다 — 곁에 빛이 없으면 `sky`(지대의 `Biome::sky_shadow`) 그대로,
+/// 센 빛(놓인 빛·모닥불 `fires`·남이 든 빛) 곁일수록 옅어진다(그 빛의 그림자가 맡는다). 방향은 `shade::sky_dir`.
+pub(super) fn sky_cast(
+    lights: &[LightSrc],
+    fires: &[Vec2],
+    sky: f32,
+    foot: Vec2,
+    own: bool,
+) -> Option<f32> {
+    if sky <= 0.0 {
+        return None;
+    }
+    let lamps = lights
+        .iter()
+        .filter(|l| match l.kind {
+            LightKind::Lamp => true,
+            LightKind::Carried => !own,
+            LightKind::Aid => false,
+        })
+        .map(|l| (1.0 - (foot - l.pos).length() / (l.radius * t::LAMP_SHADOW_REACH)) * l.strength);
+    let fires = fires
+        .iter()
+        .map(|f| 1.0 - (foot - *f).length() / t::FIRE_SHADOW_REACH);
+    let fill = lamps.chain(fires).fold(0.0f32, f32::max);
+    let a = sky * (1.0 - (fill * t::SKY_SHADOW_FILL).min(1.0));
+    (a >= 0.03).then_some(a)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -590,6 +618,21 @@ mod tests {
             lamp(0.0, 30.0, LightKind::Lamp),
         ];
         assert_eq!(lamp_casts(&three, Vec2::ZERO, false), [None, None]);
+    }
+
+    #[test]
+    fn no_spot_is_without_a_shadow() {
+        // 곁에 빛이 없으면 하늘빛 그림자가 그대로, 센 빛 곁에서는 옅어지거나 그 빛에 맡긴다.
+        assert_eq!(sky_cast(&[], &[], 0.2, Vec2::ZERO, false), Some(0.2));
+        let l = [lamp(10.0, 0.0, LightKind::Lamp)];
+        assert_eq!(sky_cast(&l, &[], 0.2, Vec2::ZERO, false), None);
+        assert!(lamp_casts(&l, Vec2::ZERO, false)[0].is_some());
+        let far = sky_cast(&l, &[], 0.2, vec2(60.0, 0.0), false).unwrap();
+        assert!(far > 0.03 && far < 0.2);
+        // 제가 든 빛은 제 하늘빛 그림자를 지우지 않는다. 밝은 곳(0)은 해 그림자가 따로 맡는다.
+        let own = [lamp(0.0, 0.0, LightKind::Carried)];
+        assert_eq!(sky_cast(&own, &[], 0.2, Vec2::ZERO, true), Some(0.2));
+        assert_eq!(sky_cast(&[], &[], 0.0, Vec2::ZERO, false), None);
     }
 
     #[test]

@@ -115,22 +115,29 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
         };
         // 이 물체의 그림자들: (눕는 벡터, 굴의 빛이면 도장 채널과 진하기). 빛이 닿지 않으면 없다.
         let at = vec2(drawable_x(w, alpha, &d), foot);
-        let casts: [Option<Cast>; 2] = match pass {
-            Shade::Sun(l) => [shadow_dir(at, l.fire, l.bright).map(|k| (k, None)), None],
-            Shade::Lamps(lights, _) => {
-                let c = lamp_casts(lights, at, matches!(d, Drawable::Player));
+        let casts: [Option<Cast>; 3] = match pass {
+            Shade::Sun(l) => [
+                shadow_dir(at, l.fire, l.bright).map(|k| (k, None)),
+                None,
+                None,
+            ],
+            Shade::Lamps(p) => {
+                let own = matches!(d, Drawable::Player);
+                let c = lamp_casts(p.lights, at, own);
                 [
                     c[0].map(|(a, k)| (k, Some((0, a)))),
                     c[1].map(|(a, k)| (k, Some((1, a)))),
+                    sky_cast(p.lights, p.fires, p.sky, at, own)
+                        .map(|a| (crate::shade::sky_dir(), Some((2, a)))),
                 ]
             }
         };
         let gl = unsafe { get_internal_gl() };
         for (k, stamp) in casts.into_iter().flatten() {
-            if let (Some((channel, a)), Shade::Lamps(_, stamps)) = (stamp, pass) {
+            if let (Some((channel, a)), Shade::Lamps(p)) = (stamp, pass) {
                 // 진하기는 그리기 묶음이 새로 열릴 때 함께 잡힌다 — 아래에서 물체마다 행렬이 바뀌어 묶음이 늘 새로 열린다.
-                stamps[channel].set_uniform("Strength", a);
-                gl_use_material(&stamps[channel]);
+                p.stamps[channel].set_uniform("Strength", a);
+                gl_use_material(&p.stamps[channel]);
             }
             for dy in if body {
                 &[-1.0, 0.0, 1.0][..]

@@ -767,7 +767,15 @@ impl Baker {
                 .iter()
                 .copied()
                 .min_by(|a, c| (*a - foot).length().total_cmp(&(*c - foot).length()));
-            let k = crate::shade::shadow_dir(foot, fire, bright)?;
+            let Some(k) = crate::shade::shadow_dir(foot, fire, bright) else {
+                // 굴(0312): 모닥불 빛이 닿지 않는 장식도 하늘빛 그림자를 둔다 — 서 있는 것들의 그림자와 같은 쪽·같은 진하기.
+                let sky = b.sky_shadow();
+                return (sky > 0.0).then(|| crate::sunny::StampShadow {
+                    k: crate::shade::sky_dir() * lift,
+                    alpha: sky,
+                    fade: None,
+                });
+            };
             Some(crate::sunny::StampShadow {
                 k: k * lift,
                 alpha: if bright {

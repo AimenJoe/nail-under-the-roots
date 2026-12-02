@@ -23,7 +23,16 @@ pub(super) struct ShadowLight {
 #[derive(Clone, Copy)]
 pub(super) enum Shade<'a> {
     Sun(ShadowLight),
-    Lamps(&'a [LightSrc], &'a [Material; 2]),
+    Lamps(&'a LampPass<'a>),
+}
+
+/// 굴의 빛 그림자 패스가 보는 것: 그림자를 드리우는 빛들, 모닥불 자리(하늘빛 그림자를 옅게 할 때만), 하늘빛 그림자의 진하기,
+/// 도장 셋(채널 0 = 가장 센 빛 · 1 = 둘째 빛 · 2 = 하늘빛).
+pub(super) struct LampPass<'a> {
+    pub(super) lights: &'a [LightSrc],
+    pub(super) fires: &'a [Vec2],
+    pub(super) sky: f32,
+    pub(super) stamps: &'a [Material; 3],
 }
 
 /// 장소의 모닥불 자리(불 밑동, 빛 자리와 같다).
@@ -101,9 +110,9 @@ pub(super) fn silhouette_material() -> Option<Material> {
     .ok()
 }
 
-/// 굴의 빛 그림자 도장(사장 2026-12-02): 눕힌 모양을 렌더 타깃의 한 채널(`channel` 0 = 빨강 · 1 = 초록)에 그 그림자의 진하기
+/// 굴의 빛 그림자 도장(사장 2026-12-02): 눕힌 모양을 렌더 타깃의 한 채널(`channel` 0 = 빨강 · 1 = 초록 · 2 = 파랑)에 그 그림자의 진하기
 /// (`Strength`)로 찍는다. 섞지 않고 덮어쓴다 — 한 몸을 여러 번 겹쳐 찍어도(위아래 1px 메우기·몸 + 무기) 더 진해지지 않는다.
-/// 채널이 둘인 까닭: 가장 센 빛의 그림자와 둘째 빛의 그림자를 따로 모아야, 얹을 때 둘이 겹친 자리만 더 어둡게 할 수 있다.
+/// 채널을 나누는 까닭: 가장 센 빛·둘째 빛·하늘빛의 그림자를 따로 모아야, 얹을 때 서로 겹친 자리만 더 어둡게 할 수 있다.
 pub(super) fn stamp_material(channel: usize) -> Option<Material> {
     const VERTEX: &str = r#"#version 100
     attribute vec3 position;
@@ -137,7 +146,7 @@ pub(super) fn stamp_material(channel: usize) -> Option<Material> {
         MaterialParams {
             pipeline_params: PipelineParams {
                 color_blend: None,
-                color_write: (channel == 0, channel == 1, false, false),
+                color_write: (channel == 0, channel == 1, channel == 2, false),
                 ..Default::default()
             },
             uniforms: vec![UniformDesc::new("Strength", UniformType::Float1)],
@@ -147,8 +156,8 @@ pub(super) fn stamp_material(channel: usize) -> Option<Material> {
     .ok()
 }
 
-/// 도장으로 모은 그림자 지도를 바닥에 얹는 재질: 빨강·초록 = 두 빛의 그림자 진하기. 둘이 겹친 자리는 두 빛이 다 가려진
-/// 자리라 더 어둡다(1 − (1 − r)(1 − g)). 색은 해 그림자와 같다(`SUN_SHADE`).
+/// 도장으로 모은 그림자 지도를 바닥에 얹는 재질: 빨강·초록 = 두 빛의 그림자, 파랑 = 하늘빛의 그림자. 겹친 자리는 그 빛들이 다
+/// 가려진 자리라 더 어둡다(1 − (1 − r)(1 − g)(1 − b)). 색은 해 그림자와 같다(`SUN_SHADE`).
 pub(super) fn lamp_shade_material() -> Option<Material> {
     const VERTEX: &str = r#"#version 100
     attribute vec3 position;
@@ -170,7 +179,7 @@ pub(super) fn lamp_shade_material() -> Option<Material> {
     uniform sampler2D Texture;
     void main() {
         vec4 s = texture2D(Texture, uv);
-        float a = 1.0 - (1.0 - s.r) * (1.0 - s.g);
+        float a = 1.0 - (1.0 - s.r) * (1.0 - s.g) * (1.0 - s.b);
         gl_FragColor = vec4(0.10, 0.06, 0.14, a * color.a);
     }"#;
     use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};

@@ -477,6 +477,10 @@ pub const PEEK_Y: f32 = 80.0;
 pub const LAMP_SHADOW_REACH: f32 = 1.15;
 pub const LAMP_SHADOW_GAIN: f32 = 1.5;
 pub const LAMP_SHADOW_MAX: f32 = 0.46;
+/// 굴의 하늘빛 그림자(진하기는 `Biome::sky_shadow`): 길이는 해 그림자의 이 배(해와 같게), 곁의 빛이 셀수록 옅어진다
+/// (진하기 × (1 − 가장 센 빛의 세기 × `SKY_SHADOW_FILL`) — 센 빛 곁에서는 그 빛의 그림자가 맡는다).
+pub const SKY_SHADOW_LEN: f32 = 1.0;
+pub const SKY_SHADOW_FILL: f32 = 1.5;
 /// 어둠 속 배우(적·길동무·이웃)의 몸 둘레에서 걷는 어둠: 반지름 = 몸 × 1.3 + 이 값, 세기 = 그 지대 어둠 × 이 몫.
 pub const ACTOR_AID_R: f32 = 12.0;
 pub const ACTOR_AID: f32 = 0.8;
