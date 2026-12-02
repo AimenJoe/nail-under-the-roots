@@ -263,7 +263,7 @@ fn dotted(ui: &Ui, a: Vec2, b: Vec2, c: Color) {
     }
 }
 
-/// 칸 그림(길 지도): 그림은 `render::node_icon`(굴의 바닥 표지와 같이 쓴다, 0319), 모르는 칸은 "?".
+/// 칸 그림(길 지도): 그림은 `render::node_icon`, 모르는 칸은 "?".
 pub(super) fn draw_node_icon(ui: &Ui, p: Vec2, kind: Option<NodeKind>, dim: bool) {
     crate::render::node_icon::draw(
         &crate::render::node_icon::Pen {
@@ -315,16 +315,15 @@ impl App {
                     // 도착 한마디는 내려가는 단면이 다 흐른 뒤에(0225): 가운데서 대화가 뜨면 월드가 멈춰 단면이 중간 깊이에 섰다.
                     self.after.camp(n);
                 }
-                AdvEvent::RoutePick(to) => {
-                    self.finish_burrow();
-                    // 다음 칸이 하나뿐이다(0319 → 0323): 고를 것이 없으니 길 지도를 열지 않고 그 칸으로 내려간다.
-                    if self.world.choose_node(to) {
-                        self.sfx.play(crate::sfx::Id::Burrow);
-                    }
-                }
                 AdvEvent::RouteOpen => {
-                    self.finish_burrow();
-                    // 길이 갈린다(0323, 사장 "갈림길은 기존의 지도에서 선택하는게 더 직관적이야"): 길 지도에서 고른다.
+                    // 굴 하나를 끝냈다(0259): 반딧불은 마을로, 이어하기는 이 칸까지. 전에는 쉼터에서만 적어 굴 몇 개를 잃었다.
+                    if self.bank_glowbugs() > 0 {
+                        self.world.juice.toast = Some((|s| s.toast_node_bank, 3.0));
+                    }
+                    self.save_profile();
+                    self.checkpoint_run();
+                    // 길 지도에서 고른다(0323, 사장 "갈림길은 기존의 지도에서 선택하는게 더 직관적이야") — 다음 칸이 하나뿐이어도
+                    // 연다(0324, "길이 하나여도 지도를 보여줘야 앞으로를 계획하지 않겠어?").
                     self.open_route();
                 }
                 // 굴의 방 경계(0265): 방을 비웠을 때·문이 열린 채 다음 방으로 넘어설 때. 바뀐 것이 없으면 쓰지 않는다.
@@ -616,16 +615,7 @@ impl App {
         self.open_route();
     }
 
-    /// 굴 하나를 끝냈다(0259): 반딧불은 마을로, 이어하기는 이 칸까지. 전에는 쉼터에서만 적어 굴 몇 개를 잃었다.
-    fn finish_burrow(&mut self) {
-        if self.bank_glowbugs() > 0 {
-            self.world.juice.toast = Some((|s| s.toast_node_bank, 3.0));
-        }
-        self.save_profile();
-        self.checkpoint_run();
-    }
-
-    /// 길 지도를 연다: 쉼터·마을의 뿌리 길, 그리고 길이 갈리는 굴의 끝(0323). 늘 뒤로 닫을 수 있다 —
+    /// 길 지도를 연다: 쉼터·마을의 뿌리 길, 그리고 굴의 끝(0323·0324). 늘 뒤로 닫을 수 있다 —
     /// 굴 끝에서 닫으면 구멍 곁에 그대로 서 있고, 다시 누르면 다시 열린다.
     pub(super) fn open_route(&mut self) {
         if self.world.adv.route.is_none() {
@@ -1130,13 +1120,6 @@ impl App {
             return;
         }
         let s = i18n::s();
-        // 다음 굴이 하나뿐인 구멍(0319 → 0323): 말풍선 대신 위쪽 칸에 그 굴의 이름·설명과 함께.
-        if i == Interact::Exit {
-            if let Some((kind, last)) = w.exit_choice() {
-                self.draw_exit_info(ui, kind, last);
-                return;
-            }
-        }
         let village = w.adv.place == crate::adventure::Place::Village;
         let verb = match i {
             Interact::Talk(Who::Popo) if village => s.ia_decor,
@@ -1158,7 +1141,7 @@ impl App {
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
-            // 길이 갈리는 굴의 끝(0323): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
+            // 길의 굴의 끝(0323·0324): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
             Interact::Exit if w.exit_opens_route() => s.ia_route,
             Interact::Exit => s.ia_descend,
         };
@@ -1192,34 +1175,6 @@ impl App {
         ui.rect(r, ui::PANEL);
         ui.rect_lines(r, ui::BORDER);
         ui.text_center(&text, r.center().x, r.y + 2.0, FONT_PX, ui::TEXT);
-    }
-
-    /// 다음 굴이 하나뿐인 구멍 곁에 서면(0319 → 0323): 그 아래가 어떤 굴인지 — 길 지도 창의 설명 칸과 같은 그림·이름·글 + 내려가는 버튼.
-    /// 고를 것이 없는 자리라 길 지도는 뜨지 않는다. 자리는 위쪽 가운데(체력과 작은 지도 사이 — 아래쪽은 터치 버튼과 가방).
-    fn draw_exit_info(&self, ui: &Ui, kind: NodeKind, last: bool) {
-        let s = i18n::s();
-        let (name, desc) = node_text(Some(kind), last);
-        let r0 = Rect::new(76.0, 3.0, 194.0, 0.0);
-        let lines = ui::wrap(ui, tr(desc), r0.w - 12.0, FONT_PX);
-        let n = lines.len().min(4);
-        let r = Rect::new(r0.x, r0.y, r0.w, 17.0 + n as f32 * 11.0);
-        ui.rect(r, ui::PANEL);
-        ui.rect_lines(r, ui::BORDER);
-        draw_node_icon(ui, vec2(r.x + 10.0, r.y + 9.0), Some(kind), false);
-        let go = fill(s.ia_descend, &[&crate::ui::key(input::prompt(Act::Attack))]);
-        let gw = ui.text_w(&go, FONT_PX);
-        let name = ui.fit(tr(name), r.w - 22.0 - gw - 12.0, FONT_PX);
-        ui.text(&name, r.x + 22.0, r.y + 3.0, FONT_PX, ui::ACCENT);
-        ui.text_right(&go, r.right() - 5.0, r.y + 3.0, FONT_PX, ui::TEXT);
-        for (k, l) in lines.iter().take(n).enumerate() {
-            ui.text(
-                l,
-                r.x + 6.0,
-                r.y + 15.0 + k as f32 * 11.0,
-                FONT_PX,
-                ui::TEXT,
-            );
-        }
     }
 
     /// 마을 가게(마을의 포포, 0045): 탭 둘(0259) — 꾸미기(놓기)·짐 꾸리기(다음 런 가방). 위아래로 고르고 확인, 좌우로 탭.
