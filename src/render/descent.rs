@@ -7,45 +7,67 @@ pub(super) const DESCENT_PX_PER_M: f32 = 12.0;
 /// 파 내려가는 Naïl의 화면 높이(머리 끝).
 pub(super) const DESCENT_DIG_Y: f32 = 104.0;
 
-/// Naïl 영상(dig_nail.png, 0327)의 칸과 "돌고 있나". 칸: 파 들어감 0~9 · 우리를 봄 10~17 · 윙크 18 · 돌아섬 19~21 ·
-/// 뱅글뱅글 22~25 · 가라앉음 26~29(가라앉는 칸은 전환이 언제 끝날지 몰라 안 쓴다). 초당 `DIG_NAIL_FPS`칸.
-/// - 윙크하는 내려가기(`wink` — 런의 첫 내려가기, 사장 2026-12-03 "그렇게 고쳐보자"): 0~25를 한 번, 그 뒤 돌기 넷을 되풀이.
-///   0~21 동안 월드는 깊이를 멈춰 둔다(`Fade::hold`·`DIG_WINK_HOLD`) — 서서 우리를 보는 동안 단면이 흐르면 미끄러져 보였다.
-/// - 그 밖의 내려가기: 파 들어감(0~9)만 하고 곧장 돈다 — 한 런에 여러 번 보니 윙크는 처음 한 번만.
+/// 파 내려가기 영상 한 편의 칸 차례(0327). 영상마다 같은 줄거리(파 들어감 → 고개 들어 봄·윙크 → 돌아섬 → 뱅글뱅글 → 가라앉음)지만
+/// 칸 번호가 다르다. 가라앉는 칸은 전환이 언제 끝날지 몰라 안 쓴다.
+pub(super) struct DigClip {
+    /// 파 들어감: 0부터 이 칸까지(모든 내려가기).
+    dig: u32,
+    /// 윙크하는 내려가기에서만 이어지는 봄·윙크·돌아섬.
+    look: &'static [u32],
+    /// 돌기 — 다 보인 뒤 되풀이.
+    spin: &'static [u32],
+}
+
+/// `art::DIG_SHEETS`와 같은 차례(캐릭터 표의 `dig`).
+pub(super) const DIG_CLIPS: [DigClip; 3] = [
+    // Naïl: 0~9 파 들어감 · 10~17 봄 · 18 윙크 · 19~21 돌아섬 · 22~25 뱅글뱅글 · 26~29 가라앉음.
+    DigClip {
+        dig: 9,
+        look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        spin: &[22, 23, 24, 25],
+    },
+    // 모모: 0~10 · 11 봄 · 12~18 윙크(영상이 길게 감고 있다 — 셋만) · 19~23 돌아서 뜀 · 24~25 회오리 · 26~29 꼬리만.
+    DigClip {
+        dig: 10,
+        look: &[11, 11, 11, 11, 11, 11, 12, 13, 14, 19, 20, 21, 22, 23],
+        spin: &[24, 25],
+    },
+    // 도토: 0~10 · 11~13 봄 · 14~16 윙크 · 17~19 돌아섬 · 20~29 꼬리를 세운 채 뱅글뱅글(뒤로 갈수록 가라앉는다).
+    DigClip {
+        dig: 10,
+        look: &[11, 12, 13, 14, 15, 16, 17, 18, 19],
+        spin: &[20, 21, 22, 23],
+    },
+];
+
+/// 영상의 칸과 "돌고 있나". 초당 `DIG_FPS`칸.
+/// - 윙크하는 내려가기(`wink` — 런의 첫 내려가기, 사장 2026-12-03 "그렇게 고쳐보자"): 파 들어감 → 봄·윙크·돌아섬을 한 번, 그 뒤 돌기.
+///   그동안 월드는 깊이를 멈춰 둔다(`Fade::hold`·`DIG_WINK_HOLD`) — 서서 우리를 보는 동안 단면이 흐르면 미끄러져 보였다.
+/// - 그 밖의 내려가기: 파 들어감만 하고 곧장 돈다 — 한 런에 여러 번 보니 윙크는 처음 한 번만.
 /// - 올라올 때(`up`, 0204 — 엔딩 뒤 마을로): 끝까지 돌며 올라온다(사장 "올라가는 게 어색함" — 올라오며 서서 우리를 보던 것을 뺐다).
 ///   그림은 뒤집지 않는다(앞을 보는 칸이라 뒤집으면 얼굴이 거꾸로). 다 올라와 튀어나오는 것은 마을에서(`surface_burst`).
 ///
-/// 영상은 10fps라 그대로면 3초 — 옛 32칸 그림의 박자(긁기 0.35초 → 보기 0.4초 → 돌기, `DIG_T_*`)에 맞춰 28fps.
-pub(super) fn dig_frame(clock: f32, up: bool, wink: bool) -> (u32, bool) {
-    let n = (clock.max(0.0) * DIG_NAIL_FPS) as u32;
-    let spin = |k: u32| (DIG_SPIN.start() + k % 4, true);
+/// 영상은 10fps라 그대로면 3초 — 옛 32칸 그림의 박자(긁기 0.35초 → 보기 0.4초 → 돌기)에 맞춰 28fps.
+pub(super) fn dig_frame(clip: &DigClip, clock: f32, up: bool, wink: bool) -> (u32, bool) {
+    let n = (clock.max(0.0) * DIG_FPS) as usize;
+    let spin = |k: usize| (clip.spin[k % clip.spin.len()], true);
     if up {
         return spin(n);
     }
-    let last = if wink { *DIG_SPIN.end() } else { 9 };
-    if n <= last {
-        return (n, DIG_SPIN.contains(&n));
+    let intro = clip.dig as usize + 1;
+    if n < intro {
+        return (n as u32, false);
     }
-    spin(n - last - 1)
-}
-const DIG_SPIN: std::ops::RangeInclusive<u32> = 22..=25;
-pub(super) const DIG_NAIL_FPS: f32 = 28.0;
-
-/// 파 내려가기 장면의 칸(dig.png 열)과 "돌고 있나". 주기 `DIG_CYCLE`초: 긁기 → 우리 보기(윙크 한 번) → 회전.
-pub(super) fn dig_col(clock: f32) -> (u32, bool) {
-    const DIG_CYCLE: f32 = 1.6;
-    let t = clock % DIG_CYCLE;
-    if t < DIG_T_LOOK {
-        (((t * 12.0) as u32) % 6, false)
-    } else if t < DIG_T_SPIN {
-        let wink = (DIG_T_LOOK + 0.16..DIG_T_LOOK + 0.28).contains(&t);
-        (if wink { 7 } else { 6 }, false)
-    } else {
-        (8 + (((t - DIG_T_SPIN) * 30.0) as u32) % 8, true)
+    let n = n - intro;
+    if !wink {
+        return spin(n);
+    }
+    match clip.look.get(n) {
+        Some(&f) => (f, false),
+        None => spin(n - clip.look.len()),
     }
 }
-pub(super) const DIG_T_LOOK: f32 = 0.35;
-pub(super) const DIG_T_SPIN: f32 = 0.75;
+pub(super) const DIG_FPS: f32 = 28.0;
 
 /// 깊이(m)에 맞는 흙 색: 땅 위 겉흙 → 흙 → 뿌리 흙 → 검은 바위 → 가장 깊은 곳.
 pub(super) fn strata_color(m: f32) -> Color {
@@ -351,34 +373,18 @@ pub(super) fn draw_descent(
             shade(soil, 1.35, a * (1.0 - ph)),
         );
     }
-    // Naïl은 영상에서 뽑은 30칸(dig_nail.png, `tools/art/dig_ai.py`, 0327), 모모·도토는 32×32(dig.png, `tools/art/dig.py`).
+    // 캐릭터마다 영상에서 뽑은 30칸(`art::DIG_SHEETS`, `tools/art/dig_ai.py`, 0327).
     // 순서(사장 제안): 파다가 → 고개를 들어 우리를 보고 윙크 → 드릴처럼 뱅글뱅글 돌며 내려간다.
-    let row = w.player.kit.def().dig_row;
-    let video = art
-        .and_then(|a| a.dig_nail.as_ref())
-        .filter(|_| row.is_none());
-    let pick = match video {
-        Some(tex) => {
-            let (f, spin) = dig_frame(clock, up, d.wink);
-            let (cw, ch) = (art::DIG_NAIL_W, art::DIG_NAIL_H);
-            let m = art::DIG_NAIL_MID;
-            // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
-            let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
-            Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin, false))
-        }
-        None => art.and_then(|a| a.dig.as_ref()).map(|tex| {
-            let (col, spin) = dig_col(clock);
-            let r = Rect::new(
-                col as f32 * 32.0,
-                row.unwrap_or(0) as f32 * 32.0,
-                32.0,
-                32.0,
-            );
-            // 올라올 때는 머리가 위(땅 쪽)로.
-            (tex, r, vec2(mid - 16.0, dig_y - 12.0), spin, up)
-        }),
-    };
-    if let Some((tex, src, at, spinning, flip)) = pick {
+    let which = w.player.kit.def().dig;
+    let pick = art.and_then(|a| a.digs.get(which)?.as_ref()).map(|tex| {
+        let (f, spin) = dig_frame(&DIG_CLIPS[which], clock, up, d.wink);
+        let (cw, ch) = (art::DIG_W, art::DIG_H);
+        let m = art::DIG_SHEETS[which].1;
+        // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
+        let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
+        (tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin)
+    });
+    if let Some((tex, src, at, spinning)) = pick {
         if spinning {
             // 돌며 흙을 나선으로 흩뿌린다(몸 둘레를 돌다 바깥으로).
             let soil = strata_color(d.depth_m + 1.0);
@@ -406,7 +412,6 @@ pub(super) fn draw_descent(
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(src.size()),
-                flip_y: flip,
                 ..Default::default()
             },
         );
@@ -446,19 +451,55 @@ pub(super) fn draw_descent(
 mod tests {
     use super::*;
 
-    /// 영상 차례(0327): 윙크하는 내려가기는 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은
+    /// 영상 차례(0327): Naïl의 윙크하는 내려가기는 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은
     /// 나오지 않는다. 다른 내려가기는 파 들어감 0~9 뒤 곧장 돌기, 올라오기는 처음부터 끝까지 돌기.
     #[test]
     fn dig_video_plays_once_then_keeps_spinning() {
-        let at = |i: usize| i as f32 / DIG_NAIL_FPS + 0.001;
-        let seen: Vec<u32> = (0..200).map(|i| dig_frame(at(i), false, true).0).collect();
+        let nail = &DIG_CLIPS[0];
+        let at = |i: usize| i as f32 / DIG_FPS + 0.001;
+        let seen: Vec<u32> = (0..200)
+            .map(|i| dig_frame(nail, at(i), false, true).0)
+            .collect();
         assert_eq!(&seen[..26], &(0..26).collect::<Vec<_>>()[..]);
-        assert!(seen[26..].iter().all(|f| DIG_SPIN.contains(f)));
+        assert!(seen[26..].iter().all(|f| nail.spin.contains(f)));
         assert!(seen.contains(&18));
-        assert!(!dig_frame(0.2, false, true).1 && dig_frame(30.0, false, true).1);
-        let plain: Vec<u32> = (0..60).map(|i| dig_frame(at(i), false, false).0).collect();
+        assert!(!dig_frame(nail, 0.2, false, true).1 && dig_frame(nail, 30.0, false, true).1);
+        let plain: Vec<u32> = (0..60)
+            .map(|i| dig_frame(nail, at(i), false, false).0)
+            .collect();
         assert_eq!(&plain[..10], &(0..10).collect::<Vec<_>>()[..]);
-        assert!(plain[10..].iter().all(|f| DIG_SPIN.contains(f)));
-        assert!((0..200).all(|i| dig_frame(at(i), true, false).1));
+        assert!(plain[10..].iter().all(|f| nail.spin.contains(f)));
+        assert!((0..200).all(|i| dig_frame(nail, at(i), true, false).1));
+    }
+
+    /// 캐릭터마다 영상 하나(모모·도토 2026-12-03): 그림 표·칸 표·캐릭터 표의 번호가 맞고, 칸은 30칸 안·가라앉는 칸(26~)은 안 쓴다.
+    /// 윙크 줄은 파 들어감 뒤에 이어지고 윙크하지 않는 내려가기와 올라오기에는 안 나온다.
+    #[test]
+    fn every_character_has_a_dig_clip() {
+        assert_eq!(DIG_CLIPS.len(), art::DIG_SHEETS.len());
+        {
+            use crate::equipment::Character;
+            for c in [Character::Mole, Character::Momo, Character::Doto] {
+                assert!(c.def().dig < DIG_CLIPS.len(), "{c:?}");
+            }
+        }
+        let at = |i: usize| i as f32 / DIG_FPS + 0.001;
+        for clip in &DIG_CLIPS {
+            let all = clip.look.iter().chain(clip.spin).chain([&clip.dig]);
+            assert!(all.into_iter().all(|&f| f < 26));
+            let wink: Vec<u32> = (0..300)
+                .map(|i| dig_frame(clip, at(i), false, true).0)
+                .collect();
+            assert!(clip.look.iter().all(|f| wink.contains(f)));
+            let plain: Vec<u32> = (0..300)
+                .map(|i| dig_frame(clip, at(i), false, false).0)
+                .collect();
+            let up: Vec<u32> = (0..300)
+                .map(|i| dig_frame(clip, at(i), true, false).0)
+                .collect();
+            for f in clip.look.iter().filter(|f| !clip.spin.contains(f)) {
+                assert!(!plain.contains(f) && !up.contains(f));
+            }
+        }
     }
 }
