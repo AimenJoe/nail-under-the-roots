@@ -55,12 +55,20 @@ pub enum VillagePic {
 pub use shadow::*;
 use sorted::*;
 
-const VW: u32 = t::VIEW_W as u32;
-const VH: u32 = t::VIEW_H as u32;
+fn vw() -> u32 {
+    crate::view::w() as u32
+}
+fn vh() -> u32 {
+    crate::view::h() as u32
+}
 /// 렌더 타깃은 화면보다 오른쪽·아래로 1px 크다. 카메라의 소수점 부분은 올릴 때 화면 px로 밀어서 보여 준다
 /// (부드러운 스크롤 + 그림은 정수 픽셀 격자 그대로). 아래 `present`.
-const RW: f32 = t::VIEW_W + 1.0;
-const RH: f32 = t::VIEW_H + 1.0;
+fn rw() -> f32 {
+    crate::view::w() + 1.0
+}
+fn rh() -> f32 {
+    crate::view::h() + 1.0
+}
 
 const BG: Color = Color::new(0.12, 0.09, 0.14, 1.0);
 const GRID: Color = Color::new(0.16, 0.12, 0.19, 1.0);
@@ -104,6 +112,8 @@ pub struct Renderer {
     subpixel: Vec2,
     /// 구운 지도(terrain.rs, 0062): 열쇠가 같으면 다시 굽지 않는다. 최근 장소 셋을 둔다(돌아가면 바로, 0068).
     terrain: Vec<(u64, Texture2D)>,
+    /// 지도 밖을 메우는 흙 한 장(지대가 바뀌면 다시 만든다).
+    outside: Option<(crate::biome::Biome, Texture2D)>,
     /// 굽는 중인 지도(0068): 프레임마다 `BAKE_BUDGET`만큼 굽고, 그동안 월드 화면은 검정이다.
     baking: Option<(u64, crate::terrain::Baker)>,
     /// 빛 더하기(0076): 바탕에 빛을 더한다. 못 만들면(셰이더 실패) 보통 섞기로 그린다.
@@ -131,9 +141,9 @@ const TERRAIN_KEEP: usize = 3;
 
 impl Renderer {
     pub fn new(fonts: Fonts, art: Option<Art>) -> Self {
-        let rt = render_target(VW + 1, VH + 1);
+        let rt = render_target(vw() + 1, vh() + 1);
         rt.texture.set_filter(FilterMode::Nearest);
-        let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, RW, RH));
+        let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, rw(), rh()));
         cam.render_target = Some(rt.clone());
         Self {
             rt,
@@ -146,16 +156,17 @@ impl Renderer {
             view_origin: Vec2::ZERO,
             subpixel: Vec2::ZERO,
             terrain: Vec::new(),
+            outside: None,
             baking: None,
             light: light_material(),
             dark_rt: {
-                let d = render_target(VW + 1, VH + 1);
+                let d = render_target(vw() + 1, vh() + 1);
                 d.texture.set_filter(FilterMode::Nearest);
                 d
             },
             cut: cut_material(),
             sun_rt: {
-                let d = render_target(VW + 1, VH + 1);
+                let d = render_target(vw() + 1, vh() + 1);
                 d.texture.set_filter(FilterMode::Nearest);
                 d
             },
@@ -178,7 +189,7 @@ impl Renderer {
         let center = self.cam.target;
         let fire = campfires(w)
             .into_iter()
-            .filter(|f| (*f - center).length() < RW + t::FIRE_SHADOW_REACH)
+            .filter(|f| (*f - center).length() < rw() + t::FIRE_SHADOW_REACH)
             .min_by(|a, b| (*a - center).length().total_cmp(&(*b - center).length()));
         if !bright && fire.is_none() {
             return;
@@ -224,7 +235,7 @@ impl Renderer {
             self.view_origin.y,
             Color::new(1.0, 1.0, 1.0, a),
             DrawTextureParams {
-                dest_size: Some(vec2(RW, RH)),
+                dest_size: Some(vec2(rw(), rh())),
                 flip_y: true,
                 ..Default::default()
             },
@@ -280,7 +291,7 @@ impl Renderer {
             self.view_origin.y,
             WHITE,
             DrawTextureParams {
-                dest_size: Some(vec2(RW, RH)),
+                dest_size: Some(vec2(rw(), rh())),
                 flip_y: true,
                 ..Default::default()
             },
@@ -332,7 +343,7 @@ impl Renderer {
             self.view_origin.y,
             WHITE,
             DrawTextureParams {
-                dest_size: Some(vec2(RW, RH)),
+                dest_size: Some(vec2(rw(), rh())),
                 flip_y: true,
                 ..Default::default()
             },
@@ -348,7 +359,7 @@ impl Renderer {
     /// `alpha`: 마지막 틱 이후 지난 비율(0..1), 위치 보간. `shake_mul`: 설정의 흔들림 배율(흔들림·킥),
     /// `flash_mul`: 설정의 번쩍임 배율(벽 쿵 번쩍임·맞음 테두리, 0269 — 전엔 흔들림 하나가 둘 다였다).
     pub fn begin_world(&mut self, w: Option<&World>, alpha: f32, shake_mul: f32, flash_mul: f32) {
-        let center = vec2(RW / 2.0, RH / 2.0);
+        let center = vec2(rw() / 2.0, rh() / 2.0);
         // 흔들림 + 카메라 킥(0168), 둘 다 설정 배율을 따른다.
         let shake = w
             .map(|w| ((w.juice.feel.shake_offset + w.juice.feel.kick) * shake_mul).round())
@@ -379,6 +390,15 @@ impl Renderer {
         }
         if let Some(art) = &self.art {
             clear_background(w.biome.clear());
+            // 시야가 지도보다 넓은 화면: 지도 밖은 굴의 흙으로 메운다(빈 색 대신).
+            if self.outside.as_ref().map(|o| o.0) != Some(w.biome) {
+                let tex = Texture2D::from_image(&crate::terrain::outside_tile(w.biome));
+                tex.set_filter(FilterMode::Nearest);
+                self.outside = Some((w.biome, tex));
+            }
+            if let Some((_, tex)) = &self.outside {
+                draw_outside(tex, cam);
+            }
             if let Some(g) = &w.room.grid {
                 let paths = match &w.adv.dungeon {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
@@ -523,10 +543,13 @@ impl Renderer {
         // 그리면 소수점 밀기에 같이 흔들린다.
         self.cam.target = center;
         set_camera(&self.cam);
+        if crate::view::frames() {
+            draw_frames();
+        }
         if w.juice.feel.flash > 0.0 {
             // 벽 쿵 번쩍임. 번쩍임 설정을 따른다(0이면 끈다: 눈이 예민한 사람).
             let k = (w.juice.feel.flash / t::DRILL_WALL_FLASH).min(1.0) * flash_mul.min(1.0);
-            draw_rectangle(0.0, 0.0, RW, RH, Color::new(1.0, 0.97, 0.9, 0.55 * k));
+            draw_rectangle(0.0, 0.0, rw(), rh(), Color::new(1.0, 0.97, 0.9, 0.55 * k));
         }
         if w.juice.feel.hurt > 0.0 {
             // 맞음 테두리: 가장자리부터 안으로 옅어지는 붉은 띠. 번쩍임 설정을 따른다(흔들림 0이어도 맞은 건 보이게, 0269).
@@ -537,8 +560,8 @@ impl Renderer {
                 draw_rectangle_lines(
                     inset,
                     inset,
-                    RW - 2.0 * inset,
-                    RH - 2.0 * inset,
+                    rw() - 2.0 * inset,
+                    rh() - 2.0 * inset,
                     4.0,
                     Color::new(0.95, 0.12, 0.14, a),
                 );
@@ -546,7 +569,7 @@ impl Renderer {
         }
         let fade = w.fade_alpha();
         if fade > 0.0 {
-            draw_rectangle(0.0, 0.0, RW, RH, Color::new(0.0, 0.0, 0.0, fade));
+            draw_rectangle(0.0, 0.0, rw(), rh(), Color::new(0.0, 0.0, 0.0, fade));
         }
         if let Some(d) = w.descent() {
             draw_descent(self.art.as_ref(), w, d, self.descent_clock, d.cover);
@@ -554,25 +577,47 @@ impl Renderer {
     }
 
     /// 화면 패스: 렌더 타깃을 정수 배율 + 레터박스로 올리고, 그 배치를 돌려준다.
+    /// 시안: 화면이 바뀌면 시야와 렌더 타깃을 다시 맞춘다. 프레임 맨 앞에서 부른다.
+    pub fn fit_view(&mut self) {
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (_, w, h) = crate::view::fit(screen_width() * d, screen_height() * d);
+        if !crate::view::set(w, h) {
+            return;
+        }
+        let mk = || {
+            let d = render_target(w + 1, h + 1);
+            d.texture.set_filter(FilterMode::Nearest);
+            d
+        };
+        self.rt = mk();
+        self.dark_rt = mk();
+        self.sun_rt = mk();
+        let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, rw(), rh()));
+        cam.render_target = Some(self.rt.clone());
+        self.cam = cam;
+    }
+
     pub fn present(&self) -> Ui {
         set_default_camera();
         clear_background(BLACK);
-        let scale = (screen_width() / t::VIEW_W)
-            .min(screen_height() / t::VIEW_H)
-            .floor()
-            .max(1.0);
-        let (dw, dh) = (t::VIEW_W * scale, t::VIEW_H * scale);
-        let x = ((screen_width() - dw) / 2.0).floor();
-        let y = ((screen_height() - dh) / 2.0).floor();
-        // 카메라 소수점만큼 화면 px로 민다(정수 화면 px로 반올림: 배율 4면 게임 px의 1/4 단위로 부드럽게).
-        let shift = (self.subpixel * scale).round();
+        // 배율은 기기 픽셀로 잰다(0325): 논리 픽셀로 재면 dpi가 2.625인 휴대폰은 논리 ×2(기기 ×5.25 — 점이 고르지 않다)에
+        // 양옆이 크게 남았다. 기기 픽셀 정수 배율 `ps`를 논리 좌표로 옮긴 것이 `scale`, 자리도 기기 픽셀에서 내림한다.
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (ps, _, _) = crate::view::fit(screen_width() * d, screen_height() * d);
+        let scale = ps / d;
+        let (pw, ph) = (crate::view::w() * ps, crate::view::h() * ps);
+        let (dw, dh) = (pw / d, ph / d);
+        let x = ((screen_width() * d - pw) / 2.0).floor() / d;
+        let y = ((screen_height() * d - ph) / 2.0).floor() / d;
+        // 카메라 소수점만큼 기기 px로 민다(정수 기기 px로 반올림: 배율 4면 게임 px의 1/4 단위로 부드럽게).
+        let shift = (self.subpixel * ps).round() / d;
         draw_texture_ex(
             &self.rt.texture,
             x - shift.x,
             y - shift.y,
             WHITE,
             DrawTextureParams {
-                dest_size: Some(vec2(RW * scale, RH * scale)),
+                dest_size: Some(vec2(rw() * scale, rh() * scale)),
                 // macroquad 0.4.16: from_display_rect + render_target 조합은 상하가 뒤집혀 나온다(실행 확인 2026-10-24).
                 flip_y: true,
                 ..Default::default()
@@ -584,8 +629,9 @@ impl Renderer {
         draw_rectangle(0.0, y + dh, sw, sh - y - dh, BLACK);
         let ui = Ui {
             scale,
-            ox: x,
-            oy: y,
+            // UI는 시야 가운데의 320×180 칸에(시안).
+            ox: x + crate::view::margin().x * scale,
+            oy: y + crate::view::margin().y * scale,
             font: self.fonts.for_lang(crate::i18n::lang()),
             base: self.fonts.base.clone(),
             outline: false,
@@ -880,7 +926,13 @@ impl Renderer {
         if amount <= 0.0 {
             return;
         }
-        let (w, h) = (t::VIEW_W * ui.scale, t::VIEW_H * ui.scale);
+        let (w, h) = (crate::view::w() * ui.scale, crate::view::h() * ui.scale);
+        let m = crate::view::margin() * ui.scale;
+        let ui = &Ui {
+            ox: ui.ox - m.x,
+            oy: ui.oy - m.y,
+            ..ui.clone()
+        };
         // 마스크는 가운데 35% 반지름까지 투명. 화면을 조금 넘게 늘려 모서리가 가장 어둡게.
         let (dw, dh) = (w * 1.25, h * 1.45);
         draw_texture_ex(
@@ -897,6 +949,22 @@ impl Renderer {
 
     /// 인게임 HUD(실제 해상도): 반딧불 수, 웨이브·처치, 디버그 줄.
     pub fn draw_hud(&self, ui: &Ui, w: &World, gamepad_count: usize) {
+        if crate::view::frames() {
+            // 비율 틀 범례(개발 전용 글, 0013 예외): 틀은 시야보다 클 수 있어 이름은 보장 영역 안 왼쪽에 모아 쓴다.
+            let out = ui.with_outline();
+            let cur = format!("이 화면 {}×{}", crate::view::w(), crate::view::h());
+            out.text(&cur, 6.0, 22.0, crate::ui::FONT_PX, WHITE);
+            for (i, (name, fw, fh)) in crate::view::FRAMES.iter().enumerate() {
+                let label = format!("{name} {fw}×{fh}");
+                out.text(
+                    &label,
+                    6.0,
+                    32.0 + i as f32 * 10.0,
+                    crate::ui::FONT_PX,
+                    frame_color(i),
+                );
+            }
+        }
         // 내려가는 전환(0156): 단면이 화면을 덮는 동안은 HUD 대신 깊이 숫자만.
         if let Some(d) = w.descent() {
             if d.cover > 0.5 {
@@ -919,6 +987,9 @@ impl Renderer {
             .as_ref()
             .and_then(|a| a.sunny.as_ref())
             .map(|s| &s.sheet);
+        // 시안: HUD 조각을 시야의 가장자리에 붙인다.
+        let base = ui;
+        let ui = &base.pin(-1, -1);
         // 왼쪽 위 바탕판(0091): 체력·반딧불·씨앗이 밝은 바닥 위에서 묻혔다. 오른쪽 끝은 가운데 이름표가 피한다(0253).
         let left_end = {
             let gx = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -928,7 +999,7 @@ impl Renderer {
             hud_plate(ui, Rect::new(0.0, -1.0, end + 3.0, 13.0));
             end + 3.0
         };
-        draw_hud_bars(ui, w, sheet);
+        draw_hud_bars(base, w, sheet);
         let out = ui.with_outline();
         // 반딧불: 체력 칸 오른쪽. 숫자는 언어 폰트(숫자는 모든 폰트에 있다). 글자 윗부분이 화면 밖으로 잘리지 않게 y ≥ 1.
         let x = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -977,13 +1048,14 @@ impl Renderer {
             crate::ui::FONT_PX,
             crate::ui::TEXT,
         );
-        draw_quick_slots(ui, w);
+        draw_quick_slots(&base.pin(-1, 1), w);
         if self.minimap {
-            draw_minimap(ui, w);
+            draw_minimap(&base.pin(1, -1), w);
         }
-        self.draw_biome_card(ui, w);
-        self.draw_boss_card(ui, w);
-        draw_exit_mark(ui, w);
+        self.draw_biome_card(base, w);
+        self.draw_boss_card(base, w);
+        draw_exit_mark(base, w);
+        let ui = &base.pin(0, -1);
         if let Some((text, time)) = w.juice.toast {
             let s = crate::i18n::tr(text);
             let a = (time / 0.4).min(1.0);
@@ -1024,7 +1096,7 @@ impl Renderer {
         draw_boss_bar(ui, w, left_end);
         draw_deep_bar(ui, w, left_end);
         draw_fight_bar(ui, w, left_end);
-        draw_hud_screen(w, ui.scale, ui.ox, ui.oy, gamepad_count);
+        draw_hud_screen(w, base.scale, base.ox, base.oy, gamepad_count);
     }
 
     /// 마을 창 그림(0269, 요구 2.5): 꾸미기·짐을 월드에서 그리는 그 함수 그대로 `r` 안에 `zoom`배로(그림 두 벌을 두지 않는다).
@@ -1290,4 +1362,25 @@ fn draw_body_fit(ui: &Ui, r: Rect, tex: &Texture2D, src: Rect, size: f32, body: 
             ..Default::default()
         },
     );
+}
+
+/// 개발 키 F5(0325): 비율마다의 시야와 작업 크기를 시야 가운데에 겹쳐 그린다 — 이 화면에서 어디까지 보이고, 다른 화면에서는 어디까지 보이는지.
+fn draw_frames() {
+    let (vw, vh) = (crate::view::w(), crate::view::h());
+    for (i, (_, fw, fh)) in crate::view::FRAMES.iter().enumerate() {
+        let x = ((vw - fw) / 2.0).floor();
+        let y = ((vh - fh) / 2.0).floor();
+        draw_rectangle_lines(x, y, *fw, *fh, 1.0, frame_color(i));
+    }
+}
+
+fn frame_color(i: usize) -> Color {
+    [
+        Color::new(1.0, 1.0, 1.0, 0.9),
+        Color::new(1.0, 0.85, 0.2, 0.9),
+        Color::new(0.3, 0.9, 1.0, 0.9),
+        Color::new(1.0, 0.4, 0.8, 0.9),
+        Color::new(0.5, 1.0, 0.4, 0.9),
+        Color::new(1.0, 0.3, 0.2, 0.9),
+    ][i % 6]
 }

@@ -229,6 +229,10 @@ impl LibX11 {
             (*hints).min_height = conf.window_height;
             (*hints).max_width = conf.window_width;
             (*hints).max_height = conf.window_height;
+        } else if let Some((w, h)) = conf.platform.min_window_size {
+            (*hints).flags |= PMinSize;
+            (*hints).min_width = w;
+            (*hints).min_height = h;
         }
         (*hints).win_gravity = StaticGravity;
         (self.XSetWMNormalHints)(display, window, hints);

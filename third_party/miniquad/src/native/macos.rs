@@ -1382,6 +1382,9 @@ where
     let title = str_to_nsstring(&conf.window_title);
     //let () = msg_send![window, setReleasedWhenClosed: NO];
     let () = msg_send![window, setTitle: title];
+    if let (true, Some((w, h))) = (conf.window_resizable, conf.platform.min_window_size) {
+        let () = msg_send![window, setContentMinSize: NSSize { width: w as f64, height: h as f64 }];
+    }
 
     let view = match conf.platform.apple_gfx_api {
         AppleGfxApi::OpenGl => create_opengl_view(&mut display, conf.sample_count, conf.high_dpi),

@@ -3,23 +3,29 @@
 use super::*;
 
 pub(super) fn draw_room(w: &World) {
-    for gx in (0..VW).step_by(16) {
-        draw_line(gx as f32, 0.0, gx as f32, t::VIEW_H, 1.0, GRID);
+    for gx in (0..vw()).step_by(16) {
+        draw_line(gx as f32, 0.0, gx as f32, crate::view::h(), 1.0, GRID);
     }
-    for gy in (0..VH).step_by(16) {
-        draw_line(0.0, gy as f32, t::VIEW_W, gy as f32, 1.0, GRID);
+    for gy in (0..vh()).step_by(16) {
+        draw_line(0.0, gy as f32, crate::view::w(), gy as f32, 1.0, GRID);
     }
     let r = w.room.inner;
-    draw_rectangle(0.0, 0.0, t::VIEW_W, r.y, WALL_COLOR);
+    draw_rectangle(0.0, 0.0, crate::view::w(), r.y, WALL_COLOR);
     draw_rectangle(
         0.0,
         r.bottom(),
-        t::VIEW_W,
-        t::VIEW_H - r.bottom(),
+        crate::view::w(),
+        crate::view::h() - r.bottom(),
         WALL_COLOR,
     );
-    draw_rectangle(0.0, 0.0, r.x, t::VIEW_H, WALL_COLOR);
-    draw_rectangle(r.right(), 0.0, t::VIEW_W - r.right(), t::VIEW_H, WALL_COLOR);
+    draw_rectangle(0.0, 0.0, r.x, crate::view::h(), WALL_COLOR);
+    draw_rectangle(
+        r.right(),
+        0.0,
+        crate::view::w() - r.right(),
+        crate::view::h(),
+        WALL_COLOR,
+    );
     for p in &w.room.solids {
         draw_rectangle(p.x, p.y, p.w, p.h, WALL_COLOR);
         draw_rectangle(p.x + 2.0, p.y + 2.0, p.w - 4.0, p.h - 4.0, world::DIRT);
@@ -247,6 +253,21 @@ pub(super) fn draw_root_gate(
 
 /// 격자 방(필드·던전) 그림: 구운 지도(terrain.rs, 0062)의 보이는 부분 + 매 프레임 바뀌는 칸.
 /// 특별한 칸: 문(열림 = 바닥, 잠김 = 나무 울타리(팩 없으면 물든 뿌리) + 보라 실, 0094·0097), 굴 입구, 출구, 저장 지점(빛나는 버섯 고리).
+/// 지도 밖의 흙: 시야를 덮는 만큼 월드 좌표에 맞춰 깐다(지도는 그 위에 그린다).
+pub(super) fn draw_outside(tile: &Texture2D, cam: Vec2) {
+    let s = crate::terrain::OUTSIDE_TILE;
+    let (x0, y0) = (
+        (cam.x / s).floor() as i32 - 1,
+        (cam.y / s).floor() as i32 - 1,
+    );
+    let (nx, ny) = ((rw() / s).ceil() as i32 + 2, (rh() / s).ceil() as i32 + 2);
+    for ty in y0..=y0 + ny {
+        for tx in x0..=x0 + nx {
+            draw_texture(tile, tx as f32 * s, ty as f32 * s, WHITE);
+        }
+    }
+}
+
 pub(super) fn draw_grid_art(
     w: &World,
     cam: Vec2,
@@ -255,7 +276,12 @@ pub(super) fn draw_grid_art(
     hub: Option<&Texture2D>,
 ) {
     let Some(g) = &w.room.grid else { return };
-    let view = Rect::new(cam.x.floor() - 1.0, cam.y.floor() - 1.0, RW + 3.0, RH + 3.0);
+    let view = Rect::new(
+        cam.x.floor() - 1.0,
+        cam.y.floor() - 1.0,
+        rw() + 3.0,
+        rh() + 3.0,
+    );
     let bounds = Rect::new(0.0, 0.0, baked.width(), baked.height());
     if let Some(src) = view.intersect(bounds) {
         draw_texture_ex(
@@ -2022,6 +2048,40 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
     let r = w.room.inner;
     let ft = w.biome.floor_tint();
     let wt = w.biome.wall_tint();
+    // 둔덕(0325 작업 크기): 걷는 자리(320×180 안) 밖은 벽 윗면 땅이 작업 크기(432×256)까지 이어진다 — 어느 비율의 화면에서도
+    // 방 둘레가 빈 색이 아니라 땅이다. 색은 벽 윗면 타일(칸 (0,1))의 몸, 그 위에 풀·돌·꽃을 흩뿌린다(걷는 자리와 벼랑은 비운다).
+    let work = crate::view::work_rect();
+    let g = art.tiles_img.get_pixel(1, 20);
+    let ground = Color::new(g.r * wt.r, g.g * wt.g, g.b * wt.b, 1.0);
+    draw_rectangle(work.x, work.y, work.w, work.h, ground);
+    let keep_out = Rect::new(r.x - 12.0, r.y - 36.0, r.w + 24.0, r.h + 48.0);
+    let bits: &[Decor] = if w.biome.dirt_floor() {
+        &[Decor::Tuft, Decor::Pebble, Decor::Pebble]
+    } else {
+        &[
+            Decor::Tuft,
+            Decor::Tuft,
+            Decor::Pebble,
+            Decor::FlowerWhite,
+            Decor::FlowerYellow,
+            Decor::FlowerPink,
+        ]
+    };
+    for cy in (work.y / 16.0).floor() as i32..(work.bottom() / 16.0).ceil() as i32 {
+        for cx in (work.x / 16.0).floor() as i32..(work.right() / 16.0).ceil() as i32 {
+            let (roll, pick) = biome::hash01(cx, cy, 7);
+            if roll > 0.35 {
+                continue;
+            }
+            let x = cx as f32 * 16.0 + ((pick >> 3) % 9) as f32 - 4.0;
+            let y = cy as f32 * 16.0 + ((pick >> 7) % 9) as f32 - 4.0;
+            if keep_out.overlaps(&Rect::new(x, y, 16.0, 16.0)) {
+                continue;
+            }
+            let d = bits[pick as usize % bits.len()];
+            draw_tile(tex, decor_src(d), x, y, wt);
+        }
+    }
     // 바닥
     let cols = (t::VIEW_W / 16.0) as i32;
     let rows = (t::VIEW_H / 16.0).ceil() as i32;
@@ -2054,22 +2114,11 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
         // 빛나는 버섯은 어둠 뒤에 한 번 더 그린다(draw_darkness).
         draw_tile(tex, decor_src(d), x, y, ft);
     }
-    // 좌·우 벽(윗면 8px 폭)
-    for cy in 0..rows {
-        let y = cy as f32 * 16.0;
-        draw_tile(tex, Rect::new(0.0, 16.0, 8.0, 16.0), 0.0, y, wt);
-        draw_tile(tex, Rect::new(8.0, 16.0, 8.0, 16.0), r.right(), y, wt);
-    }
-    // 아래 벽(윗면 위쪽 8px)
-    for cx in 0..cols {
-        draw_tile(
-            tex,
-            Rect::new(0.0, 16.0, 16.0, 8.0),
-            cx as f32 * 16.0,
-            r.bottom(),
-            wt,
-        );
-    }
+    // 좌·우·아래 벽: 둘레 둔덕과 같은 땅으로 바닥 가장자리를 덮는다.
+    let (vw, vh) = (t::VIEW_W, t::VIEW_H);
+    draw_rectangle(0.0, 0.0, r.x, vh, ground);
+    draw_rectangle(r.right(), 0.0, vw - r.right(), vh, ground);
+    draw_rectangle(0.0, r.bottom(), vw, vh - r.bottom(), ground);
     // 위쪽: 윗면(아래 8px, 풀이 늘어진 가장자리) + 벼랑 앞면 16px
     let face_y = r.y - 16.0;
     for cx in 0..cols {
@@ -2446,7 +2495,10 @@ pub(super) fn draw_darkness(art: &Art, w: &World, alpha: f32, cam: Vec2) {
     let black = Color::new(0.0, 0.0, 0.0, dark);
     // 보이는 화면(카메라 기준, 흔들림 여유 8px)에서 빛 원 바깥을 덮는다.
     let (l, tp) = (cam.x - 8.0, cam.y - 8.0);
-    let (r, b) = (cam.x + t::VIEW_W + 8.0, cam.y + t::VIEW_H + 8.0);
+    let (r, b) = (
+        cam.x + crate::view::w() + 8.0,
+        cam.y + crate::view::h() + 8.0,
+    );
     draw_rectangle(l, tp, r - l, (y0 - tp).max(0.0), black);
     draw_rectangle(l, y0 + s, r - l, (b - (y0 + s)).max(0.0), black);
     draw_rectangle(l, y0, (x0 - l).max(0.0), s, black);

@@ -45,6 +45,11 @@ const WM_KILLFOCUS: UINT = 0x0008;
 /// Global flag tracking whether IME has been explicitly disabled by the user.
 /// This is controlled via `show_keyboard(bool)` API calls.
 use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicI32, Ordering};
+
+/// nail 패치(0325): 창 안쪽의 가장 작은 크기(`Platform::min_window_size`). 0이면 제한 없음.
+static MIN_W: AtomicI32 = AtomicI32::new(0);
+static MIN_H: AtomicI32 = AtomicI32::new(0);
 static IME_USER_DISABLED: AtomicBool = AtomicBool::new(false);
 
 // IME composition form constants
@@ -389,6 +394,25 @@ unsafe extern "system" fn win32_wndproc(
         display_ptr = GetWindowLong(hwnd, GWLP_USERDATA)
     }
 
+    if umsg == WM_GETMINMAXINFO {
+        let (w, h) = (MIN_W.load(Ordering::Relaxed), MIN_H.load(Ordering::Relaxed));
+        if w > 0 && h > 0 {
+            // 안쪽 크기 → 테두리·제목 줄을 더한 창 크기.
+            let mut r = RECT {
+                left: 0,
+                top: 0,
+                right: w,
+                bottom: h,
+            };
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as DWORD;
+            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as DWORD;
+            AdjustWindowRectEx(&mut r, style, false as _, ex_style);
+            let mmi = &mut *(lparam as *mut MINMAXINFO);
+            mmi.ptMinTrackSize.x = r.right - r.left;
+            mmi.ptMinTrackSize.y = r.bottom - r.top;
+            return 0;
+        }
+    }
     if display_ptr == 0 {
         return DefWindowProcW(hwnd, umsg, wparam, lparam);
     }
@@ -1157,6 +1181,10 @@ where
     unsafe {
         if conf.high_dpi {
             SetProcessDPIAware();
+        }
+        if let (true, Some((w, h))) = (conf.window_resizable, conf.platform.min_window_size) {
+            MIN_W.store(w, Ordering::Relaxed);
+            MIN_H.store(h, Ordering::Relaxed);
         }
         let (wnd, dc) = create_window(
             &conf.window_title,

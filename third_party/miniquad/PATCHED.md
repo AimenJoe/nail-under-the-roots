@@ -20,3 +20,7 @@ miniquad를 올릴 때는 새 원본을 받아 같은 패치를 다시 넣는다
   글자·숫자·기호 블록의 PC 스캔코드 = evdev 코드 → `KeyCode`. `src/native/linux_x11.rs`의 KeyPress·KeyRelease(`xkey.keycode − 8`)와
   `src/native/linux_wayland.rs`의 키 두 곳(`key`)이 이것을 먼저 보고, 없으면 원래 keysym 번역. 원본은 배열(AZERTY 등)을 거친 글자로 정해
   웹·Windows·macOS(자리)와 달랐다. 게임 시험 `linux_keys_follow_position`이 표를 본다.
+- 창 최소 크기(0325): `src/conf.rs` `Platform::min_window_size`(기본 None = 원본대로). 크기를 바꿀 수 있는 창에서만 —
+  Windows `src/native/windows.rs`(`WM_GETMINMAXINFO`에서 안쪽 크기 + `AdjustWindowRectEx`, 값은 `MIN_W`·`MIN_H`),
+  macOS `src/native/macos.rs`(`setContentMinSize:`), X11 `src/native/linux_x11/libx11_ex.rs`(`PMinSize`),
+  Wayland `src/native/linux_wayland.rs`(`xdg_toplevel.set_min_size`). 원본은 크기를 못 바꾸는 창에만 최소·최대를 걸었다.
