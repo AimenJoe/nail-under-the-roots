@@ -14,8 +14,8 @@ pub(super) fn draw_super_dim(w: &World, cam: Vec2) -> bool {
     draw_rectangle(
         cam.x - 8.0,
         cam.y - 8.0,
-        t::VIEW_W + 16.0,
-        t::VIEW_H + 16.0,
+        crate::view::w() + 16.0,
+        crate::view::h() + 16.0,
         Color::new(0.04, 0.02, 0.06, 0.55 * k),
     );
     true
@@ -283,7 +283,10 @@ pub(super) fn draw_gloom(art: &Art, w: &World, cam: Vec2) {
     let s = g.radius * 2.0;
     let (x0, y0) = (c.x - g.radius, c.y - g.radius);
     let (l, tp) = (cam.x - 8.0, cam.y - 8.0);
-    let (r, b) = (cam.x + t::VIEW_W + 8.0, cam.y + t::VIEW_H + 8.0);
+    let (r, b) = (
+        cam.x + crate::view::w() + 8.0,
+        cam.y + crate::view::h() + 8.0,
+    );
     // 보랏빛 장막을 먼저 옅게 깔고(빛 안도 조금 물든다), 그 위에 검은 어둠 마스크. 마스크 그림이 검정이라
     // 바깥 네모도 검정이어야 네모 경계가 안 보인다.
     draw_rectangle(
@@ -322,7 +325,7 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
     if w.juice.petals && !glow {
         draw_wilted_petals(w, cam);
     }
-    let (tw, th) = (RW + 48.0, RH + 48.0);
+    let (tw, th) = (rw() + 48.0, rh() + 48.0);
     let n = if deep { 18 } else { 22 };
     for i in 0..n {
         // 입자 효과 설정(0141): 그 비율만.
@@ -476,7 +479,7 @@ pub(super) fn draw_cocoon(c: Vec2, time: f32) {
 
 /// 흰 실 굴의 보풀(0165): 흰 실 보풀이 아주 천천히 떠오르며 옆으로 흔들린다.
 pub(super) fn draw_silk_fluff(w: &World, cam: Vec2) {
-    let (tw, th) = (RW + 48.0, RH + 48.0);
+    let (tw, th) = (rw() + 48.0, rh() + 48.0);
     let t = w.time;
     for i in 0..20u32 {
         if !keep_share(i as usize, w.juice.effects) {
@@ -768,7 +771,7 @@ pub(super) fn draw_pool_glint(c: Vec2, time: f32, baked: bool) {
 /// 시든 꽃잎(0159): 모모가 지키는 굴에서 방마다 떠도는 복선. 마을 빈 자리의 시든 꽃잎과 같은 색.
 /// 옆으로 흘러가며 위아래로 팔랑이고, 흔들림에 따라 가로·세로로 바뀐다.
 pub(super) fn draw_wilted_petals(w: &World, cam: Vec2) {
-    let (tw, th) = (RW + 48.0, RH + 48.0);
+    let (tw, th) = (rw() + 48.0, rh() + 48.0);
     let t = w.time;
     let c = Color::new(0.74, 0.56, 0.60, 0.9);
     for i in 0..9u32 {
@@ -1420,8 +1423,8 @@ pub(super) fn draw_light_shafts(w: &World, cam: Vec2, k: f32) {
         (cam.x / CELL).floor() as i32 - 1,
         (cam.y / CELL).floor() as i32 - 1,
     );
-    for cy in y0..=y0 + (RH / CELL).ceil() as i32 + 2 {
-        for cx in x0..=x0 + (RW / CELL).ceil() as i32 + 2 {
+    for cy in y0..=y0 + (rh() / CELL).ceil() as i32 + 2 {
+        for cx in x0..=x0 + (rw() / CELL).ceil() as i32 + 2 {
             let id = (cx as u32).wrapping_mul(73_856_093) ^ (cy as u32).wrapping_mul(19_349_663);
             if hash01(id, 51) > 0.38 {
                 continue;
@@ -1561,8 +1564,8 @@ pub(super) fn overhead_falls(time: f32, cam: Vec2, effects: f32) -> Vec<(Vec2, f
         return out;
     }
     let cell = |v: f32| (v / FALL_CELL).floor() as i32;
-    for cy in cell(cam.y)..=cell(cam.y + RH + FALL_HEIGHT) {
-        for cx in cell(cam.x)..=cell(cam.x + RW) {
+    for cy in cell(cam.y)..=cell(cam.y + rh() + FALL_HEIGHT) {
+        for cx in cell(cam.x)..=cell(cam.x + rw()) {
             let id = (cx as u32).wrapping_mul(73_856_093) ^ (cy as u32).wrapping_mul(19_349_663);
             if hash01(id, 60) > effects {
                 continue;
@@ -1605,7 +1608,7 @@ mod tests {
             // 떨어지는 동안 카메라가 오른쪽 아래로 40·24px 옮겨 갔다.
             let b = overhead_falls(time, vec2(40.0, 24.0), 1.0);
             for &(p, since) in &a {
-                let in_b = p.x >= 40.0 && p.x <= 40.0 + RW && p.y >= 24.0 && p.y <= 24.0 + RH;
+                let in_b = p.x >= 40.0 && p.x <= 40.0 + rw() && p.y >= 24.0 && p.y <= 24.0 + rh();
                 if in_b {
                     assert!(
                         b.contains(&(p, since)),

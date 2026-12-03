@@ -1146,7 +1146,7 @@ impl App {
             Interact::Exit => s.ia_descend,
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);
-        let p = (anchor - w.adv.cam).round();
+        let p = (anchor - w.adv.cam - crate::view::margin()).round();
         let tw = ui.text_w(&text, FONT_PX) + 8.0;
         let mut r = Rect::new(
             (p.x - tw / 2.0).clamp(2.0, 318.0 - tw),

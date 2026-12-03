@@ -914,6 +914,11 @@ impl App {
 
     /// 프레임마다 한 번: 입력 → 장면 갱신 → 그리기.
     pub fn frame(&mut self) {
+        self.renderer.fit_view();
+        // 시안: 시험장·실의 꿈은 카메라를 굴리지 않는다(늘 0) — 시야가 방보다 넓으면 가운데에 놓는다.
+        if self.world.adv.place == crate::adventure::Place::Arena {
+            self.world.snap_cam();
+        }
         self.steam.tick(&self.profile);
         self.epic.tick(&self.profile);
         self.input.set_menu_mode(self.scene != Scene::Game);
@@ -1956,6 +1961,8 @@ impl App {
                     let t = fill(i18n::s().village_seeds, &[&n]);
                     // 오른쪽 위 게이지 판(y 15까지) 아래에서 시작하고, 밝은 바닥·나무 위에서도 읽히게 테두리(사장 2026-11-27:
                     // 글자가 게이지 판과 겹쳤다).
+                    // 시안: 오른쪽 위 가장자리에 붙인다.
+                    let ui = &ui.pin(1, -1);
                     let out = ui.with_outline();
                     out.text_right(&t, 316.0, 18.0, FONT_PX, ui::TEXT);
                     let l = self.profile.count(crate::talents::KEY_LIGHT);
@@ -2196,12 +2203,20 @@ impl App {
         }
         let lines = lines.unwrap_or_default();
         let Some(c) = &self.cutscene else { return };
+        // 시안: 그림 장면은 가운데 320×180 칸 그대로 두고 둘레를 검게, 월드 장면의 대사는 화면 아래 가장자리에 붙인다.
+        let base = ui;
+        let ui = &if c.illust.is_some() {
+            draw_rectangle(0.0, 0.0, screen_width(), screen_height(), BLACK);
+            base.clone()
+        } else {
+            base.pin(0, 1)
+        };
         // 일러스트는 월드·레터박스 위, 대화창 아래(docs/decisions/0039).
         if let Some(il) = c.illust {
             self.renderer.draw_illust(ui, il, c.illust_t);
         }
         // 보스 이름 카드(0159)는 HUD가 없는 컷씬에서도.
-        self.renderer.draw_boss_card(ui, &self.world);
+        self.renderer.draw_boss_card(base, &self.world);
         if let Some(d) = c.dialogue().filter(|d| d.narration) {
             // 내레이션: 이름·초상화 없이 아래쪽에 가운데 맞춤. 상자 대신 화면 아래에서 위로 옅어지는 어둠(0152):
             // 네모 띠는 양옆·위 모서리가 그림 위에 뜬 UI 상자처럼 보였다(사장 "미묘하게 거슬린다"). 글은 테두리로 읽힌다.
@@ -2211,10 +2226,13 @@ impl App {
             while y < bottom_y {
                 let k = ((y - top_y) / (b.y - top_y)).clamp(0.0, 1.0);
                 let a = 0.72 * k * k * (3.0 - 2.0 * k);
-                ui.rect(
-                    Rect::new(0.0, y, t::VIEW_W, 2.0),
-                    Color::new(0.03, 0.02, 0.05, a),
-                );
+                // 시안: 어둠 띠는 시야 너비 전체로(그림 장면은 그림 너비 그대로).
+                let (x0, w0) = if c.illust.is_some() {
+                    (0.0, t::VIEW_W)
+                } else {
+                    (-crate::view::margin().x, crate::view::w())
+                };
+                ui.rect(Rect::new(x0, y, w0, 2.0), Color::new(0.03, 0.02, 0.05, a));
                 y += 2.0;
             }
             let ui = &ui.with_outline();
@@ -2275,6 +2293,13 @@ impl App {
                 );
             }
         }
+        // 시안: 건너뛰기 안내는 화면 위 가장자리에(그림 장면은 그림 위 그대로).
+        let top = if ui.oy == base.oy {
+            base.clone()
+        } else {
+            base.pin(0, -1)
+        };
+        let ui = &top;
         // 건너뛰기 안내는 누를 수도 있다(터치에는 뒤로 버튼이 없다).
         let skip = vfill(i18n::s().cut_skip, &[Verb::Skip]);
         let held = (self.skip_hold / t::SKIP_HOLD).clamp(0.0, 1.0);

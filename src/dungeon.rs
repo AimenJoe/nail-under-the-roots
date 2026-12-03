@@ -3399,3 +3399,51 @@ mod tests {
         assert_eq!(sig(&a), sig(&b));
     }
 }
+
+#[cfg(test)]
+mod reach {
+    use super::*;
+    use crate::map::Cell;
+    /// 굴의 바닥 칸은 모두 시작 방에서 걸어 닿는다(문을 연 채) — 보이는데 못 가는 주머니가 없다(사장 2026-12-03 제보를 보며 더함).
+    #[test]
+    fn every_floor_cell_is_reachable_from_the_start() {
+        for depth in 1..=3 {
+            for seed in 1..80u64 {
+                let (d, room) = generate(seed, &Params::classic(depth));
+                let g = room.grid.as_ref().unwrap();
+                let (w, h) = (g.w, g.h);
+                let walk = |x: usize, y: usize| g.get(x, y) != Cell::Wall;
+                let s = room_rect(d.start).center();
+                let (sx, sy) = ((s.x / 16.0) as usize, (s.y / 16.0) as usize);
+                let mut seen = vec![false; w * h];
+                let mut st = vec![(sx, sy)];
+                seen[sy * w + sx] = true;
+                while let Some((x, y)) = st.pop() {
+                    for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                            continue;
+                        }
+                        let (nx, ny) = (nx as usize, ny as usize);
+                        if !seen[ny * w + nx] && walk(nx, ny) {
+                            seen[ny * w + nx] = true;
+                            st.push((nx, ny));
+                        }
+                    }
+                }
+                let mut pockets = std::collections::BTreeMap::new();
+                for y in 0..h {
+                    for x in 0..w {
+                        if walk(x, y) && !seen[y * w + x] {
+                            *pockets.entry((x / ROOM_W, y / ROOM_H)).or_insert(0) += 1;
+                        }
+                    }
+                }
+                assert!(
+                    pockets.is_empty(),
+                    "depth {depth} seed {seed}: 닿지 않는 바닥 {pockets:?}"
+                );
+            }
+        }
+    }
+}

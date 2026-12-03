@@ -192,7 +192,7 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     if w.adv.fade.is_some() || w.exit_age < t::EXIT_MARK_DELAY {
         return;
     }
-    let v = e - w.adv.cam;
+    let v = e - w.adv.cam - crate::view::margin();
     let inside = Rect::new(-8.0, -8.0, t::VIEW_W + 16.0, t::VIEW_H + 16.0);
     if inside.contains(v) {
         return;
@@ -387,10 +387,10 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
 
 /// 타이틀 배경: 격자 위에 뿌리 몇 가닥.
 pub(super) fn draw_title_background() {
-    for gx in (0..VW).step_by(16) {
+    for gx in (0..vw()).step_by(16) {
         draw_line(gx as f32, 0.0, gx as f32, t::VIEW_H, 1.0, GRID);
     }
-    for gy in (0..VH).step_by(16) {
+    for gy in (0..vh()).step_by(16) {
         draw_line(0.0, gy as f32, t::VIEW_W, gy as f32, 1.0, GRID);
     }
     let root = Color::new(0.30, 0.22, 0.20, 1.0);
@@ -718,7 +718,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>) {
+    let ui = &base.pin(-1, -1);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
     for i in 0..w.player.stats.max_hp {
@@ -780,6 +781,7 @@ pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
             }
         }
     }
+    let ui = &base.pin(1, -1);
     // 오른쪽 위(0091): 굴파기 대기(위, 가늘게)와 SP 게이지(아래, 굵게). 24px·3~4px로는 눈에 안 띄었다 →
     // 34px, 바탕판, 칸마다 어두운 테두리, 가득 찬 SP는 금빛 테두리가 숨 쉰다.
     let cd = (w.player.burrow_cd / w.player.burrow_cd_full()).min(1.0);

@@ -69,6 +69,7 @@ mod terrain;
 mod tuning;
 mod tutorial;
 mod ui;
+mod view;
 mod village;
 mod village_notes;
 mod web;
@@ -107,6 +108,11 @@ fn window_conf() -> Conf {
         window_width: 1280,
         window_height: 720,
         high_dpi: true,
+        // PC 창은 기준 해상도(320×180)보다 작게 줄이지 못한다 — 그보다 작으면 배율 1에서 가운데가 잘린다(0325).
+        platform: miniquad::conf::Platform {
+            min_window_size: Some((tuning::VIEW_W as i32, tuning::VIEW_H as i32)),
+            ..Default::default()
+        },
         ..Default::default()
     }
 }
@@ -174,6 +180,12 @@ async fn main() {
         {
             if is_key_pressed(KeyCode::F3) {
                 ui::check::toggle();
+            }
+            if is_key_pressed(KeyCode::F4) {
+                view::toggle();
+            }
+            if is_key_pressed(KeyCode::F5) {
+                view::toggle_frames();
             }
             ui::check::end_frame(tuning::VIEW_W, tuning::VIEW_H);
         }
