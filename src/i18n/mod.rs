@@ -369,7 +369,7 @@ strings! {
     // 사망
     dead, dead_hint, dead_final, dead_final_hint,
     // 장신구·가방·필살기(docs/decisions/0017, 0018)
-    c_shell, c_shell_desc, c_whisker, c_whisker_desc, c_soil, c_soil_desc, c_flint, c_flint_desc, c_amulet, c_amulet_desc, it_berry, it_berry_desc, it_worm, it_worm_desc, heart_desc, toast_revive, quick_hint, special_name, special_desc, charms_label, charms_none, charm_equip, charm_unequip, bag_items, charm_slots,
+    c_shell, c_shell_desc, c_whisker, c_whisker_desc, c_soil, c_soil_desc, c_flint, c_flint_desc, c_amulet, c_amulet_desc, it_berry, it_berry_desc, it_worm, it_worm_desc, heart_desc, heart_kept_desc, toast_revive, quick_hint, special_name, special_desc, charms_label, charms_none, charm_equip, charm_unequip, bag_items, charm_slots,
     // 모험(docs/decisions/0019)
     toast_save, toast_respawn, toast_fall, toast_fall_root, toast_fall_last, toast_run_lost, toast_boss, gift_charm, gift_elsewhere, map_field, map_dungeon, map_legend, toast_parry,
     // 적 종류·도감·게이지(docs/decisions/0021)

@@ -8,30 +8,27 @@ pub(super) const DESCENT_PX_PER_M: f32 = 12.0;
 pub(super) const DESCENT_DIG_Y: f32 = 104.0;
 
 /// Naïl 영상(dig_nail.png, 0327)의 칸과 "돌고 있나". 칸: 파 들어감 0~9 · 우리를 봄 10~17 · 윙크 18 · 돌아섬 19~21 ·
-/// 뱅글뱅글 22~25 · 가라앉음 26~29. 내려갈 때는 0~25를 초당 `DIG_NAIL_FPS`칸으로 한 번, 그 뒤로는 돌기 넷(22~25)을 되풀이한다
-/// (가라앉는 칸은 전환이 언제 끝날지 몰라 안 쓴다).
-/// 영상은 10fps라 그대로면 3초인데 전환은 단면이 보이는 동안이 1초 안팎(굽기가 빠르면 0.7초) — 옛 32칸 그림의 박자(긁기 0.35초 →
-/// 보기 0.4초 → 돌기, `DIG_T_*`)에 맞춰 28fps: 0~9가 0.36초, 10~21이 0.79초까지, 그 뒤 돌기.
-const DIG_SPIN: std::ops::RangeInclusive<u32> = 22..=25;
-/// 올라올 때(`up`, 0204 — 엔딩 뒤 마을로)는 그림을 뒤집지 않는다(앞을 보는 칸이라 뒤집으면 얼굴이 거꾸로다): 돌며 올라오다가
-/// `ASCENT_HALF`(단면이 다 덮은 때)부터 보기 칸을 거꾸로(21 → 10) — 다 올라와 우리를 보고 윙크하고 그대로 본다.
-pub(super) fn dig_frame(clock: f32, up: bool) -> (u32, bool) {
-    let clock = clock.max(0.0);
+/// 뱅글뱅글 22~25 · 가라앉음 26~29(가라앉는 칸은 전환이 언제 끝날지 몰라 안 쓴다). 초당 `DIG_NAIL_FPS`칸.
+/// - 윙크하는 내려가기(`wink` — 런의 첫 내려가기, 사장 2026-12-03 "그렇게 고쳐보자"): 0~25를 한 번, 그 뒤 돌기 넷을 되풀이.
+///   0~21 동안 월드는 깊이를 멈춰 둔다(`Fade::hold`·`DIG_WINK_HOLD`) — 서서 우리를 보는 동안 단면이 흐르면 미끄러져 보였다.
+/// - 그 밖의 내려가기: 파 들어감(0~9)만 하고 곧장 돈다 — 한 런에 여러 번 보니 윙크는 처음 한 번만.
+/// - 올라올 때(`up`, 0204 — 엔딩 뒤 마을로): 끝까지 돌며 올라온다(사장 "올라가는 게 어색함" — 올라오며 서서 우리를 보던 것을 뺐다).
+///   그림은 뒤집지 않는다(앞을 보는 칸이라 뒤집으면 얼굴이 거꾸로). 다 올라와 튀어나오는 것은 마을에서(`surface_burst`).
+///
+/// 영상은 10fps라 그대로면 3초 — 옛 32칸 그림의 박자(긁기 0.35초 → 보기 0.4초 → 돌기, `DIG_T_*`)에 맞춰 28fps.
+pub(super) fn dig_frame(clock: f32, up: bool, wink: bool) -> (u32, bool) {
+    let n = (clock.max(0.0) * DIG_NAIL_FPS) as u32;
+    let spin = |k: u32| (DIG_SPIN.start() + k % 4, true);
     if up {
-        let t = clock - t::ASCENT_HALF;
-        if t < 0.0 {
-            return (DIG_SPIN.start() + (clock * DIG_NAIL_FPS) as u32 % 4, true);
-        }
-        return (21 - ((t * DIG_NAIL_FPS) as u32).min(11), false);
+        return spin(n);
     }
-    let n = (clock * DIG_NAIL_FPS) as u32;
-    let f = if n <= *DIG_SPIN.end() {
-        n
-    } else {
-        DIG_SPIN.start() + (n - DIG_SPIN.start()) % 4
-    };
-    (f, DIG_SPIN.contains(&f))
+    let last = if wink { *DIG_SPIN.end() } else { 9 };
+    if n <= last {
+        return (n, DIG_SPIN.contains(&n));
+    }
+    spin(n - last - 1)
 }
+const DIG_SPIN: std::ops::RangeInclusive<u32> = 22..=25;
 pub(super) const DIG_NAIL_FPS: f32 = 28.0;
 
 /// 파 내려가기 장면의 칸(dig.png 열)과 "돌고 있나". 주기 `DIG_CYCLE`초: 긁기 → 우리 보기(윙크 한 번) → 회전.
@@ -362,7 +359,7 @@ pub(super) fn draw_descent(
         .filter(|_| row.is_none());
     let pick = match video {
         Some(tex) => {
-            let (f, spin) = dig_frame(clock, up);
+            let (f, spin) = dig_frame(clock, up, d.wink);
             let (cw, ch) = (art::DIG_NAIL_W, art::DIG_NAIL_H);
             let m = art::DIG_NAIL_MID;
             // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
@@ -449,19 +446,19 @@ pub(super) fn draw_descent(
 mod tests {
     use super::*;
 
-    /// 영상 차례(0327): 한 번은 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은 나오지 않는다.
+    /// 영상 차례(0327): 윙크하는 내려가기는 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은
+    /// 나오지 않는다. 다른 내려가기는 파 들어감 0~9 뒤 곧장 돌기, 올라오기는 처음부터 끝까지 돌기.
     #[test]
     fn dig_video_plays_once_then_keeps_spinning() {
-        let seen: Vec<u32> = (0..200)
-            .map(|i| dig_frame(i as f32 / DIG_NAIL_FPS + 0.001, false).0)
-            .collect();
+        let at = |i: usize| i as f32 / DIG_NAIL_FPS + 0.001;
+        let seen: Vec<u32> = (0..200).map(|i| dig_frame(at(i), false, true).0).collect();
         assert_eq!(&seen[..26], &(0..26).collect::<Vec<_>>()[..]);
         assert!(seen[26..].iter().all(|f| DIG_SPIN.contains(f)));
         assert!(seen.contains(&18));
-        assert!(!dig_frame(0.2, false).1 && dig_frame(30.0, false).1);
-        // 올라오기: 돌다가 → 보기 칸을 거꾸로, 끝은 우리를 보는 10.
-        assert!(dig_frame(0.5, true).1);
-        assert_eq!(dig_frame(t::ASCENT_HALF + 0.001, true), (21, false));
-        assert_eq!(dig_frame(30.0, true), (10, false));
+        assert!(!dig_frame(0.2, false, true).1 && dig_frame(30.0, false, true).1);
+        let plain: Vec<u32> = (0..60).map(|i| dig_frame(at(i), false, false).0).collect();
+        assert_eq!(&plain[..10], &(0..10).collect::<Vec<_>>()[..]);
+        assert!(plain[10..].iter().all(|f| DIG_SPIN.contains(f)));
+        assert!((0..200).all(|i| dig_frame(at(i), true, false).1));
     }
 }

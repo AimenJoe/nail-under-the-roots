@@ -905,17 +905,87 @@ pub(super) const TELE_INK_GLOW: TeleInk = TeleInk {
     mark_a: 0.3,
 };
 thread_local! {
-    /// 이번 그리기의 잉크(`draw_telegraphs`가 지대로 정한다). 안내 그림은 원래 빨강.
+    /// 이번 그리기의 잉크. 안내 그림은 원래 빨강(`TELE_INK_GLOW`), 월드의 예고는 `draw_telegraphs` 동안 그 자리 바닥의
+    /// 보색(`TELE_FLOOR` — 띠·원판을 그릴 때마다 가운데 바닥에서 다시 고른다).
     static TELE_INK: std::cell::Cell<TeleInk> = const { std::cell::Cell::new(TELE_INK_GLOW) };
+    /// 월드 예고를 그리는 동안: (바닥색 지도 — 격자 없는 방은 없음, 지대 대표색, 설정 진하기).
+    static TELE_FLOOR: std::cell::RefCell<Option<TeleFloor>> = const { std::cell::RefCell::new(None) };
 }
-/// 지대 → 잉크(0197).
-pub(super) fn tele_ink_for(b: crate::biome::Biome) -> TeleInk {
-    use crate::biome::Biome;
-    match b {
-        Biome::Meadow | Biome::Roots => TELE_INK_SHADE,
-        Biome::Deep | Biome::Silk | Biome::Water => TELE_INK_GLOW,
+struct TeleFloor {
+    map: Option<std::rc::Rc<crate::terrain::FloorMap>>,
+    mean: Color,
+    tells: f32,
+}
+
+/// 보색 잉크의 채도와 고를 밝기(HSL). 밝기는 이 가운데 테두리가 바닥과 밝기 대비가 가장 큰 것 — 흑백·색약에서도 남게(0150).
+/// 0.4 아래는 그림자처럼 읽혔고(0326), 0.7 위는 흰빛에 가까워 색이 바랜다.
+const TELE_INK_SAT: f32 = 0.85;
+const TELE_INK_LIGHT: [f32; 7] = [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70];
+/// 보색 잉크의 1px 테두리·채움(설정 진하기를 곱하기 전, 기본 50% = 5/7배). 테두리 1.0은 "외곽선 보색도 너무 진하니
+/// 투명도 필요"(사장 2026-12-03) → 0.6, 채움은 "채우는 색도 투명도가 있는 보색으로" → 0.2. 보색을 옅게 얹으면 바닥과
+/// 섞여 채도가 빠진다(보색 혼합은 회색 쪽) — 그만큼 은은하다.
+const TELE_EDGE_A: f32 = 0.7;
+const TELE_FILL_A: f32 = 0.25;
+
+/// 바닥색 → 잉크(0327, 사장 2026-12-03 "문제는 색깔 자체. 그릴때 보색으로 그릴수있나? 바닥색과 계산해서"): 색상은 바닥의
+/// 반대편(HSL 색상 + ½), 채도 `TELE_INK_SAT`, 밝기는 `TELE_INK_LIGHT` 가운데 `edge_a`로 얹은 테두리가 바닥과 WCAG 밝기
+/// 대비가 가장 큰 것. 넓은 면(채움·바탕)은 0326의 옅은 투명도 그대로 — 진하게 하면 "너무 찐하다"(2026-12-01).
+pub(super) fn tele_ink_on(floor: Color, edge_a: f32) -> TeleInk {
+    let (h, _, _) = macroquad::color::rgb_to_hsl(floor);
+    let hue = (h + 0.5).fract();
+    let mut best = (0.0, Color::new(1.0, 0.32, 0.36, 1.0));
+    for l in TELE_INK_LIGHT {
+        let ink = macroquad::color::hsl_to_rgb(hue, TELE_INK_SAT, l);
+        let over = Color::new(
+            ink.r * edge_a + floor.r * (1.0 - edge_a),
+            ink.g * edge_a + floor.g * (1.0 - edge_a),
+            ink.b * edge_a + floor.b * (1.0 - edge_a),
+            1.0,
+        );
+        let c = contrast(over, floor);
+        if c > best.0 {
+            best = (c, ink);
+        }
+    }
+    TeleInk {
+        rgb: (best.1.r, best.1.g, best.1.b),
+        edge_a,
+        a: TELE_FILL_A,
+        ..TELE_INK_SHADE
     }
 }
+
+/// WCAG 밝기 대비(1~21).
+fn contrast(a: Color, b: Color) -> f32 {
+    let lin = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let y = |c: Color| 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    let (ya, yb) = (y(a), y(b));
+    (ya.max(yb) + 0.05) / (ya.min(yb) + 0.05)
+}
+
+/// 월드 예고를 그리는 중이면 `at`의 바닥으로 잉크를 다시 고른다(띠·원판마다 — 한 방 안에서도 풀밭·흙길이 다르다).
+fn retint(at: Vec2) {
+    TELE_FLOOR.with(|f| {
+        let f = f.borrow();
+        let Some(f) = f.as_ref() else {
+            return;
+        };
+        let floor = f.map.as_ref().map_or(f.mean, |m| m.at(at));
+        let k = f.tells;
+        let mut ink = tele_ink_on(floor, (TELE_EDGE_A * k).min(0.95));
+        ink.a *= k;
+        ink.base_a *= k;
+        ink.mark_a *= k;
+        TELE_INK.with(|c| c.set(ink));
+    });
+}
+
 /// 테두리 띠의 폭(px). 2 → 1(0326): 진한 선은 가늘게.
 const TELE_RING: f32 = 1.0;
 const TELE_MARK_SHADE: f32 = 0.42;
@@ -957,6 +1027,7 @@ fn fill_ring(o: &[Vec2], n: &[Vec2], col: Color) {
 /// 곧게 오는 공격의 면(0183 → 0186): `a`에서 `b`까지 반폭 `half`의 띠 + 끝의 화살촉. 채움은 끝까지 깔린 가운데 줄에서
 /// 양옆으로 폭이 넓어져 테두리 안쪽에 닿으면(테두리와 한 덩어리) 공격. 돌진 띠·던지기·혀·실 가닥·할매 당기기.
 pub(super) fn draw_tele_lane(a: Vec2, b: Vec2, half: f32, k: f32) {
+    retint((a + b) * 0.5);
     let (edge, fill, base) = tele_colors();
     let tip_len = half + 2.0;
     let ring = TELE_RING.min(half * 0.5);
@@ -989,6 +1060,7 @@ fn circle_pts(at: Vec2, r: f32, n: usize) -> Vec<Vec2> {
 /// 둘레 공격의 면(0183 → 0186): 반지름 `r` 원 + 테두리 + 가운데 X(못 받아친다). 테두리와 같은 색의 원이 가운데부터 자라
 /// 테두리 안쪽에 닿으면 공격. 내려앉기·포자·발 구르기·떨어지는 돌.
 pub(super) fn draw_tele_disk(at: Vec2, r: f32, k: f32) {
+    retint(at);
     let (edge, fill, base) = tele_colors();
     let n = ((r * 3.0) as usize).clamp(24, 96);
     let outer = circle_pts(at, r, n);
@@ -1038,16 +1110,20 @@ fn draw_aim_lane(w: &World, pos: Vec2, facing: Vec2, radius: f32, reach: f32, k:
 /// - 돌격형(떨기): 돌진할 길(몸 폭 × 돌진 거리, 벽에서 끊김). 방향은 지금 보는 쪽(떨기 끝에 굳는다).
 /// - 던지기(조준)·혀·실 가닥: 날아갈 길의 좁은 띠.
 /// - 뛰기(웅크림·체공)·포자·발 구르기·돌: 내려앉을·덮을 자리의 원, 체공 중엔 가득.
-pub(super) fn draw_telegraphs(w: &World, alpha: f32) {
+pub(super) fn draw_telegraphs(
+    w: &World,
+    alpha: f32,
+    floor: Option<std::rc::Rc<crate::terrain::FloorMap>>,
+) {
     use crate::species::Behavior;
-    // 진하기 설정(0198)은 잉크의 투명도·X에 함께 곱한다 — 테두리와 채움은 계속 같은 투명도.
-    let mut ink = tele_ink_for(w.biome);
-    let k = w.juice.tells.clamp(0.1, 1.6);
-    ink.edge_a = (ink.edge_a * k).min(0.9);
-    ink.a *= k;
-    ink.base_a *= k;
-    ink.mark_a *= k;
-    TELE_INK.with(|c| c.set(ink));
+    // 잉크는 띠·원판마다 그 자리 바닥의 보색(`retint`, 0327). 진하기 설정(0198)은 투명도·X에 곱한다.
+    TELE_FLOOR.with(|f| {
+        *f.borrow_mut() = Some(TeleFloor {
+            map: floor,
+            mean: crate::terrain::floor_mean(w.biome),
+            tells: w.juice.tells.clamp(0.1, 1.6),
+        })
+    });
     // 무너지는 천장(0147): 떨어질 자리에 그림자가 커지고, 원 안쪽이 진해진다.
     for r in &w.hazards.rocks {
         let k = crate::enemy::tele_progress(r.time, t::ROCK_FALL);
@@ -1192,14 +1268,13 @@ pub(super) fn draw_telegraphs(w: &World, alpha: f32) {
         for i in 1..=4 {
             let a = sw.from + sw.turn * 0.35 * i as f32;
             let q = c + Vec2::from_angle(a) * t::DEEP_PULL_REACH * 0.92;
-            draw_circle(
-                q.x.round(),
-                q.y.round(),
-                1.5,
-                Color::new(0.95, 0.35, 0.40, 0.5 * k * (1.0 - i as f32 * 0.18)),
-            );
+            draw_circle(q.x.round(), q.y.round(), 1.5, {
+                let ink = TELE_INK.with(|c| c.get()).rgb;
+                Color::new(ink.0, ink.1, ink.2, 0.5 * k * (1.0 - i as f32 * 0.18))
+            });
         }
     }
+    TELE_FLOOR.with(|f| *f.borrow_mut() = None);
     TELE_INK.with(|c| c.set(TELE_INK_GLOW));
 }
 
@@ -1389,6 +1464,8 @@ pub(super) fn draw_fx(w: &World) {
                 }
                 draw_rectangle(pos.x, pos.y, 1.0, 1.0, WHITE);
             }
+            // 깨진 밑동은 바닥 높이 — 정렬 그리기 전에 `draw_wrecks`가 그렸다.
+            FxKind::Wreck { .. } => {}
             // 꽃잎(0159): 2×2 점 둘이 흔들림에 따라 가로·세로로 바뀌며 팔랑인다.
             FxKind::Petal { color, phase } => {
                 if f.time < 0.0 {
@@ -1607,6 +1684,37 @@ pub(super) fn overhead_falls(time: f32, cam: Vec2, effects: f32) -> Vec<(Vec2, f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 공격 예고 잉크는 바닥의 보색(0327): 지대마다 대표 바닥에서 색상이 반대편이고, 기본 진하기(설정 50% = 5/7)의
+    /// 테두리가 흑백에서도 바닥과 갈린다(밝기 대비 1.4 넘게 — 0197 때 짙은 빨강은 1.26~1.40).
+    #[test]
+    fn telegraph_ink_is_the_floor_complement_and_stands_out() {
+        use crate::biome::Biome;
+        let edge = TELE_EDGE_A * 5.0 / 7.0;
+        for b in [
+            Biome::Meadow,
+            Biome::Roots,
+            Biome::Deep,
+            Biome::Silk,
+            Biome::Water,
+        ] {
+            let floor = crate::terrain::floor_mean(b);
+            let ink = tele_ink_on(floor, edge);
+            let rgb = Color::new(ink.rgb.0, ink.rgb.1, ink.rgb.2, 1.0);
+            let (hf, ..) = macroquad::color::rgb_to_hsl(floor);
+            let (hi, ..) = macroquad::color::rgb_to_hsl(rgb);
+            let d = (hf - hi).rem_euclid(1.0);
+            assert!((d - 0.5).abs() < 0.02, "{b:?}: 색상 차 {d}");
+            let over = Color::new(
+                rgb.r * edge + floor.r * (1.0 - edge),
+                rgb.g * edge + floor.g * (1.0 - edge),
+                rgb.b * edge + floor.b * (1.0 - edge),
+                1.0,
+            );
+            let c = contrast(over, floor);
+            assert!(c > 1.4, "{b:?}: 밝기 대비 {c}");
+        }
+    }
 
     /// 떨어지는 것은 월드에 붙는다: 카메라가 움직여도 같은 때의 같은 물방울은 같은 월드 자리(화면 기준이면 카메라를
     /// 따라 옮겨 갔다). 두 화면이 겹치는 곳에서는 같은 것을 같은 자리에 본다.

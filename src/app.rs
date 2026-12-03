@@ -836,6 +836,12 @@ impl App {
         for k in &self.world.seen {
             self.profile.set(&crate::profile::key::mob(k));
         }
+        // 보스가 떨군 뿌리 심장(0327 15): 늘기만 한다.
+        let kept = self.world.inv.kept_hearts.max(0) as u32;
+        if self.recording() && kept > self.profile.count(crate::profile::key::HEARTS_KEPT) {
+            self.profile
+                .set_count(crate::profile::key::HEARTS_KEPT, kept);
+        }
         self.write_profile();
     }
 
@@ -1385,6 +1391,12 @@ impl App {
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).
         if s != Scenario::Tutorial {
             self.world.player.talents = self.talents();
+            // 런을 넘어 남는 뿌리 심장(0327 15): 기록은 첫 시작만 — 개발 시나리오는 0에서.
+            if s == Scenario::Normal {
+                self.world.inv.kept_hearts = (self.profile.count(crate::profile::key::HEARTS_KEPT)
+                    as i32)
+                    .min(t::ROOT_HEART_KEEP);
+            }
             // 큰 나무 덤(0246)이 최대 체력을 올렸으면 그만큼 채워서 시작(시나리오가 정한 체력은 그대로 두고 더하기만).
             let before = self.world.player.stats.max_hp;
             self.world.refresh_stats();
@@ -2495,7 +2507,15 @@ impl App {
                 let q = &crate::quests::ALL[i as usize];
                 (s.gift_quest, tr(q.item), tr(q.found))
             }
-            Card::Found(Found::Heart) => (s.gift_heart, s.shop_heart, s.heart_desc),
+            Card::Found(Found::Heart(kept)) => (
+                s.gift_heart,
+                s.shop_heart,
+                if kept {
+                    s.heart_kept_desc
+                } else {
+                    s.heart_desc
+                },
+            ),
             Card::Found(Found::Petal) => (s.gift_found, s.petal_name, s.petal_desc),
         };
         let k = (g.t / 0.2).min(1.0);
@@ -2804,7 +2824,7 @@ fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
                 col,
             )
         }),
-        Found::Heart => {
+        Found::Heart(_) => {
             // 뿌리 심장: 붉은 하트 + 뿌리 한 가닥.
             let red = Color::new(0.86, 0.28, 0.34, 1.0);
             let dark = Color::new(0.45, 0.12, 0.18, 1.0);

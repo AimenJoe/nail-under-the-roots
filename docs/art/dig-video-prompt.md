@@ -38,3 +38,34 @@ background, no camera movement, no zoom, no extra objects, no text. 3 to 4 secon
 
 ## 받은 것(2026-12-03)
 - Naïl: `tools/art/sources/ai/sprites/dig_nail_v1.gif`(30칸·10fps) → `tools/art/dig_ai.py` → `assets/art/dig_nail.png`. `dig.png`는 털빛 줄을 빼 Naïl·모모·도토 세 줄(모모 1·도토 2). 넣은 자리·박자는 결정 0327 11.
+
+## 모모·도토(2026-12-03 — 사장 "땅파기 나머지 두 캐릭터도 애니메이션 있어야겠지?")
+Naïl 영상과 **같은 차례**(파 들어감 → 고개 들어 봄·윙크 → 돌아섬 → 뱅글뱅글 → 가라앉음)여야 `render/descent.rs dig_frame`의
+칸 묶음을 그대로 쓴다(윙크는 런의 첫 내려가기만, 올라올 때는 뱅글뱅글만 — 0327 11). 카메라·크기는 Naïl 영상의 첫 칸
+`tools/art/sources/ai/sprites/ref/ref_dig_nail_first.png`에 맞춘다(같은 창·같은 배율로 줄이려고).
+
+각 프롬프트는 통째로 붙여 넣는다(바꿔 넣을 자리 없음, 사장 2026-12-03 "조합하지 않도록 한번에 붙여넣을 수 있게").
+
+### 모모 — 첫 칸(나노바나나, 새 대화)
+붙일 그림: ① `tools/art/sources/ai/sprites/momo_v2.png`(생김새) ② `tools/art/sources/ai/sprites/ref/ref_dig_nail_first.png`(카메라·크기·자세)
+```
+Using the first image only for the character's look and the second image only for the camera, size and pose, draw ONE frame: the same pose as the mole in the second image, but drawn as the grey-brown rabbit from the first image. Seen from straight above, from behind, head pointing down toward the bottom of the image, digging into the soil, both front paws at the sides of the shoulders scooping soil. Its long ears are laid back along its back, the small pink flower sits between the ears, and its round cream tail and the soles of its big back feet face the viewer; the face is not visible. Same body size and position as the mole in the second image. Pixel art in the same style and block size as the first image, dark plum outline. Background: flat dark brown soil (#332921), no texture, no text, no shadows, no effects. Aspect ratio 16:9.
+```
+
+### 모모 — 영상(받은 첫 칸을 첫 프레임으로)
+```
+Keep the camera fixed, straight above. Keep the rabbit's size, proportions and pixel art style exactly as in the first frame. The rabbit digs down into the soil: its front paws scoop fast, left and right, throwing small clumps of soil up and back; then it stops, turns its head to look up at the camera and winks once; then it spins around its body axis like a corkscrew and sinks into the ground, head first, until only the tail tip is visible. Plain dark soil background, no camera movement, no zoom, no extra objects, no text. 3 to 4 seconds.
+```
+받은 것은 `dig_momo_v1.gif`.
+
+### 도토 — 첫 칸(나노바나나, 새 대화)
+붙일 그림: ① `tools/art/sources/ai/sprites/doto_v1.png`(생김새) ② `tools/art/sources/ai/sprites/ref/ref_dig_nail_first.png`(카메라·크기·자세)
+```
+Using the first image only for the character's look and the second image only for the camera, size and pose, draw ONE frame: the same pose as the mole in the second image, but drawn as the red squirrel with the acorn-cap hat from the first image. Seen from straight above, from behind, head pointing down toward the bottom of the image, digging into the soil, both front paws at the sides of the shoulders scooping soil. Its big bushy tail curls up and lies along its back toward the viewer, the acorn cap shows on top of the head, the cream belly is hidden, and the soles of its back feet face the viewer; the face is not visible. Same body size and position as the mole in the second image. Pixel art in the same style and block size as the first image, dark plum outline. Background: flat dark brown soil (#332921), no texture, no text, no shadows, no effects. Aspect ratio 16:9.
+```
+
+### 도토 — 영상(받은 첫 칸을 첫 프레임으로)
+```
+Keep the camera fixed, straight above. Keep the squirrel's size, proportions and pixel art style exactly as in the first frame. The squirrel digs down into the soil: its front paws scoop fast, left and right, throwing small clumps of soil up and back; then it stops, turns its head to look up at the camera and winks once; then it spins around its body axis like a corkscrew and sinks into the ground, head first, until only the tail tip is visible. Plain dark soil background, no camera movement, no zoom, no extra objects, no text. 3 to 4 seconds.
+```
+받은 것은 `dig_doto_v1.gif` — `dig_ai.py`를 캐릭터 표로 넓혀 `dig_momo.png`·`dig_doto.png`를 만들고 `dig_row`(옛 32칸)를 걷는다.

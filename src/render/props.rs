@@ -737,20 +737,12 @@ pub(super) fn draw_breakable(
     r: Rect,
     time: f32,
 ) {
-    use crate::room::Breakable;
     let c = r.center();
     let (cx, foot) = (c.x.round(), (r.bottom() - 2.0).round());
     draw_ellipse(cx, foot + 1.0, 7.0, 2.5, 0.0, SHADOW_SOFT);
     let px = |x: f32, y: f32, col: Color| draw_rectangle(x, y, 1.0, 1.0, col);
     if let Some(t) = tex {
-        let frame = match b {
-            Breakable::Mound => 0,
-            Breakable::Gall => 1,
-            Breakable::RockPile => 2,
-            Breakable::SilkBall => 3,
-            Breakable::RiverStone => art::PROP_RIVER_STONE,
-        };
-        art::draw_prop(t, frame, vec2(cx, foot + 1.0));
+        art::draw_prop(t, prop_frame(b), vec2(cx, foot + 1.0));
     } else {
         draw_breakable_code(b, cx, foot, c, time);
     }
@@ -765,6 +757,73 @@ pub(super) fn draw_breakable(
         px(gx + 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
         px(gx, gy - 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
         px(gx, gy + 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
+    }
+}
+
+/// 부술 수 있는 것의 `props.png` 칸.
+fn prop_frame(b: crate::room::Breakable) -> u32 {
+    use crate::room::Breakable;
+    match b {
+        Breakable::Mound => 0,
+        Breakable::Gall => 1,
+        Breakable::RockPile => 2,
+        Breakable::SilkBall => 3,
+        Breakable::RiverStone => art::PROP_RIVER_STONE,
+    }
+}
+
+/// 깨진 소품의 밑동(0327, 사장 2026-12-03 "잠깐동안 깨진 형태로 남아있어야"): 부순 자리에 그림의 아랫부분만
+/// 기둥마다 높이를 달리해(들쭉날쭉한 깨진 자리) 조금 어둡게 남기고, 끝의 `WRECK_FADE`초에 기둥이 낮아지며 가라앉는다
+/// — 반투명으로 옅게 하면 바닥색과 섞여 탁해진다(KB `guides/pixel-art-without-an-artist.md`). 바닥 높이라 정렬
+/// 그리기 전에 — 배우가 그 위를 지나간다. 그림이 없으면(팩 없는 판) 그리지 않는다.
+pub(super) fn draw_wrecks(art: &Art, w: &World) {
+    let Some(tex) = art.props.as_ref() else {
+        return;
+    };
+    let tint = Color::new(0.8, 0.76, 0.74, 1.0);
+    for f in &w.juice.fx {
+        let FxKind::Wreck { b } = f.kind else {
+            continue;
+        };
+        let left = ((f.dur - f.time) / t::WRECK_FADE).clamp(0.0, 1.0);
+        // `draw_breakable`과 같은 발 자리: 16칸 네모의 가운데 `pos`, 발 = 아래 변 - 2 + 1.
+        let feet = vec2(f.pos.x.round(), (f.pos.y + 8.0 - 2.0).round() + 1.0);
+        draw_ellipse(
+            feet.x,
+            feet.y,
+            6.0,
+            2.0,
+            0.0,
+            Color {
+                a: SHADOW_SOFT.a * left,
+                ..SHADOW_SOFT
+            },
+        );
+        let seed = (f.pos.x * 0.37 + f.pos.y * 0.61) as u32;
+        let (x0, y0) = (
+            (feet.x - art::PROP_CELL / 2.0).round(),
+            (feet.y - art::PROP_FOOT).round(),
+        );
+        let fx0 = prop_frame(b) as f32 * art::PROP_CELL;
+        for col in 0..art::PROP_CELL as u32 {
+            // 남는 높이 4~8px(발바닥 줄 위), 이웃 기둥끼리 이어지게 두 칸씩 같은 값.
+            let h = 4.0 + (((col / 2 + seed).wrapping_mul(2654435761)) >> 30) as f32 * 4.0 / 3.0;
+            let h = (h.round() * left).round();
+            if h < 1.0 {
+                continue;
+            }
+            let sy = art::PROP_FOOT + 1.0 - h;
+            draw_texture_ex(
+                tex,
+                x0 + col as f32,
+                y0 + sy,
+                tint,
+                DrawTextureParams {
+                    source: Some(art::inset(Rect::new(fx0 + col as f32, sy, 1.0, h))),
+                    ..Default::default()
+                },
+            );
+        }
     }
 }
 

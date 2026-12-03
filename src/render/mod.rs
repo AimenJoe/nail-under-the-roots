@@ -111,7 +111,7 @@ pub struct Renderer {
     /// 카메라의 소수점 부분(0..1, 게임 px). 올릴 때 이만큼 화면을 민다.
     subpixel: Vec2,
     /// 구운 지도(terrain.rs, 0062): 열쇠가 같으면 다시 굽지 않는다. 최근 장소 셋을 둔다(돌아가면 바로, 0068).
-    terrain: Vec<(u64, Texture2D)>,
+    terrain: Vec<(u64, Texture2D, std::rc::Rc<crate::terrain::FloorMap>)>,
     /// 지도 밖을 메우는 흙 한 장(지대가 바뀌면 다시 만든다).
     outside: Option<(crate::biome::Biome, Texture2D)>,
     /// 굽는 중인 지도(0068): 프레임마다 `BAKE_BUDGET`만큼 굽고, 그동안 월드 화면은 검정이다.
@@ -418,7 +418,7 @@ impl Renderer {
                     ^ u64::from(sunny_img.is_some())
                     ^ crate::terrain::water_key(&water)
                     ^ (u64::from(art.plants_img.is_some()) << 1);
-                if let Some(i) = self.terrain.iter().position(|(k, _)| *k == key) {
+                if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
                     let hit = self.terrain.remove(i);
                     self.terrain.insert(0, hit);
                     self.baking = None;
@@ -448,9 +448,10 @@ impl Renderer {
                         return;
                     }
                     let (_, baker) = self.baking.take().unwrap();
-                    let tex = Texture2D::from_image(&baker.finish());
+                    let (img, floor) = baker.finish_with_floor();
+                    let tex = Texture2D::from_image(&img);
                     tex.set_filter(FilterMode::Nearest);
-                    self.terrain.insert(0, (key, tex));
+                    self.terrain.insert(0, (key, tex, std::rc::Rc::new(floor)));
                     self.terrain.truncate(TERRAIN_KEEP);
                 }
                 let sheet = art.sunny.as_ref().map(|s| &s.sheet);
@@ -479,8 +480,15 @@ impl Renderer {
                 draw_mushrooms(art, w, cam);
             }
             self.draw_lamp_shadows(art, w, alpha, cam);
-            // 예고는 빛 그림자 위에(0326): 그림자 밑에 깔리면 버섯 곁에서 테두리까지 묻혔다.
-            draw_telegraphs(w, alpha);
+            draw_wrecks(art, w);
+            // 예고는 빛 그림자 위에(0326): 그림자 밑에 깔리면 버섯 곁에서 테두리까지 묻혔다. 잉크는 바닥의 보색(0327).
+            let floor = w
+                .room
+                .grid
+                .as_ref()
+                .and(self.terrain.first())
+                .map(|t| t.2.clone());
+            draw_telegraphs(w, alpha, floor);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
@@ -516,7 +524,7 @@ impl Renderer {
         } else {
             clear_background(BG);
             draw_room(w);
-            draw_telegraphs(w, alpha);
+            draw_telegraphs(w, alpha, None);
             for p in &w.projectiles {
                 draw_projectile(p, alpha);
             }
