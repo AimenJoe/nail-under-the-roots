@@ -32,7 +32,7 @@ pub struct Art {
     pub chief_body: Rect,
     /// 누룩 할매(tools/art/halmae_ai.py, 0219): 줄 0 가장 깊은 곳 96칸, 줄 1 마을 40칸. 없으면 코드 그림.
     pub halmae: Option<Texture2D>,
-    /// 소품(tools/art/props_ai.py, 0222): 24칸 여섯(`PROP_*`) — 부술 수 있는 것 넷 + 상자 닫힘·열림. 없으면 코드 그림.
+    /// 소품(tools/art/props_ai.py, 0222·0327): 24칸 일곱(`PROP_*`) — 부술 수 있는 것 다섯 + 상자 닫힘·열림. 없으면 코드 그림.
     pub props: Option<Texture2D>,
     /// CC0 식물(tools/art/plants_cc0.py, 0306): 0줄 마을 화단 꽃 여섯(16칸, `garden::Bloom`), 1줄 바탕 들꽃 열여섯(12×24, 굽기).
     /// 굽기가 CPU 그림을 쓰니 그림도 둔다. 없으면 화단은 코드 그림, 바탕 들꽃은 없음.
@@ -63,8 +63,10 @@ pub struct Art {
     pub sig: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
-    /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
+    /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 16칸. 줄 0 Naïl(`dig_nail`이 없을 때만), 줄 1 돌아온 모모, 줄 2 돌아온 도토. 땅 단면 전환에서만.
     pub dig: Option<Texture2D>,
+    /// Naïl의 파 내려가기 영상 30칸(tools/art/dig_ai.py, 0327): `DIG_NAIL_W`×`DIG_NAIL_H` 한 줄. 땅 단면 전환에서만.
+    pub dig_nail: Option<Texture2D>,
     /// 컷씬 일러스트(illust::Illust::LOADED 순서, docs/decisions/0039). 없으면 그 장면은 어두운 바탕.
     pub illust: Vec<Option<Texture2D>>,
     /// 타이틀 바탕 640×360(2배 밀도, `tools/art/illust.py` title, 0083). 없으면 예전 선 바탕.
@@ -172,11 +174,17 @@ pub fn draw_halmae(tex: &Texture2D, frame: u32, big: bool, feet: Vec2) {
     );
 }
 
-/// props.png(0222): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자.
+/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌.
 pub const PROP_CELL: f32 = 24.0;
 pub const PROP_FOOT: f32 = 22.0;
 pub const PROP_CHEST: u32 = 4;
 pub const PROP_CHEST_OPEN: u32 = 5;
+pub const PROP_RIVER_STONE: u32 = 6;
+
+/// dig_nail.png(0327): 영상에서 뽑은 30칸 한 줄. 칸 안에서 몸의 가운데(`DIG_NAIL_MID`)를 옛 32칸 그림의 몸 가운데 자리에 맞춘다.
+pub const DIG_NAIL_W: f32 = 73.0;
+pub const DIG_NAIL_H: f32 = 61.0;
+pub const DIG_NAIL_MID: Vec2 = vec2(36.0, 32.0);
 pub const HUB_CELL: f32 = 48.0;
 pub const HUB_FOOT: f32 = 46.0;
 pub const HUB_STALL: u32 = 0;
@@ -579,6 +587,7 @@ impl Art {
                 "art/sig.png",
                 "art/tree.png",
                 "art/dig.png",
+                "art/dig_nail.png",
             ]
             .iter()
             .map(|s| s.to_string()),
@@ -692,6 +701,10 @@ impl Art {
         if let Some(d) = &dig {
             d.set_filter(FilterMode::Nearest);
         }
+        let dig_nail = crate::loading::texture("art/dig_nail.png").await.ok();
+        if let Some(d) = &dig_nail {
+            d.set_filter(FilterMode::Nearest);
+        }
         let mut illust = Vec::new();
         for il in crate::illust::Illust::LOADED {
             let t = crate::loading::texture(&format!("art/illust/{}.png", il.spec().file))
@@ -741,6 +754,7 @@ impl Art {
             sig,
             tree,
             dig,
+            dig_nail,
             illust,
         })
     }

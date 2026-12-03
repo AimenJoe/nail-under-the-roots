@@ -35,3 +35,6 @@ background, no camera movement, no zoom, no extra objects, no text. 3 to 4 secon
   `characters.rs`의 `dig_row`를 0·1·2로 옮긴다(털빛 줄의 그림·영상은 받지 않는다, 사장 2026-12-03).
 - 바뀌어 나오기 쉬운 것: 카메라가 옆으로 돈다(→ "no camera movement" 그대로, 첫 칸을 꼭 붙인다), 얼굴이 처음부터 보인다(→ 첫 칸이 뒷모습인지),
   끝에 구멍만 남고 몸이 사라진다(→ 꼬리 끝까지 — 마지막 칸은 코드의 흙 덮기가 맡는다).
+
+## 받은 것(2026-12-03)
+- Naïl: `tools/art/sources/ai/sprites/dig_nail_v1.gif`(30칸·10fps) → `tools/art/dig_ai.py` → `assets/art/dig_nail.png`. `dig.png`는 털빛 줄을 빼 Naïl·모모·도토 세 줄(모모 1·도토 2). 넣은 자리·박자는 결정 0327 11.
