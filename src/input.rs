@@ -634,6 +634,12 @@ fn set_device(d: Device) {
     DEVICE.store(d as u8, Ordering::Relaxed);
 }
 
+/// 손에 드는 기기인가(폰·태블릿 브라우저, Android·iOS 앱) — 화면 끝이 둥글고 손가락이 덮는다(`safe_area`). 처음 한 번 잰다.
+pub fn handheld() -> bool {
+    static HANDHELD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HANDHELD.get_or_init(|| initial_device() == Device::Touch)
+}
+
 /// 처음 장치: 손가락이 주 포인터인 기기(폰·태블릿 브라우저, Android·iOS 앱)면 터치. 아무것도 누르기 전의 첫 화면(인트로)용.
 fn initial_device() -> Device {
     #[cfg(target_arch = "wasm32")]

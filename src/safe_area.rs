@@ -9,6 +9,8 @@
 //!   시스템 막대 여백(이미 비킨 것)을 뺀 기기 px를 넘기고, 여기서 dpi로 나눈다.
 //! - iOS: 키 창의 `safeAreaInsets`(포인트 = 논리 px).
 //! - PC: 없음.
+//!
+//! 손에 드는 기기는 여기에 더해 네 변 모두 `HANDHELD_EDGE`만큼은 늘 띄운다(둥근 모서리 · 화면 끝).
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 static INSET: [AtomicU32; 4] = [
@@ -23,11 +25,21 @@ pub fn insets() -> [f32; 4] {
     INSET.each_ref().map(|c| f32::from_bits(c.load(Relaxed)))
 }
 
+/// 손에 드는 기기에서 가장자리 UI가 화면 끝에서 늘 띄우는 폭(논리 px ≈ dp · CSS px · pt, 약 2.5mm). 둥근 모서리
+/// (반지름 약 54 이하)를 피하고 손가락이 화면 끝을 짚지 않게 — 사장 2026-12-03 "노치 쪽뿐 아니라 둥근 모서리 · 화면 끝
+/// 몇 mm도 피한다"(0325 q9). 노치가 이보다 넓으면 노치 폭.
+pub const HANDHELD_EDGE: f32 = 16.0;
+
 /// 플랫폼에서 다시 읽는다. 프레임마다 한 번.
 pub fn refresh() {
+    let edge = if crate::input::handheld() {
+        HANDHELD_EDGE
+    } else {
+        0.0
+    };
     let v = read();
     for (cell, x) in INSET.iter().zip(v) {
-        cell.store(x.max(0.0).to_bits(), Relaxed);
+        cell.store(x.max(edge).to_bits(), Relaxed);
     }
 }
 
