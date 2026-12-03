@@ -120,7 +120,16 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### (낼 때 날짜) — 1.0.3 (빌드 `1.0.3-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.2-15e3cca)
+### (낼 때 날짜) — 1.0.4 (빌드 `1.0.4-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.3-c8de4e3)
+    Display update: the game fills the whole screen at more aspect ratios.
+    No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
+    - Screen fill: on 16:10, 4:3, 21:9 and other non-16:9 screens the game now fills the screen instead of showing black borders. Pixels stay at whole-number scale; the player simply sees a little more of the surroundings. Only very wide 32:9 screens keep side bars.
+    - Rooms with a fixed size are framed with ground out to the edge of the screen. Cutscene bars sit at the top and bottom of the screen; illustrations and the title art are shown on black.
+    - The window can no longer be resized smaller than the game screen (320x180).
+    - Fixes: the player sprite was drawn beside the dug tunnel on wide screens during the descent animation; the off-screen exit arrow appeared for an exit already in view.
+    - No new enemies, weapons, items, currencies, or story content. No text changes.
+
+### 2026-12-03 — 1.0.3 (빌드 `1.0.3-c8de4e3-windows`·`-macos`, 앞 빌드 1.0.2-15e3cca)
     Quality-of-life update: burrow minimap, lighting, and room layout variety.
     No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
     - Minimap: a small map in the top-right corner of burrows shows visited rooms, outlines of rooms behind doors, and the reward each room gives. It can be turned off in Settings.
