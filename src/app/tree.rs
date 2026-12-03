@@ -314,7 +314,7 @@ impl App {
     /// 일시정지 재주 탭 그림: 큰 나무 칸 그대로 + 고른 칸의 이름·설명·상태.
     pub(super) fn draw_pause_tree(&mut self, ui: &Ui, c: Rect) {
         let ch = self.world.character;
-        let row_h = CELL + 2.0;
+        let row_h = CELL + 4.0; // 겹친 짝의 뒤 장이 위로 2px 비어져 나온다(큰 나무 창과 같은 줄 간격).
         let cursor = self.pause_tree_cursor;
         self.draw_tree_grid(ui, ch, (c.x, c.x + 52.0), row_h, Some(cursor), &|y| {
             Some(c.y + y)
@@ -344,12 +344,19 @@ impl App {
         y_at: &dyn Fn(f32) -> Option<f32>,
     ) {
         use crate::talents::{Node, KEY_LIGHT};
-        let (cell_w, gap) = (CELL, 4.0);
+        // 깊이 칸 사이 6px: 겹친 짝의 뒤 장(`PICK_PEEK`)이 비어져 나와도 잇는 줄이 남는다.
+        let (cell_w, gap) = (CELL, 6.0);
         let have = self.profile.count(KEY_LIGHT);
         let target = cursor.filter(|&(r, c)| !self.tree_cell_awake(ch, r, c));
         let label_w = x0 - label_x - 4.0;
         // 펼친 고르기 짝은 다른 칸 위에 그리고, 누를 자리도 먼저 찾게 이 자리에 끼운다(`hit_at`은 먼저 맞는 것).
         let hit_base = self.hits.len();
+        // 펼친 짝이 넘치지 않을 위아래 끝(칸 줄 전체 + 1px).
+        let rows_n = tree(ch).len() as f32;
+        let bounds = (
+            y_at(0.0).map(|y| y - 1.0),
+            y_at((rows_n - 1.0) * row_h).map(|y| y + cell_w + 1.0),
+        );
         let mut fans: Vec<(usize, usize, f32, f32)> = Vec::new();
         for (b, (bname, nodes)) in tree(ch).iter().enumerate() {
             let Some(y) = y_at(b as f32 * row_h) else {
@@ -408,9 +415,9 @@ impl App {
                     if cursor.is_some() {
                         self.hits.push((cell, Hit::TreeCell(b, c + front)));
                     }
-                    // 아래 테두리에 걸친 점 둘(●○): 낀 쪽이 찬 점.
+                    // 아래 테두리에 걸친 점 둘(●○, 가운데 맞춤): 낀 쪽이 찬 점.
                     for k in 0..2 {
-                        let px = cell.x + 4.0 + k as f32 * 7.0;
+                        let px = cell.x + (cell_w - 10.0) / 2.0 + k as f32 * 6.0;
                         let r = Rect::new(px, cell.bottom() - 2.0, 4.0, 4.0);
                         ui.rect(r, ui::PANEL);
                         ui.rect_lines(r, ui::TEXT_DIM);
@@ -430,12 +437,19 @@ impl App {
         // 펼친 짝: 위 = 첫째, 아래 = 둘째. 고른 장이 위에 겹친다(사장 "커서를 옮기면 선택한것이 위로 올라오도록").
         for (b, c, x, y) in fans {
             let focus = cursor.map_or(0, |(_, k)| k - c).min(1);
-            let ys = [y - PICK_FAN, y + PICK_FAN];
-            let tray = Rect::new(
-                x - 2.0,
-                ys[0] - 2.0,
-                cell_w + 4.0,
-                cell_w + 2.0 * PICK_FAN + 4.0,
+            // 제 자리를 가운데로 위아래로 펼치되, 칸 줄 밖(위의 탭 줄·아래 설명)으로 넘치면 안쪽으로 민다.
+            let pad = 2.0;
+            let mut top = y - PICK_FAN - pad;
+            let h = cell_w + 2.0 * PICK_FAN + 2.0 * pad;
+            if let (Some(lo), Some(hi)) = bounds {
+                top = top.min(hi - h).max(lo);
+            }
+            let ys = [top + pad, top + pad + 2.0 * PICK_FAN];
+            let tray = Rect::new(x - pad, top, cell_w + 2.0 * pad, h);
+            // 떠 있는 판: 오른쪽 아래 1px 그늘 + 바탕 + 테두리.
+            ui.rect(
+                Rect::new(tray.x + 1.0, tray.y + 1.0, tray.w, tray.h),
+                Color::new(0.0, 0.0, 0.0, 0.5),
             );
             ui.rect(tray, ui::PANEL);
             ui.rect_lines(tray, ui::TEXT_DIM);
@@ -884,8 +898,8 @@ fn sig_pattern(sig: crate::talents::Signature) -> ([&'static str; 7], Color) {
 /// 칸의 한 변(동작 그림 12 + 둘레 3씩).
 const CELL: f32 = 18.0;
 /// 겹친 고르기 짝(사장 설문 2026-12-03 B): 뒤 장이 앞 장에서 비어져 나오는 만큼, 커서가 오면 위아래로 펼치는 만큼(칸 반보다 작아 고른 장이 위에 겹친다).
-const PICK_PEEK: Vec2 = Vec2::new(3.0, -1.0);
-const PICK_FAN: f32 = 7.0;
+const PICK_PEEK: Vec2 = Vec2::new(2.0, -2.0);
+const PICK_FAN: f32 = 8.0;
 
 /// 칸 하나: 바탕·테두리·그림·표시.
 fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
