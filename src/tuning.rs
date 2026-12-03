@@ -508,6 +508,8 @@ pub const MUSH_LIGHT_R: f32 = 64.0;
 pub const MUSH_LIGHT: f32 = 0.28;
 /// 뿌리 심장으로 늘릴 수 있는 최대 체력 상한(기본 PLAYER_HP 위로).
 pub const ROOT_HEART_MAX: i32 = 5;
+/// 그 가운데 런을 넘어 남는 것(보스가 떨군 것만, 0327 15 — 사장 2026-12-03 설문 "보스가 주는 것만 남기고, 런 밖 최대 +2쯤").
+pub const ROOT_HEART_KEEP: i32 = 2;
 
 // ---- 패링(공격 타이밍, docs/decisions/0020) -----------------------------------------
 /// 스윙을 시작하고 이 시간 안에 앞쪽에서 공격이 닿으면 튕겨낸다(실제 시간, 공격 속도와 무관).
@@ -566,6 +568,9 @@ pub const FADE_HALF: f32 = 0.3;
 pub const DESCENT_HALF: f32 = 0.6;
 /// 엔딩 뒤 마을로 올라오는 전환의 반(0204). 가장 깊은 곳(130m) → 땅 위라 내려가기 한 칸보다 길다.
 pub const ASCENT_HALF: f32 = 1.6;
+/// 런의 첫 내려가기에서 다 덮인 뒤 깊이가 흐르기 전에 멈추는 시간(초, 0327): 파 들어가 → 우리를 보고 윙크 → 돌아서기까지
+/// (dig_nail 0~21을 28fps ≈ 0.79초 — 덮는 0.24초 동안 이미 흐른다). 끝나면 돌며 내려간다.
+pub const DIG_WINK_HOLD: f32 = 0.6;
 /// 땅 위로 튀어나온 뒤 마을의 이야기 한마디까지(0204). 튀어나오는 흙을 말풍선이 가리지 않게.
 pub const ASCENT_STORY_DELAY: f32 = 1.0;
 /// 지대 이름 카드가 떠 있는 시간(0156).
@@ -1096,6 +1101,9 @@ pub const CLOVER_PULL_SHAKE: f32 = 0.25;
 pub const COCOON_BOUNCE_HITSTOP: f32 = 0.04;
 /// 부술 것 깨짐(0177).
 pub const PROP_BREAK_SHAKE: f32 = 0.08;
+/// 깨진 소품의 밑동이 남는 시간(끝의 `WRECK_FADE`초 동안 옅어진다, 0327 — 사장 2026-12-03 "잠깐 깨진 형태로 남아 있어야").
+pub const WRECK_TIME: f32 = 1.6;
+pub const WRECK_FADE: f32 = 0.5;
 /// 가장 깊은 곳: 굵은 실 받아침.
 pub const DEEP_FINAL_HITSTOP: f32 = 0.12;
 /// 가장 깊은 곳: 굵은 실 받아침.

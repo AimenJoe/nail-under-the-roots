@@ -128,12 +128,17 @@ impl App {
             }
         }
         let ch = self.tree_char;
-        let ((mut row, mut cell), _) = self.tree_nav(self.tree_cursor, a, true);
+        let ((mut row, mut cell), _) = self.tree_nav(ch, self.tree_cursor, a, true);
         let width = Self::tree_width(row);
         let mut act = a.confirm;
         if let Some(Hit::TreeCell(r, c)) = tap_hit {
+            // 겹친 고르기 짝을 누르면 먼저 펼치기만 한다 — 고르는 것은 펼친 장을 누를 때(설문 B).
+            let (d, _) = Self::tree_cells(r)[c];
+            let pick = matches!(tree(ch)[r].1[d], Node::Pick(_));
+            let (was_r, was_c) = self.tree_cursor;
+            let opened = was_r == r && Self::tree_cells(r).get(was_c).is_some_and(|w| w.0 == d);
             (row, cell) = (r, c);
-            act = true;
+            act = !pick || opened;
         }
         cell = cell.min(width - 1);
         if (row, cell) != self.tree_cursor {
@@ -199,7 +204,15 @@ impl App {
 
     /// 큰 나무 칸 사이 옮기기(창·일시정지 재주 탭이 같이 쓴다). 위아래는 같은 깊이를 잇고(칸 번호는 갈래마다 다르다),
     /// 좌우는 줄 안에서. `wrap`이면 줄 끝에서 반대 끝으로, 아니면 그대로 두고 "끝에서 밀었다"(true)를 돌려준다.
-    fn tree_nav(&self, cursor: (usize, usize), a: &Actions, wrap: bool) -> ((usize, usize), bool) {
+    /// 고르기 짝은 한 자리(설문 B): 좌우로 들어오면 앞 장(낀 쪽)에, 위아래로 들어오면 펼친 모양대로 가까운 장에,
+    /// 짝 안에서 위아래는 두 장 사이를 옮긴다.
+    fn tree_nav(
+        &self,
+        ch: Character,
+        cursor: (usize, usize),
+        a: &Actions,
+        wrap: bool,
+    ) -> ((usize, usize), bool) {
         let rows = self.tree_rows();
         let (mut row, mut cell) = cursor;
         row = row.min(rows - 1);
@@ -214,29 +227,57 @@ impl App {
                 .position(|(cd, _)| *cd >= d)
                 .unwrap_or(0)
         };
+        // 짝의 첫 칸 번호(짝이 아니면 None).
+        let pair = |r: usize, c: usize| -> Option<usize> {
+            let (d, side) = Self::tree_cells(r)[c];
+            matches!(tree(ch)[r].1[d], crate::talents::Node::Pick(_)).then(|| c - side)
+        };
+        let front = |r: usize, c: usize| -> usize {
+            match pair(r, c) {
+                Some(c0) => {
+                    c0 + self
+                        .pick_count(ch, r, depth_of(r, c0))
+                        .saturating_sub(1)
+                        .min(1)
+                }
+                None => c,
+            }
+        };
         if a.up || a.down {
-            let d = depth_of(row, cell);
-            row = if a.up {
-                (row + rows - 1) % rows
-            } else {
-                (row + 1) % rows
-            };
-            cell = cell_at_depth(row, d);
+            let side = pair(row, cell).map(|c0| cell - c0);
+            match side {
+                Some(0) if a.down => cell += 1,
+                Some(1) if a.up => cell -= 1,
+                _ => {
+                    let d = depth_of(row, cell);
+                    row = if a.up {
+                        (row + rows - 1) % rows
+                    } else {
+                        (row + 1) % rows
+                    };
+                    cell = cell_at_depth(row, d);
+                    if a.up && pair(row, cell).is_some() {
+                        cell += 1;
+                    }
+                }
+            }
         }
         let width = Self::tree_width(row);
         let mut pushed = false;
         if a.left {
-            if cell == 0 && !wrap {
+            let first = pair(row, cell).unwrap_or(cell);
+            if first == 0 && !wrap {
                 pushed = true;
             } else {
-                cell = (cell + width - 1) % width;
+                cell = front(row, (first + width - 1) % width);
             }
         }
         if a.right {
-            if cell + 1 == width && !wrap {
+            let last = pair(row, cell).map_or(cell, |c0| c0 + 1);
+            if last + 1 == width && !wrap {
                 pushed = true;
             } else {
-                cell = (cell + 1) % width;
+                cell = front(row, (last + 1) % width);
             }
         }
         ((row, cell), pushed)
@@ -255,7 +296,8 @@ impl App {
             nav.left = false;
             nav.right = false;
         }
-        let (mut cur, pushed) = self.tree_nav(self.pause_tree_cursor, &nav, false);
+        let (mut cur, pushed) =
+            self.tree_nav(self.world.character, self.pause_tree_cursor, &nav, false);
         if pushed {
             return true;
         }
@@ -301,11 +343,14 @@ impl App {
         cursor: Option<(usize, usize)>,
         y_at: &dyn Fn(f32) -> Option<f32>,
     ) {
-        use crate::talents::{key_pick, Node, KEY_LIGHT};
+        use crate::talents::{Node, KEY_LIGHT};
         let (cell_w, gap) = (CELL, 4.0);
         let have = self.profile.count(KEY_LIGHT);
         let target = cursor.filter(|&(r, c)| !self.tree_cell_awake(ch, r, c));
         let label_w = x0 - label_x - 4.0;
+        // 펼친 고르기 짝은 다른 칸 위에 그리고, 누를 자리도 먼저 찾게 이 자리에 끼운다(`hit_at`은 먼저 맞는 것).
+        let hit_base = self.hits.len();
+        let mut fans: Vec<(usize, usize, f32, f32)> = Vec::new();
         for (b, (bname, nodes)) in tree(ch).iter().enumerate() {
             let Some(y) = y_at(b as f32 * row_h) else {
                 continue;
@@ -314,80 +359,56 @@ impl App {
             ui.text(&label, label_x, y + 2.0, FONT_PX, ui::TEXT_DIM);
             let mut x = x0;
             let mut prev_end: Option<(f32, bool)> = None;
-            let mock = option_env!("NAIL_PICK_MOCK").unwrap_or("");
             for (c, (d, side)) in Self::tree_cells(b).into_iter().enumerate() {
                 let pick_pair = matches!(nodes[d], Node::Pick(_));
                 if side == 1 {
-                    // 고르기 두 칸은 붙여 그린다(한 깊이).
-                    x -= gap - if mock == "a" { 7.0 } else { 1.0 };
-                    if mock == "b" {
-                        x -= cell_w + 1.0;
-                    }
+                    // 고르기 짝은 한 자리(사장 설문 2026-12-03 B): 둘째 칸은 첫 칸 자리에서 같이 그린다.
+                    continue;
                 }
                 let cell = Rect::new(x, y, cell_w, cell_w);
-                if cursor.is_some() {
-                    self.hits.push((cell, Hit::TreeCell(b, c)));
-                }
-                let (cost, _, _, awake) = self.tree_node(ch, b, d, side);
-                let open = self.node_open(ch, b, d);
                 let node_awake = self.node_awake(ch, b, d);
                 // 앞 깊이와 잇는 줄(둘 다 깨었으면 밝게).
-                if side == 0 {
-                    if let Some((px, lit)) = prev_end {
-                        let col = if lit && node_awake {
-                            ui::ACCENT
-                        } else {
-                            ui::BORDER
-                        };
-                        ui.rect(Rect::new(px, y + cell_w / 2.0, x - px, 1.0), col);
-                    }
-                }
-                let on = match nodes[d] {
-                    Node::Pick(slot) => {
-                        awake && self.profile.count(&key_pick(ch, slot)) == side as u32 + 1
-                    }
-                    Node::Plus(_) | Node::Sig => awake,
-                };
-                let look = Look {
-                    focus: cursor == Some((b, c)),
-                    off: false,
-                    on,
-                    awake,
-                    open,
-                    path: target.is_some_and(|tg| self.tree_on_path(ch, b, c, tg)),
-                    ready: open && !awake && cost <= have,
-                };
-                let picked = match nodes[d] {
-                    Node::Pick(slot) => self.profile.count(&key_pick(ch, slot)) as usize,
-                    _ => 0,
-                };
-                let look = Look {
-                    off: pick_pair && !mock.is_empty() && awake && picked > 0 && picked != side + 1,
-                    ..look
-                };
-                let pic = match nodes[d] {
-                    Node::Pick(slot) if mock == "b" => {
-                        pick_pic(ch, slot, picked.saturating_sub(1).min(1))
-                    }
-                    Node::Pick(slot) => pick_pic(ch, slot, side),
-                    Node::Plus(boon) => boon_pic(boon),
-                    Node::Sig => Pic::Sig(ch.def().signature),
-                };
-                if !(mock == "b" && side == 1) {
-                    let look = if mock == "b" && pick_pair {
-                        Look {
-                            on: picked > 0,
-                            off: false,
-                            awake: awake || picked > 0,
-                            ..look
-                        }
+                if let Some((px, lit)) = prev_end {
+                    let col = if lit && node_awake {
+                        ui::ACCENT
                     } else {
-                        look
+                        ui::BORDER
                     };
-                    draw_cell(ui, cell, pic, look);
+                    ui.rect(Rect::new(px, y + cell_w / 2.0, x - px, 1.0), col);
                 }
-                if pick_pair && side == 1 && mock == "b" {
-                    // 시안 B: 한 자리 — 아래 테두리에 걸친 점 둘(●○), 낀 쪽이 찬 점.
+                let mut end = cell.right();
+                if !pick_pair {
+                    if cursor.is_some() {
+                        self.hits.push((cell, Hit::TreeCell(b, c)));
+                    }
+                    let (pic, look) = self.tree_card(ch, b, c, cursor, target, have);
+                    draw_cell(ui, cell, pic, look);
+                } else if cursor.is_some_and(|(r, k)| r == b && (k == c || k == c + 1)) {
+                    // 커서가 왔다: 겹친 두 장을 위아래로 펼친다 — 그림은 다른 칸을 다 그린 뒤에.
+                    fans.push((b, c, x, y));
+                } else {
+                    // 겹친 두 장: 앞 = 낀 쪽(안 꼈으면 첫째), 뒤 장은 오른쪽 위로 비어져 나와 "뒤에 하나 더"가 보인다.
+                    let picked = self.pick_count(ch, b, d);
+                    let front = picked.saturating_sub(1).min(1);
+                    let back =
+                        Rect::new(cell.x + PICK_PEEK.x, cell.y + PICK_PEEK.y, cell_w, cell_w);
+                    let (pic, look) = self.tree_card(ch, b, c + 1 - front, cursor, target, have);
+                    draw_cell(
+                        ui,
+                        back,
+                        pic,
+                        Look {
+                            focus: false,
+                            off: true,
+                            ..look
+                        },
+                    );
+                    let (pic, look) = self.tree_card(ch, b, c + front, cursor, target, have);
+                    draw_cell(ui, cell, pic, look);
+                    if cursor.is_some() {
+                        self.hits.push((cell, Hit::TreeCell(b, c + front)));
+                    }
+                    // 아래 테두리에 걸친 점 둘(●○): 낀 쪽이 찬 점.
                     for k in 0..2 {
                         let px = cell.x + 4.0 + k as f32 * 7.0;
                         let r = Rect::new(px, cell.bottom() - 2.0, 4.0, 4.0);
@@ -400,51 +421,80 @@ impl App {
                             );
                         }
                     }
-                } else if pick_pair && side == 1 && mock == "a" {
-                    // 시안 A: 두 칸 사이 바꾸기 표시 ⇄(5×7).
-                    const SWAP: [&str; 7] = [
-                        "...#.", "#####", "...#.", ".....", ".#...", "#####", ".#...",
-                    ];
-                    let gx = cell.x - 6.0;
-                    let gy = cell.y + (cell_w - 7.0) / 2.0;
-                    for (yy, row) in SWAP.iter().enumerate() {
-                        for (xx, ch) in row.bytes().enumerate() {
-                            if ch == b'#' {
-                                ui.rect(
-                                    Rect::new(gx + xx as f32, gy + yy as f32, 1.0, 1.0),
-                                    ui::TEXT_DIM,
-                                );
-                            }
-                        }
-                    }
-                    ui.rect_lines(
-                        Rect::new(
-                            cell.x - cell_w - 8.0,
-                            cell.y - 1.0,
-                            cell_w * 2.0 + 10.0,
-                            cell_w + 2.0,
-                        ),
-                        ui::TEXT_DIM,
-                    );
-                } else if pick_pair && side == 1 {
-                    // 고르기 짝(사장 2026-11-23 "둘 중 하나가 안 보인다"): 두 칸을 한 틀로 묶는다 — 칸 그림은 갈림의 왼쪽·오른쪽 가지.
-                    ui.rect_lines(
-                        // 위아래는 1px만 — 일시정지 재주 탭은 줄 간격이 칸 + 2px이라 더 크면 다음 줄 칸에 닿는다.
-                        Rect::new(
-                            cell.x - cell_w - 3.0,
-                            cell.y - 1.0,
-                            cell_w * 2.0 + 5.0,
-                            cell_w + 2.0,
-                        ),
-                        ui::TEXT_DIM,
-                    );
+                    end = back.right();
                 }
-                if side == 0 || pick_pair {
-                    prev_end = Some((cell.right(), node_awake));
-                }
+                prev_end = Some((end, node_awake));
                 x += cell_w + gap;
             }
         }
+        // 펼친 짝: 위 = 첫째, 아래 = 둘째. 고른 장이 위에 겹친다(사장 "커서를 옮기면 선택한것이 위로 올라오도록").
+        for (b, c, x, y) in fans {
+            let focus = cursor.map_or(0, |(_, k)| k - c).min(1);
+            let ys = [y - PICK_FAN, y + PICK_FAN];
+            let tray = Rect::new(
+                x - 2.0,
+                ys[0] - 2.0,
+                cell_w + 4.0,
+                cell_w + 2.0 * PICK_FAN + 4.0,
+            );
+            ui.rect(tray, ui::PANEL);
+            ui.rect_lines(tray, ui::TEXT_DIM);
+            for s in [1 - focus, focus] {
+                let r = Rect::new(x, ys[s], cell_w, cell_w);
+                let (pic, look) = self.tree_card(ch, b, c + s, cursor, target, have);
+                draw_cell(ui, r, pic, look);
+            }
+            for (i, s) in [focus, 1 - focus].into_iter().enumerate() {
+                let r = Rect::new(x, ys[s], cell_w, cell_w);
+                self.hits.insert(hit_base + i, (r, Hit::TreeCell(b, c + s)));
+            }
+        }
+    }
+
+    /// 고르기 칸에 지금 낀 쪽(0 = 안 낌, 1 = 첫째, 2 = 둘째).
+    fn pick_count(&self, ch: Character, branch: usize, depth: usize) -> usize {
+        match tree(ch)[branch].1[depth] {
+            crate::talents::Node::Pick(slot) => {
+                self.profile.count(&crate::talents::key_pick(ch, slot)) as usize
+            }
+            _ => 0,
+        }
+    }
+
+    /// 칸 하나의 그림과 상태(`draw_tree_grid`).
+    fn tree_card(
+        &self,
+        ch: Character,
+        b: usize,
+        c: usize,
+        cursor: Option<(usize, usize)>,
+        target: Option<(usize, usize)>,
+        have: u32,
+    ) -> (Pic, Look) {
+        use crate::talents::Node;
+        let (d, side) = Self::tree_cells(b)[c];
+        let (cost, _, _, awake) = self.tree_node(ch, b, d, side);
+        let open = self.node_open(ch, b, d);
+        let node = tree(ch)[b].1[d];
+        let on = match node {
+            Node::Pick(_) => awake && self.pick_count(ch, b, d) == side + 1,
+            Node::Plus(_) | Node::Sig => awake,
+        };
+        let pic = match node {
+            Node::Pick(slot) => pick_pic(ch, slot, side),
+            Node::Plus(boon) => boon_pic(boon),
+            Node::Sig => Pic::Sig(ch.def().signature),
+        };
+        let look = Look {
+            focus: cursor == Some((b, c)),
+            off: false,
+            on,
+            awake,
+            open,
+            path: target.is_some_and(|tg| self.tree_on_path(ch, b, c, tg)),
+            ready: open && !awake && cost <= have,
+        };
+        (pic, look)
     }
 
     /// 고른 칸의 이름 · 값, 설명 두 줄, 상태(깨우지 않은 칸은 거기까지의 길과 값, 0247). 큰 나무 창·일시정지 재주 탭.
@@ -624,7 +674,7 @@ pub(super) const GOLD: Color = Color::new(0.98, 0.84, 0.36, 1.0);
 #[derive(Clone, Copy)]
 struct Look {
     focus: bool,
-    /// 둘 중 하나 칸에서 깨었지만 반대쪽을 끼고 있다(시안 A·B — 더 어둡게).
+    /// 겹친 고르기 짝의 뒤 장(더 어둡게).
     off: bool,
     on: bool,
     awake: bool,
@@ -833,6 +883,9 @@ fn sig_pattern(sig: crate::talents::Signature) -> ([&'static str; 7], Color) {
 
 /// 칸의 한 변(동작 그림 12 + 둘레 3씩).
 const CELL: f32 = 18.0;
+/// 겹친 고르기 짝(사장 설문 2026-12-03 B): 뒤 장이 앞 장에서 비어져 나오는 만큼, 커서가 오면 위아래로 펼치는 만큼(칸 반보다 작아 고른 장이 위에 겹친다).
+const PICK_PEEK: Vec2 = Vec2::new(3.0, -1.0);
+const PICK_FAN: f32 = 7.0;
 
 /// 칸 하나: 바탕·테두리·그림·표시.
 fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {

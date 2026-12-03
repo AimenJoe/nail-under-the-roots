@@ -92,6 +92,8 @@ pub struct Descent {
     pub cover: f32,
     /// 올라오는 중(0204): 판 굴이 아래에 있고, Naïl은 머리가 위.
     pub up: bool,
+    /// 이 내려가기에서 우리를 보고 윙크한다(0327 — 런의 첫 내려가기만, 그동안 깊이는 멈춘다 `Fade::hold`).
+    pub wink: bool,
 }
 
 /// 필드 공터의 보스(들쥐 대장).
@@ -172,6 +174,15 @@ pub struct Fade {
     /// 떠난 곳·닿을 곳의 깊이(m, `depth.rs`). 닿을 곳은 장소를 바꾼 뒤 실제 값으로 고친다.
     pub from_m: u32,
     pub to_m: u32,
+    /// 다 덮인 뒤 깊이가 흐르기 전에 멈춰 있을 남은 시간(초, 0327): 윙크하는 내려가기만 `DIG_WINK_HOLD`.
+    /// 서서 우리를 보는 동안 단면이 흐르면 미끄러지는 엘리베이터처럼 보였다.
+    pub hold: f32,
+    pub wink: bool,
+}
+
+impl Fade {
+    /// 단면이 월드를 다 덮기까지(전환 전체에서의 비율). 처음·끝 이만큼 월드와 섞인다.
+    pub const COVER_IN: f32 = 0.2;
 }
 
 /// 던전에 있는 동안 맡겨 둔 필드·쉼터.
@@ -230,6 +241,8 @@ pub struct Adventure {
     last_cell: Option<Cell>,
     /// 이 쉼터에서 뿌리 심장을 샀나(쉼터마다 하나).
     pub heart_sold: bool,
+    /// 이번 런(월드)에서 윙크하는 내려가기를 이미 보였나(0327 — 첫 내려가기만, 되풀이하면 늘어진다).
+    pub dig_winked: bool,
     /// 마을이면 그 모습(이웃·꾸미기·나무)과 자리 표시(0045).
     pub village: Option<crate::village::State>,
     pub marks: Vec<(char, Vec2)>,
@@ -349,7 +362,7 @@ impl World {
     pub fn descend_to_first_camp(&mut self) {
         self.start_fade(Transition::EnterCamp);
         if let Some(f) = self.adv.fade.as_mut() {
-            f.t = f.kind.half() * 2.0 * 0.2;
+            f.t = f.kind.half() * 2.0 * Fade::COVER_IN;
         }
     }
 
@@ -377,7 +390,7 @@ impl World {
         }
         self.start_fade(Transition::EnterNode);
         if let Some(f) = self.adv.fade.as_mut() {
-            f.t = f.kind.half() * 2.0 * 0.2;
+            f.t = f.kind.half() * 2.0 * Fade::COVER_IN;
             f.from_m = 0;
         }
         true
@@ -715,8 +728,13 @@ impl World {
         let Some(mut f) = self.adv.fade else {
             return false;
         };
-        f.t += t::TICK_DT;
         let half = f.kind.half();
+        // 윙크하는 내려가기: 다 덮인 자리(`COVER_IN`)에서 `hold`만큼 멈춘다 — 깊이가 흐르기 전.
+        if f.hold > 0.0 && f.t >= half * 2.0 * Fade::COVER_IN {
+            f.hold -= t::TICK_DT;
+        } else {
+            f.t += t::TICK_DT;
+        }
         if !f.swapped && f.t >= half {
             self.swap_place(&mut f);
             self.juice.audio.play(sfx::Id::Emerge);
@@ -945,12 +963,16 @@ impl World {
     pub fn start_fade(&mut self, kind: Transition) {
         if self.adv.fade.is_none() {
             let from_m = self.depth_m();
+            let wink = kind.descends() && !self.adv.dig_winked;
+            self.adv.dig_winked |= wink;
             self.adv.fade = Some(Fade {
                 kind,
                 t: 0.0,
                 swapped: false,
                 from_m,
                 to_m: self.next_depth_m(kind).unwrap_or(from_m),
+                hold: if wink { t::DIG_WINK_HOLD } else { 0.0 },
+                wink,
             });
         }
     }
@@ -1005,9 +1027,11 @@ impl World {
         // 처음 0.2·끝 0.2 동안 월드와 섞인다. 깊이는 가운데 0.15~0.85에서 떠난 곳 → 닿을 곳.
         // 올라오기는 엔딩의 검정 다음이라 처음부터 다 덮고, 끝에서만 마을과 섞인다.
         let cover = if up {
-            ((1.0 - k) / 0.2).clamp(0.0, 1.0)
+            ((1.0 - k) / Fade::COVER_IN).clamp(0.0, 1.0)
         } else {
-            (k / 0.2).min((1.0 - k) / 0.2).clamp(0.0, 1.0)
+            (k / Fade::COVER_IN)
+                .min((1.0 - k) / Fade::COVER_IN)
+                .clamp(0.0, 1.0)
         };
         let m = ((k - 0.15) / 0.7).clamp(0.0, 1.0);
         let m = m * m * (3.0 - 2.0 * m);
@@ -1015,6 +1039,7 @@ impl World {
             depth_m: f.from_m as f32 + (f.to_m as f32 - f.from_m as f32) * m,
             cover,
             up,
+            wink: f.wink,
         })
     }
 
@@ -1026,6 +1051,8 @@ impl World {
             swapped: true,
             from_m: depth::DEEPEST_M,
             to_m: self.depth_m(),
+            hold: 0.0,
+            wink: false,
         });
     }
 
@@ -2243,6 +2270,37 @@ mod tests {
         odd.resume_camp(1, w.adv_seed(), 0);
         odd.resume_route((99, 0));
         assert_eq!(odd.adv.route.as_ref().unwrap().at, None);
+    }
+
+    /// 윙크(0327): 런의 첫 내려가기만 윙크하고, 다 덮인 뒤 `DIG_WINK_HOLD` 동안 깊이가 멈췄다가 흐른다. 둘째부터는 멈추지 않는다.
+    #[test]
+    fn only_the_first_descent_of_a_run_winks_and_holds_the_depth() {
+        let mut w = World::field();
+        w.start_fade(Transition::EnterCamp);
+        assert!(w.descent().expect("단면").wink);
+        let from = w.descent().unwrap().depth_m;
+        let mut held = 0;
+        while w.adv.fade.is_some_and(|f| f.hold > 0.0) {
+            let before = w.adv.fade.unwrap().t;
+            w.adventure_pre();
+            if w.adv.fade.is_some_and(|f| f.t == before) {
+                held += 1;
+                let d = w.descent().unwrap();
+                assert!(d.cover > 0.99, "다 덮인 뒤에 멈춘다");
+                assert!((d.depth_m - from).abs() < 0.5, "멈춘 동안 깊이는 그대로");
+            }
+        }
+        assert_eq!(held, (t::DIG_WINK_HOLD / t::TICK_DT).ceil() as i32);
+        while w.adv.fade.is_some() {
+            w.adventure_pre();
+        }
+        w.start_fade(Transition::EnterCamp);
+        let f = w.adv.fade.unwrap();
+        assert!(!f.wink && f.hold == 0.0, "둘째 내려가기는 윙크 없이");
+        // 올라오기는 윙크하지 않는다.
+        let mut v = World::village(crate::village::State::default());
+        v.start_ascent();
+        assert!(!v.descent().unwrap().wink);
     }
 
     /// 내려가는 전환(0156): 검정 대신 단면이 덮고, 깊이가 쉼터 → 고른 굴로 늘어난다. 새 지대에서만 이름 카드.

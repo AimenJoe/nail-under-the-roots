@@ -740,7 +740,7 @@ impl App {
     pub(super) fn wares(&self) -> Vec<Ware> {
         let w = &self.world;
         let mut v = vec![Ware::Berry, Ware::Worm];
-        if !w.adv.heart_sold && w.inv.root_hearts < t::ROOT_HEART_MAX {
+        if !w.adv.heart_sold && w.inv.root_hearts + w.inv.kept_hearts < t::ROOT_HEART_MAX {
             v.push(Ware::Heart);
         }
         // 장신구는 이 런의 풀에서(캐릭터 전용 `Charm::only`를 거른 것, 상자·실타래와 같다). 전에는 CHARMS 전체라
