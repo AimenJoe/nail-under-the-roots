@@ -184,6 +184,9 @@ async fn main() {
             if is_key_pressed(KeyCode::F4) {
                 view::toggle();
             }
+            if is_key_pressed(KeyCode::F5) {
+                view::toggle_frames();
+            }
             ui::check::end_frame(tuning::VIEW_W, tuning::VIEW_H);
         }
         next_frame().await;

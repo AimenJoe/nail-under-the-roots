@@ -543,6 +543,9 @@ impl Renderer {
         // 그리면 소수점 밀기에 같이 흔들린다.
         self.cam.target = center;
         set_camera(&self.cam);
+        if crate::view::frames() {
+            draw_frames();
+        }
         if w.juice.feel.flash > 0.0 {
             // 벽 쿵 번쩍임. 번쩍임 설정을 따른다(0이면 끈다: 눈이 예민한 사람).
             let k = (w.juice.feel.flash / t::DRILL_WALL_FLASH).min(1.0) * flash_mul.min(1.0);
@@ -946,6 +949,22 @@ impl Renderer {
 
     /// 인게임 HUD(실제 해상도): 반딧불 수, 웨이브·처치, 디버그 줄.
     pub fn draw_hud(&self, ui: &Ui, w: &World, gamepad_count: usize) {
+        if crate::view::frames() {
+            // 비율 틀 범례(개발 전용 글, 0013 예외): 틀은 시야보다 클 수 있어 이름은 보장 영역 안 왼쪽에 모아 쓴다.
+            let out = ui.with_outline();
+            let cur = format!("이 화면 {}×{}", crate::view::w(), crate::view::h());
+            out.text(&cur, 6.0, 22.0, crate::ui::FONT_PX, WHITE);
+            for (i, (name, fw, fh)) in crate::view::FRAMES.iter().enumerate() {
+                let label = format!("{name} {fw}×{fh}");
+                out.text(
+                    &label,
+                    6.0,
+                    32.0 + i as f32 * 10.0,
+                    crate::ui::FONT_PX,
+                    frame_color(i),
+                );
+            }
+        }
         // 내려가는 전환(0156): 단면이 화면을 덮는 동안은 HUD 대신 깊이 숫자만.
         if let Some(d) = w.descent() {
             if d.cover > 0.5 {
@@ -1343,4 +1362,25 @@ fn draw_body_fit(ui: &Ui, r: Rect, tex: &Texture2D, src: Rect, size: f32, body: 
             ..Default::default()
         },
     );
+}
+
+/// 개발 키 F5(0325): 비율마다의 시야와 작업 크기를 시야 가운데에 겹쳐 그린다 — 이 화면에서 어디까지 보이고, 다른 화면에서는 어디까지 보이는지.
+fn draw_frames() {
+    let (vw, vh) = (crate::view::w(), crate::view::h());
+    for (i, (_, fw, fh)) in crate::view::FRAMES.iter().enumerate() {
+        let x = ((vw - fw) / 2.0).floor();
+        let y = ((vh - fh) / 2.0).floor();
+        draw_rectangle_lines(x, y, *fw, *fh, 1.0, frame_color(i));
+    }
+}
+
+fn frame_color(i: usize) -> Color {
+    [
+        Color::new(1.0, 1.0, 1.0, 0.9),
+        Color::new(1.0, 0.85, 0.2, 0.9),
+        Color::new(0.3, 0.9, 1.0, 0.9),
+        Color::new(1.0, 0.4, 0.8, 0.9),
+        Color::new(0.5, 1.0, 0.4, 0.9),
+        Color::new(1.0, 0.3, 0.2, 0.9),
+    ][i % 6]
 }

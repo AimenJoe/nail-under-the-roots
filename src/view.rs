@@ -1,7 +1,7 @@
 //! 시안(화면 채우기): 배율은 정수 그대로 두고, 보이는 넓이만 화면이 정한다 — 시야 = 화면 ÷ 배율.
 //! UI는 가운데 320×180 칸에 그대로 둔다(`margin`만큼 안쪽). 시험·로직의 기본값은 320×180.
 use crate::tuning as t;
-use macroquad::prelude::{vec2, Vec2};
+use macroquad::prelude::{vec2, Rect, Vec2};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
 static W: AtomicU32 = AtomicU32::new(t::VIEW_W as u32);
@@ -14,6 +14,32 @@ static OFF: AtomicBool = AtomicBool::new(false);
 /// 그보다 긴 화면(32:9)만 넘는 만큼 양옆을 비운다(0325). 배율은 **기기 픽셀**로 잰다 — 렌더가 dpi를 곱해 넘긴다.
 pub const MAX_W: f32 = 432.0;
 pub const MAX_H: f32 = 256.0;
+
+/// 작업 크기(0325, 사장 2026-12-03 "네모 여러 개(해상도 비율별)를 겹치고, 모든 네모를 포함하는 네모가 기본 작업 크기"):
+/// 비율마다의 시야를 가운데를 맞춰 겹친 것을 감싸는 네모 = 가장 큰 시야. 크기가 정해진 장면은 이만큼 그린다.
+/// 보장 영역 = 모든 네모가 겹치는 곳 = 320×180 — 걷는 자리·적·꼭 보여야 하는 것은 이 안에.
+pub fn work_rect() -> Rect {
+    let (x, y) = ((t::VIEW_W - MAX_W) / 2.0, (t::VIEW_H - MAX_H) / 2.0);
+    Rect::new(x.floor(), y.floor(), MAX_W, MAX_H)
+}
+
+/// 비율 틀(개발 키 F5로 화면에 그린다): 이름, 그 비율 화면의 시야(정수 배율 자투리까지 쓴 대표 크기).
+pub const FRAMES: [(&str, f32, f32); 6] = [
+    ("16:9", 320.0, 180.0),
+    ("16:10", 320.0, 200.0),
+    ("4:3", 341.0, 256.0),
+    ("20:9", 400.0, 180.0),
+    ("21:9", 426.0, 180.0),
+    ("작업 크기", MAX_W, MAX_H),
+];
+static FRAMES_ON: AtomicBool = AtomicBool::new(false);
+#[cfg(feature = "dev")]
+pub fn toggle_frames() {
+    FRAMES_ON.fetch_xor(true, Relaxed);
+}
+pub fn frames() -> bool {
+    FRAMES_ON.load(Relaxed)
+}
 
 pub fn w() -> f32 {
     W.load(Relaxed) as f32
@@ -75,6 +101,17 @@ mod tests {
             (300.0, 100.0, (1.0, 320, 180)),
         ] {
             assert_eq!(fit(sw, sh), want, "{sw}×{sh}");
+        }
+    }
+
+    /// 비율 틀은 모두 작업 크기 안에, 보장 영역(320×180)은 모두를 덮는다.
+    #[test]
+    fn frames_sit_inside_the_work_size() {
+        let work = work_rect();
+        assert_eq!((work.w, work.h), (MAX_W, MAX_H));
+        for (name, w, h) in FRAMES {
+            assert!(w <= MAX_W && h <= MAX_H, "{name}");
+            assert!(w >= t::VIEW_W && h >= t::VIEW_H, "{name}");
         }
     }
 }

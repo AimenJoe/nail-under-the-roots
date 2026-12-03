@@ -2048,6 +2048,40 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
     let r = w.room.inner;
     let ft = w.biome.floor_tint();
     let wt = w.biome.wall_tint();
+    // 둔덕(0325 작업 크기): 걷는 자리(320×180 안) 밖은 벽 윗면 땅이 작업 크기(432×256)까지 이어진다 — 어느 비율의 화면에서도
+    // 방 둘레가 빈 색이 아니라 땅이다. 색은 벽 윗면 타일(칸 (0,1))의 몸, 그 위에 풀·돌·꽃을 흩뿌린다(걷는 자리와 벼랑은 비운다).
+    let work = crate::view::work_rect();
+    let g = art.tiles_img.get_pixel(1, 20);
+    let ground = Color::new(g.r * wt.r, g.g * wt.g, g.b * wt.b, 1.0);
+    draw_rectangle(work.x, work.y, work.w, work.h, ground);
+    let keep_out = Rect::new(r.x - 12.0, r.y - 36.0, r.w + 24.0, r.h + 48.0);
+    let bits: &[Decor] = if w.biome.dirt_floor() {
+        &[Decor::Tuft, Decor::Pebble, Decor::Pebble]
+    } else {
+        &[
+            Decor::Tuft,
+            Decor::Tuft,
+            Decor::Pebble,
+            Decor::FlowerWhite,
+            Decor::FlowerYellow,
+            Decor::FlowerPink,
+        ]
+    };
+    for cy in (work.y / 16.0).floor() as i32..(work.bottom() / 16.0).ceil() as i32 {
+        for cx in (work.x / 16.0).floor() as i32..(work.right() / 16.0).ceil() as i32 {
+            let (roll, pick) = biome::hash01(cx, cy, 7);
+            if roll > 0.35 {
+                continue;
+            }
+            let x = cx as f32 * 16.0 + ((pick >> 3) % 9) as f32 - 4.0;
+            let y = cy as f32 * 16.0 + ((pick >> 7) % 9) as f32 - 4.0;
+            if keep_out.overlaps(&Rect::new(x, y, 16.0, 16.0)) {
+                continue;
+            }
+            let d = bits[pick as usize % bits.len()];
+            draw_tile(tex, decor_src(d), x, y, wt);
+        }
+    }
     // 바닥
     let cols = (t::VIEW_W / 16.0) as i32;
     let rows = (t::VIEW_H / 16.0).ceil() as i32;
@@ -2080,22 +2114,11 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
         // 빛나는 버섯은 어둠 뒤에 한 번 더 그린다(draw_darkness).
         draw_tile(tex, decor_src(d), x, y, ft);
     }
-    // 좌·우 벽(윗면 8px 폭)
-    for cy in 0..rows {
-        let y = cy as f32 * 16.0;
-        draw_tile(tex, Rect::new(0.0, 16.0, 8.0, 16.0), 0.0, y, wt);
-        draw_tile(tex, Rect::new(8.0, 16.0, 8.0, 16.0), r.right(), y, wt);
-    }
-    // 아래 벽(윗면 위쪽 8px)
-    for cx in 0..cols {
-        draw_tile(
-            tex,
-            Rect::new(0.0, 16.0, 16.0, 8.0),
-            cx as f32 * 16.0,
-            r.bottom(),
-            wt,
-        );
-    }
+    // 좌·우·아래 벽: 둘레 둔덕과 같은 땅으로 바닥 가장자리를 덮는다.
+    let (vw, vh) = (t::VIEW_W, t::VIEW_H);
+    draw_rectangle(0.0, 0.0, r.x, vh, ground);
+    draw_rectangle(r.right(), 0.0, vw - r.right(), vh, ground);
+    draw_rectangle(0.0, r.bottom(), vw, vh - r.bottom(), ground);
     // 위쪽: 윗면(아래 8px, 풀이 늘어진 가장자리) + 벼랑 앞면 16px
     let face_y = r.y - 16.0;
     for cx in 0..cols {
