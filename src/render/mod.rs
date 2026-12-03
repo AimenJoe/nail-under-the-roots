@@ -738,6 +738,9 @@ impl Renderer {
         let Some(tex) = art.title.as_ref() else {
             return;
         };
+        // 그림 둘레(4:3 · 휴대폰에서 320×180 칸 밖)는 검게 — 사장 2026-12-03 "컷씬이나 메뉴는 배경 화면 넣지 않는 게
+        // 다 좋아 보임. 검은 배경으로"(0325). 그림 장면(`draw_illust`)도 둘레가 검다.
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), BLACK);
         let o = ui.px(vec2(0.0, 0.0));
         let k = ui.scale / 2.0;
         draw_texture_ex(
