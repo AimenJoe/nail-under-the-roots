@@ -576,7 +576,8 @@ impl Renderer {
     /// 화면 패스: 렌더 타깃을 정수 배율 + 레터박스로 올리고, 그 배치를 돌려준다.
     /// 시안: 화면이 바뀌면 시야와 렌더 타깃을 다시 맞춘다. 프레임 맨 앞에서 부른다.
     pub fn fit_view(&mut self) {
-        let (_, w, h) = crate::view::fit(screen_width(), screen_height());
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (_, w, h) = crate::view::fit(screen_width() * d, screen_height() * d);
         if !crate::view::set(w, h) {
             return;
         }
@@ -596,12 +597,17 @@ impl Renderer {
     pub fn present(&self) -> Ui {
         set_default_camera();
         clear_background(BLACK);
-        let (scale, _, _) = crate::view::fit(screen_width(), screen_height());
-        let (dw, dh) = (crate::view::w() * scale, crate::view::h() * scale);
-        let x = ((screen_width() - dw) / 2.0).floor();
-        let y = ((screen_height() - dh) / 2.0).floor();
-        // 카메라 소수점만큼 화면 px로 민다(정수 화면 px로 반올림: 배율 4면 게임 px의 1/4 단위로 부드럽게).
-        let shift = (self.subpixel * scale).round();
+        // 배율은 기기 픽셀로 잰다(0325): 논리 픽셀로 재면 dpi가 2.625인 휴대폰은 논리 ×2(기기 ×5.25 — 점이 고르지 않다)에
+        // 양옆이 크게 남았다. 기기 픽셀 정수 배율 `ps`를 논리 좌표로 옮긴 것이 `scale`, 자리도 기기 픽셀에서 내림한다.
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (ps, _, _) = crate::view::fit(screen_width() * d, screen_height() * d);
+        let scale = ps / d;
+        let (pw, ph) = (crate::view::w() * ps, crate::view::h() * ps);
+        let (dw, dh) = (pw / d, ph / d);
+        let x = ((screen_width() * d - pw) / 2.0).floor() / d;
+        let y = ((screen_height() * d - ph) / 2.0).floor() / d;
+        // 카메라 소수점만큼 기기 px로 민다(정수 기기 px로 반올림: 배율 4면 게임 px의 1/4 단위로 부드럽게).
+        let shift = (self.subpixel * ps).round() / d;
         draw_texture_ex(
             &self.rt.texture,
             x - shift.x,
