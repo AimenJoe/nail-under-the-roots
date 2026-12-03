@@ -68,4 +68,6 @@ Using the first image only for the character's look and the second image only fo
 ```
 Keep the camera fixed, straight above. Keep the squirrel's size, proportions and pixel art style exactly as in the first frame. The squirrel digs down into the soil: its front paws scoop fast, left and right, throwing small clumps of soil up and back; then it stops, turns its head to look up at the camera and winks once; then it spins around its body axis like a corkscrew and sinks into the ground, head first, until only the tail tip is visible. Plain dark soil background, no camera movement, no zoom, no extra objects, no text. 3 to 4 seconds.
 ```
-받은 것은 `dig_doto_v1.gif` — `dig_ai.py`를 캐릭터 표로 넓혀 `dig_momo.png`·`dig_doto.png`를 만들고 `dig_row`(옛 32칸)를 걷는다.
+받은 것은 `dig_doto_v1.gif`.
+
+받은 것(2026-12-03): 모모·도토 둘 다 — `dig_ai.py` 표 `CLIPS`로 `dig_momo.png`·`dig_doto.png`, 칸 차례는 `render/descent.rs DIG_CLIPS`(결정 0327 16).

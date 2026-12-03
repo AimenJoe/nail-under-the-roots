@@ -63,10 +63,9 @@ pub struct Art {
     pub sig: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
-    /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 16칸. 줄 0 Naïl(`dig_nail`이 없을 때만), 줄 1 돌아온 모모, 줄 2 돌아온 도토. 땅 단면 전환에서만.
-    pub dig: Option<Texture2D>,
-    /// Naïl의 파 내려가기 영상 30칸(tools/art/dig_ai.py, 0327): `DIG_NAIL_W`×`DIG_NAIL_H` 한 줄. 땅 단면 전환에서만.
-    pub dig_nail: Option<Texture2D>,
+    /// 파 내려가기 영상 30칸(tools/art/dig_ai.py, 0327): `DIG_SHEETS` 차례(캐릭터 표의 `dig`), 장마다 `DIG_W`×`DIG_H` 한 줄.
+    /// 땅 단면 전환에서만. 없으면 그 캐릭터는 안 그린다(흙만 튄다).
+    pub digs: Vec<Option<Texture2D>>,
     /// 컷씬 일러스트(illust::Illust::LOADED 순서, docs/decisions/0039). 없으면 그 장면은 어두운 바탕.
     pub illust: Vec<Option<Texture2D>>,
     /// 타이틀 바탕 640×360(2배 밀도, `tools/art/illust.py` title, 0083). 없으면 예전 선 바탕.
@@ -181,10 +180,16 @@ pub const PROP_CHEST: u32 = 4;
 pub const PROP_CHEST_OPEN: u32 = 5;
 pub const PROP_RIVER_STONE: u32 = 6;
 
-/// dig_nail.png(0327): 영상에서 뽑은 30칸 한 줄. 칸 안에서 몸의 가운데(`DIG_NAIL_MID`)를 옛 32칸 그림의 몸 가운데 자리에 맞춘다.
-pub const DIG_NAIL_W: f32 = 73.0;
-pub const DIG_NAIL_H: f32 = 61.0;
-pub const DIG_NAIL_MID: Vec2 = vec2(36.0, 32.0);
+/// 파 내려가기 영상 그림(0327): 캐릭터 표의 `dig` 번호 차례 — (파일, 칸 안 몸의 가운데). 영상에서 뽑은 30칸 한 줄,
+/// 몸의 가운데를 옛 32칸 그림의 몸 가운데 자리에 맞춘다. 도토는 꼬리가 높아 원본 창을 20px 올려 잘랐다(`dig_ai.py CLIPS`) —
+/// 그만큼(× 배율 0.19 ≈ 4) 몸이 칸 아래에 있다. 칸 차례는 `render/descent.rs DIG_CLIPS`.
+pub const DIG_SHEETS: [(&str, Vec2); 3] = [
+    ("art/dig_nail.png", vec2(36.0, 32.0)),
+    ("art/dig_momo.png", vec2(36.0, 32.0)),
+    ("art/dig_doto.png", vec2(36.0, 36.0)),
+];
+pub const DIG_W: f32 = 73.0;
+pub const DIG_H: f32 = 61.0;
 pub const HUB_CELL: f32 = 48.0;
 pub const HUB_FOOT: f32 = 46.0;
 pub const HUB_STALL: u32 = 0;
@@ -586,12 +591,11 @@ impl Art {
                 "art/den.png",
                 "art/sig.png",
                 "art/tree.png",
-                "art/dig.png",
-                "art/dig_nail.png",
             ]
             .iter()
             .map(|s| s.to_string()),
         );
+        v.extend(DIG_SHEETS.iter().map(|(f, _)| f.to_string()));
         v.extend(BIG_SHEETS.iter().map(|b| b.file.to_string()));
         v.extend(
             crate::illust::Illust::LOADED
@@ -697,13 +701,13 @@ impl Art {
                 }
             }
         }
-        let dig = crate::loading::texture("art/dig.png").await.ok();
-        if let Some(d) = &dig {
-            d.set_filter(FilterMode::Nearest);
-        }
-        let dig_nail = crate::loading::texture("art/dig_nail.png").await.ok();
-        if let Some(d) = &dig_nail {
-            d.set_filter(FilterMode::Nearest);
+        let mut digs = Vec::new();
+        for (file, _) in DIG_SHEETS {
+            let t = crate::loading::texture(file).await.ok();
+            if let Some(d) = &t {
+                d.set_filter(FilterMode::Nearest);
+            }
+            digs.push(t);
         }
         let mut illust = Vec::new();
         for il in crate::illust::Illust::LOADED {
@@ -753,8 +757,7 @@ impl Art {
             den,
             sig,
             tree,
-            dig,
-            dig_nail,
+            digs,
             illust,
         })
     }

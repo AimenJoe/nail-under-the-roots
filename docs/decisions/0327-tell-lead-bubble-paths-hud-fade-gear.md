@@ -117,3 +117,13 @@
   이어하기는 `root_hearts`(이번 런 것)만 적는다 — 남는 것은 기록에서 다시 온다. 옛 이어하기의 심장은 이번 런 것으로 읽는다.
 - 가게의 뿌리 심장은 남는 것까지 더해 상한 5를 본다. 획득 창은 남는 심장이면 "이 심장은 다음 런에도 남는다"(`heart_kept_desc`),
   안내 "줍는 것"에도 한 줄. 시험 `boss_hearts_are_kept_up_to_the_limit_then_count_for_the_run`.
+
+## 16. 모모·도토 파 내려가기 영상(12의 뒤, 사장 2026-12-03 영상 두 편)
+- 원본 `tools/art/sources/ai/sprites/dig_momo_v1.gif`·`dig_doto_v1.gif`(30칸·10fps, 같은 첫 칸 참조로 받음) → `dig_ai.py`를 캐릭터 표
+  `CLIPS`(바탕색·창)로 넓혀 `dig_momo.png`·`dig_doto.png`. 창 크기·배율은 Naïl과 같다(칸 73×61) — 도토만 꼬리가 높아 창을 20px 올리고,
+  게임은 `art::DIG_SHEETS`의 몸 가운데로 맞춘다. Naïl 그림은 점 하나까지 그대로.
+- 영상마다 줄거리는 같지만 칸 번호가 달라 차례를 표로: `render/descent.rs DIG_CLIPS`(파 들어감 끝 · 봄·윙크·돌아섬 줄 · 돌기 줄),
+  캐릭터 표의 `dig` 번호(옛 `dig_row`를 바꿈). 모모는 윙크를 길게 감고 있어(12~18) 셋만 쓰고, 돌기는 회오리 두 칸(24·25).
+  도토는 꼬리를 세운 채 도는 칸이 길어(20~29) 덜 가라앉은 넷(20~23)을 돌린다. 가라앉는 칸(26~)은 셋 다 안 쓴다.
+- 옛 코드 그림 `dig.png`(`dig.py`)는 게임이 더는 읽지 않는다 — Steam 업적 아이콘 하나(`tools/steam/achievement_icons.py`)만 쓴다.
+- 확인용 줄 "출구: 모모"·"출구: 도토"(`Scenario::Exit(캐릭터)`). 시험 `every_character_has_a_dig_clip`.
