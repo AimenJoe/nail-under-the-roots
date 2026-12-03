@@ -475,11 +475,12 @@ impl Renderer {
             draw_charge_under(&w.player, alpha);
             draw_jump_aim(w, alpha);
             draw_chain_aim(w, alpha);
-            draw_telegraphs(w, alpha);
             if self.cut.is_some() {
                 draw_mushrooms(art, w, cam);
             }
             self.draw_lamp_shadows(art, w, alpha, cam);
+            // 예고는 빛 그림자 위에(0326): 그림자 밑에 깔리면 버섯 곁에서 테두리까지 묻혔다.
+            draw_telegraphs(w, alpha);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);

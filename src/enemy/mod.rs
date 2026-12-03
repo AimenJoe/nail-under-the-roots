@@ -139,6 +139,8 @@ pub enum Event {
     Slam(Vec2, bool),
     /// 보스가 체력 반 아래에서 2단계로 깨어났다(그 자리, 0233). 한 싸움에 한 번.
     Rouse(Vec2),
+    /// 몸의 번쩍이 켜졌다(0326, `STRIKE_CUE_LEAD`): 소리 '팅'.
+    Glint,
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -420,6 +422,32 @@ impl Enemy {
         Some(tele_progress(time, dur))
     }
 
+    /// 공격이 닿기까지 남은 초와 준비 전체의 초(0326, 몸의 번쩍이 본다). 곧게 오는 돌진은 예고 + **몸이 닿는 때**(`lane_eta`,
+    /// 길 밖이면 길 끝), 그 밖은 예고 끝(뛰기의 웅크림·던지기의 조준·발 구르기). 준비 중이 아니면 None.
+    pub fn strike_clock(&self) -> Option<(f32, f32)> {
+        let (time, total) = match self.state {
+            State::Windup { time } => (time, self.windup() + self.lane_eta),
+            State::Charge { time, dir } if dir == self.lane_dir => {
+                (self.windup() + time, self.windup() + self.lane_eta)
+            }
+            State::Aim { time } | State::Crouch { time, .. } => (time, self.windup()),
+            // 울기(부하 부르기·도토리 묻기)는 맞는 공격이 아니라 빼고, 토끼풀의 발 구르기는 넣는다.
+            State::Thump { time } => (time, self.thump_windup()),
+            _ => return None,
+        };
+        let left = total - time;
+        (left > 0.0).then_some((left, total))
+    }
+
+    /// 몸의 번쩍(0326): 켜져 있으면 진행 0..1. 닿기 `STRIKE_CUE_LEAD`초 전부터 `STRIKE_CUE_TIME`초 동안
+    /// (준비가 짧으면 그 70% 앞에서).
+    pub fn strike_cue(&self) -> Option<f32> {
+        let (left, total) = self.strike_clock()?;
+        let lead = t::STRIKE_CUE_LEAD.min(total * 0.7);
+        let k = (lead - left) / t::STRIKE_CUE_TIME;
+        (0.0..1.0).contains(&k).then_some(k)
+    }
+
     /// 받아칠 수 있는 공격인가(0160): 곧게 오는 돌진(물기·구르기·내리꽂기도 `Charge`)만. 내려앉기·튀어나오기는
     /// 둘레 공격이라 안 된다. 예고도 띠·점선(황금) ↔ 고리(진홍, ✕)로 갈린다.
     pub fn parryable(&self) -> bool {
@@ -613,6 +641,7 @@ impl Enemy {
             events,
         };
         let was_charging = matches!(self.state, State::Charge { .. });
+        let cue_before = self.strike_cue().is_some();
         match self.state {
             State::Stunned { time } => self.tick_stunned(&mut c, time),
             State::Approach
@@ -651,6 +680,9 @@ impl Enemy {
             self.lane_mem = 0.0;
         }
         self.lane_mem = self.lane_fill().unwrap_or(0.0);
+        if !cue_before && self.strike_cue().is_some() {
+            c.events.push(Event::Glint);
+        }
         self.after_think(room, dt);
     }
 
@@ -1212,6 +1244,38 @@ mod tests {
             );
         }
         assert_eq!(e.hp, hp, "느리게 닿으면 쿵이 아니다");
+    }
+
+    /// 몸의 번쩍(0326): 돌진하는 들쥐가 몸이 닿기 `STRIKE_CUE_LEAD`초 앞에서 한 번 번쩍(`Event::Glint` 하나)하고,
+    /// 그 순간부터 닿기까지가 앞섬과 맞다(한 틱 안).
+    #[test]
+    fn strike_cue_glints_once_before_the_body_lands() {
+        let room = Room::new();
+        let mut ev = Vec::new();
+        let mut pr = Vec::new();
+        let at = room.center();
+        let mut e = Enemy::new(Kind::FieldMouse, at);
+        let player = at + vec2(60.0, 0.0);
+        let mut cue_at = None;
+        let mut hit_at = None;
+        for n in 0..600 {
+            let before = ev.len();
+            e.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            if ev[before..].iter().any(|x| matches!(x, Event::Glint)) {
+                assert!(cue_at.is_none(), "번쩍은 한 번");
+                cue_at = Some(n);
+            }
+            if (e.pos - player).length() <= e.radius() + 8.0 && hit_at.is_none() {
+                hit_at = Some(n);
+                break;
+            }
+        }
+        let (c, h) = (cue_at.expect("번쩍"), hit_at.expect("닿는다"));
+        let lead = (h - c) as f32 * t::TICK_DT;
+        assert!(
+            (lead - t::STRIKE_CUE_LEAD).abs() < 0.06,
+            "번쩍에서 닿기까지 {lead}초"
+        );
     }
 
     /// 토끼풀(0165): 발 구르기(Thump 이벤트) → 높이 뛰기 → 가까우면 두 번 차기(첫 발을 받아치면 끊김), 반 아래면 한 번 품기
