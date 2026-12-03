@@ -78,6 +78,8 @@ pub struct Ui {
     pub base: Option<Font>,
     /// 글자에 1게임 px 어두운 테두리(`with_outline`). 바쁜 배경 위의 글(타이틀)용.
     pub outline: bool,
+    /// 이 UI로 그리는 모든 것의 불투명도 배율(1 = 그대로). 플레이어가 곁에 오면 HUD 조각이 옅어진다(`faded`, 0327).
+    pub fade: f32,
 }
 
 impl Ui {
@@ -117,6 +119,22 @@ impl Ui {
         }
     }
 
+    /// 같은 배치에 불투명도 배율을 곱한 것(0327).
+    pub fn faded(&self, k: f32) -> Ui {
+        Ui {
+            fade: self.fade * k,
+            ..self.clone()
+        }
+    }
+
+    /// 색에 불투명도 배율을 곱한다. UI 함수를 거치지 않고 바로 그리는 HUD 조각이 쓴다.
+    pub fn tint(&self, c: Color) -> Color {
+        Color {
+            a: c.a * self.fade,
+            ..c
+        }
+    }
+
     /// 논리 좌표 → 화면 px.
     pub fn px(&self, p: Vec2) -> Vec2 {
         vec2(self.ox + p.x * self.scale, self.oy + p.y * self.scale)
@@ -124,12 +142,12 @@ impl Ui {
 
     pub fn rect(&self, r: Rect, c: Color) {
         let p = self.px(vec2(r.x, r.y));
-        draw_rectangle(p.x, p.y, r.w * self.scale, r.h * self.scale, c);
+        draw_rectangle(p.x, p.y, r.w * self.scale, r.h * self.scale, self.tint(c));
     }
 
     /// 논리 좌표 세 점의 삼각형(화살표 같은 작은 표시).
     pub fn tri(&self, a: Vec2, b: Vec2, c: Vec2, col: Color) {
-        draw_triangle(self.px(a), self.px(b), self.px(c), col);
+        draw_triangle(self.px(a), self.px(b), self.px(c), self.tint(col));
     }
 
     /// 텍스처 한 칸을 논리 좌표 (x, y)에 원래 크기 × 배율로 찍는다.
@@ -139,7 +157,7 @@ impl Ui {
             tex,
             p.x,
             p.y,
-            tint,
+            self.tint(tint),
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(vec2(src.w * self.scale, src.h * self.scale)),
@@ -152,18 +170,25 @@ impl Ui {
         #[cfg(feature = "dev")]
         check::frame(r);
         let p = self.px(vec2(r.x, r.y));
-        draw_rectangle_lines(p.x, p.y, r.w * self.scale, r.h * self.scale, self.scale, c);
+        draw_rectangle_lines(
+            p.x,
+            p.y,
+            r.w * self.scale,
+            r.h * self.scale,
+            self.scale,
+            self.tint(c),
+        );
     }
 
     pub fn line(&self, a: Vec2, b: Vec2, c: Color) {
         let (a, b) = (self.px(a), self.px(b));
-        draw_line(a.x, a.y, b.x, b.y, self.scale, c);
+        draw_line(a.x, a.y, b.x, b.y, self.scale, self.tint(c));
     }
 
     /// 굵기 `w`(논리 px) 선.
     pub fn line_w(&self, a: Vec2, b: Vec2, w: f32, c: Color) {
         let (a, b) = (self.px(a), self.px(b));
-        draw_line(a.x, a.y, b.x, b.y, self.scale * w, c);
+        draw_line(a.x, a.y, b.x, b.y, self.scale * w, self.tint(c));
     }
 
     fn params(&self, size: f32, c: Color) -> TextParams<'_> {
@@ -210,7 +235,7 @@ impl Ui {
                         r.w * self.scale,
                         r.h * self.scale,
                         self.scale,
-                        Color::new(KEY_EDGE.r, KEY_EDGE.g, KEY_EDGE.b, c.a),
+                        self.tint(Color::new(KEY_EDGE.r, KEY_EDGE.g, KEY_EDGE.b, c.a)),
                     );
                     let kc = Color::new(KEY_TEXT.r, KEY_TEXT.g, KEY_TEXT.b, c.a);
                     self.plain_text(&seg, cx + KEY_PAD, y, size, kc);
@@ -227,6 +252,7 @@ impl Ui {
 
     /// 표식 없는 글 한 줄(테두리 켜졌으면 테두리).
     fn plain_text(&self, s: &str, x: f32, y: f32, size: f32, c: Color) {
+        let c = self.tint(c);
         let p = self.px(vec2(x, y + size * 0.8));
         if self.outline {
             // 상하좌우 1게임 px에 어두운 글자를 먼저: 가는 획(Galmuri Condensed)이 뒤의 선과 겹쳐 끊겨 보이지 않게.

@@ -243,6 +243,35 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     ui.tri(tip, p + dir * 5.0 + n * 4.0, p + dir * 5.0 - n * 4.0, col);
 }
 
+thread_local! {
+    /// 이 프레임 플레이어 몸이 덮는 화면 칸(실제 px). `draw_hud`가 맨 앞에 적는다.
+    static BODY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// 플레이어 몸(발밑에서 위로 그림 높이만큼)의 화면 칸을 적어 둔다(0327). 월드 → 화면은 말풍선과 같은 셈.
+pub(super) fn note_body(base: &Ui, w: &World) {
+    let p = w.player.pos - w.adv.cam - crate::view::margin();
+    let a = base.px(vec2(p.x - 9.0, p.y - 24.0));
+    let r = Rect::new(a.x, a.y, 18.0 * base.scale, 28.0 * base.scale);
+    BODY.with(|b| b.set(w.player.is_alive().then_some(r)));
+}
+
+/// HUD 조각 `r`(이 `ui`의 논리 좌표)이 플레이어 몸에서 얼마나 떨어졌나에 따른 불투명도(0327, 사장 2026-12-03 "주인공이 HUD 근처로
+/// 가면 HUD가 좀 더 투명해져야 할 듯.. 가려져서 안 보이는 오브젝트들이 있음"): 겹치면 `HUD_FADE_MIN`, `HUD_FADE_REACH` px 밖이면 1.
+/// 위치의 함수라 걸음에 따라 부드럽게 바뀐다.
+pub(super) fn near_fade(ui: &Ui, r: Rect) -> f32 {
+    let Some(b) = BODY.with(|b| b.get()) else {
+        return 1.0;
+    };
+    let a = ui.px(vec2(r.x, r.y));
+    let r = Rect::new(a.x, a.y, r.w * ui.scale, r.h * ui.scale);
+    let dx = (r.x - b.right()).max(b.x - r.right()).max(0.0);
+    let dy = (r.y - b.bottom()).max(b.y - r.bottom()).max(0.0);
+    let gap = dx.hypot(dy) / ui.scale;
+    let k = (gap / t::HUD_FADE_REACH).clamp(0.0, 1.0);
+    t::HUD_FADE_MIN + (1.0 - t::HUD_FADE_MIN) * k
+}
+
 pub(super) fn hud_plate(ui: &Ui, r: Rect) {
     ui.rect(r, Color::new(0.06, 0.04, 0.08, 0.62));
     ui.rect_lines(r, Color::new(0.02, 0.01, 0.03, 0.75));
@@ -266,6 +295,7 @@ pub(super) fn draw_minimap(ui: &Ui, w: &World) {
         size.x + 6.0,
         size.y + 6.0,
     );
+    let ui = &ui.faded(near_fade(ui, plate));
     hud_plate(ui, plate);
     minimap::draw_ui(
         ui,
@@ -289,10 +319,9 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
     );
     let hx = x0 + 2.0 * (size + gap) + 2.0;
     let hw = ui.text_w(&hint, crate::ui::FONT_PX);
-    hud_plate(
-        ui,
-        Rect::new(x0 - 3.0, y0 - 3.0, hx + hw + 4.0 - (x0 - 3.0), size + 6.0),
-    );
+    let plate = Rect::new(x0 - 3.0, y0 - 3.0, hx + hw + 4.0 - (x0 - 3.0), size + 6.0);
+    let ui = &ui.faded(near_fade(ui, plate));
+    hud_plate(ui, plate);
     let out = ui.with_outline();
     let flash_on = w.inv.bag.flash > 0.0 && ((w.inv.bag.flash * 8.0) as i32) % 2 == 0;
     for (i, c) in Consumable::ALL.iter().enumerate() {
@@ -335,18 +364,18 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
         match c {
             Consumable::Berry => {
                 // 산딸기(0178): 바닥 아이템과 같은 송이 그림, 칸 크기에 맞춰 반 배율.
-                super::props::draw_berry(center.x, center.y + k * 0.5, k * 0.5, dim);
+                super::props::draw_berry_a(center.x, center.y + k * 0.5, k * 0.5, dim, ui.fade);
             }
             Consumable::Worm => {
                 if n > 0 {
-                    draw_worm(center, w.time * 6.0, k * 0.75);
+                    super::actors::draw_worm_a(center, w.time * 6.0, k * 0.75, ui.fade);
                 } else {
                     draw_rectangle(
                         center.x - 4.0 * k,
                         center.y - 0.5 * k,
                         8.0 * k,
                         2.0 * k,
-                        Color::new(0.4, 0.3, 0.35, 1.0),
+                        ui.tint(Color::new(0.4, 0.3, 0.35, 1.0)),
                     );
                 }
             }
@@ -721,8 +750,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>) {
-    let ui = &base.pin(-1, -1);
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, left_fade: f32) {
+    let ui = &base.pin(-1, -1).faded(left_fade);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
     for i in 0..w.player.stats.max_hp {
@@ -791,7 +820,9 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>) {
     let bw = 34.0;
     // 필살기를 못 냈다(0149): 게이지 판이 좌우로 떨고 붉은 테두리.
     let x = t::VIEW_W - 4.0 - bw + deny_shake(w.juice.deny[0]);
-    hud_plate(ui, Rect::new(x - 3.0, -1.0, bw + 6.0, 16.0));
+    let plate = Rect::new(x - 3.0, -1.0, bw + 6.0, 16.0);
+    let ui = &ui.faded(near_fade(ui, plate));
+    hud_plate(ui, plate);
     let frame = Color::new(0.02, 0.01, 0.03, 1.0);
     ui.rect(Rect::new(x - 1.0, 1.0, bw + 2.0, 5.0), frame);
     ui.rect(Rect::new(x, 2.0, bw, 3.0), dark);

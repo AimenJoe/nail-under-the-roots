@@ -352,6 +352,7 @@ impl App {
                     if WEAPONS[w].kind == self.world.character.weapon_kind() {
                         self.inventory.equipped = Some(w);
                         self.apply_equipped();
+                        self.remember_gear();
                         self.sfx.play(crate::sfx::Id::Claw(2));
                     }
                 }
@@ -367,6 +368,7 @@ impl App {
                         charms.push(c);
                     }
                     self.world.refresh_stats();
+                    self.remember_gear();
                     self.sfx.play(crate::sfx::Id::Claw(1));
                 }
                 None => {}

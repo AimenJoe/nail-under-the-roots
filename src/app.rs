@@ -306,6 +306,12 @@ impl Inventory {
             .any(|s| matches!(s, Some(Item::Weapon(x)) if *x == w))
     }
 
+    fn has_charm(&self, c: usize) -> bool {
+        self.slots
+            .iter()
+            .any(|s| matches!(s, Some(Item::Charm(x)) if *x == c))
+    }
+
     /// 장신구를 빈 칸에 넣는다. 이미 있으면 그대로.
     fn add_charm(&mut self, c: usize) {
         if !self.fits_charm(c)
@@ -1382,6 +1388,12 @@ impl App {
             // 큰 나무 덤(0246)이 최대 체력을 올렸으면 그만큼 채워서 시작(시나리오가 정한 체력은 그대로 두고 더하기만).
             let before = self.world.player.stats.max_hp;
             self.world.refresh_stats();
+            // 다시 낀 장신구가 칸보다 많으면(칸을 늘리던 재주를 바꿨다) 먼저 낀 것부터 남긴다(0327).
+            let slots = self.world.player.stats.charm_slots();
+            if self.world.inv.charms.len() > slots {
+                self.world.inv.charms.truncate(slots);
+                self.world.refresh_stats();
+            }
             let gained = self.world.player.stats.max_hp - before;
             if gained > 0 {
                 self.world.player.heal(gained);
@@ -1480,6 +1492,43 @@ impl App {
                 }
             }
         }
+        // 지난 런에 낀 것을 다시(0327): 무기는 가방에 있으면, 장신구는 가방에 든 것만(칸 수는 재주가 정해진 뒤 `fit_charms`).
+        if s == Scenario::Normal && self.inventory.equipped.is_some() {
+            let (wk, ck) = (
+                crate::profile::key::gear_weapon(ch),
+                crate::profile::key::gear_charms(ch),
+            );
+            if let Some(w) = self.profile.count(&wk).checked_sub(1) {
+                let w = w as usize;
+                if w < WEAPONS.len() && self.inventory.has(w) {
+                    self.inventory.equipped = Some(w);
+                }
+            }
+            let mask = self.profile.count(&ck);
+            self.world.inv.charms = (0..CHARMS.len().min(32))
+                .filter(|&c| mask & (1 << c) != 0 && self.inventory.has_charm(c))
+                .collect();
+        }
+    }
+
+    /// 낀 무기·장신구를 기록에(0327) — 다음 런 시작 때 다시 낀다. 이야기 런만(개발 시나리오는 기록을 건드리지 않는다).
+    pub(crate) fn remember_gear(&mut self) {
+        if !self.recording() {
+            return;
+        }
+        let ch = self.world.character;
+        let w = self.inventory.equipped.map_or(0, |w| w as u32 + 1);
+        let mask = self
+            .world
+            .inv
+            .charms
+            .iter()
+            .filter(|&&c| c < 32)
+            .fold(0u32, |m, &c| m | (1 << c));
+        self.profile
+            .set_count(&crate::profile::key::gear_weapon(ch), w);
+        self.profile
+            .set_count(&crate::profile::key::gear_charms(ch), mask);
     }
 
     /// 첫 장면: 마을·지름길(숙련자)·오프닝 컷씬·튜토리얼·가장 깊은 곳·실의 꿈·이야기 미리보기.
@@ -2386,6 +2435,7 @@ impl App {
                 if self.inventory.equipped.is_none() && self.inventory.fits(w) {
                     self.inventory.equipped = Some(w);
                     self.apply_equipped();
+                    self.remember_gear();
                 }
             }
             crate::world::Gift::Charm(c) => self.inventory.add_charm(c),

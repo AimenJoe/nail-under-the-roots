@@ -637,6 +637,7 @@ impl Renderer {
             font: self.fonts.for_lang(crate::i18n::lang()),
             base: self.fonts.base.clone(),
             outline: false,
+            fade: 1.0,
         };
         let key = (
             crate::i18n::lang(),
@@ -994,6 +995,8 @@ impl Renderer {
             .map(|s| &s.sheet);
         // 0325: HUD 조각을 시야의 가장자리에 붙인다.
         let base = ui;
+        // HUD 조각은 플레이어가 곁에 오면 옅어진다(0327): 플레이어 몸이 화면의 어디에 있나를 먼저 적어 둔다.
+        hud::note_body(base, w);
         let ui = &base.pin(-1, -1);
         // 왼쪽 위 바탕판(0091): 체력·반딧불·씨앗이 밝은 바닥 위에서 묻혔다. 오른쪽 끝은 가운데 이름표가 피한다(0253).
         let left_end = {
@@ -1001,10 +1004,13 @@ impl Renderer {
             let sx = gx + 7.0 + ui.text_w(&w.inv.glowbugs.to_string(), crate::ui::FONT_PX) + 6.0;
             let tx = if sheet.is_some() { sx + 9.0 } else { sx + 5.0 };
             let end = tx + ui.text_w(&w.inv.seeds.to_string(), crate::ui::FONT_PX);
-            hud_plate(ui, Rect::new(0.0, -1.0, end + 3.0, 13.0));
             end + 3.0
         };
-        draw_hud_bars(base, w, sheet);
+        // 왼쪽 위 덩어리(바탕판 + 실뿌리 줄)는 한 번에 옅어진다.
+        let tl = hud::near_fade(ui, Rect::new(0.0, -1.0, left_end, 22.0));
+        let ui = &ui.faded(tl);
+        hud_plate(ui, Rect::new(0.0, -1.0, left_end, 13.0));
+        draw_hud_bars(base, w, sheet, tl);
         let out = ui.with_outline();
         // 반딧불: 체력 칸 오른쪽. 숫자는 언어 폰트(숫자는 모든 폰트에 있다). 글자 윗부분이 화면 밖으로 잘리지 않게 y ≥ 1.
         let x = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -1061,31 +1067,8 @@ impl Renderer {
         self.draw_boss_card(base, w);
         draw_exit_mark(base, w);
         let ui = &base.pin(0, -1);
-        if let Some((text, time)) = w.juice.toast {
-            let s = crate::i18n::tr(text);
-            let a = (time / 0.4).min(1.0);
-            // 긴 알림(물웅덩이 등)이 한 줄로 화면 폭을 넘어 오른쪽 위 HUD(게이지·마을 씨앗)와 겹쳤다(사장 피드백
-            // 2026-10-26). 가운데 TOAST_W 안에서 줄을 바꾼다. 양옆 HUD 자리는 비운다.
-            const TOAST_W: f32 = 196.0;
-            let lines = crate::ui::wrap(ui, s, TOAST_W - 14.0, crate::ui::FONT_PX);
-            let tw = lines
-                .iter()
-                .map(|l| ui.text_w(l, crate::ui::FONT_PX))
-                .fold(0.0, f32::max)
-                + 14.0;
+        if let Some((r, lines, a)) = toast_box(ui, w) {
             let line_h = crate::ui::FONT_PX + 2.0;
-            // 마을은 오른쪽 위에 마을 씨앗·맡긴 반딧불 두 줄(y 14~39)이 있어 그 아래로.
-            let top = if w.adv.place == crate::adventure::Place::Village {
-                44.0
-            } else {
-                26.0
-            };
-            let r = Rect::new(
-                (160.0 - tw / 2.0).round(),
-                top,
-                tw.round(),
-                lines.len() as f32 * line_h + 4.0,
-            );
             ui.rect(r, Color::new(0.07, 0.05, 0.09, 0.9 * a));
             ui.rect_lines(r, Color::new(0.90, 0.71, 0.47, a));
             for (i, l) in lines.iter().enumerate() {
@@ -1388,4 +1371,34 @@ fn frame_color(i: usize) -> Color {
         Color::new(0.5, 1.0, 0.4, 0.9),
         Color::new(1.0, 0.3, 0.2, 0.9),
     ][i % 6]
+}
+
+/// 화면 위 가운데 알림(토스트)의 칸·줄·투명도. `ui`는 위 가운데에 붙인 것(`pin(0, -1)`). 말 걸기 말풍선이 이 칸을 피한다(0327).
+pub fn toast_box(ui: &Ui, w: &World) -> Option<(Rect, Vec<String>, f32)> {
+    let (text, time) = w.juice.toast?;
+    let s = crate::i18n::tr(text);
+    let a = (time / 0.4).min(1.0);
+    // 긴 알림(물웅덩이 등)이 한 줄로 화면 폭을 넘어 오른쪽 위 HUD(게이지·마을 씨앗)와 겹쳤다(사장 피드백
+    // 2026-10-26). 가운데 TOAST_W 안에서 줄을 바꾼다. 양옆 HUD 자리는 비운다.
+    const TOAST_W: f32 = 196.0;
+    let lines = crate::ui::wrap(ui, s, TOAST_W - 14.0, crate::ui::FONT_PX);
+    let tw = lines
+        .iter()
+        .map(|l| ui.text_w(l, crate::ui::FONT_PX))
+        .fold(0.0, f32::max)
+        + 14.0;
+    let line_h = crate::ui::FONT_PX + 2.0;
+    // 마을은 오른쪽 위에 마을 씨앗·맡긴 반딧불 두 줄(y 14~39)이 있어 그 아래로.
+    let top = if w.adv.place == crate::adventure::Place::Village {
+        44.0
+    } else {
+        26.0
+    };
+    let r = Rect::new(
+        (160.0 - tw / 2.0).round(),
+        top,
+        tw.round(),
+        lines.len() as f32 * line_h + 4.0,
+    );
+    Some((r, lines, a))
 }

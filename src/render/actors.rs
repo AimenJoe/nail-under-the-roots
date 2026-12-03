@@ -934,13 +934,18 @@ fn draw_reviving(pos: Vec2, face_left: bool, k: f32) {
 
 /// 쥬시 지렁이: 꿈틀대는 분홍 마디 + 반들거리는 하이라이트. `k`는 크기 배율(1 = 월드, HUD는 더 크게).
 pub fn draw_worm(p: Vec2, ph: f32, k: f32) {
+    draw_worm_a(p, ph, k, 1.0)
+}
+
+/// 불투명도 `a`까지(HUD 퀵 슬롯이 옅어질 때, 0327). 받은 그림이 없을 때의 코드 그림은 늘 불투명.
+pub fn draw_worm_a(p: Vec2, ph: f32, k: f32, a: f32) {
     // 받은 그림(`loot.png`, 사장 2026-11-30): 한 칸 그림이라 꿈틀거림은 좌우를 번갈아 뒤집고 한 점 들썩여서.
     let wig = ph.sin();
     if crate::art::draw_loot_art(
         crate::art::LOOT_WORM,
         vec2(p.x, p.y + (wig * 0.5 * k).round()),
         k,
-        WHITE,
+        Color::new(1.0, 1.0, 1.0, a),
         wig > 0.0,
     ) {
         return;

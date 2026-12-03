@@ -72,6 +72,15 @@ pub mod key {
     pub const KNOT_PICK: &str = "knot_pick";
     pub const KNOT_NEW: &str = "knot_new";
 
+    /// 캐릭터마다 마지막으로 낀 무기(WEAPONS 번호 + 1, 0 = 없음)와 낀 장신구(CHARMS 번호 비트, 0327):
+    /// 다음 런 시작 때 가방에 있으면 다시 낀다(사장 2026-12-03 "장비했던 무기랑 장신구도 런마다 초기화 되네?").
+    pub fn gear_weapon(character: impl std::fmt::Debug) -> String {
+        format!("gear.{character:?}.weapon")
+    }
+    pub fn gear_charms(character: impl std::fmt::Debug) -> String {
+        format!("gear.{character:?}.charms")
+    }
+
     /// 캐릭터별 클리어 수.
     pub fn clears(character: impl std::fmt::Debug) -> String {
         format!("clears.{character:?}")
