@@ -33,9 +33,13 @@
 - EN: A light to hand on. Give lanterns to your neighbors in the village and hear their stories, grow flowers and berries in a small garden between runs, and meet a redrawn Naïl. Weapons, charms and pickups have new art, Great Tree cells are easier to read, and floor attack warnings are fainter.
 - KO: 건네주는 빛. 마을에서 이웃에게 등불을 건네고 이야기를 듣고, 작은 텃밭에서 꽃과 산딸기를 키우고, 새로 그린 나일을 만난다. 무기·장신구·줍는 것에 새 그림이 생겼고, 큰 나무의 칸이 더 잘 읽히며, 바닥의 공격 예고가 더 옅어졌다.
 
-### 이 버전의 새로운 기능 (1.0.3 — 첫 제출이 이 판이 되면 맨 앞에 "First Microsoft Store release." / "Microsoft Store 첫 출시."를 붙인다)
+### (쓰지 않음 — MS Store는 1.0.2 다음에 1.0.4로, 사장 2026-12-03) 이 버전의 새로운 기능 (1.0.3 — 첫 제출이 이 판이 되면 맨 앞에 "First Microsoft Store release." / "Microsoft Store 첫 출시."를 붙인다)
 - EN: Burrow maps and light. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light now cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open. The route map at the end of a burrow can be closed and reopened.
 - KO: 굴의 지도와 빛. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다. 굴 끝의 길 지도는 닫았다 다시 열 수 있다.
+
+### 이 버전의 새로운 기능 (1.0.4 — 1.0.2 다음에 내는 판. MS Store에는 1.0.3을 내지 않으니 1.0.3의 것까지 함께 적었다. 첫 제출이 이 판이 되면 맨 앞에 "First Microsoft Store release." / "Microsoft Store 첫 출시."를 붙인다)
+- EN: Edge to edge, burrow maps and light. The game now fills 16:10, 4:3 and ultrawide screens without black borders, with pixels still crisp. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open.
+- KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
 ### 기능
 - EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo or Doto / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
