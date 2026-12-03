@@ -4,7 +4,8 @@
 
 원본: `sources/ai/sprites/dig_<캐릭터>_v1.gif`(사장이 받은 영상 30칸·10fps, 640×360, 바탕 짙은 흙색 — 캐릭터마다 `CLIPS`의 `bg`).
 칸 차례는 영상마다 조금 다르다(게임 쪽 표 `render/descent.rs DIG_CLIPS`): Naïl 0~9 파 들어감 · 10~17 봄 · 18 윙크 · 19~21 돌아섬 ·
-22~25 뱅글뱅글 · 26~29 가라앉음, 모모 0~10 · 11 봄 · 12~18 윙크 · 19~23 돌아서 뜀 · 24~25 회오리 · 26~29 꼬리만,
+22~25 뱅글뱅글 · 26~29 가라앉음, 모모는 두 영상을 이었다(`TAKES` — v2 0~9 · 10~11 고개 듦 · 12~19 윙크 · 20~22 머리부터 파고듦 ·
+23~29 꼬리만 + v1 회오리 24·25 → 시트 30·31, 32칸),
 도토 0~10 · 11~13 봄 · 14~16 윙크 · 17~19 돌아섬 · 20~29 꼬리를 세운 채 뱅글뱅글 가라앉음.
 
 영상은 점 격자가 없다(압축으로 흐려짐) → `sprite_ai`의 칸마다 그림 둘레로 자르는 줄이기를 쓰지 않고(칸마다 자리가 달라지면
@@ -34,6 +35,11 @@ CLIPS = {
     "momo": ((48, 38, 28), (128, 20, 512, 340)),
     "doto": ((47, 38, 29), (128, 0, 512, 320)),
 }
+# 칸을 어느 영상의 어느 칸에서 가져오나(없으면 `dig_<캐릭터>_v1.gif`의 30칸). 모모(사장 2026-12-03 "이거랑 우리꺼랑 조합 가능?"):
+# 다시 받은 영상 v2(뒤돌아 머리부터 파고들며 가라앉음 — 회오리 없음) 30칸 + 첫 영상 v1의 회오리 두 칸(24·25 → 시트 30·31).
+TAKES = {
+    "momo": [("dig_momo_v2.gif", range(30)), ("dig_momo_v1.gif", (24, 25))],
+}
 SCALE = 0.19                # 원본 px → 게임 px: 앞을 본 몸 폭 ≈ 24(옛 32칸 그림의 25와 비슷)
 TOL, STRIP, INK_SHARE = 40, 6, 0.3
 DARK = 34                   # 밝기(BT.601) 이 아래 = 외곽선·눈
@@ -60,14 +66,20 @@ def frames(name):
     bg, win = CLIPS[name]
     bg = np.array(bg)
     out = []
-    for f in ImageSequence.Iterator(Image.open(SRC / f"dig_{name}_v1.gif")):
-        a = np.asarray(f.convert("RGB")).astype(int)[win[1]:win[3], win[0]:win[2]]
-        keep = np.abs(a - bg).sum(-1) > TOL
-        dark = lum(a) < DARK
-        rim = grow(~keep, STRIP)
-        out.append((a, keep & ~(dark & rim), keep & dark & ~rim))
-    assert len(out) == FRAMES, len(out)
-    return out
+    for file, pick in TAKES.get(name, [(f"dig_{name}_v1.gif", range(FRAMES))]):
+        clip = [f.convert("RGB") for f in ImageSequence.Iterator(Image.open(SRC / file))]
+        assert len(clip) == FRAMES, (file, len(clip))
+        out += [clip[i] for i in pick]
+    return [cut(f, bg, win) for f in out]
+
+
+def cut(f, bg, win):
+    """칸 하나 → (창 그림, 남길 점, 눈 점)."""
+    a = np.asarray(f).astype(int)[win[1]:win[3], win[0]:win[2]]
+    keep = np.abs(a - bg).sum(-1) > TOL
+    dark = lum(a) < DARK
+    rim = grow(~keep, STRIP)
+    return a, keep & ~(dark & rim), keep & dark & ~rim
 
 
 def shrink(a, keep, ink, pal):
@@ -109,4 +121,4 @@ if __name__ == "__main__":
     for name in CLIPS:
         sheet = build(name)
         Image.fromarray(sheet, "RGBA").save(out / f"dig_{name}.png")
-        print(name, sheet.shape[1] // FRAMES, sheet.shape[0])
+        print(name, sheet.shape[1], sheet.shape[0])
