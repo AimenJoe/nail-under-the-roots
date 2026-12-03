@@ -81,20 +81,38 @@ pub struct Ui {
 }
 
 impl Ui {
-    /// 시안: 같은 UI를 시야의 가장자리에 붙인 것. `ax`·`ay`가 -1이면 왼쪽·위, 1이면 오른쪽·아래, 0이면 가운데 칸 그대로.
+    /// 같은 UI를 시야의 가장자리에 붙인 것(0325). `ax`·`ay`가 -1이면 왼쪽·위, 1이면 오른쪽·아래, 0이면 가운데 칸 그대로.
+    /// 노치·홈 막대가 가리는 쪽은 안전 영역만큼 안쪽으로(`safe_area::push`).
     pub fn pin(&self, ax: i8, ay: i8) -> Ui {
+        self.pin_with(ax, ay, crate::safe_area::insets())
+    }
+
+    /// 안전 영역을 보지 않고 시야 끝까지(영화 띠처럼 화면 끝을 덮는 것).
+    pub fn bleed(&self, ax: i8, ay: i8) -> Ui {
+        self.pin_with(ax, ay, [0.0; 4])
+    }
+
+    fn pin_with(&self, ax: i8, ay: i8, inset: [f32; 4]) -> Ui {
         let m = crate::view::margin();
-        let far = crate::view::size()
-            - macroquad::prelude::vec2(crate::tuning::VIEW_W, crate::tuning::VIEW_H)
-            - m;
+        let size = crate::view::size();
+        let far = size - macroquad::prelude::vec2(crate::tuning::VIEW_W, crate::tuning::VIEW_H) - m;
+        let (x0, y0) = (self.ox - m.x * self.scale, self.oy - m.y * self.scale);
+        let [in_l, in_t, in_r, in_b] = crate::safe_area::push(
+            [x0, y0, x0 + size.x * self.scale, y0 + size.y * self.scale],
+            (screen_width(), screen_height()),
+            inset,
+            self.scale,
+        );
+        let near = vec2(m.x - in_l, m.y - in_t);
+        let far = vec2(far.x - in_r, far.y - in_b);
         let pick = |a: i8, near: f32, far: f32| match a {
             -1 => -near,
             1 => far,
             _ => 0.0,
         };
         Ui {
-            ox: self.ox + pick(ax, m.x, far.x) * self.scale,
-            oy: self.oy + pick(ay, m.y, far.y) * self.scale,
+            ox: self.ox + pick(ax, near.x, far.x) * self.scale,
+            oy: self.oy + pick(ay, near.y, far.y) * self.scale,
             ..self.clone()
         }
     }

@@ -8,6 +8,7 @@ mod js {
         pub fn nail_fs_active() -> u32;
         pub fn nail_fs_toggle();
         pub fn nail_portrait() -> u32;
+        pub fn nail_safe_inset(side: u32) -> u32;
     }
 }
 
@@ -65,4 +66,12 @@ pub fn portrait_blocked() -> bool {
     return unsafe { js::nail_portrait() } != 0;
     #[cfg(not(target_arch = "wasm32"))]
     false
+}
+
+/// 안전 영역(0325, `safe_area`): 왼쪽·위·오른쪽·아래 CSS px(= 논리 px). JS가 `env(safe-area-inset-*)`를 읽어 둔다.
+/// 옛 캐시 페이지라 함수가 없으면 miniquad가 끼운 빈 함수가 0.
+#[cfg(target_arch = "wasm32")]
+pub fn safe_insets() -> [f32; 4] {
+    // SAFETY: 정수만 주고받는 JS 함수(web/nail-host.js).
+    [0, 1, 2, 3].map(|i| unsafe { js::nail_safe_inset(i) } as f32)
 }

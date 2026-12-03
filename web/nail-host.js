@@ -225,8 +225,32 @@ miniquad_add_plugin({
     importObject.env.nail_fs_active = function () { return fsActive() ? 1 : 0; };
     importObject.env.nail_fs_toggle = function () { toggleFs(); };
     importObject.env.nail_portrait = function () { return portraitBlocked() ? 1 : 0; };
+    importObject.env.nail_safe_inset = function (side) { return safeInset[side] || 0; };
   }
 });
+
+// 안전 영역(0325, src/safe_area.rs): 노치·홈 막대 폭. 캔버스 게임은 CSS env()를 못 쓰니 숨긴 요소의 padding으로 읽어
+// CSS px 그대로 넘긴다(devicePixelRatio를 곱하지 않는다 — macroquad 논리 px가 CSS px). 돌리거나 크기가 바뀔 때 다시 읽는다.
+// 시험(tools/site/shots.js SAFE=…)은 이 요소의 padding을 덮어 흉내 낸다.
+var safeInset = [0, 0, 0, 0];
+var safeProbe = document.createElement("div");
+safeProbe.id = "nail-safe";
+safeProbe.setAttribute("aria-hidden", "true");
+safeProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+  "padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);";
+function readSafe() {
+  try {
+    if (!safeProbe.parentNode && document.body) document.body.appendChild(safeProbe);
+    var cs = getComputedStyle(safeProbe);
+    safeInset = [cs.paddingLeft, cs.paddingTop, cs.paddingRight, cs.paddingBottom].map(function (v) {
+      return Math.max(0, Math.round(parseFloat(v) || 0));
+    });
+  } catch (e) {}
+}
+window.addEventListener("resize", readSafe);
+window.addEventListener("orientationchange", function () { setTimeout(readSafe, 300); });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", readSafe); else readSafe();
+setInterval(readSafe, 2000);
 
 // ── 탭이 숨으면 소리 멈추기(0298) ─────────────────────────────────────────────────────────────
 // 번들의 오디오 플러그인은 숨김을 게임에 "포커스 잃음"으로만 넘기고 소리는 그대로 둔다(Android 네이티브만 엔진이 멈춘다) —

@@ -79,7 +79,9 @@ async function run() {
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
       ...(process.env.BROWSER_ARGS || '').split(',').filter(Boolean)] });
     const lang = locale.slice(0, 2);
-    const ctx = await browser.newContext({ viewport: { width: +(process.env.SHOT_W || 960), height: +(process.env.SHOT_H || 540) }, locale, deviceScaleFactor: +(process.env.SHOT_DPR || 1) });
+    const ctx = await browser.newContext({ viewport: { width: +(process.env.SHOT_W || 960), height: +(process.env.SHOT_H || 540) }, locale, deviceScaleFactor: +(process.env.SHOT_DPR || 1),
+      // 터치 기기 흉내(SHOT_TOUCH=1): 굵은 포인터라 게임이 터치 버튼을 그린다.
+      ...(process.env.SHOT_TOUCH ? { hasTouch: true, isMobile: true } : {}) });
     await ctx.addInitScript((p) => { try { localStorage.clear(); localStorage.setItem('nail.profile', p); } catch (e) {} }, PROFILE);
     await ctx.addInitScript(() => {
       // 풀고 있는 소리 수를 센다(기준선 도구가 "다 끝났나"를 보려고).
@@ -116,6 +118,15 @@ async function run() {
     let now = 0;                                              // 가짜 시계가 흐른 ms
     const tick = async (ms) => { await pg.clock.runFor(ms); now += ms; };
     await pg.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+    // 안전 영역 흉내(0325): SAFE=왼,위,오른,아래(CSS px). 데스크톱 Chromium의 env(safe-area-inset-*)는 0이라
+    // web/nail-host.js의 숨긴 요소(#nail-safe) padding을 덮는다 — 게임이 읽는 값은 같은 곳에서 온다.
+    if (process.env.SAFE) {
+      const [l, t, r, b] = process.env.SAFE.split(',').map(Number);
+      await pg.evaluate(([l, t, r, b]) => {
+        const e = document.getElementById('nail-safe');
+        if (e) { e.style.padding = `${t}px ${r}px ${b}px ${l}px`; window.dispatchEvent(new Event('resize')); }
+      }, [l, t, r, b]);
+    }
     // 게임의 시각은 "wasm이 시작한 때부터"다(macroquad get_time = now − start_time). wasm을 받고 컴파일하는 데는 실제 시간이 들어
     // 실행마다 다르니, **wasm이 시작할 때까지 가짜 시계를 흘리지 않는다**(시작 시각 = 가짜 0). 그 뒤 에셋 읽기는 프레임이 돌아야 하고
     // 몇 프레임이 걸릴지 실행마다 다르다: 한 프레임씩 흘리며 첫 그림을 기다린 뒤 가짜 시각을 정한 값(START_MS)까지 맞춘다 —
@@ -156,6 +167,7 @@ async function run() {
     // 찍기 전에 실제 시간으로 잠깐: 마지막으로 그린 프레임이 화면에 올라온 뒤에 찍는다(가짜 시계와 상관없는 Node 쪽 기다림).
     const shot = async (tag) => { await new Promise((r) => setTimeout(r, 80)); await pg.screenshot({ path: path.join(OUT, `${lang}_${tag}.png`) }); };
 
+    if (process.env.TITLE_SHOT) await shot('title');           // 타이틀 화면도 한 장(화면 비율 점검, 0325)
     await press('ArrowUp', 300); await press('Enter', 800);    // 타이틀: 위로 = 마지막 줄(개발)
     for (let i = 0; i < VILLAGE[0]; i++) await press('ArrowRight', 120);
     for (let i = 0; i < VILLAGE[1]; i++) await press('ArrowDown', 120);

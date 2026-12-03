@@ -711,6 +711,32 @@ pub fn joystick_axes() -> [f32; 6] {
     out
 }
 
+// nail-under-the-roots 패치(0325): 안전 영역. Java UI 스레드(onApplyWindowInsets)에서 쓰고 게임 스레드에서 읽는다.
+#[allow(clippy::declare_interior_mutable_const)]
+const INSET_ZERO: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static SAFE_INSETS: [std::sync::atomic::AtomicI32; 4] = [INSET_ZERO; 4];
+
+#[no_mangle]
+extern "C" fn Java_quad_1native_QuadNative_surfaceOnSafeInsets(
+    _: *mut ndk_sys::JNIEnv,
+    _: ndk_sys::jobject,
+    left: ndk_sys::jint,
+    top: ndk_sys::jint,
+    right: ndk_sys::jint,
+    bottom: ndk_sys::jint,
+) {
+    for (cell, v) in SAFE_INSETS.iter().zip([left, top, right, bottom]) {
+        cell.store(v, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// 화면 칸이 컷아웃에 가린 폭(기기 px): [왼쪽, 위, 오른쪽, 아래]. 없거나 Android 11 아래면 0.
+pub fn safe_insets() -> [i32; 4] {
+    SAFE_INSETS
+        .each_ref()
+        .map(|c| c.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 unsafe fn set_full_screen(env: *mut ndk_sys::JNIEnv, fullscreen: bool) {
     ndk_utils::call_void_method!(env, ACTIVITY, "setFullScreen", "(Z)V", fullscreen as i32);
 }

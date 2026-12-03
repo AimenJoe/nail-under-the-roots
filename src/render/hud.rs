@@ -192,15 +192,18 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     if w.adv.fade.is_some() || w.exit_age < t::EXIT_MARK_DELAY {
         return;
     }
-    let v = e - w.adv.cam - crate::view::margin();
-    let inside = Rect::new(-8.0, -8.0, t::VIEW_W + 16.0, t::VIEW_H + 16.0);
+    let m = crate::view::margin();
+    let v = e - w.adv.cam - m;
+    // 보이는 시야(UI 칸 좌표, 0325 — 넓은 화면이면 320×180 칸 밖도 보인다).
+    let (vw, vh) = (crate::view::w(), crate::view::h());
+    let inside = Rect::new(-m.x - 8.0, -m.y - 8.0, vw + 16.0, vh + 16.0);
     if inside.contains(v) {
         return;
     }
     // 화면 가운데에서 출구 쪽으로 나가는 선이 안쪽 테두리와 만나는 점.
     let c = vec2(t::VIEW_W / 2.0, t::VIEW_H / 2.0 + 4.0);
     let d = v - c;
-    let bounds = Rect::new(14.0, 18.0, t::VIEW_W - 28.0, t::VIEW_H - 40.0);
+    let bounds = Rect::new(-m.x + 14.0, -m.y + 18.0, vw - 28.0, vh - 40.0);
     let k = {
         let kx = if d.x.abs() < 1e-3 {
             f32::MAX

@@ -57,8 +57,27 @@
   X11 `PMinSize` · Wayland `set_min_size`, `third_party/miniquad/PATCHED.md`), 게임은 320×180(`main.rs window_conf`). 원본은 크기를 못 바꾸는 창에만 걸었다.
 - 설정의 끄는 옵션은 두지 않는다(사장 설문 "두지 않는다(늘 맞춘다)").
 
+## v1.0.4로 더한 것 (2026-12-03, 셋째 판정 "넣는다 — 남은 화면(메뉴 · 안전 영역 · 영화 띠)을 맞추고")
+- **안전 영역**(`src/safe_area.rs`): 바탕은 화면 끝까지 그리고, 가장자리에 붙는 HUD(`Ui::pin`)와 터치 버튼(`input::touch_layout`)만
+  노치 · 카메라 구멍 · 홈 막대만큼 안쪽으로. 시야가 화면보다 좁아 띠가 남는 쪽은 띠가 이미 가렸으니 덜 비킨다(`safe_area::push`, 시험).
+  영화 띠처럼 화면 끝을 덮는 것은 `Ui::bleed`. 값(논리 px)은 플랫폼에서:
+  - 웹: `web/nail-host.js`의 숨긴 요소 `#nail-safe`의 `padding: env(safe-area-inset-*)`를 CSS px 그대로(dpr을 곱하지 않는다 — KB
+    `reference/web/pwa-install-fullscreen-orientation.md`). 찍기 도구는 `SAFE=왼,위,오른,아래`로 그 padding을 덮어 흉내 낸다.
+  - Android: 대상 SDK 35+는 Android 15부터 창이 컷아웃까지 그린다(DEFAULT · SHORT_EDGES도 ALWAYS로 읽힌다 — Android 문서
+    "Support display cutouts" · "Behavior changes: Android 15"). 패치한 miniquad `MainActivity`가 시스템 막대 여백이 덮지 않은
+    컷아웃 폭을 넘긴다(`PATCHED.md`).
+  - iOS: 키 창의 `safeAreaInsets`.
+- **배율 여유 4 기기 px**(`view::SLACK`): 브라우저는 캔버스를 정수 CSS px × dpr로 잡아 2400×1080 폰(dpr 2.625)이 1078이 된다 —
+  그대로 재면 ×6이 ×5로 떨어져 양옆에 띠가 생겼다(914×411 흉내에서 찾음, 앞선 915×412 흉내는 1081이라 못 봤다). 모자란 만큼
+  (게임 1px보다 작게)은 위아래로 잘린다.
+- **영화 띠**는 시야의 위아래 끝에 시야 너비로(가운데 칸에 그리면 4:3에서 화면 안쪽에 떴다).
+- **내려가는 단면**의 파는 자리 · Naïl은 시야 가운데로(`descent.rs` `mid` · `dig_y`), 화면 밖 출구 표시는 보이는 시야를 기준으로.
+- 메뉴(마을 창 탭 · 텃밭 · 길 지도)는 4:3에서 가운데 칸 그대로, 뒤는 월드가 찬다 — 고칠 것 없음. 그림 장면 · 타이틀 바탕은
+  가운데 320×180 그대로(넓힌 그림은 2장부터, 위 "정한 것").
+
 ## 남은 것
 - 최소 창 크기는 컴파일(Windows · macOS · Linux)만 확인했다 — 실제 창에서 줄여 보는 것은 PC 빌드로.
-- 노치 · 둥근 모서리 안전 영역(HUD · 터치 버튼), 타이틀 · 길 지도 · 마을 창 · 가게 · 큰 나무 · 내려가는 단면, 컷씬 영화 띠.
-- 확인(8번): 찍어 본 것은 1920×969 · 1280×800 · 1200×540 · 1024×768 + 휴대폰 흉내(Playwright dpr) Pixel 915×412@2.625 · iPhone 844×390@3 — 네 가장자리 검은 띠 0.
+- 안전 영역은 웹 흉내(헤드리스 Chromium)로만 봤다 — iPhone Safari · Android 15+ APK · iOS 앱에서 실제로 읽히는 값은 사장 기기로.
+- 가게 · 큰 나무 창은 4:3에서 따로 찍어 보지 않았다(마을 창과 같은 가운데 칸 틀).
+- 확인(8번): 찍어 본 것은 1920×969 · 1280×800 · 1200×540 · 1024×768 + 휴대폰 흉내(Playwright dpr) Pixel 915×412 · 914×411@2.625 · iPhone 844×390@3 — 네 가장자리 검은 띠 0.
   실제 기기는 사장.
