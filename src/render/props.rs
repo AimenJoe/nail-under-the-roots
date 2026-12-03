@@ -253,6 +253,21 @@ pub(super) fn draw_root_gate(
 
 /// 격자 방(필드·던전) 그림: 구운 지도(terrain.rs, 0062)의 보이는 부분 + 매 프레임 바뀌는 칸.
 /// 특별한 칸: 문(열림 = 바닥, 잠김 = 나무 울타리(팩 없으면 물든 뿌리) + 보라 실, 0094·0097), 굴 입구, 출구, 저장 지점(빛나는 버섯 고리).
+/// 지도 밖의 흙: 시야를 덮는 만큼 월드 좌표에 맞춰 깐다(지도는 그 위에 그린다).
+pub(super) fn draw_outside(tile: &Texture2D, cam: Vec2) {
+    let s = crate::terrain::OUTSIDE_TILE;
+    let (x0, y0) = (
+        (cam.x / s).floor() as i32 - 1,
+        (cam.y / s).floor() as i32 - 1,
+    );
+    let (nx, ny) = ((rw() / s).ceil() as i32 + 2, (rh() / s).ceil() as i32 + 2);
+    for ty in y0..=y0 + ny {
+        for tx in x0..=x0 + nx {
+            draw_texture(tile, tx as f32 * s, ty as f32 * s, WHITE);
+        }
+    }
+}
+
 pub(super) fn draw_grid_art(
     w: &World,
     cam: Vec2,
@@ -2034,8 +2049,8 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
     let ft = w.biome.floor_tint();
     let wt = w.biome.wall_tint();
     // 바닥
-    let cols = (crate::view::w() / 16.0) as i32;
-    let rows = (crate::view::h() / 16.0).ceil() as i32;
+    let cols = (t::VIEW_W / 16.0) as i32;
+    let rows = (t::VIEW_H / 16.0).ceil() as i32;
     let dirt = w.biome.dirt_floor();
     for cy in 0..rows {
         for cx in 0..cols {

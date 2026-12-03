@@ -186,6 +186,22 @@ fn vnoise_wrap(x: f32, y: f32, scale: f32, salt: u32, period: i32) -> f32 {
 
 /// 먼 벽(둘레에 바닥이 없는 칸)을 채우는 64×64 무늬: 윗면과 같은 덤불·돌을 테두리 없이.
 const PAT: i32 = 64;
+/// 지도 밖을 메우는 흙(먼 벽 무늬 한 장, `PAT`px 정사각 — 월드 좌표에 맞춰 깔면 지도 안의 먼 벽과 이어진다).
+/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게.
+pub fn outside_tile(b: Biome) -> Image {
+    let mut img = Image::gen_image_color(PAT as u16, PAT as u16, BLACK);
+    for (i, c) in far_pattern(&palette(b)).into_iter().enumerate() {
+        let [r, g, bl, a] = tint_px(c, b.wall_tint());
+        img.set_pixel(
+            i as u32 % PAT as u32,
+            i as u32 / PAT as u32,
+            Color::from_rgba(r, g, bl, a),
+        );
+    }
+    img
+}
+pub const OUTSIDE_TILE: f32 = PAT as f32;
+
 fn far_pattern(p: &Palette) -> Vec<Rgb> {
     let mut out = Vec::with_capacity((PAT * PAT) as usize);
     for y in 0..PAT {

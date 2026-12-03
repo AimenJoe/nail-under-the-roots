@@ -112,6 +112,8 @@ pub struct Renderer {
     subpixel: Vec2,
     /// 구운 지도(terrain.rs, 0062): 열쇠가 같으면 다시 굽지 않는다. 최근 장소 셋을 둔다(돌아가면 바로, 0068).
     terrain: Vec<(u64, Texture2D)>,
+    /// 지도 밖을 메우는 흙 한 장(지대가 바뀌면 다시 만든다).
+    outside: Option<(crate::biome::Biome, Texture2D)>,
     /// 굽는 중인 지도(0068): 프레임마다 `BAKE_BUDGET`만큼 굽고, 그동안 월드 화면은 검정이다.
     baking: Option<(u64, crate::terrain::Baker)>,
     /// 빛 더하기(0076): 바탕에 빛을 더한다. 못 만들면(셰이더 실패) 보통 섞기로 그린다.
@@ -154,6 +156,7 @@ impl Renderer {
             view_origin: Vec2::ZERO,
             subpixel: Vec2::ZERO,
             terrain: Vec::new(),
+            outside: None,
             baking: None,
             light: light_material(),
             dark_rt: {
@@ -387,6 +390,15 @@ impl Renderer {
         }
         if let Some(art) = &self.art {
             clear_background(w.biome.clear());
+            // 시야가 지도보다 넓은 화면: 지도 밖은 굴의 흙으로 메운다(빈 색 대신).
+            if self.outside.as_ref().map(|o| o.0) != Some(w.biome) {
+                let tex = Texture2D::from_image(&crate::terrain::outside_tile(w.biome));
+                tex.set_filter(FilterMode::Nearest);
+                self.outside = Some((w.biome, tex));
+            }
+            if let Some((_, tex)) = &self.outside {
+                draw_outside(tex, cam);
+            }
             if let Some(g) = &w.room.grid {
                 let paths = match &w.adv.dungeon {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
@@ -531,27 +543,6 @@ impl Renderer {
         // 그리면 소수점 밀기에 같이 흔들린다.
         self.cam.target = center;
         set_camera(&self.cam);
-        // 시안: 시야가 방보다 넓으면 방 밖은 어둡게 덮는다(옆 방의 적·보상이 미리 보이지 않게). F5로 끈다.
-        if crate::view::dim() {
-            let b = w.cam_bounds();
-            let o = self.view_origin;
-            let (l, t0, r, b0) = (b.x - o.x, b.y - o.y, b.right() - o.x, b.bottom() - o.y);
-            let ink = Color::new(0.03, 0.02, 0.04, 0.86);
-            let (vw, vh) = (rw(), rh());
-            if l > 0.0 {
-                draw_rectangle(0.0, 0.0, l, vh, ink);
-            }
-            if r < vw {
-                draw_rectangle(r, 0.0, vw - r, vh, ink);
-            }
-            let (x0, x1) = (l.max(0.0), r.min(vw));
-            if t0 > 0.0 {
-                draw_rectangle(x0, 0.0, x1 - x0, t0, ink);
-            }
-            if b0 < vh {
-                draw_rectangle(x0, b0, x1 - x0, vh - b0, ink);
-            }
-        }
         if w.juice.feel.flash > 0.0 {
             // 벽 쿵 번쩍임. 번쩍임 설정을 따른다(0이면 끈다: 눈이 예민한 사람).
             let k = (w.juice.feel.flash / t::DRILL_WALL_FLASH).min(1.0) * flash_mul.min(1.0);
