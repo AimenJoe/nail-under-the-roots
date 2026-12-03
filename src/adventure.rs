@@ -1209,8 +1209,11 @@ impl World {
         };
         let spot = |at: (i32, i32)| dungeon::room_rect(at).center() + vec2(0.0, 6.0);
         let mem_room = list[((self.adv.seed >> 11) % list.len() as u64) as usize];
+        let mut mem_at = None;
         if memory {
-            self.story.place_memory(spot(mem_room));
+            let at = self.free_story_spot(spot(mem_room), None);
+            self.story.place_memory(at);
+            mem_at = Some(at);
         }
         if quest {
             let rest: Vec<_> = list
@@ -1218,13 +1221,51 @@ impl World {
                 .copied()
                 .filter(|r| !memory || *r != mem_room)
                 .collect();
-            let at = if rest.is_empty() {
+            let want = if rest.is_empty() {
                 spot(mem_room) + vec2(-24.0, 0.0)
             } else {
                 spot(rest[((self.adv.seed >> 17) % rest.len() as u64) as usize])
             };
+            let at = self.free_story_spot(want, mem_at);
             self.story.place_quest(at);
         }
+    }
+
+    /// 이야기 물건을 놓을 빈자리(0327, 사장 2026-12-03 "부탁한 물건이 상자와 겹치는 경우가 있음"): 방 가운데에는 보물 상자·
+    /// 부술 것·기둥이 서기도 해서, `want`에서 가까운 자리부터 둘레로 넓혀 가며 막는 것(그림 키만큼 위까지)·덤불·물·다른 이야기 물건을
+    /// 피하는 첫 자리. 없으면 `want` 그대로.
+    fn free_story_spot(&self, want: Vec2, other: Option<Vec2>) -> Vec2 {
+        const STEP: f32 = 6.0;
+        const CLEAR: f32 = 12.0;
+        let room = &self.room;
+        let free = |p: Vec2| {
+            if room.is_solid(p, CLEAR) || room.water_at(p) {
+                return false;
+            }
+            // 소품의 그림은 바닥 칸보다 위로 크다(상자 뚜껑·돌무더기) — 위로 늘려 본다.
+            let props_clear = room.props.iter().all(|pr| {
+                let r = Rect::new(pr.rect.x, pr.rect.y - 12.0, pr.rect.w, pr.rect.h + 12.0);
+                let c = vec2(p.x.clamp(r.x, r.right()), p.y.clamp(r.y, r.bottom()));
+                (p - c).length() >= CLEAR
+            });
+            props_clear
+                && room
+                    .thorns
+                    .iter()
+                    .all(|t| (*t - p).length() >= t::THORN_R + CLEAR)
+                && other.is_none_or(|o| (o - p).length() >= 2.0 * CLEAR)
+        };
+        for ring in 0..=10 {
+            let n = (ring * 8).max(1);
+            for i in 0..n {
+                let a = i as f32 / n as f32 * std::f32::consts::TAU;
+                let p = want + vec2(a.cos(), a.sin()) * ring as f32 * STEP;
+                if free(p) {
+                    return p;
+                }
+            }
+        }
+        want
     }
 
     /// 맡겨 둔 필드·쉼터로 돌아온다.
@@ -3161,6 +3202,31 @@ mod tests {
         );
         w.enter_dungeon_now();
         assert!(w.story.quest_at().is_none(), "주운 뒤엔 없다");
+    }
+
+    /// 이야기 물건은 상자·부술 것·기둥과 겹치지 않는다(0327 — 보물 방 가운데의 상자 위에 놓였다). 시드 여럿·굴 셋씩.
+    #[test]
+    fn story_items_do_not_sit_on_chests_or_props() {
+        for seed in 0..24 {
+            let mut w = World::camp_start_seeded(seed);
+            w.story.seed(crate::world::StorySeed {
+                memory_next: Some(1),
+                quest: Some((2, None)),
+                ..Default::default()
+            });
+            for _ in 0..3 {
+                // 장소를 바꿀 때처럼(`swap_place`) 지난 굴의 물건은 걷고 들어선다.
+                w.story.clear_petals();
+                w.enter_dungeon_now();
+                for (_, p) in w.story.pickups() {
+                    assert!(!w.room.is_solid(p, 8.0), "시드 {seed}: {p:?} 벽·소품 안");
+                    for pr in &w.room.props {
+                        let r = Rect::new(pr.rect.x, pr.rect.y - 10.0, pr.rect.w, pr.rect.h + 10.0);
+                        assert!(!r.contains(p), "시드 {seed}: {p:?}가 {:?} 그림 위", pr.kind);
+                    }
+                }
+            }
+        }
     }
 
     /// 같은 시드면 같은 첫 길(이어하기·버그 재현이 기대는 성질).

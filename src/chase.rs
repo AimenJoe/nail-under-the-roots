@@ -5,6 +5,10 @@
 //! - 지도는 벽 칸·잠긴 문과 **부딪힘 상자가 덮는 칸**(부술 것·상자)을 같이 안다 — 길과 몸이 같은 장애물을 본다.
 //! - 겨누는 자리는 다음 칸이 아니라, 길을 따라 앞으로 몇 칸 가운데 **몸 폭으로 곧게 갈 수 있는 가장 먼 칸**(끈 당기기).
 //! - 셈은 플레이어의 칸·문·상자가 바뀔 때만(`fresh`), 지도 크기에만 비례한다(적 수와 무관).
+//! - 0327(사장 2026-12-03 "막힌 길이나 함정을 돌아오지 않고 직선으로만 접근하는 게 너무 멍청함"): 쫓는 적만이 아니라
+//!   **걷는 적 모두**가 쓴다. 칸마다 걸음 값이 있어(가시덤불 `CHASE_THORN_COST`·물살 `CHASE_STREAM_COST`·실 그물 `CHASE_WEB_COST`)
+//!   거리 지도는 걸음 값의 합(다익스트라)이다 — 덤불을 돌아가는 길이 짧으면 돌아간다. "곧게 보인다"(`clear`)는 덤불 칸을
+//!   막힘으로 본다(끝 칸은 빼고) — 덤불 너머의 플레이어에게 곧게 걸어 들어가지 않는다.
 //!
 //! KB `concepts/enemy-chase-pathfinding-for-action-games.md`.
 
@@ -19,12 +23,14 @@ const FAR: u16 = u16::MAX;
 const NEAR4: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
 /// 지도를 다시 셀 때를 가르는 열쇠: 플레이어의 칸 · 막는 사각형 수(부술 것이 깨지면 준다) · 문이 잠겼나.
-type Key = (i32, i32, usize, bool);
+type Key = (i32, i32, usize, bool, usize);
 
 pub struct Flow {
     w: i32,
     h: i32,
     blocked: Vec<bool>,
+    /// 칸에 들어설 때의 걸음 값(바닥 1, 함정은 더 크다).
+    cost: Vec<u8>,
     dist: Vec<u16>,
     key: Key,
 }
@@ -40,7 +46,13 @@ fn center((x, y): (i32, i32)) -> Vec2 {
 impl Flow {
     fn key(room: &Room, goal: Vec2) -> Key {
         let (x, y) = cell_of(goal);
-        (x, y, room.solids.len(), room.doors_locked())
+        (
+            x,
+            y,
+            room.solids.len(),
+            room.doors_locked(),
+            room.thorns.len() + room.streams.len() + room.webs.len(),
+        )
     }
 
     /// 이 지도가 지금도 맞나(플레이어가 같은 칸에 있고 문·상자가 그대로다).
@@ -68,11 +80,30 @@ impl Flow {
                 }
             }
         }
+        // 함정 칸의 걸음 값: 같은 칸에 둘이면 큰 쪽.
+        let mut cost = vec![1u8; g.w * g.h];
+        let mut mark = |p: Vec2, c: u8| {
+            let (x, y) = cell_of(p);
+            if x >= 0 && y >= 0 && x < w && y < h {
+                let i = (y * w + x) as usize;
+                cost[i] = cost[i].max(c);
+            }
+        };
+        for p in &room.thorns {
+            mark(*p, t::CHASE_THORN_COST);
+        }
+        for (p, _) in &room.streams {
+            mark(*p, t::CHASE_STREAM_COST);
+        }
+        for p in &room.webs {
+            mark(*p, t::CHASE_WEB_COST);
+        }
         let key = Self::key(room, goal);
         let mut flow = Self {
             w,
             h,
             blocked,
+            cost,
             dist: vec![FAR; g.w * g.h],
             key,
         };
@@ -83,22 +114,46 @@ impl Flow {
         // 플레이어가 선 칸은 막혀 있어도 연다(상자 곁에 붙어 선 칸).
         flow.blocked[(gy * w + gx) as usize] = false;
         flow.dist[(gy * w + gx) as usize] = 0;
-        let mut queue = std::collections::VecDeque::from([(gx, gy)]);
-        while let Some((x, y)) = queue.pop_front() {
-            let d = flow.dist[(y * w + x) as usize];
-            for (dx, dy) in NEAR4 {
-                let (nx, ny) = (x + dx, y + dy);
-                if flow.walkable((nx, ny)) && flow.at((nx, ny)) == FAR {
-                    flow.dist[(ny * w + nx) as usize] = d + 1;
-                    queue.push_back((nx, ny));
+        // 걸음 값이 작은 정수라 다익스트라를 칸 무더기(버킷)로 — 지도 크기에 비례한다.
+        let mut buckets: Vec<Vec<(i32, i32)>> = vec![vec![(gx, gy)]];
+        let mut d = 0usize;
+        while d < buckets.len() {
+            while let Some((x, y)) = buckets[d].pop() {
+                if flow.at((x, y)) as usize != d {
+                    continue;
+                }
+                for (dx, dy) in NEAR4 {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if !flow.walkable((nx, ny)) {
+                        continue;
+                    }
+                    let i = (ny * w + nx) as usize;
+                    let nd = d + flow.cost[i] as usize;
+                    if nd < flow.dist[i] as usize && nd < FAR as usize {
+                        flow.dist[i] = nd as u16;
+                        if buckets.len() <= nd {
+                            buckets.resize_with(nd + 1, Vec::new);
+                        }
+                        buckets[nd].push((nx, ny));
+                    }
                 }
             }
+            d += 1;
         }
         Some(flow)
     }
 
     fn walkable(&self, (x, y): (i32, i32)) -> bool {
         x >= 0 && y >= 0 && x < self.w && y < self.h && !self.blocked[(y * self.w + x) as usize]
+    }
+
+    /// 곧게 걸어 들어가지 않는 칸(가시덤불).
+    fn avoid(&self, (x, y): (i32, i32)) -> bool {
+        x >= 0
+            && y >= 0
+            && x < self.w
+            && y < self.h
+            && self.cost[(y * self.w + x) as usize] >= t::CHASE_THORN_COST
     }
 
     fn at(&self, (x, y): (i32, i32)) -> u16 {
@@ -109,7 +164,7 @@ impl Flow {
         }
     }
 
-    /// 플레이어까지 걸어서 몇 칸인가(닿을 수 없으면 `None`).
+    /// 플레이어까지 걸음 값의 합(바닥만이면 칸 수, 닿을 수 없으면 `None`).
     #[cfg(test)]
     pub fn steps(&self, from: Vec2) -> Option<u16> {
         Some(self.at(cell_of(from))).filter(|d| *d != FAR)
@@ -126,10 +181,16 @@ impl Flow {
         let dir = d / len;
         let side = dir.perp() * r;
         let n = (len / 4.0).ceil() as usize;
+        let (from, to) = (cell_of(a), cell_of(b));
         for i in 0..=n {
             let s = (i as f32 * 4.0).min(len);
             let p = a + dir * s;
-            if !self.walkable(cell_of(p)) {
+            let c = cell_of(p);
+            if !self.walkable(c) {
+                return false;
+            }
+            // 덤불은 곧게 지나가지 않는다 — 선 칸·플레이어 칸은 빼고(덤불 위에 선 플레이어에게는 다가간다).
+            if c != from && c != to && self.avoid(c) {
                 return false;
             }
             if s > r
@@ -161,10 +222,12 @@ impl Flow {
             if d == 0 {
                 break;
             }
+            // 걸음 값이 칸마다 달라 "하나 작은 칸"이 아니라 가장 작은 이웃으로(다익스트라의 내리막).
             let Some(next) = NEAR4
                 .iter()
                 .map(|(dx, dy)| (at.0 + dx, at.1 + dy))
-                .find(|c| self.at(*c) == d - 1)
+                .filter(|c| self.at(*c) < d)
+                .min_by_key(|c| self.at(*c))
             else {
                 break;
             };
@@ -197,7 +260,15 @@ mod tests {
                 }
             }
         }
-        Room::from_grid(g, Vec::new(), Vec::new())
+        let mut r = Room::from_grid(g, Vec::new(), Vec::new());
+        for (y, row) in rows.iter().enumerate() {
+            for (x, ch) in row.chars().enumerate() {
+                if ch == 't' {
+                    r.thorns.push(center((x as i32, y as i32)));
+                }
+            }
+        }
+        r
     }
 
     fn spot(rows: &[&str], mark: char) -> Vec2 {
@@ -305,5 +376,55 @@ mod tests {
         let after = Flow::build(&r, p).expect("격자 방").steps(e);
         assert_eq!(before, Some(4));
         assert!(after.is_some_and(|d| d > 4), "상자를 돌아간다: {after:?}");
+    }
+
+    /// 가시덤불 띠(0327): 곧게 가면 덤불을 지나는 자리라도 "곧게 보인다"가 아니다 — 띠 끝의 틈으로 돌아간다.
+    /// 틈이 너무 멀면(덤불 한 칸이 돌아가는 길보다 싸면) 덤불을 지난다.
+    #[test]
+    fn walkers_go_around_thorns_when_the_way_round_is_short() {
+        let rows = [
+            "#############",
+            "#...........#",
+            "#.....t.....#",
+            "#.e...t...p.#",
+            "#.....t.....#",
+            "#.....t.....#",
+            "#...........#",
+            "#############",
+        ];
+        let r = room(&rows);
+        let (e, p) = (spot(&rows, 'e'), spot(&rows, 'p'));
+        let flow = Flow::build(&r, p).expect("격자 방");
+        assert!(!flow.clear(e, p, 5.0), "덤불 너머로 곧게 걷지 않는다");
+        let mut pos = e;
+        let mut stung = false;
+        for _ in 0..600 {
+            if flow.clear(pos, p, 5.0) {
+                break;
+            }
+            pos += flow.steer(pos, 5.0).expect("길") * 1.0;
+            let mut q = pos;
+            r.resolve_circle(&mut q, 5.0);
+            pos = q;
+            stung |= r
+                .thorns
+                .iter()
+                .any(|c| (*c - pos).length() < t::THORN_R + 5.0 - 2.0);
+        }
+        assert!(flow.clear(pos, p, 5.0), "돌아가 보이는 자리까지: {pos:?}");
+        assert!(!stung, "덤불을 밟지 않는다");
+        // 덤불로 꽉 막힌 벽이면 지나서라도 온다(길이 없지는 않다).
+        let wall = [
+            "#########",
+            "#...t...#",
+            "#.e.t.p.#",
+            "#...t...#",
+            "#########",
+        ];
+        let r = room(&wall);
+        let (e, p) = (spot(&wall, 'e'), spot(&wall, 'p'));
+        let flow = Flow::build(&r, p).expect("격자 방");
+        assert_eq!(flow.steps(e), Some(3 + t::CHASE_THORN_COST as u16));
+        assert!(flow.steer(e, 5.0).is_some_and(|d| d.x > 0.5));
     }
 }

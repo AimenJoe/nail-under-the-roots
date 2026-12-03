@@ -1023,12 +1023,17 @@ pub(super) fn draw_floor_sign(p: Vec2, b: crate::dungeon::Bounty, hard: bool, ti
 /// 산딸기(0178): 작은 알(드루플렛)이 모인 송이 + 초록 꽃받침. `x`·`y`는 송이 가운데, `s`는 픽셀 크기(HUD는 배율),
 /// `dim`은 흐리게(가방이 비었을 때). 바닥 아이템과 가방 칸이 같은 그림을 쓴다.
 pub(super) fn draw_berry(x: f32, y: f32, s: f32, dim: f32) {
+    draw_berry_a(x, y, s, dim, 1.0)
+}
+
+/// 불투명도 `a`까지(HUD 퀵 슬롯이 옅어질 때, 0327). 받은 그림이 없을 때의 코드 그림은 늘 불투명.
+pub(super) fn draw_berry_a(x: f32, y: f32, s: f32, dim: f32, a: f32) {
     // 받은 그림(`loot.png`, 사장 2026-11-30)이 있으면 그것을, 없으면 아래 코드 그림.
     if art::draw_loot_art(
         art::LOOT_BERRY,
         vec2(x + 0.5 * s, y),
         s,
-        Color::new(dim, dim, dim, 1.0),
+        Color::new(dim, dim, dim, a),
         false,
     ) {
         return;
