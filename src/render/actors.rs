@@ -1382,13 +1382,14 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
     match e.state {
         enemy::State::Windup { time: wt } | enemy::State::Aim { time: wt } => {
             frame = F::CROUCH;
-            // 예고: 떨림 + 점점 붉어짐
+            // 예고: 떨림 + 점점 붉어짐 + 뒤로 젖히기(0326 — 몸을 뒤로 2px까지 당겼다가 튀어 나간다).
             pos.x += if ((time * 60.0) as i32) % 2 == 0 {
                 1.0
             } else {
                 -1.0
             };
             let k = (wt / e.windup()).min(1.0);
+            pos -= (e.facing.normalize_or(Vec2::ZERO) * (2.0 * k)).round();
             tint = Color::new(1.0, 1.0 - 0.45 * k, 1.0 - 0.45 * k, 1.0);
             // 다람쥐 새 그림(0221)은 예고 칸이 도토리를 쳐들고 있어 코드 도토리를 그리지 않는다.
             let holds = sp.behavior == crate::species::Behavior::Shooter
@@ -1638,13 +1639,33 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
     }
     let flash = e.flash > 0.0;
     let chief = e.kind == crate::enemy::Kind::Chief;
+    // 몸의 번쩍(0326): 맞기 `STRIKE_CUE_LEAD`초 전, 몸 테두리 1px가 따뜻한 흰빛으로 한 번 — 맞은 번쩍(몸 전체가 하양)과는
+    // 모양으로 갈린다(테두리만). 실루엣 줄을 네 쪽으로 1px 밀어 찍고 그 위에 몸을 그린다. 처음 60%는 진하게, 끝에서 옅어진다.
+    let cue = e
+        .strike_cue()
+        .filter(|_| marks && !flash)
+        .map(|k| Color::new(1.0, 0.97, 0.82, 1.0 - ((k - 0.6) / 0.4).max(0.0) * 0.7));
+    let rim = |c: &art::CritterCell<'_>, feet: Vec2, col: Color| {
+        for d in [
+            vec2(1.0, 0.0),
+            vec2(-1.0, 0.0),
+            vec2(0.0, 1.0),
+            vec2(0.0, -1.0),
+        ] {
+            c.draw(feet + d, body / 16.0, e.facing.x < 0.0, col);
+        }
+    };
     if let Some(c) = art
         .filter(|_| chief)
         .and_then(|a| a.chief(frame, true, flash))
     {
         // 대장: 40칸(발바닥 38, 0216). 발은 늘 `pos.y + r` — 찌그러짐(`body`/16배)은 발을 축으로.
+        let feet = vec2(pos.x, pos.y + r);
+        if let (Some(col), Some(sil)) = (cue, art.and_then(|a| a.chief(frame, true, true))) {
+            rim(&sil, feet, col);
+        }
         let tint = if flash { WHITE } else { tint };
-        c.draw(vec2(pos.x, pos.y + r), body / 16.0, e.facing.x < 0.0, tint);
+        c.draw(feet, body / 16.0, e.facing.x < 0.0, tint);
         return;
     }
     let row = sp.sheet_row + if flash { art::CRITTER_ROWS } else { 0 };
@@ -1655,6 +1676,12 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
                 pos.x,
                 (pos.y + r - 15.0 - (body.y - 16.0)).round() + art::CRITTER_FOOT,
             );
+            if let (Some(col), Some(sil)) = (
+                cue,
+                art.and_then(|a| a.critter(frame, sp.sheet_row + art::CRITTER_ROWS)),
+            ) {
+                rim(&sil, feet, col);
+            }
             c.draw(
                 feet,
                 body / 16.0,

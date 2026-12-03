@@ -867,10 +867,18 @@ fn draw_buried_at(pos: Vec2, age: f32, fuse: f32, r: f32, ours: bool, time: f32)
 /// 투명도는 은은하게(0192 → 0196). 밝은 바닥(들판·뿌리)에서만 짙은 빨강으로 바꾼다(0197): 밝은 빨강을 얹으면 풀밭과
 /// 밝기가 같아져 흑백·색약 화면에서 사라졌다(대비 1.03~1.10). 짙은 빨강은 바닥을 살짝 어둡게 해 1.26~1.40.
 /// 어두운 바닥(심층·흰 실 굴)은 원래 빨강 그대로 — 이미 1.4쯤이고, 더 밝은 분홍은 색 차이(ΔE)가 반으로 줄어 더 흐렸다.
+///
+/// 테두리만 진하게(0326, 사장 2026-12-03 "바닥 색깔에 따라 공격예고가 잘 안보임"): 같은 투명도(0186)의 0.14는 풀밭에서
+/// 짙은 빨강이 풀색과 섞여 갈색이 되어 **그림자처럼** 읽혔다(KB 도트 노트 "반투명 섞기는 올리브색"). 면을 진하게 하면
+/// "너무 찐하다"(2026-12-01)로 돌아가니, 넓은 면은 옅은 그대로 두고 **1px 테두리**만 `edge_a`로 — 가는 선은 덮는 넓이가 작아
+/// 은은하면서도 어느 바닥에서나 모양이 선다(그림자에는 선이 없다). 채움은 테두리와 겹치지 않는 것(0186)은 그대로이고,
+/// 다 찬 순간이 "한 덩어리"가 되는 타이머 노릇은 내려놓는다 — "언제"는 몸의 번쩍(`STRIKE_CUE_LEAD`)이 맡는다(KB 적 공격의 박자).
 #[derive(Clone, Copy)]
 pub(super) struct TeleInk {
     pub rgb: (f32, f32, f32),
-    /// 테두리 = 다 찬 채움.
+    /// 1px 테두리(0326).
+    pub edge_a: f32,
+    /// 다 찬 채움.
     pub a: f32,
     /// 빈 안쪽.
     pub base_a: f32,
@@ -883,6 +891,7 @@ pub(super) struct TeleInk {
 /// 더 또렷하게 보고 싶은 사람은 설정 "공격 예고"를 올린다(100%면 0.20 — 전의 기본값보다 조금 진하다).
 pub(super) const TELE_INK_SHADE: TeleInk = TeleInk {
     rgb: (0.55, 0.10, 0.12),
+    edge_a: 0.55,
     a: 0.14,
     base_a: 0.02,
     mark_a: 0.3,
@@ -890,6 +899,7 @@ pub(super) const TELE_INK_SHADE: TeleInk = TeleInk {
 /// 어두운 바닥: 원래 빨강(0196, 안내 그림의 어두운 판에도).
 pub(super) const TELE_INK_GLOW: TeleInk = TeleInk {
     rgb: (1.0, 0.32, 0.36),
+    edge_a: 0.5,
     a: 0.14,
     base_a: 0.02,
     mark_a: 0.3,
@@ -906,15 +916,15 @@ pub(super) fn tele_ink_for(b: crate::biome::Biome) -> TeleInk {
         Biome::Deep | Biome::Silk | Biome::Water => TELE_INK_GLOW,
     }
 }
-/// 테두리 띠의 폭(px).
-const TELE_RING: f32 = 2.0;
+/// 테두리 띠의 폭(px). 2 → 1(0326): 진한 선은 가늘게.
+const TELE_RING: f32 = 1.0;
 const TELE_MARK_SHADE: f32 = 0.42;
 
-/// 테두리(= 다 찬 채움)·바탕의 색.
-fn tele_colors() -> (Color, Color) {
+/// 테두리·채움·바탕의 색(0326: 테두리만 진하다).
+fn tele_colors() -> (Color, Color, Color) {
     let ink = TELE_INK.with(|c| c.get());
     let c = |a| Color::new(ink.rgb.0, ink.rgb.1, ink.rgb.2, a);
-    (c(ink.a), c(ink.base_a))
+    (c(ink.edge_a), c(ink.a), c(ink.base_a))
 }
 
 /// 띠의 바깥 둘레(뒤 왼쪽 → 앞 왼쪽 → 화살촉 → 앞 오른쪽 → 뒤 오른쪽). 반폭 `half`, 뒤끝을 `back`만큼 앞으로,
@@ -947,7 +957,7 @@ fn fill_ring(o: &[Vec2], n: &[Vec2], col: Color) {
 /// 곧게 오는 공격의 면(0183 → 0186): `a`에서 `b`까지 반폭 `half`의 띠 + 끝의 화살촉. 채움은 끝까지 깔린 가운데 줄에서
 /// 양옆으로 폭이 넓어져 테두리 안쪽에 닿으면(테두리와 한 덩어리) 공격. 돌진 띠·던지기·혀·실 가닥·할매 당기기.
 pub(super) fn draw_tele_lane(a: Vec2, b: Vec2, half: f32, k: f32) {
-    let (edge, base) = tele_colors();
+    let (edge, fill, base) = tele_colors();
     let tip_len = half + 2.0;
     let ring = TELE_RING.min(half * 0.5);
     // 화살촉 비스듬한 변을 `ring`만큼 들이려면 끝점을 축 방향으로 ring / sin(반각)만큼 당긴다.
@@ -961,7 +971,7 @@ pub(super) fn draw_tele_lane(a: Vec2, b: Vec2, half: f32, k: f32) {
     if w > 0.25 {
         fill_poly(
             &lane_outline(a, b, w, tip_len - ring, ring, nose - ring),
-            edge,
+            fill,
         );
     }
 }
@@ -979,7 +989,7 @@ fn circle_pts(at: Vec2, r: f32, n: usize) -> Vec<Vec2> {
 /// 둘레 공격의 면(0183 → 0186): 반지름 `r` 원 + 테두리 + 가운데 X(못 받아친다). 테두리와 같은 색의 원이 가운데부터 자라
 /// 테두리 안쪽에 닿으면 공격. 내려앉기·포자·발 구르기·떨어지는 돌.
 pub(super) fn draw_tele_disk(at: Vec2, r: f32, k: f32) {
-    let (edge, base) = tele_colors();
+    let (edge, fill, base) = tele_colors();
     let n = ((r * 3.0) as usize).clamp(24, 96);
     let outer = circle_pts(at, r, n);
     let inner_r = (r - TELE_RING).max(0.5);
@@ -989,9 +999,9 @@ pub(super) fn draw_tele_disk(at: Vec2, r: f32, k: f32) {
     let g = inner_r * k.clamp(0.0, 1.0);
     if g > 0.5 {
         if k >= 1.0 {
-            fill_poly(&inner, edge);
+            fill_poly(&inner, fill);
         } else {
-            fill_poly(&circle_pts(at, g, n), edge);
+            fill_poly(&circle_pts(at, g, n), fill);
         }
     }
     draw_no_parry_mark(at, edge);
@@ -1033,6 +1043,7 @@ pub(super) fn draw_telegraphs(w: &World, alpha: f32) {
     // 진하기 설정(0198)은 잉크의 투명도·X에 함께 곱한다 — 테두리와 채움은 계속 같은 투명도.
     let mut ink = tele_ink_for(w.biome);
     let k = w.juice.tells.clamp(0.1, 1.6);
+    ink.edge_a = (ink.edge_a * k).min(0.9);
     ink.a *= k;
     ink.base_a *= k;
     ink.mark_a *= k;

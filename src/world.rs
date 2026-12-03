@@ -1888,6 +1888,7 @@ impl World {
                 enemy::Event::Slam(at, double) => slams.push((*at, *double)),
                 enemy::Event::Thread(at, dir) => threads.push((*at, *dir)),
                 enemy::Event::Rouse(at) => rouse.push(*at),
+                enemy::Event::Glint => self.juice.audio.play(sfx::Id::Glint),
             }
         }
         for at in rouse {

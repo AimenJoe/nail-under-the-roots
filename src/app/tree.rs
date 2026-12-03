@@ -314,11 +314,15 @@ impl App {
             ui.text(&label, label_x, y + 2.0, FONT_PX, ui::TEXT_DIM);
             let mut x = x0;
             let mut prev_end: Option<(f32, bool)> = None;
+            let mock = option_env!("NAIL_PICK_MOCK").unwrap_or("");
             for (c, (d, side)) in Self::tree_cells(b).into_iter().enumerate() {
                 let pick_pair = matches!(nodes[d], Node::Pick(_));
                 if side == 1 {
                     // 고르기 두 칸은 붙여 그린다(한 깊이).
-                    x -= gap - 1.0;
+                    x -= gap - if mock == "a" { 7.0 } else { 1.0 };
+                    if mock == "b" {
+                        x -= cell_w + 1.0;
+                    }
                 }
                 let cell = Rect::new(x, y, cell_w, cell_w);
                 if cursor.is_some() {
@@ -346,19 +350,83 @@ impl App {
                 };
                 let look = Look {
                     focus: cursor == Some((b, c)),
+                    off: false,
                     on,
                     awake,
                     open,
                     path: target.is_some_and(|tg| self.tree_on_path(ch, b, c, tg)),
                     ready: open && !awake && cost <= have,
                 };
+                let picked = match nodes[d] {
+                    Node::Pick(slot) => self.profile.count(&key_pick(ch, slot)) as usize,
+                    _ => 0,
+                };
+                let look = Look {
+                    off: pick_pair && !mock.is_empty() && awake && picked > 0 && picked != side + 1,
+                    ..look
+                };
                 let pic = match nodes[d] {
+                    Node::Pick(slot) if mock == "b" => {
+                        pick_pic(ch, slot, picked.saturating_sub(1).min(1))
+                    }
                     Node::Pick(slot) => pick_pic(ch, slot, side),
                     Node::Plus(boon) => boon_pic(boon),
                     Node::Sig => Pic::Sig(ch.def().signature),
                 };
-                draw_cell(ui, cell, pic, look);
-                if pick_pair && side == 1 {
+                if !(mock == "b" && side == 1) {
+                    let look = if mock == "b" && pick_pair {
+                        Look {
+                            on: picked > 0,
+                            off: false,
+                            awake: awake || picked > 0,
+                            ..look
+                        }
+                    } else {
+                        look
+                    };
+                    draw_cell(ui, cell, pic, look);
+                }
+                if pick_pair && side == 1 && mock == "b" {
+                    // 시안 B: 한 자리 — 아래 테두리에 걸친 점 둘(●○), 낀 쪽이 찬 점.
+                    for k in 0..2 {
+                        let px = cell.x + 4.0 + k as f32 * 7.0;
+                        let r = Rect::new(px, cell.bottom() - 2.0, 4.0, 4.0);
+                        ui.rect(r, ui::PANEL);
+                        ui.rect_lines(r, ui::TEXT_DIM);
+                        if picked == k + 1 {
+                            ui.rect(
+                                Rect::new(px + 1.0, cell.bottom() - 1.0, 2.0, 2.0),
+                                ui::ACCENT,
+                            );
+                        }
+                    }
+                } else if pick_pair && side == 1 && mock == "a" {
+                    // 시안 A: 두 칸 사이 바꾸기 표시 ⇄(5×7).
+                    const SWAP: [&str; 7] = [
+                        "...#.", "#####", "...#.", ".....", ".#...", "#####", ".#...",
+                    ];
+                    let gx = cell.x - 6.0;
+                    let gy = cell.y + (cell_w - 7.0) / 2.0;
+                    for (yy, row) in SWAP.iter().enumerate() {
+                        for (xx, ch) in row.bytes().enumerate() {
+                            if ch == b'#' {
+                                ui.rect(
+                                    Rect::new(gx + xx as f32, gy + yy as f32, 1.0, 1.0),
+                                    ui::TEXT_DIM,
+                                );
+                            }
+                        }
+                    }
+                    ui.rect_lines(
+                        Rect::new(
+                            cell.x - cell_w - 8.0,
+                            cell.y - 1.0,
+                            cell_w * 2.0 + 10.0,
+                            cell_w + 2.0,
+                        ),
+                        ui::TEXT_DIM,
+                    );
+                } else if pick_pair && side == 1 {
                     // 고르기 짝(사장 2026-11-23 "둘 중 하나가 안 보인다"): 두 칸을 한 틀로 묶는다 — 칸 그림은 갈림의 왼쪽·오른쪽 가지.
                     ui.rect_lines(
                         // 위아래는 1px만 — 일시정지 재주 탭은 줄 간격이 칸 + 2px이라 더 크면 다음 줄 칸에 닿는다.
@@ -556,6 +624,8 @@ pub(super) const GOLD: Color = Color::new(0.98, 0.84, 0.36, 1.0);
 #[derive(Clone, Copy)]
 struct Look {
     focus: bool,
+    /// 둘 중 하나 칸에서 깨었지만 반대쪽을 끼고 있다(시안 A·B — 더 어둡게).
+    off: bool,
     on: bool,
     awake: bool,
     open: bool,
@@ -780,6 +850,8 @@ fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
     // 잠긴 칸도 무슨 재주인지는 읽혀야 한다(앞을 보고 모으려면): 전의 0.2는 동작 그림이 거의 안 보였다.
     let alpha = if l.on {
         1.0
+    } else if l.off {
+        0.35
     } else if l.awake {
         0.7
     } else if l.open {
