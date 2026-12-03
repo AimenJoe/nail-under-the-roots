@@ -16,6 +16,11 @@ pub(super) struct DigClip {
     look: &'static [u32],
     /// 돌기 — 다 보인 뒤 되풀이.
     spin: &'static [u32],
+    /// 가라앉는 칸(안 쓴다 — 시험이 본다)과 시트의 칸 수. 시험만 읽는다.
+    #[cfg_attr(not(test), allow(dead_code))]
+    sink: std::ops::Range<u32>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    cells: u32,
 }
 
 /// `art::DIG_SHEETS`와 같은 차례(캐릭터 표의 `dig`).
@@ -25,22 +30,26 @@ pub(super) const DIG_CLIPS: [DigClip; 3] = [
         dig: 9,
         look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
         spin: &[22, 23, 24, 25],
+        sink: 26..30,
+        cells: 30,
     },
-    // 모모: 0~10 · 11~12 고개 듦 · 13~14 봄 · 15~17 윙크 · 18 뜬 눈(어색해 14로) · 19~23 돌아서 뜀 · 24~25 회오리 · 26~29 꼬리만.
-    // 옛 차례는 고개 숙인 11을 붙들고 윙크 칸(15~17)을 안 거쳤다(사장 2026-12-03 "모모는 아직 좀 어색하다").
+    // 모모(영상 둘을 이었다 — `dig_ai.py TAKES`, 사장 2026-12-03 "이거랑 우리꺼랑 조합 가능?"): 다시 받은 v2의 0~9 파 들어감 ·
+    // 10~11 고개 듦 · 12~19 윙크 · 20~22 뒤돌아 머리부터 파고듦 · 23~29 꼬리만 남아 가라앉음 + 첫 영상 v1의 회오리 두 칸(30·31).
     // 회오리는 두 칸뿐이라 칸마다 둘씩 — 28fps로 번갈면 떨려 보인다(다른 둘의 네 칸 돌기와 같은 빠르기).
     DigClip {
-        dig: 10,
-        look: &[
-            11, 12, 13, 14, 14, 14, 15, 16, 17, 17, 14, 14, 19, 20, 21, 22, 23,
-        ],
-        spin: &[24, 24, 25, 25],
+        dig: 9,
+        look: &[10, 11, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+        spin: &[30, 30, 31, 31],
+        sink: 23..30,
+        cells: 32,
     },
     // 도토: 0~10 · 11~13 봄 · 14~16 윙크 · 17~19 돌아섬 · 20~29 꼬리를 세운 채 뱅글뱅글(뒤로 갈수록 가라앉는다).
     DigClip {
         dig: 10,
         look: &[11, 12, 13, 14, 15, 16, 17, 18, 19],
         spin: &[20, 21, 22, 23],
+        sink: 24..30,
+        cells: 30,
     },
 ];
 
@@ -398,7 +407,9 @@ mod tests {
         let at = |i: usize| i as f32 / DIG_FPS + 0.001;
         for clip in &DIG_CLIPS {
             let all = clip.look.iter().chain(clip.spin).chain([&clip.dig]);
-            assert!(all.into_iter().all(|&f| f < 26));
+            assert!(all
+                .into_iter()
+                .all(|f| *f < clip.cells && !clip.sink.contains(f)));
             let wink: Vec<u32> = (0..300)
                 .map(|i| dig_frame(clip, at(i), false, true).0)
                 .collect();
