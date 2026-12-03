@@ -12,9 +12,9 @@
 |---|---|---|
 | ① 땅 위 띠(좌우만 이음) | 0 m | `tools/art/sources/ai/strata/surface_v1.png` |
 | ② 겉흙 | 0~30 m | `tools/art/sources/ai/strata/topsoil_v1.png` |
-| ③ 뿌리 흙 | 30~60 m | `tools/art/sources/ai/strata/roots_v1.png` |
+| ③ 뿌리 흙 | 30~60 m | `tools/art/sources/ai/strata/roots_v1.png` → 다시 받음 `roots_v2.png` |
 | ④ 검은 바위 | 60~100 m | `tools/art/sources/ai/strata/rock_v1.png` |
-| ⑤ 가장 깊은 곳 | 100 m~ | `tools/art/sources/ai/strata/deep_v1.png` |
+| ⑤ 가장 깊은 곳 | 100 m~ | `tools/art/sources/ai/strata/deep_v1.png` → 다시 받음 `deep_v2.png` |
 
 붙일 그림(다섯 다 같은 것): `tools/art/sources/ai/sprites/ref/ref_strata_style.png` — 타이틀 원본(`illust/title.png`)의 땅 단면 부분(그림체·점 크기).
 각 프롬프트는 새 대화에 그대로 붙여 넣는다(바꿔 넣을 자리 없음).
@@ -50,3 +50,12 @@ Using the attached image only for the pixel art style, block size and colors, dr
 - ①은 마젠타를 지워 하늘(코드의 저녁 하늘) 위에 얹는다.
 - 깊이마다 무늬를 고르고, 지대 사이는 디더(2×2 바둑판)로 몇 m에 걸쳐 바꾼다 — 반투명 섞기는 탁해진다(KB "반투명 섞기는 올리브색").
 - 지금 코드의 띠·줄·흩뿌린 장식은 걷고, 판 굴 기둥은 가장자리를 들쭉날쭉하게(무늬 위에 어둡게).
+
+## 받은 것(2026-12-03)
+- 다섯 장 v1을 받았고, ③ 뿌리 흙·⑤ 가장 깊은 곳은 다시 받았다(`roots_v2.png`·`deep_v2.png`) — 첫 판은 큰 뿌리 덩어리 하나가 화면에
+  나란히 두 번, 가장 깊은 곳은 그림 안이 4분의 1 조각의 2×2 되풀이(100px마다 같은 버섯)였다. 다시 받을 때 프롬프트에 더한 것:
+  "many … roots spread evenly over the whole image — no single big root cluster, no focal point", "Every part of the image should look
+  equally busy", "Do not build the image out of smaller repeated copies of the same pattern", "no dark band along the top or bottom"(뿌리),
+  "rough blocks of many different sizes and shapes — not a regular grid", "only two or three small clusters … at irregular places"(깊은 곳).
+- 변환·게임 쪽은 0327 17.
+

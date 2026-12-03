@@ -38,6 +38,7 @@ SINGLE = [
     ("dig_ai", "momo", "dig_momo.png", 73),
     ("dig_ai", "doto", "dig_doto.png", 73),
     ("sig_ai", None, "sig.png", 16),
+    ("strata_ai", None, "strata.png", 184),
     ("tree_ai", None, "tree.png", 112),
 ]
 

@@ -66,6 +66,9 @@ pub struct Art {
     /// 파 내려가기 영상 30칸(tools/art/dig_ai.py, 0327): `DIG_SHEETS` 차례(캐릭터 표의 `dig`), 장마다 `DIG_W`×`DIG_H` 한 줄.
     /// 땅 단면 전환에서만. 없으면 그 캐릭터는 안 그린다(흙만 튄다).
     pub digs: Vec<Option<Texture2D>>,
+    /// 땅 단면 무늬 한 장(tools/art/strata_ai.py, 0327 17): 폭 `STRATA_W`(좌우로 이어짐), 줄 `STRATA_SKY`가 깊이 0.
+    /// 없으면 단면은 깊이 색 띠로만.
+    pub strata: Option<Texture2D>,
     /// 컷씬 일러스트(illust::Illust::LOADED 순서, docs/decisions/0039). 없으면 그 장면은 어두운 바탕.
     pub illust: Vec<Option<Texture2D>>,
     /// 타이틀 바탕 640×360(2배 밀도, `tools/art/illust.py` title, 0083). 없으면 예전 선 바탕.
@@ -189,6 +192,11 @@ pub const DIG_SHEETS: [(&str, Vec2); 3] = [
     ("art/dig_doto.png", vec2(36.0, 36.0)),
 ];
 pub const DIG_W: f32 = 73.0;
+/// 땅 단면 무늬(`strata.png`, 0327 17): 폭(좌우 한 바퀴)·깊이 0 줄(그 위는 땅 위 띠 — 풀과 투명한 하늘)·되풀이 한 장의 키.
+/// 무늬보다 깊으면 마지막 무늬(가장 깊은 곳)를 `STRATA_TILE`만큼씩 되풀이한다. 변환기 `strata_ai.py`의 `TILE_W`·`soil0`과 같아야 한다.
+pub const STRATA_W: f32 = 184.0;
+pub const STRATA_SKY: f32 = 82.0;
+pub const STRATA_TILE: f32 = 184.0;
 pub const DIG_H: f32 = 61.0;
 pub const HUB_CELL: f32 = 48.0;
 pub const HUB_FOOT: f32 = 46.0;
@@ -591,6 +599,7 @@ impl Art {
                 "art/den.png",
                 "art/sig.png",
                 "art/tree.png",
+                "art/strata.png",
             ]
             .iter()
             .map(|s| s.to_string()),
@@ -709,6 +718,10 @@ impl Art {
             }
             digs.push(t);
         }
+        let strata = crate::loading::texture("art/strata.png").await.ok();
+        if let Some(t) = &strata {
+            t.set_filter(FilterMode::Nearest);
+        }
         let mut illust = Vec::new();
         for il in crate::illust::Illust::LOADED {
             let t = crate::loading::texture(&format!("art/illust/{}.png", il.spec().file))
@@ -758,6 +771,7 @@ impl Art {
             sig,
             tree,
             digs,
+            strata,
             illust,
         })
     }
