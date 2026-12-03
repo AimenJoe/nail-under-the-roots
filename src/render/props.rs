@@ -730,10 +730,9 @@ pub(super) fn draw_chest(tex: Option<&Texture2D>, r: Rect, opened: bool, time: f
 /// 부술 수 있는 것(0175): 칸 하나(발 사각형 `r`) 위에 지대마다 다른 모양. 바닥 그림자 + 둥근 몸통 + 무늬.
 /// 넷이 같은 표시를 나눠 쓴다(0205, 사장 "부술 수 있는 게 티가 안 난다"): 어두운 외곽선(바닥 장식이 아니라 물건),
 /// 밝은 금(깨진다), 2.5초마다 반짝(움직임이 먼저 눈에 든다). 한 번 배우면 지대가 바뀌어도 알아본다.
-/// 새 그림(`props.png`, 0222)이 있으면 그 칸(외곽선·금이 그림에 있다) + 반짝만 코드로.
+/// 새 그림(`props.png`, 0222 → 0327 다섯 다 우리 그림)이 있으면 그 칸(외곽선·금·틈의 빛이 그림에 있다) + 반짝만 코드로.
 pub(super) fn draw_breakable(
     tex: Option<&Texture2D>,
-    sunny: Option<&Texture2D>,
     b: crate::room::Breakable,
     r: Rect,
     time: f32,
@@ -743,14 +742,13 @@ pub(super) fn draw_breakable(
     let (cx, foot) = (c.x.round(), (r.bottom() - 2.0).round());
     draw_ellipse(cx, foot + 1.0, 7.0, 2.5, 0.0, SHADOW_SOFT);
     let px = |x: f32, y: f32, col: Color| draw_rectangle(x, y, 1.0, 1.0, col);
-    if let (Breakable::RiverStone, Some(sheet)) = (b, sunny) {
-        draw_river_stone(sheet, vec2(cx, foot + 1.0));
-    } else if let Some(t) = tex {
+    if let Some(t) = tex {
         let frame = match b {
             Breakable::Mound => 0,
             Breakable::Gall => 1,
-            Breakable::RockPile | Breakable::RiverStone => 2,
+            Breakable::RockPile => 2,
             Breakable::SilkBall => 3,
+            Breakable::RiverStone => art::PROP_RIVER_STONE,
         };
         art::draw_prop(t, frame, vec2(cx, foot + 1.0));
     } else {
@@ -760,7 +758,7 @@ pub(super) fn draw_breakable(
     let ph = (time / 2.5 + (c.x * 0.37 + c.y * 0.61).fract()).fract();
     if ph < 0.1 {
         let a = 1.0 - (ph / 0.1 - 0.5).abs() * 2.0;
-        let (gx, gy) = (cx - 3.0, foot - if tex.is_some() { 10.0 } else { 8.0 });
+        let (gx, gy) = (cx - 3.0, foot - if tex.is_some() { 12.0 } else { 8.0 });
         let w = Color::new(1.0, 1.0, 1.0, a);
         px(gx, gy, w);
         px(gx - 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
@@ -768,49 +766,6 @@ pub(super) fn draw_breakable(
         px(gx, gy - 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
         px(gx, gy + 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
     }
-}
-
-/// 물길 굴의 젖은 강돌(0275, 사장이 시안 D를 고름): Sunnyside 작은 돌을 팩에서 그대로 읽어 — 레포에는 팩 그림을 넣지 않는다 —
-/// 어두운 외곽선(네 쪽으로 한 px 민 검은 그림자) + 물빛을 곱한 몸 + 위쪽 이끼(윗줄을 청록으로 한 번 더, 아래 끝은 들쭉날쭉) + 젖은 반짝 둘.
-fn draw_river_stone(sheet: &Texture2D, foot: Vec2) {
-    use crate::sunny::{draw_at_foot, RIVER_STONE};
-    for d in [
-        vec2(-1.0, 0.0),
-        vec2(1.0, 0.0),
-        vec2(0.0, -1.0),
-        vec2(0.0, 1.0),
-    ] {
-        draw_at_foot(
-            sheet,
-            RIVER_STONE,
-            foot + d,
-            Color::new(0.22, 0.15, 0.20, 1.0),
-        );
-    }
-    // 시안 D의 색(밝기 → 젖은 청회색, 팩 돌 평균에서 맞춘 곱): 팩 돌에 이미 푸른 기가 있어 푸르게 곱하면 남색 덩어리가 된다.
-    draw_at_foot(sheet, RIVER_STONE, foot, Color::new(0.85, 0.89, 0.87, 1.0));
-    let (x0, y0, w, h) = RIVER_STONE;
-    let left = (foot.x - w as f32 / 2.0).round();
-    let top = (foot.y - h as f32).round();
-    let moss = Color::new(0.47, 0.72, 0.56, 1.0);
-    // 이끼: 칸마다 아래 끝이 다른 1px 줄(들쭉날쭉) — 윗면에만 낀다.
-    const DROP: [u16; 9] = [4, 5, 6, 5, 4, 6, 7, 5, 4];
-    for x in 0..w {
-        let hh = DROP[(x as usize * 5 + 3) % DROP.len()];
-        draw_texture_ex(
-            sheet,
-            left + x as f32,
-            top,
-            moss,
-            DrawTextureParams {
-                source: Some(Rect::new((x0 + x) as f32, y0 as f32, 1.0, hh as f32)),
-                ..Default::default()
-            },
-        );
-    }
-    let glint = Color::new(0.88, 0.96, 1.0, 1.0);
-    draw_rectangle(left + 5.0, top + 6.0, 2.0, 1.0, glint);
-    draw_rectangle(left + 12.0, top + 9.0, 1.0, 1.0, glint);
 }
 
 /// 부술 수 있는 것의 코드 그림(새 그림이 없을 때): 몸통 + 금.

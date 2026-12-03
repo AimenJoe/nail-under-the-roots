@@ -66,4 +66,4 @@ Keep the mole as it is. Five objects in one row to the right of the mole, well s
 ```
 - 바뀌어 나오기 쉬운 것: 블록이 잘게(→ "exactly the same block size as the mole" 한 번 더), 금이 하양(→ "pale-yellow"),
   외곽선이 검정(→ "dark plum"), 안의 것이 크게 쏟아져 나옴(→ "only one tiny clue at the edge").
-- 받으면: `props_ai.py`의 `PROPS`를 다섯 + 상자 둘로(칸 순서 `art::PROP_*`에 물길 돌 한 칸을 더한다), `draw_river_stone`의 팩 돌 고치기를 걷는다.
+- 받았다(2026-12-03, `props_v2.png`): 블록이 부탁보다 커서(27~32블록) 같은 배율 0.55로 줄였다. 넣은 자리는 결정 0327 10.

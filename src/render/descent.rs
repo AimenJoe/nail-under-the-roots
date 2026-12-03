@@ -7,6 +7,33 @@ pub(super) const DESCENT_PX_PER_M: f32 = 12.0;
 /// 파 내려가는 Naïl의 화면 높이(머리 끝).
 pub(super) const DESCENT_DIG_Y: f32 = 104.0;
 
+/// Naïl 영상(dig_nail.png, 0327)의 칸과 "돌고 있나". 칸: 파 들어감 0~9 · 우리를 봄 10~17 · 윙크 18 · 돌아섬 19~21 ·
+/// 뱅글뱅글 22~25 · 가라앉음 26~29. 내려갈 때는 0~25를 초당 `DIG_NAIL_FPS`칸으로 한 번, 그 뒤로는 돌기 넷(22~25)을 되풀이한다
+/// (가라앉는 칸은 전환이 언제 끝날지 몰라 안 쓴다).
+/// 영상은 10fps라 그대로면 3초인데 전환은 단면이 보이는 동안이 1초 안팎(굽기가 빠르면 0.7초) — 옛 32칸 그림의 박자(긁기 0.35초 →
+/// 보기 0.4초 → 돌기, `DIG_T_*`)에 맞춰 28fps: 0~9가 0.36초, 10~21이 0.79초까지, 그 뒤 돌기.
+const DIG_SPIN: std::ops::RangeInclusive<u32> = 22..=25;
+/// 올라올 때(`up`, 0204 — 엔딩 뒤 마을로)는 그림을 뒤집지 않는다(앞을 보는 칸이라 뒤집으면 얼굴이 거꾸로다): 돌며 올라오다가
+/// `ASCENT_HALF`(단면이 다 덮은 때)부터 보기 칸을 거꾸로(21 → 10) — 다 올라와 우리를 보고 윙크하고 그대로 본다.
+pub(super) fn dig_frame(clock: f32, up: bool) -> (u32, bool) {
+    let clock = clock.max(0.0);
+    if up {
+        let t = clock - t::ASCENT_HALF;
+        if t < 0.0 {
+            return (DIG_SPIN.start() + (clock * DIG_NAIL_FPS) as u32 % 4, true);
+        }
+        return (21 - ((t * DIG_NAIL_FPS) as u32).min(11), false);
+    }
+    let n = (clock * DIG_NAIL_FPS) as u32;
+    let f = if n <= *DIG_SPIN.end() {
+        n
+    } else {
+        DIG_SPIN.start() + (n - DIG_SPIN.start()) % 4
+    };
+    (f, DIG_SPIN.contains(&f))
+}
+pub(super) const DIG_NAIL_FPS: f32 = 28.0;
+
 /// 파 내려가기 장면의 칸(dig.png 열)과 "돌고 있나". 주기 `DIG_CYCLE`초: 긁기 → 우리 보기(윙크 한 번) → 회전.
 pub(super) fn dig_col(clock: f32) -> (u32, bool) {
     const DIG_CYCLE: f32 = 1.6;
@@ -327,11 +354,34 @@ pub(super) fn draw_descent(
             shade(soil, 1.35, a * (1.0 - ph)),
         );
     }
-    // Naïl(또는 모모): 이 장면 전용 32×32(dig.png, `tools/art/dig.py`). 줄 0이 Naïl(줄 1~3은 옛 털빛, 0272에서 뺐다).
-    // 순서(사장 제안): 파다가 → 고개를 들어 우리를 보고 윙크 → 드릴처럼 뱅글뱅글 돌며 내려간다. 굽기가 길면 되풀이.
-    if let Some(tex) = art.and_then(|a| a.dig.as_ref()) {
-        let (col, spinning) = dig_col(clock);
-        let row = w.player.kit.def().dig_row.unwrap_or(0);
+    // Naïl은 영상에서 뽑은 30칸(dig_nail.png, `tools/art/dig_ai.py`, 0327), 모모·도토는 32×32(dig.png, `tools/art/dig.py`).
+    // 순서(사장 제안): 파다가 → 고개를 들어 우리를 보고 윙크 → 드릴처럼 뱅글뱅글 돌며 내려간다.
+    let row = w.player.kit.def().dig_row;
+    let video = art
+        .and_then(|a| a.dig_nail.as_ref())
+        .filter(|_| row.is_none());
+    let pick = match video {
+        Some(tex) => {
+            let (f, spin) = dig_frame(clock, up);
+            let (cw, ch) = (art::DIG_NAIL_W, art::DIG_NAIL_H);
+            let m = art::DIG_NAIL_MID;
+            // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
+            let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
+            Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin, false))
+        }
+        None => art.and_then(|a| a.dig.as_ref()).map(|tex| {
+            let (col, spin) = dig_col(clock);
+            let r = Rect::new(
+                col as f32 * 32.0,
+                row.unwrap_or(0) as f32 * 32.0,
+                32.0,
+                32.0,
+            );
+            // 올라올 때는 머리가 위(땅 쪽)로.
+            (tex, r, vec2(mid - 16.0, dig_y - 12.0), spin, up)
+        }),
+    };
+    if let Some((tex, src, at, spinning, flip)) = pick {
         if spinning {
             // 돌며 흙을 나선으로 흩뿌린다(몸 둘레를 돌다 바깥으로).
             let soil = strata_color(d.depth_m + 1.0);
@@ -353,14 +403,13 @@ pub(super) fn draw_descent(
         }
         draw_texture_ex(
             tex,
-            mid - 16.0,
-            dig_y - 12.0,
+            at.x.round(),
+            at.y.round(),
             Color::new(1.0, 1.0, 1.0, a),
             DrawTextureParams {
-                source: Some(Rect::new(col as f32 * 32.0, row as f32 * 32.0, 32.0, 32.0)),
-                dest_size: Some(vec2(32.0, 32.0)),
-                // 올라올 때는 머리가 위(땅 쪽)로.
-                flip_y: up,
+                source: Some(src),
+                dest_size: Some(src.size()),
+                flip_y: flip,
                 ..Default::default()
             },
         );
@@ -393,5 +442,26 @@ pub(super) fn draw_descent(
         let c = Color::new(0.0, 0.0, 0.0, a * k * (0.25 + 0.45 * dark));
         draw_rectangle(0.0, i as f32 * 2.0, rw(), 2.0, c);
         draw_rectangle(0.0, rh() - (i as f32 + 1.0) * 2.0, rw(), 2.0, c);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 영상 차례(0327): 한 번은 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은 나오지 않는다.
+    #[test]
+    fn dig_video_plays_once_then_keeps_spinning() {
+        let seen: Vec<u32> = (0..200)
+            .map(|i| dig_frame(i as f32 / DIG_NAIL_FPS + 0.001, false).0)
+            .collect();
+        assert_eq!(&seen[..26], &(0..26).collect::<Vec<_>>()[..]);
+        assert!(seen[26..].iter().all(|f| DIG_SPIN.contains(f)));
+        assert!(seen.contains(&18));
+        assert!(!dig_frame(0.2, false).1 && dig_frame(30.0, false).1);
+        // 올라오기: 돌다가 → 보기 칸을 거꾸로, 끝은 우리를 보는 10.
+        assert!(dig_frame(0.5, true).1);
+        assert_eq!(dig_frame(t::ASCENT_HALF + 0.001, true), (21, false));
+        assert_eq!(dig_frame(30.0, true), (10, false));
     }
 }
