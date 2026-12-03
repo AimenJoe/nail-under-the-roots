@@ -100,6 +100,54 @@ pub(super) fn shade(c: Color, k: f32, a: f32) -> Color {
     Color::new(c.r * k, c.g * k, c.b * k, a)
 }
 
+/// 무늬 `strata.png`의 줄: 절대 깊이(px, 0 = 풀 밑)를 그림의 줄로. 땅 위 띠보다 위면 없음, 무늬보다 깊으면 마지막 무늬를
+/// `STRATA_TILE`씩 되풀이(무늬는 깊이 0부터 그 키로 이어 붙게 구웠다 — `strata_ai.py`).
+pub(super) fn strata_row(abs: f32, tex_h: f32) -> Option<f32> {
+    let deep = tex_h - art::STRATA_SKY;
+    if abs < -art::STRATA_SKY {
+        return None;
+    }
+    let abs = if abs >= deep {
+        abs - art::STRATA_TILE * ((abs - deep + 1.0) / art::STRATA_TILE).ceil()
+    } else {
+        abs
+    };
+    Some(abs + art::STRATA_SKY)
+}
+
+/// 무늬를 화면 칸 `xs`(왼쪽, 오른쪽) × `ys`(위, 아래)에 깐다. 화면 맨 위 줄의 절대 깊이 `top`, 무늬 한 장이 시작하는 화면 x `x0`
+/// (좌우로 되풀이). 그림 끝에서 되감는 곳·무늬 경계에서 나눠 그린다.
+fn strata_band(tex: &Texture2D, xs: (f32, f32), ys: (f32, f32), top: f32, x0: f32, tint: Color) {
+    let (w, tex_h) = (art::STRATA_W, tex.height());
+    let mut y = ys.0;
+    while y < ys.1 {
+        let Some(sy) = strata_row(top + y, tex_h) else {
+            y = (-art::STRATA_SKY - top).max(y + 1.0);
+            continue;
+        };
+        let h = (ys.1 - y).min(tex_h - sy);
+        let mut xs0 = x0 + ((xs.0 - x0) / w).floor() * w;
+        while xs0 < xs.1 {
+            let (a, b) = (xs.0.max(xs0), xs.1.min(xs0 + w));
+            if b > a {
+                draw_texture_ex(
+                    tex,
+                    a,
+                    y,
+                    tint,
+                    DrawTextureParams {
+                        source: Some(Rect::new(a - xs0, sy, b - a, h)),
+                        dest_size: Some(vec2(b - a, h)),
+                        ..Default::default()
+                    },
+                );
+            }
+            xs0 += w;
+        }
+        y += h;
+    }
+}
+
 /// 지층 단면을 화면(내부 해상도, 화면 고정 카메라)에 그린다. `d.depth_m`이 가운데 깊이, `clock`은 실제 시간
 /// (굽는 동안에도 Naïl과 흙 부스러기는 움직인다). `cover`만큼 아래 월드를 덮는다.
 pub(super) fn draw_descent(
@@ -117,238 +165,78 @@ pub(super) fn draw_descent(
     // 파는 자리: 320×180 칸의 가운데(160, `DESCENT_DIG_Y`)를 시야 가운데로 옮긴다(0325 — 넓은·높은 시야에서도 Naïl이 한가운데).
     let m = crate::view::margin();
     let (mid, dig_y) = (160.0 + m.x, DESCENT_DIG_Y + m.y);
-    // 판 굴 쪽인가: 내려가면 Naïl 위, 올라오면(0204) Naïl 아래. `m`px만큼 Naïl 쪽으로 넓힌다.
+    // 판 굴 쪽: 내려가면 Naïl 위, 올라오면(0204) Naïl 아래.
     let up = d.up;
-    let dug = |y: f32, m: f32| {
-        if up {
-            y > dig_y - m
-        } else {
-            y < dig_y + m
-        }
-    };
     // 화면 맨 위 줄의 절대 깊이(px). 정수로 굴려 도트가 떨리지 않게.
     let top = (d.depth_m * px - dig_y).round();
-    // 지층: 4m 띠마다 색이 조금씩 다르고, 8px 기둥마다 경계가 물결친다. 2px 줄 단위.
-    let col_w = 8.0;
-    let cols = (rw() / col_w).ceil() as i32;
+    // 땅 위: 저녁 하늘. 무늬(`strata.png`)의 땅 위 띠는 풀 위가 투명해 이 위에 얹힌다.
     let mut y = 0.0;
-    while y < rh() {
-        let abs_y = top + y;
-        for c in 0..cols {
-            let x = c as f32 * col_w;
-            if abs_y < 0.0 {
-                // 땅 위: 저녁 하늘.
-                let k = ((abs_y + 120.0) / 120.0).clamp(0.0, 1.0);
-                let sky = Color::new(0.36 + 0.30 * k, 0.24 + 0.12 * k, 0.33 - 0.05 * k, a);
-                draw_rectangle(x, y, col_w, 2.0, sky);
-                continue;
+    while y < (-top).min(rh()) {
+        let k = ((top + y + 120.0) / 120.0).clamp(0.0, 1.0);
+        let sky = Color::new(0.36 + 0.30 * k, 0.24 + 0.12 * k, 0.33 - 0.05 * k, a);
+        draw_rectangle(0.0, y, rw(), 2.0, sky);
+        y += 2.0;
+    }
+    // 흙·바위: 나노바나나 무늬 한 장(0327 17 — 지대 사이의 들쭉날쭉한 넘어감도 그림에 구워져 있다). 무늬는 판 굴 한가운데에 맞춘다.
+    let tex = art.and_then(|a| a.strata.as_ref());
+    let x0 = (mid - art::STRATA_W / 2.0).round();
+    match tex {
+        Some(t) => strata_band(
+            t,
+            (0.0, rw()),
+            (0.0, rh()),
+            top,
+            x0,
+            Color::new(1.0, 1.0, 1.0, a),
+        ),
+        None => {
+            // 그림이 없으면 깊이 색 띠만.
+            let mut y = (-top).max(0.0);
+            while y < rh() {
+                draw_rectangle(
+                    0.0,
+                    y,
+                    rw(),
+                    2.0,
+                    shade(strata_color((top + y) / px), 1.0, a),
+                );
+                y += 2.0;
             }
-            let wob = (hash01(c as u32, (abs_y / 48.0).floor() as u32 + 7) - 0.5) * 6.0;
-            let m = (abs_y + wob) / px;
-            let band = (m / 4.0).floor();
-            let base = strata_color(band * 4.0);
-            let k = 0.92 + 0.16 * hash01(band as u32, 3);
-            draw_rectangle(x, y, col_w, 2.0, shade(base, k, a));
+        }
+    }
+    // 파 온 굴: Naïl 위로(올라오면 아래로) 같은 무늬를 어둡게, 가장자리 한 줄은 덜 어둡게 — 벽은 4px 줄마다 들쭉날쭉.
+    let ty = if up { dig_y - 4.0 } else { (-top).max(0.0) };
+    let bottom = if up { rh() } else { dig_y + 4.0 };
+    let half = 9.0;
+    let mut y = ty.floor();
+    while y < bottom {
+        let row = ((top + y) / 4.0).floor() as i32 as u32;
+        let jag = |s: u32| (hash01(row, s) * 3.0).floor() - 1.0;
+        let (l, r) = (mid - half + jag(61), mid + half + jag(62));
+        let h = 2.0f32.min(bottom - y);
+        let rows = (y, y + h);
+        match tex {
+            Some(t) => {
+                let dim = |k: f32| Color::new(k, k, k, a);
+                strata_band(t, (l, r), rows, top, x0, dim(0.4));
+                strata_band(t, (l - 1.0, l), rows, top, x0, dim(0.62));
+                strata_band(t, (r, r + 1.0), rows, top, x0, dim(0.62));
+            }
+            None => {
+                let soil = strata_color((top + y) / px);
+                draw_rectangle(l - 1.0, y, r - l + 2.0, h, shade(soil, 0.65, a));
+                draw_rectangle(l, y, r - l, h, shade(soil, 0.42, a));
+            }
         }
         y += 2.0;
     }
-    // 지층 경계: 4m마다 어두운 가는 줄(기둥마다 물결).
-    for c in 0..cols {
-        let x = c as f32 * col_w;
-        let b0 = (top / (4.0 * px)).floor() as i32;
-        for b in b0..=b0 + (rh() / (4.0 * px)).ceil() as i32 + 1 {
-            if b <= 0 {
-                continue;
-            }
-            let wob = (hash01(c as u32, b as u32 + 7) - 0.5) * 6.0;
-            let yy = (b as f32 * 4.0 * px - wob - top).round();
-            if (0.0..rh()).contains(&yy) {
-                let base = strata_color(b as f32 * 4.0);
-                draw_rectangle(x, yy, col_w, 1.0, shade(base, 0.72, a));
-            }
-        }
-    }
-    // 큰 돌: 32px 칸에 하나쯤, 반지름 3~6px 덩어리(외곽선 + 윗면 밝게).
-    let big = 32.0;
-    let bfirst = (top / big).floor() as i32;
-    for r in 0..=(rh() / big).ceil() as i32 + 1 {
-        let by = bfirst + r;
-        if by < 0 {
-            continue;
-        }
-        for c in 0..(rw() / big).ceil() as i32 {
-            let id = (by as u32).wrapping_mul(131) ^ (c as u32).wrapping_mul(7);
-            if hash01(id, 31) > 0.32 {
-                continue;
-            }
-            let cx = c as f32 * big + 6.0 + (hash01(id, 32) * 20.0).floor();
-            let cy = by as f32 * big + 6.0 + (hash01(id, 33) * 20.0).floor() - top;
-            if (cx - mid).abs() < 16.0 && dug(cy, 8.0) {
-                continue;
-            }
-            let rr = 3.0 + (hash01(id, 34) * 3.0).floor();
-            let m = (cy + top) / px;
-            let deep = (m / 100.0).clamp(0.0, 1.0);
-            let st = Color::new(
-                0.50 - 0.22 * deep,
-                0.46 - 0.22 * deep,
-                0.42 - 0.16 * deep,
-                a,
-            );
-            for dy in -rr as i32..=rr as i32 {
-                let half = ((rr * rr - (dy as f32) * (dy as f32)).max(0.0).sqrt() * 1.3).round();
-                let y = cy + dy as f32;
-                draw_rectangle(
-                    cx - half - 1.0,
-                    y,
-                    half * 2.0 + 2.0,
-                    1.0,
-                    shade(st, 0.45, a),
-                );
-                let tone = if dy < -(rr as i32) / 3 {
-                    1.18
-                } else if dy > (rr as i32) / 3 {
-                    0.82
-                } else {
-                    1.0
-                };
-                draw_rectangle(cx - half, y, half * 2.0, 1.0, shade(st, tone, a));
-            }
-        }
-    }
-    // 긴 뿌리: 24px 줄마다 가끔 옆으로 길게(얕은 곳은 가늘게, 뿌리 지대는 굵게, 심층은 보라 실이 감긴다).
-    let lane = 24.0;
-    let lfirst = (top / lane).floor() as i32;
-    for r in 0..=(rh() / lane).ceil() as i32 + 1 {
-        let ly = lfirst + r;
-        if ly < 0 {
-            continue;
-        }
-        let id = (ly as u32).wrapping_mul(2654435761);
-        let m = ly as f32 * lane / px;
-        if hash01(id, 41)
-            > if (30.0..90.0).contains(&m) {
-                0.55
-            } else {
-                0.25
-            }
-        {
-            continue;
-        }
-        let x0 = (hash01(id, 42) * 200.0).floor() - 20.0;
-        let len = 60.0 + (hash01(id, 43) * 90.0).floor();
-        let thick = if (30.0..90.0).contains(&m) { 2.0 } else { 1.0 };
-        let y0 = ly as f32 * lane + (hash01(id, 44) * 12.0).floor() - top;
-        let rc = Color::new(0.50, 0.36, 0.25, a);
-        let threaded = m > 45.0 && hash01(id, 45) < 0.5;
-        let ph = hash01(id, 46) * 6.0;
-        let mut x = x0;
-        while x < x0 + len {
-            if (x - mid).abs() > 7.0 || !dug(y0, 6.0) {
-                let yy = (y0 + ((x - x0) * 0.08 + ph).sin() * 3.0).round();
-                draw_rectangle(x, yy, 1.0, thick, rc);
-                draw_rectangle(x, yy + thick, 1.0, 1.0, shade(rc, 0.6, a));
-                if threaded && ((x - x0) as i32) % 9 < 2 {
-                    draw_rectangle(x, yy - 1.0, 1.0, 1.0, Color::new(0.70, 0.50, 0.90, a));
-                }
-            }
-            x += 1.0;
-        }
-    }
-    // 풀 줄(땅 위와 흙 사이).
-    if top < 0.0 && top > -rh() {
-        let gy = -top;
-        draw_rectangle(0.0, gy - 3.0, rw(), 3.0, Color::new(0.36, 0.56, 0.26, a));
-        draw_rectangle(0.0, gy - 4.0, rw(), 1.0, Color::new(0.52, 0.72, 0.36, a));
-    }
-    // 장식: 8px 칸 해시. 깊이마다 나오는 것이 다르다(조약돌 늘, 잔뿌리·지렁이는 얕은 곳, 굵은 뿌리·보라 실은 가운데,
-    // 빛버섯·수정은 깊은 곳). 칸은 절대 깊이에 붙어 있어 내려가면 위로 흘러간다.
-    let cell = 8.0;
-    let first = (top / cell).floor() as i32;
-    let rows = (rh() / cell).ceil() as i32 + 1;
-    for r in 0..rows {
-        let cy = first + r;
-        if cy < 0 {
-            continue;
-        }
-        let m = cy as f32 * cell / px;
-        let y0 = cy as f32 * cell - top;
-        for c in 0..cols {
-            let x0 = c as f32 * cell;
-            // 가운데 굴(파 온 길)에는 장식을 두지 않는다.
-            if (x0 + 4.0 - mid).abs() < 16.0 && dug(y0, 0.0) {
-                continue;
-            }
-            let id = (cy as u32).wrapping_mul(97) ^ c as u32;
-            let h = hash01(id, 11);
-            let ox = (hash01(id, 12) * 5.0).floor();
-            let oy = (hash01(id, 13) * 5.0).floor();
-            let (x, y) = (x0 + ox, y0 + oy);
-            let soil = strata_color(m);
-            if h < 0.035 {
-                // 조약돌
-                let st = Color::new(0.52, 0.47, 0.42, a);
-                draw_rectangle(x, y + 1.0, 4.0, 2.0, shade(st, 0.8, a));
-                draw_rectangle(x + 1.0, y, 2.0, 1.0, st);
-                draw_rectangle(x + 1.0, y + 1.0, 1.0, 1.0, Color::new(0.70, 0.66, 0.60, a));
-            } else if h < 0.07 && m < 45.0 {
-                // 잔뿌리
-                let rc = Color::new(0.55, 0.40, 0.27, a * 0.8);
-                for i in 0..6 {
-                    let yy = y + ((i as f32 * 0.9 + hash01(id, 14) * 3.0).sin() * 1.5).round();
-                    draw_rectangle(x + i as f32, yy, 1.0, 1.0, rc);
-                }
-            } else if h < 0.082 && (3.0..35.0).contains(&m) {
-                // 지렁이
-                let pink = Color::new(0.86, 0.52, 0.55, a);
-                draw_rectangle(x, y + 1.0, 4.0, 1.0, pink);
-                draw_rectangle(x + 4.0, y, 1.0, 1.0, pink);
-            } else if h < 0.11 && (35.0..85.0).contains(&m) {
-                // 굵은 뿌리
-                let rc = Color::new(0.46, 0.33, 0.23, a);
-                for i in 0..8 {
-                    let yy = y + ((i as f32 * 0.6 + hash01(id, 15) * 6.0).sin() * 2.0).round();
-                    draw_rectangle(x + i as f32 - 1.0, yy, 1.0, 2.0, rc);
-                }
-            } else if h < 0.13 && m > 40.0 {
-                // 보라 실(물든 뿌리)
-                let th = Color::new(0.66, 0.47, 0.85, a * 0.9);
-                for i in 0..4 {
-                    draw_rectangle(x + i as f32, y + i as f32 * 0.5, 1.0, 1.0, th);
-                }
-            } else if h < 0.16 && m > 78.0 {
-                // 빛버섯: 갓 + 둘레 빛
-                let glow = Color::new(0.35, 0.75, 0.95, a * 0.25);
-                draw_rectangle(x - 1.0, y - 1.0, 5.0, 4.0, glow);
-                draw_rectangle(x, y, 3.0, 1.0, Color::new(0.45, 0.85, 1.0, a));
-                draw_rectangle(x + 1.0, y + 1.0, 1.0, 2.0, Color::new(0.80, 0.85, 0.80, a));
-            } else if h < 0.17 && (10.0..60.0).contains(&m) {
-                // 옛 조개 화석
-                let fc = Color::new(0.80, 0.74, 0.60, a * 0.8);
-                draw_rectangle(x, y, 3.0, 1.0, fc);
-                draw_rectangle(x, y + 1.0, 1.0, 1.0, fc);
-                draw_rectangle(x + 2.0, y + 1.0, 1.0, 1.0, fc);
-            } else if h < 0.24 {
-                // 흙 얼룩(밝고 어두운 점)
-                draw_rectangle(x, y, 2.0, 1.0, shade(soil, 1.25, a * 0.7));
-            }
-        }
-    }
-    // 파 온 굴: Naïl 위로(올라오면 아래로) 어두운 기둥, 가장자리 한 줄은 더 어둡다.
-    let tw = 18.0;
-    let tx = mid - tw / 2.0;
-    let ty = if up { dig_y - 4.0 } else { (-top).max(0.0) };
-    let bottom = if up { rh() } else { dig_y + 4.0 };
     if ty < bottom {
-        let h = bottom - ty;
-        let soil = strata_color(d.depth_m);
-        draw_rectangle(tx, ty, tw, h, shade(soil, 0.42, a));
-        draw_rectangle(tx - 1.0, ty, 1.0, h, shade(soil, 0.65, a));
-        draw_rectangle(tx + tw, ty, 1.0, h, shade(soil, 0.65, a));
         // 굴 벽에서 떨어지는 부스러기(위로 흘러간다 = 내려가는 중, 아래로 떨어진다 = 올라오는 중).
+        let soil = strata_color(d.depth_m);
+        let tx = mid - half;
         for i in 0..10u32 {
             let ph = (clock * 1.3 + hash01(i, 21)).fract();
-            let bx = tx + 1.0 + (hash01(i, 22) * (tw - 2.0)).floor();
+            let bx = tx + 1.0 + (hash01(i, 22) * (half * 2.0 - 2.0)).floor();
             let by = if up {
                 dig_y + ph * (rh() - dig_y)
             } else {
@@ -474,6 +362,26 @@ mod tests {
 
     /// 캐릭터마다 영상 하나(모모·도토 2026-12-03): 그림 표·칸 표·캐릭터 표의 번호가 맞고, 칸은 30칸 안·가라앉는 칸(26~)은 안 쓴다.
     /// 윙크 줄은 파 들어감 뒤에 이어지고 윙크하지 않는 내려가기와 올라오기에는 안 나온다.
+    /// 무늬보다 깊으면 마지막 무늬를 같은 결로 되풀이한다: 그림 안의 줄이고, 무늬 한 장 안의 자리는 깊이 그대로.
+    #[test]
+    fn strata_rows_repeat_the_deepest_tile_below_the_sheet() {
+        let tex_h = art::STRATA_SKY + 150.0 * DESCENT_PX_PER_M;
+        assert_eq!(strata_row(-art::STRATA_SKY - 1.0, tex_h), None);
+        assert_eq!(strata_row(0.0, tex_h), Some(art::STRATA_SKY));
+        for abs in [1799.0, 1800.0, 1900.0, 2500.0, 4000.0] {
+            let row = strata_row(abs, tex_h).unwrap();
+            assert!(
+                row < tex_h && row - art::STRATA_SKY >= 130.0 * DESCENT_PX_PER_M,
+                "{abs} → {row}"
+            );
+            assert_eq!(
+                (row - art::STRATA_SKY) % art::STRATA_TILE,
+                abs % art::STRATA_TILE,
+                "{abs}"
+            );
+        }
+    }
+
     #[test]
     fn every_character_has_a_dig_clip() {
         assert_eq!(DIG_CLIPS.len(), art::DIG_SHEETS.len());
