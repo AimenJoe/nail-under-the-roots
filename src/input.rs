@@ -986,8 +986,14 @@ impl TouchOverlay {
 }
 
 /// 버튼 배치(논리 px). 화면 짧은 변 기준으로 손가락 크기에 맞춘다.
+/// 노치·홈 막대 쪽은 안전 영역(`safe_area`) 안쪽에 — 그리는 자리와 누르는 자리가 같은 배치를 쓴다.
 fn touch_layout() -> TouchOverlay {
-    layout_for(screen_width(), screen_height())
+    let [l, t, r, b] = crate::safe_area::insets();
+    let mut o = layout_for(screen_width() - l - r, screen_height() - t - b);
+    for btn in o.buttons.iter_mut() {
+        btn.center += vec2(l, t);
+    }
+    o
 }
 
 /// 오른손 엄지가 쉬는 오른쪽 아래에 공격(가장 크게), 그 둘레 호를 따라 굴파기·필살기·아이템을 둔다.

@@ -24,4 +24,6 @@ public class QuadNative {
     public native static void surfaceOnCharacter(int character);
     // nail-under-the-roots 패치(0143): 패드 축 여섯(왼쪽 X·Y, 오른쪽 Z·RZ, HAT X·Y)
     public native static void surfaceOnJoystick(float x, float y, float z, float rz, float hatX, float hatY);
+    // nail-under-the-roots 패치(0325): 화면 칸 안쪽으로 비킬 컷아웃 폭(기기 px, 왼쪽·위·오른쪽·아래)
+    public native static void surfaceOnSafeInsets(int left, int top, int right, int bottom);
 }

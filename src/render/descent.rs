@@ -68,17 +68,20 @@ pub(super) fn draw_descent(
     }
     let a = cover;
     let px = DESCENT_PX_PER_M;
+    // 파는 자리: 320×180 칸의 가운데(160, `DESCENT_DIG_Y`)를 시야 가운데로 옮긴다(0325 — 넓은·높은 시야에서도 Naïl이 한가운데).
+    let m = crate::view::margin();
+    let (mid, dig_y) = (160.0 + m.x, DESCENT_DIG_Y + m.y);
     // 판 굴 쪽인가: 내려가면 Naïl 위, 올라오면(0204) Naïl 아래. `m`px만큼 Naïl 쪽으로 넓힌다.
     let up = d.up;
     let dug = |y: f32, m: f32| {
         if up {
-            y > DESCENT_DIG_Y - m
+            y > dig_y - m
         } else {
-            y < DESCENT_DIG_Y + m
+            y < dig_y + m
         }
     };
     // 화면 맨 위 줄의 절대 깊이(px). 정수로 굴려 도트가 떨리지 않게.
-    let top = (d.depth_m * px - DESCENT_DIG_Y).round();
+    let top = (d.depth_m * px - dig_y).round();
     // 지층: 4m 띠마다 색이 조금씩 다르고, 8px 기둥마다 경계가 물결친다. 2px 줄 단위.
     let col_w = 8.0;
     let cols = (rw() / col_w).ceil() as i32;
@@ -134,7 +137,7 @@ pub(super) fn draw_descent(
             }
             let cx = c as f32 * big + 6.0 + (hash01(id, 32) * 20.0).floor();
             let cy = by as f32 * big + 6.0 + (hash01(id, 33) * 20.0).floor() - top;
-            if (cx - 160.0).abs() < 16.0 && dug(cy, 8.0) {
+            if (cx - mid).abs() < 16.0 && dug(cy, 8.0) {
                 continue;
             }
             let rr = 3.0 + (hash01(id, 34) * 3.0).floor();
@@ -195,7 +198,7 @@ pub(super) fn draw_descent(
         let ph = hash01(id, 46) * 6.0;
         let mut x = x0;
         while x < x0 + len {
-            if (x - 160.0).abs() > 7.0 || !dug(y0, 6.0) {
+            if (x - mid).abs() > 7.0 || !dug(y0, 6.0) {
                 let yy = (y0 + ((x - x0) * 0.08 + ph).sin() * 3.0).round();
                 draw_rectangle(x, yy, 1.0, thick, rc);
                 draw_rectangle(x, yy + thick, 1.0, 1.0, shade(rc, 0.6, a));
@@ -227,7 +230,7 @@ pub(super) fn draw_descent(
         for c in 0..cols {
             let x0 = c as f32 * cell;
             // 가운데 굴(파 온 길)에는 장식을 두지 않는다.
-            if (x0 + 4.0 - 160.0).abs() < 16.0 && dug(y0, 0.0) {
+            if (x0 + 4.0 - mid).abs() < 16.0 && dug(y0, 0.0) {
                 continue;
             }
             let id = (cy as u32).wrapping_mul(97) ^ c as u32;
@@ -287,13 +290,9 @@ pub(super) fn draw_descent(
     }
     // 파 온 굴: Naïl 위로(올라오면 아래로) 어두운 기둥, 가장자리 한 줄은 더 어둡다.
     let tw = 18.0;
-    let tx = 160.0 - tw / 2.0;
-    let ty = if up {
-        DESCENT_DIG_Y - 4.0
-    } else {
-        (-top).max(0.0)
-    };
-    let bottom = if up { rh() } else { DESCENT_DIG_Y + 4.0 };
+    let tx = mid - tw / 2.0;
+    let ty = if up { dig_y - 4.0 } else { (-top).max(0.0) };
+    let bottom = if up { rh() } else { dig_y + 4.0 };
     if ty < bottom {
         let h = bottom - ty;
         let soil = strata_color(d.depth_m);
@@ -305,9 +304,9 @@ pub(super) fn draw_descent(
             let ph = (clock * 1.3 + hash01(i, 21)).fract();
             let bx = tx + 1.0 + (hash01(i, 22) * (tw - 2.0)).floor();
             let by = if up {
-                DESCENT_DIG_Y + ph * (rh() - DESCENT_DIG_Y)
+                dig_y + ph * (rh() - dig_y)
             } else {
-                DESCENT_DIG_Y - ph * (DESCENT_DIG_Y - ty)
+                dig_y - ph * (dig_y - ty)
             };
             draw_rectangle(bx, by.round(), 1.0, 1.0, shade(soil, 1.3, a * 0.8));
         }
@@ -317,13 +316,9 @@ pub(super) fn draw_descent(
     for i in 0..8u32 {
         let ph = (clock * 2.6 + i as f32 / 8.0).fract();
         let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-        let sx = 160.0 + side * (3.0 + ph * (6.0 + 6.0 * hash01(i, 23)));
-        let sy = DESCENT_DIG_Y + 18.0 - ph * 10.0 + ph * ph * 12.0;
-        let sy = if up {
-            2.0 * (DESCENT_DIG_Y + 6.0) - sy
-        } else {
-            sy
-        };
+        let sx = mid + side * (3.0 + ph * (6.0 + 6.0 * hash01(i, 23)));
+        let sy = dig_y + 18.0 - ph * 10.0 + ph * ph * 12.0;
+        let sy = if up { 2.0 * (dig_y + 6.0) - sy } else { sy };
         draw_rectangle(
             sx.round(),
             sy.round(),
@@ -344,8 +339,8 @@ pub(super) fn draw_descent(
                 let ph = (clock * 2.2 + hash01(i, 71)).fract();
                 let ang = -clock * 22.0 + i as f32 * 0.63;
                 let r = 10.0 + ph * 14.0;
-                let px = 160.0 + ang.cos() * r;
-                let py = DESCENT_DIG_Y + 6.0 + ang.sin() * r * 0.55;
+                let px = mid + ang.cos() * r;
+                let py = dig_y + 6.0 + ang.sin() * r * 0.55;
                 let wide = 1.0 + f32::from(u8::from(i % 3 == 0));
                 draw_rectangle(
                     px.round(),
@@ -358,8 +353,8 @@ pub(super) fn draw_descent(
         }
         draw_texture_ex(
             tex,
-            144.0,
-            DESCENT_DIG_Y - 12.0,
+            mid - 16.0,
+            dig_y - 12.0,
             Color::new(1.0, 1.0, 1.0, a),
             DrawTextureParams {
                 source: Some(Rect::new(col as f32 * 32.0, row as f32 * 32.0, 32.0, 32.0)),
@@ -374,7 +369,7 @@ pub(super) fn draw_descent(
     let dark = ((d.depth_m - 35.0) / 80.0).clamp(0.0, 0.85);
     if let (Some(art), true) = (art, dark > 0.0) {
         let size = 260.0;
-        let (mx, my) = (160.0, DESCENT_DIG_Y + 6.0);
+        let (mx, my) = (mid, dig_y + 6.0);
         draw_texture_ex(
             &art.dark,
             mx - size / 2.0,

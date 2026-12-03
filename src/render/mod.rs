@@ -577,8 +577,9 @@ impl Renderer {
     }
 
     /// 화면 패스: 렌더 타깃을 정수 배율 + 레터박스로 올리고, 그 배치를 돌려준다.
-    /// 시안: 화면이 바뀌면 시야와 렌더 타깃을 다시 맞춘다. 프레임 맨 앞에서 부른다.
+    /// 0325: 화면이 바뀌면 시야와 렌더 타깃을 다시 맞춘다. 프레임 맨 앞에서 부른다.
     pub fn fit_view(&mut self) {
+        crate::safe_area::refresh();
         let d = miniquad::window::dpi_scale().max(0.01);
         let (_, w, h) = crate::view::fit(screen_width() * d, screen_height() * d);
         if !crate::view::set(w, h) {
@@ -629,7 +630,7 @@ impl Renderer {
         draw_rectangle(0.0, y + dh, sw, sh - y - dh, BLACK);
         let ui = Ui {
             scale,
-            // UI는 시야 가운데의 320×180 칸에(시안).
+            // UI는 시야 가운데의 320×180 칸에(0325).
             ox: x + crate::view::margin().x * scale,
             oy: y + crate::view::margin().y * scale,
             font: self.fonts.for_lang(crate::i18n::lang()),
@@ -987,7 +988,7 @@ impl Renderer {
             .as_ref()
             .and_then(|a| a.sunny.as_ref())
             .map(|s| &s.sheet);
-        // 시안: HUD 조각을 시야의 가장자리에 붙인다.
+        // 0325: HUD 조각을 시야의 가장자리에 붙인다.
         let base = ui;
         let ui = &base.pin(-1, -1);
         // 왼쪽 위 바탕판(0091): 체력·반딧불·씨앗이 밝은 바닥 위에서 묻혔다. 오른쪽 끝은 가운데 이름표가 피한다(0253).

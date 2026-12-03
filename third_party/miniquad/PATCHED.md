@@ -24,3 +24,7 @@ miniquad를 올릴 때는 새 원본을 받아 같은 패치를 다시 넣는다
   Windows `src/native/windows.rs`(`WM_GETMINMAXINFO`에서 안쪽 크기 + `AdjustWindowRectEx`, 값은 `MIN_W`·`MIN_H`),
   macOS `src/native/macos.rs`(`setContentMinSize:`), X11 `src/native/linux_x11/libx11_ex.rs`(`PMinSize`),
   Wayland `src/native/linux_wayland.rs`(`xdg_toplevel.set_min_size`). 원본은 크기를 못 바꾸는 창에만 최소·최대를 걸었다.
+- 안전 영역(0325): 대상 SDK 35+는 Android 15부터 창이 카메라 컷아웃까지 그린다(DEFAULT·SHORT_EDGES도 ALWAYS로 읽힌다).
+  `java/MainActivity.java` `ResizingLayout.onApplyWindowInsets`(Android 11+)가 시스템 막대 여백이 아직 덮지 않은 컷아웃 폭을
+  `java/QuadNative.java` `surfaceOnSafeInsets`로 넘기고, `src/native/android.rs`의 JNI 진입점 + `pub fn safe_insets()`(기기 px)가 받는다.
+  게임은 `src/safe_area.rs`가 dpi로 나눠 HUD·터치 버튼만 비킨다.

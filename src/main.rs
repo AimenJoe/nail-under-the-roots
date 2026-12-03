@@ -55,6 +55,7 @@ mod quests;
 mod render;
 mod room;
 mod route;
+mod safe_area;
 mod scenario;
 mod sfx;
 mod shade;
