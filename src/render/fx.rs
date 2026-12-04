@@ -1245,13 +1245,25 @@ pub(super) fn draw_telegraphs(
         }
     }
     // 가장 깊은 곳(0162): 할매의 당기기 예고 — 받아칠 수 있으니 띠.
-    if let Some((c, p)) = w.deep.as_ref().and_then(|d| {
+    // 마지막 굵은 실은 끝이 다가오는 동안에도 띠가 남고, 채움은 끝이 몸에 닿기 `TELE_FULL_HOLD` 전에 다 찬다(사장 2026-12-04).
+    if let Some((c, p, eta)) = w.deep.as_ref().and_then(|d| {
         d.pull
-            .filter(|p| p.time < p.windup())
-            .map(|p| (d.center, p))
+            .map(|p| {
+                (
+                    d.center,
+                    p,
+                    p.arrival(d.center, w.player.pos, w.player.radius()),
+                )
+            })
+            .filter(|(_, p, eta)| {
+                !p.snapped && (p.time < p.windup() || eta.is_some_and(|e| e >= 0.0))
+            })
     }) {
         // 부채꼴이면 세 가닥, 마지막 굵은 실은 넓은 띠(0263).
-        let k = crate::enemy::tele_progress(p.time, p.windup());
+        let k = match eta {
+            Some(e) if p.big => crate::enemy::tele_progress(p.time, p.time + e),
+            _ => crate::enemy::tele_progress(p.time, p.windup()),
+        };
         for dir in p.dirs() {
             draw_tele_lane(c, c + dir * p.len, if p.big { 5.0 } else { 2.5 }, k);
         }

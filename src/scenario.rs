@@ -53,6 +53,8 @@ pub enum Scenario {
     Ascent,
     /// 가장 깊은 곳에 바로 닿는다: 반쪽 엔딩 → 타이틀(기록은 남기지 않는다).
     Deepest,
+    /// 가장 깊은 곳의 마지막 굵은 실(0263 D): 매듭 셋을 끊은 뒤부터(사장 2026-12-04 받아치기 확인).
+    DeepFinal,
     /// 컷씬 없이 튜토리얼만.
     Tutorial,
     /// 발톱 4종을 가방에 넣고 웨이브 1부터. 가방에서 바꿔 끼며 비교.
@@ -180,7 +182,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 79] = [
+pub const LIST: [Entry; 80] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -235,6 +237,13 @@ pub const LIST: [Entry; 79] = [
         name: "가장 깊은 곳",
         desc: "런의 끝: 할매와 실매듭 셋(0162). 셋 다 끊으면 반쪽 엔딩을 보고 타이틀로. 세 번 감기면 쉼터로.",
         scenario: Scenario::Deepest,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Story,
+        name: "확인: 할매의 마지막 실",
+        desc: "가장 깊은 곳, 매듭 셋을 다 끊은 뒤. 굵은 실 끝이 보이게 다가오고, 닿기 조금 전 끝이 번쩍 + '팅' — 할매 쪽을 보고 공격해 받아친다. 못 받아치면 감겼다가 다시.",
+        scenario: Scenario::DeepFinal,
         prep: None,
     },
     Entry {
@@ -869,6 +878,19 @@ pub fn build(s: Scenario) -> World {
         Scenario::Dream => {
             let mut w = World::empty();
             w.biome = crate::biome::Biome::Roots;
+            w
+        }
+        Scenario::DeepFinal => {
+            let mut w = World::camp_start(crate::tuning::FINAL_STAGE);
+            w.enter_deep_now();
+            w.adv.events.clear();
+            if let Some(d) = w.deep.as_mut() {
+                for k in &mut d.knots {
+                    k.cut = true;
+                }
+                d.last_thread = true;
+                d.next_pull = crate::tuning::DEEP_FINAL_DELAY;
+            }
             w
         }
         Scenario::LastCamp | Scenario::Deepest => {

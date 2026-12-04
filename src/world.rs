@@ -297,6 +297,8 @@ pub struct Pull {
     pub judged: bool,
     /// 받아쳐 끊겼다(남은 시간 동안 끊긴 실을 그린다).
     pub snapped: bool,
+    /// 굵은 실의 끝이 닿기 `STRIKE_CUE_LEAD` 전 번쩍·'팅'을 냈다(한 번만).
+    pub cued: bool,
 }
 
 impl Pull {
@@ -316,6 +318,41 @@ impl Pull {
         } else {
             t::DEEP_THREAD_W
         }
+    }
+
+    /// 예고 뒤 실이 뻗어 있는 시간. 굵은 실은 끝이 `DEEP_FINAL_SPEED`로 눈에 보이게 다가와 끝까지 간 뒤 잠깐 남는다
+    /// (사장 2026-12-04 "실이 실제로 보여야함. 너무 순식간에 공격해서 패링이 거의 불가능함"). 다른 실은 예전대로.
+    pub fn span(&self) -> f32 {
+        if self.big {
+            self.len / t::DEEP_FINAL_SPEED + t::DEEP_PULL_TIME
+        } else {
+            t::DEEP_PULL_TIME
+        }
+    }
+
+    /// 실 끝이 할매에서 뻗어 나간 거리(예고 동안 0).
+    pub fn reach(&self) -> f32 {
+        let since = (self.time - self.windup()).max(0.0);
+        if self.big {
+            (since * t::DEEP_FINAL_SPEED).min(self.len)
+        } else {
+            self.len * (since / t::DEEP_PULL_TIME * 4.0).min(1.0)
+        }
+    }
+
+    /// 굵은 실의 끝이 `at`(몸 반지름 `r`)에 닿기까지 남은 시간(초, 이미 지났으면 0 아래 — 뻗은 실 몸에 들어선 것).
+    /// 줄 밖이면 None.
+    pub fn arrival(&self, center: Vec2, at: Vec2, r: f32) -> Option<f32> {
+        let to = at - center;
+        let along = to.dot(self.dir);
+        let side = (to - self.dir * along).length();
+        if !self.big || side > r + self.width() || along <= 0.0 || along - r > self.len {
+            return None;
+        }
+        let hit_at = (along - r).max(0.0);
+        let left =
+            (hit_at - self.reach()) / t::DEEP_FINAL_SPEED + (self.windup() - self.time).max(0.0);
+        Some(left)
     }
 
     /// 가닥들의 방향(부채꼴이면 셋).
@@ -1120,6 +1157,12 @@ impl World {
             .projectiles
             .iter()
             .any(|b| b.alive && !b.friendly && near(b.pos) && b.vel.dot(p - b.pos) > 0.0)
+            // 할매의 당기기도 받아칠 위협(사장 2026-12-04): 예고가 차 가거나 실이 뻗는 동안은 박자를 기다리지 않는다.
+            || self.deep.as_ref().is_some_and(|d| {
+                d.pull.is_some_and(|pl| {
+                    !pl.judged && pl.time >= pl.windup() * t::PARRY_THREAT_TELE
+                })
+            })
     }
 
     /// 1. 플레이어: 입력·공격·먹기, 플레이어 이벤트의 소리·효과. 이번 틱의 공격 판정을 돌려준다.
@@ -3595,6 +3638,9 @@ impl World {
         let phase = d.cut_count();
         if phase >= 2 && !d.last_thread {
             self.juice.gloom.amount = (self.juice.gloom.amount + dt * 0.25).min(t::DEEP_GLOOM);
+        } else if d.last_thread {
+            // 마지막 굵은 실은 할매에서 Naïl까지 보여야 한다(사장 2026-12-04) — 어둠이 걷힌다.
+            self.juice.gloom.amount = (self.juice.gloom.amount - dt * 0.5).max(0.0);
         }
         self.juice.gloom.at = self.player.pos;
         self.juice.gloom.radius = t::DEEP_GLOOM_RADIUS;
@@ -3669,27 +3715,55 @@ impl World {
                         big,
                         judged: false,
                         snapped: false,
+                        cued: false,
                     });
                 }
             }
             Some(p) => {
                 p.time += dt;
-                if p.time >= p.windup() && !p.judged {
+                // 굵은 실(0263 D → 사장 2026-12-04): 끝이 눈에 보이게 다가오고, 끝이 몸에 닿는 틱에 판정한다.
+                // 닿기 `STRIKE_CUE_LEAD` 전 끝이 번쩍 + '팅'(다른 적의 몸 번쩍과 같은 박자), 받아치기는 닿기
+                // `PARRY_REACH` 앞에서도 된다(곧게 오는 공격, 0258). 줄 밖이면 끝까지 가고 지나간다.
+                let pp = self.player.pos;
+                let pr = self.player.radius();
+                let big_eta = p.arrival(center, pp, pr);
+                if p.big && !p.cued && big_eta.is_some_and(|e| e <= t::STRIKE_CUE_LEAD) {
+                    p.cued = true;
+                    self.juice.audio.play(sfx::Id::Glint);
+                    let tip = center + p.dir * p.reach();
+                    self.juice.fx.push(glint(tip, WHITE, 0.35));
+                }
+                let big_due = p.big
+                    && !p.judged
+                    && p.time >= p.windup()
+                    && match big_eta {
+                        Some(e) => {
+                            e <= 0.0
+                                || (e * t::DEEP_FINAL_SPEED <= t::PARRY_REACH
+                                    && self.player.parry_dir().is_some())
+                        }
+                        None => p.reach() >= p.len,
+                    };
+                if (!p.big && p.time >= p.windup() && !p.judged) || big_due {
                     p.judged = true;
                     // 뻗는 틱: 실 줄에 걸렸나. 땅속·무적이면 안 걸린다. 받아치면 끊긴다.
-                    let pp = self.player.pos;
                     let caught = self.player.is_alive()
                         && !self.player.is_invulnerable()
-                        && p.dirs().iter().any(|dir| {
-                            dist_to_segment(pp, center, center + *dir * p.len)
-                                <= self.player.radius() + p.width()
-                        });
+                        && if p.big {
+                            big_eta.is_some()
+                        } else {
+                            p.dirs().iter().any(|dir| {
+                                dist_to_segment(pp, center, center + *dir * p.len) <= pr + p.width()
+                            })
+                        };
                     let from = (center - pp).normalize_or_zero();
+                    // 굵은 실은 어느 쪽을 보고 휘둘러도 받아친다(사장 2026-12-04 "패링이 거의 불가능함" — 마지막 장면이라
+                    // 할매 쪽으로 돌아서 휘두르는 것까지 맞추라고 하지 않는다. 할 일은 "때"뿐).
                     let parried = caught
                         && self
                             .player
                             .parry_dir()
-                            .is_some_and(|dir| dir.dot(from) > t::PARRY_FRONT);
+                            .is_some_and(|dir| p.big || dir.dot(from) > t::PARRY_FRONT);
                     if parried {
                         p.snapped = true;
                         self.player.on_parry();
@@ -3717,7 +3791,7 @@ impl World {
                         self.juice.toast = Some((|s| s.deep_final_hint, 3.0));
                     }
                 }
-                if p.time >= p.windup() + t::DEEP_PULL_TIME {
+                if p.time >= p.windup() + p.span() {
                     let big = p.big;
                     d.pull = None;
                     // 2단계(0233): 매듭이 하나 남으면 한 번 더 곧바로.
@@ -3757,6 +3831,9 @@ impl World {
                 self.juice.fx.push(ring(k.pos, 16.0, 4.0, 0.4, THREAD));
             }
             if big {
+                // 감겼으면 굵은 실은 거둔다(끝이 감긴 Naïl을 지나 계속 뻗어 가던 것, 2026-12-04 화면 확인).
+                d.pull = None;
+                d.next_pull = t::DEEP_FINAL_GAP;
                 self.juice.toast = Some((|s| s.deep_final_hint, 3.0));
             } else if !d.hinted {
                 d.hinted = true;
@@ -4820,6 +4897,57 @@ mod tests {
         );
     }
 
+    /// 마지막 굵은 실(사장 2026-12-04 "너무 순식간에 공격해서 패링이 거의 불가능함"): 끝이 다가오다 번쩍·'팅'이 난 뒤
+    /// 사람 반응 시간(0.12~0.3초) 안에 공격 버튼을 누르면 — 할매 반대쪽을 보고 서 있어도 — 받아쳐 다 풀린다.
+    /// 아무것도 안 누르면 끝이 닿을 때 감긴다(예고가 끝난 틱이 아니라).
+    #[test]
+    fn deep_final_thread_is_parried_by_pressing_after_the_cue() {
+        for delay in [None, Some(0.12), Some(0.2), Some(0.3)] {
+            let mut w = World::empty();
+            let c = w.player.pos + vec2(0.0, -90.0);
+            let mut d = Deep::new(c);
+            for k in &mut d.knots {
+                k.cut = true;
+            }
+            d.last_thread = true;
+            d.next_pull = 0.2;
+            w.deep = Some(d);
+            w.player.facing = vec2(0.0, 1.0); // 할매 반대쪽을 본다
+            let mut since_cue: Option<f32> = None;
+            let mut windup_over = None;
+            for _ in 0..(4.0 / t::TICK_DT) as usize {
+                let dd = w.deep.as_ref().unwrap();
+                if dd.done_t.is_some() || dd.wrapped > 0.0 {
+                    break;
+                }
+                if let Some(p) = dd.pull {
+                    if p.time >= p.windup() && windup_over.is_none() {
+                        windup_over = Some(p.time);
+                    }
+                    if p.cued && since_cue.is_none() {
+                        since_cue = Some(0.0);
+                    }
+                }
+                let press = matches!((delay, since_cue), (Some(dl), Some(s)) if (s - dl).abs() < t::TICK_DT / 2.0);
+                let a = crate::input::Actions {
+                    attack: press,
+                    ..Default::default()
+                };
+                w.tick(&a);
+                if let Some(s) = since_cue.as_mut() {
+                    *s += t::TICK_DT;
+                }
+            }
+            let dd = w.deep.as_ref().unwrap();
+            assert!(windup_over.is_some(), "예고가 끝났다");
+            assert!(since_cue.is_some(), "닿기 전에 번쩍·'팅'");
+            match delay {
+                Some(dl) => assert!(dd.done_t.is_some(), "번쩍 {dl}초 뒤에 눌러 받아쳤다"),
+                None => assert!(dd.wrapped > 0.0, "안 누르면 끝이 닿을 때 감긴다"),
+            }
+        }
+    }
+
     /// 할매 2단계(0233): 매듭이 하나 남으면 당기기 뒤에 곧바로 한 번 더, 그다음은 보통 사이.
     #[test]
     fn deep_last_knot_pulls_twice() {
@@ -4905,6 +5033,7 @@ mod tests {
                 big: false,
                 judged: false,
                 snapped: false,
+                cued: false,
             });
             w.deep_tick(t::TICK_DT);
             assert_eq!(w.deep.as_ref().unwrap().wraps, n, "감겼다");
@@ -4971,15 +5100,34 @@ mod tests {
             p.big && !p.fan && p.windup() > t::DEEP_PULL_WINDUP,
             "예고가 더 길다"
         );
-        while w
-            .deep
-            .as_ref()
-            .unwrap()
-            .pull
-            .is_some_and(|p| p.time < p.windup() - t::TICK_DT)
-        {
+        // 끝이 눈에 보이게 다가온다(사장 2026-12-04): 예고가 끝난 틱에는 아직 안 닿고, 끝이 몸 앞까지 와야 받아친다.
+        let (pp, pr) = (w.player.pos, w.player.radius());
+        let eta = |w: &World| {
+            let d = w.deep.as_ref().unwrap();
+            d.pull.and_then(|p| p.arrival(d.center, pp, pr))
+        };
+        let mut cued_before = None;
+        while eta(&w).is_some_and(|e| e * t::DEEP_FINAL_SPEED > t::PARRY_REACH * 0.5) {
             w.deep_tick(t::TICK_DT);
+            let p = w.deep.as_ref().unwrap().pull.unwrap();
+            if p.cued && cued_before.is_none() {
+                cued_before = eta(&w);
+            }
+            assert_eq!(
+                w.deep.as_ref().unwrap().wraps,
+                0,
+                "끝이 닿기 전에는 안 감긴다"
+            );
         }
+        let p = w.deep.as_ref().unwrap().pull.unwrap();
+        assert!(
+            p.time > p.windup() + 0.2,
+            "예고 뒤 끝이 다가오는 시간이 보인다"
+        );
+        assert!(
+            cued_before.is_some_and(|e| e > t::PARRY_WINDOW),
+            "닿기 전에 번쩍·'팅' — 보고 눌러도 받아치기 창에 든다"
+        );
         w.player.open_parry_for_test(vec2(0.0, -1.0));
         w.deep_tick(t::TICK_DT);
         assert!(
