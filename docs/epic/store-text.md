@@ -121,6 +121,15 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### (낼 때 날짜) — 1.0.5 (빌드 `1.0.5-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.4-3a3f4e2)
+    Version 1.0.5: small fixes to the final fight, the talent screen and falling rocks.
+    Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
+
+    - Final fight: the last thick thread now travels toward the player where it can be seen, flashes with a short sound just before it arrives, and has a longer parry window. Parrying works facing any direction. Cutting the third knot resets the wrap count.
+    - Talents: either-or talent cards slide open and closed with a short animation.
+    - Hazards: falling rocks land only on floor the player can walk to.
+    - No new enemies, weapons, items, currencies or story content. No text changes.
+
 ### 2026-12-04 — 1.0.4 (빌드 `1.0.4-3a3f4e2-windows`·`-macos`, 2026-12-04 store-deploy로 올림 — 라벨·출시는 사장이 포털에서, 앞 빌드 1.0.3-c8de4e3)
     Version 1.0.4: the game fills more screen shapes, and enemy attacks are easier to read.
     Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.

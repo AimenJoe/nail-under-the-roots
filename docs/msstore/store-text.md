@@ -41,6 +41,10 @@
 - EN: Edge to edge, burrow maps and light. The game now fills 16:10, 4:3 and ultrawide screens without black borders, with pixels still crisp. Enemies flash and chime just before they strike, floor warnings stand out on any ground, and root hearts from Path Keepers stay for the next run. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open.
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
+### 이 버전의 새로운 기능 (1.0.5 — 1.0.4를 아직 내지 않았으면 위 1.0.4 글 끝에 이 문장을 붙여 1.0.5로 낸다)
+- EN: The last thick thread in the deepest place now visibly travels toward you, with a flash, a chime and a roomier parry window. Either-or talent cards slide open on the Great Tree, and falling rocks only land where you can walk.
+- KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만.
+
 ### 기능
 - EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo or Doto / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
 - KO: 박자에 맞춘 발톱 콤보·강타·받아치기 / 땅속으로 피하고 솟구쳐 들이받기 / 매번 새로 파이는 굴과 갈래 지도 / 지대 넷과 길 끝의 길의 주인 / 이웃을 풀어 큰 나무 아래 마을을 키우기 / 나일·모모·도토로 플레이 / 캐릭터마다 따로인 큰 나무 재주 / 보스 다시 싸우기·발자국 목표·도감·앨범 / 키보드·게임패드, 버튼 바꾸기 / 도움 설정과 색 없이도 읽히는 예고 / 11개 언어
