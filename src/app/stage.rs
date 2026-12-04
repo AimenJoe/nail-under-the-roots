@@ -740,7 +740,7 @@ impl App {
     pub(super) fn wares(&self) -> Vec<Ware> {
         let w = &self.world;
         let mut v = vec![Ware::Berry, Ware::Worm];
-        if !w.adv.heart_sold && w.inv.root_hearts < t::ROOT_HEART_MAX {
+        if !w.adv.heart_sold && w.inv.root_hearts + w.inv.kept_hearts < t::ROOT_HEART_MAX {
             v.push(Ware::Heart);
         }
         // 장신구는 이 런의 풀에서(캐릭터 전용 `Charm::only`를 거른 것, 상자·실타래와 같다). 전에는 CHARMS 전체라
@@ -1115,10 +1115,6 @@ impl App {
         let (Some(i), Some(anchor)) = (w.interactable(), w.interact_anchor()) else {
             return;
         };
-        // 알림(토스트)이 떠 있는 동안은 숨긴다: 방금 한 일의 대답이 알림이고, 둘이 위쪽에서 겹쳐 읽히지 않았다.
-        if w.juice.toast.is_some() {
-            return;
-        }
         let s = i18n::s();
         let village = w.adv.place == crate::adventure::Place::Village;
         let verb = match i {
@@ -1146,7 +1142,7 @@ impl App {
             Interact::Exit => s.ia_descend,
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);
-        let p = (anchor - w.adv.cam).round();
+        let p = (anchor - w.adv.cam - crate::view::margin()).round();
         let tw = ui.text_w(&text, FONT_PX) + 8.0;
         let mut r = Rect::new(
             (p.x - tw / 2.0).clamp(2.0, 318.0 - tw),
@@ -1170,6 +1166,16 @@ impl App {
                 - 4.0;
             if r.right() > hud_x {
                 r.x = (hud_x - tw).max(2.0);
+            }
+        }
+        // 알림(토스트)이 떠 있어도 말풍선은 바로 보인다(0327, 사장 2026-12-03 "인터렉션 말풍선은 바로 보여야 해" — 전에는 알림이
+        // 사라질 때까지 숨겼다). 둘이 겹치면 말풍선을 알림 칸 아래로 내린다. 알림은 위 가운데에 붙인 칸이라 이 `ui`로 옮겨 견준다.
+        let top = ui.pin(0, -1);
+        if let Some((t, _, _)) = crate::render::toast_box(&top, w) {
+            let d = vec2(top.ox - ui.ox, top.oy - ui.oy) / ui.scale;
+            let t = Rect::new(t.x + d.x, t.y + d.y, t.w, t.h);
+            if r.overlaps(&t) {
+                r.y = t.bottom() + 2.0;
             }
         }
         ui.rect(r, ui::PANEL);

@@ -139,6 +139,8 @@ pub enum Event {
     Slam(Vec2, bool),
     /// 보스가 체력 반 아래에서 2단계로 깨어났다(그 자리, 0233). 한 싸움에 한 번.
     Rouse(Vec2),
+    /// 몸의 번쩍이 켜졌다(0326, `STRIKE_CUE_LEAD`): 소리 '팅'.
+    Glint,
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -309,6 +311,15 @@ impl Enemy {
         self.home.is_some() && self.alive && !self.is_boss() && self.kind.species().speed > 0.0
     }
 
+    /// 거리 지도를 따라 걷는 적인가(0327): 깨어 있고, 걷는 종이고, 날지 않는다. 보스는 빈 싸움터라 곧게 온다.
+    pub fn walks_paths(&self) -> bool {
+        self.alive
+            && !self.asleep
+            && !self.is_boss()
+            && !self.flying()
+            && self.kind.species().speed > 0.0
+    }
+
     /// 걷기(거리 맞추기) 속도(종 수치 × 실뜨기 배율).
     pub fn speed(&self) -> f32 {
         let web = if self.webbed > 0.0 { t::WEB_SLOW } else { 1.0 };
@@ -420,6 +431,32 @@ impl Enemy {
         Some(tele_progress(time, dur))
     }
 
+    /// 공격이 닿기까지 남은 초와 준비 전체의 초(0326, 몸의 번쩍이 본다). 곧게 오는 돌진은 예고 + **몸이 닿는 때**(`lane_eta`,
+    /// 길 밖이면 길 끝), 그 밖은 예고 끝(뛰기의 웅크림·던지기의 조준·발 구르기). 준비 중이 아니면 None.
+    pub fn strike_clock(&self) -> Option<(f32, f32)> {
+        let (time, total) = match self.state {
+            State::Windup { time } => (time, self.windup() + self.lane_eta),
+            State::Charge { time, dir } if dir == self.lane_dir => {
+                (self.windup() + time, self.windup() + self.lane_eta)
+            }
+            State::Aim { time } | State::Crouch { time, .. } => (time, self.windup()),
+            // 울기(부하 부르기·도토리 묻기)는 맞는 공격이 아니라 빼고, 토끼풀의 발 구르기는 넣는다.
+            State::Thump { time } => (time, self.thump_windup()),
+            _ => return None,
+        };
+        let left = total - time;
+        (left > 0.0).then_some((left, total))
+    }
+
+    /// 몸의 번쩍(0326): 켜져 있으면 진행 0..1. 닿기 `STRIKE_CUE_LEAD`초 전부터 `STRIKE_CUE_TIME`초 동안
+    /// (준비가 짧으면 그 70% 앞에서).
+    pub fn strike_cue(&self) -> Option<f32> {
+        let (left, total) = self.strike_clock()?;
+        let lead = t::STRIKE_CUE_LEAD.min(total * 0.7);
+        let k = (lead - left) / t::STRIKE_CUE_TIME;
+        (0.0..1.0).contains(&k).then_some(k)
+    }
+
     /// 받아칠 수 있는 공격인가(0160): 곧게 오는 돌진(물기·구르기·내리꽂기도 `Charge`)만. 내려앉기·튀어나오기는
     /// 둘레 공격이라 안 된다. 예고도 띠·점선(황금) ↔ 고리(진홍, ✕)로 갈린다.
     pub fn parryable(&self) -> bool {
@@ -440,8 +477,8 @@ impl Enemy {
         }
     }
 
-    /// 돌진 띠 예고의 채움(0..1, 그림 전용): 예고 + 달려오는 시간을 한 막대로 채워 **몸이 닿는 때** 다 찬다
-    /// (`TELE_FULL_HOLD` 먼저 차서 남는 것은 `tele_progress` 그대로, 0188). 돌진 중에도 남은 길 동안 이어진다.
+    /// 돌진 띠 예고의 채움(0..1, 그림 전용): 예고 + 달려오는 시간을 한 막대로 채워 **몸이 닿기 `TELE_FULL_HOLD` 전에**
+    /// 다 찬다(0285 → 0327: 닿는 순간이 아니라 사람 반응 시간만큼 먼저 — 다 찬 것을 보고 누르면 받아치기 창에 든다). 돌진 중에도 남은 길 동안 이어진다.
     /// 받아칠 위협·박자 스냅이 보는 `telegraph()`(예고 끝 기준)는 그대로다.
     pub fn lane_fill(&self) -> Option<f32> {
         let elapsed = match self.state {
@@ -613,6 +650,7 @@ impl Enemy {
             events,
         };
         let was_charging = matches!(self.state, State::Charge { .. });
+        let cue_before = self.strike_cue().is_some();
         match self.state {
             State::Stunned { time } => self.tick_stunned(&mut c, time),
             State::Approach
@@ -651,6 +689,9 @@ impl Enemy {
             self.lane_mem = 0.0;
         }
         self.lane_mem = self.lane_fill().unwrap_or(0.0);
+        if !cue_before && self.strike_cue().is_some() {
+            c.events.push(Event::Glint);
+        }
         self.after_think(room, dt);
     }
 
@@ -1010,7 +1051,7 @@ mod tests {
         e.state = State::Windup { time: e.windup() };
         assert_eq!(e.telegraph(), Some(1.0));
         // 다 찬 그림은 공격 `TELE_FULL_HOLD`초 전부터 보인다(0188): 그 직전까진 고르게 차오르고, 그 뒤로는 1.
-        let lead = t::TELE_FULL_HOLD.min(e.windup() * 0.25);
+        let lead = t::TELE_FULL_HOLD.min(e.windup() * t::TELE_FULL_SHARE);
         e.state = State::Crouch {
             time: (e.windup() - lead) * 0.5,
             target: Vec2::ZERO,
@@ -1214,6 +1255,38 @@ mod tests {
         assert_eq!(e.hp, hp, "느리게 닿으면 쿵이 아니다");
     }
 
+    /// 몸의 번쩍(0326): 돌진하는 들쥐가 몸이 닿기 `STRIKE_CUE_LEAD`초 앞에서 한 번 번쩍(`Event::Glint` 하나)하고,
+    /// 그 순간부터 닿기까지가 앞섬과 맞다(한 틱 안).
+    #[test]
+    fn strike_cue_glints_once_before_the_body_lands() {
+        let room = Room::new();
+        let mut ev = Vec::new();
+        let mut pr = Vec::new();
+        let at = room.center();
+        let mut e = Enemy::new(Kind::FieldMouse, at);
+        let player = at + vec2(60.0, 0.0);
+        let mut cue_at = None;
+        let mut hit_at = None;
+        for n in 0..600 {
+            let before = ev.len();
+            e.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            if ev[before..].iter().any(|x| matches!(x, Event::Glint)) {
+                assert!(cue_at.is_none(), "번쩍은 한 번");
+                cue_at = Some(n);
+            }
+            if (e.pos - player).length() <= e.radius() + 8.0 && hit_at.is_none() {
+                hit_at = Some(n);
+                break;
+            }
+        }
+        let (c, h) = (cue_at.expect("번쩍"), hit_at.expect("닿는다"));
+        let lead = (h - c) as f32 * t::TICK_DT;
+        assert!(
+            (lead - t::STRIKE_CUE_LEAD).abs() < 0.06,
+            "번쩍에서 닿기까지 {lead}초"
+        );
+    }
+
     /// 토끼풀(0165): 발 구르기(Thump 이벤트) → 높이 뛰기 → 가까우면 두 번 차기(첫 발을 받아치면 끊김), 반 아래면 한 번 품기
     /// (실 한 가닥 Thread 이벤트). 멀면 고치 앞 자리로 간다.
     #[test]
@@ -1335,10 +1408,10 @@ mod tests {
 
     const FIELD_HP: i32 = species::FIELD_MOUSE.hp;
 
-    /// 돌진 띠(2026-11-07, Knellroot 0070 10): 채움은 예고 끝이 아니라 몸이 플레이어에 닿는 틱에 다 찬다 —
-    /// 거리가 달라도. 채움은 되돌아가지 않고, 닿으면(쉼) 띠가 사라진다. 길 밖이면 길 끝에서 다 찬다.
+    /// 돌진 띠(2026-11-07, Knellroot 0070 10 → 0327): 채움은 예고 끝이 아니라 몸이 플레이어에 닿기 `TELE_FULL_HOLD` 전에
+    /// 다 찬다 — 거리가 달라도(사람이 다 찬 것을 보고 반응할 시간). 채움은 되돌아가지 않고, 닿으면(쉼) 띠가 사라진다.
     #[test]
-    fn a_charge_lane_fills_up_when_the_body_reaches_you() {
+    fn a_charge_lane_fills_up_a_reaction_before_the_body_reaches_you() {
         let room = Room::new();
         for far in [24.0_f32, 45.0, 70.0] {
             let mut e = Enemy::new(Kind::FieldMouse, room.center());
@@ -1347,9 +1420,9 @@ mod tests {
             e.state = State::Windup { time: 0.0 };
             let (mut pr, mut ev) = (Vec::new(), Vec::new());
             let mut last = 0.0;
-            let mut touched = None;
-            let mut first_charge = None;
-            for _ in 0..120 {
+            let mut full_at = None;
+            let mut touched_at = None;
+            for tick in 0..120 {
                 e.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
                 if let Some(k) = e.lane_fill() {
                     assert!(
@@ -1357,25 +1430,25 @@ mod tests {
                         "{far}px: 채움은 되돌아가지 않는다 {k} < {last}"
                     );
                     last = k;
-                }
-                if matches!(e.state, State::Charge { .. }) {
-                    first_charge.get_or_insert(last);
-                    if (e.pos - player).length() <= e.radius() + t::PLAYER_RADIUS {
-                        touched = Some(last);
-                        break;
+                    if k > 0.999 {
+                        full_at.get_or_insert(tick);
                     }
                 }
+                if matches!(e.state, State::Charge { .. })
+                    && (e.pos - player).length() <= e.radius() + t::PLAYER_RADIUS
+                {
+                    touched_at = Some(tick);
+                    break;
+                }
             }
-            let at_dash = first_charge.expect("돌진한다");
-            // 아주 가까우면 닿기까지가 `TELE_FULL_HOLD`보다 짧아 돌진 전에 이미 다 차 있다(0188 그대로).
-            if far >= 45.0 {
-                assert!(
-                    at_dash < 0.99,
-                    "{far}px: 돌진을 시작할 땐 아직 덜 찼다 {at_dash}"
-                );
-            }
-            let k = touched.expect("닿는다");
-            assert!(k > 0.99, "{far}px: 닿는 틱엔 다 찼다 {k}");
+            let (full, touch) = (full_at.expect("다 찬다"), touched_at.expect("닿는다"));
+            let total = e.windup() + (far - e.radius() - t::PLAYER_RADIUS) / e.sp().dash_speed;
+            let lead = t::TELE_FULL_HOLD.min(total * t::TELE_FULL_SHARE);
+            let gap = (touch - full) as f32 * t::TICK_DT;
+            assert!(
+                (gap - lead).abs() <= 2.0 * t::TICK_DT,
+                "{far}px: 다 찬 뒤 닿기까지 {gap}초, 반응 시간 {lead}초"
+            );
             e.on_hit_player();
             assert_eq!(e.lane_fill(), None, "닿으면 띠가 사라진다");
         }
@@ -1980,6 +2053,6 @@ mod tests {
 
 /// 예고 진행(0..1): 공격 `TELE_FULL_HOLD`초 전에 1이 되어 그대로 남는다(0188). 적·떨어지는 돌·할매 당기기가 같이 쓴다.
 pub fn tele_progress(time: f32, dur: f32) -> f32 {
-    let lead = t::TELE_FULL_HOLD.min(dur * 0.25);
+    let lead = t::TELE_FULL_HOLD.min(dur * t::TELE_FULL_SHARE);
     (time / (dur - lead).max(1e-3)).clamp(0.0, 1.0)
 }

@@ -306,6 +306,12 @@ impl Inventory {
             .any(|s| matches!(s, Some(Item::Weapon(x)) if *x == w))
     }
 
+    fn has_charm(&self, c: usize) -> bool {
+        self.slots
+            .iter()
+            .any(|s| matches!(s, Some(Item::Charm(x)) if *x == c))
+    }
+
     /// 장신구를 빈 칸에 넣는다. 이미 있으면 그대로.
     fn add_charm(&mut self, c: usize) {
         if !self.fits_charm(c)
@@ -830,6 +836,12 @@ impl App {
         for k in &self.world.seen {
             self.profile.set(&crate::profile::key::mob(k));
         }
+        // 보스가 떨군 뿌리 심장(0327 15): 늘기만 한다.
+        let kept = self.world.inv.kept_hearts.max(0) as u32;
+        if self.recording() && kept > self.profile.count(crate::profile::key::HEARTS_KEPT) {
+            self.profile
+                .set_count(crate::profile::key::HEARTS_KEPT, kept);
+        }
         self.write_profile();
     }
 
@@ -914,6 +926,11 @@ impl App {
 
     /// 프레임마다 한 번: 입력 → 장면 갱신 → 그리기.
     pub fn frame(&mut self) {
+        self.renderer.fit_view();
+        // 0325: 시험장·실의 꿈은 카메라를 굴리지 않는다(늘 0) — 시야가 방보다 넓으면 가운데에 놓는다.
+        if self.world.adv.place == crate::adventure::Place::Arena {
+            self.world.snap_cam();
+        }
         self.steam.tick(&self.profile);
         self.epic.tick(&self.profile);
         self.input.set_menu_mode(self.scene != Scene::Game);
@@ -1374,9 +1391,21 @@ impl App {
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).
         if s != Scenario::Tutorial {
             self.world.player.talents = self.talents();
+            // 런을 넘어 남는 뿌리 심장(0327 15): 기록은 첫 시작만 — 개발 시나리오는 0에서.
+            if s == Scenario::Normal {
+                self.world.inv.kept_hearts = (self.profile.count(crate::profile::key::HEARTS_KEPT)
+                    as i32)
+                    .min(t::ROOT_HEART_KEEP);
+            }
             // 큰 나무 덤(0246)이 최대 체력을 올렸으면 그만큼 채워서 시작(시나리오가 정한 체력은 그대로 두고 더하기만).
             let before = self.world.player.stats.max_hp;
             self.world.refresh_stats();
+            // 다시 낀 장신구가 칸보다 많으면(칸을 늘리던 재주를 바꿨다) 먼저 낀 것부터 남긴다(0327).
+            let slots = self.world.player.stats.charm_slots();
+            if self.world.inv.charms.len() > slots {
+                self.world.inv.charms.truncate(slots);
+                self.world.refresh_stats();
+            }
             let gained = self.world.player.stats.max_hp - before;
             if gained > 0 {
                 self.world.player.heal(gained);
@@ -1475,6 +1504,43 @@ impl App {
                 }
             }
         }
+        // 지난 런에 낀 것을 다시(0327): 무기는 가방에 있으면, 장신구는 가방에 든 것만(칸 수는 재주가 정해진 뒤 `fit_charms`).
+        if s == Scenario::Normal && self.inventory.equipped.is_some() {
+            let (wk, ck) = (
+                crate::profile::key::gear_weapon(ch),
+                crate::profile::key::gear_charms(ch),
+            );
+            if let Some(w) = self.profile.count(&wk).checked_sub(1) {
+                let w = w as usize;
+                if w < WEAPONS.len() && self.inventory.has(w) {
+                    self.inventory.equipped = Some(w);
+                }
+            }
+            let mask = self.profile.count(&ck);
+            self.world.inv.charms = (0..CHARMS.len().min(32))
+                .filter(|&c| mask & (1 << c) != 0 && self.inventory.has_charm(c))
+                .collect();
+        }
+    }
+
+    /// 낀 무기·장신구를 기록에(0327) — 다음 런 시작 때 다시 낀다. 이야기 런만(개발 시나리오는 기록을 건드리지 않는다).
+    pub(crate) fn remember_gear(&mut self) {
+        if !self.recording() {
+            return;
+        }
+        let ch = self.world.character;
+        let w = self.inventory.equipped.map_or(0, |w| w as u32 + 1);
+        let mask = self
+            .world
+            .inv
+            .charms
+            .iter()
+            .filter(|&&c| c < 32)
+            .fold(0u32, |m, &c| m | (1 << c));
+        self.profile
+            .set_count(&crate::profile::key::gear_weapon(ch), w);
+        self.profile
+            .set_count(&crate::profile::key::gear_charms(ch), mask);
     }
 
     /// 첫 장면: 마을·지름길(숙련자)·오프닝 컷씬·튜토리얼·가장 깊은 곳·실의 꿈·이야기 미리보기.
@@ -1956,6 +2022,8 @@ impl App {
                     let t = fill(i18n::s().village_seeds, &[&n]);
                     // 오른쪽 위 게이지 판(y 15까지) 아래에서 시작하고, 밝은 바닥·나무 위에서도 읽히게 테두리(사장 2026-11-27:
                     // 글자가 게이지 판과 겹쳤다).
+                    // 0325: 오른쪽 위 가장자리에 붙인다.
+                    let ui = &ui.pin(1, -1);
                     let out = ui.with_outline();
                     out.text_right(&t, 316.0, 18.0, FONT_PX, ui::TEXT);
                     let l = self.profile.count(crate::talents::KEY_LIGHT);
@@ -2034,13 +2102,16 @@ impl App {
         self.renderer.draw_vignette(ui, t::CUTSCENE_VIGNETTE * e);
         let bar = (t::LETTERBOX_BAR * e).round();
         let soft = 8.0;
-        ui.rect(Rect::new(0.0, 0.0, 320.0, bar), BLACK);
-        ui.rect(Rect::new(0.0, 180.0 - bar, 320.0, bar), BLACK);
+        // 띠는 시야의 위아래 가장자리에, 시야 너비 전체로(0325 — 가운데 칸에 그리면 4:3에서 화면 안쪽에 뜬다).
+        let (top, bottom) = (ui.bleed(-1, -1), ui.bleed(-1, 1));
+        let w = crate::view::w();
+        top.rect(Rect::new(0.0, 0.0, w, bar), BLACK);
+        bottom.rect(Rect::new(0.0, t::VIEW_H - bar, w, bar), BLACK);
         for i in 0..soft as i32 {
             let a = 0.55 * e * (1.0 - i as f32 / soft);
             let c = Color::new(0.0, 0.0, 0.0, a);
-            ui.rect(Rect::new(0.0, bar + i as f32, 320.0, 1.0), c);
-            ui.rect(Rect::new(0.0, 180.0 - bar - 1.0 - i as f32, 320.0, 1.0), c);
+            top.rect(Rect::new(0.0, bar + i as f32, w, 1.0), c);
+            bottom.rect(Rect::new(0.0, t::VIEW_H - bar - 1.0 - i as f32, w, 1.0), c);
         }
     }
 
@@ -2196,25 +2267,38 @@ impl App {
         }
         let lines = lines.unwrap_or_default();
         let Some(c) = &self.cutscene else { return };
+        // 0325: 그림 장면은 가운데 320×180 칸 그대로 두고 둘레를 검게, 월드 장면의 대사는 화면 아래 가장자리에 붙인다.
+        let base = ui;
+        let ui = &if c.illust.is_some() {
+            draw_rectangle(0.0, 0.0, screen_width(), screen_height(), BLACK);
+            base.clone()
+        } else {
+            base.pin(0, 1)
+        };
         // 일러스트는 월드·레터박스 위, 대화창 아래(docs/decisions/0039).
         if let Some(il) = c.illust {
             self.renderer.draw_illust(ui, il, c.illust_t);
         }
         // 보스 이름 카드(0159)는 HUD가 없는 컷씬에서도.
-        self.renderer.draw_boss_card(ui, &self.world);
+        self.renderer.draw_boss_card(base, &self.world);
         if let Some(d) = c.dialogue().filter(|d| d.narration) {
             // 내레이션: 이름·초상화 없이 아래쪽에 가운데 맞춤. 상자 대신 화면 아래에서 위로 옅어지는 어둠(0152):
             // 네모 띠는 양옆·위 모서리가 그림 위에 뜬 UI 상자처럼 보였다(사장 "미묘하게 거슬린다"). 글은 테두리로 읽힌다.
             let b = Rect::new(8.0, 132.0, 304.0, 42.0);
-            let (top_y, bottom_y) = (112.0, t::VIEW_H);
+            // 아래 끝은 화면 밖까지 — 대사가 홈 막대 위로 비켜도(`Ui::pin`) 어둠은 화면 끝에 닿는다.
+            let bottom_y = t::VIEW_H + if c.illust.is_some() { 0.0 } else { 16.0 };
+            let top_y = 112.0;
             let mut y = top_y;
             while y < bottom_y {
                 let k = ((y - top_y) / (b.y - top_y)).clamp(0.0, 1.0);
                 let a = 0.72 * k * k * (3.0 - 2.0 * k);
-                ui.rect(
-                    Rect::new(0.0, y, t::VIEW_W, 2.0),
-                    Color::new(0.03, 0.02, 0.05, a),
-                );
+                // 0325: 어둠 띠는 시야 너비 전체로(그림 장면은 그림 너비 그대로).
+                let (x0, w0) = if c.illust.is_some() {
+                    (0.0, t::VIEW_W)
+                } else {
+                    (-crate::view::margin().x, crate::view::w())
+                };
+                ui.rect(Rect::new(x0, y, w0, 2.0), Color::new(0.03, 0.02, 0.05, a));
                 y += 2.0;
             }
             let ui = &ui.with_outline();
@@ -2275,6 +2359,13 @@ impl App {
                 );
             }
         }
+        // 0325: 건너뛰기 안내는 화면 위 가장자리에(그림 장면은 그림 위 그대로).
+        let top = if ui.oy == base.oy {
+            base.clone()
+        } else {
+            base.pin(0, -1)
+        };
+        let ui = &top;
         // 건너뛰기 안내는 누를 수도 있다(터치에는 뒤로 버튼이 없다).
         let skip = vfill(i18n::s().cut_skip, &[Verb::Skip]);
         let held = (self.skip_hold / t::SKIP_HOLD).clamp(0.0, 1.0);
@@ -2356,6 +2447,7 @@ impl App {
                 if self.inventory.equipped.is_none() && self.inventory.fits(w) {
                     self.inventory.equipped = Some(w);
                     self.apply_equipped();
+                    self.remember_gear();
                 }
             }
             crate::world::Gift::Charm(c) => self.inventory.add_charm(c),
@@ -2415,7 +2507,15 @@ impl App {
                 let q = &crate::quests::ALL[i as usize];
                 (s.gift_quest, tr(q.item), tr(q.found))
             }
-            Card::Found(Found::Heart) => (s.gift_heart, s.shop_heart, s.heart_desc),
+            Card::Found(Found::Heart(kept)) => (
+                s.gift_heart,
+                s.shop_heart,
+                if kept {
+                    s.heart_kept_desc
+                } else {
+                    s.heart_desc
+                },
+            ),
             Card::Found(Found::Petal) => (s.gift_found, s.petal_name, s.petal_desc),
         };
         let k = (g.t / 0.2).min(1.0);
@@ -2724,7 +2824,7 @@ fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
                 col,
             )
         }),
-        Found::Heart => {
+        Found::Heart(_) => {
             // 뿌리 심장: 붉은 하트 + 뿌리 한 가닥.
             let red = Color::new(0.86, 0.28, 0.34, 1.0);
             let dark = Color::new(0.45, 0.12, 0.18, 1.0);

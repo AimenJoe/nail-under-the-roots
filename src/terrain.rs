@@ -186,6 +186,22 @@ fn vnoise_wrap(x: f32, y: f32, scale: f32, salt: u32, period: i32) -> f32 {
 
 /// 먼 벽(둘레에 바닥이 없는 칸)을 채우는 64×64 무늬: 윗면과 같은 덤불·돌을 테두리 없이.
 const PAT: i32 = 64;
+/// 지도 밖을 메우는 흙(먼 벽 무늬 한 장, `PAT`px 정사각 — 월드 좌표에 맞춰 깔면 지도 안의 먼 벽과 이어진다).
+/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게.
+pub fn outside_tile(b: Biome) -> Image {
+    let mut img = Image::gen_image_color(PAT as u16, PAT as u16, BLACK);
+    for (i, c) in far_pattern(&palette(b)).into_iter().enumerate() {
+        let [r, g, bl, a] = tint_px(c, b.wall_tint());
+        img.set_pixel(
+            i as u32 % PAT as u32,
+            i as u32 / PAT as u32,
+            Color::from_rgba(r, g, bl, a),
+        );
+    }
+    img
+}
+pub const OUTSIDE_TILE: f32 = PAT as f32;
+
 fn far_pattern(p: &Palette) -> Vec<Rgb> {
     let mut out = Vec::with_capacity((PAT * PAT) as usize);
     for y in 0..PAT {
@@ -223,6 +239,81 @@ fn far_pattern(p: &Palette) -> Vec<Rgb> {
 
 fn solid_cell(g: &Grid, cx: i32, cy: i32) -> bool {
     g.get_i(cx, cy) == Cell::Wall
+}
+
+/// 칸마다 바닥의 평균색(구운 그림에서 잰다, 0327): 공격 예고의 잉크를 그 자리 바닥의 보색으로 고를 때 쓴다.
+/// 벽 칸은 `None` — 장소 전체 바닥의 평균 `mean`으로 메운다.
+pub struct FloorMap {
+    w: usize,
+    h: usize,
+    cells: Vec<Option<Color>>,
+    pub mean: Color,
+}
+
+impl FloorMap {
+    pub fn of(img: &Image, g: &Grid, b: Biome) -> Self {
+        let iw = img.width as usize;
+        let mut cells = Vec::with_capacity(g.w * g.h);
+        let mut sum = [0.0f32; 3];
+        let mut n = 0.0;
+        for cy in 0..g.h {
+            for cx in 0..g.w {
+                if solid_cell(g, cx as i32, cy as i32) {
+                    cells.push(None);
+                    continue;
+                }
+                let mut c = [0.0f32; 3];
+                for y in cy * T as usize..(cy + 1) * T as usize {
+                    for x in cx * T as usize..(cx + 1) * T as usize {
+                        let i = (y * iw + x) * 4;
+                        for (k, v) in c.iter_mut().enumerate() {
+                            *v += img.bytes[i + k] as f32;
+                        }
+                    }
+                }
+                let px = (T * T) as f32 * 255.0;
+                let col = Color::new(c[0] / px, c[1] / px, c[2] / px, 1.0);
+                for (k, v) in sum.iter_mut().enumerate() {
+                    *v += c[k] / px;
+                }
+                n += 1.0;
+                cells.push(Some(col));
+            }
+        }
+        let mean = if n > 0.0 {
+            Color::new(sum[0] / n, sum[1] / n, sum[2] / n, 1.0)
+        } else {
+            floor_mean(b)
+        };
+        Self {
+            w: g.w,
+            h: g.h,
+            cells,
+            mean,
+        }
+    }
+
+    /// 월드 좌표의 바닥색(벽·지도 밖이면 장소 평균).
+    pub fn at(&self, p: Vec2) -> Color {
+        let (cx, cy) = ((p.x / T as f32).floor(), (p.y / T as f32).floor());
+        if cx < 0.0 || cy < 0.0 || cx as usize >= self.w || cy as usize >= self.h {
+            return self.mean;
+        }
+        self.cells[cy as usize * self.w + cx as usize].unwrap_or(self.mean)
+    }
+}
+
+/// 지대 바닥의 대표색(구운 그림이 없을 때 — 격자 없는 방): 색표 바닥 넷의 평균 × 바닥 색조.
+pub fn floor_mean(b: Biome) -> Color {
+    let pal = palette(b);
+    let t = b.floor_tint();
+    let avg = |k: fn(&Rgb) -> u8| pal.floor.iter().map(|c| k(c) as f32).sum::<f32>() / 4.0 / 255.0;
+    Color::new(
+        avg(|c| c.0) * t.r,
+        avg(|c| c.1) * t.g,
+        avg(|c| c.2) * t.b,
+        1.0,
+    )
 }
 
 /// 지도가 바뀌었는지 알기 위한 열쇠. 매 프레임 나오는 칸(문·출구·저장 지점)은 바닥으로 셈한다.
@@ -480,8 +571,15 @@ impl Baker {
         self
     }
 
+    #[cfg(test)]
     pub fn finish(self) -> Image {
         self.img
+    }
+
+    /// 다 구운 그림 + 칸마다 바닥의 평균색(0327 공격 예고 잉크 — 사장 2026-12-03 "바닥색과 계산해서").
+    pub fn finish_with_floor(self) -> (Image, FloorMap) {
+        let floor = FloorMap::of(&self.img, &self.g, self.b);
+        (self.img, floor)
     }
 
     /// 조금 굽는다. 다 구웠으면 true. `out()`은 한 줄마다 묻는다(참이면 이번엔 그만).

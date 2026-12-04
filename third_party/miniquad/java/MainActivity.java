@@ -263,6 +263,16 @@ class ResizingLayout
                 sysInsets.right,
                 bottomPadding
             );
+
+            // nail-under-the-roots 패치(0325): 대상 SDK 35+는 Android 15부터 창이 카메라 컷아웃까지 그린다.
+            // 그림은 그대로 두고, 게임이 HUD·터치 버튼만 비키도록 위 여백이 아직 덮지 않은 컷아웃 폭을 넘긴다.
+            Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+            QuadNative.surfaceOnSafeInsets(
+                Math.max(0, cut.left - sysInsets.left),
+                Math.max(0, cut.top - sysInsets.top),
+                Math.max(0, cut.right - sysInsets.right),
+                Math.max(0, cut.bottom - bottomPadding)
+            );
         }
         return insets;
     }

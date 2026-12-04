@@ -76,6 +76,8 @@ pub enum Id {
     Pickup,
     /// 보리의 갈대 피리(0273 B, 부탁을 들어준 뒤 마을): 숨결 섞인 부드러운 세 음 가락(합성 — 파일 없음).
     Pipe,
+    /// 적의 몸이 번쩍였다(0326): 맞기 `STRIKE_CUE_LEAD`초 전의 작고 높은 '팅' — 박자 종소리보다 높고 짧다(합성).
+    Glint,
 }
 
 /// 파일 소리 표: (이름, 변형 수, 크기). 크기는 MASTER_VOLUME·설정에 곱한다 — 귀로 맞춘다.
@@ -138,7 +140,8 @@ fn file_of(id: Id) -> Option<&'static str> {
         | Id::Impact
         | Id::Unbind
         | Id::Break
-        | Id::Pipe => return None,
+        | Id::Pipe
+        | Id::Glint => return None,
     })
 }
 
@@ -211,6 +214,7 @@ pub struct Sfx {
     glowbug: [Sound; 4],
     heal: Sound,
     pipe: Sound,
+    glint: Sound,
     drill: [Sound; 3],
     drill_wall: Sound,
     parry: Sound,
@@ -395,6 +399,11 @@ impl Sfx {
             ])
             .await,
             pipe: load_samples(&pipe()).await,
+            glint: make(&[
+                Layer::tone(0.06, 2637.0, 2637.0, Wave::Sine, 0.14, 2.0),
+                Layer::tone(0.04, 3951.0, 3951.0, Wave::Sine, 0.06, 3.0),
+            ])
+            .await,
             drill: [
                 load_samples(&engine(tuning::DRILL_REV, tuning::DRILL_TIME)).await,
                 load_samples(&engine(
@@ -534,6 +543,7 @@ impl Sfx {
             }
             Id::Heal => &self.heal,
             Id::Pipe => &self.pipe,
+            Id::Glint => &self.glint,
             Id::Drill(i) => &self.drill[i.min(2)],
             Id::DrillWall => &self.drill_wall,
             Id::Parry => &self.parry,

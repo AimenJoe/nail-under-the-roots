@@ -215,7 +215,7 @@ impl App {
         let room = Rect::new(area.x, area.y, area.w, top - 4.0 - area.y);
         let lay = minimap::terrain_lay(&marks, room);
         let w = &self.world;
-        let view = Rect::new(w.adv.cam.x, w.adv.cam.y, t::VIEW_W, t::VIEW_H);
+        let view = Rect::new(w.adv.cam.x, w.adv.cam.y, crate::view::w(), crate::view::h());
         minimap::draw_terrain(
             &|r, c| ui.rect(r, c),
             &marks,

@@ -110,7 +110,7 @@ pub enum Scenario {
     /// 이웃의 부탁 물건(0273 B): 던전 시작방, 모모의 꽃씨 주머니가 곁 바닥에 — 밟으면 알림.
     QuestItem,
     /// 출구 확인(0159): 적 없는 한 방짜리 굴 — 들어서면 바로 출구가 열린다.
-    Exit,
+    Exit(crate::equipment::Character),
     /// 보스 2단계 확인(0233): 빈 방에 보스 하나, 체력 반 — 깨자마자 2단계로 깨어난다.
     BossHalf(Kind),
     /// 무무(0275 P5)를 물길 굴 아레나에서: 처음부터 / 체력 반(2단계).
@@ -180,7 +180,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 77] = [
+pub const LIST: [Entry; 79] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -423,7 +423,21 @@ pub const LIST: [Entry; 77] = [
         cat: Cat::Places,
         name: "출구",
         desc: "적 없는 한 방 굴. 들어서면 내려가는 출구가 열린다(0159, 화면 밖이면 가장자리 표시).",
-        scenario: Scenario::Exit,
+        scenario: Scenario::Exit(crate::equipment::Character::Mole),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "출구: 모모",
+        desc: "출구 굴을 모모로 — 구멍에서 공격 → 모모의 파 내려가기 영상(0327). 런의 첫 내려가기라 윙크까지 본다.",
+        scenario: Scenario::Exit(crate::equipment::Character::Momo),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "출구: 도토",
+        desc: "출구 굴을 도토로 — 구멍에서 공격 → 도토의 파 내려가기 영상(0327). 런의 첫 내려가기라 윙크까지 본다.",
+        scenario: Scenario::Exit(crate::equipment::Character::Doto),
         prep: None,
     },
     Entry {
@@ -915,7 +929,7 @@ pub fn build(s: Scenario) -> World {
         }
         Scenario::Hall(_) => hall(),
         Scenario::Rooms(i) => rooms(i),
-        Scenario::Exit => exit(),
+        Scenario::Exit(_) => exit(),
         Scenario::DenMap => den_map(),
         Scenario::DenGates => den_gates(),
         Scenario::DenPassage => den_passage(),

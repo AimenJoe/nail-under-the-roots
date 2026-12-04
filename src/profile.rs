@@ -64,6 +64,8 @@ pub mod key {
     pub const DOTO_DEEP: &str = "doto_deep";
     /// 오프닝에서 모모가 남긴 시든 꽃잎을 주웠다(0164): 도감에 '???' 칸.
     pub const PETAL: &str = "petal";
+    /// 런을 넘어 남는 뿌리 심장 수(보스가 떨군 것, `tuning::ROOT_HEART_KEEP`까지, 0327 15).
+    pub const HEARTS_KEPT: &str = "hearts.kept";
 
     /// 실뜨기: 고를 수 있는 가장 높은 단계(캐릭터별), 마지막으로 고른 단계, 새 단계가 열렸다는 표시(0043).
     pub fn knots_open(character: impl std::fmt::Debug) -> String {
@@ -71,6 +73,15 @@ pub mod key {
     }
     pub const KNOT_PICK: &str = "knot_pick";
     pub const KNOT_NEW: &str = "knot_new";
+
+    /// 캐릭터마다 마지막으로 낀 무기(WEAPONS 번호 + 1, 0 = 없음)와 낀 장신구(CHARMS 번호 비트, 0327):
+    /// 다음 런 시작 때 가방에 있으면 다시 낀다(사장 2026-12-03 "장비했던 무기랑 장신구도 런마다 초기화 되네?").
+    pub fn gear_weapon(character: impl std::fmt::Debug) -> String {
+        format!("gear.{character:?}.weapon")
+    }
+    pub fn gear_charms(character: impl std::fmt::Debug) -> String {
+        format!("gear.{character:?}.charms")
+    }
 
     /// 캐릭터별 클리어 수.
     pub fn clears(character: impl std::fmt::Debug) -> String {

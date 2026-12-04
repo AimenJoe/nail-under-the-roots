@@ -32,7 +32,7 @@ pub struct Art {
     pub chief_body: Rect,
     /// 누룩 할매(tools/art/halmae_ai.py, 0219): 줄 0 가장 깊은 곳 96칸, 줄 1 마을 40칸. 없으면 코드 그림.
     pub halmae: Option<Texture2D>,
-    /// 소품(tools/art/props_ai.py, 0222): 24칸 여섯(`PROP_*`) — 부술 수 있는 것 넷 + 상자 닫힘·열림. 없으면 코드 그림.
+    /// 소품(tools/art/props_ai.py, 0222·0327): 24칸 일곱(`PROP_*`) — 부술 수 있는 것 다섯 + 상자 닫힘·열림. 없으면 코드 그림.
     pub props: Option<Texture2D>,
     /// CC0 식물(tools/art/plants_cc0.py, 0306): 0줄 마을 화단 꽃 여섯(16칸, `garden::Bloom`), 1줄 바탕 들꽃 열여섯(12×24, 굽기).
     /// 굽기가 CPU 그림을 쓰니 그림도 둔다. 없으면 화단은 코드 그림, 바탕 들꽃은 없음.
@@ -63,8 +63,12 @@ pub struct Art {
     pub sig: Option<Texture2D>,
     /// 큰 나무 잎 단계 다섯 칸(tree.png, `tools/art/tree_ai.py`, 0238).
     pub tree: Option<Texture2D>,
-    /// 파 내려가기(tools/art/dig.py, 0156): 32×32 × 6칸. 줄 0 Naïl, 줄 1~3 옛 털빛(0272에서 뺐다, 쓰지 않음), 줄 4 돌아온 모모. 땅 단면 전환에서만.
-    pub dig: Option<Texture2D>,
+    /// 파 내려가기 영상 30칸(tools/art/dig_ai.py, 0327): `DIG_SHEETS` 차례(캐릭터 표의 `dig`), 장마다 `DIG_W`×`DIG_H` 한 줄.
+    /// 땅 단면 전환에서만. 없으면 그 캐릭터는 안 그린다(흙만 튄다).
+    pub digs: Vec<Option<Texture2D>>,
+    /// 땅 단면 무늬 한 장(tools/art/strata_ai.py, 0327 17): 폭 `STRATA_W`(좌우로 이어짐), 줄 `STRATA_SKY`가 깊이 0.
+    /// 없으면 단면은 깊이 색 띠로만.
+    pub strata: Option<Texture2D>,
     /// 컷씬 일러스트(illust::Illust::LOADED 순서, docs/decisions/0039). 없으면 그 장면은 어두운 바탕.
     pub illust: Vec<Option<Texture2D>>,
     /// 타이틀 바탕 640×360(2배 밀도, `tools/art/illust.py` title, 0083). 없으면 예전 선 바탕.
@@ -172,11 +176,28 @@ pub fn draw_halmae(tex: &Texture2D, frame: u32, big: bool, feet: Vec2) {
     );
 }
 
-/// props.png(0222): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자.
+/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌.
 pub const PROP_CELL: f32 = 24.0;
 pub const PROP_FOOT: f32 = 22.0;
 pub const PROP_CHEST: u32 = 4;
 pub const PROP_CHEST_OPEN: u32 = 5;
+pub const PROP_RIVER_STONE: u32 = 6;
+
+/// 파 내려가기 영상 그림(0327): 캐릭터 표의 `dig` 번호 차례 — (파일, 칸 안 몸의 가운데). 영상에서 뽑은 30칸 한 줄,
+/// 몸의 가운데를 옛 32칸 그림의 몸 가운데 자리에 맞춘다. 도토는 꼬리가 높아 원본 창을 20px 올려 잘랐다(`dig_ai.py CLIPS`) —
+/// 그만큼(× 배율 0.19 ≈ 4) 몸이 칸 아래에 있다. 칸 차례는 `render/descent.rs DIG_CLIPS`.
+pub const DIG_SHEETS: [(&str, Vec2); 3] = [
+    ("art/dig_nail.png", vec2(36.0, 32.0)),
+    ("art/dig_momo.png", vec2(36.0, 32.0)),
+    ("art/dig_doto.png", vec2(36.0, 36.0)),
+];
+pub const DIG_W: f32 = 73.0;
+/// 땅 단면 무늬(`strata.png`, 0327 17): 폭(좌우 한 바퀴)·깊이 0 줄(그 위는 땅 위 띠 — 풀과 투명한 하늘)·되풀이 한 장의 키.
+/// 무늬보다 깊으면 마지막 무늬(가장 깊은 곳)를 `STRATA_TILE`만큼씩 되풀이한다. 변환기 `strata_ai.py`의 `TILE_W`·`soil0`과 같아야 한다.
+pub const STRATA_W: f32 = 184.0;
+pub const STRATA_SKY: f32 = 82.0;
+pub const STRATA_TILE: f32 = 184.0;
+pub const DIG_H: f32 = 61.0;
 pub const HUB_CELL: f32 = 48.0;
 pub const HUB_FOOT: f32 = 46.0;
 pub const HUB_STALL: u32 = 0;
@@ -578,11 +599,12 @@ impl Art {
                 "art/den.png",
                 "art/sig.png",
                 "art/tree.png",
-                "art/dig.png",
+                "art/strata.png",
             ]
             .iter()
             .map(|s| s.to_string()),
         );
+        v.extend(DIG_SHEETS.iter().map(|(f, _)| f.to_string()));
         v.extend(BIG_SHEETS.iter().map(|b| b.file.to_string()));
         v.extend(
             crate::illust::Illust::LOADED
@@ -688,9 +710,17 @@ impl Art {
                 }
             }
         }
-        let dig = crate::loading::texture("art/dig.png").await.ok();
-        if let Some(d) = &dig {
-            d.set_filter(FilterMode::Nearest);
+        let mut digs = Vec::new();
+        for (file, _) in DIG_SHEETS {
+            let t = crate::loading::texture(file).await.ok();
+            if let Some(d) = &t {
+                d.set_filter(FilterMode::Nearest);
+            }
+            digs.push(t);
+        }
+        let strata = crate::loading::texture("art/strata.png").await.ok();
+        if let Some(t) = &strata {
+            t.set_filter(FilterMode::Nearest);
         }
         let mut illust = Vec::new();
         for il in crate::illust::Illust::LOADED {
@@ -740,7 +770,8 @@ impl Art {
             den,
             sig,
             tree,
-            dig,
+            digs,
+            strata,
             illust,
         })
     }

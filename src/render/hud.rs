@@ -192,15 +192,18 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     if w.adv.fade.is_some() || w.exit_age < t::EXIT_MARK_DELAY {
         return;
     }
-    let v = e - w.adv.cam;
-    let inside = Rect::new(-8.0, -8.0, t::VIEW_W + 16.0, t::VIEW_H + 16.0);
+    let m = crate::view::margin();
+    let v = e - w.adv.cam - m;
+    // 보이는 시야(UI 칸 좌표, 0325 — 넓은 화면이면 320×180 칸 밖도 보인다).
+    let (vw, vh) = (crate::view::w(), crate::view::h());
+    let inside = Rect::new(-m.x - 8.0, -m.y - 8.0, vw + 16.0, vh + 16.0);
     if inside.contains(v) {
         return;
     }
     // 화면 가운데에서 출구 쪽으로 나가는 선이 안쪽 테두리와 만나는 점.
     let c = vec2(t::VIEW_W / 2.0, t::VIEW_H / 2.0 + 4.0);
     let d = v - c;
-    let bounds = Rect::new(14.0, 18.0, t::VIEW_W - 28.0, t::VIEW_H - 40.0);
+    let bounds = Rect::new(-m.x + 14.0, -m.y + 18.0, vw - 28.0, vh - 40.0);
     let k = {
         let kx = if d.x.abs() < 1e-3 {
             f32::MAX
@@ -240,6 +243,35 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     ui.tri(tip, p + dir * 5.0 + n * 4.0, p + dir * 5.0 - n * 4.0, col);
 }
 
+thread_local! {
+    /// 이 프레임 플레이어 몸이 덮는 화면 칸(실제 px). `draw_hud`가 맨 앞에 적는다.
+    static BODY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// 플레이어 몸(발밑에서 위로 그림 높이만큼)의 화면 칸을 적어 둔다(0327). 월드 → 화면은 말풍선과 같은 셈.
+pub(super) fn note_body(base: &Ui, w: &World) {
+    let p = w.player.pos - w.adv.cam - crate::view::margin();
+    let a = base.px(vec2(p.x - 9.0, p.y - 24.0));
+    let r = Rect::new(a.x, a.y, 18.0 * base.scale, 28.0 * base.scale);
+    BODY.with(|b| b.set(w.player.is_alive().then_some(r)));
+}
+
+/// HUD 조각 `r`(이 `ui`의 논리 좌표)이 플레이어 몸에서 얼마나 떨어졌나에 따른 불투명도(0327, 사장 2026-12-03 "주인공이 HUD 근처로
+/// 가면 HUD가 좀 더 투명해져야 할 듯.. 가려져서 안 보이는 오브젝트들이 있음"): 겹치면 `HUD_FADE_MIN`, `HUD_FADE_REACH` px 밖이면 1.
+/// 위치의 함수라 걸음에 따라 부드럽게 바뀐다.
+pub(super) fn near_fade(ui: &Ui, r: Rect) -> f32 {
+    let Some(b) = BODY.with(|b| b.get()) else {
+        return 1.0;
+    };
+    let a = ui.px(vec2(r.x, r.y));
+    let r = Rect::new(a.x, a.y, r.w * ui.scale, r.h * ui.scale);
+    let dx = (r.x - b.right()).max(b.x - r.right()).max(0.0);
+    let dy = (r.y - b.bottom()).max(b.y - r.bottom()).max(0.0);
+    let gap = dx.hypot(dy) / ui.scale;
+    let k = (gap / t::HUD_FADE_REACH).clamp(0.0, 1.0);
+    t::HUD_FADE_MIN + (1.0 - t::HUD_FADE_MIN) * k
+}
+
 pub(super) fn hud_plate(ui: &Ui, r: Rect) {
     ui.rect(r, Color::new(0.06, 0.04, 0.08, 0.62));
     ui.rect_lines(r, Color::new(0.02, 0.01, 0.03, 0.75));
@@ -263,6 +295,7 @@ pub(super) fn draw_minimap(ui: &Ui, w: &World) {
         size.x + 6.0,
         size.y + 6.0,
     );
+    let ui = &ui.faded(near_fade(ui, plate));
     hud_plate(ui, plate);
     minimap::draw_ui(
         ui,
@@ -286,10 +319,9 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
     );
     let hx = x0 + 2.0 * (size + gap) + 2.0;
     let hw = ui.text_w(&hint, crate::ui::FONT_PX);
-    hud_plate(
-        ui,
-        Rect::new(x0 - 3.0, y0 - 3.0, hx + hw + 4.0 - (x0 - 3.0), size + 6.0),
-    );
+    let plate = Rect::new(x0 - 3.0, y0 - 3.0, hx + hw + 4.0 - (x0 - 3.0), size + 6.0);
+    let ui = &ui.faded(near_fade(ui, plate));
+    hud_plate(ui, plate);
     let out = ui.with_outline();
     let flash_on = w.inv.bag.flash > 0.0 && ((w.inv.bag.flash * 8.0) as i32) % 2 == 0;
     for (i, c) in Consumable::ALL.iter().enumerate() {
@@ -332,18 +364,18 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
         match c {
             Consumable::Berry => {
                 // 산딸기(0178): 바닥 아이템과 같은 송이 그림, 칸 크기에 맞춰 반 배율.
-                super::props::draw_berry(center.x, center.y + k * 0.5, k * 0.5, dim);
+                super::props::draw_berry_a(center.x, center.y + k * 0.5, k * 0.5, dim, ui.fade);
             }
             Consumable::Worm => {
                 if n > 0 {
-                    draw_worm(center, w.time * 6.0, k * 0.75);
+                    super::actors::draw_worm_a(center, w.time * 6.0, k * 0.75, ui.fade);
                 } else {
                     draw_rectangle(
                         center.x - 4.0 * k,
                         center.y - 0.5 * k,
                         8.0 * k,
                         2.0 * k,
-                        Color::new(0.4, 0.3, 0.35, 1.0),
+                        ui.tint(Color::new(0.4, 0.3, 0.35, 1.0)),
                     );
                 }
             }
@@ -387,10 +419,10 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
 
 /// 타이틀 배경: 격자 위에 뿌리 몇 가닥.
 pub(super) fn draw_title_background() {
-    for gx in (0..VW).step_by(16) {
+    for gx in (0..vw()).step_by(16) {
         draw_line(gx as f32, 0.0, gx as f32, t::VIEW_H, 1.0, GRID);
     }
-    for gy in (0..VH).step_by(16) {
+    for gy in (0..vh()).step_by(16) {
         draw_line(0.0, gy as f32, t::VIEW_W, gy as f32, 1.0, GRID);
     }
     let root = Color::new(0.30, 0.22, 0.20, 1.0);
@@ -718,7 +750,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, left_fade: f32) {
+    let ui = &base.pin(-1, -1).faded(left_fade);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
     for i in 0..w.player.stats.max_hp {
@@ -780,13 +813,16 @@ pub(super) fn draw_hud_bars(ui: &Ui, w: &World, sheet: Option<&Texture2D>) {
             }
         }
     }
+    let ui = &base.pin(1, -1);
     // 오른쪽 위(0091): 굴파기 대기(위, 가늘게)와 SP 게이지(아래, 굵게). 24px·3~4px로는 눈에 안 띄었다 →
     // 34px, 바탕판, 칸마다 어두운 테두리, 가득 찬 SP는 금빛 테두리가 숨 쉰다.
     let cd = (w.player.burrow_cd / w.player.burrow_cd_full()).min(1.0);
     let bw = 34.0;
     // 필살기를 못 냈다(0149): 게이지 판이 좌우로 떨고 붉은 테두리.
     let x = t::VIEW_W - 4.0 - bw + deny_shake(w.juice.deny[0]);
-    hud_plate(ui, Rect::new(x - 3.0, -1.0, bw + 6.0, 16.0));
+    let plate = Rect::new(x - 3.0, -1.0, bw + 6.0, 16.0);
+    let ui = &ui.faded(near_fade(ui, plate));
+    hud_plate(ui, plate);
     let frame = Color::new(0.02, 0.01, 0.03, 1.0);
     ui.rect(Rect::new(x - 1.0, 1.0, bw + 2.0, 5.0), frame);
     ui.rect(Rect::new(x, 2.0, bw, 3.0), dark);

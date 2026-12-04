@@ -1210,6 +1210,14 @@ where
                     conf.window_height
                 );
             }
+        } else if let Some((w, h)) = conf.platform.min_window_size {
+            wl_request!(
+                display.client,
+                display.xdg_toplevel,
+                extensions::xdg_shell::xdg_toplevel::set_min_size,
+                w,
+                h
+            );
         }
 
         if conf.fullscreen {

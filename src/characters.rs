@@ -96,8 +96,8 @@ pub struct CharacterDef {
     pub special_desc: Tr,
     /// 가장 굵은 실을 받아쳤을 때 할매의 한마디(0264): 무엇이 따뜻한지(발톱·발·앞발).
     pub deep_warm: Tr,
-    /// 파 내려가는 전환(`draw_descent`)의 그림 줄. None = 줄 0(Naïl).
-    pub dig_row: Option<u32>,
+    /// 파 내려가는 전환(`draw_descent`)의 영상 그림 번호: `art::DIG_SHEETS`·`render/descent.rs DIG_CLIPS`(0327).
+    pub dig: usize,
     /// 터치 버튼 그림: 공격·회피·특기(0172).
     pub touch: [Icon; 3],
     /// 볼링(0267): 마무리 타·강타에 맞은 적이 날아가 다른 적을 치고 벽에 박힌다(모모의 차기).
@@ -131,7 +131,7 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.special_name,
         special_desc: |s| s.special_desc,
         deep_warm: |s| s.deep_k3,
-        dig_row: None,
+        dig: 0,
         touch: [Icon::Claw, Icon::Mound, Icon::Drill],
         launch: false,
     },
@@ -162,7 +162,7 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.tal_chain,
         special_desc: |s| s.special_desc_momo,
         deep_warm: |s| s.deep_k3_momo,
-        dig_row: Some(4),
+        dig: 1,
         touch: [Icon::Paw, Icon::Hop, Icon::Chain],
         launch: true,
     },
@@ -193,7 +193,7 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.tal_bury,
         special_desc: |s| s.special_desc_doto,
         deep_warm: |s| s.deep_k3_doto,
-        dig_row: Some(5),
+        dig: 2,
         touch: [Icon::Acorn, Icon::Leap, Icon::Bury],
         launch: false,
     },

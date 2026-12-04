@@ -61,6 +61,11 @@ pub enum FxKind {
         color: Color,
         phase: f32,
     },
+    /// 깨진 소품의 밑동(0327): 부순 자리에 들쭉날쭉한 아랫부분이 `WRECK_TIME` 남았다가 옅어진다. 바닥 높이라
+    /// 정렬 그리기 전에 따로 그린다(`render/props.rs draw_wrecks`), `draw_fx`는 건너뛴다.
+    Wreck {
+        b: crate::room::Breakable,
+    },
 }
 
 pub struct Fx {
@@ -241,8 +246,8 @@ pub enum Gift {
 pub enum Found {
     /// 이웃의 부탁 물건(0273 B, `quests::ALL` 번호).
     Quest(u8),
-    /// 뿌리 심장: 최대 체력 +1.
-    Heart,
+    /// 뿌리 심장: 최대 체력 +1. 참이면 런을 넘어 남는다(보스 것, `ROOT_HEART_KEEP`까지, 0327 15).
+    Heart(bool),
     /// 처음 주운 시든 꽃잎(0164). 둘째부터는 한 줄 알림 그대로.
     Petal,
 }
@@ -453,8 +458,11 @@ pub struct Inventory {
     pub bag: Bag,
     /// 끼고 있는 장신구(equipment::CHARMS 번호). 바꾸면 `refresh_stats`.
     pub charms: Vec<usize>,
-    /// 먹은 뿌리 심장 수(최대 체력 +1씩).
+    /// 이번 런에만 먹은 뿌리 심장 수(최대 체력 +1씩) — 가게 것과, 남길 자리가 다 찬 뒤의 보스 것.
     pub root_hearts: i32,
+    /// 런을 넘어 남는 뿌리 심장(0327 15): 보스가 떨군 것은 `ROOT_HEART_KEEP`까지 기록에 남는다. 앱이
+    /// `seed_run_from_profile`에서 기록 `hearts.kept`로 넣고, 늘면 `save_profile`이 적는다 — 월드는 기록을 모른다.
+    pub kept_hearts: i32,
     /// 체력이 깎인 채로 산딸기 없이 지나간 처치 수(불운 보정).
     kills_since_berry: u32,
     /// 이번 틱에 얻은 것. 앱이 가방에 넣고 비운다. 획득물·컷씬·보물 상자 모두 여기로.
@@ -1007,7 +1015,11 @@ impl World {
         if self.juice.effects < 1.0 {
             let mut i = start;
             while i < self.juice.fx.len() {
-                if matches!(self.juice.fx[i].kind, FxKind::Ring { .. }) {
+                // 고리(위험 표시)와 깨진 밑동(무엇이 깨졌는지)은 솎지 않는다.
+                if matches!(
+                    self.juice.fx[i].kind,
+                    FxKind::Ring { .. } | FxKind::Wreck { .. }
+                ) {
                     i += 1;
                     continue;
                 }
@@ -1590,11 +1602,20 @@ impl World {
             self.juice.audio.play(sfx::Id::Pickup);
         }
         if hearts > 0 {
-            self.inv.root_hearts += hearts;
+            // 바닥의 뿌리 심장은 보스가 떨군 것뿐(가게 것은 바로 `root_hearts`) — 남길 자리가 있으면 남는 쪽으로.
+            let mut kept = false;
+            for _ in 0..hearts {
+                if self.inv.kept_hearts < t::ROOT_HEART_KEEP {
+                    self.inv.kept_hearts += 1;
+                    kept = true;
+                } else {
+                    self.inv.root_hearts += 1;
+                }
+            }
             self.refresh_stats();
             self.player.heal(self.player.stats.max_hp);
             self.juice.audio.play(sfx::Id::Heal);
-            self.juice.found.push(Found::Heart);
+            self.juice.found.push(Found::Heart(kept));
         }
         for (pos, kind) in picked_at {
             match kind {
@@ -1627,8 +1648,9 @@ impl World {
         self.enemy_events.clear();
         // 필살기 시동 중에는 적·투사체가 멈춘다(필살기 정지 연출).
         let frozen = self.player.drill_revving();
-        // 문을 넘어 쫓기(0321): 열린 싸움방의 적이 있으면 플레이어 칸에서 퍼진 거리 지도 한 장을 같이 쓴다.
-        if targetable && !frozen && self.enemies.iter().any(|e| e.chases()) {
+        // 문을 넘어 쫓기(0321) → 걷는 적 모두(0327): 플레이어 칸에서 퍼진 거리 지도 한 장을 같이 쓴다 —
+        // 기둥·막힌 길·가시덤불을 돌아온다.
+        if targetable && !frozen && self.enemies.iter().any(|e| e.chases() || e.walks_paths()) {
             if !self
                 .chase
                 .as_ref()
@@ -1641,12 +1663,19 @@ impl World {
         }
         for e in self.enemies.iter_mut().filter(|_| !frozen) {
             // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
-            // 길이 없으면(잠긴 문 너머) 그 자리에서 기다린다.
-            e.trail = self.chase.as_ref().filter(|_| e.chases()).and_then(|f| {
-                let r = e.radius();
-                (!f.clear(e.pos, self.player.pos, r))
-                    .then(|| f.steer(e.pos, r).unwrap_or(Vec2::ZERO))
-            });
+            // 쫓는 적은 길이 없으면(잠긴 문 너머) 그 자리에서 기다리고, 방 안의 적은 예전처럼 곧게 온다.
+            let chaser = e.chases();
+            e.trail = self
+                .chase
+                .as_ref()
+                .filter(|_| chaser || e.walks_paths())
+                .and_then(|f| {
+                    let r = e.radius();
+                    if f.clear(e.pos, self.player.pos, r) {
+                        return None;
+                    }
+                    f.steer(e.pos, r).or(chaser.then_some(Vec2::ZERO))
+                });
             // 흰 실 그물(0165): 걷는 적은 느려진다. 나는 것·보스는 그대로.
             e.webbed = (e.webbed - dt).max(0.0);
             if !self.room.webs.is_empty() && !e.flying() && !e.is_boss() {
@@ -1888,6 +1917,7 @@ impl World {
                 enemy::Event::Slam(at, double) => slams.push((*at, *double)),
                 enemy::Event::Thread(at, dir) => threads.push((*at, *dir)),
                 enemy::Event::Rouse(at) => rouse.push(*at),
+                enemy::Event::Glint => self.juice.audio.play(sfx::Id::Glint),
             }
         }
         for at in rouse {
@@ -2820,7 +2850,7 @@ impl World {
     pub fn refresh_stats(&mut self) {
         self.player.set_stats(Stats::compute(
             &self.inv.charms,
-            self.inv.root_hearts,
+            self.inv.root_hearts + self.inv.kept_hearts,
             &self.player.talents.mods(),
         ));
     }
@@ -3360,6 +3390,13 @@ impl World {
                     Color::new(0.85, 0.82, 0.92, 1.0),
                 ),
             };
+            self.juice.fx.push(Fx {
+                pos: at,
+                vel: Vec2::ZERO,
+                time: 0.0,
+                dur: t::WRECK_TIME,
+                kind: FxKind::Wreck { b },
+            });
             clods(&mut self.juice.fx, at, 5, chunk, 70.0);
             puff(&mut self.juice.fx, at, 4, dust, 5.0, 0.45);
             self.juice.feel.add_trauma(t::PROP_BREAK_SHAKE);
@@ -4221,6 +4258,29 @@ fn burst(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: f32) {
 mod tests {
     use super::*;
     use crate::enemy::{Enemy, Kind};
+
+    /// 보스가 떨군 뿌리 심장(0327 15): `ROOT_HEART_KEEP`까지는 런을 넘어 남는 쪽(`kept_hearts`), 그 뒤로는 이번 런만.
+    /// 어느 쪽이든 최대 체력은 하나씩 는다. 획득 창은 남는지를 안다.
+    #[test]
+    fn boss_hearts_are_kept_up_to_the_limit_then_count_for_the_run() {
+        let mut w = World::new();
+        w.enemies.clear();
+        let base = w.player.stats.max_hp;
+        for _ in 0..3 {
+            w.juice.found.clear();
+            let at = w.player.pos;
+            w.loot
+                .push(crate::loot::Loot::place(LootKind::RootHeart, at));
+            for _ in 0..120 {
+                w.tick(&crate::input::Actions::default());
+            }
+            assert!(w.loot.iter().all(|l| l.kind != LootKind::RootHeart));
+        }
+        assert_eq!(w.inv.kept_hearts, t::ROOT_HEART_KEEP);
+        assert_eq!(w.inv.root_hearts, 3 - t::ROOT_HEART_KEEP);
+        assert_eq!(w.player.stats.max_hp, base + 3);
+        assert_eq!(w.juice.found, vec![Found::Heart(false)]);
+    }
 
     fn collision_world(player_pos: Vec2) -> World {
         let mut w = World::new();

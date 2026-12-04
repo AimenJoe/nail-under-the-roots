@@ -181,6 +181,10 @@ pub struct Platform {
     /// Whether to automatically setup the panic hook for Android.
     /// Set this to false if your app does its own panic_hook setup to avoid conflicts.
     pub android_panic_hook: bool,
+
+    /// nail 패치(0325): 크기를 바꿀 수 있는 창의 가장 작은 안쪽 크기(창 테두리 빼고, 픽셀).
+    /// None이면 원본대로 제한 없음. Windows·macOS·X11·Wayland.
+    pub min_window_size: Option<(i32, i32)>,
 }
 
 impl Default for Platform {
@@ -197,6 +201,7 @@ impl Default for Platform {
             wayland_decorations: WaylandDecorations::default(),
             linux_wm_class: "miniquad-application",
             android_panic_hook: true,
+            min_window_size: None,
         }
     }
 }

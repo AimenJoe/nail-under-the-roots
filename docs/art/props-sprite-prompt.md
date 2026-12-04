@@ -33,3 +33,37 @@ small bright highlights on the stones, no water around it. One object only, cent
 background (#FF00FF), no text, no grid lines, no shadows, no effects. Aspect ratio 1:1.
 ```
 - 바뀌어 나오기 쉬운 것: 금이 노랑이 아니라 하양(→ "pale-yellow zigzag crack like the other objects"), 물웅덩이를 그려 넣음(→ "no water around it"), 외곽선이 검정(→ "dark plum outline").
+
+## 3. 부술 것 다시(0327, 사장 2026-12-03 "아이템 획득 가능한 부숴지는 오브젝트 그림 다시 받아야 할 것 같다")
+지금 그림(`props_v1.png`)은 금 하나로만 "깨진다"를 말하고, 안에 무엇이 들었는지는 말하지 않는다. 물길 굴 것은 팩 돌을 런타임에 고쳐 써서
+우리 그림이 아니다. 다섯을 한 장에, **한 블록 = 게임의 한 점**이 되게 받는다(KB `reference/assets/agent-sprite-forge-small-sprite-lessons.md` —
+글로 크기를 말하면 두 배쯤 잘게 온다, 크게 키운 게임 스프라이트를 자로 둔다).
+
+새 대화에서 `tools/art/sources/ai/sprites/ref/ref_props_v2.png`(게임 속 Naïl을 10배로 키운 것 — 크기 자) 한 장만 붙이고 아래를 넣는다.
+받은 원본은 `tools/art/sources/ai/sprites/props_v2.png`로(Claude가 ✦를 지우고 `props_ai.py`에 넣는다).
+
+```
+The small mole on the left of the attached image is a game sprite enlarged 10 times: each square block is one
+game pixel. Next to it, draw five small breakable objects for the same cute top-down pixel art game, with exactly
+the same block size as the mole (one block = one pixel, no smaller detail). Each object is about as tall as the
+mole's head and body together (about 18 to 22 blocks wide), sitting on the same ground line as the mole.
+
+Top-down 3/4 view, light from the top-left, a dark plum 1px outline (one block) around each object, flat colors with
+2-3 shades, no anti-aliasing, no gradients. Every object must say two things at a glance:
+- "I break": one bright pale-yellow zigzag crack down its middle.
+- "something is inside": a small warm glint peeking out of the crack (one or two blocks of soft yellow-white light),
+  and one tiny clue of what is inside showing at the edge (a red berry, a green seed, a firefly speck).
+Give each a clear, chunky silhouette that is different from the others.
+
+1. a dirt mound with two pebbles and a sprout on top (meadow)
+2. a knobby reddish root gall wrapped by a dark root (roots)
+3. a pile of three grey stones, the top one cracked (deep cave)
+4. a pale lilac ball of silk thread with a few purple threads hanging (silk cave)
+5. three wet, rounded blue-grey river stones with teal-green moss and small bright wet highlights, no water around (water cave)
+
+Keep the mole as it is. Five objects in one row to the right of the mole, well separated, solid magenta background
+(#FF00FF), no text, no grid lines, no shadows, no effects. Aspect ratio 16:9.
+```
+- 바뀌어 나오기 쉬운 것: 블록이 잘게(→ "exactly the same block size as the mole" 한 번 더), 금이 하양(→ "pale-yellow"),
+  외곽선이 검정(→ "dark plum"), 안의 것이 크게 쏟아져 나옴(→ "only one tiny clue at the edge").
+- 받았다(2026-12-03, `props_v2.png`): 블록이 부탁보다 커서(27~32블록) 같은 배율 0.55로 줄였다. 넣은 자리는 결정 0327 10.

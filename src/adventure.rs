@@ -92,6 +92,8 @@ pub struct Descent {
     pub cover: f32,
     /// 올라오는 중(0204): 판 굴이 아래에 있고, Naïl은 머리가 위.
     pub up: bool,
+    /// 이 내려가기에서 우리를 보고 윙크한다(0327 — 런의 첫 내려가기만, 그동안 깊이는 멈춘다 `Fade::hold`).
+    pub wink: bool,
 }
 
 /// 필드 공터의 보스(들쥐 대장).
@@ -172,6 +174,15 @@ pub struct Fade {
     /// 떠난 곳·닿을 곳의 깊이(m, `depth.rs`). 닿을 곳은 장소를 바꾼 뒤 실제 값으로 고친다.
     pub from_m: u32,
     pub to_m: u32,
+    /// 다 덮인 뒤 깊이가 흐르기 전에 멈춰 있을 남은 시간(초, 0327): 윙크하는 내려가기만 `DIG_WINK_HOLD`.
+    /// 서서 우리를 보는 동안 단면이 흐르면 미끄러지는 엘리베이터처럼 보였다.
+    pub hold: f32,
+    pub wink: bool,
+}
+
+impl Fade {
+    /// 단면이 월드를 다 덮기까지(전환 전체에서의 비율). 처음·끝 이만큼 월드와 섞인다.
+    pub const COVER_IN: f32 = 0.2;
 }
 
 /// 던전에 있는 동안 맡겨 둔 필드·쉼터.
@@ -230,6 +241,8 @@ pub struct Adventure {
     last_cell: Option<Cell>,
     /// 이 쉼터에서 뿌리 심장을 샀나(쉼터마다 하나).
     pub heart_sold: bool,
+    /// 이번 런(월드)에서 윙크하는 내려가기를 이미 보였나(0327 — 첫 내려가기만, 되풀이하면 늘어진다).
+    pub dig_winked: bool,
     /// 마을이면 그 모습(이웃·꾸미기·나무)과 자리 표시(0045).
     pub village: Option<crate::village::State>,
     pub marks: Vec<(char, Vec2)>,
@@ -349,7 +362,7 @@ impl World {
     pub fn descend_to_first_camp(&mut self) {
         self.start_fade(Transition::EnterCamp);
         if let Some(f) = self.adv.fade.as_mut() {
-            f.t = f.kind.half() * 2.0 * 0.2;
+            f.t = f.kind.half() * 2.0 * Fade::COVER_IN;
         }
     }
 
@@ -377,7 +390,7 @@ impl World {
         }
         self.start_fade(Transition::EnterNode);
         if let Some(f) = self.adv.fade.as_mut() {
-            f.t = f.kind.half() * 2.0 * 0.2;
+            f.t = f.kind.half() * 2.0 * Fade::COVER_IN;
             f.from_m = 0;
         }
         true
@@ -715,8 +728,13 @@ impl World {
         let Some(mut f) = self.adv.fade else {
             return false;
         };
-        f.t += t::TICK_DT;
         let half = f.kind.half();
+        // 윙크하는 내려가기: 다 덮인 자리(`COVER_IN`)에서 `hold`만큼 멈춘다 — 깊이가 흐르기 전.
+        if f.hold > 0.0 && f.t >= half * 2.0 * Fade::COVER_IN {
+            f.hold -= t::TICK_DT;
+        } else {
+            f.t += t::TICK_DT;
+        }
         if !f.swapped && f.t >= half {
             self.swap_place(&mut f);
             self.juice.audio.play(sfx::Id::Emerge);
@@ -945,12 +963,16 @@ impl World {
     pub fn start_fade(&mut self, kind: Transition) {
         if self.adv.fade.is_none() {
             let from_m = self.depth_m();
+            let wink = kind.descends() && !self.adv.dig_winked;
+            self.adv.dig_winked |= wink;
             self.adv.fade = Some(Fade {
                 kind,
                 t: 0.0,
                 swapped: false,
                 from_m,
                 to_m: self.next_depth_m(kind).unwrap_or(from_m),
+                hold: if wink { t::DIG_WINK_HOLD } else { 0.0 },
+                wink,
             });
         }
     }
@@ -1005,9 +1027,11 @@ impl World {
         // 처음 0.2·끝 0.2 동안 월드와 섞인다. 깊이는 가운데 0.15~0.85에서 떠난 곳 → 닿을 곳.
         // 올라오기는 엔딩의 검정 다음이라 처음부터 다 덮고, 끝에서만 마을과 섞인다.
         let cover = if up {
-            ((1.0 - k) / 0.2).clamp(0.0, 1.0)
+            ((1.0 - k) / Fade::COVER_IN).clamp(0.0, 1.0)
         } else {
-            (k / 0.2).min((1.0 - k) / 0.2).clamp(0.0, 1.0)
+            (k / Fade::COVER_IN)
+                .min((1.0 - k) / Fade::COVER_IN)
+                .clamp(0.0, 1.0)
         };
         let m = ((k - 0.15) / 0.7).clamp(0.0, 1.0);
         let m = m * m * (3.0 - 2.0 * m);
@@ -1015,6 +1039,7 @@ impl World {
             depth_m: f.from_m as f32 + (f.to_m as f32 - f.from_m as f32) * m,
             cover,
             up,
+            wink: f.wink,
         })
     }
 
@@ -1026,6 +1051,8 @@ impl World {
             swapped: true,
             from_m: depth::DEEPEST_M,
             to_m: self.depth_m(),
+            hold: 0.0,
+            wink: false,
         });
     }
 
@@ -1209,8 +1236,11 @@ impl World {
         };
         let spot = |at: (i32, i32)| dungeon::room_rect(at).center() + vec2(0.0, 6.0);
         let mem_room = list[((self.adv.seed >> 11) % list.len() as u64) as usize];
+        let mut mem_at = None;
         if memory {
-            self.story.place_memory(spot(mem_room));
+            let at = self.free_story_spot(spot(mem_room), None);
+            self.story.place_memory(at);
+            mem_at = Some(at);
         }
         if quest {
             let rest: Vec<_> = list
@@ -1218,13 +1248,51 @@ impl World {
                 .copied()
                 .filter(|r| !memory || *r != mem_room)
                 .collect();
-            let at = if rest.is_empty() {
+            let want = if rest.is_empty() {
                 spot(mem_room) + vec2(-24.0, 0.0)
             } else {
                 spot(rest[((self.adv.seed >> 17) % rest.len() as u64) as usize])
             };
+            let at = self.free_story_spot(want, mem_at);
             self.story.place_quest(at);
         }
+    }
+
+    /// 이야기 물건을 놓을 빈자리(0327, 사장 2026-12-03 "부탁한 물건이 상자와 겹치는 경우가 있음"): 방 가운데에는 보물 상자·
+    /// 부술 것·기둥이 서기도 해서, `want`에서 가까운 자리부터 둘레로 넓혀 가며 막는 것(그림 키만큼 위까지)·덤불·물·다른 이야기 물건을
+    /// 피하는 첫 자리. 없으면 `want` 그대로.
+    fn free_story_spot(&self, want: Vec2, other: Option<Vec2>) -> Vec2 {
+        const STEP: f32 = 6.0;
+        const CLEAR: f32 = 12.0;
+        let room = &self.room;
+        let free = |p: Vec2| {
+            if room.is_solid(p, CLEAR) || room.water_at(p) {
+                return false;
+            }
+            // 소품의 그림은 바닥 칸보다 위로 크다(상자 뚜껑·돌무더기) — 위로 늘려 본다.
+            let props_clear = room.props.iter().all(|pr| {
+                let r = Rect::new(pr.rect.x, pr.rect.y - 12.0, pr.rect.w, pr.rect.h + 12.0);
+                let c = vec2(p.x.clamp(r.x, r.right()), p.y.clamp(r.y, r.bottom()));
+                (p - c).length() >= CLEAR
+            });
+            props_clear
+                && room
+                    .thorns
+                    .iter()
+                    .all(|t| (*t - p).length() >= t::THORN_R + CLEAR)
+                && other.is_none_or(|o| (o - p).length() >= 2.0 * CLEAR)
+        };
+        for ring in 0..=10 {
+            let n = (ring * 8).max(1);
+            for i in 0..n {
+                let a = i as f32 / n as f32 * std::f32::consts::TAU;
+                let p = want + vec2(a.cos(), a.sin()) * ring as f32 * STEP;
+                if free(p) {
+                    return p;
+                }
+            }
+        }
+        want
     }
 
     /// 맡겨 둔 필드·쉼터로 돌아온다.
@@ -2040,7 +2108,7 @@ impl World {
 
     fn cam_target(&self) -> Vec2 {
         let b = self.cam_bounds();
-        let view = vec2(t::VIEW_W, t::VIEW_H);
+        let view = crate::view::size();
         let want = self.adv.cam_hold.unwrap_or(self.player.pos) - view / 2.0;
         let axis = |w: f32, lo: f32, size: f32, v: f32| {
             if size <= w {
@@ -2202,6 +2270,37 @@ mod tests {
         odd.resume_camp(1, w.adv_seed(), 0);
         odd.resume_route((99, 0));
         assert_eq!(odd.adv.route.as_ref().unwrap().at, None);
+    }
+
+    /// 윙크(0327): 런의 첫 내려가기만 윙크하고, 다 덮인 뒤 `DIG_WINK_HOLD` 동안 깊이가 멈췄다가 흐른다. 둘째부터는 멈추지 않는다.
+    #[test]
+    fn only_the_first_descent_of_a_run_winks_and_holds_the_depth() {
+        let mut w = World::field();
+        w.start_fade(Transition::EnterCamp);
+        assert!(w.descent().expect("단면").wink);
+        let from = w.descent().unwrap().depth_m;
+        let mut held = 0;
+        while w.adv.fade.is_some_and(|f| f.hold > 0.0) {
+            let before = w.adv.fade.unwrap().t;
+            w.adventure_pre();
+            if w.adv.fade.is_some_and(|f| f.t == before) {
+                held += 1;
+                let d = w.descent().unwrap();
+                assert!(d.cover > 0.99, "다 덮인 뒤에 멈춘다");
+                assert!((d.depth_m - from).abs() < 0.5, "멈춘 동안 깊이는 그대로");
+            }
+        }
+        assert_eq!(held, (t::DIG_WINK_HOLD / t::TICK_DT).ceil() as i32);
+        while w.adv.fade.is_some() {
+            w.adventure_pre();
+        }
+        w.start_fade(Transition::EnterCamp);
+        let f = w.adv.fade.unwrap();
+        assert!(!f.wink && f.hold == 0.0, "둘째 내려가기는 윙크 없이");
+        // 올라오기는 윙크하지 않는다.
+        let mut v = World::village(crate::village::State::default());
+        v.start_ascent();
+        assert!(!v.descent().unwrap().wink);
     }
 
     /// 내려가는 전환(0156): 검정 대신 단면이 덮고, 깊이가 쉼터 → 고른 굴로 늘어난다. 새 지대에서만 이름 카드.
@@ -3161,6 +3260,31 @@ mod tests {
         );
         w.enter_dungeon_now();
         assert!(w.story.quest_at().is_none(), "주운 뒤엔 없다");
+    }
+
+    /// 이야기 물건은 상자·부술 것·기둥과 겹치지 않는다(0327 — 보물 방 가운데의 상자 위에 놓였다). 시드 여럿·굴 셋씩.
+    #[test]
+    fn story_items_do_not_sit_on_chests_or_props() {
+        for seed in 0..24 {
+            let mut w = World::camp_start_seeded(seed);
+            w.story.seed(crate::world::StorySeed {
+                memory_next: Some(1),
+                quest: Some((2, None)),
+                ..Default::default()
+            });
+            for _ in 0..3 {
+                // 장소를 바꿀 때처럼(`swap_place`) 지난 굴의 물건은 걷고 들어선다.
+                w.story.clear_petals();
+                w.enter_dungeon_now();
+                for (_, p) in w.story.pickups() {
+                    assert!(!w.room.is_solid(p, 8.0), "시드 {seed}: {p:?} 벽·소품 안");
+                    for pr in &w.room.props {
+                        let r = Rect::new(pr.rect.x, pr.rect.y - 10.0, pr.rect.w, pr.rect.h + 10.0);
+                        assert!(!r.contains(p), "시드 {seed}: {p:?}가 {:?} 그림 위", pr.kind);
+                    }
+                }
+            }
+        }
     }
 
     /// 같은 시드면 같은 첫 길(이어하기·버그 재현이 기대는 성질).

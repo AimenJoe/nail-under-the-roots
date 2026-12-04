@@ -312,9 +312,9 @@ pub(super) fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Ve
     let mut out = Vec::new();
     let scan_margin = margin + 16.0;
     let x0 = (((cam.x - scan_margin) / 16.0).floor() as i32).clamp(0, g.w as i32);
-    let x1 = (((cam.x + t::VIEW_W + scan_margin) / 16.0).ceil() as i32).clamp(0, g.w as i32);
+    let x1 = (((cam.x + crate::view::w() + scan_margin) / 16.0).ceil() as i32).clamp(0, g.w as i32);
     let y0 = (((cam.y - scan_margin) / 16.0).floor() as i32).clamp(0, g.h as i32);
-    let y1 = (((cam.y + t::VIEW_H + scan_margin) / 16.0).ceil() as i32).clamp(0, g.h as i32);
+    let y1 = (((cam.y + crate::view::h() + scan_margin) / 16.0).ceil() as i32).clamp(0, g.h as i32);
     for y in y0..y1 {
         for x in x0..x1 {
             if g.get_i(x, y) != Cell::Door {
@@ -345,9 +345,9 @@ pub(super) fn doorway_lamp_positions(g: &Grid, cam: Vec2, margin: f32) -> Vec<Ve
                 + vec2(nx as f32, ny as f32) * 14.0
                 + vec2(tx as f32, ty as f32) * side * (half + 3.0);
             if pos.x >= cam.x - margin
-                && pos.x <= cam.x + t::VIEW_W + margin
+                && pos.x <= cam.x + crate::view::w() + margin
                 && pos.y >= cam.y - margin
-                && pos.y <= cam.y + t::VIEW_H + margin
+                && pos.y <= cam.y + crate::view::h() + margin
             {
                 out.push(pos);
             }
