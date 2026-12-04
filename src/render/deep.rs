@@ -190,11 +190,14 @@ fn draw_knots(d: &world::Deep, t: f32) {
 fn draw_pull(c: Vec2, p: world::Pull, t: f32) {
     if p.time >= p.windup() {
         let k = ((p.time - p.windup()) / p.span()).clamp(0.0, 1.0);
-        let reach = p.reach() * if p.snapped { 0.45 } else { 1.0 };
+        // 받아친 굵은 실은 끊기지 않고 끝이 할매에게 되돌아간다(사장 2026-12-04) — 흐려지지 않게 그대로 그린다.
+        let back = p.back.is_some();
+        let fade = p.snapped && !back;
+        let reach = p.reach() * if fade { 0.45 } else { 1.0 };
         let end = c + p.dir * reach;
         for dir in p.dirs() {
             let e = c + dir * reach;
-            draw_thread(c, e, t * 3.0, if p.snapped { 1.0 - k } else { 1.0 });
+            draw_thread(c, e, t * 3.0, if fade { 1.0 - k } else { 1.0 });
             if p.big {
                 // 굵은 실: 곁에 두 가닥을 더 꼬아 굵게.
                 let side = vec2(-dir.y, dir.x) * 2.0;
@@ -202,17 +205,30 @@ fn draw_pull(c: Vec2, p: world::Pull, t: f32) {
                     c + side,
                     e + side,
                     t * 3.3,
-                    if p.snapped { 1.0 - k } else { 1.0 },
+                    if fade { 1.0 - k } else { 1.0 },
                 );
                 draw_thread(
                     c - side,
                     e - side,
                     t * 2.7,
-                    if p.snapped { 1.0 - k } else { 1.0 },
+                    if fade { 1.0 - k } else { 1.0 },
                 );
             }
         }
-        if p.big && !p.snapped && reach < p.len {
+        if p.big && back {
+            // 되돌아가는 끝: 받아친 빛이 실린 흰 끝이 할매 쪽으로 — 뒤에 흰 꼬리 둘.
+            for i in 0..3 {
+                let q = (end + p.dir * (i as f32 * 5.0)).round();
+                let a = 1.0 - i as f32 * 0.35;
+                draw_circle(
+                    q.x,
+                    q.y,
+                    9.0 - i as f32 * 2.0,
+                    Color::new(1.0, 0.97, 0.85, 0.30 * a),
+                );
+                draw_rectangle(q.x - 2.0, q.y - 2.0, 5.0, 5.0, Color::new(1.0, 1.0, 1.0, a));
+            }
+        } else if p.big && !p.snapped && reach < p.len {
             // 다가오는 끝(사장 2026-12-04 "실이 실제로 보여야함"): 흰 바늘 끝 + 옅은 빛 — 이것이 닿을 때 받아친다.
             let q = end.round();
             let beat = 0.5 + 0.5 * (t * 20.0).sin();
@@ -225,7 +241,7 @@ fn draw_pull(c: Vec2, p: world::Pull, t: f32) {
             draw_circle(q.x, q.y, 5.0, Color::new(0.95, 0.90, 1.0, 0.70));
             draw_rectangle(q.x - 2.0, q.y - 2.0, 5.0, 5.0, WHITE);
         }
-        if p.snapped {
+        if fade {
             // 끊긴 실이 흩날린다.
             let q = end + p.dir * 6.0;
             draw_rectangle(

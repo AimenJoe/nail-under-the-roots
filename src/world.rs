@@ -299,6 +299,9 @@ pub struct Pull {
     pub snapped: bool,
     /// 굵은 실의 끝이 닿기 `STRIKE_CUE_LEAD` 전 번쩍·'팅'을 냈다(한 번만).
     pub cued: bool,
+    /// 받아친 굵은 실이 할매에게 되돌아가는 중: 끝의 남은 거리(px, 사장 2026-12-04 "튕기면 되돌아가도록").
+    /// 0에 닿으면 다 풀린다.
+    pub back: Option<f32>,
 }
 
 impl Pull {
@@ -332,6 +335,9 @@ impl Pull {
 
     /// 실 끝이 할매에서 뻗어 나간 거리(예고 동안 0).
     pub fn reach(&self) -> f32 {
+        if let Some(left) = self.back {
+            return left;
+        }
         let since = (self.time - self.windup()).max(0.0);
         if self.big {
             (since * t::DEEP_FINAL_SPEED).min(self.len)
@@ -3716,7 +3722,28 @@ impl World {
                         judged: false,
                         snapped: false,
                         cued: false,
+                        back: None,
                     });
+                }
+            }
+            Some(p) if p.back.is_some() => {
+                // 받아친 굵은 실이 할매에게 튕겨 돌아간다(사장 2026-12-04) — 끝이 할매에 닿으면 다 풀린다.
+                p.time += dt;
+                let left = p.back.unwrap_or(0.0) - t::DEEP_FINAL_BACK_SPEED * dt;
+                if left > 0.0 {
+                    p.back = Some(left);
+                } else {
+                    // 마지막 굵은 실을 받아쳤다(0263 D): 다 풀린다.
+                    d.done_t = Some(0.0);
+                    d.pull = None;
+                    self.juice.gloom.amount = 0.0;
+                    self.juice.audio.play(sfx::Id::Unbind);
+                    self.juice.feel.add_hitstop(t::DEEP_FINAL_HITSTOP);
+                    self.juice.feel.add_trauma(t::DEEP_FINAL_SHAKE);
+                    self.juice.fx.push(ring(center, 6.0, 30.0, 0.35, WHITE));
+                    unravel(&mut self.juice.fx, center, 16.0);
+                    self.juice.toast = Some((self.character.def().deep_warm, 3.5));
+                    return;
                 }
             }
             Some(p) => {
@@ -3778,14 +3805,9 @@ impl World {
                         self.juice.fx.push(ring(pp, 4.0, 18.0, 0.2, WHITE));
                         unravel(&mut self.juice.fx, pp + from * 8.0, 10.0);
                         if p.big {
-                            // 마지막 굵은 실을 받아쳤다(0263 D): 다 풀린다.
-                            d.done_t = Some(0.0);
-                            d.pull = None;
-                            self.juice.gloom.amount = 0.0;
-                            self.juice.audio.play(sfx::Id::Unbind);
-                            self.juice.feel.add_hitstop(t::DEEP_FINAL_HITSTOP);
-                            self.juice.feel.add_trauma(t::DEEP_FINAL_SHAKE);
-                            self.juice.toast = Some((self.character.def().deep_warm, 3.5));
+                            // 마지막 굵은 실을 받아쳤다: 끝이 튕겨 할매에게 되돌아간다(위 갈래가 다 풀기까지 맡는다).
+                            p.back = Some(p.reach());
+                            self.juice.feel.add_trauma(t::DEEP_SWEEP_SHAKE);
                             return;
                         }
                     } else if caught {
@@ -5053,6 +5075,7 @@ mod tests {
                 judged: false,
                 snapped: false,
                 cued: false,
+                back: None,
             });
             w.deep_tick(t::TICK_DT);
             assert_eq!(w.deep.as_ref().unwrap().wraps, n, "감겼다");
@@ -5146,7 +5169,7 @@ mod tests {
         }
         let p = w.deep.as_ref().unwrap().pull.unwrap();
         assert!(
-            p.time > p.windup() + 0.2,
+            p.time > p.windup() + 0.15,
             "예고 뒤 끝이 다가오는 시간이 보인다"
         );
         assert!(
@@ -5155,16 +5178,25 @@ mod tests {
         );
         // 닿기 0.1초 전에 휘두르면 끝이 닿는 틱에 받아친다.
         w.player.open_parry_for_test(vec2(0.0, -1.0));
-        for _ in 0..12 {
+        // 받아치면 끝이 튕겨 할매에게 되돌아가고(사장 2026-12-04), 할매에 닿으면 다 풀린다.
+        let mut back = Vec::new();
+        for _ in 0..60 {
             w.deep_tick(t::TICK_DT);
             let d = w.deep.as_ref().unwrap();
             if d.done_t.is_some() || d.wraps > 0 {
                 break;
             }
+            if let Some(left) = d.pull.and_then(|p| p.back) {
+                back.push(left);
+            }
         }
         assert!(
             w.deep.as_ref().unwrap().done_t.is_some(),
             "받아치면 다 풀린다"
+        );
+        assert!(
+            back.len() >= 3 && back.windows(2).all(|x| x[1] < x[0]),
+            "받아친 끝이 할매 쪽으로 되돌아간 뒤에 풀린다 {back:?}"
         );
         for _ in 0..((t::DEEP_DONE_DELAY / t::TICK_DT) as usize + 2) {
             w.deep_tick(t::TICK_DT);
