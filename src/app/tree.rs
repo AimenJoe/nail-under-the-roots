@@ -123,28 +123,42 @@ impl App {
             let ch = chars[tab.unwrap_or(0).min(chars.len() - 1)];
             if tab.is_some() && ch != self.tree_char {
                 self.tree_char = ch;
+                self.tree_open = None;
                 self.shop_msg = None;
                 self.sfx.play(crate::sfx::Id::UiMove);
             }
         }
         let ch = self.tree_char;
-        let ((mut row, mut cell), _) = self.tree_nav(ch, self.tree_cursor, a, true);
+        // 펼친 짝에서 뒤로 = 접기만(창은 그대로).
+        let fold = a.cancel && self.tree_open.is_some();
+        let nav = Actions {
+            cancel: a.cancel && !fold,
+            ..*a
+        };
+        let a = &nav;
+        let ((mut row, mut cell), _) = self.tree_nav(ch, self.tree_cursor, a, true, self.tree_open);
         let width = Self::tree_width(row);
         let mut act = a.confirm;
         if let Some(Hit::TreeCell(r, c)) = tap_hit {
-            // 겹친 고르기 짝을 누르면 먼저 펼치기만 한다 — 고르는 것은 펼친 장을 누를 때(설문 B).
-            let (d, _) = Self::tree_cells(r)[c];
-            let pick = matches!(tree(ch)[r].1[d], Node::Pick(_));
-            let (was_r, was_c) = self.tree_cursor;
-            let opened = was_r == r && Self::tree_cells(r).get(was_c).is_some_and(|w| w.0 == d);
             (row, cell) = (r, c);
-            act = !pick || opened;
+            act = true;
         }
         cell = cell.min(width - 1);
+        // 겹친 고르기 짝에서 누르면(확인·터치·클릭) 먼저 펼치기만 한다 — 고르는 것은 펼친 장을 누를 때(사장 2026-12-04 설문).
+        if act && self.tree_open != self.pick_pair_of(ch, row, cell) {
+            self.tree_open = self.pick_pair_of(ch, row, cell);
+            act = self.tree_open.is_none();
+        }
+        if fold {
+            cell = self.fold_pick(ch, row, cell);
+        }
         if (row, cell) != self.tree_cursor {
             self.shop_msg = None;
         }
         self.tree_cursor = (row, cell);
+        if self.pick_pair_of(ch, row, cell) != self.tree_open {
+            self.tree_open = None;
+        }
         if act {
             let (depth, side) = Self::tree_cells(row)[cell];
             let (cost, _, _, awake) = self.tree_node(ch, row, depth, side);
@@ -212,6 +226,7 @@ impl App {
         cursor: (usize, usize),
         a: &Actions,
         wrap: bool,
+        open: Option<(usize, usize)>,
     ) -> ((usize, usize), bool) {
         let rows = self.tree_rows();
         let (mut row, mut cell) = cursor;
@@ -244,7 +259,10 @@ impl App {
             }
         };
         if a.up || a.down {
-            let side = pair(row, cell).map(|c0| cell - c0);
+            // 짝 안의 위아래는 펼친 짝에서만(겹친 짝은 한 칸처럼 지나간다).
+            let side = pair(row, cell)
+                .filter(|&c0| open == Some((row, c0)))
+                .map(|c0| cell - c0);
             match side {
                 Some(0) if a.down => cell += 1,
                 Some(1) if a.up => cell -= 1,
@@ -255,10 +273,8 @@ impl App {
                     } else {
                         (row + 1) % rows
                     };
-                    cell = cell_at_depth(row, d);
-                    if a.up && pair(row, cell).is_some() {
-                        cell += 1;
-                    }
+                    // 겹친 짝에 들어오면 앞 장(낀 쪽).
+                    cell = front(row, cell_at_depth(row, d));
                 }
             }
         }
@@ -291,23 +307,39 @@ impl App {
         tap_hit: Option<Hit>,
         lr: bool,
     ) -> bool {
+        let ch = self.world.character;
         let mut nav = *a;
         if !lr {
             nav.left = false;
             nav.right = false;
+            self.tree_open = None;
         }
         let (mut cur, pushed) =
-            self.tree_nav(self.world.character, self.pause_tree_cursor, &nav, false);
+            self.tree_nav(ch, self.pause_tree_cursor, &nav, false, self.tree_open);
         if pushed {
+            self.tree_open = None;
             return true;
         }
+        let mut press = a.confirm;
         if let Some(Hit::TreeCell(r, c)) = tap_hit {
             cur = (r, c);
+            press = true;
+        }
+        // 겹친 짝은 눌러야 펼친다(큰 나무 창과 같다). 펼친 짝에서 확인을 다시 누르면 접는다 — 이 탭은 보기만 한다.
+        let pair = self.pick_pair_of(ch, cur.0, cur.1);
+        if press && pair.is_some() && tap_hit.is_none() && self.tree_open == pair {
+            self.tree_open = None;
+            cur.1 = self.fold_pick(ch, cur.0, cur.1);
+        } else if press && pair.is_some() {
+            self.tree_open = pair;
         }
         if cur != self.pause_tree_cursor {
             self.shop_msg = None;
         }
         self.pause_tree_cursor = cur;
+        if self.pick_pair_of(ch, cur.0, cur.1) != self.tree_open {
+            self.tree_open = None;
+        }
         false
     }
 
@@ -328,6 +360,25 @@ impl App {
             Rect::new(c.x, dy, c.w, c.bottom() - dy),
             false,
         );
+    }
+
+    /// 이 칸이 고르기 짝이면 그 짝(줄, 첫 칸).
+    fn pick_pair_of(&self, ch: Character, row: usize, cell: usize) -> Option<(usize, usize)> {
+        let (d, side) = *Self::tree_cells(row).get(cell)?;
+        matches!(tree(ch)[row].1[d], crate::talents::Node::Pick(_)).then_some((row, cell - side))
+    }
+
+    /// 짝을 접을 때 커서는 앞 장(낀 쪽)으로.
+    fn fold_pick(&self, ch: Character, row: usize, cell: usize) -> usize {
+        match self.pick_pair_of(ch, row, cell) {
+            Some((_, c0)) => {
+                c0 + self
+                    .pick_count(ch, row, Self::tree_cells(row)[c0].0)
+                    .saturating_sub(1)
+                    .min(1)
+            }
+            None => cell,
+        }
     }
 
     /// 큰 나무 칸 그림(0247): 큰 나무 창과 일시정지 재주 탭이 같이 쓴다. `xs` = (줄 이름 x, 첫 칸 x),
@@ -357,7 +408,7 @@ impl App {
             y_at(0.0).map(|y| y - 1.0),
             y_at((rows_n - 1.0) * row_h).map(|y| y + cell_w + 1.0),
         );
-        // 펼치고 접는 정도는 프레임마다 목표(커서가 짝 위면 1, 아니면 0)로 다가간다.
+        // 펼치고 접는 정도는 프레임마다 목표(커서가 짝 위에서 눌러 펼쳤으면 1, 아니면 0)로 다가간다.
         let dt = get_frame_time().min(0.05);
         let mut fan_now: Vec<((Character, usize, usize), f32)> = Vec::new();
         // (줄, 첫 칸, x, y, 펼친 정도, 커서가 짝 위인가)
@@ -388,7 +439,9 @@ impl App {
                     ui.rect(Rect::new(px, y + cell_w / 2.0, x - px, 1.0), col);
                 }
                 let mut end = cell.right();
-                let here = cursor.is_some_and(|(r, k)| r == b && (k == c || k == c + 1));
+                // 펼치는 것은 커서가 짝 위에서 눌렀을 때만(`tree_open`, 사장 2026-12-04 설문 "커서가 오고 터치(클릭)하면").
+                let here = self.tree_open == Some((b, c))
+                    && cursor.is_some_and(|(r, k)| r == b && (k == c || k == c + 1));
                 let open = if pick_pair {
                     let was = self
                         .tree_fans

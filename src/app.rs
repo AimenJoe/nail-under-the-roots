@@ -581,6 +581,8 @@ pub struct App {
     pause_tree_cursor: (usize, usize),
     /// 재주 칸 고르기 짝이 펼쳐진 정도(0 = 겹침 … 1 = 다 펼침) — 짝마다(캐릭터, 줄, 첫 칸), 펼치고 접는 동안만 남는다.
     tree_fans: Vec<((Character, usize, usize), f32)>,
+    /// 펼친 고르기 짝(줄, 첫 칸) — 커서가 짝 위에서 확인(누르기)했을 때만 펼치고, 커서가 짝을 떠나면 접는다(사장 2026-12-04 설문).
+    tree_open: Option<(usize, usize)>,
     /// 큰 나무에서 보고 있는 캐릭터의 재주 표(0142).
     tree_char: Character,
     /// 실의 꿈(0055): 고르기 창의 줄, 꾸고 있는 꿈.
@@ -778,6 +780,7 @@ impl App {
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_fans: Vec::new(),
+            tree_open: None,
             tree_char: Character::Mole,
             dream_cursor: 0,
             pick_for: None,

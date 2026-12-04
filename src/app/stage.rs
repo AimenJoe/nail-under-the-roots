@@ -588,6 +588,7 @@ impl App {
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
+                self.tree_open = None;
                 self.tree_char = self.world.character;
                 self.shop_msg = None;
                 self.world.freeze();

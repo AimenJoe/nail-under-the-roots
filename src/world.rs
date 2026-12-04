@@ -3722,8 +3722,8 @@ impl World {
             Some(p) => {
                 p.time += dt;
                 // 굵은 실(0263 D → 사장 2026-12-04): 끝이 눈에 보이게 다가오고, 끝이 몸에 닿는 틱에 판정한다.
-                // 닿기 `STRIKE_CUE_LEAD` 전 끝이 번쩍 + '팅'(다른 적의 몸 번쩍과 같은 박자), 받아치기는 닿기
-                // `PARRY_REACH` 앞에서도 된다(곧게 오는 공격, 0258). 줄 밖이면 끝까지 가고 지나간다.
+                // 닿기 `STRIKE_CUE_LEAD` 전 끝이 번쩍 + '팅'(다른 적의 몸 번쩍과 같은 박자), 받아치기는 닿을 때
+                // `DEEP_FINAL_PARRY_WINDOW` 안에 휘둘렀거나 닿은 뒤 `DEEP_FINAL_LATE` 안에 휘두르면. 줄 밖이면 끝까지 가고 지나간다.
                 let pp = self.player.pos;
                 let pr = self.player.radius();
                 let big_eta = p.arrival(center, pp, pr);
@@ -3740,10 +3740,8 @@ impl World {
                     && !p.judged
                     && p.time >= p.windup()
                     && match big_eta {
-                        Some(e) => {
-                            e <= -t::DEEP_FINAL_LATE
-                                || (e * t::DEEP_FINAL_SPEED <= t::PARRY_REACH && big_parry)
-                        }
+                        // 끝이 몸에 닿을 때 판정한다(닿기 앞 `PARRY_REACH`에서 미리 받지 않는다 — 창이 그만큼 앞으로 늘어난다).
+                        Some(e) => e <= -t::DEEP_FINAL_LATE || (e <= 0.0 && big_parry),
                         None => p.reach() >= p.len,
                     };
                 if (!p.big && p.time >= p.windup() && !p.judged) || big_due {
@@ -4909,8 +4907,15 @@ mod tests {
     /// 아무것도 안 누르면 끝이 닿을 때 감긴다(예고가 끝난 틱이 아니라).
     #[test]
     fn deep_final_thread_is_parried_by_pressing_after_the_cue() {
-        // 받아치기 창은 넉넉하다(사장 2026-12-04): '팅'과 함께 눌러도, 끝이 닿은 바로 뒤에 눌러도 된다.
-        for delay in [None, Some(0.0), Some(0.12), Some(0.3), Some(0.4), Some(0.5)] {
+        // 받아치기 창은 0.3초쯤(사장 2026-12-04 설문): '팅' 뒤 사람이 보고 누르는 0.25초가 한가운데, 너무 이르거나 늦으면 감긴다.
+        for delay in [
+            None,
+            Some(0.05),
+            Some(0.15),
+            Some(0.25),
+            Some(0.38),
+            Some(0.5),
+        ] {
             let mut w = World::empty();
             let c = w.player.pos + vec2(0.0, -90.0);
             let mut d = Deep::new(c);
@@ -4950,8 +4955,11 @@ mod tests {
             assert!(windup_over.is_some(), "예고가 끝났다");
             assert!(since_cue.is_some(), "닿기 전에 번쩍·'팅'");
             match delay {
-                Some(dl) if dl > t::STRIKE_CUE_LEAD + t::DEEP_FINAL_LATE => {
-                    assert!(dd.wrapped > 0.0, "번쩍 {dl}초 뒤면 늦어서 감긴다")
+                Some(dl) if !(0.1..=0.4).contains(&dl) => {
+                    assert!(
+                        dd.wrapped > 0.0,
+                        "번쩍 {dl}초 뒤면 너무 이르거나 늦어서 감긴다"
+                    )
                 }
                 Some(dl) => assert!(dd.done_t.is_some(), "번쩍 {dl}초 뒤에 눌러 받아쳤다"),
                 None => assert!(dd.wrapped > 0.0, "안 누르면 끝이 닿을 때 감긴다"),
@@ -5124,7 +5132,7 @@ mod tests {
             d.pull.and_then(|p| p.arrival(d.center, pp, pr))
         };
         let mut cued_before = None;
-        while eta(&w).is_some_and(|e| e * t::DEEP_FINAL_SPEED > t::PARRY_REACH * 0.5) {
+        while eta(&w).is_some_and(|e| e > 0.1) {
             w.deep_tick(t::TICK_DT);
             let p = w.deep.as_ref().unwrap().pull.unwrap();
             if p.cued && cued_before.is_none() {
@@ -5145,8 +5153,15 @@ mod tests {
             cued_before.is_some_and(|e| e > t::PARRY_WINDOW),
             "닿기 전에 번쩍·'팅' — 보고 눌러도 받아치기 창에 든다"
         );
+        // 닿기 0.1초 전에 휘두르면 끝이 닿는 틱에 받아친다.
         w.player.open_parry_for_test(vec2(0.0, -1.0));
-        w.deep_tick(t::TICK_DT);
+        for _ in 0..12 {
+            w.deep_tick(t::TICK_DT);
+            let d = w.deep.as_ref().unwrap();
+            if d.done_t.is_some() || d.wraps > 0 {
+                break;
+            }
+        }
         assert!(
             w.deep.as_ref().unwrap().done_t.is_some(),
             "받아치면 다 풀린다"

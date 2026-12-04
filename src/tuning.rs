@@ -152,13 +152,14 @@ pub const DEEP_FINAL_WINDUP: f32 = 1.3;
 pub const DEEP_FINAL_W: f32 = 9.0;
 pub const DEEP_FINAL_GAP: f32 = 1.4;
 /// 굵은 실의 끝이 뻗어 오는 빠르기(px/초, 사장 2026-12-04 "실이 실제로 보여야함 … 너무 순식간"): 전에는 예고 끝 한 틱에 판정했다.
-/// 60~120px 앞의 Naïl에게 0.45~0.9초(할매 몸에 가린 첫 30px 남짓을 빼도 0.25~0.7초) — 끝이 보이고, 닿기 `STRIKE_CUE_LEAD` 전에 번쩍·'팅'이 들린 뒤 누르면 받아치기 창 안에 든다.
-pub const DEEP_FINAL_SPEED: f32 = 130.0;
-/// 굵은 실의 받아치기 창(사장 2026-12-04 "패링창이 좀 넉넉해야겠어"): 끝이 닿기 이만큼(초) 안에 휘둘렀으면 받아친다
-/// (보통 `PARRY_WINDOW` 0.12초 — 휘두르기가 끝나도 센다), 닿은 뒤에도 `DEEP_FINAL_LATE`초는 늦은 누름을 받는다.
-/// 번쩍·'팅'(닿기 `STRIKE_CUE_LEAD` 전) 바로 앞부터 닿은 뒤 0.1초까지 — 약 0.45초.
-pub const DEEP_FINAL_PARRY_WINDOW: f32 = 0.35;
-pub const DEEP_FINAL_LATE: f32 = 0.1;
+/// 130으로 넣었다가 설문(같은 날) "지금은 또 너무 느리니 조금만 빨리" → 160. 60~120px 앞의 Naïl에게 0.4~0.75초 —
+/// 끝이 보이고, 닿기 `STRIKE_CUE_LEAD` 전에 번쩍·'팅'이 들린 뒤 누르면 받아치기 창 안에 든다.
+pub const DEEP_FINAL_SPEED: f32 = 160.0;
+/// 굵은 실의 받아치기 창(사장 2026-12-04 "패링창이 좀 넉넉해야겠어" → 설문 "0.3초 정도의 창으로"): 끝이 닿기 이만큼(초) 안에
+/// 휘둘렀으면 받아친다(보통 `PARRY_WINDOW` 0.12초 — 휘두르기가 끝나도 센다), 닿은 뒤에도 `DEEP_FINAL_LATE`초는 늦은 누름을 받는다.
+/// 둘을 더해 약 0.3초 — 번쩍·'팅'(닿기 0.33초 전) 뒤 0.1~0.4초쯤, 사람이 보고 누르는 0.25초가 한가운데.
+pub const DEEP_FINAL_PARRY_WINDOW: f32 = 0.22;
+pub const DEEP_FINAL_LATE: f32 = 0.08;
 
 // ---- 토끼풀(물든 어미 굴토끼, 0165) ----------------------------------------
 /// 발 구르기 예고(초, 반 아래면 짧게). 충격파 반지름·퍼지는 시간·떨어지는 실 그물 수·밀어내는 힘.
@@ -419,11 +420,14 @@ pub const BERRY_PITY_KILLS: u32 = 10;
 /// 산딸기 하나가 채우는 체력.
 pub const BERRY_HEAL: i32 = 1;
 /// 쥬시 지렁이: 처치마다 이 확률로 떨어진다(체력과 무관, 드묾). 0252: 3.5% → 1%(한 런 ≈7 → ≈2), 대신 둥지 칸 끝에서 확정.
+/// 부술 것(`BREAK_WORM`)·둥지까지 한 런 ≈4.8마리(0329 `economy_probe` — 설문에서 그대로 둠).
 pub const WORM_CHANCE: f32 = 0.01;
 /// 부술 수 있는 것(0175): 타격 판정 반지름, 깨졌을 때 나오는 것의 확률(순서대로 씨앗·산딸기·반딧불·지렁이, 나머지는 빈손).
+/// 산딸기 12% → 5%(사장 설문 2026-12-04, 0329): 굴이 넓어져 부술 것이 한 런 ≈107개 — 체력과 상관없이 런당 ≈13개가 나와
+/// 가방이 늘 찼다. 이제 ≈5개(곁방 보상 ≈3을 더해 처치 말고 ≈8). 몰렸을 때의 회복은 처치 드롭(깎인 비율 + 불운 보정)이 맡는다.
 pub const BREAK_R: f32 = 8.0;
 pub const BREAK_SEED: f32 = 0.18;
-pub const BREAK_BERRY: f32 = 0.12;
+pub const BREAK_BERRY: f32 = 0.05;
 pub const BREAK_GLOWBUG: f32 = 0.06;
 pub const BREAK_WORM: f32 = 0.015;
 
@@ -451,9 +455,9 @@ pub const REVIVE_PUSH_RADIUS: f32 = 40.0;
 pub const REVIVE_PUSH_KNOCKBACK: f32 = 260.0;
 /// 상점 화폐 씨앗: 보물 상자 한 줌(최소, 최대), 보스.
 pub const CHEST_SEEDS: (u32, u32) = (2, 3);
-/// 상자에서 물건이 나올 확률(0251, 사장 "반딧불 90%, 10%가 무기 또는 장신구"): 길 무기가 아직 없으면 그것, 있으면 장신구.
-/// 나머지(90%)는 반딧불 한 줌 `CHEST_GLOWBUGS`. 한 런 상자 ≈ 2.8개.
-pub const CHEST_GEAR: f32 = 0.1;
+/// 상자에서 물건이 나올 확률(0251, 사장 "반딧불 90%, 10%가 무기 또는 장신구" → 설문 2026-12-04 20%, 0329): 길 무기가 아직
+/// 없으면 그것, 있으면 장신구. 나머지는 반딧불 한 줌 `CHEST_GLOWBUGS`. 한 런 상자 ≈ 3.0개 → 물건 기회는 실타래·버티기 방을 더해 ≈1.4번.
+pub const CHEST_GEAR: f32 = 0.2;
 /// 쉼터 가게의 길 무기 값(씨앗).
 pub const PRICE_WEAPON: u32 = 18;
 pub const BOSS_SEEDS: u32 = 4;
@@ -801,7 +805,7 @@ pub const BOUNTY_GLOWBUGS: u32 = 3;
 pub const KILL_LOOT_KEEP: f32 = 0.65;
 /// 들판 빈 풀밭 칸에 작은 들꽃(CC0 SpiderDave, 0306)을 굽는 확률. 팩 꽃 무리가 없는 칸만.
 pub const WILD_PLANT_CHANCE: f32 = 0.07;
-/// 상자에서 물건 대신 나오는 반딧불 한 줌(0250 → 0251). 한 런 ≈ +15마리(상자 ≈ 2.9개, 런 반딧불 ≈ 285의 5% — 0305 `economy_probe`).
+/// 상자에서 물건 대신 나오는 반딧불 한 줌(0250 → 0251). 한 런 ≈ +14마리(상자 ≈ 3.0개 × 80%, 런 반딧불 ≈ 299의 5% — 0329 `economy_probe`).
 pub const CHEST_GLOWBUGS: u32 = 6;
 
 pub const SHREW_BITES: u32 = 2;
