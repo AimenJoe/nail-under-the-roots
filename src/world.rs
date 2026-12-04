@@ -3733,14 +3733,16 @@ impl World {
                     let tip = center + p.dir * p.reach();
                     self.juice.fx.push(glint(tip, WHITE, 0.35));
                 }
+                // 굵은 실의 받아치기 창은 넉넉하다(사장 2026-12-04): 닿기 `DEEP_FINAL_PARRY_WINDOW` 안에 휘둘렀으면
+                // 받아치고, 닿은 뒤에도 `DEEP_FINAL_LATE` 동안은 늦게 누른 것을 받아 준다(그다음에 감긴다).
+                let big_parry = self.player.parry_within(t::DEEP_FINAL_PARRY_WINDOW);
                 let big_due = p.big
                     && !p.judged
                     && p.time >= p.windup()
                     && match big_eta {
                         Some(e) => {
-                            e <= 0.0
-                                || (e * t::DEEP_FINAL_SPEED <= t::PARRY_REACH
-                                    && self.player.parry_dir().is_some())
+                            e <= -t::DEEP_FINAL_LATE
+                                || (e * t::DEEP_FINAL_SPEED <= t::PARRY_REACH && big_parry)
                         }
                         None => p.reach() >= p.len,
                     };
@@ -3760,10 +3762,13 @@ impl World {
                     // 굵은 실은 어느 쪽을 보고 휘둘러도 받아친다(사장 2026-12-04 "패링이 거의 불가능함" — 마지막 장면이라
                     // 할매 쪽으로 돌아서 휘두르는 것까지 맞추라고 하지 않는다. 할 일은 "때"뿐).
                     let parried = caught
-                        && self
-                            .player
-                            .parry_dir()
-                            .is_some_and(|dir| p.big || dir.dot(from) > t::PARRY_FRONT);
+                        && if p.big {
+                            big_parry
+                        } else {
+                            self.player
+                                .parry_dir()
+                                .is_some_and(|dir| dir.dot(from) > t::PARRY_FRONT)
+                        };
                     if parried {
                         p.snapped = true;
                         self.player.on_parry();
@@ -4005,6 +4010,8 @@ impl World {
                 d.pull = None;
                 d.sweep = None;
                 d.next_pull = t::DEEP_FINAL_DELAY;
+                // 감긴 수는 여기서 새로 센다(사장 2026-12-04): 매듭 싸움에서 둘 감겼어도 마지막 실은 `DEEP_WRAPS`번 해 본다.
+                d.wraps = 0;
             }
             let last = d.last_thread;
             if !last {
@@ -4902,7 +4909,8 @@ mod tests {
     /// 아무것도 안 누르면 끝이 닿을 때 감긴다(예고가 끝난 틱이 아니라).
     #[test]
     fn deep_final_thread_is_parried_by_pressing_after_the_cue() {
-        for delay in [None, Some(0.12), Some(0.2), Some(0.3)] {
+        // 받아치기 창은 넉넉하다(사장 2026-12-04): '팅'과 함께 눌러도, 끝이 닿은 바로 뒤에 눌러도 된다.
+        for delay in [None, Some(0.0), Some(0.12), Some(0.3), Some(0.4), Some(0.5)] {
             let mut w = World::empty();
             let c = w.player.pos + vec2(0.0, -90.0);
             let mut d = Deep::new(c);
@@ -4942,6 +4950,9 @@ mod tests {
             assert!(windup_over.is_some(), "예고가 끝났다");
             assert!(since_cue.is_some(), "닿기 전에 번쩍·'팅'");
             match delay {
+                Some(dl) if dl > t::STRIKE_CUE_LEAD + t::DEEP_FINAL_LATE => {
+                    assert!(dd.wrapped > 0.0, "번쩍 {dl}초 뒤면 늦어서 감긴다")
+                }
                 Some(dl) => assert!(dd.done_t.is_some(), "번쩍 {dl}초 뒤에 눌러 받아쳤다"),
                 None => assert!(dd.wrapped > 0.0, "안 누르면 끝이 닿을 때 감긴다"),
             }
@@ -5053,6 +5064,7 @@ mod tests {
         // 셋 다 끊으면 잠시 뒤 엔딩.
         let mut w = World::new();
         w.deep = Some(Deep::new(c));
+        w.deep.as_mut().unwrap().wraps = t::DEEP_WRAPS - 1; // 매듭 싸움에서 둘 감겼다
         for (i, k) in w.deep.clone().unwrap().knots.iter().enumerate() {
             for id in 0..t::DEEP_KNOT_HP as u32 {
                 w.deep_hit(&strike(
@@ -5075,6 +5087,11 @@ mod tests {
         assert!(!w.room.webs.is_empty(), "첫 매듭 뒤 바닥에 실 그물");
         // 셋째 매듭 뒤에는 바로 풀리지 않는다: 가장 굵은 실을 받아쳐야(0263 D).
         assert!(w.deep.as_ref().unwrap().last_thread);
+        assert_eq!(
+            w.deep.as_ref().unwrap().wraps,
+            0,
+            "마지막 실은 감긴 수를 새로 센다"
+        );
         for _ in 0..((t::DEEP_DONE_DELAY / t::TICK_DT) as usize + 2) {
             w.deep_tick(t::TICK_DT);
             if w.deep.as_ref().unwrap().wrapped > 0.0 {
