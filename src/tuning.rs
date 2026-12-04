@@ -735,6 +735,8 @@ pub const ROCK_FALL: f32 = 1.0;
 pub const ROCK_R: f32 = 11.0;
 /// 돌이 떨어지는 자리: 플레이어(또는 적) 둘레 이만큼 안.
 pub const ROCK_SPREAD: f32 = 26.0;
+/// 돌 자리를 뽑아 보는 번 수(걸어 닿는 칸이 나올 때까지, 사장 2026-12-04).
+pub const ROCK_TRIES: usize = 12;
 pub const ROCK_ENEMY_DAMAGE: i32 = 2;
 /// 엘리트(실타래 칸의 끝방, 0147): 체력 배수, 예고 배수, 넉백 배수, 함께 나오는 졸개 수.
 pub const ELITE_HP: f32 = 3.0;

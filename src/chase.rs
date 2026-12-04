@@ -164,6 +164,11 @@ impl Flow {
         }
     }
 
+    /// 이 자리의 칸에 플레이어가 걸어서 닿나(벽·잠긴 문·상자 너머가 아니다). 무너지는 천장의 돌 자리(사장 2026-12-04).
+    pub fn reaches(&self, p: Vec2) -> bool {
+        self.at(cell_of(p)) != FAR
+    }
+
     /// 플레이어까지 걸음 값의 합(바닥만이면 칸 수, 닿을 수 없으면 `None`).
     #[cfg(test)]
     pub fn steps(&self, from: Vec2) -> Option<u16> {
