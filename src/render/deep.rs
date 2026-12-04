@@ -11,44 +11,9 @@ pub(super) fn draw_deep(art: &Art, d: &world::Deep, w: &World, alpha: f32) {
     for k in d.knots.iter().filter(|k| !k.cut) {
         draw_thread(c, k.pos, t, 1.0);
     }
-    // 당기는 실.
-    if let Some(p) = d.pull {
-        if p.time >= p.windup() {
-            let k = ((p.time - p.windup()) / t::DEEP_PULL_TIME).clamp(0.0, 1.0);
-            let reach = if p.snapped { 0.45 } else { 1.0 };
-            let end = c + p.dir * p.len * (k * 4.0).min(1.0) * reach;
-            for dir in p.dirs() {
-                let e = c + dir * p.len * (k * 4.0).min(1.0) * reach;
-                draw_thread(c, e, t * 3.0, if p.snapped { 1.0 - k } else { 1.0 });
-                if p.big {
-                    // 굵은 실: 곁에 두 가닥을 더 꼬아 굵게.
-                    let side = vec2(-dir.y, dir.x) * 2.0;
-                    draw_thread(
-                        c + side,
-                        e + side,
-                        t * 3.3,
-                        if p.snapped { 1.0 - k } else { 1.0 },
-                    );
-                    draw_thread(
-                        c - side,
-                        e - side,
-                        t * 2.7,
-                        if p.snapped { 1.0 - k } else { 1.0 },
-                    );
-                }
-            }
-            if p.snapped {
-                // 끊긴 실이 흩날린다.
-                let q = end + p.dir * 6.0;
-                draw_rectangle(
-                    q.x.round(),
-                    q.y.round(),
-                    2.0,
-                    1.0,
-                    Color::new(1.0, 1.0, 1.0, 1.0 - k),
-                );
-            }
-        }
+    // 당기는 실(보통 실). 마지막 굵은 실은 예고 띠 위에 따로(`draw_deep_final`).
+    if let Some(p) = d.pull.filter(|p| !p.big) {
+        draw_pull(c, p, t);
     }
     // 둘레를 쓰는 실(0263): 할매에서 뻗어 반 바퀴를 쓴다.
     if let Some(sw) = d.sweep.filter(|s| s.active()) {
@@ -93,11 +58,7 @@ pub(super) fn draw_deep(art: &Art, d: &world::Deep, w: &World, alpha: f32) {
             art::HALMAE_RELEASE
         } else if d.knots.iter().any(|k| k.shake > 0.0) {
             art::HALMAE_FLINCH
-        } else if d
-            .pull
-            .is_some_and(|p| p.time < p.windup() + t::DEEP_PULL_TIME)
-            || d.sweep.is_some()
-        {
+        } else if d.pull.is_some_and(|p| p.time < p.windup() + p.span()) || d.sweep.is_some() {
             art::HALMAE_PULL
         } else {
             ((t * 0.9) as u32) % 2
@@ -221,6 +182,84 @@ fn draw_knots(d: &world::Deep, t: f32) {
         }
         for (dy, w) in [(0.0, 7.0), (1.0, 5.0), (2.0, 3.0), (3.0, 1.0)] {
             draw_rectangle(x - w / 2.0, y + dy, w, 1.0, Color::new(1.0, 0.92, 0.6, 1.0));
+        }
+    }
+}
+
+/// 할매의 당기는 실 하나: 예고 뒤 뻗은 실(굵은 실은 세 가닥 + 다가오는 끝), 받아쳐 끊긴 실.
+fn draw_pull(c: Vec2, p: world::Pull, t: f32) {
+    if p.time >= p.windup() {
+        let k = ((p.time - p.windup()) / p.span()).clamp(0.0, 1.0);
+        // 받아친 굵은 실은 끊기지 않고 끝이 할매에게 되돌아간다(사장 2026-12-04) — 흐려지지 않게 그대로 그린다.
+        let back = p.back.is_some();
+        let fade = p.snapped && !back;
+        let reach = p.reach() * if fade { 0.45 } else { 1.0 };
+        let end = c + p.dir * reach;
+        for dir in p.dirs() {
+            let e = c + dir * reach;
+            draw_thread(c, e, t * 3.0, if fade { 1.0 - k } else { 1.0 });
+            if p.big {
+                // 굵은 실: 곁에 두 가닥을 더 꼬아 굵게.
+                let side = vec2(-dir.y, dir.x) * 2.0;
+                draw_thread(
+                    c + side,
+                    e + side,
+                    t * 3.3,
+                    if fade { 1.0 - k } else { 1.0 },
+                );
+                draw_thread(
+                    c - side,
+                    e - side,
+                    t * 2.7,
+                    if fade { 1.0 - k } else { 1.0 },
+                );
+            }
+        }
+        if p.big && back {
+            // 되돌아가는 끝: 받아친 빛이 실린 흰 끝이 할매 쪽으로 — 뒤에 흰 꼬리 둘.
+            for i in 0..3 {
+                let q = (end + p.dir * (i as f32 * 5.0)).round();
+                let a = 1.0 - i as f32 * 0.35;
+                draw_circle(
+                    q.x,
+                    q.y,
+                    9.0 - i as f32 * 2.0,
+                    Color::new(1.0, 0.97, 0.85, 0.30 * a),
+                );
+                draw_rectangle(q.x - 2.0, q.y - 2.0, 5.0, 5.0, Color::new(1.0, 1.0, 1.0, a));
+            }
+        } else if p.big && !p.snapped && reach < p.len {
+            // 다가오는 끝(사장 2026-12-04 "실이 실제로 보여야함"): 흰 바늘 끝 + 옅은 빛 — 이것이 닿을 때 받아친다.
+            let q = end.round();
+            let beat = 0.5 + 0.5 * (t * 20.0).sin();
+            draw_circle(
+                q.x,
+                q.y,
+                9.0,
+                Color::new(0.85, 0.75, 1.0, 0.22 + 0.10 * beat),
+            );
+            draw_circle(q.x, q.y, 5.0, Color::new(0.95, 0.90, 1.0, 0.70));
+            draw_rectangle(q.x - 2.0, q.y - 2.0, 5.0, 5.0, WHITE);
+        }
+        if fade {
+            // 끊긴 실이 흩날린다.
+            let q = end + p.dir * 6.0;
+            draw_rectangle(
+                q.x.round(),
+                q.y.round(),
+                2.0,
+                1.0,
+                Color::new(1.0, 1.0, 1.0, 1.0 - k),
+            );
+        }
+    }
+}
+
+/// 마지막 굵은 실(사장 2026-12-04 "실이 실제로 보여야함"): 예고 띠 위에 그린다 — 띠 밑에 깔리면 다가오는 실이 묻혔다.
+pub(super) fn draw_deep_final(w: &World) {
+    if let Some(d) = &w.deep {
+        if let Some(p) = d.pull.filter(|p| p.big) {
+            draw_pull(d.center, p, w.time);
         }
     }
 }

@@ -3565,6 +3565,9 @@ mod economy_probe {
         let mut road_b = [0.0f32; 3];
         let mut road_s = [0.0f32; 3];
         let (mut chests, mut bounties, mut kills) = (0.0f32, 0.0f32, 0.0f32);
+        // 물건(무기·장신구) 기회·산딸기·지렁이(처치 산딸기는 체력에 달려 따로 — 처치 수로 본다).
+        let (mut gear, mut berries, mut worms) = (0.0f32, 0.0f32, 0.0f32);
+        let (mut gifts, mut elites, mut breaks) = (0.0f32, 0.0f32, 0.0f32);
         for seed in 0..n {
             let (mut b, mut s) = (0.0f32, 0.0f32);
             for stage in 1..=t::FINAL_STAGE {
@@ -3597,16 +3600,20 @@ mod economy_probe {
                                     t::KILL_LOOT_KEEP
                                 };
                                 b += (lo + hi) as f32 / 2.0 * keep * w;
+                                worms += t::WORM_CHANCE * w;
                                 s += k.species().seed_chance * keep * w;
                                 kills += w;
                             }
                             match dr.bounty {
                                 Some(dungeon::Bounty::Seeds) => s += t::BOUNTY_SEEDS as f32,
                                 Some(dungeon::Bounty::Glowbugs) => b += t::BOUNTY_GLOWBUGS as f32,
+                                // 버티기 방의 물건은 굴림 없이 물건(`chest_gift(true)`) — 이 런에 남은 것이 있으면.
                                 Some(dungeon::Bounty::Gift) => {
-                                    b += (1.0 - t::CHEST_GEAR) * t::CHEST_GLOWBUGS as f32
+                                    gear += 1.0;
+                                    gifts += 1.0;
                                 }
-                                Some(dungeon::Bounty::Berry) | None => {}
+                                Some(dungeon::Bounty::Berry) => berries += 1.0,
+                                None => {}
                             }
                             bounties += dr.bounty.is_some() as u8 as f32;
                             // 통로 방의 쉼 자리(0318).
@@ -3624,16 +3631,27 @@ mod economy_probe {
                             Goal::Pack => s += t::PACK_SEEDS as f32,
                             _ => {}
                         }
+                        if node.kind == NodeKind::Nest {
+                            worms += 1.0;
+                        }
+                        if d.rooms.iter().any(|r| r.elite) {
+                            gear += 1.0;
+                            elites += 1.0;
+                        }
                         for p in &room.props {
                             match p.kind {
                                 PropKind::Chest { .. } => {
                                     s += (t::CHEST_SEEDS.0 + t::CHEST_SEEDS.1) as f32 / 2.0;
                                     b += (1.0 - t::CHEST_GEAR) * t::CHEST_GLOWBUGS as f32;
+                                    gear += t::CHEST_GEAR;
                                     chests += 1.0;
                                 }
                                 PropKind::Breakable(_) => {
                                     s += t::BREAK_SEED;
                                     b += t::BREAK_GLOWBUG;
+                                    berries += t::BREAK_BERRY;
+                                    worms += t::BREAK_WORM;
+                                    breaks += 1.0;
                                 }
                                 _ => {}
                             }
@@ -3677,6 +3695,20 @@ mod economy_probe {
             kills / nf,
             chests / nf,
             bounties / nf
+        );
+        println!(
+            "물건 기회 {:.2}(상자 {:.2} · 버티기 방 {:.2} · 실타래 {:.2}), 부술 것 {:.0}",
+            gear / nf,
+            chests / nf * t::CHEST_GEAR,
+            gifts / nf,
+            elites / nf,
+            breaks / nf
+        );
+        println!(
+            "산딸기(처치 말고) {:.1}, 지렁이 {:.1} — 처치 산딸기는 한 칸 깎였을 때 처치마다 {:.0}%",
+            berries / nf,
+            worms / nf,
+            100.0 * (t::BERRY_BASE_CHANCE + t::BERRY_CHANCE_MISSING_ALL / t::PLAYER_HP as f32)
         );
         println!("반딧불 {}", spread(&mut runs_b));
         println!("런 씨앗 {}", spread(&mut runs_s));

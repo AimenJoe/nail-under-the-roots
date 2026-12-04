@@ -501,17 +501,21 @@ impl Player {
     pub fn parry_dir(&self) -> Option<Vec2> {
         match self.state {
             State::Attack { dir, .. } | State::Heavy { dir, .. }
-                if self.parry_open
-                    && self.swing_age
-                        < crate::lab::tun(crate::lab::K::PARRY_WINDOW)
-                            * self.parry_mul
-                            * self.parry_assist
-                            * self.talents.parry_window_mul() =>
+                if self.parry_within(crate::lab::tun(crate::lab::K::PARRY_WINDOW)) =>
             {
                 Some(dir)
             }
             _ => None,
         }
+    }
+
+    /// 마지막 휘두르기가 받아치기를 열었고, 휘두른 지 `window`초(도움·재주 배율을 곱해)가 안 됐나.
+    /// 휘두르기가 끝난 뒤에도 센다 — 보통 받아치기는 `parry_dir`(휘두르는 동안만), 할매의 굵은 실은 이것으로
+    /// 넉넉한 창을 준다(0328, 사장 2026-12-04 "패링창이 좀 넉넉해야겠어").
+    pub fn parry_within(&self, window: f32) -> bool {
+        self.parry_open
+            && self.swing_age
+                < window * self.parry_mul * self.parry_assist * self.talents.parry_window_mul()
     }
 
     /// 강공격의 받아치기 창(0161): 이 동안은 둘레 공격(내려앉기·튀어나오기)도 받아친다.

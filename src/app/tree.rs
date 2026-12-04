@@ -123,28 +123,42 @@ impl App {
             let ch = chars[tab.unwrap_or(0).min(chars.len() - 1)];
             if tab.is_some() && ch != self.tree_char {
                 self.tree_char = ch;
+                self.tree_open = None;
                 self.shop_msg = None;
                 self.sfx.play(crate::sfx::Id::UiMove);
             }
         }
         let ch = self.tree_char;
-        let ((mut row, mut cell), _) = self.tree_nav(ch, self.tree_cursor, a, true);
+        // 펼친 짝에서 뒤로 = 접기만(창은 그대로).
+        let fold = a.cancel && self.tree_open.is_some();
+        let nav = Actions {
+            cancel: a.cancel && !fold,
+            ..*a
+        };
+        let a = &nav;
+        let ((mut row, mut cell), _) = self.tree_nav(ch, self.tree_cursor, a, true, self.tree_open);
         let width = Self::tree_width(row);
         let mut act = a.confirm;
         if let Some(Hit::TreeCell(r, c)) = tap_hit {
-            // 겹친 고르기 짝을 누르면 먼저 펼치기만 한다 — 고르는 것은 펼친 장을 누를 때(설문 B).
-            let (d, _) = Self::tree_cells(r)[c];
-            let pick = matches!(tree(ch)[r].1[d], Node::Pick(_));
-            let (was_r, was_c) = self.tree_cursor;
-            let opened = was_r == r && Self::tree_cells(r).get(was_c).is_some_and(|w| w.0 == d);
             (row, cell) = (r, c);
-            act = !pick || opened;
+            act = true;
         }
         cell = cell.min(width - 1);
+        // 겹친 고르기 짝에서 누르면(확인·터치·클릭) 먼저 펼치기만 한다 — 고르는 것은 펼친 장을 누를 때(사장 2026-12-04 설문).
+        if act && self.tree_open != self.pick_pair_of(ch, row, cell) {
+            self.tree_open = self.pick_pair_of(ch, row, cell);
+            act = self.tree_open.is_none();
+        }
+        if fold {
+            cell = self.fold_pick(ch, row, cell);
+        }
         if (row, cell) != self.tree_cursor {
             self.shop_msg = None;
         }
         self.tree_cursor = (row, cell);
+        if self.pick_pair_of(ch, row, cell) != self.tree_open {
+            self.tree_open = None;
+        }
         if act {
             let (depth, side) = Self::tree_cells(row)[cell];
             let (cost, _, _, awake) = self.tree_node(ch, row, depth, side);
@@ -212,6 +226,7 @@ impl App {
         cursor: (usize, usize),
         a: &Actions,
         wrap: bool,
+        open: Option<(usize, usize)>,
     ) -> ((usize, usize), bool) {
         let rows = self.tree_rows();
         let (mut row, mut cell) = cursor;
@@ -244,7 +259,10 @@ impl App {
             }
         };
         if a.up || a.down {
-            let side = pair(row, cell).map(|c0| cell - c0);
+            // 짝 안의 위아래는 펼친 짝에서만(겹친 짝은 한 칸처럼 지나간다).
+            let side = pair(row, cell)
+                .filter(|&c0| open == Some((row, c0)))
+                .map(|c0| cell - c0);
             match side {
                 Some(0) if a.down => cell += 1,
                 Some(1) if a.up => cell -= 1,
@@ -255,10 +273,8 @@ impl App {
                     } else {
                         (row + 1) % rows
                     };
-                    cell = cell_at_depth(row, d);
-                    if a.up && pair(row, cell).is_some() {
-                        cell += 1;
-                    }
+                    // 겹친 짝에 들어오면 앞 장(낀 쪽).
+                    cell = front(row, cell_at_depth(row, d));
                 }
             }
         }
@@ -291,23 +307,39 @@ impl App {
         tap_hit: Option<Hit>,
         lr: bool,
     ) -> bool {
+        let ch = self.world.character;
         let mut nav = *a;
         if !lr {
             nav.left = false;
             nav.right = false;
+            self.tree_open = None;
         }
         let (mut cur, pushed) =
-            self.tree_nav(self.world.character, self.pause_tree_cursor, &nav, false);
+            self.tree_nav(ch, self.pause_tree_cursor, &nav, false, self.tree_open);
         if pushed {
+            self.tree_open = None;
             return true;
         }
+        let mut press = a.confirm;
         if let Some(Hit::TreeCell(r, c)) = tap_hit {
             cur = (r, c);
+            press = true;
+        }
+        // 겹친 짝은 눌러야 펼친다(큰 나무 창과 같다). 펼친 짝에서 확인을 다시 누르면 접는다 — 이 탭은 보기만 한다.
+        let pair = self.pick_pair_of(ch, cur.0, cur.1);
+        if press && pair.is_some() && tap_hit.is_none() && self.tree_open == pair {
+            self.tree_open = None;
+            cur.1 = self.fold_pick(ch, cur.0, cur.1);
+        } else if press && pair.is_some() {
+            self.tree_open = pair;
         }
         if cur != self.pause_tree_cursor {
             self.shop_msg = None;
         }
         self.pause_tree_cursor = cur;
+        if self.pick_pair_of(ch, cur.0, cur.1) != self.tree_open {
+            self.tree_open = None;
+        }
         false
     }
 
@@ -328,6 +360,25 @@ impl App {
             Rect::new(c.x, dy, c.w, c.bottom() - dy),
             false,
         );
+    }
+
+    /// 이 칸이 고르기 짝이면 그 짝(줄, 첫 칸).
+    fn pick_pair_of(&self, ch: Character, row: usize, cell: usize) -> Option<(usize, usize)> {
+        let (d, side) = *Self::tree_cells(row).get(cell)?;
+        matches!(tree(ch)[row].1[d], crate::talents::Node::Pick(_)).then_some((row, cell - side))
+    }
+
+    /// 짝을 접을 때 커서는 앞 장(낀 쪽)으로.
+    fn fold_pick(&self, ch: Character, row: usize, cell: usize) -> usize {
+        match self.pick_pair_of(ch, row, cell) {
+            Some((_, c0)) => {
+                c0 + self
+                    .pick_count(ch, row, Self::tree_cells(row)[c0].0)
+                    .saturating_sub(1)
+                    .min(1)
+            }
+            None => cell,
+        }
     }
 
     /// 큰 나무 칸 그림(0247): 큰 나무 창과 일시정지 재주 탭이 같이 쓴다. `xs` = (줄 이름 x, 첫 칸 x),
@@ -357,7 +408,11 @@ impl App {
             y_at(0.0).map(|y| y - 1.0),
             y_at((rows_n - 1.0) * row_h).map(|y| y + cell_w + 1.0),
         );
-        let mut fans: Vec<(usize, usize, f32, f32)> = Vec::new();
+        // 펼치고 접는 정도는 프레임마다 목표(커서가 짝 위에서 눌러 펼쳤으면 1, 아니면 0)로 다가간다.
+        let dt = get_frame_time().min(0.05);
+        let mut fan_now: Vec<((Character, usize, usize), f32)> = Vec::new();
+        // (줄, 첫 칸, x, y, 펼친 정도, 커서가 짝 위인가)
+        let mut fans: Vec<(usize, usize, f32, f32, f32, bool)> = Vec::new();
         for (b, (bname, nodes)) in tree(ch).iter().enumerate() {
             let Some(y) = y_at(b as f32 * row_h) else {
                 continue;
@@ -384,19 +439,54 @@ impl App {
                     ui.rect(Rect::new(px, y + cell_w / 2.0, x - px, 1.0), col);
                 }
                 let mut end = cell.right();
+                // 펼치는 것은 커서가 짝 위에서 눌렀을 때만(`tree_open`, 사장 2026-12-04 설문 "커서가 오고 터치(클릭)하면").
+                let here = self.tree_open == Some((b, c))
+                    && cursor.is_some_and(|(r, k)| r == b && (k == c || k == c + 1));
+                let open = if pick_pair {
+                    let was = self
+                        .tree_fans
+                        .iter()
+                        .find(|(k, _)| *k == (ch, b, c))
+                        .map_or(0.0, |f| f.1);
+                    // 펼침·접힘 모두 빨리 출발해 부드럽게 닿는 곡선(세제곱 ease-out), 정해진 시간에 끝난다.
+                    // 펼친 정도에서 곡선 위의 자리를 거꾸로 찾아 이어 가므로 가는 도중에 돌아서도 튀지 않는다.
+                    let now = if here {
+                        let t = 1.0 - (1.0 - was).cbrt();
+                        let t = (t + dt / PICK_OPEN_SECS).min(1.0);
+                        1.0 - (1.0 - t).powi(3)
+                    } else {
+                        let t = 1.0 - was.cbrt();
+                        let t = (t + dt / PICK_CLOSE_SECS).min(1.0);
+                        // 꼬리(두 장이 1px 안으로 돌아온 뒤)에서 판만 남아 있지 않게 바로 내려놓는다.
+                        Some((1.0 - t).powi(3))
+                            .filter(|k| *k * PICK_FAN * 2.0 >= 1.0)
+                            .unwrap_or(0.0)
+                    };
+                    if now > 0.0 {
+                        fan_now.push(((ch, b, c), now));
+                    }
+                    now
+                } else {
+                    0.0
+                };
+                let picked = self.pick_count(ch, b, d);
+                let front = picked.saturating_sub(1).min(1);
                 if !pick_pair {
                     if cursor.is_some() {
                         self.hits.push((cell, Hit::TreeCell(b, c)));
                     }
                     let (pic, look) = self.tree_card(ch, b, c, cursor, target, have);
                     draw_cell(ui, cell, pic, look);
-                } else if cursor.is_some_and(|(r, k)| r == b && (k == c || k == c + 1)) {
-                    // 커서가 왔다: 겹친 두 장을 위아래로 펼친다 — 그림은 다른 칸을 다 그린 뒤에.
-                    fans.push((b, c, x, y));
+                } else if open > 0.0 {
+                    // 펼치는 중·펼침·접는 중: 그림은 다른 칸을 다 그린 뒤에(위에 뜬다).
+                    fans.push((b, c, x, y, open, here));
+                    if !here && cursor.is_some() {
+                        // 접히는 중이면 누를 자리는 이미 겹친 앞 장.
+                        self.hits.push((cell, Hit::TreeCell(b, c + front)));
+                    }
+                    end = cell.right() + PICK_PEEK.x;
                 } else {
                     // 겹친 두 장: 앞 = 낀 쪽(안 꼈으면 첫째), 뒤 장은 오른쪽 위로 비어져 나와 "뒤에 하나 더"가 보인다.
-                    let picked = self.pick_count(ch, b, d);
-                    let front = picked.saturating_sub(1).min(1);
                     let back =
                         Rect::new(cell.x + PICK_PEEK.x, cell.y + PICK_PEEK.y, cell_w, cell_w);
                     let (pic, look) = self.tree_card(ch, b, c + 1 - front, cursor, target, have);
@@ -415,28 +505,25 @@ impl App {
                     if cursor.is_some() {
                         self.hits.push((cell, Hit::TreeCell(b, c + front)));
                     }
-                    // 아래 테두리에 걸친 점 둘(●○, 가운데 맞춤): 낀 쪽이 찬 점.
-                    for k in 0..2 {
-                        let px = cell.x + (cell_w - 10.0) / 2.0 + k as f32 * 6.0;
-                        let r = Rect::new(px, cell.bottom() - 2.0, 4.0, 4.0);
-                        ui.rect(r, ui::PANEL);
-                        ui.rect_lines(r, ui::TEXT_DIM);
-                        if picked == k + 1 {
-                            ui.rect(
-                                Rect::new(px + 1.0, cell.bottom() - 1.0, 2.0, 2.0),
-                                ui::ACCENT,
-                            );
-                        }
-                    }
+                    draw_pick_dots(ui, cell, picked);
                     end = back.right();
                 }
                 prev_end = Some((end, node_awake));
                 x += cell_w + gap;
             }
         }
+        // 보이지 않은 짝(다른 캐릭터 탭·다 접힌 것)은 잊는다.
+        self.tree_fans = fan_now;
         // 펼친 짝: 위 = 첫째, 아래 = 둘째. 고른 장이 위에 겹친다(사장 "커서를 옮기면 선택한것이 위로 올라오도록").
-        for (b, c, x, y) in fans {
-            let focus = cursor.map_or(0, |(_, k)| k - c).min(1);
+        // 겹친 자리(앞 장은 제 자리, 뒤 장은 `PICK_PEEK`)에서 위아래 자리로 판이 자라며 두 장이 미끄러져 나간다(사장 2026-12-04).
+        for (b, c, x, y, k, here) in fans {
+            let d = Self::tree_cells(b)[c].0;
+            let front = self.pick_count(ch, b, d).saturating_sub(1).min(1);
+            let focus = if here {
+                cursor.map_or(0, |(_, cur)| cur - c).min(1)
+            } else {
+                front
+            };
             // 제 자리를 가운데로 위아래로 펼치되, 칸 줄 밖(위의 탭 줄·아래 설명)으로 넘치면 안쪽으로 민다.
             let pad = 2.0;
             let mut top = y - PICK_FAN - pad;
@@ -445,22 +532,52 @@ impl App {
                 top = top.min(hi - h).max(lo);
             }
             let ys = [top + pad, top + pad + 2.0 * PICK_FAN];
-            let tray = Rect::new(x - pad, top, cell_w + 2.0 * pad, h);
-            // 떠 있는 판: 오른쪽 아래 1px 그늘 + 바탕 + 테두리.
+            // 겹쳤을 때의 자리: 앞 장은 칸 그대로, 뒤 장은 오른쪽 위로 비어져 나온 자리.
+            let rest = |s: usize| -> Vec2 {
+                if s == front {
+                    vec2(x, y)
+                } else {
+                    vec2(x, y) + PICK_PEEK
+                }
+            };
+            let at = |s: usize| -> Rect {
+                let p = rest(s).lerp(vec2(x, ys[s]), k);
+                Rect::new(p.x.round(), p.y.round(), cell_w, cell_w)
+            };
+            // 판은 두 장을 감싸는 상자 — 겹친 크기에서 다 펼친 크기로 같이 자란다.
+            let (a0, a1) = (at(0), at(1));
+            let tray = Rect::new(
+                a0.x.min(a1.x) - pad,
+                a0.y.min(a1.y) - pad,
+                a0.right().max(a1.right()) - a0.x.min(a1.x) + 2.0 * pad,
+                a0.bottom().max(a1.bottom()) - a0.y.min(a1.y) + 2.0 * pad,
+            );
+            // 떠 있는 판: 오른쪽 아래 1px 그늘 + 바탕 + 테두리. 그늘은 판이 뜨는 만큼 진해진다.
             ui.rect(
                 Rect::new(tray.x + 1.0, tray.y + 1.0, tray.w, tray.h),
-                Color::new(0.0, 0.0, 0.0, 0.5),
+                Color::new(0.0, 0.0, 0.0, 0.5 * k),
             );
             ui.rect(tray, ui::PANEL);
             ui.rect_lines(tray, ui::TEXT_DIM);
             for s in [1 - focus, focus] {
-                let r = Rect::new(x, ys[s], cell_w, cell_w);
                 let (pic, look) = self.tree_card(ch, b, c + s, cursor, target, have);
-                draw_cell(ui, r, pic, look);
+                // 뒤 장은 반쯤 나오기 전까지 겹친 때처럼 어둡게.
+                let off = s != focus && s != front && k < 0.5;
+                draw_cell(ui, at(s), pic, Look { off, ..look });
             }
-            for (i, s) in [focus, 1 - focus].into_iter().enumerate() {
-                let r = Rect::new(x, ys[s], cell_w, cell_w);
-                self.hits.insert(hit_base + i, (r, Hit::TreeCell(b, c + s)));
+            if here {
+                // 누를 자리는 다 펼친 자리(펼치는 동안 눌러도 손가락 아래가 그 장이 된다).
+                for (i, s) in [focus, 1 - focus].into_iter().enumerate() {
+                    let r = Rect::new(x, ys[s], cell_w, cell_w);
+                    self.hits.insert(hit_base + i, (r, Hit::TreeCell(b, c + s)));
+                }
+            } else if k < 0.5 {
+                // 거의 접혔다: 점 ●○가 먼저 돌아온다.
+                draw_pick_dots(
+                    ui,
+                    Rect::new(x, y, cell_w, cell_w),
+                    self.pick_count(ch, b, d),
+                );
             }
         }
     }
@@ -900,6 +1017,26 @@ const CELL: f32 = 18.0;
 /// 겹친 고르기 짝(사장 설문 2026-12-03 B): 뒤 장이 앞 장에서 비어져 나오는 만큼, 커서가 오면 위아래로 펼치는 만큼(칸 반보다 작아 고른 장이 위에 겹친다).
 const PICK_PEEK: Vec2 = Vec2::new(2.0, -2.0);
 const PICK_FAN: f32 = 8.0;
+/// 고르기 짝을 펼치는·접는 데 걸리는 시간(초). 나타남은 조금 길게, 사라짐은 짧게
+/// (KB 메뉴 노트 — UI 움직임 100~160ms, 사장 2026-12-04 "겹쳐있는걸 선택하면 자연스럽게 펼쳐지는 애니메이션").
+const PICK_OPEN_SECS: f32 = 0.16;
+const PICK_CLOSE_SECS: f32 = 0.10;
+
+/// 겹친 고르기 짝 아래 테두리에 걸친 점 둘(●○, 가운데 맞춤): 낀 쪽이 찬 점.
+fn draw_pick_dots(ui: &Ui, cell: Rect, picked: usize) {
+    for k in 0..2 {
+        let px = cell.x + (cell.w - 10.0) / 2.0 + k as f32 * 6.0;
+        let r = Rect::new(px, cell.bottom() - 2.0, 4.0, 4.0);
+        ui.rect(r, ui::PANEL);
+        ui.rect_lines(r, ui::TEXT_DIM);
+        if picked == k + 1 {
+            ui.rect(
+                Rect::new(px + 1.0, cell.bottom() - 1.0, 2.0, 2.0),
+                ui::ACCENT,
+            );
+        }
+    }
+}
 
 /// 칸 하나: 바탕·테두리·그림·표시.
 fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
