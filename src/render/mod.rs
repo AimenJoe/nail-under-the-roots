@@ -489,6 +489,7 @@ impl Renderer {
                 .and(self.terrain.first())
                 .map(|t| t.2.clone());
             draw_telegraphs(w, alpha, floor);
+            draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
