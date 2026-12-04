@@ -2044,15 +2044,24 @@ impl World {
                     .filter(|e| e.alive && !e.asleep && !e.flying())
                     .map(|e| e.pos)
                     .collect();
-                let base = if !foes.is_empty() && rand::gen_range(0.0, 1.0) < 0.4 {
-                    foes[rand::gen_range(0, foes.len())]
-                } else {
-                    self.player.pos
-                };
-                let a = rand::gen_range(0.0, std::f32::consts::TAU);
-                let mut p = base + Vec2::from_angle(a) * rand::gen_range(0.0, t::ROCK_SPREAD);
-                self.room.resolve_circle(&mut p, 6.0);
-                self.hazards.rocks.push(Rockfall { pos: p, time: 0.0 });
+                let foe = (!foes.is_empty() && rand::gen_range(0.0, 1.0) < 0.4)
+                    .then(|| foes[rand::gen_range(0, foes.len())]);
+                // 돌은 플레이어가 걸어서 닿는 칸에만(사장 2026-12-04 "실제 갈 수 있는 지형에서만") — 벽 너머 옆 방·
+                // 기둥 사이·잠긴 문 밖에는 떨어지지 않는다. 닿는 칸은 적 길찾기와 같은 거리 지도(플레이어 칸에서 퍼진 것).
+                if !self
+                    .chase
+                    .as_ref()
+                    .is_some_and(|f| f.fresh(&self.room, self.player.pos))
+                {
+                    self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
+                }
+                let spot = self.chase.as_ref().and_then(|reach| {
+                    foe.and_then(|b| rock_spot(&self.room, reach, b))
+                        .or_else(|| rock_spot(&self.room, reach, self.player.pos))
+                });
+                if let Some(p) = spot {
+                    self.hazards.rocks.push(Rockfall { pos: p, time: 0.0 });
+                }
             }
         }
         let mut landed = Vec::new();
@@ -4254,10 +4263,86 @@ fn burst(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: f32) {
     }
 }
 
+/// 무너지는 천장의 돌 하나가 떨어질 자리: `base` 둘레(`ROCK_SPREAD` 안)에서 몇 번 뽑아, 벽 밖으로 민 자리가
+/// 플레이어에게서 걸어 닿는 칸(`reach`)이면 그 자리. 다 못 찾으면 `None`(이번 돌은 건너뛴다).
+fn rock_spot(room: &Room, reach: &crate::chase::Flow, base: Vec2) -> Option<Vec2> {
+    (0..t::ROCK_TRIES).find_map(|_| {
+        let a = rand::gen_range(0.0, std::f32::consts::TAU);
+        let mut p = base + Vec2::from_angle(a) * rand::gen_range(0.0, t::ROCK_SPREAD);
+        room.resolve_circle(&mut p, 6.0);
+        reach.reaches(p).then_some(p)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::enemy::{Enemy, Kind};
+
+    /// 무너지는 천장의 돌은 플레이어가 걸어 닿는 자리에만(사장 2026-12-04): 문이 잠긴 싸움방에서 벽에 붙어 서도
+    /// 돌이 벽 너머 옆 방·벽 칸에 떨어지지 않는다. 비교 삼아 예전 뽑기(벽 밖으로 밀기만)가 벽 너머에 떨어뜨린 수도 센다.
+    #[test]
+    fn falling_rocks_land_only_where_the_player_can_walk() {
+        use crate::dungeon::{generate, room_rect, Params, RoomKind};
+        use crate::map::{Cell, TILE};
+        rand::srand(7);
+        let (mut bad_old, mut tried) = (0, 0);
+        for seed in 1..12u64 {
+            let prm = Params {
+                biome: Biome::Deep,
+                ..Params::classic(3)
+            };
+            let (d, mut room) = generate(seed, &prm);
+            room.set_doors_locked(true);
+            for r in d
+                .rooms
+                .iter()
+                .filter(|r| r.kind == RoomKind::Combat && !r.hall.any())
+            {
+                let area = room_rect(r.at);
+                let g = room.grid.as_ref().unwrap();
+                // 방 안의 바닥 칸마다 선다(벽에 붙은 칸이 벽 너머로 새던 자리).
+                let mut spots = Vec::new();
+                for y in (area.y / TILE) as usize..(area.bottom() / TILE) as usize {
+                    for x in (area.x / TILE) as usize..(area.right() / TILE) as usize {
+                        if g.get(x, y) != Cell::Wall {
+                            spots.push(vec2(x as f32 * TILE + 8.0, y as f32 * TILE + 8.0));
+                        }
+                    }
+                }
+                for me in spots {
+                    let Some(reach) = crate::chase::Flow::build(&room, me) else {
+                        continue;
+                    };
+                    if !reach.reaches(me) {
+                        continue;
+                    }
+                    for _ in 0..4 {
+                        tried += 1;
+                        if let Some(p) = rock_spot(&room, &reach, me) {
+                            let (cx, cy) = ((p.x / TILE) as usize, (p.y / TILE) as usize);
+                            assert!(
+                                area.contains(p),
+                                "seed {seed}: 돌 {p} 이 잠긴 방 {area:?} 밖"
+                            );
+                            assert_ne!(g.get(cx, cy), Cell::Wall, "seed {seed}: 돌 {p} 이 벽 칸");
+                        }
+                        let a = rand::gen_range(0.0, std::f32::consts::TAU);
+                        let mut p = me + Vec2::from_angle(a) * rand::gen_range(0.0, t::ROCK_SPREAD);
+                        room.resolve_circle(&mut p, 6.0);
+                        bad_old += usize::from(!reach.reaches(p));
+                    }
+                }
+            }
+        }
+        assert!(tried > 1000);
+        // 예전 뽑기는 이런 자리에 실제로 떨어뜨렸다(이 시험이 헛돌지 않는다).
+        assert!(
+            bad_old > 0,
+            "예전 뽑기가 한 번도 새지 않았다 — 시험이 고침을 보지 못한다"
+        );
+        eprintln!("돌 {tried}번 중 예전 뽑기가 닿지 않는 자리에 {bad_old}번");
+    }
 
     /// 보스가 떨군 뿌리 심장(0327 15): `ROOT_HEART_KEEP`까지는 런을 넘어 남는 쪽(`kept_hearts`), 그 뒤로는 이번 런만.
     /// 어느 쪽이든 최대 체력은 하나씩 는다. 획득 창은 남는지를 안다.
