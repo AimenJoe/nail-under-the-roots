@@ -119,22 +119,23 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 - 업데이트로 설문 답(폭력·결제·이용자 간 소통 등)이 바뀌면 설문을 다시 해 새 등급을 받는다. 한국 판매를 켰다면 업데이트마다 content notes(0276 E5).
 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
-한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
+한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
 ### 2026-12-04 — 1.0.4 (빌드 `1.0.4-3a3f4e2-windows`·`-macos`, 2026-12-04 store-deploy로 올림 — 라벨·출시는 사장이 포털에서, 앞 빌드 1.0.3-c8de4e3)
-    Display and readability update: the game fills the whole screen at more aspect ratios; enemy attacks are easier to read.
-    No changes to violence, language, in-game purchases, user interaction, or randomized items; the IARC questionnaire answers are unchanged.
-    - Screen fill: on 16:10, 4:3, 21:9 and other non-16:9 screens the game now fills the screen instead of showing black borders. Pixels stay at whole-number scale; the player simply sees a little more of the surroundings. Only very wide 32:9 screens keep side bars.
-    - Rooms with a fixed size are framed with ground out to the edge of the screen. Cutscene bars sit at the top and bottom of the screen; illustrations and the title art are shown on black.
-    - The window can no longer be resized smaller than the game screen (320x180).
-    - Fixes: the player sprite was drawn beside the dug tunnel on wide screens during the descent animation; the off-screen exit arrow appeared for an exit already in view.
-    - Attack readability: an enemy's outline flashes with a short sound just before its attack lands; floor warnings use the complementary colour of the floor with a stronger 1px edge and fill up 0.25 s before the hit. Enemy damage and timing are unchanged.
-    - Enemies walk around pillars, rocks and thorn bushes instead of pressing into them.
-    - Root hearts (+1 max health) dropped by Path Keepers now carry over to the next run, up to two. Hearts bought in the shop still last one run. Health cap unchanged.
-    - Equipped weapons and charms are remembered per character between runs. HUD panels fade when the character is near them. Either-or talents are shown as one slot with stacked cards.
-    - New art: breakable objects (with a broken stump left briefly), the dig-down animation for all three characters, and the underground cross-section of the descent.
-    - Fix: quest items could be placed on top of a chest.
-    - No new enemies, weapons, items, currencies, or story content. Text changes: one added line in the parry help, one help line about root hearts, and one item description ("this heart stays for the next run"), in all 11 languages.
+    Version 1.0.4: the game fills more screen shapes, and enemy attacks are easier to read.
+    Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
+
+    - Screen: the game fills 16:10, 4:3 and 21:9 screens with no black borders. Only very wide 32:9 screens keep side bars. Pixels stay sharp, and you see a little more of the area.
+    - Screen: fixed-size rooms have ground out to the screen edge. Cutscene bars touch the top and bottom edges. Illustrations and the title art are shown on black.
+    - Window: the window can no longer be made smaller than the game screen (320x180).
+    - Attacks: an enemy's outline flashes, with a short sound, just before it attacks. Floor warnings use a color that stands out from the floor and fill up 0.25 s before the hit. Enemy damage and timing are unchanged.
+    - Enemies: enemies walk around pillars, rocks and thorn bushes.
+    - Root hearts: up to two root hearts (+1 max health) from Path Keepers now stay for the next run. Shop hearts last one run. The health cap is unchanged.
+    - Equipment: each character's weapons and charms stay equipped for the next run.
+    - Interface: HUD panels fade when the character is near them. Either-or talents show as one slot with stacked cards.
+    - Art: new art for breakable objects, which leave a broken stump for a moment. New dig-down animations for all three characters. New soil, roots and rock in the descent scene.
+    - Fixes: the character was drawn beside the tunnel during the descent on wide screens. The exit arrow showed for an exit that was already on screen. Quest items could be placed on top of a chest.
+    - Content: no new enemies, weapons, items, currencies or story. Text: 3 lines added or changed in all 11 languages (parry help, root heart help, root heart description).
 
 ### 2026-12-03 — 1.0.3 (빌드 `1.0.3-c8de4e3-windows`·`-macos`, 앞 빌드 1.0.2-15e3cca)
     Quality-of-life update: burrow minimap, lighting, and room layout variety.
