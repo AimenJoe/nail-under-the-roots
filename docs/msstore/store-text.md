@@ -42,8 +42,8 @@
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
 ### 이 버전의 새로운 기능 (1.0.5 — 1.0.4를 아직 내지 않았으면 위 1.0.4 글 끝에 이 문장을 붙여 1.0.5로 낸다)
-- EN: The last thick thread in the deepest place now visibly travels toward you, with a flash, a chime and a roomier parry window. Either-or talent cards slide open on the Great Tree, and falling rocks only land where you can walk.
-- KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만.
+- EN: The last thick thread in the deepest place now visibly travels toward you, with a flash, a chime and a roomier parry window. Either-or talent cards slide open on the Great Tree, falling rocks only land where you can walk, breakables drop fewer berries and chests give weapons and charms more often.
+- KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만, 부술 것의 산딸기는 덜·상자의 무기·장신구는 더 자주.
 
 ### 기능
 - EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo or Doto / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages

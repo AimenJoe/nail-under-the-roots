@@ -125,8 +125,9 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     Version 1.0.5: small fixes to the final fight, the talent screen and falling rocks.
     Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
 
-    - Final fight: the last thick thread now travels toward the player where it can be seen, flashes with a short sound just before it arrives, and has a longer parry window. Parrying works facing any direction. Cutting the third knot resets the wrap count.
-    - Talents: either-or talent cards slide open and closed with a short animation.
+    - Final fight: the last thick thread now travels toward the player where it can be seen, flashes with a short sound just before it arrives, and has a longer parry window (about 0.3 s). Parrying works facing any direction. Cutting the third knot resets the wrap count.
+    - Talents: either-or talent cards slide open with a short animation when pressed.
+    - Drops: breakable objects drop fewer berries (12% to 5%); treasure chests give a weapon or charm more often (10% to 20%). These are in-game rewards only, not purchases.
     - Hazards: falling rocks land only on floor the player can walk to.
     - No new enemies, weapons, items, currencies or story content. No text changes.
 
