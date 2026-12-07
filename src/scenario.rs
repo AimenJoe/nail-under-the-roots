@@ -123,6 +123,8 @@ pub enum Scenario {
     Hall(crate::equipment::Character),
     /// 방 짜임(0257): 시작방 옆 싸움방을 물결(0)·매복(1)·버티기(2)로, 문 곁 표지가 보이는 자리에서.
     Rooms(u8),
+    /// 2장 T2 높낮이(`docs/chapter-2/plan.md` M1-1): 단 셋·비탈 둘·턱 셋의 들판, 단마다 들쥐.
+    Ch2Heights,
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -136,10 +138,12 @@ pub enum Cat {
     Bosses,
     Combat,
     Items,
+    /// 2장 시험 줄(`docs/chapter-2/plan.md` M1 — 사장 판정 전의 시험, 2장 본편이 아니다).
+    Ch2,
 }
 
 impl Cat {
-    pub const ALL: [Cat; 7] = [
+    pub const ALL: [Cat; 8] = [
         Cat::Tools,
         Cat::Story,
         Cat::Places,
@@ -147,6 +151,7 @@ impl Cat {
         Cat::Bosses,
         Cat::Combat,
         Cat::Items,
+        Cat::Ch2,
     ];
 
     /// 탭 이름(개발 화면이라 번역하지 않는다, 0013).
@@ -159,6 +164,7 @@ impl Cat {
             Cat::Bosses => "보스",
             Cat::Combat => "전투·적",
             Cat::Items => "아이템",
+            Cat::Ch2 => "2장 시험",
         }
     }
 
@@ -182,7 +188,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 80] = [
+pub const LIST: [Entry; 81] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -743,6 +749,13 @@ pub const LIST: [Entry; 80] = [
         scenario: Scenario::Breakables,
         prep: None,
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T2 높낮이",
+        desc: "단 셋(들판·둔덕·마루). 비탈로 오르고, 턱(밝은 테) 쪽으로 0.3초 밀면 뛰어내린다 — 밀면서 공격하면 내리꽂기. 다른 단의 적과는 서로 안 맞는다. 둔덕 턱 곁에서 쳐서 날린 들쥐는 떨어져 어질어질.",
+        scenario: Scenario::Ch2Heights,
+        prep: None,
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -995,6 +1008,7 @@ pub fn build(s: Scenario) -> World {
         // 무기 비교(0246): 빈 방 + 오른쪽에 허수아비 셋(쓰러지지 않는다) — 탄·가시·조각을 그대로 본다.
         Scenario::AllClaws => all_claws(),
         Scenario::LabRange => lab_range(),
+        Scenario::Ch2Heights => ch2_heights(),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -1445,6 +1459,82 @@ fn lab_range() -> World {
     w
 }
 
+/// 시나리오 `Scenario::Ch2Heights`(2장 T2): 단 0 들판(아래)·단 1 둔덕(왼쪽 위)·단 2 마루(가운데 위).
+/// 둔덕 남쪽 옆면(9줄) 가운데 비탈 하나, 마루 남쪽 옆면 가운데 비탈 하나. 턱은 둔덕 남쪽(5칸)·동쪽(3칸), 마루 남쪽(3칸).
+/// 옆면은 그냥 벽 칸이다 — 굽기가 3/4 벼랑을 그리고 충돌도 그대로(`docs/chapter-2/plan.md` T2).
+fn ch2_heights() -> World {
+    use crate::adventure::Place;
+    use crate::heights::Heights;
+    use crate::room::Room;
+    #[rustfmt::skip]
+    const MAP: [&str; 20] = [
+        "##############################",
+        "##############################",
+        "#..c..........#.....c.##.....#",
+        "#.............#.......##.....#",
+        "#.............#.......##.....#",
+        "#..............###.###.#..c..#",
+        "#..........P...........#.....#",
+        "#......................#.....#",
+        "#......................#.....#",
+        "############.###########.....#",
+        "#............................#",
+        "#............................#",
+        "#...............R........T...#",
+        "#.......c....................#",
+        "#............................#",
+        "#...................c........#",
+        "#...R........................#",
+        "#............................#",
+        "#............................#",
+        "##############################",
+    ];
+    // 높이 층: `-` 단 1, `=` 단 2, `/` 비탈(낮은 쪽 단 + 위 단), `v` 턱(높은 쪽 끝 — 옆면 너머로 내려선다), 그 밖은 단 0.
+    #[rustfmt::skip]
+    const LV: [&str; 20] = [
+        "##############################",
+        "##############################",
+        "#-------------#=======##.....#",
+        "#-------------#=======##.....#",
+        "#-------------#=vv==v=##.....#",
+        "#--------------###/###-#.....#",
+        "#---------------------v#.....#",
+        "#---------------------v#.....#",
+        "#----vvvvv------------v#.....#",
+        "############/###########.....#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "##############################",
+    ];
+    let p = crate::map::parse(&MAP);
+    let heights = Heights::parse(&LV, &p.grid);
+    let mut w = World::empty();
+    w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
+    w.room.heights = Some(heights);
+    for (kind, pos) in p.enemies {
+        let mut e = Enemy::new(kind, pos);
+        e.asleep = true;
+        w.enemies.push(e);
+    }
+    w.player.pos = p.start;
+    w.player.prev_pos = p.start;
+    w.adv.place = Place::Wild;
+    w.adv.home = Place::Wild;
+    w.adv.save_pos = p.start;
+    w.adv.entrance_pos = p.start;
+    w.biome = Biome::Meadow;
+    w.adv.shown_biome = Some(Biome::Meadow);
+    w.snap_cam();
+    w
+}
+
 /// 시나리오 `Scenario::Breakables`의 월드(0248 R29: `build`의 갈래를 함수로).
 fn breakables() -> World {
     use crate::room::{Breakable, Prop, PropKind};
@@ -1775,6 +1865,130 @@ mod tests {
     use crate::input::Actions;
     use crate::tuning as t;
     use macroquad::math::Vec2;
+
+    /// 2장 T2 시험 지도(`ch2_heights`)가 설명대로다: 턱 셋 줄이 옆면 너머 낮은 단으로, 비탈 둘, 단마다 들쥐.
+    /// 둔덕 남쪽 턱을 밀고 있으면 아래 들판에 내려앉고, 그 뒤로 위 단 적과는 서로 안 맞는다.
+    #[test]
+    fn ch2_heights_map_drops_and_levels() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Heights);
+        let h = w.room.heights.clone().expect("높이 층");
+        let lands: Vec<((i32, i32), (i32, i32), u8)> = h
+            .drops()
+            .iter()
+            .map(|d| {
+                let l = ((d.land.x / 16.0) as i32, (d.land.y / 16.0) as i32);
+                (d.from, l, d.fall)
+            })
+            .collect();
+        for x in 5..=9 {
+            assert!(lands.contains(&((x, 8), (x, 10), 1)), "둔덕 남쪽 턱 {x}");
+        }
+        for y in 6..=8 {
+            assert!(lands.contains(&((22, y), (24, y), 1)), "둔덕 동쪽 턱 {y}");
+        }
+        for x in [16, 17, 20] {
+            assert!(lands.contains(&((x, 4), (x, 6), 1)), "마루 남쪽 턱 {x}");
+        }
+        assert!(
+            lands.contains(&((22, 8), (22, 10), 1)),
+            "모서리 턱은 남쪽으로도"
+        );
+        assert_eq!(lands.len(), 12, "턱은 이것뿐: {lands:?}");
+        let slopes: Vec<Vec2> = h.slopes().collect();
+        assert_eq!(slopes, vec![cell_center(18, 5), cell_center(12, 9)]);
+        let mut levels: Vec<u8> = w.enemies.iter().map(|e| h.level(e.pos)).collect();
+        levels.sort();
+        assert_eq!(levels, vec![0, 0, 0, 1, 2], "단마다 들쥐");
+        assert_eq!(h.level(w.player.pos), 1, "둔덕 위에서 시작");
+
+        // 둔덕 남쪽 턱(7, 8)에서 아래로 밀고 있으면 내려앉는다.
+        w.enemies.clear();
+        w.player.pos = cell_center(7, 8);
+        w.player.prev_pos = w.player.pos;
+        let down = Actions {
+            move_dir: vec2(0.0, 1.0),
+            ..Default::default()
+        };
+        for _ in 0..90 {
+            w.tick(&down);
+        }
+        assert_eq!(
+            h.level(w.player.pos),
+            0,
+            "들판에 내려섰다: {:?}",
+            w.player.pos
+        );
+        assert!(w.player.pos.y > 10.0 * 16.0);
+        // 위 단(둔덕 턱 바로 위)의 적과는 같은 단이 아니다.
+        assert!(!w.room.same_level(w.player.pos, cell_center(7, 8)));
+        assert!(
+            w.room.same_level(w.player.pos, cell_center(12, 9)),
+            "비탈은 두 단 다"
+        );
+        assert!(w.room.same_level(cell_center(12, 8), cell_center(12, 9)));
+    }
+
+    /// 턱 쪽으로 밀며 공격하면 기다리지 않고 뛰어내려 찍는다 — 내려앉는 자리 곁의 적이 강타를 맞는다.
+    #[test]
+    fn ch2_plunge_strikes_where_it_lands() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Heights);
+        w.enemies.clear();
+        w.spawn_mob(Kind::FieldMouse, cell_center(7, 10) + vec2(10.0, 6.0));
+        let hp = w.enemies[0].hp;
+        w.player.pos = cell_center(7, 8);
+        w.player.prev_pos = w.player.pos;
+        w.tick(&Actions {
+            move_dir: vec2(0.0, 1.0),
+            attack: true,
+            attack_held: true,
+            ..Default::default()
+        });
+        assert!(
+            matches!(
+                w.player.state,
+                crate::player::State::Drop { slam: true, .. }
+            ),
+            "누르자마자 뛰어내린다: {:?}",
+            w.player.state
+        );
+        for _ in 0..40 {
+            w.tick(&Actions::default());
+        }
+        // 들쥐는 찍기 한 번에 쓰러지기도 한다(쓰러지면 목록에서 빠진다).
+        assert!(
+            w.enemies
+                .first()
+                .is_none_or(|e| e.hp <= hp - t::PLUNGE_DAMAGE),
+            "찍기가 맞았다"
+        );
+    }
+
+    /// 둔덕 턱 위의 적을 턱 쪽으로 쳐 내면 옆면을 넘어 들판으로 떨어져 피해를 더 받는다.
+    #[test]
+    fn ch2_knocked_enemy_falls_off_the_ledge() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Heights);
+        w.enemies.clear();
+        w.spawn_mob(Kind::FieldMouse, cell_center(7, 8) + vec2(0.0, 2.0));
+        w.enemies[0].wake_delay = 0.0;
+        let hp = w.enemies[0].hp;
+        w.player.pos = cell_center(7, 7) - vec2(0.0, 2.0);
+        w.player.prev_pos = w.player.pos;
+        w.player.facing = vec2(0.0, 1.0);
+        w.tick(&Actions {
+            attack: true,
+            attack_held: true,
+            ..Default::default()
+        });
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        let e = &w.enemies[0];
+        assert!(e.pos.y > 10.0 * 16.0, "들판으로 떨어졌다: {:?}", e.pos);
+        assert!(e.hp < hp - t::FALL_DAMAGE, "맞은 피해 + 떨어진 피해");
+    }
 
     /// 확인용 줄(0307)의 기록이 설명한 상황 그대로다: 우물 줄은 불빛 여섯에서 시작해 어느 첫 칸을 깨워도 한 단계 줄고
     /// 발자국에 받을 반딧불이 있다, 마을 줄은 꾸미기·등불·텃밭을 한 번씩 할 수 있다.

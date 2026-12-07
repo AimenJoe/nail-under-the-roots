@@ -158,7 +158,7 @@ pub fn choose(l: &Listen) -> Choice {
     let side = crate::route::leg(l.stage) == crate::route::Leg::Side;
     let ambience = match l.place {
         Place::Camp | Place::Dungeon if side => Some(Track::AmbStream),
-        Place::Village | Place::Field => Some(Track::AmbMeadow),
+        Place::Village | Place::Field | Place::Wild => Some(Track::AmbMeadow),
         Place::Camp => Some(Track::AmbCave),
         Place::Deep => Some(Track::AmbDeep),
         Place::Dungeon => Some(match l.biome {
@@ -201,7 +201,8 @@ pub fn choose(l: &Listen) -> Choice {
             Place::Camp => Track::CampCalm,
             // 할매를 놓아준 뒤(엔딩).
             Place::Deep => Track::Ending,
-            Place::Field => Track::FieldOverworld,
+            // 2장 들판: 지역 곡이 생기기 전까지(`docs/chapter-2/plan.md` — 곡은 지역마다 하나).
+            Place::Field | Place::Wild => Track::FieldOverworld,
             Place::Dungeon | Place::Arena => match l.biome {
                 Biome::Meadow => Track::Field,
                 Biome::Roots => pick(Track::RootsExplorer, Track::Roots),

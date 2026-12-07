@@ -41,6 +41,9 @@ pub enum Place {
     Village,
     /// 가장 깊은 곳(0162): 할매와 매듭 셋의 한 방. 콩이를 이기고 출구를 밟으면 온다.
     Deep,
+    /// 2장의 들판(`docs/chapter-2/plan.md` M2 — 지금은 개발 메뉴 "2장 시험" 줄만): 큰 나무 그늘 밖, 손으로 짠 지도 한 장.
+    /// 카메라는 지도 안에서 플레이어를 따른다.
+    Wild,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -980,7 +983,7 @@ impl World {
     /// 지금 있는 곳의 깊이(m, `depth.rs`).
     pub fn depth_m(&self) -> u32 {
         match self.adv.place {
-            Place::Arena | Place::Field | Place::Village => 0,
+            Place::Arena | Place::Field | Place::Village | Place::Wild => 0,
             Place::Deep => depth::DEEPEST_M,
             Place::Camp => depth::camp(self.adv.stage),
             Place::Dungeon => match (self.adv.node, self.adv.route.as_ref()) {
@@ -2087,7 +2090,7 @@ impl World {
                 (BossFight::Fight, Some(g)) => g,
                 _ => self.room.inner,
             },
-            Place::Camp | Place::Village => self.room.inner,
+            Place::Camp | Place::Village | Place::Wild => self.room.inner,
             // 싸우는 동안만 방에 꼭 묶는다(0313, 사장 2026-12-02 "각 스테이지가 따로따로 방처럼"): 문이 열려 있으면 문이 난 쪽으로
             // 조금 넘겨다본다 — 걸어가는 동안 다음 방이 미리 보여, 방이 "화면 한 장"으로 끊기지 않는다.
             Place::Dungeon if self.room.doors_locked() => self.dungeon_area(),

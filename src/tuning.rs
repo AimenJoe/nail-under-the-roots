@@ -1156,3 +1156,21 @@ pub const PIPE_EVERY: u32 = 3;
 /// HUD 조각이 플레이어 곁에서 옅어지는 정도(0327): 몸이 겹치면 이만큼까지, 몸에서 `HUD_FADE_REACH` px 밖이면 그대로.
 pub const HUD_FADE_MIN: f32 = 0.3;
 pub const HUD_FADE_REACH: f32 = 14.0;
+
+// ── 2장 높낮이(T2, `docs/chapter-2/plan.md` · `src/heights.rs`) — 시험 줄의 출발값 ──
+/// 턱 쪽으로 이만큼 누르고 있어야 뛰어내린다(ALttP의 20프레임 턱 타이머 — 손을 떼거나 쪽을 바꾸면 처음부터. 실수로 떨어지지 않게).
+pub const LEDGE_HOLD: f32 = 0.3;
+/// 뛰어내리는 시간(공중 무적)과 높이(그리기 px — 몸만 뜨고 그림자는 땅에).
+pub const LEDGE_DROP_TIME: f32 = 0.34;
+pub const LEDGE_DROP_HEIGHT: f32 = 14.0;
+/// 뛰어내려 찍기(턱 끝에서 턱 쪽으로 누른 채 공격): 내려앉는 자리 둘레의 강타.
+pub const PLUNGE_RADIUS: f32 = 26.0;
+pub const PLUNGE_DAMAGE: i32 = 3;
+pub const PLUNGE_KNOCKBACK: f32 = 150.0;
+pub const PLUNGE_STUN: f32 = 0.6;
+pub const PLUNGE_HITSTOP: f32 = 0.09;
+pub const PLUNGE_SHAKE: f32 = 0.35;
+/// 밀쳐 떨어뜨리기: 턱 칸에서 이 빠르기보다 세게 턱 쪽으로 밀린 적은 아래 단으로 떨어진다 — 피해와 어질.
+pub const KNOCK_FALL_SPEED: f32 = 60.0;
+pub const FALL_DAMAGE: i32 = 1;
+pub const FALL_STUN: f32 = 2.0;

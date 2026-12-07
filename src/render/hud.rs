@@ -936,8 +936,9 @@ pub(super) fn draw_hud_screen(w: &World, scale: f32, ox: f32, oy: f32, gamepad_c
             gamepad_count
         ),
         format!(
-            "player {:?}  hp {}  inv {:.2}  cd {:.2}  hitstop {:.2}  trauma {:.2}",
+            "player {:?}  lv {}  hp {}  inv {:.2}  cd {:.2}  hitstop {:.2}  trauma {:.2}",
             short_state(&w.player.state),
+            w.room.heights.as_ref().map_or(0, |h| h.level(w.player.pos)),
             w.player.hp,
             w.player.invuln,
             w.player.burrow_cd,
@@ -978,6 +979,7 @@ pub(super) fn short_state(s: &player::State) -> &'static str {
         player::State::Chain { .. } => "chain",
         player::State::Run { .. } => "run",
         player::State::Jump { .. } => "jump",
+        player::State::Drop { .. } => "drop",
         player::State::Revive { .. } => "revive",
         player::State::Dead => "dead",
     }

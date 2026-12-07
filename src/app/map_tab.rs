@@ -151,7 +151,8 @@ impl App {
             // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
             Place::Arena if self.world.dream => s.dream_title.to_string(),
             Place::Arena => fill(s.map_floor, &[&biome]),
-            Place::Field => fill(s.map_field, &[&biome]),
+            // 2장 들판: 지역 이름이 생기기 전까지는 필드와 같은 글(`docs/chapter-2/plan.md` M2).
+            Place::Field | Place::Wild => fill(s.map_field, &[&biome]),
             Place::Camp => fill(s.map_camp, &[&self.world.adv.stage]),
             Place::Village => s.village_name.to_string(),
             Place::Deep => s.node_deepest.to_string(),

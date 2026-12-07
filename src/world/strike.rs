@@ -200,6 +200,10 @@ impl World {
                 && (s.kind == crate::combat::StrikeKind::Heavy
                     || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_))));
             for e in &mut self.enemies {
+                // 같은 단끼리만 맞는다(2장 T2 — 높낮이가 없는 곳은 늘 같다).
+                if !self.room.same_level(origin, e.pos) {
+                    continue;
+                }
                 // 닿나·튕기나·얼마나 밀리나는 적이 정한다(0170 R10). 월드는 결과로 연출·통계만.
                 let dir = match e.receive(&s, origin, facing) {
                     enemy::Struck::Miss => continue,
@@ -412,6 +416,10 @@ impl World {
             let parry = self.player.parry_dir();
             let mut parried = false;
             for e in &mut self.enemies {
+                // 다른 단의 적은 닿지 않는다(2장 T2).
+                if !self.room.same_level(e.pos, ppos) {
+                    continue;
+                }
                 // 닿기 직전 받아치기(0258, 사장 "패링 윈도우가 뒤쪽이 아닌 앞쪽에"): 곧게 오는 것(돌진·혀)이 닿기 전에도
                 // 받아치기 창이 열려 있으면 발톱이 먼저 맞받는다 — 돌진은 `PARRY_REACH` 안에서 다가오는 중, 혀는 뻗어 갈 줄 위.
                 // 일찍 누른 손이 닿는 순간까지 창을 붙들 필요가 없다(창 0.12초가 닿는 때보다 앞에 놓인다).

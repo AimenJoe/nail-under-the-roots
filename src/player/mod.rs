@@ -21,6 +21,7 @@ use crate::tuning as t;
 mod attack;
 mod burrow;
 mod doto;
+mod ledge;
 mod momo;
 mod run;
 
@@ -92,6 +93,14 @@ pub enum State {
         dir: Vec2,
         dist: f32,
         thrown: bool,
+    },
+    /// 턱에서 뛰어내리기(2장 T2, `ledge.rs`): 위 단의 끝에서 옆면(벽)을 넘어 아래 단으로. 이 동안 벽을 보지 않고 안 맞는다.
+    /// `slam` = 뛰어내려 찍기(턱 쪽으로 누른 채 공격) — 내려앉으며 둘레를 친다.
+    Drop {
+        time: f32,
+        from: Vec2,
+        to: Vec2,
+        slam: bool,
     },
     /// 모모의 이어 뛰기(특기): 남은 뛰기 수, 이번 뛰기 시간·방향. 착지마다 둘레에 피해.
     Chain {
@@ -218,6 +227,10 @@ pub struct Player {
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
+    /// 지금 자리에서 누르는 쪽으로 뛰어내릴 턱(2장 T2): `update`가 방에서 읽는다.
+    ledge: Option<crate::heights::Drop>,
+    /// 턱 쪽으로 누르고 있은 시간(`LEDGE_HOLD`가 차면 뛰어내린다).
+    ledge_hold: f32,
     /// 시동 중 겨눈 적(그리기용 표시). 없으면 입력 방향 그대로.
     pub drill_lock: Option<Vec2>,
     /// 콤보 표. 무기·캐릭터에 따라 바뀐다(moveset.rs).
@@ -302,6 +315,8 @@ impl Player {
             targets: Vec::new(),
             slow: false,
             threat: false,
+            ledge: None,
+            ledge_hold: 0.0,
             drill_lock: None,
             moveset: &moveset::CLAWS,
             face_left: false,
@@ -403,6 +418,7 @@ impl Player {
                     | State::Leap { .. }
                     | State::Chain { .. }
                     | State::Jump { .. }
+                    | State::Drop { .. }
             )
             || !self.is_alive()
     }
@@ -414,6 +430,7 @@ impl Player {
             State::Leap { time, .. } => (time, t::BACKLEAP_TIME, t::BACKLEAP_HEIGHT),
             State::Chain { time, .. } => (time, t::CHAIN_HOP_TIME, t::CHAIN_HOP_HEIGHT),
             State::Jump { time, .. } => (time, t::JUMP_TIME, t::JUMP_HEIGHT),
+            State::Drop { time, .. } => (time, t::LEDGE_DROP_TIME, t::LEDGE_DROP_HEIGHT),
             _ => return 0.0,
         };
         let k = (time / dur).clamp(0.0, 1.0);
@@ -772,6 +789,9 @@ impl Player {
         let a = c.a;
         let dt = c.dt;
         let move_dir = c.move_dir;
+        if self.ledge_step(c) {
+            return None;
+        }
         if self.special_ready() {
             self.start_special(move_dir);
         } else if self.dodge_buf > 0.0 && self.burrow_cd <= 0.0 {
@@ -889,6 +909,7 @@ impl Player {
         }
 
         let move_dir = a.move_dir;
+        self.ledge = room.drop_toward(self.pos, move_dir);
         if move_dir != Vec2::ZERO
             && !matches!(self.state, State::Attack { .. } | State::Heavy { .. })
         {
@@ -931,6 +952,12 @@ impl Player {
             } => strike = self.tick_drill(&c, time, dir, aim, next_hit),
             State::Recover { time } => strike = self.tick_recover(&c, time),
             State::Eat { item, time } => strike = self.tick_eat(&c, item, time),
+            State::Drop {
+                time,
+                from,
+                to,
+                slam,
+            } => strike = self.tick_drop(&c, time, from, to, slam),
         }
 
         if beat_now && !self.events.iter().any(|e| matches!(e, Event::Swing(_))) {
@@ -945,7 +972,9 @@ impl Player {
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
-        let bumped = room.resolve_circle(&mut self.pos, r);
+        // 뛰어내리는 동안은 옆면(벽)을 넘어간다 — 내려앉은 뒤에만 벽을 본다.
+        let bumped =
+            !matches!(self.state, State::Drop { .. }) && room.resolve_circle(&mut self.pos, r);
         // 드릴이 벽(기둥)에 부딪히면 쿵: 충격파 + 경직. 시작하자마자 벽에 붙어 있던 건 치지 않는다.
         if let State::Drill { time, dir, .. } = self.state {
             if bumped && time > t::DRILL_REV + 0.06 {

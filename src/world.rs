@@ -21,6 +21,7 @@ pub use toss::Toss;
 mod deep;
 mod fx;
 mod hazards;
+mod ledge;
 mod story;
 mod strike;
 pub use deep::*;
@@ -444,6 +445,7 @@ impl World {
         self.tick_enemies(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
+        self.ledge_falls(&mut deaths);
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

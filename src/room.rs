@@ -77,6 +77,8 @@ pub struct Room {
     pub pools: Vec<Vec2>,
     /// 격자·소품 밖에서 막는 자리(마을의 돌 우물처럼 놓은 꾸미기). `set_blockers`로만 바꾼다.
     blockers: Vec<Rect>,
+    /// 높낮이(2장 T2): 칸마다 단·비탈·턱. 없으면 모두 한 단(1장의 모든 곳).
+    pub heights: Option<crate::heights::Heights>,
 }
 
 impl Room {
@@ -122,6 +124,7 @@ impl Room {
             streams: Vec::new(),
             pools: Vec::new(),
             blockers: Vec::new(),
+            heights: None,
         }
     }
 
@@ -142,6 +145,7 @@ impl Room {
             streams: Vec::new(),
             pools: Vec::new(),
             blockers: Vec::new(),
+            heights: None,
         };
         r.rebuild_solids();
         r
@@ -283,6 +287,16 @@ impl Room {
         let h = TILE * 0.5;
         self.water_cells()
             .any(|c| (p.x - c.x).abs() <= h && (p.y - c.y).abs() <= h)
+    }
+
+    /// 두 자리가 같은 단인가(2장 T2). 높낮이가 없는 곳은 늘 같다. 타격·맞기는 같은 단끼리만.
+    pub fn same_level(&self, a: Vec2, b: Vec2) -> bool {
+        self.heights.as_ref().is_none_or(|h| h.same(a, b))
+    }
+
+    /// `p`에서 `dir`로 움직이려 할 때 뛰어내릴 턱(2장 T2).
+    pub fn drop_toward(&self, p: Vec2, dir: Vec2) -> Option<crate::heights::Drop> {
+        self.heights.as_ref()?.drop_toward(p, dir)
     }
 
     /// 원을 벽·기둥 밖으로 밀어낸다. 무언가에 닿았으면 true.

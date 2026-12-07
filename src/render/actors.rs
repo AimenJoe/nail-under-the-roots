@@ -1016,6 +1016,10 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         }
         // 멀리뛰기(0209): 도토가 공중에서 던졌으면 던지기 칸.
         player::State::Jump { thrown: true, .. } => F::STRIKE,
+        // 턱에서 뛰어내리기(2장 T2): 찍기면 치는 칸, 아니면 공중 칸.
+        player::State::Drop { slam: true, .. } => F::STRIKE,
+        player::State::Drop { .. } if big => F::AIR,
+        player::State::Drop { .. } => F::STRIKE,
         player::State::Jump { .. } => {
             if big {
                 F::AIR

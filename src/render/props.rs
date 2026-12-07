@@ -388,6 +388,42 @@ pub(super) fn draw_grid_art(
         }
     }
     draw_door_signs(w);
+    draw_height_rims(w);
+}
+
+/// 2장 T2 높낮이: 턱 칸의 내려서는 쪽 가장자리에 밝은 점선 입술(3점 켜고 1점 끔) + 그 너머 어두운 한 줄(옆면으로 꺾이는 자리),
+/// 비탈 칸에는 가로 계단 줄 셋. 불투명색으로(보통 섞기의 반투명은 풀 위에서 얼룩이 된다) — 색만이 아니라 점선 모양으로도
+/// 내려설 수 있는 벼랑이 다른 벼랑과 갈린다(KB `guides/pixel-art-without-an-artist.md`). 굽기 그림은 높이를 모르니 위에 그린다
+/// (시험 줄 — 본편은 굽기로 옮긴다).
+fn draw_height_rims(w: &World) {
+    let Some(h) = &w.room.heights else { return };
+    let lip = Color::new(0.96, 0.92, 0.66, 1.0);
+    let shade = Color::new(0.20, 0.13, 0.08, 1.0);
+    for d in h.drops() {
+        let (x0, y0) = (d.from.0 as f32 * 16.0, d.from.1 as f32 * 16.0);
+        // 점 자리에 딱 맞게(1px 선은 두 줄에 걸친다): 입술 줄의 시작·한 걸음, 그림자는 바깥 한 줄.
+        let (start, step, out) = match (d.dir.x as i32, d.dir.y as i32) {
+            (0, 1) => (vec2(x0, y0 + 15.0), vec2(1.0, 0.0), vec2(0.0, 1.0)),
+            (0, -1) => (vec2(x0, y0), vec2(1.0, 0.0), vec2(0.0, -1.0)),
+            (1, 0) => (vec2(x0 + 15.0, y0), vec2(0.0, 1.0), vec2(1.0, 0.0)),
+            _ => (vec2(x0, y0), vec2(0.0, 1.0), vec2(-1.0, 0.0)),
+        };
+        for i in 0..16 {
+            let p = start + step * i as f32;
+            if i % 4 != 3 {
+                draw_rectangle(p.x, p.y, 1.0, 1.0, lip);
+            }
+            let q = p + out;
+            draw_rectangle(q.x, q.y, 1.0, 1.0, shade);
+        }
+    }
+    let step = Color::new(0.30, 0.42, 0.20, 1.0);
+    for p in h.slopes() {
+        for k in 0..3 {
+            let y = (p.y - 6.0 + k as f32 * 5.0).floor();
+            draw_rectangle(p.x - 6.0, y, 12.0, 1.0, step);
+        }
+    }
 }
 
 /// 저장 지점: 빛나는 버섯 고리(버섯만, 빛은 `draw_save_lights`). 고리 자국은 짙게(실제 균환처럼).

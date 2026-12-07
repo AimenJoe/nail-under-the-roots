@@ -33,6 +33,7 @@ mod epic;
 mod equipment;
 mod field;
 mod garden;
+mod heights;
 mod help;
 mod i18n;
 mod illust;
