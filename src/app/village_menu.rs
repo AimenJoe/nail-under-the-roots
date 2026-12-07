@@ -723,7 +723,7 @@ impl App {
         };
         // 개발 시나리오도 기록 사본에는 적는다(슬롯에는 쓰지 않는다 — sandbox, 타이틀로 돌아오면 슬롯을 다시 읽는다, 0269 B3).
         give(&mut self.profile, i, ch);
-        if self.recording() {
+        if Self::story_record(self.current) {
             self.save_profile();
         }
         // 셋째면 곁에 등불, 맡긴 반딧불이 줄었으니 우물 위 반딧불·큰 나무 빛도 — 모두 기록에서(R41).
@@ -786,7 +786,7 @@ impl App {
             return;
         };
         self.sync_village();
-        if self.recording() {
+        if Self::story_record(self.current) {
             self.save_profile();
         }
         self.village_ui.say = Some(Say::thanks(msg, 3.0));
