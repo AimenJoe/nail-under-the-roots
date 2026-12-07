@@ -18,7 +18,46 @@ pub struct Region {
     pub rows: &'static [&'static str],
     pub levels: &'static [&'static str],
     pub biome: Biome,
+    /// 걸어 나가는 길목(땅 층의 글자 칸을 밟으면 그곳으로, M2 이음).
+    pub ways: &'static [Way],
 }
+
+/// 길목이 닿는 곳: 큰 나무 마을(뒤편 뿌리 문 앞) 또는 지역 지도 한 장.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spot {
+    Village,
+    Region(usize),
+}
+
+/// 길목 하나: 땅 층에서 이 글자인 칸을 밟으면 `to`로 건너가 `arrive` 표시(없으면 `P`)에 선다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Way {
+    pub mark: char,
+    pub to: Spot,
+    pub arrive: Option<char>,
+}
+
+impl Region {
+    /// `p` 자리 칸이 길목이면 그 길목.
+    pub fn way_at(&self, p: Vec2) -> Option<Way> {
+        let (x, y) = ((p.x / 16.0).floor(), (p.y / 16.0).floor());
+        if x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let ch = self.rows.get(y as usize)?.chars().nth(x as usize)?;
+        self.ways.iter().find(|w| w.mark == ch).copied()
+    }
+}
+
+/// 마을 뒤편 뿌리 문(2장, `regions.md` "마을"): 뒤 벽 네 줄의 맨 아랫줄, 큰 나무 바로 오른쪽(콩이 곁) — 아래에서 곧게 걸어 닿는다.
+/// `c2.open`이면 열린다.
+pub const ROOT_DOOR: (usize, usize) = (19, 3);
+/// 뿌리 문으로 나가면 닿는 길머리.
+pub const ROOT_DOOR_WAY: Way = Way {
+    mark: '^',
+    to: Spot::Region(TRAILHEAD),
+    arrive: Some('1'),
+};
 
 /// 햇볕 언덕 어귀(`REGIONS`의 번호). 2장에서 가장 먼저 만드는 지도 — 개발 "2장 들어가기"가 여기서 시작한다.
 pub const HILL: usize = 0;
@@ -38,22 +77,73 @@ pub const STORK_MARK: char = '7';
 /// 둥지 곁 — 황새가 가지를 붙잡으러 가는 자리 표시.
 pub const NEST_MARK: char = '8';
 
-pub const REGIONS: [Region; 3] = [
+/// 길머리(`systems.md` S1b, `maps.md` "길머리"): 마을 뒤편 뿌리 문 밖의 빈터. 처음엔 작은 모닥불 자리뿐.
+pub const TRAILHEAD: usize = 3;
+
+pub const REGIONS: [Region; 4] = [
     Region {
         rows: &HILL_ROWS,
         levels: &HILL_LEVELS,
         biome: Biome::Meadow,
+        ways: &[],
     },
     Region {
         rows: &HILL_FULL_ROWS,
         levels: &HILL_FULL_LEVELS,
         biome: Biome::Meadow,
+        // 서쪽 끝 `<` → 길머리(초록 가장자리를 만들 때까지는 길머리와 바로 잇는다).
+        ways: &[Way {
+            mark: '<',
+            to: Spot::Region(TRAILHEAD),
+            arrive: Some('2'),
+        }],
     },
     Region {
         rows: &STORK_YARD_ROWS,
         levels: &STORK_YARD_LEVELS,
         biome: Biome::Meadow,
+        ways: &[],
     },
+    Region {
+        rows: &TRAILHEAD_ROWS,
+        levels: &[],
+        biome: Biome::Meadow,
+        ways: &[
+            Way {
+                mark: '<',
+                to: Spot::Village,
+                arrive: None,
+            },
+            // 초록 가장자리(M3)가 생기기 전에는 햇볕 언덕 한 장의 서쪽 어귀로.
+            Way {
+                mark: '>',
+                to: Spot::Region(HILL_FULL),
+                arrive: None,
+            },
+        ],
+    },
+];
+
+// 길머리 24×16(`maps.md`): 왼쪽 `<` 마을의 뿌리 문 · 오른쪽 `>` 바깥 길. `1` 문에서 들어선 자리, `2` 바깥에서 돌아온 자리,
+// `F` 작은 모닥불. 지도판·선반·걸상은 그 지역을 풀면 놓인다(아직 없다).
+#[rustfmt::skip]
+const TRAILHEAD_ROWS: [&str; 16] = [
+    "########################",
+    "########################",
+    "###..............#######",
+    "<<..................>>>>",
+    "<<..................>>>>",
+    "<<1.................2>>>",
+    "<<..................>>>>",
+    "##..........F.......>>>>",
+    "##.........P........####",
+    "###.................####",
+    "####...............#####",
+    "######..........########",
+    "########################",
+    "########################",
+    "########################",
+    "########################",
 ];
 
 // 햇볕 언덕 어귀 48×28칸(`docs/chapter-2/maps.md` "햇볕 언덕"의 왼쪽 절반을 한 칸 = 한 글자로 줄인 첫 조각).
@@ -158,9 +248,9 @@ const HILL_FULL_ROWS: [&str; 48] = [
     "###..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.w....@@@@@@.###....................####",
     "#...................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.......@@@@@@@@@@@@#...................####",
     "#..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww...w..@@@@@@@@@@@@@@#.....4.............####",
-    "#.........1.......w.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.....@@@@@@@@@@@@@@@#...................####",
-    "#..P................wwwwwwwwwwwwwwwwwwww..wwww.ww..w.w..@@@@@@@@....@@@@####................####",
-    "#...................wwwwwwwwwwwwwwwwwww.w...w...w.......@@@@@@........@@@@@@#.......############",
+    "<.........1.......w.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.....@@@@@@@@@@@@@@@#...................####",
+    "<..P................wwwwwwwwwwwwwwwwwwww..wwww.ww..w.w..@@@@@@@@....@@@@####................####",
+    "<...................wwwwwwwwwwwwwwwwwww.w...w...w.......@@@@@@........@@@@@@#.......############",
     "#..................wwwwwwwwwwwwwwwwwwwww...w...w...w....@@@@@@........@@@@@@#.......############",
     "#.................w.wwwwwwcwwwwwwwwwwwww................@@@@@@........@@@@@@#.......############",
     "#...................www.wwwwwwwwwwww.www.w..............@@@@@@........@@@@@@#.......############",
@@ -905,7 +995,10 @@ mod tests {
     #[test]
     fn regions_are_well_formed() {
         for (k, r) in REGIONS.iter().enumerate() {
-            assert_eq!(r.rows.len(), r.levels.len(), "지역 {k}: 줄 수");
+            // 높이 층이 비면 온 지역이 들판 높이(길머리처럼 평지).
+            if !r.levels.is_empty() {
+                assert_eq!(r.rows.len(), r.levels.len(), "지역 {k}: 줄 수");
+            }
             for (a, b) in r.rows.iter().zip(r.levels) {
                 assert_eq!(a.chars().count(), b.chars().count(), "지역 {k}: 줄 길이");
             }

@@ -277,6 +277,8 @@ pub struct State {
     pub tree_ready: bool,
     /// 맡긴(아직 쓰지 않은) 반딧불의 단계 0..4(`glow_level`): 돌 우물 위에 그만큼 반딧불이 떠다닌다(0269, 요구 2.9 A).
     pub glow: u8,
+    /// 2장(`c2.open`): 뒤편 뿌리 문이 열려 길머리로 나간다(`wild::ROOT_DOOR`).
+    pub root_door: bool,
 }
 
 impl State {
@@ -316,6 +318,7 @@ impl State {
             ),
             tree_ready: crate::talents::any_affordable(p),
             glow: glow_level(p.count(crate::talents::KEY_LIGHT)),
+            root_door: p.flag(key::C2_OPEN),
         }
     }
 }

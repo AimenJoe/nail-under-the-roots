@@ -196,7 +196,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 90] = [
+pub const LIST: [Entry; 91] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -759,6 +759,13 @@ pub const LIST: [Entry; 90] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "1장 참 엔딩 뒤부터",
+        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그를 본 기록 c2.open). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리(작은 모닥불뿐인 빈터), 길머리 오른쪽 끝 → 햇볕 언덕 한 장의 서쪽 어귀. 거꾸로도 걸어서 돌아온다. 프롤로그 장면·초록 가장자리는 아직(M3).",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_after_ending),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "2장 들어가기: 햇볕 언덕 어귀",
         desc: "2장의 첫 지도에 포포와 함께 선다(만드는 대로 여기에 쌓인다). 지금: 어귀 → 키 큰 풀밭 → 맴도는 바람 고리, 위로 꽃 둔덕(비탈로 오르고 턱에서 풀밭으로 뛰어내린다). 들쥐는 풍뎅이의 대역 — 자고 있고 가까이 가야 깬다.",
         scenario: Scenario::Ch2Wild(None),
@@ -850,6 +857,15 @@ fn check_village_base() -> crate::profile::Profile {
     }
     p.set(&crate::village::key_decor(crate::village::EXTRA_FIRST));
     p
+}
+
+/// 2장 이음 확인: 1장을 다 본 마을 + 프롤로그를 본 기록(`c2.open` — 뿌리 문이 열린다).
+fn prep_c2_after_ending(p: &mut crate::profile::Profile) {
+    use crate::profile::key;
+    *p = check_village_base();
+    p.set(key::TRUE_ENDING);
+    p.set(key::C2_OPEN);
+    hear_village_lines(p);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -2007,6 +2023,88 @@ mod tests {
 
     /// 2장 T2 시험 지도(`ch2_heights`)가 설명대로다: 턱 셋 줄이 옆면 너머 낮은 단으로, 비탈 둘, 단마다 들쥐.
     /// 둔덕 남쪽 턱을 밀고 있으면 아래 들판에 내려앉고, 그 뒤로 위 단 적과는 서로 안 맞는다.
+    /// 2장 이음(M2): `c2.open`인 마을의 뿌리 문 → 길머리(문에서 든 자리) → 오른쪽 끝 → 햇볕 언덕 한 장의 서쪽 어귀 →
+    /// 서쪽 끝 → 길머리(바깥에서 든 자리) → 왼쪽 끝 → 마을 뿌리 문 앞. 건너가도 체력·가방은 그대로, 문이 닫힌 마을엔 문이 없다.
+    #[test]
+    fn ch2_root_door_walks_to_the_hill_and_back() {
+        use crate::adventure::Place;
+        use crate::map::cell_center;
+        use crate::wild::{HILL_FULL, ROOT_DOOR, TRAILHEAD};
+        let mut p = crate::profile::Profile::default();
+        prep_c2_after_ending(&mut p);
+        let v = crate::village::State::of(&p, crate::equipment::Character::Mole);
+        assert!(v.root_door);
+        let mut closed = v;
+        closed.root_door = false;
+        let g = World::village(closed).room.grid.unwrap();
+        assert_eq!(
+            g.get(ROOT_DOOR.0, ROOT_DOOR.1),
+            crate::map::Cell::Wall,
+            "닫힌 마을"
+        );
+        let mut w = World::village(v);
+        w.player.hp = 2;
+        let walk = |w: &mut World, at: Vec2, dir: Vec2, place: Place, region: Option<usize>| {
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            let a = Actions {
+                move_dir: dir,
+                ..Default::default()
+            };
+            for _ in 0..240 {
+                w.tick(&a);
+                if w.adv.place == place && w.adv.region == region && w.adv.fade.is_none() {
+                    return;
+                }
+            }
+            panic!(
+                "{place:?} {region:?}에 못 닿았다: {:?} {:?}",
+                w.adv.place, w.player.pos
+            );
+        };
+        let (dx, dy) = ROOT_DOOR;
+        walk(
+            &mut w,
+            cell_center(dx, dy + 1),
+            vec2(0.0, -1.0),
+            Place::Wild,
+            Some(TRAILHEAD),
+        );
+        assert_eq!(w.player.hp, 2, "체력은 그대로");
+        let th = crate::map::parse(crate::wild::REGIONS[TRAILHEAD].rows);
+        let one = th.marks.iter().find(|(c, _)| *c == '1').unwrap().1;
+        assert!(
+            (w.player.pos - one).length() < 16.0,
+            "문에서 든 자리 {:?}",
+            w.player.pos
+        );
+        assert!(w.npc.is_some(), "포포가 따라 나왔다");
+        let at = w.player.pos;
+        walk(&mut w, at, vec2(1.0, 0.0), Place::Wild, Some(HILL_FULL));
+        let at = w.player.pos;
+        walk(&mut w, at, vec2(-1.0, 0.0), Place::Wild, Some(TRAILHEAD));
+        let two = th.marks.iter().find(|(c, _)| *c == '2').unwrap().1;
+        assert!(
+            (w.player.pos - two).length() < 16.0,
+            "바깥에서 든 자리 {:?}",
+            w.player.pos
+        );
+        let at = w.player.pos;
+        walk(&mut w, at, vec2(-1.0, 0.0), Place::Village, None);
+        assert!(
+            w.adv.village.is_some_and(|v| v.root_door),
+            "마을 모습을 들고 돌아왔다"
+        );
+        assert_eq!(
+            (
+                (w.player.pos.x / 16.0) as usize,
+                (w.player.pos.y / 16.0) as usize
+            ),
+            (dx, dy + 1),
+            "뿌리 문 앞"
+        );
+    }
+
     #[test]
     fn ch2_heights_map_drops_and_levels() {
         use crate::map::cell_center;
@@ -2087,9 +2185,11 @@ mod tests {
             build(Scenario::Ch2Wild(Some('2'))).player.pos,
             cell_center(26, 16)
         );
-        // 개발 목록에서 2장 묶음의 첫 줄이 들어가기다.
-        let first = Cat::Ch2.entries()[0];
-        assert_eq!(LIST[first].scenario, Scenario::Ch2Wild(None));
+        // 개발 목록에서 2장 묶음의 첫 줄은 1장 끝에서 이어 걷기, 둘째 줄이 들판에 바로 들어가기다.
+        let ch2 = Cat::Ch2.entries();
+        assert_eq!(LIST[ch2[0]].scenario, Scenario::Village);
+        assert!(LIST[ch2[0]].prep.is_some());
+        assert_eq!(LIST[ch2[1]].scenario, Scenario::Ch2Wild(None));
     }
 
     /// 큰 풀(S5): 안에서는 걷기가 느리고, 숨어 가면 자는 적이 절반 거리에서야 깬다. 치면 둘레 풀이 눕는다.

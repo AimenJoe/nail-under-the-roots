@@ -58,6 +58,8 @@ pub enum Transition {
     EnterDeep,
     /// 엔딩 뒤 가장 깊은 곳에서 마을로 올라온다(0204). 장소는 이미 마을이라 바꾸지 않고, 단면이 거꾸로 흐른다.
     Ascend,
+    /// 2장: 걸어서 이웃한 곳으로(마을 뿌리 문 ↔ 길머리 ↔ 들판, `adv.way`). 땅 위끼리라 그냥 어두워졌다 밝아진다.
+    Way,
 }
 
 impl Transition {
@@ -248,6 +250,12 @@ pub struct Adventure {
     pub dig_winked: bool,
     /// 마을이면 그 모습(이웃·꾸미기·나무)과 자리 표시(0045).
     pub village: Option<crate::village::State>,
+    /// 2장 들판에 나가 있는 동안 돌아갈 마을의 모습(뿌리 문으로 돌아오면 이것으로 마을을 다시 세운다).
+    pub left_village: Option<crate::village::State>,
+    /// 2장 들판이면 지금 지역(`wild::REGIONS` 번호) — 길목을 찾는다.
+    pub region: Option<usize>,
+    /// 건너가는 중인 길목(어두운 한가운데에서 장소를 바꾼다, `Transition::Way`).
+    pub way: Option<crate::wild::Way>,
     pub marks: Vec<(char, Vec2)>,
     /// 보리 피리(0273 B)의 지난 틱 박자 자리(0..1). 0을 지나면 한 가락 — 그림의 음표(`render::sorted` 흔적)와 같은 주기.
     pipe_phase: f32,
@@ -409,7 +417,12 @@ impl World {
 
     /// 큰 나무 아래 마을(0045). 이웃·꾸미기·나무는 `v`(앱이 기록에서 만든 것)를 따른다.
     pub fn village(v: crate::village::State) -> World {
-        let p = crate::village::parse();
+        let mut p = crate::village::parse();
+        if v.root_door {
+            // 2장: 뒤편 뿌리 문(뒤 벽 맨 아랫줄의 한 칸)이 트인다.
+            let (x, y) = crate::wild::ROOT_DOOR;
+            p.grid.set(x, y, Cell::Floor);
+        }
         let mut w = World::empty();
         let brook = if v.spring {
             crate::village::brook(&p)
@@ -770,6 +783,7 @@ impl World {
             Transition::EnterNode => self.enter_node(),
             Transition::EnterDeep => self.enter_deep(),
             Transition::Ascend => {}
+            Transition::Way => self.take_way(),
         }
         f.to_m = self.depth_m();
         if f.kind.descends() && self.adv.shown_biome != Some(self.biome) {
@@ -786,6 +800,7 @@ impl World {
         if self.cell_triggers() {
             self.juice.audio.play(sfx::Id::Heal);
         }
+        self.way_trigger();
         if self.spring_tick() {
             self.juice.audio.play(sfx::Id::Heal);
         }

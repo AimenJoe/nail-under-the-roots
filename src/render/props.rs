@@ -392,6 +392,38 @@ pub(super) fn draw_grid_art(
     }
     draw_door_signs(w);
     draw_height_rims(w);
+    draw_root_door(w);
+}
+
+/// 2장 마을 뒤편 뿌리 문(`wild::ROOT_DOOR`, `c2.open`이면 트인다): 어두운 굴 어귀 + 뿌리 테. 코드 대역 — 그림은 프롤로그(M3)와 함께 청한다.
+/// 불투명 색만(보통 섞기의 반투명은 풀 위에서 얼룩이 된다 — KB `guides/pixel-art-without-an-artist.md`).
+fn draw_root_door(w: &World) {
+    if w.adv.place != crate::adventure::Place::Village
+        || !w.adv.village.is_some_and(|v| v.root_door)
+    {
+        return;
+    }
+    let (cx, cy) = crate::wild::ROOT_DOOR;
+    let (x0, y0) = (cx as f32 * 16.0, cy as f32 * 16.0);
+    let dark = Color::new(0.09, 0.07, 0.07, 1.0);
+    let root = Color::new(0.47, 0.33, 0.21, 1.0);
+    let root_hi = Color::new(0.64, 0.48, 0.31, 1.0);
+    // 어귀: 위가 둥근 어둠(아래로 갈수록 넓다).
+    for (dy, inset) in [(1.0, 5.0), (2.0, 3.0), (3.0, 2.0)] {
+        draw_rectangle(x0 + inset, y0 + dy, 16.0 - inset * 2.0, 1.0, dark);
+    }
+    draw_rectangle(x0 + 2.0, y0 + 4.0, 12.0, 12.0, dark);
+    // 뿌리 테: 양옆 기둥 + 위 아치, 빛 받는 왼쪽·위는 밝게.
+    draw_rectangle(x0 + 1.0, y0 + 4.0, 1.0, 12.0, root_hi);
+    draw_rectangle(x0 + 14.0, y0 + 4.0, 1.0, 12.0, root);
+    draw_rectangle(x0 + 2.0, y0 + 2.0, 1.0, 2.0, root_hi);
+    draw_rectangle(x0 + 13.0, y0 + 2.0, 1.0, 2.0, root);
+    draw_rectangle(x0 + 3.0, y0 + 1.0, 2.0, 1.0, root_hi);
+    draw_rectangle(x0 + 11.0, y0 + 1.0, 2.0, 1.0, root);
+    draw_rectangle(x0 + 5.0, y0, 6.0, 1.0, root_hi);
+    // 늘어진 잔뿌리 둘.
+    draw_rectangle(x0 + 6.0, y0 + 1.0, 1.0, 3.0, root);
+    draw_rectangle(x0 + 10.0, y0 + 1.0, 1.0, 2.0, root);
 }
 
 /// 2장 T2 높낮이: 턱 칸의 내려서는 쪽 가장자리에 밝은 점선 입술(3점 켜고 1점 끔) + 그 너머 어두운 한 줄(옆면으로 꺾이는 자리),

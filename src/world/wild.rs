@@ -41,9 +41,81 @@ impl World {
         w.adv.save_pos = at;
         w.adv.entrance_pos = at;
         w.adv.shown_biome = Some(r.biome);
+        w.adv.region = Some(region);
         w.biome = r.biome;
         w.snap_cam();
         w
+    }
+
+    /// 길목을 밟았나(M2 이음): 마을이면 열린 뿌리 문 칸, 들판이면 지역 표의 길목 글자 칸. 밟으면 어두워졌다가 건너간다.
+    pub(crate) fn way_trigger(&mut self) {
+        if self.adv.fade.is_some() || !self.player.is_alive() || self.fighting() {
+            return;
+        }
+        let p = self.player.pos;
+        let way = match self.adv.place {
+            Place::Village if self.adv.village.is_some_and(|v| v.root_door) => {
+                let (x, y) = wild::ROOT_DOOR;
+                let cell = ((p.x / 16.0).floor() as usize, (p.y / 16.0).floor() as usize);
+                (cell == (x, y)).then_some(wild::ROOT_DOOR_WAY)
+            }
+            Place::Wild => self.adv.region.and_then(|r| REGIONS[r].way_at(p)),
+            _ => None,
+        };
+        if let Some(way) = way {
+            self.adv.way = Some(way);
+            self.start_fade(crate::adventure::Transition::Way);
+        }
+    }
+
+    /// 어두운 한가운데: 길목 너머의 장소로 월드를 갈아 끼운다. 걷는 이(플레이어·가방·이야기·통계·설정)는 그대로 데려가고,
+    /// 장소에 딸린 것(방·적·이웃·풀·바람·지킬 것)은 새것으로. 마을의 모습은 나가 있는 동안 `left_village`에 들고 다닌다.
+    pub(crate) fn take_way(&mut self) {
+        let Some(way) = self.adv.way.take() else {
+            return;
+        };
+        let home = self.adv.village.or(self.adv.left_village);
+        let mut next = match way.to {
+            wild::Spot::Village => {
+                let Some(v) = home else {
+                    return;
+                };
+                let mut n = World::village(v);
+                let (x, y) = wild::ROOT_DOOR;
+                let at = crate::map::cell_center(x, y + 1) + vec2(0.0, 4.0);
+                n.player.pos = at;
+                n.adv.save_pos = at;
+                n
+            }
+            wild::Spot::Region(r) => {
+                let mut n = World::wild(r, way.arrive);
+                n.adv.left_village = home;
+                n
+            }
+        };
+        let at = next.player.pos;
+        std::mem::swap(&mut next.player, &mut self.player);
+        std::mem::swap(&mut next.inv, &mut self.inv);
+        std::mem::swap(&mut next.story, &mut self.story);
+        std::mem::swap(&mut next.stats, &mut self.stats);
+        std::mem::swap(&mut next.juice, &mut self.juice);
+        std::mem::swap(&mut next.seen, &mut self.seen);
+        std::mem::swap(&mut next.debug, &mut self.debug);
+        next.character = self.character;
+        next.no_damage = self.no_damage;
+        next.assist = self.assist;
+        next.tell_mul = self.tell_mul;
+        next.time = self.time;
+        next.adv.fade = self.adv.fade;
+        next.adv.dig_winked = self.adv.dig_winked;
+        next.player.pos = at;
+        next.player.prev_pos = at;
+        if let Some(npc) = next.npc.as_mut() {
+            // 포포는 곁에서 함께 건너온다.
+            npc.pos = at + vec2(-24.0, 4.0);
+        }
+        *self = next;
+        self.snap_cam();
     }
 
     /// 플레이어 틱 전: 큰 풀 안이면 느리게, 풀은 일어서고, 보이는 적이 깨는 거리를 정한다(풀 안에 숨으면 절반).
