@@ -36,10 +36,10 @@ impl App {
         } else if flip {
             self.help_page += 1;
         }
-        // 본 주제는 "새" 점을 지운다. 개발 시나리오는 기록을 건드리지 않는다(0269 B3).
+        // 본 주제는 "새" 점을 지운다 — 마을에서 봐도(전에는 이야기 런에서만 지워져 마을의 점이 남았다). 개발 판은 sandbox(0269 B3).
         if let Some(&i) = vis.get(self.help_cursor) {
             if TOPICS[i].gate.is_some()
-                && self.recording()
+                && Self::story_record(self.current)
                 && self.profile.set(&help::seen_key(TOPICS[i].id))
             {
                 self.write_profile();
