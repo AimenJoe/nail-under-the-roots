@@ -1174,3 +1174,29 @@ pub const PLUNGE_SHAKE: f32 = 0.35;
 pub const KNOCK_FALL_SPEED: f32 = 60.0;
 pub const FALL_DAMAGE: i32 = 1;
 pub const FALL_STUN: f32 = 2.0;
+
+// ── 2장 P1: 큰 풀·맴도는 바람·보이는 적·따라오는 포포(`docs/chapter-2/systems.md` S3·S4·S5의 출발값, `src/wild.rs`) ──
+/// 큰 풀 안에서 걷는 속도.
+pub const GRASS_SLOW: f32 = 0.85;
+/// 친 자리의 풀이 누워 있는 시간.
+pub const GRASS_FLAT_TIME: f32 = 3.0;
+/// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
+pub const WILD_WAKE: f32 = 56.0;
+pub const WILD_WAKE_GRASS: f32 = 28.0;
+/// 맴도는 바람(강풍)이 미는 속도. 걷기는 90.
+pub const WIND_STRONG: f32 = 60.0;
+/// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
+pub const WIND_PERIOD: f32 = 6.0;
+pub const WIND_LULL: f32 = 2.0;
+pub const WIND_RAMP: f32 = 0.3;
+/// 잦아들기 이만큼 전부터 꽃가루가 가라앉는다.
+pub const WIND_WARN: f32 = 1.0;
+/// 고리 바람이 도는 몫(나머지는 바깥으로 민다). 0이면 곧게 밀어내고 1이면 돌기만 한다.
+pub const WIND_SWIRL: f32 = 0.45;
+/// 포포: 플레이어 뒤로 두는 거리(자취를 따라 잰 길이), 따라붙는 거리(곧은 거리), 걷는 속도, 자취 점 간격.
+pub const TAIL_GAP: f32 = 28.0;
+pub const TAIL_FAR: f32 = 120.0;
+pub const TAIL_SPEED: f32 = 112.0;
+pub const TAIL_CRUMB: f32 = 4.0;
+/// 깨어 있는 적이 플레이어에게서 이 안에 있으면 포포는 웅크린다.
+pub const TAIL_HIDE_R: f32 = 150.0;

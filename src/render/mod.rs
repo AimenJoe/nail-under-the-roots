@@ -32,6 +32,7 @@ pub mod node_icon;
 mod props;
 mod shadow;
 mod sorted;
+mod wild;
 pub use actors::*;
 use deep::*;
 use descent::*;
@@ -54,6 +55,7 @@ pub enum VillagePic {
 }
 pub use shadow::*;
 use sorted::*;
+use wild::*;
 
 fn vw() -> u32 {
     crate::view::w() as u32
@@ -488,11 +490,19 @@ impl Renderer {
                 .as_ref()
                 .and(self.terrain.first())
                 .map(|t| t.2.clone());
-            draw_telegraphs(w, alpha, floor);
+            // 큰 풀이 있는 곳(2장)에서는 예고를 풀 **위**에 그린다(S5) — 풀 포기는 정렬 그리기라 그 뒤로 미룬다.
+            let over_grass = w.room.grass.is_some();
+            if !over_grass {
+                draw_telegraphs(w, alpha, floor.clone());
+            }
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
+            if over_grass {
+                draw_telegraphs(w, alpha, floor);
+            }
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
+            draw_pollen(w, cam);
             draw_falling_rocks(w);
             draw_waves(w);
             draw_ambient(w, cam, false);

@@ -1,0 +1,146 @@
+//! 2장 들판의 그림(`src/wild.rs`): 큰 풀(바닥 깔개 + 발 줄로 정렬되는 풀 포기 두 줄)과 맴도는 바람의 꽃가루.
+//! 시험 줄의 임시 그림이다 — 코드로 찍는다. 불투명색만 쓴다(보통 섞기의 반투명은 풀 위에서 얼룩이 된다,
+//! KB `guides/pixel-art-without-an-artist.md`). 본편 그림은 판정 뒤에 타일로 받는다(`docs/chapter-2/plan.md` "사람이 할 일").
+
+use super::sorted::Drawable;
+use super::*;
+
+const GRASS_BED: Color = Color::new(0.20, 0.42, 0.24, 1.0);
+const BLADE_ROOT: Color = Color::new(0.22, 0.46, 0.25, 1.0);
+const BLADE: Color = Color::new(0.33, 0.60, 0.28, 1.0);
+const BLADE_TIP: Color = Color::new(0.58, 0.80, 0.36, 1.0);
+const POLLEN: Color = Color::new(1.0, 0.93, 0.52, 1.0);
+const POLLEN_TAIL: Color = Color::new(0.86, 0.74, 0.34, 1.0);
+const POLLEN_DOWN: Color = Color::new(0.72, 0.66, 0.36, 1.0);
+
+/// 화면에 걸친 칸 범위(왼쪽 위 칸, 오른쪽 아래 다음 칸) — 위로 솟은 풀까지 보이게 한 칸씩 넉넉히.
+fn view_cells(cam: Vec2) -> ((i32, i32), (i32, i32)) {
+    let (x0, y0) = (
+        (cam.x / 16.0).floor() as i32 - 1,
+        (cam.y / 16.0).floor() as i32 - 1,
+    );
+    ((x0, y0), (x0 + 23, y0 + 15))
+}
+
+/// 칸마다 같은 값이 나오는 작은 난수(풀 높이·꽃가루 자리).
+fn hash(x: i32, y: i32, k: i32) -> u32 {
+    let mut h = (x as u32).wrapping_mul(73_856_093)
+        ^ (y as u32).wrapping_mul(19_349_663)
+        ^ (k as u32).wrapping_mul(83_492_791);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0x5bd1_e995);
+    h ^ (h >> 15)
+}
+
+/// 큰 풀의 바닥 깔개: 풀밭 칸을 짙은 풀색으로 덮는다(구운 바닥의 꽃·흙길이 풀 포기 사이로 비치지 않게).
+/// 풀밭 가장자리는 2px 들여 그려 네모 모서리가 풀 포기에 묻히게 한다. 굽기 그림 바로 위, 배우 아래.
+pub(super) fn draw_grass_bed(w: &World, cam: Vec2) {
+    let Some(g) = &w.room.grass else { return };
+    let ((x0, y0), (x1, y1)) = view_cells(cam);
+    for cy in y0..y1 {
+        for cx in x0..x1 {
+            if !g.cell(cx, cy) {
+                continue;
+            }
+            let l = if g.cell(cx - 1, cy) { 0.0 } else { 2.0 };
+            let r = if g.cell(cx + 1, cy) { 0.0 } else { 2.0 };
+            let u = if g.cell(cx, cy - 1) { 0.0 } else { 3.0 };
+            draw_rectangle(
+                cx as f32 * 16.0 + l,
+                cy as f32 * 16.0 + u,
+                16.0 - l - r,
+                16.0 - u,
+                GRASS_BED,
+            );
+        }
+    }
+}
+
+/// 풀 포기 줄을 정렬 목록에 넣는다: 칸마다 두 줄(칸 가운데 줄·칸 아래 줄). 줄의 발 줄보다 위에 선 배우는 그 줄에 아래가 가려진다
+/// — 풀밭 안에서는 어디에 서도 한두 줄이 몸 아래쪽을 덮는다(S5 "몸 아래 60%").
+pub(super) fn collect_grass(w: &World, list: &mut Vec<(f32, Drawable)>) {
+    let Some(g) = &w.room.grass else { return };
+    let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
+    for cy in y0..y1 {
+        for cx in x0..x1 {
+            if !g.cell(cx, cy) {
+                continue;
+            }
+            for row in 0..2u8 {
+                let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0);
+                list.push((base, Drawable::Grass(cx, cy, row)));
+            }
+        }
+    }
+}
+
+/// 풀 포기 한 줄(칸 너비, 잎 여덟). 누운 풀은 낮게. 풀 속에 누가 있으면 그 둘레 잎이 크게 흔들린다 — 숨은 적이 풀로 보인다.
+pub(super) fn draw_grass_row(w: &World, cx: i32, cy: i32, row: u8) {
+    let Some(g) = &w.room.grass else { return };
+    let x0 = cx as f32 * 16.0;
+    let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0);
+    let lying = g.lying(cx, cy);
+    let mid = vec2(x0 + 8.0, base - 4.0);
+    // 풀을 흔드는 것: 풀 속의 적(자고 있어도 숨결에 흔들린다), 걷는 플레이어.
+    let near = |p: Vec2| (p - mid).length_squared() < 13.0 * 13.0;
+    let walking = (w.player.pos - w.player.prev_pos).length_squared() > 0.01;
+    let stirred = w.enemies.iter().any(|e| e.alive && near(e.pos))
+        || (walking && w.player.on_foot() && near(w.player.pos));
+    let (amp, rate) = if stirred { (2.0, 9.0) } else { (1.0, 1.6) };
+    for i in 0..8 {
+        let h = hash(cx, cy, row as i32 * 8 + i);
+        let tall = 9.0 + (h % 6) as f32;
+        let height = (tall + (3.0 - tall) * lying).round();
+        let x = x0 + i as f32 * 2.0;
+        let low = (height * 0.45).floor().max(1.0);
+        let sway = if lying > 0.0 {
+            0.0
+        } else {
+            ((w.time * rate + x * 0.35 + cy as f32 * 1.3).sin() * amp).round()
+        };
+        draw_rectangle(x, base - low, 2.0, low, BLADE_ROOT);
+        draw_rectangle(x + sway, base - height, 2.0, height - low, BLADE);
+        if h & 0x100 != 0 && lying < 1.0 {
+            draw_rectangle(x + sway, base - height, 1.0, 2.0, BLADE_TIP);
+        }
+    }
+}
+
+/// 맴도는 바람의 꽃가루: 바람 칸마다 셋, 미는 쪽으로 흐르는 짧은 줄기(머리가 밝고 꼬리가 길수록 센 바람 — 점만으로는
+/// 쪽이 안 읽혔다). 잦아들기 전에 먼저 줄기가 짧아지며 가라앉고, 잦아든 동안은 바닥에 점으로 내려앉아 있다 —
+/// 입자만 보고 틈을 읽는다. 배우 위에 그린다(공중에 뜬 것).
+pub(super) fn draw_pollen(w: &World, cam: Vec2) {
+    let Some(wind) = &w.room.wind else { return };
+    let ((x0, y0), (x1, y1)) = view_cells(cam);
+    let blow = t::WIND_PERIOD - t::WIND_LULL;
+    let ph = w.time.rem_euclid(t::WIND_PERIOD);
+    // 꽃가루가 흘러온 길이: 부는 동안만 는다(잦아들면 그 자리에 멎는다 — 다시 불 때 튀지 않는다).
+    let run = t::WIND_STRONG * ((w.time / t::WIND_PERIOD).floor() * blow + ph.min(blow));
+    let down = crate::wild::settle(w.time);
+    for ((cx, cy), dir) in wind.cells() {
+        if cx < x0 || cx >= x1 || cy < y0 || cy >= y1 {
+            continue;
+        }
+        let c = vec2(cx as f32 * 16.0 + 8.0, cy as f32 * 16.0 + 8.0);
+        let side = vec2(-dir.y, dir.x);
+        for k in 0..3 {
+            let h = hash(cx, cy, 100 + k);
+            let along = ((run + (h % 480) as f32 * 0.1) % 32.0) - 16.0;
+            let across = ((h >> 9) % 13) as f32 - 6.0;
+            let lift = (1.0 - down) * (5.0 + ((h >> 14) % 5) as f32);
+            let p = c + dir * along + side * across - vec2(0.0, lift);
+            let (x, y) = (p.x.round(), p.y.round());
+            if down >= 1.0 {
+                draw_rectangle(x, y, 1.0, 1.0, POLLEN_DOWN);
+            } else {
+                // 꼬리: 다 불 때 여섯 점, 가라앉을수록 짧게.
+                let len = (6.0 * (1.0 - down)).round() as i32;
+                for j in (1..=len).rev() {
+                    let q = (p - dir * j as f32).round();
+                    draw_rectangle(q.x, q.y, 1.0, 1.0, POLLEN_TAIL);
+                }
+                draw_rectangle(x, y, 1.0, 1.0, POLLEN);
+            }
+        }
+    }
+}

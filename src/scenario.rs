@@ -125,6 +125,8 @@ pub enum Scenario {
     Rooms(u8),
     /// 2장 T2 높낮이(`docs/chapter-2/plan.md` M1-1): 단 셋·비탈 둘·턱 셋의 들판, 단마다 들쥐.
     Ch2Heights,
+    /// 2장 들판 지도(`wild::REGIONS`의 햇볕 언덕 어귀)에 들어간다. 글자가 있으면 그 표시 자리에서(P1 줄: `'1'` 풀밭 가, `'2'` 바람 고리 가).
+    Ch2Wild(Option<char>),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -188,7 +190,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 81] = [
+pub const LIST: [Entry; 84] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -751,6 +753,27 @@ pub const LIST: [Entry; 81] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "2장 들어가기: 햇볕 언덕 어귀",
+        desc: "2장의 첫 지도에 포포와 함께 선다(만드는 대로 여기에 쌓인다). 지금: 어귀 → 키 큰 풀밭 → 맴도는 바람 고리, 위로 꽃 둔덕(비탈로 오르고 턱에서 풀밭으로 뛰어내린다). 들쥐는 풍뎅이의 대역 — 자고 있고 가까이 가야 깬다.",
+        scenario: Scenario::Ch2Wild(None),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "P1 큰 풀·보이는 적·포포",
+        desc: "풀밭 가에서 시작. 풀 안에서는 몸 아래가 가려지고 걷기가 조금 느리다. 풀에 숨어 가면 자는 들쥐가 절반 거리에서야 깬다. 치면 둘레 풀이 3초 눕는다. 포포는 밟은 자리를 따라오고, 싸움이 나면 웅크린다.",
+        scenario: Scenario::Ch2Wild(Some('1')),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "P1 맴도는 바람",
+        desc: "바람 고리 가에서 시작. 고리는 돌면서 바깥으로 민다(6초마다 2초 잦아든다). 꽃가루가 흐르는 쪽이 미는 쪽 — 가라앉으면 곧 잦아든다. 그 틈에 안쪽 잔잔한 자리(산딸기)까지 들어가 본다.",
+        scenario: Scenario::Ch2Wild(Some('2')),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "T2 높낮이",
         desc: "단 셋(들판·둔덕·마루). 비탈로 오르고, 턱(밝은 테) 쪽으로 0.3초 밀면 뛰어내린다 — 밀면서 공격하면 내리꽂기. 다른 단의 적과는 서로 안 맞는다. 둔덕 턱 곁에서 쳐서 날린 들쥐는 떨어져 어질어질.",
         scenario: Scenario::Ch2Heights,
@@ -1009,6 +1032,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::AllClaws => all_claws(),
         Scenario::LabRange => lab_range(),
         Scenario::Ch2Heights => ch2_heights(),
+        Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -1456,6 +1480,17 @@ fn lab_range() -> World {
         w.room.thorns.push(c + vec2(-70.0, -10.0 + i as f32 * 10.0));
     }
     w.player.pos = c - vec2(30.0, 0.0);
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Wild`: 2장 지역 지도(`wild::HILL`)의 월드 + 바람 고리 안쪽 잔잔한 자리에 산딸기 하나(들어갈 까닭).
+fn ch2_wild(start: Option<char>) -> World {
+    let mut w = World::wild(crate::wild::HILL, start);
+    w.loot.push(Loot::place(
+        LootKind::Berry,
+        crate::map::cell_center(34, 15),
+    ));
+    w.player.hp = (w.player.hp - 1).max(1); // 산딸기를 주울 수 있게
     w
 }
 
@@ -1927,6 +1962,171 @@ mod tests {
             "비탈은 두 단 다"
         );
         assert!(w.room.same_level(cell_center(12, 8), cell_center(12, 9)));
+    }
+
+    /// 2장 들어가기 줄: 햇볕 언덕 어귀에 포포와 함께 서고, 들쥐는 다 자고 있다. P1 줄은 표시 자리에서 시작한다.
+    #[test]
+    fn ch2_entry_stands_on_the_hill_with_popo() {
+        use crate::adventure::Place;
+        use crate::map::cell_center;
+        let w = build(Scenario::Ch2Wild(None));
+        assert_eq!(w.adv.place, Place::Wild);
+        assert!(w.room.heights.is_some() && w.room.grass.is_some() && w.room.wind.is_some());
+        assert!(w.npc.is_some_and(|n| n.who == crate::world::Who::Popo));
+        assert!(!w.enemies.is_empty() && w.enemies.iter().all(|e| e.asleep));
+        assert_eq!(w.player.pos, cell_center(3, 15), "어귀");
+        assert_eq!(
+            build(Scenario::Ch2Wild(Some('1'))).player.pos,
+            cell_center(9, 14)
+        );
+        assert_eq!(
+            build(Scenario::Ch2Wild(Some('2'))).player.pos,
+            cell_center(26, 16)
+        );
+        // 개발 목록에서 2장 묶음의 첫 줄이 들어가기다.
+        let first = Cat::Ch2.entries()[0];
+        assert_eq!(LIST[first].scenario, Scenario::Ch2Wild(None));
+    }
+
+    /// 큰 풀(S5): 안에서는 걷기가 느리고, 숨어 가면 자는 적이 절반 거리에서야 깬다. 치면 둘레 풀이 눕는다.
+    #[test]
+    fn ch2_tall_grass_slows_hides_and_lies_down() {
+        use crate::map::cell_center;
+        let walk = |from: Vec2| {
+            let mut w = build(Scenario::Ch2Wild(None));
+            w.enemies.clear();
+            w.player.pos = from;
+            w.player.prev_pos = from;
+            let right = Actions {
+                move_dir: vec2(1.0, 0.0),
+                ..Default::default()
+            };
+            // 처음 몇 틱은 속도가 붙는 동안이라 뺀다.
+            for _ in 0..20 {
+                w.tick(&right);
+            }
+            let a = w.player.pos;
+            for _ in 0..30 {
+                w.tick(&right);
+            }
+            (w.player.pos.x - a.x, w.player.wade)
+        };
+        let (open, wade_open) = walk(cell_center(4, 21));
+        let (grass, wade_grass) = walk(cell_center(12, 14));
+        assert!(!wade_open && wade_grass);
+        assert!(
+            (grass / open - t::GRASS_SLOW).abs() < 0.03,
+            "풀 안 {grass} / 밖 {open}"
+        );
+        // 깨는 거리: 40px 떨어진 자는 들쥐 — 풀 밖에서 다가가면 깨고, 풀 안에 서 있으면 안 깬다.
+        let wakes = |player: Vec2| {
+            let mut w = build(Scenario::Ch2Wild(None));
+            w.enemies.clear();
+            let mut e = Enemy::new(Kind::FieldMouse, player + vec2(40.0, 0.0));
+            e.asleep = true;
+            w.enemies.push(e);
+            w.player.pos = player;
+            w.player.prev_pos = player;
+            for _ in 0..10 {
+                w.tick(&Actions::default());
+            }
+            !w.enemies[0].asleep
+        };
+        assert!(
+            wakes(cell_center(4, 21)),
+            "들판에서는 {}px 안이면 깬다",
+            t::WILD_WAKE
+        );
+        assert!(!wakes(cell_center(14, 15)), "풀에 숨으면 절반 거리");
+        // 치면 눕는다.
+        let mut w = build(Scenario::Ch2Wild(None));
+        w.enemies.clear();
+        w.player.pos = cell_center(14, 15);
+        w.player.prev_pos = w.player.pos;
+        w.player.facing = vec2(1.0, 0.0);
+        w.tick(&Actions {
+            attack: true,
+            attack_held: true,
+            ..Default::default()
+        });
+        for _ in 0..20 {
+            w.tick(&Actions::default());
+        }
+        let g = w.room.grass.as_ref().unwrap();
+        assert!(g.lying(15, 15) > 0.0, "앞 칸의 풀이 누웠다");
+        assert_eq!(g.lying(22, 12), 0.0, "먼 칸은 그대로");
+    }
+
+    /// 맴도는 바람(S5): 부는 동안 고리 칸에 선 것을 바깥으로 밀고, 잦아든 틈에는 밀지 않는다. 걷는 적도 밀린다.
+    #[test]
+    fn ch2_swirling_wind_pushes_out_and_lulls() {
+        use crate::map::cell_center;
+        let at = cell_center(30, 16); // 고리의 왼쪽 띠(가운데 34~35, 15)
+        let drift = |time: f32| {
+            let mut w = build(Scenario::Ch2Wild(None));
+            w.enemies.clear();
+            // 고리 건너편 띠의 자는 들쥐(깨는 거리 밖).
+            let mut e = Enemy::new(Kind::FieldMouse, cell_center(39, 16));
+            e.asleep = true;
+            w.enemies.push(e);
+            w.time = time;
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            let foe = w.enemies[0].pos;
+            for _ in 0..30 {
+                w.tick(&Actions::default());
+            }
+            (w.player.pos - at, w.enemies[0].pos - foe)
+        };
+        let blow = t::WIND_PERIOD - t::WIND_LULL;
+        let (me, foe) = drift(1.0);
+        assert!(me.x < -15.0, "바깥(왼쪽)으로 밀린다: {me:?}");
+        assert!(me.y.abs() > 3.0, "고리를 따라 돈다: {me:?}");
+        assert!(foe.length() > 10.0, "적도 밀린다: {foe:?}");
+        let (me, foe) = drift(blow + 0.6);
+        assert!(
+            me.length() < 0.5 && foe.length() < 0.5,
+            "잦아든 틈: {me:?} {foe:?}"
+        );
+    }
+
+    /// 포포(S3): 밟은 자리를 뒤따르고, 깨어 있는 적이 가까우면 그 자리에 웅크렸다가 조용해지면 다시 온다.
+    #[test]
+    fn ch2_popo_follows_and_hides_from_fights() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Wild(None));
+        w.enemies.clear();
+        w.player.pos = cell_center(4, 21);
+        w.player.prev_pos = w.player.pos;
+        w.npc.as_mut().unwrap().pos = w.player.pos - vec2(14.0, 0.0);
+        let right = Actions {
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        };
+        for _ in 0..120 {
+            w.tick(&right);
+        }
+        let gap = w.npc.unwrap().pos.distance(w.player.pos);
+        assert!(
+            gap > t::TAIL_GAP - 8.0 && gap < t::TAIL_GAP + 8.0,
+            "뒤따르는 거리 {gap}"
+        );
+        assert!(!w.npc.unwrap().face_left);
+        // 깨어 있는 적이 곁에 오면 멈춘다.
+        w.spawn_mob(Kind::Dummy, w.player.pos + vec2(60.0, 0.0));
+        let stay = w.npc.unwrap().pos;
+        for _ in 0..60 {
+            w.tick(&right);
+        }
+        assert!(w.trail.hiding);
+        assert_eq!(w.npc.unwrap().pos, stay, "웅크린 자리 그대로");
+        // 조용해지면 다시 따라온다.
+        w.enemies.clear();
+        for _ in 0..120 {
+            w.tick(&Actions::default());
+        }
+        assert!(!w.trail.hiding);
+        assert!(w.npc.unwrap().pos.distance(w.player.pos) < t::TAIL_GAP + 8.0);
     }
 
     /// 턱 쪽으로 밀며 공격하면 기다리지 않고 뛰어내려 찍는다 — 내려앉는 자리 곁의 적이 강타를 맞는다.

@@ -224,6 +224,8 @@ pub struct Player {
     pub targets: Vec<Vec2>,
     /// 흰 실 그물(0165)에 걸려 있다: 월드가 틱마다 정한다. 걷는 속도 `WEB_SLOW`배.
     pub slow: bool,
+    /// 2장 큰 풀 안(`wild::Grass`): 걷기가 `GRASS_SLOW`배. 월드가 플레이어 틱 전에 넣는다.
+    pub wade: bool,
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
@@ -314,6 +316,7 @@ impl Player {
             spawns: Vec::new(),
             targets: Vec::new(),
             slow: false,
+            wade: false,
             threat: false,
             ledge: None,
             ledge_hold: 0.0,
@@ -357,6 +360,11 @@ impl Player {
     /// 큰 나무 "가벼운 발"(0246)이 곱해진다.
     fn speed(&self) -> f32 {
         let base = crate::lab::tun(crate::lab::K::PLAYER_SPEED) * self.stats.speed;
+        let base = if self.wade {
+            base * t::GRASS_SLOW
+        } else {
+            base
+        };
         if self.slow {
             base * t::WEB_SLOW
         } else {

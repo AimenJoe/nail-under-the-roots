@@ -24,6 +24,7 @@ mod hazards;
 mod ledge;
 mod story;
 mod strike;
+mod wild;
 pub use deep::*;
 pub use fx::*;
 pub use hazards::*;
@@ -254,6 +255,8 @@ pub struct World {
     pub seen: Vec<Kind>,
     /// 모험 구조: 장소·카메라·던전·저장 지점(adventure.rs).
     pub adv: Adventure,
+    /// 2장: 따라오는 포포가 밟는 자취(`wild::Trail`). 포포의 몸은 `npc`.
+    pub trail: crate::wild::Trail,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -351,6 +354,7 @@ impl World {
             assist: false,
             tell_mul: 1.0,
             adv: Adventure::default(),
+            trail: crate::wild::Trail::default(),
             debug: Debug {
                 overlay: false,
                 hitboxes: false,
@@ -443,6 +447,7 @@ impl World {
         let frozen = self.player.drill_revving();
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
+        self.tick_tail(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
         self.ledge_falls(&mut deaths);
@@ -502,9 +507,11 @@ impl World {
                 .map(|e| e.pos),
         );
         self.web_tick();
+        self.wild_pre(dt);
         self.player.threat = self.parry_threat();
         let strike = self.player.update(a, &self.room, dt);
         self.stream_push_player(dt);
+        self.wild_post(strike.as_ref(), dt);
         self.last_strike = strike;
         self.deep_tick(dt);
         // 도토의 던지는 손(`Toss`)은 받아치기만 — 매듭·그물·고치·부술 것에는 탄이 닿는다(0195).
@@ -1000,6 +1007,7 @@ impl World {
         } else {
             self.chase = None;
         }
+        let gust = crate::wild::gust(self.time);
         for e in self.enemies.iter_mut().filter(|_| !frozen) {
             // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
             // 쫓는 적은 길이 없으면(잠긴 문 너머) 그 자리에서 기다리고, 방 안의 적은 예전처럼 곧게 온다.
@@ -1036,6 +1044,14 @@ impl World {
                 &mut self.projectiles,
                 &mut self.enemy_events,
             );
+            // 2장 맴도는 바람: 걷는 적도 밀린다(나는 것·보스·숨은 것은 그대로).
+            if gust > 0.0 && e.alive && e.hittable() && !e.flying() && !e.is_boss() {
+                if let Some(d) = self.room.wind.as_ref().and_then(|w| w.at(e.pos)) {
+                    e.pos += d * t::WIND_STRONG * gust * dt;
+                    let r = e.radius();
+                    self.room.resolve_circle(&mut e.pos, r);
+                }
+            }
             // 물살(0275): 걷는 적도 흐르는 쪽으로(나는 것·보스·숨은 것은 그대로) — 밀어 넣기 전술.
             if !self.room.streams.is_empty()
                 && e.alive
@@ -1066,8 +1082,11 @@ impl World {
                     }
                 }
             }
-            let r = 5.0;
-            self.room.resolve_circle(&mut n.pos, r);
+            // 2장 들판의 포포는 충돌이 없다(S3 — 플레이어가 밟은 자리를 그대로 밟는다, `tick_tail`).
+            if self.adv.place != Place::Wild {
+                let r = 5.0;
+                self.room.resolve_circle(&mut n.pos, r);
+            }
         }
         // 도감: 깨어 있는 적을 처음 보면 적어 둔다.
         for e in &self.enemies {

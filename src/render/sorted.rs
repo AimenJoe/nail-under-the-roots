@@ -27,6 +27,8 @@ pub(super) enum Drawable {
     /// 문가의 야광버섯(자리). 몸은 여기서 발 줄로 정렬해 그리고 빛만 빛 패스에 — 빛 패스에 몸까지 그리면 늘 캐릭터 위에 얹혀
     /// 문 곁에 선 캐릭터를 가렸다(사장 2026-12-02).
     Lamp(Vec2),
+    /// 2장 큰 풀의 풀 포기 한 줄(칸 x·y, 줄 0·1 — `render/wild.rs`). 발 줄로 정렬돼 풀 안에 선 것의 아래를 가린다.
+    Grass(i32, i32, u8),
 }
 
 /// 그림자 하나: 눕는 벡터(`sun_shear`의 k)와, 굴의 빛 그림자면 도장 채널·진하기.
@@ -47,6 +49,10 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
         collect_village(art, w, v, ground, &mut list);
     }
     collect_enemies(w, alpha, ground, &mut list);
+    if ground {
+        // 풀은 그림자를 드리우지 않는다(낮은 것 — 그림자 패스에는 넣지 않는다).
+        super::wild::collect_grass(w, &mut list);
+    }
     draw_ground_hazards(w, alpha, ground);
     collect_shots(w, alpha, ground, &mut list);
     let standing = !matches!(
@@ -494,6 +500,12 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             if let Some(n) = &w.npc {
                 let q = lerp(n.prev_pos, n.pos, alpha);
                 let moving = (n.pos - n.prev_pos).length() > 0.05;
+                // 2장: 싸움이 나면 웅크린다(조금 낮게 — 풀밭이면 풀에 묻힌다).
+                let q = if w.trail.hiding {
+                    q + vec2(0.0, 2.0)
+                } else {
+                    q
+                };
                 draw_critter_at(art, art::RACCOON_ROW, q, n.face_left, moving, w.time);
             }
         }
@@ -586,6 +598,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 WHITE,
             );
         }
+        Drawable::Grass(cx, cy, row) => super::wild::draw_grass_row(w, cx, cy, row),
     }
 }
 
@@ -661,6 +674,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
         Drawable::Lamp(at) => at.x,
+        Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }
 

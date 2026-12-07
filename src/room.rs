@@ -79,6 +79,10 @@ pub struct Room {
     blockers: Vec<Rect>,
     /// 높낮이(2장 T2): 칸마다 단·비탈·턱. 없으면 모두 한 단(1장의 모든 곳).
     pub heights: Option<crate::heights::Heights>,
+    /// 2장 큰 풀(`wild::Grass`): 칸 종류. 막지 않는다 — 가리고, 느리게 하고, 치면 눕는다.
+    pub grass: Option<crate::wild::Grass>,
+    /// 2장 맴도는 바람(`wild::Wind`): 칸마다 미는 쪽. 세기의 박자는 `wild::gust(월드 시간)`.
+    pub wind: Option<crate::wild::Wind>,
 }
 
 impl Room {
@@ -125,6 +129,8 @@ impl Room {
             pools: Vec::new(),
             blockers: Vec::new(),
             heights: None,
+            grass: None,
+            wind: None,
         }
     }
 
@@ -146,6 +152,8 @@ impl Room {
             pools: Vec::new(),
             blockers: Vec::new(),
             heights: None,
+            grass: None,
+            wind: None,
         };
         r.rebuild_solids();
         r

@@ -75,6 +75,7 @@ mod view;
 mod village;
 mod village_notes;
 mod web;
+mod wild;
 mod world;
 
 use macroquad::prelude::*;

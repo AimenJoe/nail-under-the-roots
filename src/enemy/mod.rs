@@ -204,6 +204,8 @@ pub struct Enemy {
     pub died_of_poison: bool,
     /// 필드의 적: 플레이어가 가까이 오거나 맞기 전까지 제자리.
     pub asleep: bool,
+    /// 자다가 깨는 거리. 보통은 `ENEMY_AGGRO_RADIUS`, 2장 들판의 보이는 적은 월드가 틱마다 넣는다(`WILD_WAKE`).
+    pub aggro: f32,
     /// 던전 방: 이 시간 동안 제자리(들어온 플레이어가 자리 잡게).
     pub wake_delay: f32,
     /// 나타나는 방법과 그 길이(0257, `arrive`). `Wake`면 그냥 깨기를 기다린다.
@@ -364,6 +366,7 @@ impl Enemy {
             bowl_cd: 0.0,
             thorn_cd: 0.0,
             asleep: false,
+            aggro: t::ENEMY_AGGRO_RADIUS,
             wake_delay: 0.0,
             entry: Entry::Wake,
             entry_time: 0.0,
@@ -603,7 +606,7 @@ impl Enemy {
         let dist = to_player.length();
         let dir_to_player = to_player.normalize_or_zero();
         // 보스는 가까이 와도 깨지 않는다(공터에 들어서면 모험이 깨운다).
-        if self.asleep && player_targetable && dist < t::ENEMY_AGGRO_RADIUS && !self.is_boss() {
+        if self.asleep && player_targetable && dist < self.aggro && !self.is_boss() {
             self.asleep = false;
         }
         if self.wake_delay > 0.0 {
