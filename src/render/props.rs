@@ -296,6 +296,7 @@ pub(super) fn draw_grid_art(
         );
     }
     draw_grass_bed(w, cam);
+    draw_guard(w);
     let (x0, y0) = (
         (cam.x / 16.0).floor() as i32 - 1,
         (cam.y / 16.0).floor() as i32 - 1,

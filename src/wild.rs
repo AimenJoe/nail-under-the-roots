@@ -1,6 +1,6 @@
 //! 2장의 들판(`docs/chapter-2.md` 6장 "지역 지도" · `docs/chapter-2/plan.md`): 지역 표 `REGIONS` 한 줄 = 손으로 짠 지도 한 장
 //! (땅 층 + 같은 크기의 높이 층 `heights.rs`). 땅 층의 기호는 `map.rs`의 것에 더해
-//! `w` 큰 풀 · `@` 맴도는 바람 · `1`~`9` 개발 줄이 시작하는 자리. 규칙의 정본은 `docs/chapter-2/systems.md` S3·S4·S5.
+//! `w` 큰 풀 · `@` 맴도는 바람 · `4` 지킬 것(`GUARD_MARK`, 지키기) · 그 밖의 `1`~`9` 개발 줄이 시작하는 자리. 규칙의 정본은 `docs/chapter-2/systems.md` S3·S4·S5.
 //!
 //! 여기에는 지도와 순수한 규칙만 둔다(큰 풀이 눕는 시간, 바람의 박자, 포포가 밟는 자취).
 //! 월드에 얹는 쪽은 `world/wild.rs`, 그림은 `render/wild.rs`.
@@ -23,6 +23,9 @@ pub struct Region {
 /// 햇볕 언덕 어귀(`REGIONS`의 번호). 2장에서 가장 먼저 만드는 지도 — 개발 "2장 들어가기"가 여기서 시작한다.
 pub const HILL: usize = 0;
 
+/// 지킬 것의 자리 표시(땅 층). 지역 월드가 여기에 `Guard`를 둔다.
+pub const GUARD_MARK: char = '4';
+
 pub const REGIONS: [Region; 1] = [Region {
     rows: &HILL_ROWS,
     levels: &HILL_LEVELS,
@@ -31,7 +34,8 @@ pub const REGIONS: [Region; 1] = [Region {
 
 // 햇볕 언덕 어귀 48×28칸(`docs/chapter-2/maps.md` "햇볕 언덕"의 왼쪽 절반을 한 칸 = 한 글자로 줄인 첫 조각).
 // 왼쪽 어귀(P) → 키 큰 풀밭(w) → 맴도는 바람 고리(@, 안쪽 잔잔한 자리) / 위로는 꽃 둔덕(단 1 — 비탈로 오르고 턱에서 풀밭으로
-// 뛰어내린다)과 둥지 어귀 자리(단 1). 들쥐(c)는 풍뎅이·개미 그림이 올 때까지의 대역이다.
+// 뛰어내린다)과 둥지 어귀 자리(단 1). 오른쪽 아래 `4`는 갇힌 무리(지키기 — 설계로는 바람 고리 한가운데지만, 털기가 먼저
+// 읽히는지 보려고 트인 들판에 둔다). 들쥐(c)는 풍뎅이·개미 그림이 올 때까지의 대역이다.
 #[rustfmt::skip]
 const HILL_ROWS: [&str; 28] = [
     "################################################",
@@ -57,8 +61,8 @@ const HILL_ROWS: [&str; 28] = [
     "#.......R......................@@@@@@@.........#",
     "#..............................................#",
     "#...T....................T...c..............R..#",
-    "##............................................##",
-    "###..........................................###",
+    "##......................................4.....##",
+    "###................................3.........###",
     "#####......................................#####",
     "################################################",
     "################################################",
@@ -340,6 +344,197 @@ impl Trail {
     }
 }
 
+/// 지키기(S4 "지키기", `regions.md` herd — 햇볕 언덕의 갇힌 무리): 지킬 것 하나, 버팀 칸, 버틸 시간, 물결.
+/// 플레이어가 `GUARD_START_R` 안으로 들어서면 시작한다. 버팀이 0이 되면 진다 — 싸움이 끝날 뿐 진행은 된다(다시 하기 없음).
+/// 시간을 버티거나 물결을 다 잡으면 이긴다. 적 하나하나의 차례는 `Raider`.
+#[derive(Debug, Clone)]
+pub struct Guard {
+    pub at: Vec2,
+    pub sturdy: u8,
+    pub max: u8,
+    /// 싸움이 시작되고 지난 시간. `None`이면 아직 시작 전.
+    pub clock: Option<f32>,
+    /// 다음에 솟을 물결(`GUARD_WAVES`의 번호).
+    pub next_wave: usize,
+    pub end: Option<GuardEnd>,
+    /// 마지막으로 버팀이 깎이고 지난 시간(그림의 흔들림).
+    pub shaken: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardEnd {
+    /// 지켜 냈다(시간을 버텼거나 무리를 다 잡았다).
+    Held,
+    /// 털렸다(버팀 0).
+    Lost,
+}
+
+impl Guard {
+    pub fn new(at: Vec2) -> Self {
+        Guard {
+            at,
+            sturdy: t::GUARD_STURDY,
+            max: t::GUARD_STURDY,
+            clock: None,
+            next_wave: 0,
+            end: None,
+            shaken: 99.0,
+        }
+    }
+
+    /// 싸우는 중이다.
+    pub fn live(&self) -> bool {
+        self.clock.is_some() && self.end.is_none()
+    }
+
+    /// 남은 시간(0..`GUARD_TIME`).
+    pub fn left(&self) -> f32 {
+        (t::GUARD_TIME - self.clock.unwrap_or(0.0)).max(0.0)
+    }
+
+    /// 플레이어가 다가오면 시작한다. 이번에 시작했으면 참.
+    pub fn begin(&mut self, player: Vec2) -> bool {
+        if self.clock.is_some() || player.distance(self.at) > t::GUARD_START_R {
+            return false;
+        }
+        self.clock = Some(0.0);
+        true
+    }
+
+    /// 지금 솟을 물결: (몇 마리, 그 가운데 털기 몇).
+    pub fn due_wave(&mut self) -> Option<(usize, usize)> {
+        let (at, n, raid) = *t::GUARD_WAVES.get(self.next_wave)?;
+        if !self.live() || self.clock.unwrap_or(0.0) < at {
+            return None;
+        }
+        self.next_wave += 1;
+        Some((n, raid.min(n / 2)))
+    }
+
+    /// 털기 하나가 다 파헤쳤다: 버팀 −1.
+    pub fn broke(&mut self) {
+        self.sturdy = self.sturdy.saturating_sub(1);
+        self.shaken = 0.0;
+    }
+
+    /// 시계를 돌리고 끝을 정한다. `alive`는 이 싸움의 살아 있는 적 수. 이번에 끝났으면 그 끝.
+    pub fn advance(&mut self, dt: f32, alive: usize) -> Option<GuardEnd> {
+        self.shaken += dt;
+        let clock = self.clock.as_mut().filter(|_| self.end.is_none())?;
+        *clock += dt;
+        let end = if self.sturdy == 0 {
+            GuardEnd::Lost
+        } else if *clock >= t::GUARD_TIME || (self.next_wave >= t::GUARD_WAVES.len() && alive == 0)
+        {
+            GuardEnd::Held
+        } else {
+            return None;
+        };
+        self.end = Some(end);
+        Some(end)
+    }
+}
+
+/// 지키기 싸움의 적 하나의 차례(S4): 털기는 플레이어가 아니라 지킬 것으로 걷고, 닿으면 파헤친다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Raid {
+    /// 지킬 것으로 걷는다.
+    Walk,
+    /// 파헤치는 자리가 다 찼다 — 둘레를 돌며 기다린다.
+    Circle,
+    /// 파헤친다(지난 초). `RAID_DIG`에 다 차면 버팀 −1.
+    Dig(f32),
+    /// 다 파헤치고 물러난다(남은 초).
+    Back(f32),
+    /// 맞았다 — 플레이어를 노린다(남은 초). 보통 적처럼 싸운다.
+    Angry(f32),
+}
+
+/// 지키기 싸움에 든 적(`Enemy::raid`). `raids`가 거짓이면 보통 적처럼 플레이어와 싸운다(이 싸움의 수로만 센다).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Raider {
+    pub raids: bool,
+    pub phase: Raid,
+    /// 지난 틱의 체력 — 줄었으면 맞은 것(끊기).
+    hp: i32,
+}
+
+impl Raider {
+    pub fn new(raids: bool, hp: i32) -> Self {
+        Raider {
+            raids,
+            phase: Raid::Walk,
+            hp,
+        }
+    }
+
+    /// 한 틱. `dist`는 지킬 것까지, `may_dig`는 파헤치는 자리가 남았나(`RAID_DIGGERS`).
+    /// 다 파헤쳤으면(버팀 −1) 참.
+    pub fn step(&mut self, hp: i32, dist: f32, may_dig: bool, dt: f32) -> bool {
+        let hit = hp < self.hp;
+        self.hp = hp;
+        if !self.raids {
+            return false;
+        }
+        if hit {
+            self.phase = Raid::Angry(t::RAID_ANGRY);
+            return false;
+        }
+        self.phase = match self.phase {
+            Raid::Walk if dist <= t::RAID_REACH && may_dig => Raid::Dig(0.0),
+            Raid::Walk if dist <= t::RAID_ORBIT_R && !may_dig => Raid::Circle,
+            Raid::Circle if may_dig => Raid::Walk,
+            // 맞지 않고 밀려났다(바람·밀치기): 다시 걸어온다. 찬 것은 버린다.
+            Raid::Dig(_) if dist > t::RAID_REACH * 1.5 => Raid::Walk,
+            Raid::Dig(k) if k + dt >= t::RAID_DIG => {
+                self.phase = Raid::Back(t::RAID_BACK);
+                return true;
+            }
+            Raid::Dig(k) => Raid::Dig(k + dt),
+            Raid::Back(k) | Raid::Angry(k) if k - dt <= 0.0 => Raid::Walk,
+            Raid::Back(k) => Raid::Back(k - dt),
+            Raid::Angry(k) => Raid::Angry(k - dt),
+            p => p,
+        };
+        false
+    }
+
+    /// 파헤치는 중이면 진행(0..1).
+    pub fn digging(&self) -> Option<f32> {
+        match self.phase {
+            Raid::Dig(k) if self.raids => Some((k / t::RAID_DIG).clamp(0.0, 1.0)),
+            _ => None,
+        }
+    }
+
+    /// 이번 틱에 걸을 쪽(적의 `trail` — 길이가 걸음 배율). `None`이면 보통 적처럼 플레이어를 노린다.
+    /// `pace`는 `RAID_SPEED` 걸음을 그 적의 걸음으로 나눈 값.
+    pub fn steer(&self, pos: Vec2, at: Vec2, pace: f32) -> Option<Vec2> {
+        if !self.raids {
+            return None;
+        }
+        let d = pos - at;
+        let dist = d.length();
+        let out = if dist > 1e-3 {
+            d / dist
+        } else {
+            vec2(1.0, 0.0)
+        };
+        Some(match self.phase {
+            Raid::Angry(_) => return None,
+            Raid::Dig(_) => Vec2::ZERO,
+            Raid::Back(_) => out * pace,
+            Raid::Walk => -out * pace,
+            // 둘레를 돈다: 옆으로 걷되 `RAID_ORBIT_R`에서 멀어지면 바로잡는다.
+            Raid::Circle => {
+                let side = vec2(-out.y, out.x);
+                let fix = (t::RAID_ORBIT_R - dist) / t::RAID_ORBIT_R;
+                (side + out * fix * 2.0).normalize_or_zero() * pace
+            }
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,5 +664,102 @@ mod tests {
         tr.leave(far);
         let caught = tr.follow(stay, far, 2.0);
         assert!(caught.distance(far) <= t::TAIL_FAR, "{caught:?}");
+    }
+
+    /// 지키기의 시계: 다가가야 시작하고, 물결은 제 시각에 하나씩(털기는 절반까지), 버팀 0이면 지고, 시간을 버티면 이긴다.
+    #[test]
+    fn guard_starts_near_spawns_waves_and_ends() {
+        let at = vec2(100.0, 100.0);
+        let mut g = Guard::new(at);
+        assert!(
+            !g.begin(at + vec2(t::GUARD_START_R + 1.0, 0.0)),
+            "멀면 아직"
+        );
+        assert!(g.due_wave().is_none(), "시작 전에는 물결이 없다");
+        assert!(g.begin(at + vec2(t::GUARD_START_R - 1.0, 0.0)));
+        assert!(!g.begin(at), "한 번만");
+        let mut waves = Vec::new();
+        let mut end = None;
+        for _ in 0..((t::GUARD_TIME + 1.0) / t::TICK_DT) as usize {
+            while let Some(w) = g.due_wave() {
+                assert!(w.1 * 2 <= w.0, "털기는 절반까지 {w:?}");
+                waves.push(w);
+            }
+            if let Some(e) = g.advance(t::TICK_DT, 1) {
+                end = Some(e);
+                break;
+            }
+        }
+        assert_eq!(waves.len(), t::GUARD_WAVES.len());
+        assert_eq!(end, Some(GuardEnd::Held), "버텼다");
+        assert!(
+            !g.live() && g.advance(t::TICK_DT, 1).is_none(),
+            "끝난 뒤는 그대로"
+        );
+
+        let mut g = Guard::new(at);
+        g.begin(at);
+        for _ in 0..t::GUARD_STURDY {
+            assert!(g.advance(t::TICK_DT, 3).is_none());
+            g.broke();
+        }
+        assert_eq!(g.advance(t::TICK_DT, 3), Some(GuardEnd::Lost), "털렸다");
+
+        let mut g = Guard::new(at);
+        g.begin(at);
+        g.next_wave = t::GUARD_WAVES.len();
+        assert_eq!(g.advance(t::TICK_DT, 0), Some(GuardEnd::Held), "다 잡았다");
+    }
+
+    /// 털기 하나: 걸어와 파헤치고(다 차면 버팀 −1 → 물러났다 다시), 자리가 차면 둘레를 돌고, 맞으면 플레이어를 노린다.
+    #[test]
+    fn raider_walks_digs_backs_off_and_turns_when_hit() {
+        let at = vec2(0.0, 0.0);
+        let mut r = Raider::new(true, 3);
+        let far = vec2(60.0, 0.0);
+        let s = r.steer(far, at, 0.5).unwrap();
+        assert!(
+            s.x < 0.0 && (s.length() - 0.5).abs() < 1e-4,
+            "지킬 것 쪽으로, 느리게"
+        );
+        assert!(!r.step(3, 60.0, true, t::TICK_DT));
+        assert_eq!(r.phase, Raid::Walk);
+        assert!(!r.step(3, t::RAID_REACH - 1.0, true, t::TICK_DT));
+        assert!(r.digging().is_some());
+        assert_eq!(r.steer(vec2(10.0, 0.0), at, 0.5), Some(Vec2::ZERO), "선다");
+        let mut broke = 0;
+        for _ in 0..(t::RAID_DIG / t::TICK_DT) as usize + 2 {
+            broke += r.step(3, 10.0, true, t::TICK_DT) as usize;
+        }
+        assert_eq!(broke, 1, "한 번 다 차면 한 칸");
+        assert!(matches!(r.phase, Raid::Back(_)));
+        assert!(
+            r.steer(vec2(10.0, 0.0), at, 0.5).unwrap().x > 0.0,
+            "물러난다"
+        );
+        for _ in 0..(t::RAID_BACK / t::TICK_DT) as usize + 2 {
+            r.step(3, 20.0, true, t::TICK_DT);
+        }
+        assert_eq!(r.phase, Raid::Walk, "다시 온다");
+
+        // 자리가 찼다: 둘레를 돈다 — 옆으로.
+        assert!(!r.step(3, t::RAID_ORBIT_R - 1.0, false, t::TICK_DT));
+        assert_eq!(r.phase, Raid::Circle);
+        let c = r.steer(vec2(t::RAID_ORBIT_R, 0.0), at, 1.0).unwrap();
+        assert!(c.y.abs() > c.x.abs(), "옆으로 {c:?}");
+        r.step(3, t::RAID_ORBIT_R, true, t::TICK_DT);
+        assert_eq!(r.phase, Raid::Walk, "자리가 나면 간다");
+
+        // 파헤치다 맞으면 끊긴다.
+        r.step(3, 1.0, true, t::TICK_DT);
+        assert!(r.digging().is_some());
+        r.step(2, 1.0, true, t::TICK_DT);
+        assert!(matches!(r.phase, Raid::Angry(_)) && r.digging().is_none());
+        assert_eq!(r.steer(vec2(1.0, 0.0), at, 1.0), None, "플레이어를 노린다");
+
+        // 털기가 아닌 적은 늘 보통 적이다.
+        let mut f = Raider::new(false, 3);
+        assert!(!f.step(3, 0.0, true, t::TICK_DT));
+        assert_eq!(f.steer(vec2(1.0, 0.0), at, 1.0), None);
     }
 }

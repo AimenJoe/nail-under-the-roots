@@ -223,6 +223,8 @@ pub struct Enemy {
     pub webbed: f32,
     /// 토끼풀(0165): 지키는 자리의 가운데(아기들의 고치). 늘 여기와 플레이어 사이에 선다.
     pub guard: Option<Vec2>,
+    /// 2장 지키기(S4): 이 싸움에 든 적 — 털기면 지킬 것으로 걷는다(`wild::Raider`, 월드가 `trail`로 걸린다).
+    pub raid: Option<crate::wild::Raider>,
     /// 잠기지 않는 싸움(0321): 이 적이 깨어난 열린 싸움방(굴의 칸). 문을 넘어 쫓아오고, 그 방은 이 적들이 다 쓰러져야 비워진다.
     pub home: Option<(i32, i32)>,
     /// 문을 넘어 쫓기(0321): 이번 틱에 길을 따라 걸을 쪽 — 플레이어가 안 보일 때만 월드가 준다(0이면 서서 기다린다).
@@ -379,6 +381,7 @@ impl Enemy {
             guard: None,
             home: None,
             trail: None,
+            raid: None,
             flip_cd: 0.0,
         }
     }

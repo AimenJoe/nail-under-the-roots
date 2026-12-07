@@ -1,4 +1,4 @@
-//! 2장 들판의 그림(`src/wild.rs`): 큰 풀(바닥 깔개 + 발 줄로 정렬되는 풀 포기 두 줄)과 맴도는 바람의 꽃가루.
+//! 2장 들판의 그림(`src/wild.rs`): 큰 풀(바닥 깔개 + 발 줄로 정렬되는 풀 포기 두 줄)과 맴도는 바람의 꽃가루, 지키기의 갇힌 무리.
 //! 시험 줄의 임시 그림이다 — 코드로 찍는다. 불투명색만 쓴다(보통 섞기의 반투명은 풀 위에서 얼룩이 된다,
 //! KB `guides/pixel-art-without-an-artist.md`). 본편 그림은 판정 뒤에 타일로 받는다(`docs/chapter-2/plan.md` "사람이 할 일").
 
@@ -142,5 +142,64 @@ pub(super) fn draw_pollen(w: &World, cam: Vec2) {
                 draw_rectangle(x, y, 1.0, 1.0, POLLEN);
             }
         }
+    }
+}
+
+const HERD: Color = Color::new(0.70, 0.86, 0.50, 1.0);
+const HERD_LIT: Color = Color::new(0.86, 0.95, 0.64, 1.0);
+const HERD_EDGE: Color = Color::new(0.24, 0.40, 0.20, 1.0);
+const HERD_EYE: Color = Color::new(0.10, 0.08, 0.10, 1.0);
+const NEST: Color = Color::new(0.50, 0.40, 0.24, 1.0);
+const NEST_DARK: Color = Color::new(0.36, 0.28, 0.17, 1.0);
+/// 무리 하나하나의 자리(지킬 것 가운데에서). 버팀 칸 수만큼 앞에서부터 그린다.
+const HERD_SPOTS: [(f32, f32); 5] = [
+    (-5.0, -2.0),
+    (4.0, -3.0),
+    (-1.0, 3.0),
+    (7.0, 2.0),
+    (-8.0, 3.0),
+];
+
+/// 지키기: 털기가 파헤치는 진행 중 가장 많이 찬 것(0..1). 싸움 중이 아니거나 파헤치는 것이 없으면 `None`.
+pub(super) fn guard_dig(w: &World) -> Option<f32> {
+    w.guard.as_ref().filter(|g| g.live())?;
+    w.enemies
+        .iter()
+        .filter(|e| e.alive)
+        .filter_map(|e| e.raid.and_then(|r| r.digging()))
+        .reduce(f32::max)
+}
+
+/// 갇힌 무리(지키기의 지킬 것, 임시 그림): 밟힌 풀 자리 + 버팀 칸 수만큼의 작은 벌레(진딧물 꼴). 깎이면 잠깐 떨고,
+/// 털리면 빈 자리만, 지켜 내면 통통 뛴다. 바닥 다음, 배우 앞(작고 낮아서 정렬하지 않는다).
+pub(super) fn draw_guard(w: &World) {
+    let Some(g) = w.guard.as_ref() else { return };
+    let c = g.at.round();
+    draw_ellipse(c.x, c.y + 1.0, 13.0, 7.0, 0.0, NEST_DARK);
+    draw_ellipse(c.x, c.y + 1.0, 11.0, 5.5, 0.0, NEST);
+    for i in 0..7 {
+        // 지푸라기(덩어리가 아니라 가닥).
+        let a = i as f32 * 0.9 + 0.4;
+        let p = c + vec2(a.cos() * 9.0, a.sin() * 4.0 + 1.0);
+        draw_rectangle(p.x.round(), p.y.round(), 3.0, 1.0, NEST_DARK);
+    }
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.5).round()
+    } else {
+        0.0
+    };
+    let held = g.end == Some(crate::wild::GuardEnd::Held);
+    for (i, (dx, dy)) in HERD_SPOTS.iter().take(g.sturdy as usize).enumerate() {
+        let hop = if held {
+            ((w.time * 6.0 + i as f32 * 1.3).sin().max(0.0) * 3.0).round()
+        } else {
+            ((w.time * 2.0 + i as f32).sin() * 0.6).round().abs()
+        };
+        let p = vec2((c.x + dx + shake).round(), (c.y + dy - hop).round());
+        draw_rectangle(p.x - 3.0, p.y - 2.0, 6.0, 4.0, HERD_EDGE);
+        draw_rectangle(p.x - 2.0, p.y - 3.0, 4.0, 6.0, HERD_EDGE);
+        draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
+        draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
+        draw_rectangle(p.x + 1.0, p.y - 1.0, 1.0, 1.0, HERD_EYE);
     }
 }

@@ -190,7 +190,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 84] = [
+pub const LIST: [Entry; 85] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -770,6 +770,13 @@ pub const LIST: [Entry; 84] = [
         name: "P1 맴도는 바람",
         desc: "바람 고리 가에서 시작. 고리는 돌면서 바깥으로 민다(6초마다 2초 잦아든다). 꽃가루가 흐르는 쪽이 미는 쪽 — 가라앉으면 곧 잦아든다. 그 틈에 안쪽 잔잔한 자리(산딸기)까지 들어가 본다.",
         scenario: Scenario::Ch2Wild(Some('2')),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "P2 지키기: 갇힌 무리",
+        desc: "오른쪽 아래 들판의 갇힌 무리(초록 벌레 넷 = 버팀 4)에 네 칸 안으로 다가가면 싸움이 시작된다. 들쥐 일부는 나 말고 무리로 걸어가 파헤친다(무리 위 원판이 차면 한 마리 털림). 파헤치는 것을 한 대 치면 끊기고 그 쥐는 나를 노린다. 45초 버티거나 물결 셋을 다 잡으면 지켜 낸다(씨앗). 다 털려도 싸움만 끝난다.",
+        scenario: Scenario::Ch2Wild(Some('3')),
         prep: None,
     },
     Entry {
@@ -1490,7 +1497,9 @@ fn ch2_wild(start: Option<char>) -> World {
         LootKind::Berry,
         crate::map::cell_center(34, 15),
     ));
-    w.player.hp = (w.player.hp - 1).max(1); // 산딸기를 주울 수 있게
+    if start != Some('3') {
+        w.player.hp = (w.player.hp - 1).max(1); // 산딸기를 주울 수 있게(지키기 줄은 온 체력으로)
+    }
     w
 }
 
@@ -2389,6 +2398,97 @@ mod tests {
                 || w.juice.audio.played(crate::sfx::Id::EnemyDie)
         );
         assert!(w.time >= t::TICK_DT);
+    }
+
+    /// 지키기(S4): 다가가야 시작하고, 털기는 멀리 있는 플레이어가 아니라 무리로 가서 파헤친다 — 그냥 두면 털린다.
+    #[test]
+    fn ch2_guard_raiders_go_for_the_herd() {
+        use crate::wild::GuardEnd;
+        let mut w = build(Scenario::Ch2Wild(Some('3')));
+        w.enemies.clear();
+        w.player.hp = 999;
+        let at = w.guard.as_ref().expect("지킬 것").at;
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        assert!(
+            w.guard.as_ref().unwrap().clock.is_none(),
+            "멀면 시작 안 한다"
+        );
+        w.player.pos = at - vec2(t::GUARD_START_R - 8.0, 0.0);
+        w.tick(&Actions::default());
+        assert!(w.guard.as_ref().unwrap().live());
+        let (n, raid) = (t::GUARD_WAVES[0].1, t::GUARD_WAVES[0].2);
+        assert_eq!(w.enemies.len(), n);
+        assert_eq!(
+            w.enemies
+                .iter()
+                .filter(|e| e.raid.is_some_and(|r| r.raids))
+                .count(),
+            raid
+        );
+        // 플레이어는 멀리 비켜 선다: 털기는 그래도 무리로 간다.
+        w.player.pos = at - vec2(150.0, 0.0);
+        let mut dug = false;
+        for _ in 0..(8.0 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+            dug |= w.guard.as_ref().unwrap().sturdy < t::GUARD_STURDY;
+        }
+        assert!(dug, "털기가 무리에 닿아 파헤쳤다");
+        for e in w.enemies.iter().filter(|e| e.raid.is_some_and(|r| r.raids)) {
+            assert!(
+                e.pos.distance(at) < t::RAID_ORBIT_R + 10.0,
+                "무리 곁 {:?}",
+                e.pos
+            );
+        }
+        let mut end = None;
+        for _ in 0..(t::GUARD_TIME / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+            end = w.guard.as_ref().unwrap().end;
+            if end.is_some() {
+                break;
+            }
+        }
+        assert_eq!(end, Some(GuardEnd::Lost), "그냥 두면 털린다");
+        assert!(
+            w.enemies.iter().all(|e| e.raid.is_none()),
+            "남은 무리는 흩어진다"
+        );
+        assert!(
+            w.guard.as_ref().unwrap().clock.is_some(),
+            "다시 하기는 없다"
+        );
+    }
+
+    /// 지키기: 물결을 다 잡으면 시간 전에도 지켜 낸다 — 무리가 씨앗을 내놓는다.
+    #[test]
+    fn ch2_guard_held_when_every_wave_falls() {
+        use crate::wild::GuardEnd;
+        let mut w = build(Scenario::Ch2Wild(Some('3')));
+        w.enemies.clear();
+        let at = w.guard.as_ref().unwrap().at;
+        w.player.pos = at;
+        w.player.hp = 999;
+        w.tick(&Actions::default());
+        // 시작한 뒤 비켜 선다(곁에 서 있으면 씨앗을 바로 줍는다).
+        w.player.pos = at - vec2(150.0, 0.0);
+        let mut end = None;
+        for _ in 0..((t::GUARD_WAVES[2].0 + 2.0) / t::TICK_DT) as usize {
+            for e in w.enemies.iter_mut().filter(|e| e.raid.is_some()) {
+                e.alive = false;
+            }
+            w.tick(&Actions::default());
+            end = w.guard.as_ref().unwrap().end.or(end);
+        }
+        assert_eq!(end, Some(GuardEnd::Held));
+        assert_eq!(w.guard.as_ref().unwrap().sturdy, t::GUARD_STURDY);
+        let seeds = w
+            .loot
+            .iter()
+            .filter(|l| l.kind == LootKind::Seed && l.pos.distance(at) < 40.0)
+            .count();
+        assert!(seeds >= t::GUARD_REWARD_SEEDS, "씨앗 {seeds}");
     }
 }
 #[cfg(all(test, feature = "clip"))]

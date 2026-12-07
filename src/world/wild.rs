@@ -1,9 +1,9 @@
 //! 2장 들판의 월드 쪽(`src/wild.rs`의 지도·규칙을 얹는다 — `docs/chapter-2/systems.md` S3·S4·S5):
-//! 지역 지도로 월드 만들기, 큰 풀(느려짐·숨기·눕기), 맴도는 바람(밀기), 보이는 적이 깨는 거리, 따라오는 포포.
+//! 지역 지도로 월드 만들기, 큰 풀(느려짐·숨기·눕기), 맴도는 바람(밀기), 보이는 적이 깨는 거리, 따라오는 포포, 지키기·털기.
 
 use super::*;
 use crate::heights::Heights;
-use crate::wild::{self, Grass, Wind, REGIONS};
+use crate::wild::{self, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
 
 impl World {
     /// 지역 지도 한 장의 월드. `start`가 있으면 그 표시(`'1'`~`'9'`) 자리에서, 없으면 `P`에서 시작한다(개발 줄).
@@ -25,6 +25,11 @@ impl World {
             e.asleep = true;
             w.enemies.push(e);
         }
+        w.guard = p
+            .marks
+            .iter()
+            .find(|(m, _)| *m == GUARD_MARK)
+            .map(|(_, at)| Guard::new(*at));
         w.player.pos = at;
         w.player.prev_pos = at;
         w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
@@ -118,7 +123,119 @@ impl World {
         }
         n.pos = to;
     }
+
+    /// 지키기(S4) 한 틱 — 적 틱 뒤: 다가가면 시작, 제 시각에 물결이 솟고(털기는 절반까지), 털기가 다 파헤치면 버팀 −1.
+    /// 끝나면 남은 무리는 흩어진다 — 지켜 냈으면 무리가 씨앗을 내놓고, 털렸으면 빈 자리만 남는다(진행은 된다, 다시 하기 없음).
+    pub(super) fn guard_tick(&mut self, dt: f32) {
+        let Some(g) = self.guard.as_mut() else { return };
+        if g.end.is_some() {
+            g.advance(dt, 0);
+            return;
+        }
+        if g.begin(self.player.pos) {
+            self.juice.audio.play(sfx::Id::Rumble);
+            self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
+        }
+        if !g.live() {
+            return;
+        }
+        let at = g.at;
+        let mut waves = Vec::new();
+        while let Some(w) = g.due_wave() {
+            waves.push(w);
+        }
+        for (n, raid) in waves {
+            let turn = self.time * 1.7;
+            for i in 0..n {
+                let pos = guard_spawn(
+                    &self.room,
+                    at,
+                    turn + i as f32 * std::f32::consts::TAU / n as f32,
+                );
+                let mut e = Enemy::new(Kind::FieldMouse, pos);
+                e.raid = Some(Raider::new(i < raid, e.hp));
+                e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+                self.enemies.push(e);
+            }
+            if self.guard.as_ref().is_some_and(|g| g.next_wave > 1) {
+                self.juice.toast = Some((|s| s.enc_wave_next, 2.0));
+            }
+        }
+        // 털기: 파헤치는 자리는 `RAID_DIGGERS`까지(먼저 닿은 차례).
+        let mut digging = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && e.raid.is_some_and(|r| r.digging().is_some()))
+            .count();
+        let mut broke = 0;
+        for e in self.enemies.iter_mut().filter(|e| e.alive) {
+            let Some(r) = e.raid.as_mut() else { continue };
+            let was = r.digging().is_some() as usize;
+            let may_dig = digging - was < t::RAID_DIGGERS;
+            if r.step(e.hp, e.pos.distance(at), may_dig, dt) {
+                broke += 1;
+            }
+            digging = digging - was + r.digging().is_some() as usize;
+        }
+        let alive = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && e.raid.is_some())
+            .count();
+        let Some(g) = self.guard.as_mut() else { return };
+        for _ in 0..broke {
+            g.broke();
+        }
+        let end = g.advance(dt, alive);
+        if broke > 0 {
+            clods(&mut self.juice.fx, at, 5, GUARD_GRASS, 50.0);
+            self.juice.audio.play(sfx::Id::Break);
+            self.juice.feel.add_trauma(t::GUARD_BREAK_SHAKE);
+        }
+        let Some(end) = end else { return };
+        // 싸움이 끝났다: 남은 무리는 흙 속으로 흩어진다(아무것도 떨어뜨리지 않는다).
+        let (gone, stay): (Vec<Enemy>, Vec<Enemy>) = std::mem::take(&mut self.enemies)
+            .into_iter()
+            .partition(|e| e.alive && e.raid.is_some());
+        self.enemies = stay;
+        for e in gone {
+            clods(&mut self.juice.fx, e.pos, 6, DIRT, 60.0);
+            puff(&mut self.juice.fx, e.pos, 2, self.biome.dust(), 8.0, 0.5);
+        }
+        match end {
+            GuardEnd::Held => {
+                for _ in 0..t::GUARD_REWARD_SEEDS {
+                    self.push_loot(Loot::spawn(LootKind::Seed, at));
+                }
+                self.juice.audio.play(sfx::Id::Unbind);
+            }
+            GuardEnd::Lost => {
+                puff(&mut self.juice.fx, at, 6, GUARD_GRASS, 7.0, 0.6);
+                self.juice.audio.play(sfx::Id::WallHit);
+            }
+        }
+    }
 }
 
 /// 풀을 쳤을 때 날리는 검불.
 const GRASS_CHAFF: Color = Color::new(0.62, 0.80, 0.36, 1.0);
+
+/// 갇힌 무리 둘레의 검불(버팀이 깎일 때).
+const GUARD_GRASS: Color = Color::new(0.74, 0.86, 0.48, 1.0);
+
+/// 물결이 솟는 자리: 지킬 것에서 `GUARD_SPAWN_R`, 각도 `a`부터 돌려 가며 걸을 수 있고 바람이 없고 같은 단인 첫 자리.
+fn guard_spawn(room: &Room, at: Vec2, a: f32) -> Vec2 {
+    for k in 0..24 {
+        for r in [t::GUARD_SPAWN_R, t::GUARD_SPAWN_R * 0.7] {
+            let ang = a + k as f32 * 0.26;
+            let p = at + vec2(ang.cos(), ang.sin()) * r;
+            if !room.is_solid(p, 7.0)
+                && room.wind.as_ref().is_none_or(|w| w.at(p).is_none())
+                && room.same_level(p, at)
+            {
+                return p;
+            }
+        }
+    }
+    at
+}

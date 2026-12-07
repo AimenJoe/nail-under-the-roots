@@ -1085,6 +1085,7 @@ impl Renderer {
         self.draw_biome_card(base, w);
         self.draw_boss_card(base, w);
         draw_exit_mark(base, w);
+        draw_guard_mark(base, w);
         let ui = &base.pin(0, -1);
         if let Some((r, lines, a)) = toast_box(ui, w) {
             let line_h = crate::ui::FONT_PX + 2.0;
@@ -1103,6 +1104,7 @@ impl Renderer {
         draw_boss_bar(ui, w, left_end);
         draw_deep_bar(ui, w, left_end);
         draw_fight_bar(ui, w, left_end);
+        draw_guard_bar(ui, w, left_end);
         draw_hud_screen(w, base.scale, base.ox, base.oy, gamepad_count);
     }
 

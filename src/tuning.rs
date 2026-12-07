@@ -1200,3 +1200,33 @@ pub const TAIL_SPEED: f32 = 112.0;
 pub const TAIL_CRUMB: f32 = 4.0;
 /// 깨어 있는 적이 플레이어에게서 이 안에 있으면 포포는 웅크린다.
 pub const TAIL_HIDE_R: f32 = 150.0;
+
+// ── 2장 P2: 지키기·털기(`docs/chapter-2/systems.md` S4 "지키기"의 출발값, `src/wild.rs` `Guard`·`Raider`) ──
+/// 지킬 것에서 이 안으로 들어서면 싸움이 시작된다.
+pub const GUARD_START_R: f32 = 64.0;
+/// 버팀 칸(갇힌 무리 — `regions.md` herd).
+pub const GUARD_STURDY: u8 = 4;
+/// 버틸 시간. 다 되면 남은 무리는 흩어진다(이김).
+pub const GUARD_TIME: f32 = 45.0;
+/// 물결: (싸움이 시작되고 몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 털기는 그 물결의 절반까지(S4).
+pub const GUARD_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (15.0, 3, 1), (30.0, 4, 2)];
+/// 물결이 솟는 자리: 지킬 것에서 이만큼 떨어진 둘레.
+pub const GUARD_SPAWN_R: f32 = 100.0;
+/// 털기의 걸음 = 플레이어 걷기의 이 배(억울하지 않게 — 따라잡을 수 있다).
+pub const RAID_SPEED: f32 = 0.6;
+/// 털기가 지킬 것에 닿았다고 보는 거리(가운데끼리).
+pub const RAID_REACH: f32 = 16.0;
+/// 파헤치기: 예고 원판이 다 차기까지. 다 차면 버팀 −1, 그 적은 물러났다(`RAID_BACK`) 다시 온다.
+pub const RAID_DIG: f32 = 2.5;
+pub const RAID_BACK: f32 = 1.5;
+/// 털기를 한 대라도 치면 이만큼 플레이어를 노린다(끊기).
+pub const RAID_ANGRY: f32 = 8.0;
+/// 한 번에 파헤치는 것은 이만큼까지. 나머지는 이 거리에서 둘레를 돈다.
+pub const RAID_DIGGERS: usize = 2;
+pub const RAID_ORBIT_R: f32 = 30.0;
+/// 지킬 것 위 예고 원판의 반지름.
+pub const GUARD_DISK_R: f32 = 14.0;
+/// 지켜 냈을 때 무리가 내놓는 씨앗.
+pub const GUARD_REWARD_SEEDS: usize = 5;
+/// 버팀이 한 칸 깎일 때의 흔들림.
+pub const GUARD_BREAK_SHAKE: f32 = 0.15;

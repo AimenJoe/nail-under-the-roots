@@ -1143,6 +1143,14 @@ pub(super) fn draw_telegraphs(
         let k = crate::enemy::tele_progress(c.time + t::SPORE_DEATH_DELAY, t::SPORE_DEATH_DELAY);
         draw_tele_disk(c.pos, t::SPORE_CLOUD_R, k);
     }
+    // 2장 지키기(S4): 털기가 파헤치는 동안 지킬 것 위에 원판이 찬다 — 가장 많이 찬 것 하나(다 차면 버팀 −1).
+    if let Some(k) = super::wild::guard_dig(w) {
+        draw_tele_disk(
+            w.guard.as_ref().map_or(Vec2::ZERO, |g| g.at),
+            t::GUARD_DISK_R,
+            k,
+        );
+    }
     for e in w.enemies.iter().filter(|e| e.alive && !e.asleep) {
         let sp = e.sp();
         let pos = lerp(e.prev_pos, e.pos, alpha);

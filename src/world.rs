@@ -257,6 +257,8 @@ pub struct World {
     pub adv: Adventure,
     /// 2장: 따라오는 포포가 밟는 자취(`wild::Trail`). 포포의 몸은 `npc`.
     pub trail: crate::wild::Trail,
+    /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
+    pub guard: Option<crate::wild::Guard>,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -355,6 +357,7 @@ impl World {
             tell_mul: 1.0,
             adv: Adventure::default(),
             trail: crate::wild::Trail::default(),
+            guard: None,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,
@@ -448,6 +451,7 @@ impl World {
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
         self.tick_tail(dt);
+        self.guard_tick(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
         self.ledge_falls(&mut deaths);
@@ -1008,6 +1012,8 @@ impl World {
             self.chase = None;
         }
         let gust = crate::wild::gust(self.time);
+        // 2장 지키기: 털기는 플레이어가 아니라 지킬 것으로 걷는다(`wild::Raider::steer`).
+        let guard_at = self.guard.as_ref().filter(|g| g.live()).map(|g| g.at);
         for e in self.enemies.iter_mut().filter(|_| !frozen) {
             // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
             // 쫓는 적은 길이 없으면(잠긴 문 너머) 그 자리에서 기다리고, 방 안의 적은 예전처럼 곧게 온다.
@@ -1023,6 +1029,12 @@ impl World {
                     }
                     f.steer(e.pos, r).or(chaser.then_some(Vec2::ZERO))
                 });
+            if let (Some(at), Some(r)) = (guard_at, e.raid) {
+                let pace = (t::RAID_SPEED * t::PLAYER_SPEED / e.speed().max(1.0)).min(1.0);
+                if let Some(d) = r.steer(e.pos, at, pace) {
+                    e.trail = Some(d);
+                }
+            }
             // 흰 실 그물(0165): 걷는 적은 느려진다. 나는 것·보스는 그대로.
             e.webbed = (e.webbed - dt).max(0.0);
             if !self.room.webs.is_empty() && !e.flying() && !e.is_boss() {
