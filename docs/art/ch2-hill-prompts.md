@@ -1,0 +1,268 @@
+# 2장 첫 지역(햇볕 언덕) 그림 프롬프트
+
+`docs/chapter-2/plan.md` "사람이 할 일"의 M1 ◆1 뒤 항목: 라미 · 등짐 진 포포 · 개미 · 풍뎅이 · 작은 거미 · 호박벌 · 황새 두두 · 초상화 라미.
+누가 무엇인지는 `docs/chapter-2/regions.md` "햇볕 언덕"(적 표·주인 표)과 `docs/chapter-2.md` "사람"(라미·두두). 그림 규칙은 0203, 받는 틀은 0220(이웃)·0221(잡몹)·0308(영상 칸).
+
+## 0. 쓰는 법
+
+### 지키는 것(앞서 배운 것)
+- **2장의 적은 물들지 않았다**(`chapter-2.md` [고침] 3, A3): 붉은 눈·보라 실·보라 뿌리를 그리지 않는다. 1장 잡몹 틀(`mob-sprite-prompts.md`)의 "corrupted by purple threads" 문장은 **빼고** 아래 2장 틀을 쓴다. 말 없는 벌레붙이 — 제 일을 하는 진짜 벌레를 귀엽게, 무섭지 않게.
+- **대화마다 새로**, 붙이는 그림은 한두 장. 붙인 캐릭터의 생김새는 따라 그려진다(0206·0224·0238 — Naïl·포포·보리 그림을 붙이면 섞인다). 그림체는 사장이 좋다고 한 판 `tools/art/sources/ai/sprites/ref/ref_redo_style.png`(모모·도토·포포·수수·보리)만.
+- **크기는 글로, 다만 견줄 것을 짚어서**("as tall as the raccoon in the reference"). 줄이는 것은 우리(변환기)가 한다 — 시트에서는 칸마다 같은 크기·같은 블록 크기만 지키면 된다.
+- **가는 것은 굵게**: 소금쟁이 다리가 줄이며 끊겼다(0275). 벌레의 다리·더듬이·거미줄은 "at least 3 pixel blocks wide, with an outline".
+- **적은 한 색 어두운 외곽선**: 작은 그림에서 먼저 보여야 하는 것은 곁의 색을 따르는 외곽선보다 한 색이 안전하다(KB `reference/assets/agent-sprite-forge-small-sprite-lessons.md`). 이웃(라미·포포)은 Naïl v5처럼 변환기가 곁의 색 외곽선을 입힌다.
+- **풀밭 위에서 읽혀야 한다**: 햇볕 언덕 바닥은 밝은 풀색이다. 초록·연두 몸은 피한다(풍뎅이는 구릿빛, 거미는 잿빛 갈색).
+- **걷기는 영상에서**(0308): 따로 그린 네 칸은 걸음마다 튄다. 이웃 걷기는 시트의 서기 칸을 첫 칸으로 둔 영상(16:9 첫 칸 + "카메라·비율 유지")에서 칸을 뽑는다. 잡몹은 1장처럼 시트 두 칸.
+- **자세는 원본을 붙여 다르게 할 것만**: 받은 시트를 붙이고 "같은 캐릭터·같은 크기·같은 블록, 이 자세만"(Naïl v5 시트 B, 무무 풀린 모습).
+- 받은 원본은 ✦를 `python3 tools/art/strip_logo.py <파일>`로 먼저 지운다(0133). 해상도는 고를 수 있으면 가장 크게.
+
+### 차례(권하는 것)
+1. **잡몹 넷**(개미·풍뎅이·작은 거미·호박벌) — 서로 기대지 않는다. 받는 대로 P2·지금 시험 줄의 들쥐 대역을 바꾼다.
+2. **라미·두두 생김새 여섯 안** → 사장이 고른다(판정 설문에 실제 크기로 줄인 시안과 함께 — Claude가 만든다).
+3. 고른 안으로 **시트** → 라미 **걷기 영상** → 라미 **캐릭터 시트와 초상화**.
+4. **등짐 진 포포**는 언제든(지금 포포 원본을 고쳐 그린다).
+
+| 받은 것 | 이름(`tools/art/sources/ai/` 아래) | Claude가 하는 것 |
+|---|---|---|
+| 잡몹 넷 | `sprites/ant_v1.png`·`beetle_v1.png`·`spider_v1.png`·`bumblebee_v1.png` | `mobs_ai.py` 표 `MOBS`에 한 줄씩(24칸, 호박벌은 32칸 — 날개) |
+| 라미 여섯 안 · 두두 여섯 안 | `sprites/rami_concepts.png`·`dudu_concepts.png` | 실제 크기로 줄인 시안·한 색 실루엣 시험 → 설문 |
+| 라미 시트 · 걷기 영상 | `sprites/rami_v1.png`·`rami_walk_v1.gif` | `neighbors_ai.py` `SHEETS`에 `rami`(32칸) |
+| 라미 캐릭터 시트 · 초상화 | `sheets/rami.png` · `rami_normal.png`·`rami_happy.png`·`rami_worried.png` | `ai_portraits.py` → 초상화 칸 |
+| 두두 시트 | `sprites/dudu_v1.png`·`dudu_v1b.png` | `mobs_ai.py`(64칸, 무무 56칸과 같은 길) |
+| 등짐 진 포포 | `sprites/popo_pack_v1.png`·`popo_pack_walk_v1.png`·`popo_pack_acts_v1.png` | `neighbors_ai.py`에 `popo_pack`(같은 상자로 자른다) |
+
+## 1. 잡몹 넷(새 대화마다 `ref_redo_style.png` 한 장)
+
+게임 크기(외곽선까지 키, 오른쪽을 본 옆모습): 개미 약 9px(길이 약 16) · 풍뎅이 약 12px · 작은 거미 약 9px · 호박벌 약 13px(날개까지).
+칸은 1장 잡몹(0221)과 같은 뜻 + 2장에서 더 쓰는 칸 하나(일곱째). 4열 × 2줄.
+
+### 개미 (체력 1, 줄지어 온다 · 물고 늘어진다 · 털기의 기본 — 무리를 파헤친다)
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a busy little WOOD ANT, warm reddish-brown with a darker head and abdomen, a big round head with two
+bent antennae, small strong mandibles, three clear body parts and six legs. It is a real bug drawn as a cute game
+creature: stubborn and hard-working, a little grumpy, never scary. It is NOT evil or corrupted: glossy black eyes
+with one white highlight, no red glow, no purple threads, no mouth line. Draw the legs and antennae THICK and bold
+(at least 3 pixel blocks wide), because the game shrinks the sheet a lot and thin lines disappear.
+Dark plum outline (#2B1D2A) of one color around the whole silhouette.
+
+Size: the ant is about one third as tall as the raccoon in the reference, and long and low.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT (never a back view or front view).
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects.
+1. standing   2. walking (legs on one side forward)   3. walking (the other legs forward)   4. head low, mandibles
+open, about to bite   5. lunging forward, biting   6. hurt (flinching back, eyes squeezed shut)
+7. digging: head down, front legs scraping the ground hard   8. knocked out: lying on its back, legs curled up,
+eyes closed (dazed, not dead)
+```
+
+### 풍뎅이 (체력 4, 짧은 돌진 · 앞에서 치면 튕긴다 · 받아치거나 벽에 박으면 2초 뒤집힌다 — 배가 약점)
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a round, sturdy CHAFER BEETLE with a shiny COPPER-BRONZE shell (never green), a small dark head with
+a short blunt horn-like ridge on the front, short fan-tipped antennae, six stout legs and a soft PALE CREAM belly.
+It is a real bug drawn as a cute game creature: heavy, stubborn, a little clumsy, never scary. It is NOT evil or
+corrupted: small glossy black eyes with one white highlight, no red glow, no purple threads, no mouth line.
+Make the shell look hard (a bright highlight band on top), and the belly look soft. Draw the legs THICK and bold
+(at least 3 pixel blocks wide). Dark plum outline (#2B1D2A) of one color around the whole silhouette.
+
+Size: the beetle is about half as tall as the raccoon in the reference.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT, except frame 7.
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects.
+1. standing   2. walking (legs on one side forward)   3. walking (the other legs forward)   4. crouched low, head
+down, about to charge   5. charging forward, shell tilted forward   6. hurt (bounced back, eyes squeezed shut)
+7. flipped onto its back: the pale belly up, all six legs waving in the air, dizzy   8. knocked out: lying on its
+side, legs curled, eyes closed (dazed, not dead)
+```
+
+### 작은 거미 (체력 2, 풀 사이 줄 곁에 숨었다가 줄에 닿은 것에게 뛴다)
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a tiny fuzzy JUMPING SPIDER, warm grey-brown with one cream stripe across the back, a round fluffy
+body, short thick legs, and two BIG round front eyes with white highlights (very cute, like a jumping spider
+really looks). It is a real bug drawn as a cute game creature: curious and quick, never scary. It is NOT evil or
+corrupted: no red glow, no purple threads, no mouth line, no fangs showing. Draw the legs THICK and bold (at least
+3 pixel blocks wide) — fewer, thicker legs read better than eight thin ones. Dark plum outline (#2B1D2A) of one
+color around the whole silhouette.
+
+Size: the spider is about one third as tall as the raccoon in the reference.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT (never a back view or front view).
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects, no web.
+1. standing   2. walking (legs on one side forward)   3. walking (the other legs forward)   4. crouched very low,
+front legs raised, about to jump   5. jumping forward through the air, legs stretched forward   6. hurt (flinching
+back, big eyes squeezed shut)   7. hiding: pressed flat against the ground, only the big eyes peeking up
+8. knocked out: lying on its back, legs curled up, eyes closed (dazed, not dead)
+```
+
+### 호박벌 (정예, 체력 12, 꽃 둘레를 돈다 · 꽃가루 구름 · 돌진 뒤 꽃줄기에 박혀 1.5초 어질 — 늘 난다)
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a big, round, fuzzy BUMBLEBEE, a warm golden-yellow and dark brown striped body (wide clear stripes),
+a fluffy collar, small round wings, short legs with orange pollen balls on the back legs, a tiny stinger.
+It is a real bug drawn as a cute game creature: proud, busy and grumpy about anyone near its flowers, never scary.
+It is NOT evil or corrupted: glossy black eyes with one white highlight, no red glow, no purple threads, no mouth
+line. Draw the wings as solid pale shapes with an outline (not thin lines, not see-through). Dark plum outline
+(#2B1D2A) of one color around the whole silhouette.
+
+Size: the bumblebee is about half as tall as the raccoon in the reference, round and chubby. It is always flying.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT (never a back view or front view).
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects, no
+flowers, no pollen cloud (the game draws them).
+1. hovering, wings up   2. hovering, wings down   3. flying forward, wings up   4. reared back, stinger end tucked,
+about to dash   5. dashing forward, body stretched, wings blurred back   6. hurt (flinching back, eyes squeezed
+shut)   7. stuck: head-first into a short green plant stem, legs and wings flailing, dizzy (draw only that short
+piece of stem)   8. knocked out: fallen on its back on the ground, wings folded, eyes closed (dazed, not dead)
+```
+
+## 2. 라미 · 두두 — 1단계 생김새 여섯 안(새 대화마다 `ref_redo_style.png` 한 장)
+
+### 라미 (들쥐, 언덕의 길잡이 — 요즘 길을 잃어 기가 죽었다. 사건 뒤 지도를 그리기 시작한다. 보리의 무리)
+```
+Character design exploration for a NEIGHBOR character in a cute top-down pixel art action game: RAMI, a young
+FIELD MOUSE who is the guide of a sunny grassy hill. Lately the paths keep changing and Rami keeps getting lost, so
+Rami is a little downcast and unsure — gentle, earnest, easy to like. Later Rami will start drawing maps.
+The attached sprites are the STYLE reference (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light
+from the top-left, warm cozy colors). The old mouse chief in the reference is from the same field-mouse folk, but
+Rami must look clearly different from him: young, smaller, lighter fur. Do not redraw the attached characters.
+
+Draw SIX different designs of Rami in a 3x2 grid, each standing in a 3/4 top-down view facing right, each about as
+tall as the raccoon in the reference. Solid magenta background (#FF00FF), no text, no shadows.
+Every design must read as a young field mouse from its silhouette alone, even when shrunk to 24 pixels tall:
+big round ears with pink insides, a pink nose, a long thin pink tail (drawn thick enough to survive shrinking),
+big gentle dark eyes with a white highlight, warm sandy or golden-brown fur with a cream belly, no mouth line.
+Give each design a guide's things: a small walking stick or reed, a little shoulder satchel, a folded paper or a
+bit of charcoal for marking the way. Vary the six: slim and tall ears / round and chubby / a woven grass cap /
+a leaf-green neckerchief / a big satchel and tiny body / holding the stick in both paws, worried.
+Never green fur or green clothes as the main color (the game's ground is bright grass).
+```
+
+### 두두 (황새, 햇볕 언덕의 주인 — 말이 없고 부리를 딱딱 부딪친다. 길을 잃고 떠밀려 와 외나무에 해마다 커지는 둥지를 쌓는다. 무섭지 않다)
+```
+Character design exploration for the BOSS of a region in a cute top-down pixel art action game: DUDU, a WHITE
+STORK who lost its way on the wind and keeps piling twigs onto a huge nest on a lone tree. Dudu has no voice and
+talks by clattering its beak. Dudu is not a villain: big, stubborn, worried about its nest, a little tired and
+lonely, and in the end gentle. The attached sprites are the STYLE reference (chunky pixels, dark plum 1px outline,
+soft 3-4 tone shading, light from the top-left, warm cozy colors). Do not redraw the attached characters.
+
+Draw SIX different designs of Dudu in a 3x2 grid, each standing in a 3/4 top-down view facing right, each about
+TWO AND A HALF times as tall as the raccoon in the reference. Solid magenta background (#FF00FF), no text, no
+shadows. Every design must read as a white stork from its silhouette alone, even when shrunk to 56 pixels tall:
+a white body, black flight feathers at the wing ends, a long straight RED beak and long RED legs (drawn thick
+enough to survive shrinking), a kind dark eye with a white highlight. Keep it cute and rounded: a soft round body,
+a slightly big head. Vary the six: tall and elegant / round and fluffy / a few twigs and straws stuck in its
+feathers / ruffled windswept feathers / an old one with a slightly crooked beak tip / holding a long twig in its
+beak. Never draw red glowing eyes, purple threads or anything scary.
+```
+
+## 3. 2단계 시트(고른 안을 받은 뒤)
+붙이는 것: **고른 안**(Claude가 1단계 원본에서 잘라 `sprites/ref/ref_rami_pick.png`·`ref_dudu_pick.png`로 둔다) + **그림체 판** `ref_redo_style.png`.
+
+### 라미 시트 — 서기·말하기·기쁨·지도 그리기·시무룩(이웃 칸, 0220)
+```
+Redraw the young field mouse from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style
+of the second attached image (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left).
+The second image is only a style reference: do not draw those animals. Keep Rami's design exactly as in the first
+image (fur colors, ears, tail, clothes and the guide's things). The big shiny eye and the pink nose must be visible
+in every frame except where noted. The fur stays clearly lighter than the outline in every frame.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no effects. Every frame the same character size and the same pixel block size, facing right in a 3/4
+top-down view, feet on the same baseline.
+Row 1: (1) idle: standing, a little hunched, holding the stick; (2) idle breathing: body 1 pixel lower;
+       (3) pointing the way ahead with the stick, ears up.
+Row 2: (1) happy: eyes closed in a smile, ears up, both paws raised; (2) drawing: sitting and drawing on a small
+       paper on its knees with a bit of charcoal, looking down; (3) downcast: ears drooping, looking at the ground.
+```
+걷기는 영상으로(아래).
+
+### 라미 걷기 영상(받은 시트의 서기 칸을 16:9 첫 칸으로)
+첫 칸: Claude가 받은 시트의 서기 칸을 마젠타 16:9 판 가운데에 키워 둔다(`sprites/ref/ref_rami_walk_first.png`). 이것을 첫 칸으로:
+```
+Keep the camera fixed. Keep the field mouse's size, proportions, colors and pixel art style exactly as in the first
+frame, always seen from the side, facing right. The mouse walks in place: short steps, one foot then the other,
+the stick swinging gently, ears and tail bobbing a little. Plain magenta background, no camera movement, no zoom,
+no extra objects, no text, no impact effects. 3 seconds, a smooth loop.
+```
+
+### 라미 캐릭터 시트 · 초상화(`nano-banana-prompts.md` 0-1·0-2 틀)
+- 캐릭터 시트: 0-1 틀, 첨부 = 고른 안 + 그림체 참고 `sheets/popo.png`(포포와 대화창에 나란히 선다). 캐릭터 글:
+  `Rami: a young field mouse, the hill's guide, with warm sandy-brown fur, a cream belly, big round ears with pink insides, a pink nose, a long thin pink tail, big gentle dark eyes, a small shoulder satchel and a walking stick. Gentle, earnest, a little unsure.` (고른 안의 옷·물건으로 고친다)
+- 초상화(0-2, 88×88, 시트만 첨부, 상징 = `the top of the walking stick held in one paw`): 보통 `calm but a little downcast, ears slightly lowered` · 기쁨 `happy, eyes closed in a smile, ears up` · 걱정 `worried, ears drooping, holding the stick close`. 표정은 늘 보통 그림을 고친다.
+
+### 두두 시트 — 두 장(3×2씩, 칸이 크다)
+게임 칸 64(키 약 56px). 1장(`dudu_v1.png`)을 받은 뒤, 2장(`dudu_v1b.png`)은 **받은 1장을 붙여** "같은 새, 같은 크기, 같은 블록"으로.
+```
+Redraw the white stork from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of the
+second attached image (chunky pixels, dark plum outline, soft 3-4 tone shading, light from the top-left). The second
+image is only a style reference: do not draw those animals. Keep Dudu's design exactly as in the first image.
+Dudu is a boss but not a villain: never red glowing eyes, purple threads or anything scary. The beak and the legs
+stay thick and bold in every frame. Dark plum outline (#2B1D2A) of one color around the whole silhouette.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no effects, no motion lines. Every frame the same bird size and the same pixel block size, side view
+facing RIGHT, feet on the same baseline.
+Row 1: (1) standing; (2) standing, breathing: body 1 pixel lower; (3) walking: one long leg stepping forward.
+Row 2: (1) beak clatter: head thrown back, beak pointing up and open (how a stork "talks"); (2) beak thrust
+       wind-up: neck pulled back like a spring, beak aimed forward; (3) beak thrust: neck shot forward low and
+       straight, beak at ground level.
+```
+2장:
+```
+Using the attached sprite sheet of Dudu the white stork (same bird, same size, same pixel block size, same colors
+and outline), draw six more frames in the same pixel style. 2 rows x 3 frames, evenly spaced on a solid magenta
+background (#FF00FF), no text, no grid lines, no shadows, no ground, no feathers flying, no wind lines, side view
+facing RIGHT, feet on the same baseline. The beak and the legs stay thick and bold. Never scary.
+Row 1: (1) beak stuck: the beak driven into the ground, tail up, wings flapping helplessly; (2) wing sweep: both
+       wings spread wide and low, body turning; (3) wing gust: leaning back, both wings beating forward hard.
+Row 2: (1) carrying a long twig crosswise in its beak, walking; (2) hurt: flinching back, feathers ruffled, eye
+       squeezed shut; (3) tired: sitting down on its folded legs, head low, eye half closed (the fight is over,
+       not dead).
+```
+
+## 4. 등짐 진 포포(지금 포포 원본을 고쳐 그린다 — 칸이 1px까지 같아야 같은 상자로 자른다)
+마을 밖의 포포(`systems.md` "등짐과 병"): 접은 좌판을 등에 지고 샘물 병을 허리에 찬다. **두건은 쓰지 않는다**(사장).
+
+### 4-1. 서기·말하기·기쁨(첨부: `sprites/popo_v1.png`, ✦ 지운 판)
+```
+Edit this image, the pixel art sprite sheet of Popo the raccoon. Give Popo the travel pack in every frame: a folded
+market stall strapped on the back (two short wooden boards folded flat, two short posts, and a red-and-cream striped
+cloth rolled up and tied on top with rope), and a small corked glass bottle of spring water hanging at the hip on a
+cord. The pack sits behind the shoulders and never covers the face or the arms. No hood, no hat. Keep everything
+else exactly the same: the same frames, the same poses, the same size and position of every frame, the same
+outline, the same solid magenta background (#FF00FF) and the same pixel style. No text, no grid lines, no shadows.
+```
+
+### 4-2. 걷기(첨부: `sprites/popo_walk_v1.png`)
+위 글의 첫 줄을 `Edit this image, the walk cycle sprite sheet of Popo the raccoon.`로 바꿔 그대로. 등짐이 걸음마다 1px 들썩이는 것은 우리가 하지 않아도 된다(몸을 따라간다).
+
+### 4-3. 읽기·웅크리기(첨부: 4-1에서 받은 `popo_pack_v1.png`)
+읽기: 병의 물로 손을 적시고(0.5초) 땅의 흔적에 손·코를 댄다(S3). 웅크리기: 싸움이 나면 그 자리에 웅크린다(P1).
+```
+Using the attached sprite sheet of Popo the raccoon with the travel pack (same character, same size, same pixel
+block size, same colors, outline and pack), draw four new frames in the same pixel style. 1 row x 4 frames, evenly
+spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows, no ground, no effects, no water
+drops (the game draws them), facing right in a 3/4 top-down view, feet on the same baseline.
+(1) wetting a paw: tipping the little bottle onto one front paw; (2) reading the ground: crouched, the wet paw
+touching the ground, nose low and sniffing, eyes open and focused; (3) hiding: crouched low with the pack on top,
+both paws over the head, eyes squeezed shut; (4) peeking: still crouched low, one eye open, looking forward.
+```
+
+## 5. 받은 뒤(Claude)
+- 잡몹: `mobs_ai.py` `MOBS`에 한 줄(원본 칸 → 게임 칸 `order`, 일곱째 칸은 개미 = 털기의 파헤치기, 풍뎅이 = 뒤집힘 `State::Flip`, 거미 = 숨기, 호박벌 = 박힘). 2장의 적은 표지 옮기기(붉은 눈·보라 뿌리)를 하지 않는다.
+- 게임에 얹은 시안을 실제 크기·밝은 풀밭 위로 찍어 설문에 올리고, 흑백·색약 화면(`tools/a11y/cvd.py`)으로 적이 풀밭에서 갈리는지 본다.
+- 받은 것·고친 말은 이 문서 끝에 날짜와 함께 적는다(무엇이 바뀌어 왔는지 — 다음 지역의 프롬프트가 거기서 배운다).
