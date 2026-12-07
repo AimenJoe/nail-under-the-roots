@@ -225,6 +225,8 @@ pub struct Enemy {
     pub guard: Option<Vec2>,
     /// 2장 지키기(S4): 이 싸움에 든 적 — 털기면 지킬 것으로 걷는다(`wild::Raider`, 월드가 `trail`로 걸린다).
     pub raid: Option<crate::wild::Raider>,
+    /// 2장 보이는 적(S4): 제 자리 — 멀리 끌려가면 돌아가 다시 잔다(`wild::Leash`).
+    pub leash: Option<crate::wild::Leash>,
     /// 잠기지 않는 싸움(0321): 이 적이 깨어난 열린 싸움방(굴의 칸). 문을 넘어 쫓아오고, 그 방은 이 적들이 다 쓰러져야 비워진다.
     pub home: Option<(i32, i32)>,
     /// 문을 넘어 쫓기(0321): 이번 틱에 길을 따라 걸을 쪽 — 플레이어가 안 보일 때만 월드가 준다(0이면 서서 기다린다).
@@ -241,6 +243,9 @@ pub struct Projectile {
     pub alive: bool,
     /// 패링으로 되돌린 것: 적을 때리고 플레이어는 맞지 않는다.
     pub friendly: bool,
+    /// 2장 T2 탄의 단: 쏜 자리의 단(비트, `Heights::mask`). 0이면 첫 틱에 정한다. 자기 단 밖(비탈로 올라가거나 턱 너머)으로
+    /// 나가면 사라지고, 다른 단의 것은 맞히지 않는다.
+    pub level: u8,
 }
 
 impl Projectile {
@@ -254,6 +259,27 @@ impl Projectile {
         if room.is_solid(self.pos, self.radius()) {
             self.alive = false;
         }
+        if let Some(h) = room.heights.as_ref() {
+            if self.level == 0 {
+                self.level = h.mask(self.prev_pos);
+            }
+            // 비탈(두 단)에서 쏜 것은 들어선 단으로 좁힌다. 어느 단도 겹치지 않으면 땅·옆면에 막혔다.
+            let here = h.mask(self.pos) & self.level;
+            if here == 0 {
+                self.alive = false;
+            } else {
+                self.level = here;
+            }
+        }
+    }
+
+    /// 이 탄이 `at`의 것에 닿을 수 있나(같은 단 — 높낮이가 없거나 단을 아직 모르면 늘).
+    pub fn reaches(&self, room: &Room, at: Vec2) -> bool {
+        self.level == 0
+            || room
+                .heights
+                .as_ref()
+                .is_none_or(|h| h.mask(at) & self.level != 0)
     }
 }
 
@@ -382,6 +408,7 @@ impl Enemy {
             home: None,
             trail: None,
             raid: None,
+            leash: None,
             flip_cd: 0.0,
         }
     }

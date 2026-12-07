@@ -227,6 +227,7 @@ fn juicy_worm_revives_on_death() {
             vel: Vec2::ZERO,
             alive: true,
             friendly: false,
+            level: 0,
         });
     };
     let mut w = World::new();

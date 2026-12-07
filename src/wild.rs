@@ -344,6 +344,89 @@ impl Trail {
     }
 }
 
+/// 보이는 적의 제 자리(S4): 제 자리에서 `LEASH_R` 넘게 끌려가 `LEASH_TIME`이 지나면 돌아가 다시 잔다.
+/// 돌아가는 동안은 싸우지 않는다. 맞으면 다시 싸운다(시계도 처음부터).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Leash {
+    pub nest: Vec2,
+    /// 멀리 나가 있은 시간.
+    away: f32,
+    /// 돌아가는 중.
+    pub going: bool,
+    /// 지난 틱의 체력 — 줄었으면 맞은 것.
+    hp: i32,
+    /// 돌아가는 동안 가장 가까웠던 거리와 그 뒤로 지난 시간(막혔나).
+    best: f32,
+    stuck: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LeashStep {
+    /// 할 일 없음(보통 적처럼).
+    Stay,
+    /// 제 자리로 걷는다(단위 벡터).
+    Walk(Vec2),
+    /// 닿았다 — 다시 잔다.
+    Home,
+    /// 길이 막혔다 — 땅을 파고 제 자리에서 솟아 잔다.
+    Dig,
+}
+
+impl Leash {
+    pub fn new(nest: Vec2, hp: i32) -> Self {
+        Leash {
+            nest,
+            away: 0.0,
+            going: false,
+            hp,
+            best: f32::MAX,
+            stuck: 0.0,
+        }
+    }
+
+    /// 깨어 있는 동안 한 틱.
+    pub fn step(&mut self, pos: Vec2, hp: i32, dt: f32) -> LeashStep {
+        if hp < self.hp {
+            self.going = false;
+            self.away = 0.0;
+        }
+        self.hp = hp;
+        let d = self.nest - pos;
+        let dist = d.length();
+        if self.going {
+            if dist <= t::LEASH_HOME {
+                self.going = false;
+                self.away = 0.0;
+                return LeashStep::Home;
+            }
+            if dist < self.best - 1.0 {
+                self.best = dist;
+                self.stuck = 0.0;
+            } else {
+                self.stuck += dt;
+            }
+            if self.stuck >= t::LEASH_STUCK {
+                self.going = false;
+                self.away = 0.0;
+                return LeashStep::Dig;
+            }
+            return LeashStep::Walk(d / dist);
+        }
+        self.away = if dist > t::LEASH_R {
+            self.away + dt
+        } else {
+            0.0
+        };
+        if self.away >= t::LEASH_TIME {
+            self.going = true;
+            self.best = dist;
+            self.stuck = 0.0;
+            return LeashStep::Walk(d / dist);
+        }
+        LeashStep::Stay
+    }
+}
+
 /// 지키기(S4 "지키기", `regions.md` herd — 햇볕 언덕의 갇힌 무리): 지킬 것 하나, 버팀 칸, 버틸 시간, 물결.
 /// 플레이어가 `GUARD_START_R` 안으로 들어서면 시작한다. 버팀이 0이 되면 진다 — 싸움이 끝날 뿐 진행은 된다(다시 하기 없음).
 /// 시간을 버티거나 물결을 다 잡으면 이긴다. 적 하나하나의 차례는 `Raider`.
@@ -664,6 +747,46 @@ mod tests {
         tr.leave(far);
         let caught = tr.follow(stay, far, 2.0);
         assert!(caught.distance(far) <= t::TAIL_FAR, "{caught:?}");
+    }
+
+    /// 보이는 적의 제 자리: 멀리 끌려가 5초면 돌아가고, 닿으면 잔다. 돌아가다 맞으면 다시 싸운다.
+    #[test]
+    fn leashed_enemy_walks_home_and_sleeps() {
+        let nest = vec2(0.0, 0.0);
+        let mut l = Leash::new(nest, 3);
+        let far = vec2(t::LEASH_R + 10.0, 0.0);
+        assert_eq!(
+            l.step(vec2(40.0, 0.0), 3, 1.0),
+            LeashStep::Stay,
+            "가까우면 그대로"
+        );
+        let mut n = 0;
+        while l.step(far, 3, t::TICK_DT) == LeashStep::Stay {
+            n += 1;
+            assert!(n < 1000);
+        }
+        assert!(
+            (n as f32 * t::TICK_DT - t::LEASH_TIME).abs() < 0.05,
+            "{n}틱"
+        );
+        assert!(matches!(l.step(far, 3, t::TICK_DT), LeashStep::Walk(d) if d.x < 0.0));
+        // 맞으면 다시 싸운다.
+        assert_eq!(l.step(far, 2, t::TICK_DT), LeashStep::Stay);
+        assert!(!l.going);
+        l.going = true;
+        assert_eq!(l.step(vec2(2.0, 0.0), 2, t::TICK_DT), LeashStep::Home);
+        assert!(!l.going);
+        // 막혀서 가까워지지 못하면 파고 돌아간다.
+        let mut l = Leash::new(nest, 3);
+        l.going = true;
+        let mut last = LeashStep::Stay;
+        for _ in 0..((t::LEASH_STUCK + 0.2) / t::TICK_DT) as usize {
+            last = l.step(far, 3, t::TICK_DT);
+            if last == LeashStep::Dig {
+                break;
+            }
+        }
+        assert_eq!(last, LeashStep::Dig);
     }
 
     /// 지키기의 시계: 다가가야 시작하고, 물결은 제 시각에 하나씩(털기는 절반까지), 버팀 0이면 지고, 시간을 버티면 이긴다.

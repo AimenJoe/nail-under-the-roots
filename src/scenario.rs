@@ -2490,6 +2490,137 @@ mod tests {
             .count();
         assert!(seeds >= t::GUARD_REWARD_SEEDS, "씨앗 {seeds}");
     }
+    /// T2: 달리다 턱 쪽으로 가면 기다리지 않고 바로 뛰어내린다(모모·도토).
+    #[test]
+    fn ch2_running_drops_off_a_ledge_at_once() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Heights);
+        w.enemies.clear();
+        w.player.kit = crate::equipment::Character::Momo;
+        w.player.moveset = &crate::moveset::KICKS;
+        // 턱에서 네 칸 위: 깡충이 내려앉아 달리기로 들어선 뒤에 턱에 닿는다.
+        w.player.pos = cell_center(7, 3);
+        w.player.prev_pos = w.player.pos;
+        let down = |dodge: bool| Actions {
+            move_dir: vec2(0.0, 1.0),
+            dodge,
+            dodge_held: true,
+            ..Default::default()
+        };
+        w.tick(&down(true));
+        let mut dropped = false;
+        for _ in 0..90 {
+            let ran = matches!(w.player.state, crate::player::State::Run { .. });
+            w.tick(&down(false));
+            if matches!(w.player.state, crate::player::State::Drop { .. }) {
+                dropped = ran;
+                break;
+            }
+        }
+        assert!(
+            dropped,
+            "달리던 틱에서 바로 뛰어내린다: {:?}",
+            w.player.state
+        );
+    }
+
+    /// T2 탄의 단: 쏜 단 밖으로 나가면(비탈을 올라가면) 사라지고, 다른 단의 것은 맞히지 않는다.
+    #[test]
+    fn ch2_shots_keep_to_their_level() {
+        use crate::enemy::Projectile;
+        let w = build(Scenario::Ch2Heights);
+        let h = w.room.heights.as_ref().unwrap();
+        let slope = h.slopes().next().expect("비탈");
+        let low = h.level(slope);
+        // 비탈 아래 칸에서 비탈 쪽으로 쏜다: 비탈 너머 높은 단에 들어서면 사라진다.
+        let below = slope + vec2(0.0, 32.0);
+        assert_eq!(h.level(below), low, "비탈 아래는 아래 단");
+        let mut p = Projectile {
+            pos: below,
+            prev_pos: below,
+            vel: vec2(0.0, -120.0),
+            alive: true,
+            friendly: false,
+            level: 0,
+        };
+        for _ in 0..90 {
+            p.update(&w.room, t::TICK_DT);
+            if !p.alive {
+                break;
+            }
+            assert!(
+                h.mask(p.pos) & (1 << low) != 0,
+                "제 단 안에서만 {:?}",
+                p.pos
+            );
+        }
+        assert!(!p.alive, "높은 단에 들어서지 못했다");
+        let up = slope - vec2(0.0, 32.0);
+        assert!(!p.reaches(&w.room, up) && p.reaches(&w.room, below));
+    }
+
+    /// T2 적의 길: 위 단의 적은 비탈로 돌아가지 않고 턱에서 뛰어내려 아래의 플레이어에게 온다.
+    #[test]
+    fn ch2_walkers_drop_off_ledges_toward_the_player() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Heights);
+        w.enemies.clear();
+        w.spawn_mob(Kind::FieldMouse, cell_center(7, 7));
+        w.enemies[0].asleep = false;
+        w.player.pos = cell_center(7, 13);
+        w.player.prev_pos = w.player.pos;
+        w.player.hp = 99;
+        let mut landed = None;
+        for n in 0..120 {
+            w.tick(&Actions::default());
+            let e = &w.enemies[0];
+            if w.room.same_level(e.pos, w.player.pos) && e.arriving().is_some() {
+                landed = Some(n);
+                break;
+            }
+        }
+        let n = landed.expect("턱에서 뛰어내렸다");
+        assert!(n < 60, "곧바로 ({n}틱)");
+        assert!(
+            w.enemies[0].pos.distance(cell_center(7, 10)) < 20.0,
+            "턱 아래"
+        );
+    }
+    /// 보이는 적(S4): 제 자리에서 멀리 끌려간 적은 5초 뒤 돌아가 다시 잔다.
+    #[test]
+    fn ch2_dragged_enemy_goes_home_to_sleep() {
+        use crate::map::cell_center;
+        let mut w = build(Scenario::Ch2Wild(None));
+        // 아래 들판에서 자는 들쥐(29, 22)를 왼쪽으로 끌고 갔다고 둔다.
+        let i = w
+            .enemies
+            .iter()
+            .position(|e| e.pos.distance(cell_center(29, 22)) < 8.0)
+            .expect("들판의 들쥐");
+        let mut e = w.enemies.swap_remove(i);
+        w.enemies = Vec::new();
+        let nest = e.pos;
+        e.asleep = false;
+        e.pos = nest - vec2(150.0, 0.0);
+        e.prev_pos = e.pos;
+        w.enemies.push(e);
+        // 플레이어는 멀리(깨우지 않게).
+        w.player.pos = nest - vec2(330.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.player.hp = 99;
+        let mut slept = false;
+        // 깬 들쥐는 먼저 플레이어 쪽으로 더 끌려 나왔다가, 5초가 지나면 돌아선다.
+        for _ in 0..((t::LEASH_TIME + 20.0) / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+
+            if w.enemies[0].asleep {
+                slept = true;
+                break;
+            }
+        }
+        assert!(slept, "돌아가 잔다: {:?}", w.enemies[0].pos);
+        assert!(w.enemies[0].pos.distance(nest) <= t::LEASH_HOME + 1.0);
+    }
 }
 #[cfg(all(test, feature = "clip"))]
 mod pilot_probe {

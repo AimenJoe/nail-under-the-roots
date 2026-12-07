@@ -23,6 +23,7 @@ impl World {
         for (kind, pos) in p.enemies {
             let mut e = Enemy::new(kind, pos);
             e.asleep = true;
+            e.leash = Some(wild::Leash::new(pos, e.hp));
             w.enemies.push(e);
         }
         w.guard = p

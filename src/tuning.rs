@@ -769,6 +769,8 @@ pub const LAYOUT_ODDS: [f32; 3] = [0.3, 0.55, 0.78];
 pub const OPEN_ROOM_CHANCE: f32 = 0.7;
 /// 문을 넘어 쫓기(0321): 거리 지도를 따라 앞으로 몇 칸까지 보고 곧게 갈 수 있는 가장 먼 칸을 겨누나.
 pub const CHASE_AHEAD: usize = 8;
+/// 2장 T2: 적이 턱에서 뛰어내리는 길의 걸음 값(바닥 한 칸 = 1).
+pub const CHASE_LEDGE_COST: u8 = 2;
 /// 걷는 적의 거리 지도(0327): 칸에 들어설 때의 걸음 값(바닥 1). 가시덤불은 돌아가는 길이 이 칸 수보다 짧으면 돌아간다 —
 /// 덤불은 찌르고 멈춰 세우니(`THORN_STUN`) 크게. 물살은 밀려나고, 실 그물은 느려지니 조금.
 pub const CHASE_THORN_COST: u8 = 8;
@@ -1198,6 +1200,12 @@ pub const TAIL_GAP: f32 = 28.0;
 pub const TAIL_FAR: f32 = 120.0;
 pub const TAIL_SPEED: f32 = 112.0;
 pub const TAIL_CRUMB: f32 = 4.0;
+/// 보이는 적(S4): 제 자리에서 `LEASH_R` 넘게 끌려간 채 `LEASH_TIME`이 지나면 돌아가 다시 잔다(`LEASH_HOME` 안에 닿으면).
+pub const LEASH_R: f32 = 96.0;
+pub const LEASH_TIME: f32 = 5.0;
+pub const LEASH_HOME: f32 = 6.0;
+/// 돌아가다 이만큼 더 가까워지지 못하면(벽·옆면에 막혔다) 땅을 파고 제 자리에서 솟는다.
+pub const LEASH_STUCK: f32 = 1.5;
 /// 깨어 있는 적이 플레이어에게서 이 안에 있으면 포포는 웅크린다.
 pub const TAIL_HIDE_R: f32 = 150.0;
 

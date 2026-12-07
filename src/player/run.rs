@@ -25,6 +25,12 @@ impl Player {
     /// 달리기: 입력 쪽으로 빠르게. 움직이는 동안만 도움닫기가 찬다. 떼면 멀리뛰기(짧으면 그냥 선다).
     pub(super) fn tick_run(&mut self, c: &Ctx<'_>, time: f32) -> Option<Strike> {
         let a = c.a;
+        // 2장 T2: 달리다 턱 쪽으로 가면 기다리지 않고 바로 뛰어내린다.
+        if let Some(d) = self.ledge {
+            self.burrow_cd = self.burrow_cd_full();
+            self.start_drop(d, false);
+            return None;
+        }
         let moving = c.move_dir != Vec2::ZERO;
         let time = if moving { time + c.dt } else { time };
         self.pos += c.move_dir

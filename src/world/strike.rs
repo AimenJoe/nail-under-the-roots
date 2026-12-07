@@ -559,7 +559,11 @@ impl World {
             if hurt_from.is_none() && !parried {
                 for p in &mut self.projectiles {
                     let rr = pr + p.radius();
-                    if p.alive && !p.friendly && (p.pos - ppos).length_squared() <= rr * rr {
+                    if p.alive
+                        && !p.friendly
+                        && (p.pos - ppos).length_squared() <= rr * rr
+                        && p.reaches(&self.room, ppos)
+                    {
                         p.alive = false;
                         hurt_from =
                             Some((p.pos, t::PROJECTILE_DAMAGE, crate::combat::HurtTier::Light));

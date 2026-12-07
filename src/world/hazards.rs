@@ -325,7 +325,7 @@ impl World {
         {
             for e in self.enemies.iter_mut().filter(|e| e.alive && e.hittable()) {
                 let rr = p.radius() + e.radius();
-                if (e.pos - p.pos).length_squared() <= rr * rr {
+                if (e.pos - p.pos).length_squared() <= rr * rr && p.reaches(&self.room, e.pos) {
                     e.hurt(
                         t::PARRY_REFLECT_DAMAGE,
                         p.vel.normalize_or_zero(),

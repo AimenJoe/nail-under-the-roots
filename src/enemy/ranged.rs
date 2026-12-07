@@ -217,6 +217,7 @@ impl Enemy {
                         vel: dir * sp.shot_speed,
                         alive: true,
                         friendly: false,
+                        level: 0,
                     });
                 }
             }

@@ -547,6 +547,7 @@ mod tests {
             vel: vec2(-120.0, 0.0),
             alive: true,
             friendly: false,
+            level: 0,
         });
         w.tick(&press());
         run(&mut w, &Actions::default(), 4);

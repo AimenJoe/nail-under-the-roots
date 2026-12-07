@@ -1,6 +1,7 @@
 //! 턱에서 뛰어내리기(2장 T2 — `docs/chapter-2/plan.md` "T2 높낮이", `src/heights.rs`).
 //! 턱 쪽으로 `LEDGE_HOLD` 누르고 있으면 뛰어내린다(ALttP의 턱 타이머 — 손을 떼거나 쪽을 바꾸면 처음부터).
 //! 턱 쪽으로 누른 채 공격하면 기다리지 않고 **뛰어내려 찍기**: 내려앉으며 둘레를 강타로 친다.
+//! 달리는 중(모모·도토 `run.rs`)이면 기다리지 않고 바로 뛰어내린다.
 
 use super::*;
 
@@ -20,7 +21,7 @@ impl Player {
         false
     }
 
-    fn start_drop(&mut self, d: crate::heights::Drop, slam: bool) {
+    pub(super) fn start_drop(&mut self, d: crate::heights::Drop, slam: bool) {
         self.ledge_hold = 0.0;
         self.attack_buf = 0.0;
         self.dodge_buf = 0.0;

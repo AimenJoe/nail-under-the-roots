@@ -1018,6 +1018,29 @@ impl World {
             // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
             // 쫓는 적은 길이 없으면(잠긴 문 너머) 그 자리에서 기다리고, 방 안의 적은 예전처럼 곧게 온다.
             let chaser = e.chases();
+            // 2장 T2: 턱 위의 적은 그 턱으로 뛰어내리는 것이 플레이어로 가는 가장 짧은 길이면 뛰어내린다(위에서 떨어지는 등장으로).
+            if (chaser || e.walks_paths())
+                && targetable
+                && e.alive
+                && !e.asleep
+                && e.wake_delay <= 0.0
+                && !e.flying()
+                && !e.is_boss()
+                && e.raid.is_none_or(|r| r.steer(e.pos, e.pos, 1.0).is_none())
+                && matches!(
+                    e.state,
+                    crate::enemy::State::Approach | crate::enemy::State::Keep
+                )
+                && !self.room.same_level(e.pos, self.player.pos)
+            {
+                if let Some(land) = self.chase.as_ref().and_then(|f| f.drop_from(e.pos)) {
+                    e.pos = land;
+                    e.prev_pos = land;
+                    e.vel = Vec2::ZERO;
+                    e.arrive(crate::enemy::Entry::Drop, t::LEDGE_DROP_TIME);
+                    continue;
+                }
+            }
             e.trail = self
                 .chase
                 .as_ref()
@@ -1029,6 +1052,23 @@ impl World {
                     }
                     f.steer(e.pos, r).or(chaser.then_some(Vec2::ZERO))
                 });
+            // 2장 보이는 적: 멀리 끌려갔으면 제 자리로 돌아가 다시 잔다.
+            if !e.asleep && e.alive {
+                if let Some(l) = e.leash.as_mut() {
+                    match l.step(e.pos, e.hp, dt) {
+                        crate::wild::LeashStep::Walk(d) => e.trail = Some(d),
+                        crate::wild::LeashStep::Home => e.asleep = true,
+                        crate::wild::LeashStep::Dig => {
+                            e.pos = l.nest;
+                            e.prev_pos = l.nest;
+                            e.vel = Vec2::ZERO;
+                            e.asleep = true;
+                            e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+                        }
+                        crate::wild::LeashStep::Stay => {}
+                    }
+                }
+            }
             if let (Some(at), Some(r)) = (guard_at, e.raid) {
                 let pace = (t::RAID_SPEED * t::PLAYER_SPEED / e.speed().max(1.0)).min(1.0);
                 if let Some(d) = r.steer(e.pos, at, pace) {

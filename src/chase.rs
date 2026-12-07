@@ -33,6 +33,8 @@ pub struct Flow {
     cost: Vec<u8>,
     dist: Vec<u16>,
     key: Key,
+    /// 2장 T2 턱(`heights::Drop`): (턱 칸, 내려앉는 칸) — 위에서 아래로만 잇는다.
+    drops: Vec<((i32, i32), (i32, i32))>,
 }
 
 fn cell_of(p: Vec2) -> (i32, i32) {
@@ -106,6 +108,16 @@ impl Flow {
             cost,
             dist: vec![FAR; g.w * g.h],
             key,
+            drops: room
+                .heights
+                .as_ref()
+                .map(|h| {
+                    h.drops()
+                        .iter()
+                        .map(|d| (d.from, cell_of(d.land)))
+                        .collect()
+                })
+                .unwrap_or_default(),
         };
         let (gx, gy) = (key.0, key.1);
         if gx < 0 || gy < 0 || gx >= w || gy >= h {
@@ -122,13 +134,23 @@ impl Flow {
                 if flow.at((x, y)) as usize != d {
                     continue;
                 }
-                for (dx, dy) in NEAR4 {
-                    let (nx, ny) = (x + dx, y + dy);
+                // 턱(2장 T2): 이 칸에 내려앉는 턱 칸은 여기서 한 걸음(`CHASE_LEDGE_COST`) — 거꾸로(올라오기)는 없다.
+                let ups = flow
+                    .drops
+                    .iter()
+                    .filter(|(_, land)| *land == (x, y))
+                    .map(|(from, _)| (*from, t::CHASE_LEDGE_COST));
+                let near = NEAR4.iter().map(|(dx, dy)| ((x + dx, y + dy), 0u8));
+                for ((nx, ny), ledge) in near.chain(ups).collect::<Vec<_>>() {
                     if !flow.walkable((nx, ny)) {
                         continue;
                     }
                     let i = (ny * w + nx) as usize;
-                    let nd = d + flow.cost[i] as usize;
+                    let nd = d + if ledge > 0 {
+                        ledge as usize
+                    } else {
+                        flow.cost[i] as usize
+                    };
                     if nd < flow.dist[i] as usize && nd < FAR as usize {
                         flow.dist[i] = nd as u16;
                         if buckets.len() <= nd {
@@ -162,6 +184,22 @@ impl Flow {
         } else {
             self.dist[(y * self.w + x) as usize]
         }
+    }
+
+    /// 턱 칸에 선 몸이 뛰어내리는 것이 플레이어로 가는 가장 짧은 길이면 내려앉을 칸 가운데(2장 T2).
+    pub fn drop_from(&self, pos: Vec2) -> Option<Vec2> {
+        let at = cell_of(pos);
+        let here = self.at(at);
+        let walk = NEAR4
+            .iter()
+            .map(|(dx, dy)| self.at((at.0 + dx, at.1 + dy)))
+            .min()
+            .unwrap_or(FAR);
+        self.drops
+            .iter()
+            .filter(|(from, land)| *from == at && self.at(*land) < here && self.at(*land) < walk)
+            .min_by_key(|(_, land)| self.at(*land))
+            .map(|(_, land)| center(*land))
     }
 
     /// 이 자리의 칸에 플레이어가 걸어서 닿나(벽·잠긴 문·상자 너머가 아니다). 무너지는 천장의 돌 자리(사장 2026-12-04).
