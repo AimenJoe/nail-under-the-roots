@@ -19,6 +19,7 @@ impl World {
         let mut w = World::empty();
         w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
         w.room.heights = Some(heights);
+        w.room.cliff = crate::terrain::Cliff::Sunny;
         w.room.grass = Grass::parse(r.rows);
         w.room.wind = Wind::parse(r.rows);
         for (kind, pos) in p.enemies {

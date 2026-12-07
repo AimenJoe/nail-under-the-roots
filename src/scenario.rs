@@ -125,6 +125,8 @@ pub enum Scenario {
     Rooms(u8),
     /// 2장 T2 높낮이(`docs/chapter-2/plan.md` M1-1): 단 셋·비탈 둘·턱 셋의 들판, 단마다 들쥐.
     Ch2Heights,
+    /// T2 높낮이 지도를 다른 벼랑 그림으로(시안 견주기).
+    Ch2HeightsLook(crate::terrain::Cliff),
     /// 2장 들판 지도(`wild::REGIONS`의 햇볕 언덕 어귀)에 들어간다. 글자가 있으면 그 표시 자리에서(P1 줄: `'1'` 풀밭 가, `'2'` 바람 고리 가).
     Ch2Wild(Option<char>),
     /// 2장 P3: 햇볕 언덕 한 장(`wild::HILL_FULL`, 96×48칸)에 들어간다. 글자가 있으면 그 표시 자리에서.
@@ -194,7 +196,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 88] = [
+pub const LIST: [Entry; 90] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -811,6 +813,20 @@ pub const LIST: [Entry; 88] = [
         scenario: Scenario::Ch2Heights,
         prep: None,
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T2 높낮이: 벼랑 팩 원색",
+        desc: "같은 지도, 벼랑을 Sunnyside 팩의 색 그대로(밝은 주황 흙·붉은 입술). 위 줄(무늬는 팩·색은 이 들판)과 견준다.",
+        scenario: Scenario::Ch2HeightsLook(crate::terrain::Cliff::SunnyRaw),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T2 높낮이: 벼랑 옛 그림",
+        desc: "같은 지도, 벼랑을 지금까지의 코드 그림(1장 벽과 같은 흙 앞면 + 덤불 윗면)으로. 견주기용.",
+        scenario: Scenario::Ch2HeightsLook(crate::terrain::Cliff::Drawn),
+        prep: None,
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1064,6 +1080,11 @@ pub fn build(s: Scenario) -> World {
         Scenario::AllClaws => all_claws(),
         Scenario::LabRange => lab_range(),
         Scenario::Ch2Heights => ch2_heights(),
+        Scenario::Ch2HeightsLook(c) => {
+            let mut w = ch2_heights();
+            w.room.cliff = c;
+            w
+        }
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
@@ -1635,6 +1656,7 @@ fn ch2_heights() -> World {
     let mut w = World::empty();
     w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
     w.room.heights = Some(heights);
+    w.room.cliff = crate::terrain::Cliff::Sunny;
     for (kind, pos) in p.enemies {
         let mut e = Enemy::new(kind, pos);
         e.asleep = true;

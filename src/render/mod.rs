@@ -419,7 +419,8 @@ impl Renderer {
                 let key = crate::terrain::key(g, w.biome, &paths)
                     ^ u64::from(sunny_img.is_some())
                     ^ crate::terrain::water_key(&water)
-                    ^ (u64::from(art.plants_img.is_some()) << 1);
+                    ^ (u64::from(art.plants_img.is_some()) << 1)
+                    ^ ((w.room.cliff as u64) << 2);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
                     let hit = self.terrain.remove(i);
                     self.terrain.insert(0, hit);
@@ -430,7 +431,8 @@ impl Renderer {
                             key,
                             crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
                                 .with_water(&water)
-                                .with_wild(art.plants_img.as_ref()),
+                                .with_wild(art.plants_img.as_ref())
+                                .with_cliff(w.room.cliff),
                         ));
                     }
                     let (_, baker) = self.baking.as_mut().unwrap();

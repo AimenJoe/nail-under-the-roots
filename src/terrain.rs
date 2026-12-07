@@ -408,7 +408,7 @@ fn shape(g: &Grid) -> Vec<bool> {
     let uniform = shape_uniform(g);
     let mut solid = vec![false; (w * g.h as i32 * T) as usize];
     for y in 0..g.h as i32 * T {
-        shape_row(g, &uniform, y, &mut solid);
+        shape_row(g, &uniform, &[], y, &mut solid);
     }
     solid
 }
@@ -426,11 +426,30 @@ fn shape_uniform(g: &Grid) -> Vec<Option<bool>> {
 }
 
 /// 모양 한 줄(y).
-fn shape_row(g: &Grid, uniform: &[Option<bool>], y: i32, solid: &mut [bool]) {
+fn shape_row(g: &Grid, uniform: &[Option<bool>], side: &[bool], y: i32, solid: &mut [bool]) {
     let w = g.w as i32 * T;
     for x in 0..w {
         let (cx, cy) = (x / T, y / T);
         let i = (y * w + x) as usize;
+        // 단의 옆면(팩 무늬 벼랑): 옆면 칸은 칸 그대로 벽, 옆면 칸만 곁에 둔 바닥 칸은 칸 그대로 바닥 — 곧은 띠.
+        if !side.is_empty() {
+            let at = |cx: i32, cy: i32| cy as usize * g.w + cx as usize;
+            if side[at(cx, cy)] {
+                solid[i] = true;
+                continue;
+            }
+            let only_sides = !solid_cell(g, cx, cy)
+                && (-1..=1).all(|dy| {
+                    (-1..=1).all(|dx| {
+                        let (nx, ny) = (cx + dx, cy + dy);
+                        !solid_cell(g, nx, ny) || side[at(nx, ny)]
+                    })
+                });
+            if only_sides {
+                solid[i] = false;
+                continue;
+            }
+        }
         if let Some(me) = uniform[cy as usize * g.w + cx as usize] {
             solid[i] = me;
             continue;
@@ -461,6 +480,71 @@ pub fn bake(
     let mut k = Baker::new(g, b, paths, &[]);
     k.step(tiles, sunny, &mut || false);
     k.finish()
+}
+
+/// 벼랑 앞면의 그림(2장 높낮이 시안, 사장 2026-12-07 "높낮이는 에셋을 이용해서 구현할 수도 있는 거고").
+/// `Sunny`·`SunnyRaw`는 굽는 동안 Sunnyside 타일셋에서 무늬를 읽는다(흙 옆면 물결 줄·끝의 빗금·풀 끝 붉은 입술) —
+/// 팩 그림은 레포 밖이라 점을 코드에 옮겨 적지 않는다. 팩이 없으면 `Drawn`으로 굽는다.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Cliff {
+    /// 지금까지의 코드 그림(1장 모든 곳).
+    #[default]
+    Drawn,
+    /// 무늬는 팩, 색은 이 지대의 팔레트(풀·흙)로 옮긴다.
+    Sunny,
+    /// 팩 색 그대로(밝은 주황 흙·붉은 입술).
+    SunnyRaw,
+}
+
+/// 팩 타일셋의 칸(16px 칸 번호): 흙 옆면 가운데·왼끝·오른끝, 풀 끝 입술(아래 세 줄을 쓴다).
+const CLIFF_FACE: (u32, u32) = (2, 31);
+const CLIFF_FACE_L: (u32, u32) = (1, 31);
+const CLIFF_FACE_R: (u32, u32) = (3, 31);
+const CLIFF_LIP: (u32, u32) = (2, 30);
+
+/// 단의 옆면 칸: 위·아래가 다 바닥인 벽 칸(한 칸 두께의 옆면). 바깥 큰 벽은 아니다.
+fn side_cells(g: &Grid) -> Vec<bool> {
+    (0..g.h as i32)
+        .flat_map(|cy| (0..g.w as i32).map(move |cx| (cx, cy)))
+        .map(|(cx, cy)| {
+            solid_cell(g, cx, cy) && !solid_cell(g, cx, cy - 1) && !solid_cell(g, cx, cy + 1)
+        })
+        .collect()
+}
+
+fn sheet_px(img: &Image, (tx, ty): (u32, u32), x: i32, y: i32) -> [u8; 4] {
+    let (px, py) = (tx as i32 * T + x, ty as i32 * T + y);
+    let i = (py as usize * img.width() + px as usize) * 4;
+    img.bytes
+        .get(i..i + 4)
+        .map_or([0; 4], |b| [b[0], b[1], b[2], b[3]])
+}
+
+fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    let m = |u: u8, v: u8| (u as f32 + (v as f32 - u as f32) * t) as u8;
+    (m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
+}
+
+/// 팩의 흙 옆면·입술 색을 지대 팔레트로(밝기 차례를 지킨다). 풀색이면 None — 그 자리는 위 단 바닥색으로 칠한다.
+fn sunny_to_palette(p: &Palette, c: [u8; 4]) -> Option<Rgb> {
+    let rgb = (c[0], c[1], c[2]);
+    // 풀: 초록이 가장 센 색.
+    if c[1] > c[0] && c[1] > c[2] {
+        return None;
+    }
+    Some(match rgb {
+        // 붉은 입술과 그 그늘.
+        (190, 74, 47) | (171, 53, 32) => (138, 66, 46),
+        (115, 62, 57) => (70, 40, 38),
+        // 가운데 옆면 물결 줄: 어두운 · 가운데 · 밝은.
+        (183, 97, 69) | (184, 111, 80) => p.face[0],
+        (189, 108, 82) | (190, 124, 95) => mix(p.face[0], p.face[2], 0.5),
+        (193, 117, 90) | (194, 133, 105) => p.face[2],
+        // 끝의 빗금: 밝은 · 어두운 · 사이.
+        (172, 103, 77) => p.face[0],
+        (157, 87, 63) => p.face[1],
+        _ => mix(p.face[0], p.face[1], 0.5),
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -499,6 +583,10 @@ pub struct Baker {
     water: Vec<bool>,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
+    /// 벼랑 앞면 그림(2장 높낮이 시안).
+    cliff: Cliff,
+    /// 단의 옆면 칸(`side_cells`) — 팩 무늬 벼랑일 때만, 아니면 비었다.
+    side: Vec<bool>,
     img: Image,
 }
 
@@ -547,6 +635,8 @@ impl Baker {
             water_cells: Vec::new(),
             water: Vec::new(),
             wild: None,
+            cliff: Cliff::Drawn,
+            side: Vec::new(),
             img: Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 1.0)),
         }
     }
@@ -554,6 +644,17 @@ impl Baker {
     /// 바탕 들꽃 시트(0306, `assets/art/plants.png` 1줄 — CC0 SpiderDave). 없으면 찍지 않는다. 열쇠는 부르는 쪽이 섞는다.
     pub fn with_wild(mut self, plants: Option<&Image>) -> Self {
         self.wild = plants.cloned();
+        self
+    }
+
+    /// 벼랑 앞면 그림(2장 높낮이). 열쇠는 부르는 쪽이 섞는다.
+    pub fn with_cliff(mut self, cliff: Cliff) -> Self {
+        self.cliff = cliff;
+        self.side = if cliff == Cliff::Drawn {
+            Vec::new()
+        } else {
+            side_cells(&self.g)
+        };
         self
     }
 
@@ -606,13 +707,20 @@ impl Baker {
             }
             let y = self.row;
             match self.stage {
-                Stage::Shape => shape_row(&self.g, &self.uniform, y, &mut self.solid),
+                Stage::Shape => {
+                    if y == 0 && sunny.is_none() {
+                        // 팩이 없으면 코드 그림 벼랑.
+                        self.cliff = Cliff::Drawn;
+                        self.side.clear();
+                    }
+                    shape_row(&self.g, &self.uniform, &self.side, y, &mut self.solid)
+                }
                 Stage::Depth => {
                     self.depth_and_paths();
                     self.water_mask();
                 }
                 Stage::Noise => self.noise_row(y as usize),
-                Stage::Color => self.color_row(y),
+                Stage::Color => self.color_row(y, sunny),
                 Stage::Decor => self.decor_row(y, tiles.unwrap(), sunny),
                 Stage::Done => {}
             }
@@ -715,7 +823,7 @@ impl Baker {
     }
 
     /// 4. 색 한 줄.
-    fn color_row(&mut self, y: i32) {
+    fn color_row(&mut self, y: i32, sunny: Option<&Image>) {
         let Baker {
             g,
             b,
@@ -731,8 +839,13 @@ impl Baker {
             patch_n,
             water,
             img,
+            cliff,
+            side,
             ..
         } = self;
+        // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
+        let sheet = sunny.filter(|_| *cliff != Cliff::Drawn);
+        let raw = *cliff == Cliff::SunnyRaw;
         let (w, h) = (*w, *h);
         let wu = w as usize;
         let is_water = |x: i32, y: i32| {
@@ -769,7 +882,43 @@ impl Baker {
                 img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
                 continue;
             }
-            let c: Rgb = if is_solid(x, y) {
+            // 팩 무늬 벼랑(2장 높낮이): 옆면 칸 = 팩의 흙 옆면(끝 칸은 빗금), 그 위 바닥 칸의 아래 세 줄 = 풀 끝 입술.
+            let sunny_c: Option<Rgb> = sheet.and_then(|img| {
+                let (cx, cy) = (x / T, y / T);
+                let is_side = |cx: i32, cy: i32| {
+                    cx >= 0
+                        && cy >= 0
+                        && (cx as usize) < g.w
+                        && (cy as usize) < g.h
+                        && side[cy as usize * g.w + cx as usize]
+                };
+                let (mx, my) = (x.rem_euclid(T), y.rem_euclid(T));
+                let to = |c: [u8; 4]| {
+                    if raw && !(c[1] > c[0] && c[1] > c[2]) {
+                        Some((c[0], c[1], c[2]))
+                    } else {
+                        sunny_to_palette(pal, c)
+                    }
+                };
+                if is_side(cx, cy) {
+                    let open = |cx: i32| !solid_cell(g, cx, cy);
+                    let tile = if open(cx - 1) {
+                        CLIFF_FACE_L
+                    } else if open(cx + 1) {
+                        CLIFF_FACE_R
+                    } else {
+                        CLIFF_FACE
+                    };
+                    return Some(to(sheet_px(img, tile, mx, my)).unwrap_or(pal.face[0]));
+                }
+                if my >= T - 3 && !solid_cell(g, cx, cy) && is_side(cx, cy + 1) {
+                    return to(sheet_px(img, CLIFF_LIP, mx, my));
+                }
+                None
+            });
+            let c: Rgb = if let Some(c) = sunny_c {
+                c
+            } else if is_solid(x, y) {
                 if is_face(x, y) {
                     face_px(pal, x, y, depth[idx(x, y)], &is_solid, &is_face)
                 } else {
@@ -1260,6 +1409,48 @@ mod tests {
         assert_eq!(k.finish().bytes, one.bytes);
         let dry = bake(&g, Biome::Water, &paths, Some(&tiles), None);
         assert_ne!(dry.bytes, one.bytes);
+    }
+
+    /// 팩 무늬 벼랑(2장 높낮이 시안): 한 칸 두께 벽만 단의 옆면이고, 팩이 없으면 코드 그림과 점 하나까지 같고,
+    /// 팩이 있으면 옆면 칸은 칸 그대로 곧은 띠(들쭉날쭉하지 않다)로 굽는다.
+    #[test]
+    fn sunny_cliffs_are_straight_side_cells() {
+        #[rustfmt::skip]
+        let g = crate::map::parse(&[
+            "##########",
+            "#........#",
+            "#........#",
+            "#.######.#",
+            "#........#",
+            "#........#",
+            "##########",
+        ])
+        .grid;
+        let side = side_cells(&g);
+        let at = |x: usize, y: usize| side[y * g.w + x];
+        assert!((2..=7).all(|x| at(x, 3)), "가운데 줄은 옆면");
+        assert!(
+            !at(0, 3) && !at(4, 0) && !at(4, 6),
+            "바깥 벽은 옆면이 아니다"
+        );
+        let drawn = bake(&g, Biome::Meadow, &[], None, None);
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, None, &mut || false);
+        assert_eq!(k.finish().bytes, drawn.bytes, "팩이 없으면 그대로");
+        // 팩 대신 흙색 한 장: 옆면 칸(3줄)의 모든 점이 벽색, 그 위아래 칸 가운데 줄은 바닥(곧은 띠).
+        let sheet = Image::gen_image_color(1024, 1024, Color::from_rgba(183, 97, 69, 255));
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, Some(&sheet), &mut || false);
+        let img = k.finish();
+        let px = |x: u32, y: u32| img.get_pixel(x, y);
+        let face = px(4 * 16 + 8, 3 * 16 + 8);
+        for x in 3 * 16..7 * 16 {
+            for y in [3 * 16, 3 * 16 + 15] {
+                assert_eq!(px(x, y), face, "옆면 칸 ({x},{y})");
+            }
+            assert_ne!(px(x, 3 * 16 - 4), face, "위 칸은 바닥 ({x})");
+            assert_ne!(px(x, 4 * 16 + 1), face, "아래 칸은 바닥 ({x})");
+        }
     }
 
     /// 물길 굴(0275) 굽기 미리 보기: `NAIL_WATER_PREVIEW=<경로>`면 물살 있는 첫 방을 RGBA 날것(폭·높이 머리 8바이트)으로 쓴다.
