@@ -127,6 +127,8 @@ pub enum Scenario {
     Ch2Heights,
     /// 2장 들판 지도(`wild::REGIONS`의 햇볕 언덕 어귀)에 들어간다. 글자가 있으면 그 표시 자리에서(P1 줄: `'1'` 풀밭 가, `'2'` 바람 고리 가).
     Ch2Wild(Option<char>),
+    /// 2장 P3: 햇볕 언덕 한 장(`wild::HILL_FULL`, 96×48칸)에 들어간다. 글자가 있으면 그 표시 자리에서.
+    Ch2Full(Option<char>),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -190,7 +192,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 85] = [
+pub const LIST: [Entry; 86] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -781,6 +783,13 @@ pub const LIST: [Entry; 85] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "P3 햇볕 언덕 한 장",
+        desc: "스케치대로 키운 96×48칸 지도 한 장(어귀 → 큰 풀밭 → 바람 고리, 위로 꽃 둔덕·동쪽 둔덕·북동 마루). 굽기가 견디는지, 카메라가 넓은 들판을 따라가는지, 길을 잃지 않는지 본다. 고리 안쪽에 산딸기, 동쪽 둔덕 둥지 어귀에 갇힌 무리.",
+        scenario: Scenario::Ch2Full(None),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "T2 높낮이",
         desc: "단 셋(들판·둔덕·마루). 비탈로 오르고, 턱(밝은 테) 쪽으로 0.3초 밀면 뛰어내린다 — 밀면서 공격하면 내리꽂기. 다른 단의 적과는 서로 안 맞는다. 둔덕 턱 곁에서 쳐서 날린 들쥐는 떨어져 어질어질.",
         scenario: Scenario::Ch2Heights,
@@ -1040,6 +1049,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::LabRange => lab_range(),
         Scenario::Ch2Heights => ch2_heights(),
         Scenario::Ch2Wild(start) => ch2_wild(start),
+        Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -1500,6 +1510,16 @@ fn ch2_wild(start: Option<char>) -> World {
     if start != Some('3') {
         w.player.hp = (w.player.hp - 1).max(1); // 산딸기를 주울 수 있게(지키기 줄은 온 체력으로)
     }
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Full`(2장 P3): 햇볕 언덕 한 장 + 바람 고리 안쪽 잔잔한 자리에 산딸기 하나.
+fn ch2_full(start: Option<char>) -> World {
+    let mut w = World::wild(crate::wild::HILL_FULL, start);
+    w.loot.push(Loot::place(
+        LootKind::Berry,
+        crate::map::cell_center(66, 29),
+    ));
     w
 }
 
@@ -2587,6 +2607,25 @@ mod tests {
         );
     }
     /// 보이는 적(S4): 제 자리에서 멀리 끌려간 적은 5초 뒤 돌아가 다시 잔다.
+    /// P3 햇볕 언덕 한 장: 표시 자리마다 어귀(P)에서 걸어 닿고, 가장 높은 마루(5)에서 어귀로 돌아올 수 있다.
+    #[test]
+    fn ch2_full_hill_is_walkable_end_to_end() {
+        let w = build(Scenario::Ch2Full(None));
+        let start = w.player.pos;
+        let g = w.room.grid.as_ref().unwrap();
+        assert_eq!((g.w, g.h), (96, 48));
+        let to_start = crate::chase::Flow::build(&w.room, start).unwrap();
+        let p = crate::map::parse(crate::wild::REGIONS[crate::wild::HILL_FULL].rows);
+        assert!(p.marks.len() >= 6, "표시 여섯");
+        for (m, at) in &p.marks {
+            assert!(to_start.reaches(*at), "{m}에서 어귀로");
+            let from_start = crate::chase::Flow::build(&w.room, *at).unwrap();
+            assert!(from_start.reaches(start), "어귀에서 {m}로");
+        }
+        assert!(w.guard.is_some(), "둥지 어귀의 갇힌 무리");
+        assert!(w.room.wind.is_some() && w.room.grass.is_some());
+    }
+
     #[test]
     fn ch2_dragged_enemy_goes_home_to_sleep() {
         use crate::map::cell_center;
