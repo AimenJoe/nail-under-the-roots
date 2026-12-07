@@ -204,6 +204,7 @@ pub static DE: Strings = Strings {
     mob_mumu_lore: "Ein blinder Salamander, der seit sehr, sehr langer Zeit den Wasserlauf der Quelle zum Großen Baum hütet. Die Seide, die mit dem Wasser herabtrieb, hat ihn umwickelt.",
     mob_mumu_atk: "Spuckt einen geraden Wasserstrahl, gleitet zum Ansturm und schlägt mit dem Schwanz aufs Wasser, sodass sich eine große Welle ausbreitet. Unter halber Lebenskraft: drei Strahlen, zwei Anstürme, doppelte Wellen.",
     mob_mumu_tip: "Pariere Strahl und Ansturm: Die Tropfen fliegen zurück. Den Wellen weichst du unter der Erde oder im Sprung aus. Er ist blind: Unter der Erde findet er dich nicht.",
+    mob_stork: "Storch",
     name_mumu: "Mumu",
     mumu_meet_1: "…Wer ist da? Das Rauschen des Wassers ist durcheinander. In diesen Wasserlauf kommt niemand.",
     mumu_meet_1b: "Ich löse die Seide für dich. Das Wasser muss bis ins Dorf fließen.",

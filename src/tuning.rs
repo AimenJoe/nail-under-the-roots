@@ -1238,3 +1238,30 @@ pub const GUARD_DISK_R: f32 = 14.0;
 pub const GUARD_REWARD_SEEDS: usize = 5;
 /// 버팀이 한 칸 깎일 때의 흔들림.
 pub const GUARD_BREAK_SHAKE: f32 = 0.15;
+
+// --- 2장 P4 황새 두두(`docs/chapter-2/regions.md` "황새 두두", `docs/chapter-2/plan.md` P4) ---
+/// 받아친 부리가 땅에 박혀 있는 시간(빈틈 — 다리를 친다).
+pub const STORK_STUCK: f32 = 2.0;
+/// 날개 쓸기를 고르는 거리, 쓸리는 둘레(원판 — 물러난다).
+pub const STORK_SWEEP_NEAR: f32 = 56.0;
+pub const STORK_SWEEP_R: f32 = 40.0;
+/// 쓸려 밀리는 세기.
+pub const STORK_SWEEP_KNOCK: f32 = 160.0;
+/// 날갯바람: 날개를 드는 동안(바람 무늬가 모인다) → 부는 시간(반 아래면 더 길다).
+pub const STORK_GUST_WARN: f32 = 0.9;
+pub const STORK_GUST_TIME: f32 = 3.0;
+pub const STORK_GUST_TIME_ROUSED: f32 = 5.0;
+/// 날갯바람이 미는 빠르기(px/s) — 걷기 90보다 조금 세다: 거슬러 걸어도 천천히 밀려난다(바람막이를 찾게). 가장자리 덤불에 닿으면 그 바람은 더 밀지 않는다(`Yard::pricked`).
+pub const STORK_GUST_PUSH: f32 = 100.0;
+/// 바람막이: 바람이 오는 쪽으로 이만큼 안에 서 있는 큰 풀(누운 풀은 아니다)이나 떨어진 가지가 있으면 밀리지 않는다.
+pub const STORK_SHELTER_REACH: f32 = 28.0;
+/// 가지 떨구기: 개수, 떨어지는 시간(X 원이 차는 동안), 떨어진 가지가 바람막이로 남는 시간, 플레이어 둘레로 흩어지는 거리.
+pub const STORK_BRANCHES: usize = 3;
+pub const STORK_BRANCH_FALL: f32 = 1.1;
+pub const STORK_BRANCH_KEEP: f32 = 6.0;
+pub const STORK_BRANCH_SPREAD: f32 = 44.0;
+/// 가지가 맞히는 둘레.
+pub const STORK_BRANCH_R: f32 = 10.0;
+/// 반 아래: 수 몇 번마다 둥지로 가지를 붙잡으러 가나(수 하나 ≈ 3초 — 약 12초), 둥지에서 붙잡는 시간(빈틈).
+pub const STORK_GRAB_EVERY: u32 = 4;
+pub const STORK_GRAB_TIME: f32 = 4.0;

@@ -512,6 +512,28 @@ impl World {
                     hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
                 }
             }
+            // 황새(2장 P4)의 날개 쓸기는 둘레 원판으로 밀어내고, 떨어진 가지는 닿은 자리에서 한 번. 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                if let Some(y) = self.yard.as_ref() {
+                    let rr = pr + t::STORK_SWEEP_R;
+                    let rb = pr + t::STORK_BRANCH_R;
+                    if let Some(p) = y
+                        .sweeps
+                        .iter()
+                        .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                    {
+                        hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                        pull =
+                            Some((ppos - *p).normalize_or(vec2(0.0, 1.0)) * t::STORK_SWEEP_KNOCK);
+                    } else if let Some(p) = y
+                        .thuds
+                        .iter()
+                        .find(|p| (**p - ppos).length_squared() <= rb * rb)
+                    {
+                        hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                    }
+                }
+            }
             // 토끼풀의 충격파(0165)·소금쟁이의 물결(0275 P4): 퍼지는 고리가 지나는 순간 한 번, 밀린다. 땅속·깡충·드릴은 안 맞는다.
             if hurt_from.is_none() && !parried && self.player.on_foot() {
                 for wv in self.hazards.waves.iter_mut() {

@@ -1355,6 +1355,10 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         _ => {}
     }
+    if e.kind == crate::enemy::Kind::Stork {
+        draw_stork(e, pos, time);
+        return;
+    }
     let base = sp.color;
     let mut tint = WHITE;
     // 그림자 패스(0106)에서는 몸만: 거품·별·잔상·고리·Z·체력 점은 빛·표시라 그림자를 드리우지 않는다.
@@ -1890,6 +1894,134 @@ mod tests {
         assert_eq!(
             chain_aim_distance(player::State::Free, 1.0),
             t::CHAIN_HOP_DIST
+        );
+    }
+}
+
+/// 황새 두두(2장 P4)의 대역 그림 — 나노바나나 그림(`docs/art/ch2-hill-prompts.md`)이 올 때까지 코드로.
+/// 흰 몸·검은 날개 끝·붉은 부리와 다리. 날개 쓸기 예고는 날개를 펴고, 날갯바람은 날개를 들어 퍼덕이고, 받아친 찌르기는
+/// 부리가 땅에 박혀 고개를 숙이고, 주저앉으면 다리를 접고 앉는다.
+fn draw_stork(e: &Enemy, pos: Vec2, time: f32) {
+    use enemy::State as S;
+    let marks = !shadow_pass();
+    let white = if e.flash > 0.0 {
+        Color::new(1.0, 0.55, 0.55, 1.0)
+    } else {
+        world::FEATHER
+    };
+    let black = Color::new(0.16, 0.15, 0.17, 1.0);
+    let red = Color::new(0.86, 0.30, 0.22, 1.0);
+    let left = e.facing.x < 0.0;
+    let fx = if left { -1.0 } else { 1.0 };
+    let stuck = matches!(e.state, S::Stunned { .. });
+    let sitting = e.spent;
+    let (lift, spread, flap) = match e.state {
+        S::Howl { time: ht } => {
+            let up = (ht / t::STORK_GUST_WARN).min(1.0);
+            (
+                up,
+                1.0,
+                if ht >= t::STORK_GUST_WARN {
+                    (time * 14.0).sin()
+                } else {
+                    0.0
+                },
+            )
+        }
+        S::Thump { time: tt } => (0.2, (tt / e.thump_windup()).min(1.0), 0.0),
+        _ => (0.0, 0.0, 0.0),
+    };
+    let feet = pos + vec2(0.0, e.radius() * 0.6);
+    let leg = if sitting { 0.0 } else { 9.0 };
+    let body = feet - vec2(0.0, leg + 6.0);
+    // 다리 둘(앉으면 접힌다).
+    if leg > 0.0 {
+        let step = if (e.pos - e.prev_pos).length() > 0.05 {
+            (time * 8.0).sin() * 2.0
+        } else {
+            0.0
+        };
+        draw_line(
+            body.x - 2.0,
+            body.y + 4.0,
+            feet.x - 2.0 + step,
+            feet.y,
+            1.0,
+            red,
+        );
+        draw_line(
+            body.x + 2.0,
+            body.y + 4.0,
+            feet.x + 2.0 - step,
+            feet.y,
+            1.0,
+            red,
+        );
+    }
+    // 날개(편 만큼 옆으로, 든 만큼 위로) — 끝은 검다.
+    if spread > 0.0 || lift > 0.0 {
+        for side in [-1.0, 1.0] {
+            let tip = body
+                + vec2(
+                    side * (6.0 + 12.0 * spread),
+                    -2.0 - 10.0 * lift + flap * 4.0,
+                );
+            draw_triangle(body + vec2(0.0, -3.0), body + vec2(0.0, 3.0), tip, white);
+            draw_circle(tip.x.round(), tip.y.round(), 2.0, black);
+        }
+    }
+    // 몸: 흰 타원 + 꼬리의 검은 깃.
+    draw_ellipse(body.x.round(), body.y.round(), 8.0, 5.5, 0.0, white);
+    draw_ellipse(
+        (body.x - fx * 6.0).round(),
+        (body.y + 1.0).round(),
+        3.5,
+        2.5,
+        0.0,
+        black,
+    );
+    // 목과 머리: 박혔으면 고개를 숙여 부리가 땅에 꽂혀 있다.
+    let head = if stuck {
+        body + vec2(fx * 9.0, 5.0)
+    } else if sitting {
+        body + vec2(fx * 4.0, -6.0)
+    } else {
+        body + vec2(fx * 5.0, -11.0)
+    };
+    draw_line(body.x + fx * 3.0, body.y - 2.0, head.x, head.y, 2.0, white);
+    draw_circle(head.x.round(), head.y.round(), 2.5, white);
+    let beak = if stuck {
+        vec2(fx * 2.0, 7.0)
+    } else if matches!(e.state, S::Charge { .. }) {
+        vec2(fx * 10.0, 1.0)
+    } else {
+        vec2(fx * 7.0, 2.0)
+    };
+    draw_line(head.x, head.y, head.x + beak.x, head.y + beak.y, 1.0, red);
+    if !marks {
+        return;
+    }
+    draw_rectangle(
+        (head.x + fx * 0.5).round(),
+        (head.y - 1.0).round(),
+        1.0,
+        1.0,
+        black,
+    );
+    if stuck {
+        // 박힌 부리 둘레의 흙.
+        let tip = head + beak;
+        draw_circle_lines(tip.x.round(), tip.y.round(), 3.0, 1.0, world::DIRT);
+    }
+    if sitting {
+        // 주저앉아 숨을 고른다 — 머리 위로 작은 깃 하나가 오르내린다.
+        let ph = (time * 0.8).fract();
+        draw_rectangle(
+            (head.x - fx * 3.0).round(),
+            (head.y - 4.0 - ph * 6.0).round(),
+            2.0,
+            1.0,
+            Color::new(1.0, 1.0, 1.0, 1.0 - ph),
         );
     }
 }

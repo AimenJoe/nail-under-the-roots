@@ -259,6 +259,8 @@ pub struct World {
     pub trail: crate::wild::Trail,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
+    /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
+    pub yard: Option<crate::wild::Yard>,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -358,6 +360,7 @@ impl World {
             adv: Adventure::default(),
             trail: crate::wild::Trail::default(),
             guard: None,
+            yard: None,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,
@@ -452,6 +455,7 @@ impl World {
         self.tick_enemies(dt);
         self.tick_tail(dt);
         self.guard_tick(dt);
+        self.stork_tick(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
         self.ledge_falls(&mut deaths);
@@ -1158,6 +1162,7 @@ impl World {
         let mut threads = Vec::new();
         let mut rouse = Vec::new();
         let mut arrived = Vec::new();
+        let mut drop_branches = false;
         for ev in &self.enemy_events {
             match ev {
                 enemy::Event::Arrived(entry, at) => arrived.push((*entry, *at)),
@@ -1187,7 +1192,19 @@ impl World {
                 enemy::Event::Thread(at, dir) => threads.push((*at, *dir)),
                 enemy::Event::Rouse(at) => rouse.push(*at),
                 enemy::Event::Glint => self.juice.audio.play(sfx::Id::Glint),
+                enemy::Event::Sweep(at) => {
+                    if let Some(y) = self.yard.as_mut() {
+                        y.sweeps.push(*at);
+                    }
+                    puff(&mut self.juice.fx, *at, 8, FEATHER, 16.0, 0.6);
+                    self.juice.audio.play(sfx::Id::Impact);
+                    self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
+                }
+                enemy::Event::Branches => drop_branches = true,
             }
+        }
+        if drop_branches {
+            self.drop_branches();
         }
         for at in rouse {
             self.rouse_fx(at);
@@ -1488,6 +1505,10 @@ pub const STREAM_SPRAY: Color = Color::new(0.80, 0.92, 1.0, 0.9);
 /// 가시뿌리 덤불(0147)·무너지는 돌.
 pub const THORN: Color = Color::new(0.52, 0.34, 0.58, 1.0);
 pub const ROCK: Color = Color::new(0.46, 0.42, 0.44, 1.0);
+/// 황새의 흰 깃(2장 P4 — 날개 쓸기·주저앉을 때).
+pub const FEATHER: Color = Color::new(0.97, 0.96, 0.92, 1.0);
+/// 떨어진 가지·나무 부스러기.
+pub const BARK: Color = Color::new(0.50, 0.36, 0.24, 1.0);
 pub const PROJECTILE: Color = Color::new(1.0, 0.85, 0.30, 1.0);
 /// 분노 게이지·드릴 불꽃(주황).
 pub const RAGE: Color = Color::new(1.0, 0.55, 0.22, 1.0);

@@ -204,6 +204,7 @@ pub static PL: Strings = Strings {
     mob_mumu_lore: "Ślepa salamandra, która od bardzo, bardzo dawna strzeże cieku źródła płynącego do Wielkiego Drzewa. Oplótł ją jedwab, który spłynął z wodą.",
     mob_mumu_atk: "Pluje prostym strumieniem wody, ślizga się w szarży i uderza ogonem w wodę, puszczając wielką falę. Poniżej połowy zdrowia: trzy strumienie, dwie szarże, podwójne fale.",
     mob_mumu_tip: "Strumień i szarżę można odbić: krople lecą z powrotem. Falę przepuść pod ziemią albo w skoku. Jest ślepa: pod ziemią cię nie znajdzie.",
+    mob_stork: "Bocian",
     name_mumu: "Mumu",
     mumu_meet_1: "…Kto tam? Szum wody się poplątał. Do tego cieku nikt nie wchodzi.",
     mumu_meet_1b: "Rozplączę jedwab. Woda musi dopłynąć do wioski.",

@@ -18,7 +18,11 @@ fn top_center_drop(left_end: f32, nw: f32) -> f32 {
 }
 
 pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
-    let Some(b) = w.enemies.iter().find(|e| e.is_boss() && !e.asleep) else {
+    let Some(b) = w
+        .enemies
+        .iter()
+        .find(|e| e.is_boss() && !e.asleep && !e.spent)
+    else {
         return;
     };
     let name = crate::i18n::tr(b.sp().name);

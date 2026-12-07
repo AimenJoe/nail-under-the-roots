@@ -204,6 +204,7 @@ pub static PT_BR: Strings = Strings {
     mob_mumu_lore: "Uma salamandra cega que guarda há muito, muito tempo o curso d'água da fonte que leva à grande árvore. A seda que desceu com a água a enrolou.",
     mob_mumu_atk: "Cospe um jato d'água reto, desliza numa investida e bate na água com a cauda, soltando uma grande onda. Abaixo da metade da vida: três jatos, duas investidas, ondas duplas.",
     mob_mumu_tip: "Apare o jato e a investida: as gotas voltam. Passe pelas ondas debaixo da terra ou pulando. Ela é cega: debaixo da terra, não te encontra.",
+    mob_stork: "Cegonha",
     name_mumu: "Mumu",
     mumu_meet_1: "…Quem está aí? O som da água ficou bagunçado. Ninguém entra neste curso d'água.",
     mumu_meet_1b: "Vou desfazer a seda pra você. A água precisa chegar até a vila.",

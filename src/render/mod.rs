@@ -503,6 +503,7 @@ impl Renderer {
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
             draw_pollen(w, cam);
+            draw_gust(w, cam);
             draw_falling_rocks(w);
             draw_waves(w);
             draw_ambient(w, cam, false);

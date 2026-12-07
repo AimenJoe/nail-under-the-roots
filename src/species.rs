@@ -37,6 +37,10 @@ pub enum Behavior {
     /// 무무(넷째 길의 주인, 0275 P5): 물줄기 뿜기(점선 — 되받아친다) → 미끄러져 돌진(띠 — 받아친다) → 꼬리로 물 내리치기
     /// (원판 — 큰 물결 고리, 피한다)를 돈다. 2단계면 물줄기 세 갈래·돌진 두 번·물결 두 겹. 눈이 멀어 땅속의 플레이어는 못 찾는다.
     Mumu,
+    /// 황새 두두(2장 햇볕 언덕의 주인, P4 시험 줄): 부리 찌르기(띠 — 받아치면 부리가 박혀 `STORK_STUCK` 빈틈) → 날개 쓸기
+    /// (원판 — 물러난다) → 날갯바람(싸움터를 미는 바람 — 큰 풀 뒤에 선다, 끝에 찌르기) → 가지 떨구기(X 원 셋)를 돈다.
+    /// 반 아래면 수 넷마다 한 번 둥지(`Enemy::guard`)로 가 가지를 붙잡는다 — 그동안은 아무것도 하지 않는다(빈틈).
+    Stork,
     /// 들쥐 대장(튜토리얼 보스): 돌진 ↔ 뛰어 찍기, 체력 반 아래면 생쥐를 부른다. 공격 중엔 안 멈춘다(enemy.rs).
     Chief,
     /// 모모(첫 길의 보스, 0046): 높이 뛰기 ↔ 뒷발 차기, 두 번째부터 굴로 숨었다 튀어나오기, 세 번째엔 이어 뛰기.
@@ -553,6 +557,28 @@ pub static CLOVER: Species = Species {
     ..BASE
 };
 
+/// 황새 두두(2장 P4). 2장의 적은 물들지 않았다 — 도감 글(`lore`·`attack`·`tip`)은 2장 도감을 만들 때(M4),
+/// 지금은 이름만(`BESTIARY`에 넣지 않는다). 그림은 원본이 오기 전까지 코드 대역(`render/actors.rs draw_stork`).
+pub static STORK: Species = Species {
+    name: |s| s.mob_stork,
+    behavior: Behavior::Stork,
+    hp: 40,
+    radius: 12.0,
+    speed: 34.0,
+    damage: 1,
+    knock_mul: 0.1,
+    trigger: 70.0,
+    windup: 0.6,
+    dash_speed: 320.0,
+    dash_time: 0.18,
+    rest: 0.7,
+    wall_rest: 1.2,
+    glowbugs: (0, 0),
+    seed_chance: 0.0,
+    color: Color::new(0.94, 0.93, 0.90, 1.0),
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -596,6 +622,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Kongi => &KONGI,
         Kind::Clover => &CLOVER,
         Kind::Mumu => &MUMU,
+        Kind::Stork => &STORK,
     }
 }
 

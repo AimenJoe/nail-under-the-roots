@@ -49,6 +49,10 @@ pub enum Kind {
     Strider,
     /// 넷째 길(옆 굴, 0275 P5)의 주인: 물든 눈먼 늙은 도롱뇽 무무. 물줄기·미끄러져 돌진·꼬리로 물 내리치기.
     Mumu,
+    /// 2장 햇볕 언덕의 주인(P4 시험 줄, `docs/chapter-2/regions.md` "황새 두두"): 길을 잃고 떠밀려 온 황새.
+    /// 부리 찌르기(받아치면 부리가 박힌다)·날개 쓸기·날갯바람·가지 떨구기, 반 아래면 둥지로 가지를 붙잡으러 간다.
+    /// 쓰러뜨려도 죽지 않고 주저앉는다(`Enemy::spent`, A3).
+    Stork,
 }
 
 impl Kind {
@@ -137,6 +141,10 @@ pub enum Event {
     Ripple(Vec2, bool),
     /// 무무가 꼬리로 물을 내리쳤다(자리, 두 겹인가 — 2단계, 0275 P5). 월드가 큰 물결 고리를 놓는다.
     Slam(Vec2, bool),
+    /// 황새의 날개 쓸기(2장 P4): 둘레 `STORK_SWEEP_R`를 한 번 친다(피함).
+    Sweep(Vec2),
+    /// 황새가 둥지의 가지를 떨군다(2장 P4): 플레이어 둘레에 `STORK_BRANCHES`개(X 원 — 피함).
+    Branches,
     /// 보스가 체력 반 아래에서 2단계로 깨어났다(그 자리, 0233). 한 싸움에 한 번.
     Rouse(Vec2),
     /// 몸의 번쩍이 켜졌다(0326, `STRIKE_CUE_LEAD`): 소리 '팅'.
@@ -204,6 +212,8 @@ pub struct Enemy {
     pub died_of_poison: bool,
     /// 필드의 적: 플레이어가 가까이 오거나 맞기 전까지 제자리.
     pub asleep: bool,
+    /// 2장의 주인이 싸움을 그쳤다(A3 — 죽이지 않는다): 제자리에 주저앉아 움직이지도 맞지도 않는다.
+    pub spent: bool,
     /// 자다가 깨는 거리. 보통은 `ENEMY_AGGRO_RADIUS`, 2장 들판의 보이는 적은 월드가 틱마다 넣는다(`WILD_WAKE`).
     pub aggro: f32,
     /// 던전 방: 이 시간 동안 제자리(들어온 플레이어가 자리 잡게).
@@ -345,7 +355,9 @@ impl Enemy {
     pub fn walks_paths(&self) -> bool {
         self.alive
             && !self.asleep
-            && !self.is_boss()
+            && !self.spent
+            // 보스는 곧게 온다 — 황새(2장 P4)만 싸움터 한가운데 외나무를 돌아온다.
+            && (!self.is_boss() || self.sp().behavior == Behavior::Stork)
             && !self.flying()
             && self.kind.species().speed > 0.0
     }
@@ -394,6 +406,7 @@ impl Enemy {
             bowl_cd: 0.0,
             thorn_cd: 0.0,
             asleep: false,
+            spent: false,
             aggro: t::ENEMY_AGGRO_RADIUS,
             wake_delay: 0.0,
             entry: Entry::Wake,
@@ -450,6 +463,8 @@ impl Enemy {
             State::Windup { time } | State::Aim { time } | State::Crouch { time, .. } => {
                 (time, self.windup())
             }
+            // 황새의 날갯바람은 예고 그림 대신 싸움터의 바람 무늬가 알린다(`render/wild.rs`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Stork => return None,
             State::Howl { time } => {
                 let m = if self.sp().behavior == Behavior::Doto {
                     t::DOTO_BURY_MUL
@@ -562,7 +577,7 @@ impl Enemy {
 
     /// 맞을 수 있나(땅속의 모모는 안 맞는다).
     pub fn hittable(&self) -> bool {
-        !matches!(self.state, State::Under { .. }) && self.arriving().is_none()
+        !self.spent && !matches!(self.state, State::Under { .. }) && self.arriving().is_none()
     }
 
     /// 방에 나타난다(0257): `time`초 동안 솟거나 떨어지고, 끝나면 `Event::Arrived` 뒤 바로 움직인다.
@@ -620,6 +635,9 @@ impl Enemy {
     ) {
         self.prev_pos = self.pos;
         self.flash = (self.flash - dt).max(0.0);
+        if self.spent {
+            return;
+        }
         self.thorn_cd = (self.thorn_cd - dt).max(0.0);
         self.flip_cd = (self.flip_cd - dt).max(0.0);
         self.tick_poison(dt);
@@ -695,6 +713,7 @@ impl Enemy {
                         | Behavior::Kongi
                         | Behavior::Clover
                         | Behavior::Mumu
+                        | Behavior::Stork
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -808,6 +827,13 @@ impl Enemy {
         if self.sp().behavior == Behavior::Clover {
             self.chain = 0;
         }
+        // 황새(2장 P4): 받아친 부리가 땅에 박힌다 — 다리가 빈다.
+        if self.sp().behavior == Behavior::Stork {
+            self.state = State::Stunned {
+                time: t::STORK_STUCK,
+            };
+            return;
+        }
         if matches!(self.sp().behavior, Behavior::Kongi | Behavior::Roller)
             && matches!(self.state, State::Charge { .. })
         {
@@ -860,6 +886,7 @@ impl Enemy {
                 | Behavior::Kongi
                 | Behavior::Clover
                 | Behavior::Mumu
+                | Behavior::Stork
         )
     }
 
@@ -941,8 +968,7 @@ impl Enemy {
             self.poison_tick += t::POISON_TICK;
             self.hp -= 1;
             self.flash = t::HIT_FLASH * 0.5;
-            if self.hp <= 0 {
-                self.alive = false;
+            if self.hp <= 0 && self.fall() {
                 self.died_of_poison = true;
             }
         }
@@ -962,7 +988,9 @@ impl Enemy {
         self.vel = knock_dir * knockback * self.sp().knock_mul * elite;
         if self.is_boss() && dmg > 0 {
             let stun = stun * if self.roused { t::BOSS_P2_STUN } else { 1.0 };
-            if !self.armored() {
+            let stuck = matches!(self.state, State::Stunned { time } if self.sp().behavior == Behavior::Stork && time > stun * t::CHIEF_STUN_MUL);
+            if !self.armored() && !stuck {
+                // 황새의 박힌 부리(2장 P4)는 맞아도 빨리 빠지지 않는다 — 위 `stuck`.
                 let left = match self.state {
                     // 벽에 박고 어질어질한 동안은 그 시간을 지킨다(빈틈을 맞아서 줄이지 않는다).
                     State::Rest { time } => time,
@@ -988,8 +1016,22 @@ impl Enemy {
             self.state = State::Stunned { time: stun };
         }
         if self.hp <= 0 {
-            self.alive = false;
+            self.fall();
         }
+    }
+
+    /// 체력이 다했다. 보통은 쓰러지고(true), 황새(2장 P4)는 쓰러지지 않고 그 자리에 주저앉는다(`spent` — false):
+    /// 이 싸움은 이기는 것이 아니라 바람이 그치는 것이다(`regions.md` "주인 — 황새 두두" 끝).
+    fn fall(&mut self) -> bool {
+        if self.sp().behavior == Behavior::Stork {
+            self.hp = 0;
+            self.spent = true;
+            self.vel = Vec2::ZERO;
+            self.state = State::Rest { time: 0.0 };
+            return false;
+        }
+        self.alive = false;
+        true
     }
 
     pub fn state_name(&self) -> &'static str {
@@ -1025,6 +1067,7 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Kongi
         | Behavior::Clover
         | Behavior::Mumu
+        | Behavior::Stork
         | Behavior::Darter
         | Behavior::Roller
         | Behavior::Pincer => State::Approach,
@@ -1041,6 +1084,71 @@ fn idle_of(b: Behavior) -> State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 황새(2장 P4): 받아친 찌르기는 부리가 박혀 `STORK_STUCK` 빈틈 — 그동안 맞아도 빨리 빠지지 않는다.
+    #[test]
+    fn stork_parried_thrust_sticks_the_beak() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.state = State::Charge {
+            time: 0.0,
+            dir: vec2(1.0, 0.0),
+        };
+        e.hurt(0, vec2(-1.0, 0.0), t::PARRY_KNOCKBACK, t::PARRY_STUN);
+        e.on_parried();
+        assert!(matches!(e.state, State::Stunned { time } if time == t::STORK_STUCK));
+        e.hurt(1, vec2(-1.0, 0.0), 100.0, t::PARRY_STUN);
+        assert!(
+            matches!(e.state, State::Stunned { time } if time == t::STORK_STUCK),
+            "맞아도 박힌 채"
+        );
+    }
+
+    /// 반 아래의 황새는 `STORK_GRAB_EVERY`번째 수마다 한 번 둥지로 가지를 붙잡으러 간다(같은 자리에서 두 번은 아니다).
+    #[test]
+    fn roused_stork_goes_for_the_nest_every_few_moves() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.guard = Some(vec2(140.0, 100.0));
+        let mut ev = Vec::new();
+        e.pattern = t::STORK_GRAB_EVERY;
+        assert!(
+            !matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }),
+            "반 위면 안 간다"
+        );
+        e.pattern = t::STORK_GRAB_EVERY;
+        e.roused = true;
+        assert!(matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }));
+        assert!(
+            !matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }),
+            "한 번만"
+        );
+        // 붙잡기는 걷는 동안도 시계가 간다 — 외나무에 막혀도 빈틈은 `STORK_GRAB_TIME`에서 끝난다.
+        e.state = State::Gather { time: 0.0 };
+        let room = Room::new();
+        let mut shots = Vec::new();
+        let mut left = 0;
+        while matches!(e.state, State::Gather { .. }) && left < 1000 {
+            e.update(
+                vec2(60.0, 100.0),
+                true,
+                &room,
+                t::TICK_DT,
+                &mut shots,
+                &mut ev,
+            );
+            left += 1;
+        }
+        let secs = left as f32 * t::TICK_DT;
+        assert!((secs - t::STORK_GRAB_TIME).abs() < 0.05, "{secs}");
+    }
+
+    /// 황새는 체력이 다해도 쓰러지지 않고 주저앉는다(살아 있되 맞지 않고 움직이지 않는다).
+    #[test]
+    fn stork_sits_down_instead_of_falling() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.hurt(999, vec2(1.0, 0.0), 100.0, t::PARRY_STUN);
+        assert!(e.alive && e.spent && !e.hittable());
+        assert!(e.telegraph().is_none() && e.contact_damage().is_none());
+    }
 
     /// 회피의 밀치기(0214): 피해·번쩍·경직 없이 밀리기만 하고, 하던 공격 예고는 그대로 이어진다.
     #[test]

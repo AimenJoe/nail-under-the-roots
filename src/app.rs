@@ -810,7 +810,10 @@ impl App {
             menu: self.scene != Scene::Game,
             hushed: w.juice.hush && self.scene == Scene::Cutscene,
             deep_fight: w.deep.as_ref().is_some_and(|d| d.done_t.is_none()),
-            boss: self.dream.is_some() || w.enemies.iter().any(|e| e.is_boss() && !e.asleep),
+            boss: self.dream.is_some()
+                || w.enemies
+                    .iter()
+                    .any(|e| e.is_boss() && !e.asleep && !e.spent),
             roused: w.enemies.iter().any(|e| e.is_boss() && e.roused),
         })
     }
@@ -2027,7 +2030,11 @@ impl App {
                 self.renderer
                     .draw_hud(&ui, &self.world, self.input.gamepad_count);
                 // 보스와 싸우는 동안은 힌트 대신 보스 막대(같은 자리).
-                let boss = self.world.enemies.iter().any(|e| e.is_boss() && !e.asleep);
+                let boss = self
+                    .world
+                    .enemies
+                    .iter()
+                    .any(|e| e.is_boss() && !e.asleep && !e.spent);
                 if let Some(g) = &self.gift {
                     self.draw_gift(&ui, g);
                 } else if let Some(h) = self

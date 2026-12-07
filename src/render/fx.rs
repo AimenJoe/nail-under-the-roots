@@ -1151,6 +1151,21 @@ pub(super) fn draw_telegraphs(
             k,
         );
     }
+    // 황새가 떨군 가지(2장 P4): 무너지는 천장과 같은 그림자 + 원판(피함).
+    for b in w.yard.iter().flat_map(|y| &y.branches) {
+        let Some(_) = b.falling() else { continue };
+        let k = crate::enemy::tele_progress(b.time, t::STORK_BRANCH_FALL);
+        let rad = t::STORK_BRANCH_R;
+        draw_ellipse(
+            b.pos.x,
+            b.pos.y,
+            rad * (0.35 + 0.65 * k),
+            rad * (0.35 + 0.65 * k) * 0.7,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.18 + 0.27 * k),
+        );
+        draw_tele_disk(b.pos, rad, k);
+    }
     for e in w.enemies.iter().filter(|e| e.alive && !e.asleep) {
         let sp = e.sp();
         let pos = lerp(e.prev_pos, e.pos, alpha);
@@ -1168,6 +1183,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Swooper
                         | Behavior::Pincer
                         | Behavior::Mumu
+                        | Behavior::Stork
                 ) =>
             {
                 // 채움은 몸이 닿는 순간 다 찬다(`Enemy::lane_fill`, 2026-11-07) — 예고 끝(돌진 시작)이 아니라.
@@ -1193,6 +1209,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Swooper
                         | Behavior::Pincer
                         | Behavior::Mumu
+                        | Behavior::Stork
                 ) =>
             {
                 if let (Some(left), Some(fill)) = (e.lane_left(), e.lane_fill()) {
@@ -1231,14 +1248,17 @@ pub(super) fn draw_telegraphs(
             }
             enemy::State::Thump { .. } => {
                 // 토끼풀 발 구르기(0165)·무무의 꼬리 내리치기(0275 P5): 고리가 닿을 둘레.
-                let r = if sp.behavior == Behavior::Mumu {
-                    t::MUMU_WAVE_R
-                } else {
-                    t::CLOVER_WAVE_R
+                // 황새의 날개 쓸기(2장 P4)는 날개가 닿는 둘레.
+                let r = match sp.behavior {
+                    Behavior::Mumu => t::MUMU_WAVE_R,
+                    Behavior::Stork => t::STORK_SWEEP_R,
+                    _ => t::CLOVER_WAVE_R,
                 };
                 draw_tele_disk(pos, r, k);
             }
-            enemy::State::Gather { time } if time < t::CLOVER_THREAD_AT => {
+            enemy::State::Gather { time }
+                if time < t::CLOVER_THREAD_AT && sp.behavior != Behavior::Stork =>
+            {
                 let k = (time / t::CLOVER_THREAD_AT).min(1.0);
                 draw_aim_lane(w, pos, e.facing, e.radius(), 150.0, k);
             }

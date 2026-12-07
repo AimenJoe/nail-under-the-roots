@@ -129,6 +129,8 @@ pub enum Scenario {
     Ch2Wild(Option<char>),
     /// 2장 P3: 햇볕 언덕 한 장(`wild::HILL_FULL`, 96×48칸)에 들어간다. 글자가 있으면 그 표시 자리에서.
     Ch2Full(Option<char>),
+    /// 2장 P4: 황새 두두의 싸움터(참이면 반 아래 — 둥지가 기운 뒤부터).
+    Ch2Stork(bool),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -192,7 +194,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 86] = [
+pub const LIST: [Entry; 88] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -790,6 +792,20 @@ pub const LIST: [Entry; 86] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "P4 황새 두두",
+        desc: "24×14 싸움터(가운데 외나무와 둥지, 둘레에 큰 풀 무더기 넷, 가장자리 가시덤불). 수는 넷을 돈다: 부리 찌르기(띠 — 받아치면 부리가 박혀 2초 빈틈) → 날개 쓸기(가까이면 원판, 물러난다) → 날갯바람(날개를 들면 옅은 바람 줄 — 선 풀이나 누운 가지 뒤면 안 밀린다, 밀려 덤불에 닿으면 1, 끝에 찌르기) → 가지 떨구기(X 원 셋, 떨어진 가지는 6초 바람막이). 체력이 다하면 쓰러지지 않고 주저앉고 바람 고리가 그친다. 그림은 코드 대역.",
+        scenario: Scenario::Ch2Stork(false),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "P4 황새 두두: 반 아래",
+        desc: "체력 반에서 시작(둥지가 기운 뒤). 날갯바람이 5초로 길고, 바람마다 내게 가장 가까운 풀 무더기가 하나씩 아주 눕는다. 대신 넷째 수마다 황새가 둥지 곁으로 가지를 붙잡으러 간다 — 4초 빈틈. 바람막이가 다 눕기 전에 끝낼 수 있나.",
+        scenario: Scenario::Ch2Stork(true),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "T2 높낮이",
         desc: "단 셋(들판·둔덕·마루). 비탈로 오르고, 턱(밝은 테) 쪽으로 0.3초 밀면 뛰어내린다 — 밀면서 공격하면 내리꽂기. 다른 단의 적과는 서로 안 맞는다. 둔덕 턱 곁에서 쳐서 날린 들쥐는 떨어져 어질어질.",
         scenario: Scenario::Ch2Heights,
@@ -1050,6 +1066,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Heights => ch2_heights(),
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
+        Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -1520,6 +1537,42 @@ fn ch2_full(start: Option<char>) -> World {
         LootKind::Berry,
         crate::map::cell_center(66, 29),
     ));
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Stork`(2장 P4): 황새 두두의 싸움터 + 가장자리 가시덤불(벽 안쪽 둘레, 시작 자리 곁은 비운다).
+/// 황새는 `7`에 깨어 있는 채로, 둥지 곁 `8`이 가지를 붙잡으러 가는 자리(`Enemy::guard`). `half`면 체력 반에서.
+fn ch2_stork(half: bool) -> World {
+    use crate::wild::{Yard, NEST_MARK, REGIONS, STORK_MARK, STORK_YARD};
+    let mut w = World::wild(STORK_YARD, None);
+    w.npc = None;
+    let p = crate::map::parse(REGIONS[STORK_YARD].rows);
+    let mark = |m: char| p.marks.iter().find(|(c, _)| *c == m).map(|(_, at)| *at);
+    let g = w.room.grid.as_ref().expect("싸움터 격자");
+    let (gw, gh) = (g.w, g.h);
+    let start = w.player.pos;
+    let mut thorns = Vec::new();
+    for y in 1..gh - 1 {
+        for x in 1..gw - 1 {
+            let ring = x == 1 || y == 1 || x == gw - 2 || y == gh - 2;
+            let c = crate::map::cell_center(x, y);
+            if ring && g.get(x, y) == crate::map::Cell::Floor && c.distance(start) > 40.0 {
+                thorns.push(c);
+            }
+        }
+    }
+    w.room.thorns = thorns;
+    let at = mark(STORK_MARK).expect("황새 자리");
+    let mut e = Enemy::new(Kind::Stork, at);
+    e.guard = mark(NEST_MARK);
+    e.wake_delay = 1.0;
+    if half {
+        e.knotted = true; // 첫 틱의 매듭 배율이 체력을 다시 채우지 않게(무무의 반 줄과 같다).
+        e.hp = e.max_hp / 2;
+    }
+    w.enemies.push(e);
+    w.yard = Some(Yard::default());
+    w.player.facing = vec2(0.0, -1.0);
     w
 }
 
@@ -2606,7 +2659,125 @@ mod tests {
             "턱 아래"
         );
     }
-    /// 보이는 적(S4): 제 자리에서 멀리 끌려간 적은 5초 뒤 돌아가 다시 잔다.
+    /// P4 황새: 날갯바람은 바람막이(선 큰 풀) 밖의 플레이어만 민다. 반 아래면 바람 하나에 가장 가까운 풀 무더기 하나가 아주 눕는다.
+    #[test]
+    fn ch2_stork_gust_pushes_only_the_unsheltered() {
+        use crate::enemy::State;
+        use crate::map::cell_center;
+        let gust_for = |at: Vec2, roused: bool| {
+            let mut w = build(Scenario::Ch2Stork(false));
+            w.no_damage = true;
+            w.room.thorns.clear();
+            let e = &mut w.enemies[0];
+            e.state = State::Howl {
+                time: t::STORK_GUST_WARN + 0.01,
+            };
+            e.facing = vec2(1.0, 0.0);
+            e.wake_delay = 99.0; // 수를 멈춰 둔다(바람만 본다).
+            e.roused = roused;
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            for _ in 0..30 {
+                w.tick(&Actions::default());
+            }
+            (w.player.pos.x - at.x, w)
+        };
+        let (open, _) = gust_for(cell_center(8, 8), false);
+        assert!(open > 20.0, "트인 자리는 밀린다 {open}");
+        // 왼쪽 아래 무더기(4·5, 9·10)의 바람 아래.
+        let (lee, _) = gust_for(cell_center(6, 9), false);
+        assert!(lee.abs() < 1.0, "풀 뒤는 그대로 {lee}");
+        let (lee, w) = gust_for(cell_center(6, 9), true);
+        assert!(lee > 20.0, "반 아래: 곁의 무더기가 눕고 밀린다 {lee}");
+        let g = w.room.grass.as_ref().unwrap();
+        assert!(!g.standing(cell_center(5, 9)), "곁의 무더기가 누웠다");
+        assert!(g.standing(cell_center(19, 3)), "먼 무더기는 그대로");
+    }
+
+    /// P4 황새 반 아래 줄: 체력 반에서 시작해 깨어나자마자 둥지가 기운다(2단계).
+    #[test]
+    fn ch2_stork_half_line_starts_roused() {
+        let mut w = build(Scenario::Ch2Stork(true));
+        for _ in 0..(1.2 / t::TICK_DT) as usize {
+            w.tick(&Actions::default()); // 깨어나는 1초 뒤.
+        }
+        let e = &w.enemies[0];
+        assert!(e.roused && e.hp * 2 <= e.max_hp, "{}/{}", e.hp, e.max_hp);
+    }
+
+    /// P4 황새: 외나무 건너편의 플레이어에게 곧게 박히지 않고 나무를 돌아온다.
+    #[test]
+    fn ch2_stork_walks_around_the_lone_tree() {
+        let mut w = build(Scenario::Ch2Stork(false));
+        w.no_damage = true;
+        let mut near = f32::MAX;
+        for _ in 0..(5.0 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+            near = near.min(w.enemies[0].pos.distance(w.player.pos));
+        }
+        assert!(near < t::STORK_SWEEP_NEAR * 1.5, "다가왔다 {near}");
+    }
+
+    /// P4 황새: 날갯바람에 가장자리 덤불까지 밀려도 바람 하나에 한 번만 찔린다(그 뒤로는 밀지 않는다).
+    #[test]
+    fn ch2_stork_gust_pricks_once_at_the_edge() {
+        use crate::enemy::State;
+        let mut w = build(Scenario::Ch2Stork(false));
+        let e = &mut w.enemies[0];
+        e.state = State::Howl {
+            time: t::STORK_GUST_WARN,
+        };
+        e.facing = vec2(1.0, 0.0);
+        e.wake_delay = 99.0;
+        let at = crate::map::cell_center(16, 8);
+        w.player.pos = at;
+        w.player.prev_pos = at;
+        let hp = w.player.hp;
+        for _ in 0..((t::STORK_GUST_TIME / t::TICK_DT) as usize) {
+            w.tick(&Actions::default());
+        }
+        assert!(w.yard.as_ref().unwrap().pricked, "덤불까지 밀렸다");
+        assert_eq!(w.player.hp, hp - 1, "한 번만");
+    }
+
+    /// P4 황새: 떨군 가지는 닿는 순간 맞고, 누운 동안 바람막이다. 체력이 다하면 주저앉고(치우지 않는다) 싸움이 그친다.
+    #[test]
+    fn ch2_stork_branches_land_shelter_and_the_stork_sits_down() {
+        let mut w = build(Scenario::Ch2Stork(false));
+        w.no_damage = true;
+        w.room.thorns.clear();
+        w.enemies[0].wake_delay = 99.0;
+        let at = w.player.pos;
+        w.drop_branches();
+        assert_eq!(w.yard.as_ref().unwrap().branches.len(), t::STORK_BRANCHES);
+        let mut hit = false;
+        for _ in 0..((t::STORK_BRANCH_FALL / t::TICK_DT) as usize + 2) {
+            let hp = w.player.hp;
+            w.player.pos = at;
+            w.tick(&Actions::default());
+            hit |= w.player.is_invulnerable() && w.player.hp == hp;
+        }
+        assert!(hit, "발밑의 가지에 맞았다");
+        let y = w.yard.as_ref().unwrap();
+        assert!(y.branches.iter().all(|b| b.lying()));
+        let lee = y.branches[0].pos + vec2(14.0, 0.0);
+        assert!(crate::wild::sheltered(
+            lee,
+            vec2(1.0, 0.0),
+            None,
+            &y.branches
+        ));
+        w.enemies[0].hurt(999, vec2(1.0, 0.0), 0.0, 0.0);
+        for _ in 0..30 {
+            w.tick(&Actions::default()); // 맞은 히트스톱이 남아 있을 수 있다.
+        }
+        assert_eq!(w.enemies.len(), 1, "치우지 않는다");
+        assert!(w.enemies[0].spent);
+        let y = w.yard.as_ref().unwrap();
+        assert!(y.calm && y.branches.is_empty());
+        assert!(w.loot.is_empty(), "아무것도 떨어뜨리지 않는다");
+    }
+
     /// P3 햇볕 언덕 한 장: 표시 자리마다 어귀(P)에서 걸어 닿고, 가장 높은 마루(5)에서 어귀로 돌아올 수 있다.
     #[test]
     fn ch2_full_hill_is_walkable_end_to_end() {

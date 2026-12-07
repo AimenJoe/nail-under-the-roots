@@ -1,4 +1,5 @@
-//! 2장 들판의 그림(`src/wild.rs`): 큰 풀(바닥 깔개 + 발 줄로 정렬되는 풀 포기 두 줄)과 맴도는 바람의 꽃가루, 지키기의 갇힌 무리.
+//! 2장 들판의 그림(`src/wild.rs`): 큰 풀(바닥 깔개 + 발 줄로 정렬되는 풀 포기 두 줄)과 맴도는 바람의 꽃가루, 지키기의 갇힌 무리,
+//! 황새 싸움터(P4)의 가지와 날갯바람.
 //! 시험 줄의 임시 그림이다 — 코드로 찍는다. 불투명색만 쓴다(보통 섞기의 반투명은 풀 위에서 얼룩이 된다,
 //! KB `guides/pixel-art-without-an-artist.md`). 본편 그림은 판정 뒤에 타일로 받는다(`docs/chapter-2/plan.md` "사람이 할 일").
 
@@ -201,5 +202,89 @@ pub(super) fn draw_guard(w: &World) {
         draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
         draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
         draw_rectangle(p.x + 1.0, p.y - 1.0, 1.0, 1.0, HERD_EYE);
+    }
+}
+
+const BRANCH: Color = Color::new(0.48, 0.34, 0.22, 1.0);
+const BRANCH_DARK: Color = Color::new(0.32, 0.22, 0.15, 1.0);
+const BRANCH_LEAF: Color = Color::new(0.42, 0.64, 0.30, 1.0);
+const GUST: Color = Color::new(0.95, 0.97, 1.0, 1.0);
+const GUST_TAIL: Color = Color::new(0.74, 0.82, 0.88, 1.0);
+
+/// 가지 하나(누운 꼴): 굵은 줄기 + 곁가지 둘 + 잎 몇. `lift`만큼 위에(떨어지는 중).
+fn draw_branch(at: Vec2, lift: f32, seed: f32) {
+    let c = vec2(at.x.round(), (at.y - lift).round());
+    let a = seed.sin() * 0.5;
+    let d = vec2(a.cos(), a.sin() * 0.5);
+    let (p0, p1) = (c - d * 9.0, c + d * 9.0);
+    draw_line(p0.x, p0.y + 1.0, p1.x, p1.y + 1.0, 2.0, BRANCH_DARK);
+    draw_line(p0.x, p0.y, p1.x, p1.y, 2.0, BRANCH);
+    for (k, s) in [(-0.3, -1.0), (0.4, 1.0)] {
+        let b = c + d * 9.0 * k;
+        let tip = b + vec2(d.y * 5.0 * s + d.x * 3.0, -4.0 * s.abs());
+        draw_line(b.x, b.y, tip.x, tip.y, 1.0, BRANCH);
+        draw_rectangle(tip.x.round(), tip.y.round() - 1.0, 2.0, 2.0, BRANCH_LEAF);
+    }
+}
+
+/// 황새 싸움터(P4): 땅에 누운 가지(바람막이) — 바닥 다음, 배우 앞. 사라지기 1초 전부터 깜빡인다.
+pub(super) fn draw_yard(w: &World) {
+    let Some(y) = w.yard.as_ref() else { return };
+    for (i, b) in y.branches.iter().enumerate() {
+        if !b.lying() {
+            continue;
+        }
+        let left = t::STORK_BRANCH_FALL + t::STORK_BRANCH_KEEP - b.time;
+        if left < 1.0 && (w.time * 10.0) as i32 % 2 == 0 {
+            continue;
+        }
+        draw_branch(b.pos, 0.0, i as f32 * 2.1 + b.pos.x * 0.07);
+    }
+}
+
+/// 황새 싸움터(P4) 공중: 떨어지는 가지(그림자는 예고와 같이 바닥에) + 날갯바람 무늬. 날개를 드는 동안 옅은 줄이 미리
+/// 화면을 지나고(어느 쪽으로 불지), 부는 동안은 짙은 줄이 미는 쪽으로 흐른다. 바람막이 뒤(`wild::sheltered`)는 줄이
+/// 끊긴다 — 어디에 서면 되는지가 보인다. 배우 위에 그린다.
+pub(super) fn draw_gust(w: &World, cam: Vec2) {
+    let Some(y) = w.yard.as_ref() else { return };
+    for (i, b) in y.branches.iter().enumerate() {
+        if let Some(k) = b.falling() {
+            draw_branch(b.pos, (1.0 - k) * 120.0, i as f32 * 2.1 + b.pos.x * 0.07);
+        }
+    }
+    let Some(s) = w
+        .enemies
+        .iter()
+        .find(|e| e.alive && !e.spent && e.sp().behavior == crate::species::Behavior::Stork)
+    else {
+        return;
+    };
+    let crate::enemy::State::Howl { time } = s.state else {
+        return;
+    };
+    let dir = s.facing.normalize_or(vec2(1.0, 0.0));
+    let warn = time < t::STORK_GUST_WARN;
+    let side = vec2(-dir.y, dir.x);
+    let n = if warn { 14 } else { 40 };
+    let speed = if warn { 60.0 } else { 260.0 };
+    let len = if warn { 4 } else { 10 };
+    let span = 360.0;
+    let mid = cam + vec2(160.0, 90.0);
+    for k in 0..n {
+        let h = hash(k, 7, 31) as f32;
+        let along = ((time * speed + h % 997.0) % span) - span * 0.5;
+        let across = ((h / 997.0) % span) - span * 0.5;
+        let p = mid + dir * along + side * across;
+        if w.room.is_solid(p, 0.0)
+            || crate::wild::sheltered(p, dir, w.room.grass.as_ref(), &y.branches)
+        {
+            continue;
+        }
+        for j in (1..=len).rev() {
+            let q = (p - dir * j as f32).round();
+            draw_rectangle(q.x, q.y, 1.0, 1.0, GUST_TAIL);
+        }
+        let q = p.round();
+        draw_rectangle(q.x, q.y, 1.0, 1.0, GUST);
     }
 }

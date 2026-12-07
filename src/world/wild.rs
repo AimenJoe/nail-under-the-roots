@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::heights::Heights;
-use crate::wild::{self, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
+use crate::species::Behavior;
+use crate::wild::{self, Branch, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
 
 impl World {
     /// 지역 지도 한 장의 월드. `start`가 있으면 그 표시(`'1'`~`'9'`) 자리에서, 없으면 `P`에서 시작한다(개발 줄).
@@ -215,6 +216,100 @@ impl World {
                 self.juice.audio.play(sfx::Id::WallHit);
             }
         }
+    }
+}
+
+impl World {
+    /// 황새 두두(P4) 한 틱 — 지키기 뒤, 적 이벤트 앞: 지난 틱의 쓸기·가지 닿기를 비우고, 가지를 떨어뜨리고, 날갯바람이 바람막이
+    /// 밖의 걷는 플레이어를 민다(다치지 않는다 — 가장자리 가시덤불에 닿으면 덤불이 찌른다). 반 아래의 바람은 풀 무더기를 하나 눕힌다.
+    /// 황새가 주저앉으면 바람 고리가 그치고 깃이 흩날린다.
+    pub(super) fn stork_tick(&mut self, dt: f32) {
+        let Some(y) = self.yard.as_mut() else { return };
+        y.sweeps.clear();
+        y.thuds.clear();
+        for b in &mut y.branches {
+            if b.lands_within(dt) {
+                y.thuds.push(b.pos);
+            }
+            b.time += dt;
+        }
+        y.branches.retain(|b| !b.gone());
+        let thuds = y.thuds.clone();
+        for at in thuds {
+            clods(&mut self.juice.fx, at, 5, BARK, 45.0);
+            self.juice.audio.play(sfx::Id::WallHit);
+            self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
+        }
+        let Some(s) = self
+            .enemies
+            .iter()
+            .find(|e| e.alive && e.sp().behavior == Behavior::Stork)
+        else {
+            return;
+        };
+        let (spent, roused, gust, at) = (s.spent, s.roused, s.gusting(), s.pos);
+        let Some(y) = self.yard.as_mut() else { return };
+        if spent {
+            if !y.calm {
+                y.calm = true;
+                y.branches.clear();
+                self.room.wind = None;
+                burst(&mut self.juice.fx, at, 14, FEATHER, 60.0);
+                self.juice.audio.play(sfx::Id::Unbind);
+            }
+            return;
+        }
+        let Some(d) = gust else {
+            y.laid = false;
+            y.pricked = false;
+            return;
+        };
+        if roused && !y.laid {
+            y.laid = true;
+            if let Some(c) = self
+                .room
+                .grass
+                .as_mut()
+                .and_then(|g| g.lay_nearest(self.player.pos))
+            {
+                puff(&mut self.juice.fx, c, 6, GRASS_CHAFF, 12.0, 0.6);
+            }
+        }
+        let p = self.player.pos;
+        if self.player.on_foot()
+            && self.player.is_alive()
+            && !y.pricked
+            && !wild::sheltered(p, d, self.room.grass.as_ref(), &y.branches)
+        {
+            self.player.pos += d * t::STORK_GUST_PUSH * dt;
+            let r = self.player.radius();
+            self.room.resolve_circle(&mut self.player.pos, r);
+            let rr = r + t::THORN_R;
+            let q = self.player.pos;
+            y.pricked = self
+                .room
+                .thorns
+                .iter()
+                .any(|c| c.distance_squared(q) <= rr * rr);
+        }
+    }
+
+    /// 황새가 가지를 떨군다(P4): 플레이어 발밑 하나와 그 둘레 `STORK_BRANCH_SPREAD`에 둘 — 걸을 수 있는 자리만.
+    pub fn drop_branches(&mut self) {
+        let p = self.player.pos;
+        let turn = self.time * 2.3;
+        let mut spots = vec![p];
+        for i in 1..t::STORK_BRANCHES {
+            let a = turn + i as f32 * std::f32::consts::TAU / (t::STORK_BRANCHES - 1).max(1) as f32;
+            let q = p + vec2(a.cos(), a.sin()) * t::STORK_BRANCH_SPREAD;
+            if !self.room.is_solid(q, t::STORK_BRANCH_R) {
+                spots.push(q);
+            }
+        }
+        if let Some(y) = self.yard.as_mut() {
+            y.branches.extend(spots.into_iter().map(Branch::new));
+        }
+        self.juice.audio.play(sfx::Id::Rumble);
     }
 }
 

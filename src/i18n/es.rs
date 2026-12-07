@@ -204,6 +204,7 @@ pub static ES: Strings = Strings {
     mob_mumu_lore: "Una salamandra ciega que lleva muchísimo tiempo guardando el cauce del manantial que va al gran árbol. La seda que bajó con el agua la envolvió.",
     mob_mumu_atk: "Escupe un chorro de agua recto, se desliza en una embestida y golpea el agua con la cola para soltar una gran onda. Con menos de media vida: tres chorros, dos embestidas, ondas dobles.",
     mob_mumu_tip: "Desvía el chorro y la embestida: las gotas vuelven. Pasa las ondas bajo tierra o saltando. Es ciega: bajo tierra no te encuentra.",
+    mob_stork: "Cigüeña",
     name_mumu: "Mumu",
     mumu_meet_1: "…¿Quién anda ahí? El sonido del agua se ha desordenado. Nadie entra en este cauce.",
     mumu_meet_1b: "Voy a deshacer la seda. El agua tiene que llegar a la aldea.",

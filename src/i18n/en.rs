@@ -204,6 +204,7 @@ pub static EN: Strings = Strings {
     mob_mumu_lore: "A blind salamander that has guarded the spring's waterway to the great tree for ages. Silk drifting down the water wrapped around it.",
     mob_mumu_atk: "Spits a straight jet of water, slides into a charge, and slaps the water with its tail to send out a big ripple. Below half health: three jets, two charges, double ripples.",
     mob_mumu_tip: "Parry the jet and the charge: the droplets fly back. Dig under or jump over the ripples. It's blind, so it can't find you underground.",
+    mob_stork: "Stork",
     name_mumu: "Mumu",
     mumu_meet_1: "…Who's there? The water's sound has gone ragged. No one comes into this waterway.",
     mumu_meet_1b: "I'll undo the silk for you. The water has to reach the village.",

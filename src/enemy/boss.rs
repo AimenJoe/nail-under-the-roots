@@ -20,6 +20,7 @@ impl Enemy {
                 Behavior::Kongi => self.kongi_next(dist),
                 Behavior::Clover => self.clover_next(dist, player_pos),
                 Behavior::Mumu => self.mumu_next(dist),
+                Behavior::Stork => self.stork_next(dist, events),
                 _ => self.doto_next(dist, player_pos),
             };
             if matches!(self.state, State::Approach) {
@@ -50,7 +51,11 @@ impl Enemy {
         if player_targetable {
             self.facing = dir_to_player;
         }
-        if time >= self.thump_windup() && sp.behavior == Behavior::Mumu {
+        if time >= self.thump_windup() && sp.behavior == Behavior::Stork {
+            // 황새(2장 P4): 날개로 둘레를 쓴다.
+            events.push(Event::Sweep(self.pos));
+            self.state = State::Rest { time: sp.rest };
+        } else if time >= self.thump_windup() && sp.behavior == Behavior::Mumu {
             // 무무(0275 P5): 꼬리로 물을 내리친다 — 2단계면 두 겹.
             events.push(Event::Slam(self.pos, self.roused));
             self.state = State::Rest { time: sp.rest };
@@ -69,6 +74,22 @@ impl Enemy {
         let dir_to_player = c.dir_to_player;
         let events = &mut *c.events;
         let sp = self.sp();
+        if sp.behavior == Behavior::Stork {
+            // 황새(2장 P4): 둥지로 걸어가 가지를 붙잡는다. 걷는 동안도 붙잡는 동안도 아무것도 하지 않는다 — 빈틈 하나.
+            // (외나무에 막혀 못 닿아도 시계는 간다 — 빈틈이 끝없이 길어지지 않게.)
+            let to = self.guard.unwrap_or(self.pos) - self.pos;
+            if to.length() > 4.0 {
+                self.facing = to.normalize();
+                self.pos += self.facing * self.speed() * 2.0 * dt;
+            }
+            let time = time + dt;
+            self.state = if time >= t::STORK_GRAB_TIME {
+                State::Rest { time: sp.rest }
+            } else {
+                State::Gather { time }
+            };
+            return;
+        }
         let was = time;
         let time = time + dt;
         // 고치 쪽으로 가서 실을 감는다. 그동안 플레이어를 본다(실을 뻗을 쪽).
@@ -99,6 +120,16 @@ impl Enemy {
         let events = &mut *c.events;
         let sp = self.sp();
         let time = time + dt;
+        if sp.behavior == Behavior::Stork {
+            // 황새의 날갯바람(2장 P4): 날개를 들고(`STORK_GUST_WARN`) 분다 — 미는 것은 월드가 이 상태를 보고(`World::stork_tick`).
+            // 바람 끝에 곧장 찌르기.
+            self.state = if time >= self.gust_end() {
+                State::Windup { time: 0.0 }
+            } else {
+                State::Howl { time }
+            };
+            return;
+        }
         let doto = sp.behavior == Behavior::Doto;
         let dur = self.windup()
             * if doto {
@@ -327,6 +358,69 @@ impl Enemy {
         match self.guard {
             Some(g) => g + (player_pos - g).normalize_or(vec2(0.0, 1.0)) * t::CLOVER_GUARD_DIST,
             None => player_pos,
+        }
+    }
+
+    /// 황새의 날갯바람이 끝나는 때(날개 들기 + 불기, 반 아래면 길다).
+    pub fn gust_end(&self) -> f32 {
+        t::STORK_GUST_WARN
+            + if self.roused {
+                t::STORK_GUST_TIME_ROUSED
+            } else {
+                t::STORK_GUST_TIME
+            }
+    }
+
+    /// 황새가 지금 바람을 부는 중이면 미는 쪽(날갯바람 — 날개를 다 든 뒤부터).
+    pub fn gusting(&self) -> Option<Vec2> {
+        match self.state {
+            State::Howl { time }
+                if self.sp().behavior == Behavior::Stork && time >= t::STORK_GUST_WARN =>
+            {
+                Some(self.facing.normalize_or(vec2(1.0, 0.0)))
+            }
+            _ => None,
+        }
+    }
+
+    /// 황새의 다음 수(2장 P4): 부리 찌르기(가까이) → 날개 쓸기(더 가까이) → 날갯바람(어디서든, 끝에 찌르기) → 가지 떨구기를 돈다.
+    /// 반 아래면 `STORK_GRAB_EVERY`번마다 둥지로 가지를 붙잡으러 간다(한 수로 센다). 수가 안 되면 걸어온다.
+    pub(super) fn stork_next(&mut self, dist: f32, events: &mut Vec<Event>) -> State {
+        let sp = self.sp();
+        // 둥지 붙잡기는 수를 `STORK_GRAB_EVERY`번 낸 자리마다 한 번(`summons` = 붙잡으러 간 때의 수 번호).
+        if self.roused
+            && self.guard.is_some()
+            && self.pattern > 0
+            && self.pattern.is_multiple_of(t::STORK_GRAB_EVERY)
+            && self.summons != self.pattern
+        {
+            self.summons = self.pattern;
+            return State::Gather { time: 0.0 };
+        }
+        match self.pattern % 4 {
+            0 if dist < sp.trigger * 1.4 => {
+                self.pattern += 1;
+                State::Windup { time: 0.0 }
+            }
+            1 if dist < t::STORK_SWEEP_NEAR => {
+                self.pattern += 1;
+                State::Thump { time: 0.0 }
+            }
+            1 if dist >= t::STORK_SWEEP_NEAR * 2.0 => {
+                // 멀리 물러나 있으면 쓸기는 건너뛴다(쫓아가 쓸지 않는다).
+                self.pattern += 1;
+                State::Approach
+            }
+            2 => {
+                self.pattern += 1;
+                State::Howl { time: 0.0 }
+            }
+            3 => {
+                self.pattern += 1;
+                events.push(Event::Branches);
+                State::Rest { time: sp.rest }
+            }
+            _ => State::Approach,
         }
     }
 

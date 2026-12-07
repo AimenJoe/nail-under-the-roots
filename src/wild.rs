@@ -29,7 +29,16 @@ pub const GUARD_MARK: char = '4';
 /// 햇볕 언덕 한 장(P3 — 큰 지도 한 장을 굽고 돌아다녀 보는 시험).
 pub const HILL_FULL: usize = 1;
 
-pub const REGIONS: [Region; 2] = [
+/// 황새 두두의 싸움터(P4 — `docs/chapter-2/regions.md` "주인 — 황새 두두"). 외나무 마루의 `!` 자리.
+pub const STORK_YARD: usize = 2;
+
+/// 황새가 서는 자리 표시(싸움터의 땅 층).
+pub const STORK_MARK: char = '7';
+
+/// 둥지 곁 — 황새가 가지를 붙잡으러 가는 자리 표시.
+pub const NEST_MARK: char = '8';
+
+pub const REGIONS: [Region; 3] = [
     Region {
         rows: &HILL_ROWS,
         levels: &HILL_LEVELS,
@@ -38,6 +47,11 @@ pub const REGIONS: [Region; 2] = [
     Region {
         rows: &HILL_FULL_ROWS,
         levels: &HILL_FULL_LEVELS,
+        biome: Biome::Meadow,
+    },
+    Region {
+        rows: &STORK_YARD_ROWS,
+        levels: &STORK_YARD_LEVELS,
         biome: Biome::Meadow,
     },
 ];
@@ -220,6 +234,44 @@ const HILL_FULL_LEVELS: [&str; 48] = [
     "################################################################################################",
 ];
 
+// 황새 두두의 싸움터 24×14칸(`regions.md` "주인 — 황새 두두"): 가운데 외나무와 둥지(`##` — 벽), 둘레에 큰 풀 무더기 넷(바람막이).
+// `7` 황새가 서는 자리 · `8` 둥지 곁(가지를 붙잡으러 가는 자리). 가장자리의 가시덤불은 월드가 벽 안쪽 둘레에 깐다.
+#[rustfmt::skip]
+const STORK_YARD_ROWS: [&str; 14] = [
+    "########################",
+    "#......................#",
+    "#......................#",
+    "#...ww.....7.......ww..#",
+    "#...ww.............ww..#",
+    "#..........8...........#",
+    "#..........##..........#",
+    "#..........##..........#",
+    "#......................#",
+    "#...ww.............ww..#",
+    "#...ww.............ww..#",
+    "#..........P...........#",
+    "#......................#",
+    "########################",
+];
+
+#[rustfmt::skip]
+const STORK_YARD_LEVELS: [&str; 14] = [
+    "########################",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#..........##..........#",
+    "#..........##..........#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "#......................#",
+    "########################",
+];
+
 fn cell_of(p: Vec2) -> (i32, i32) {
     ((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32)
 }
@@ -296,6 +348,112 @@ impl Grass {
             *f = (*f - dt).max(0.0);
         }
     }
+
+    /// 이 자리에 선 큰 풀이 있나(누운 풀은 바람을 막지 못한다).
+    pub fn standing(&self, p: Vec2) -> bool {
+        let (x, y) = cell_of(p);
+        self.idx(x, y)
+            .is_some_and(|i| self.tall[i] && self.flat[i] <= 0.0)
+    }
+
+    /// 황새의 둥지가 기운 뒤(P4 반 아래): `p`에서 가장 가까운 선 풀 칸과 이웃 여덟 칸을 아주 눕힌다(다시 일어서지 않는다).
+    /// 눕힌 칸의 가운데를 돌려준다(선 풀이 하나도 없으면 None).
+    pub fn lay_nearest(&mut self, p: Vec2) -> Option<Vec2> {
+        let mut best: Option<(f32, usize, usize)> = None;
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let i = y * self.w + x;
+                if !self.tall[i] || self.flat[i] > 0.0 {
+                    continue;
+                }
+                let d = cell_center(x, y).distance_squared(p);
+                if best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, x, y));
+                }
+            }
+        }
+        let (_, cx, cy) = best?;
+        for y in cy as i32 - 1..=cy as i32 + 1 {
+            for x in cx as i32 - 1..=cx as i32 + 1 {
+                if let Some(i) = self.idx(x, y).filter(|&i| self.tall[i]) {
+                    self.flat[i] = f32::INFINITY;
+                }
+            }
+        }
+        Some(cell_center(cx, cy))
+    }
+}
+
+/// 황새가 떨어뜨린 가지(P4): 예고(X 원)가 차는 동안 떨어지고(`STORK_BRANCH_FALL`), 땅에 닿은 뒤 `STORK_BRANCH_KEEP` 동안
+/// 바람막이로 누워 있다.
+#[derive(Debug, Clone, Copy)]
+pub struct Branch {
+    pub pos: Vec2,
+    /// 떨어지기 시작한 뒤 흐른 시간.
+    pub time: f32,
+}
+
+impl Branch {
+    pub fn new(pos: Vec2) -> Self {
+        Self { pos, time: 0.0 }
+    }
+
+    /// 떨어지는 동안의 진행(0..1). 이미 닿았으면 None.
+    pub fn falling(&self) -> Option<f32> {
+        (self.time < t::STORK_BRANCH_FALL).then(|| self.time / t::STORK_BRANCH_FALL)
+    }
+
+    /// 땅에 누워 바람을 막는 중인가.
+    pub fn lying(&self) -> bool {
+        self.time >= t::STORK_BRANCH_FALL && !self.gone()
+    }
+
+    pub fn gone(&self) -> bool {
+        self.time >= t::STORK_BRANCH_FALL + t::STORK_BRANCH_KEEP
+    }
+
+    /// 이번 틱에 땅에 닿는가(`dt`만큼 흐르기 전의 시간으로 묻는다).
+    pub fn lands_within(&self, dt: f32) -> bool {
+        self.time < t::STORK_BRANCH_FALL && self.time + dt >= t::STORK_BRANCH_FALL
+    }
+}
+
+/// 황새 싸움터의 월드 상태(P4): 떨어지는·누운 가지, 이번 틱의 날개 쓸기·가지 닿기 자리(맞기는 월드의 `hit_player`).
+#[derive(Debug, Clone, Default)]
+pub struct Yard {
+    pub branches: Vec<Branch>,
+    /// 이번 틱에 날개를 쓴 자리.
+    pub sweeps: Vec<Vec2>,
+    /// 이번 틱에 땅에 닿은 가지.
+    pub thuds: Vec<Vec2>,
+    /// 이번 날갯바람에 풀 무더기를 눕혔나(반 아래 — 바람 하나에 무더기 하나).
+    pub laid: bool,
+    /// 이번 날갯바람에 가장자리 덤불까지 밀렸나 — 그러면 그 바람은 더 밀지 않는다(바람 하나에 찔림 하나, `regions.md`).
+    pub pricked: bool,
+    /// 바람이 그쳤다(황새가 주저앉았다).
+    pub calm: bool,
+}
+
+/// 날갯바람(P4)을 막는 것이 바람 위쪽에 있나: 바람이 `dir`로 불 때 `p`에서 바람을 거슬러 `STORK_SHELTER_REACH`까지
+/// 선 큰 풀이나 누운 가지가 있으면 바람막이 뒤다(선 풀 안에 서 있어도).
+pub fn sheltered(p: Vec2, dir: Vec2, grass: Option<&Grass>, branches: &[Branch]) -> bool {
+    let up = -dir.normalize_or_zero();
+    let mut k = 0.0;
+    while k <= t::STORK_SHELTER_REACH {
+        let q = p + up * k;
+        if grass.is_some_and(|g| g.standing(q)) {
+            return true;
+        }
+        let rr = t::STORK_BRANCH_R * 1.5;
+        if branches
+            .iter()
+            .any(|b| b.lying() && b.pos.distance_squared(q) <= rr * rr)
+        {
+            return true;
+        }
+        k += 4.0;
+    }
+    false
 }
 
 /// 맴도는 바람(S5): 강풍 띠가 고리로 놓인다. 칸마다 미는 쪽 — 고리를 따라 돌며 바깥으로 밀어낸다(안으로 들어가려면 거스른다).
@@ -780,6 +938,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn stork_gust_is_broken_by_standing_grass_and_lying_branches() {
+        let mut g = Grass::parse(&["......", "..ww..", "..ww..", "......"]).unwrap();
+        let right = vec2(1.0, 0.0);
+        // 풀 무더기 오른쪽 곁: 바람이 오른쪽으로 불면 풀 뒤(바람 아래)다.
+        let lee = cell_center(4, 1);
+        assert!(sheltered(lee, right, Some(&g), &[]));
+        // 왼쪽 곁은 바람 위 — 막아 줄 것이 없다.
+        assert!(!sheltered(cell_center(0, 1), right, Some(&g), &[]));
+        // 누운 풀은 막지 못한다.
+        g.flatten(cell_center(2, 1));
+        assert!(!sheltered(lee, right, Some(&g), &[]));
+        // 가지는 땅에 닿은 뒤에만, 남는 동안만 막는다.
+        let open = cell_center(5, 3);
+        let mut b = Branch::new(open - right * 14.0);
+        assert!(!sheltered(open, right, None, &[b]));
+        b.time = t::STORK_BRANCH_FALL;
+        assert!(b.lying() && sheltered(open, right, None, &[b]));
+        b.time = t::STORK_BRANCH_FALL + t::STORK_BRANCH_KEEP;
+        assert!(b.gone() && !sheltered(open, right, None, &[b]));
+    }
+
+    #[test]
+    fn roused_stork_lays_the_nearest_clump_for_good() {
+        let mut g = Grass::parse(&["ww....ww", "ww....ww"]).unwrap();
+        let at = g.lay_nearest(cell_center(7, 0)).unwrap();
+        assert!(at.x > cell_center(4, 0).x, "가까운 무더기");
+        g.tick(1000.0);
+        assert!(!g.standing(cell_center(7, 1)), "다시 일어서지 않는다");
+        assert!(g.standing(cell_center(0, 0)), "먼 무더기는 그대로");
+        g.lay_nearest(cell_center(7, 0));
+        assert!(!g.standing(cell_center(0, 0)));
+        assert!(g.lay_nearest(cell_center(0, 0)).is_none());
     }
 
     #[test]
