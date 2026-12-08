@@ -21,8 +21,16 @@ const BAR: Rect = Rect {
     h: 7.0,
 };
 const SEL_X: f32 = 24.0;
-/// 얇은 나무 틀(6×6, 테 2px): 9쪽 틀에서 바깥 어두운 선 + 밝은 선만 남기고 가운데 갈색 줄을 뺀 것(0346 — 사장 2026-12-08
-/// "선이 좀 두꺼운듯?"). 붙일 때 만든다(`thin_box`). 귀는 둥근 맛을 지키려 한 칸 안쪽에서 딴다.
+/// 나무 틀 9쪽(9×9, 테 3px) — 판(`plate`)은 이것.
+const BOX: Rect = Rect {
+    x: 0.0,
+    y: 0.0,
+    w: 9.0,
+    h: 9.0,
+};
+/// 얇은 나무 틀(6×6, 테 2px): 9쪽 틀에서 바깥 어두운 선 + 밝은 선만 남기고 가운데 갈색 줄을 뺀 것 — 고른 빠른 칸의 귀
+/// (`select`, 0346 설문 2차 "기존 틀은 괜찮았고, 아이템 선택됨 인디케이터가 특히 두꺼웠던거야"). 붙일 때 만든다(`thin_box`).
+/// 귀는 둥근 맛을 지키려 한 칸 안쪽에서 딴다.
 const BOX2: Rect = Rect {
     x: 56.0,
     y: 0.0,
@@ -163,14 +171,14 @@ fn nine(ui: &Ui, tex: &Texture2D, src: Rect, (l, t, r, b): (f32, f32, f32, f32),
     }
 }
 
-/// HUD 판: 나무 틀(2px) + 안쪽은 반투명 어두운 판. `r`은 판의 바깥 네모.
+/// HUD 판: 나무 틀(3px) + 안쪽은 반투명 어두운 판. `r`은 판의 바깥 네모.
 pub fn plate(ui: &Ui, r: Rect, inside: Color) -> bool {
     with(|tex| {
         ui.rect(
-            Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0),
+            Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0),
             inside,
         );
-        nine(ui, tex, BOX2, (2.0, 2.0, 2.0, 2.0), r);
+        nine(ui, tex, BOX, (3.0, 3.0, 3.0, 3.0), r);
     })
     .is_some()
 }
@@ -188,23 +196,51 @@ pub fn bar(ui: &Ui, inner: Rect) -> bool {
     .is_some()
 }
 
-/// 고른 칸: 네 귀에 팩의 고른 칸 모서리(8×9)를 1px 바깥으로.
+/// 고른 칸: 네 귀에 얇은 나무 틀(테 2px)의 ㄱ자를 1px 바깥으로(0346 설문 2차 — 팩의 고른 칸 모서리 8×9는 두꺼웠다).
 pub fn select(ui: &Ui, r: Rect, tint: Color) -> bool {
     with(|tex| {
-        let at = [
-            (r.x - 2.0, r.y - 2.0),
-            (r.right() - 6.0, r.y - 2.0),
-            (r.x - 2.0, r.bottom() - 7.0),
-            (r.right() - 6.0, r.bottom() - 7.0),
+        const ARM: f32 = 5.0;
+        let o = Rect::new(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0);
+        let piece = |px: f32, py: f32| Rect::new(BOX2.x + px, BOX2.y + py, 2.0, 2.0);
+        // (귀 자리, 귀 조각, 가로 팔 조각·자리, 세로 팔 조각·자리)
+        let corners = [
+            (
+                (o.x, o.y),
+                piece(0.0, 0.0),
+                piece(2.0, 0.0),
+                (o.x + 2.0, o.y),
+                piece(0.0, 2.0),
+                (o.x, o.y + 2.0),
+            ),
+            (
+                (o.right() - 2.0, o.y),
+                piece(4.0, 0.0),
+                piece(2.0, 0.0),
+                (o.right() - 2.0 - ARM, o.y),
+                piece(4.0, 2.0),
+                (o.right() - 2.0, o.y + 2.0),
+            ),
+            (
+                (o.x, o.bottom() - 2.0),
+                piece(0.0, 4.0),
+                piece(2.0, 4.0),
+                (o.x + 2.0, o.bottom() - 2.0),
+                piece(0.0, 2.0),
+                (o.x, o.bottom() - 2.0 - ARM),
+            ),
+            (
+                (o.right() - 2.0, o.bottom() - 2.0),
+                piece(4.0, 4.0),
+                piece(2.0, 4.0),
+                (o.right() - 2.0 - ARM, o.bottom() - 2.0),
+                piece(4.0, 2.0),
+                (o.right() - 2.0, o.bottom() - 2.0 - ARM),
+            ),
         ];
-        for (i, (x, y)) in at.iter().enumerate() {
-            ui.sprite(
-                tex,
-                Rect::new(SEL_X + i as f32 * 8.0, 0.0, 8.0, 9.0),
-                *x,
-                *y,
-                tint,
-            );
+        for (c, cs, hs, h, vs, v) in corners {
+            ui.sprite_to(tex, cs, Rect::new(c.0, c.1, 2.0, 2.0), tint);
+            ui.sprite_to(tex, hs, Rect::new(h.0, h.1, ARM, 2.0), tint);
+            ui.sprite_to(tex, vs, Rect::new(v.0, v.1, 2.0, ARM), tint);
         }
     })
     .is_some()
