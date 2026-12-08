@@ -306,3 +306,87 @@ both paws over the head, eyes squeezed shut; (4) peeking: still crouched low, on
 - 잡몹: `mobs_ai.py` `MOBS`에 한 줄(원본 칸 → 게임 칸 `order`, 일곱째 칸은 개미 = 털기의 파헤치기, 풍뎅이 = 뒤집힘 `State::Flip`, 거미 = 숨기, 호박벌 = 박힘). 2장의 적은 표지 옮기기(붉은 눈·보라 뿌리)를 하지 않는다.
 - 게임에 얹은 시안을 실제 크기·밝은 풀밭 위로 찍어 설문에 올리고, 흑백·색약 화면(`tools/a11y/cvd.py`)으로 적이 풀밭에서 갈리는지 본다.
 - 받은 것·고친 말은 이 문서 끝에 날짜와 함께 적는다(무엇이 바뀌어 왔는지 — 다음 지역의 프롬프트가 거기서 배운다).
+
+## 6. 남은 넷(2026-12-08)
+받은 그림과 견줘 모자란 것 넷. 블록 하나를 통째로 붙여 넣는다(공통 스타일·세계 규칙까지 들어 있다). 받은 원본은 **미리 보기·공유 썸네일이 아니라 내려받은 원본 크기**로 — 등짐 포포 두 장이 512×190(절반)으로 왔다.
+
+| 첨부 | 어디에 | 그림 |
+|---|---|---|
+| 등짐 포포 시트 `sprites/popo_pack_v1.png`(A안) | 6-1(첫째) | ![등짐 포포 시트 A안](../../tools/art/sources/ai/sprites/popo_pack_v1.png) |
+| 포포 걷기 `sprites/popo_walk_v1.png` | 6-1(둘째 = 고칠 그림, 마지막에) | ![포포 걷기 네 칸](../../tools/art/sources/ai/sprites/popo_walk_v1.png) |
+| Naïl 캐릭터 시트 `sheets/nail.png` | 6-2 | ![Naïl 캐릭터 시트](../../tools/art/sources/ai/sheets/nail.png) |
+| 포포 캐릭터 시트 `sheets/popo.png` | 6-2 | ![포포 캐릭터 시트](../../tools/art/sources/ai/sheets/popo.png) |
+| 등짐 참고 `sprites/ref/ref_popo_pack.png` | 6-2(셋째) | ![등짐 진 포포 참고](../../tools/art/sources/ai/sprites/ref/ref_popo_pack.png) |
+| 크기 자 `sprites/ref/ref_props_v2.png`(게임 Naïl ×10) | 6-3(첫째) | ![크기 자: Naïl 10배](../../tools/art/sources/ai/sprites/ref/ref_props_v2.png) |
+| 큰 나무 원본 `sprites/tree_v1.png` | 6-3(둘째 — 뿌리 나무결만) | ![큰 나무 원본](../../tools/art/sources/ai/sprites/tree_v1.png) |
+| 두두 참고 `sprites/ref/ref_dudu.png` | 6-4 | ![두두 참고](../../tools/art/sources/ai/sprites/ref/ref_dudu.png) |
+
+### 6-1. 등짐 포포 걷기(4-2를 고친 것) → `sprites/popo_pack_walk_v1.png`
+4-2의 "첫 줄만 바꿔"로는 등짐 모양이 받은 A안과 달라지기 쉽다. A안을 함께 붙여 등짐을 그대로 옮기게 한다. **첨부 순서: A안 → 걷기**(고칠 그림을 마지막에 — 비율은 마지막 그림을 따른다).
+```
+Edit the last attached image, the walk cycle sprite sheet of Popo the raccoon. Give Popo exactly the same travel
+pack as in the first attached image, in every frame: a wooden frame pack of short plank boards strapped on the back
+with brown cords, a rolled red cloth with a cream spiral tied on top, and a small corked light-blue glass bottle of
+spring water hanging at the hip on a cord. Copy the pack's shape, size, colors and position from the first image.
+The pack sits behind the shoulders and never covers the face or the arms. No hood, no hat. Keep everything else in
+the last image exactly the same: the same number of frames, the same poses, the same size and position of every
+frame, the same outline, the same solid magenta background (#FF00FF) and the same pixel style. No text, no grid
+lines, no shadows.
+```
+- 칸 수가 바뀌거나 포포가 커지면: `Keep exactly four frames in one row, each the same size and position as in the last attached image.`
+
+### 6-2. 일러스트 `ridge_tree` — 언덕 마루에서 돌아본 큰 나무(P-5) → `illust/ridge_tree.png`
+게임 640×360. 장면 글은 `docs/chapter-2/script.md` P-5("돌아보니 큰 나무가 손바닥만 했다"). 아래 1/3은 대화창. **첨부 순서: Naïl 시트 → 포포 시트 → 등짐 참고.**
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This scene is from chapter 2: after the great tree's roots were healed, the friends walk out across the wide sunny fields beyond the great tree for the first time. The mood is warm and open, a little wistful, never scary; there are no villains.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Characters are outlined in dark plum (#2B1D2A), about two pixels thick. Soft light comes from the upper left. A warm, muted, earthy limited palette of browns, moss greens, dusky lavender and soft gold. Cute, round animal characters with big gentle eyes.
+Layout: a landscape game screen. Faces and important things sit in the upper two-thirds; the bottom third is calm, simple ground, because a dialogue box covers it. The picture is a clean, wordless illustration that fills the frame edge to edge.
+There are no violet threads anywhere in this scene; all roots are clean, bare brown wood.
+Naïl: a tiny baby mole with no visible ears (a mole's ears are hidden in its fur), a round, fluffy brown body, a big pink snout, large pink front paws with cream claws, small shiny lavender eyes with a white highlight, and a knitted red-orange scarf tied at the front. Match the first attached character sheet of Naïl.
+Popo: a raccoon with grey fur, a black eye mask, a white muzzle and round ears, with a small pencil tucked behind one ear. Match the second attached character sheet of Popo. He carries a travel pack exactly like the third attached image: a wooden plank pack on his back, a rolled red cloth with a cream spiral tied on top, and a small blue glass bottle at his hip.
+Scene: The top of a grassy ridge on a bright, breezy late afternoon. Naïl and Popo have just reached the crest and stand side by side on the left side of the image, seen from behind and a little from the side so their faces show in profile, small but clearly readable (about a quarter of the image height). They have turned to look back the way they came. A fresh wind blows over the crest from behind them: the grass at their feet bends forward, and Naïl's scarf flutters. Below them the land falls away into a wide, sunlit green valley of meadows, a winding old dirt path and small groves. Far away on the horizon, in the right half of the image, stands the great tree in full green leaf with a few pale blossoms, but tiny, a small silhouette no bigger than a thumbnail; at its foot, too small to see clearly, a few round roofs of a mound village. A big open sky with soft drifting clouds fills the upper half. The feeling: for the first time they have come so far that home looks small; a little awe, a little homesick, warm, not sad. Keep Naïl, Popo and the great tree above the bottom third of the image; the bottom third is the near grassy slope of the ridge, calm and simple, because a text box covers it. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
+```
+- 큰 나무가 크게 나오면: `Keep everything the same, but make the great tree much smaller and farther away, a tiny silhouette on the horizon.`
+- 둘이 이쪽을 보면: `… but turn Naïl and Popo so we see them from behind, looking back toward the tiny great tree.`
+- 포포에 등짐이 없거나 다르면: 포포 시트 → 등짐 참고 → 받은 그림 순서로 붙이고 `Redraw only Popo's travel pack to match the second attached image.`
+
+### 6-3. 뿌리 문 → `sprites/root_door_v1.png`
+마을 큰 나무 뒤편 벽의 문(`wild::ROOT_DOOR`, 지금은 코드 대역). 게임에서는 벽 위에 얹으니 **문만**(둘레 벽·땅 없이) 받는다. 세 칸: 닫힘(1장 내내) · 열리는 중(P-3, 콩이가 민다) · 열림(2장). 크기는 `ref_props_v2`처럼 Naïl을 10배로 키운 자로 — 글로 크기를 말하면 두 배쯤 잘게 온다(KB 작은 스프라이트 노트). **첨부 순서: 크기 자 → 큰 나무 원본.**
+```
+The small mole on the left of the first attached image is a game sprite enlarged 10 times: each square block is one
+game pixel. Next to it, draw three frames of a door made of tree roots for the same cute top-down pixel art game,
+with exactly the same block size as the mole (one block = one pixel, no smaller detail). Use the roots of the great
+tree in the second attached image only as a reference for the root wood: its brown colors, bark shading and dark
+plum outline. Do not draw the tree.
+
+The door is set into a steep earthen wall behind the village's great tree. Draw only the door itself, the roots and
+the opening, with no wall, ground or sky around it, so it can be placed on any wall. Each frame is about 30 blocks
+wide and 32 blocks tall, seen from the front in a top-down 3/4 view, light from the top-left, a dark plum outline
+one block thick around the roots, flat colors with 3-4 shades, no anti-aliasing, no gradients.
+1. closed: thick old brown roots woven tightly across a rounded opening like a knotted gate, with only a few thin
+   dark gaps between them.
+2. opening: the same roots pushed apart from the middle and bending outward; a dark tunnel shows between them.
+3. open: the roots pulled aside into a rounded arch around the opening (the opening about 16 blocks wide and 20
+   blocks tall, big enough for the mole to walk through), a few thin rootlets hanging from the top of the arch;
+   inside, a short dark earthen tunnel with soft green daylight glowing at its far end.
+The roots are brown wood, never purple, and there are no threads. The three frames sit in one row to the right of
+the mole, evenly spaced, the same size and on the same ground line, on a solid magenta background (#FF00FF),
+no text, no grid lines, no shadows, no effects. Aspect ratio 16:9.
+```
+- 칸이 잘게(블록이 작게) 오면: `Make each block exactly as big as one block of the mole; the door is only a little taller than the mole.`
+- 둘레에 흙벽을 그리면: `Remove the wall and ground around the door; keep only the roots and the opening on the magenta background.`
+
+### 6-4. 일러스트 `stork_nest` — 둥지를 푸는 황새(H-6) → `illust/stork_nest.png`
+게임 640×360. 장면 글은 `docs/chapter-2/script.md` H-6("새는 제 둥지를 제 부리로 풀었다"). 두두 혼자. **첨부: 두두 참고 한 장**(게임 시트의 서기 칸 — 생김새만, 그림은 일러스트로).
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This scene is from chapter 2: after the great tree's roots were healed, the friends walk out across the wide sunny fields beyond the great tree for the first time. The mood is warm and open, a little wistful, never scary; there are no villains.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Characters are outlined in dark plum (#2B1D2A), about two pixels thick. Soft light comes from the upper left. A warm, muted, earthy limited palette of browns, moss greens, dusky lavender and soft gold. Cute, round animal characters with big gentle eyes.
+Layout: a landscape game screen. Faces and important things sit in the upper two-thirds; the bottom third is calm, simple ground, because a dialogue box covers it. The picture is a clean, wordless illustration that fills the frame edge to edge.
+There are no violet threads anywhere in this scene; all roots are clean, bare brown wood.
+Dudu: a large white stork with black flight feathers at the wing tips, a long, thick red-orange beak, long red-orange legs and a small dark gentle eye. Quiet and old-fashioned, never scary, never glowing eyes. Match the attached reference of Dudu for the design only; draw Dudu as part of the full illustration, not as a sprite.
+Scene: After a long struggle, on a hilltop where one lone old tree stands against a wide sky in warm late-afternoon light. In the fork of the tree sits a huge, untidy nest of sticks and twigs, piled up year after year until it became a wall against the wind; now half of it has collapsed, and broken twigs lie scattered on the grass below. Dudu stands on the remaining half of the nest and, with its long beak, carefully pulls out one more twig on purpose, taking apart its own nest. Wind streams through the new gaps: a few loose twigs and leaves drift away to the right, and the grass on the hill bends with the wind. Dudu's eye is calm and a little sad, never angry; the posture is quiet and deliberate. The feeling: letting go of something built out of fear, release and relief, gentle. Dudu and the nest sit in the upper two-thirds of the image, a little right of center; the bottom third is the plain grassy hilltop with fallen twigs, calm and simple, because a text box covers it. There are no other animals in this image. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
+```
+- 둥지를 짓는 것처럼 보이면(가지를 꽂음): `… Dudu is pulling the twig OUT of the nest and letting it fall, not adding it.`
+- 무섭게(날개를 펴고 노려봄) 나오면: `… make Dudu calm: wings folded, head lowered, the eye soft and half closed.`
+
+받으면 Claude가: 6-1은 `neighbors_ai.py` `popo_pack`의 `walk_fill`을 걷기 넷으로 바꾸고, 6-2·6-4는 `strip_logo.py` → `ai_illust.py`(`ridge_tree`는 P-5 `prologue.rs ridge`의 `Step::Illust`, `stork_nest`는 M4 H-6), 6-3은 칸으로 잘라 `draw_root_door`를 그림으로(닫힘 칸은 1장 마을 벽에도 둘지 그때 본다).
