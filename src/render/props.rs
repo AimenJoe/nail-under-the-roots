@@ -296,12 +296,16 @@ pub(super) fn draw_grid_art(
             },
         );
     }
-    draw_grass_bed(w, cam);
-    draw_guard(w);
-    draw_herd_home(w);
-    draw_yard(w);
-    draw_reads(w);
-    super::wild::draw_errands(w);
+    // 들판의 것(굴 안 — 들판에서 들어온 굴(0355)에서는 그리지 않는다).
+    if w.adv.place == crate::adventure::Place::Wild {
+        draw_grass_bed(w, cam);
+        draw_guard(w);
+        draw_herd_home(w);
+        draw_yard(w);
+        draw_reads(w);
+        super::wild::draw_errands(w);
+        super::wild::draw_cave_mouth(w);
+    }
     let (x0, y0) = (
         (cam.x / 16.0).floor() as i32 - 1,
         (cam.y / 16.0).floor() as i32 - 1,

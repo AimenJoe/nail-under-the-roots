@@ -60,6 +60,8 @@ pub enum Transition {
     Ascend,
     /// 2장: 걸어서 이웃한 곳으로(마을 뿌리 문 ↔ 길머리 ↔ 들판, `adv.way`). 땅 위끼리라 그냥 어두워졌다 밝아진다.
     Way,
+    /// 2장: 들판의 굴 어귀에서 굴로(0355). 들판 바로 아래라 단면 없이 어두워졌다 밝아진다.
+    EnterCave,
 }
 
 impl Transition {
@@ -169,6 +171,8 @@ pub enum AdvEvent {
     PathSeen(usize),
     /// 고르는 일(0354): 꽃 둔덕의 호박벌을 이겼다 — 그 꽃이 꽃 그늘(쉼 자리)이 된다.
     BeeDown,
+    /// 들판의 굴(0355)을 끝방까지 다 잡고 나왔다 — 앱이 기록(`errands::CAVE_KEY`)을 센다.
+    CaveCleared,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
 }
@@ -205,6 +209,8 @@ pub enum Interact {
     Meet(crate::lore::Folk),
     /// 2장 읽을 것(0342, `lore::READS` 번호): 포포가 읽는다.
     Read(usize),
+    /// 2장 들판의 굴 어귀(0355): 들어가기.
+    Cave,
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -674,6 +680,9 @@ impl World {
                     return Some(Interact::Read(i));
                 }
             }
+            if self.cave_near() {
+                return Some(Interact::Cave);
+            }
             return None;
         }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
@@ -861,6 +870,7 @@ impl World {
             Transition::EnterDeep => self.enter_deep(),
             Transition::Ascend => {}
             Transition::Way => self.take_way(),
+            Transition::EnterCave => self.build_cave(),
         }
         f.to_m = self.depth_m();
         if f.kind.descends() && self.adv.shown_biome != Some(self.biome) {
@@ -1217,7 +1227,7 @@ impl World {
         self.build_dungeon(&prm, biome);
     }
 
-    fn build_dungeon(&mut self, prm: &Params, biome: Biome) {
+    pub(crate) fn build_dungeon(&mut self, prm: &Params, biome: Biome) {
         self.sweep_pickups();
         self.adv.seed = self.adv.seed.wrapping_add(0x9E37_79B9);
         let prm = Params { biome, ..*prm };
@@ -1540,13 +1550,18 @@ impl World {
         self.snap_cam();
     }
 
-    fn exit_dungeon(&mut self) {
+    pub(crate) fn exit_dungeon(&mut self) {
         if self.adv.boss_cleared {
             self.adv.depth += 1;
         }
+        let cleared = self.cave.is_some() && self.cave_cleared();
         self.restore_field();
         self.player.pos = self.adv.entrance_pos + vec2(0.0, 22.0);
         self.player.prev_pos = self.player.pos;
+        self.leave_cave(true);
+        if cleared {
+            self.adv.events.push(AdvEvent::CaveCleared);
+        }
         self.snap_cam();
     }
 
@@ -1583,6 +1598,7 @@ impl World {
         }
         if self.adv.place == Place::Dungeon {
             self.restore_field();
+            self.leave_cave(false);
         }
         if self.adv.place == Place::Field {
             self.reset_field_boss();
@@ -1607,6 +1623,7 @@ impl World {
         if wild {
             self.wild_respawn();
         }
+        self.cave_woke();
         // 들고 있던 반딧불·씨앗은 그대로(0259, 사장 "런을 끝내기 전에 모인 재화가 없어지는 게 불합리") — 쓰러짐의 대가는
         // 실뿌리(0210 A)와 지나온 굴·길(길을 새로 짠다)이다. 0210 C(맡기지 않은 반딧불은 다 잃는다)는 걷었다.
         self.adv.events.push(AdvEvent::Woke);

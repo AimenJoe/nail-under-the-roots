@@ -18,6 +18,7 @@ use crate::tuning as t;
 
 pub mod toss;
 pub use toss::Toss;
+mod cave;
 mod deep;
 mod fx;
 mod hazards;
@@ -274,6 +275,8 @@ pub struct World {
     pub shade: Option<Vec2>,
     /// 지난 틱에 살아 있던 언덕 호박벌의 (꽃 자리, 몸 자리) — 쓰러진 적은 같은 틱에 치워지므로 "있다가 없어짐"으로 잡는다.
     bee_last: Option<(Vec2, Vec2)>,
+    /// 들판에서 들어온 굴(0355) 동안 비켜 둔 것 — 있으면 지금 굴 안이거나 굴에서 쓰러져 어귀에서 깬 참.
+    pub cave: Option<cave::CaveAside>,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
@@ -393,6 +396,7 @@ impl World {
             camp_at: None,
             shade: None,
             bee_last: None,
+            cave: None,
             nest: None,
             wild_marks: Vec::new(),
             reading: None,
@@ -503,10 +507,13 @@ impl World {
         self.tick_enemies(dt);
         self.tick_companion(dt, &mut deaths);
         self.tick_tail(dt);
-        self.guard_tick(dt);
-        self.nest_tick();
-        self.keeper_tick();
-        self.stork_tick(dt);
+        // 들판의 것은 들판에서만 — 굴(0355)에 들어간 동안 들판의 지키기·굴 터·마루는 그대로 멈춰 있다.
+        if self.adv.place == Place::Wild {
+            self.guard_tick(dt);
+            self.nest_tick();
+            self.keeper_tick();
+            self.stork_tick(dt);
+        }
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
         self.ledge_falls(&mut deaths);

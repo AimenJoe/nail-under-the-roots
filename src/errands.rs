@@ -30,6 +30,8 @@ pub const CHARM_ASK: &str = "c2_momo_ask";
 pub const CHARM_THANKS: &str = "c2_momo_thanks";
 /// 꽃 그늘에서 떨어지는 씨앗.
 pub const BEE_SEEDS: u32 = 5;
+/// 언덕의 풀뿌리 굴(0355)을 끝방까지 다 잡고 나온 수(첫 완주에 포포의 한마디 — 지역 무기는 이 기록에 붙인다).
+pub const CAVE_KEY: &str = "c2.cave.hill.clears";
 
 pub fn path_key(i: usize) -> String {
     format!("c2.find.hill.path.{i}")

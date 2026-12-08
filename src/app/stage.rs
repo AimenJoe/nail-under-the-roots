@@ -341,6 +341,7 @@ impl App {
                 AdvEvent::PathSeen(i) => self.path_seen(i),
                 AdvEvent::BeeDown => self.errand_found(crate::errands::BEE_KEY, true),
                 AdvEvent::CharmFound => self.errand_found(crate::errands::CHARM_KEY, false),
+                AdvEvent::CaveCleared => self.cave_cleared(),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
                 AdvEvent::Woke => self.checkpoint_run(),
                 // 셋째 길 끝 출구, 물길 굴이 열린 기록(0275): 어디로 갈지 묻는다(커서는 가장 깊은 곳에서).
@@ -602,6 +603,8 @@ impl App {
             // 텃밭(0304 G1): 마을 창의 텃밭 탭.
             Interact::Garden(i) => self.open_garden(i),
             Interact::Camp(i) => self.open_rest(i),
+            // 들판의 굴 어귀(0355).
+            Interact::Cave => self.world.enter_cave(),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
@@ -1155,11 +1158,14 @@ impl App {
             Interact::Dream => s.ia_dream,
             Interact::Garden(_) => s.ia_garden,
             Interact::Camp(_) => s.ia_rest,
+            Interact::Cave => s.ia_cave,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
             // 길의 굴의 끝(0323·0324): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
             Interact::Exit if w.exit_opens_route() => s.ia_route,
+            // 들판에서 들어온 굴(0355)의 구멍은 들판으로 나간다.
+            Interact::Exit if w.in_cave() => s.ia_out,
             Interact::Exit => s.ia_descend,
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);

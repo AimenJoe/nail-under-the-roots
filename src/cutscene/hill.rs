@@ -461,6 +461,11 @@ pub fn charm_found(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.charm_1)])
 }
 
+/// 풀뿌리 굴(0355)을 처음 끝까지 다녀왔다 — 어귀에서 기다린 포포.
+pub fn cave_back(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.cave_1)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

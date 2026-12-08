@@ -1028,6 +1028,8 @@ pub const PRICE_CHARM: u32 = 12;
 pub const PACK_SEEDS: u32 = 2;
 /// 이웃 곁에서 말 걸기 버튼이 먹히는 거리(px).
 pub const INTERACT_RADIUS: f32 = 22.0;
+/// 들판에서 찾은 굴(0355)의 싸움방 수 — 짧은 한 판(명세 S6 "방 5~7").
+pub const CAVE_ROOMS: usize = 6;
 
 // 큰 나무 갈래 셋 × 깊이 여덟(0246).
 /// 덤 칸 값(깊이마다, 처음 정한 값 — 실제는 `TALENT_PRICE_MUL`배). 깊이 0은 늘 고르기 칸이라 쓰지 않는다.

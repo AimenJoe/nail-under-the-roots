@@ -578,6 +578,93 @@ pub(super) fn draw_chime(at: Vec2, t: f32) {
     draw_rectangle(c.x - 1.0, c.y - 1.0, 1.0, 1.0, BELL_LIT);
 }
 
+const MOUND: Color = Color::new(0.46, 0.33, 0.20, 1.0);
+const MOUND_LIT: Color = Color::new(0.60, 0.45, 0.28, 1.0);
+const MOUND_EDGE: Color = Color::new(0.22, 0.14, 0.08, 1.0);
+const HOLE: Color = Color::new(0.07, 0.05, 0.06, 1.0);
+const HOLE_IN: Color = Color::new(0.14, 0.10, 0.10, 1.0);
+const ROOT: Color = Color::new(0.66, 0.54, 0.36, 1.0);
+const ROOT_DARK: Color = Color::new(0.40, 0.30, 0.18, 1.0);
+
+/// 풀뿌리 굴 어귀(0355, 임시 코드 그림): 풀 덮인 둥근 흙 둔덕에 난 어두운 구멍, 위 입술에서 잔뿌리가 늘어져 흔들린다.
+/// 줄마다 폭을 정한 둥근 꼴(외곽선 → 흙 → 풀 지붕 → 구멍) — 모두 불투명한 점, 칸 한가운데가 구멍 한가운데.
+pub(super) fn draw_cave_mouth(w: &World) {
+    let Some(at) = w.cave_mouth() else { return };
+    let c = at.round();
+    let span = |dy: f32, half: f32, col: Color| {
+        draw_rectangle(c.x - half, c.y + dy, half * 2.0, 1.0, col);
+    };
+    // 둔덕의 줄(위 → 아래)과 반폭.
+    const MOUND_ROWS: [(f32, f32); 15] = [
+        (-10.0, 6.0),
+        (-9.0, 9.0),
+        (-8.0, 11.0),
+        (-7.0, 12.0),
+        (-6.0, 13.0),
+        (-5.0, 14.0),
+        (-4.0, 14.0),
+        (-3.0, 15.0),
+        (-2.0, 15.0),
+        (-1.0, 15.0),
+        (0.0, 15.0),
+        (1.0, 15.0),
+        (2.0, 15.0),
+        (3.0, 14.0),
+        (4.0, 13.0),
+    ];
+    // 땅에 드리운 그림자.
+    draw_rectangle(c.x - 14.0, c.y + 5.0, 28.0, 2.0, SEED_SHADOW);
+    for (dy, half) in MOUND_ROWS {
+        span(dy, half + 1.0, MOUND_EDGE);
+    }
+    span(-11.0, 6.0, MOUND_EDGE);
+    for (dy, half) in MOUND_ROWS {
+        span(dy, half, MOUND);
+    }
+    // 왼쪽 위가 밝다.
+    for (dy, x0, len) in [(-7.0, -10.0, 5.0), (-5.0, -13.0, 4.0), (-3.0, -14.0, 3.0)] {
+        draw_rectangle(c.x + x0, c.y + dy, len, 1.0, MOUND_LIT);
+    }
+    // 풀 지붕: 위 세 줄을 덮고, 끝이 몇 가닥 솟는다.
+    for (dy, half) in &MOUND_ROWS[..3] {
+        span(*dy, *half, BLADE);
+    }
+    span(-8.0, 9.0, BLADE_ROOT);
+    for dx in [-7.0, -3.0, 1.0, 5.0] {
+        draw_rectangle(c.x + dx, c.y - 12.0, 1.0, 2.0, BLADE_TIP);
+    }
+    // 구멍: 위가 둥글고 아래가 땅에 열린 반달.
+    for (dy, half) in [
+        (-5.0, 4.0),
+        (-4.0, 6.0),
+        (-3.0, 7.0),
+        (-2.0, 8.0),
+        (-1.0, 8.0),
+        (0.0, 9.0),
+        (1.0, 9.0),
+        (2.0, 9.0),
+        (3.0, 9.0),
+        (4.0, 9.0),
+    ] {
+        span(dy, half, HOLE);
+    }
+    for (dy, half) in [(1.0, 5.0), (2.0, 6.0), (3.0, 6.0), (4.0, 7.0)] {
+        span(dy, half, HOLE_IN);
+    }
+    // 다져진 문턱 흙.
+    span(5.0, 9.0, MOUND_LIT);
+    draw_rectangle(c.x - 10.0, c.y + 6.0, 20.0, 1.0, MOUND_EDGE);
+    // 잔뿌리: 위 입술에서 늘어져 바람에 한 점씩 흔들린다.
+    for (k, (dx, len)) in [(-5.0, 3.0), (-2.0, 5.0), (2.0, 4.0), (4.0, 2.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let sway = ((w.time * 1.6 + k as f32 * 1.3).sin() * 0.8).round();
+        draw_rectangle(c.x + dx, c.y - 5.0, 1.0, 2.0, ROOT_DARK);
+        draw_rectangle(c.x + dx + sway, c.y - 3.0, 1.0, len, ROOT);
+    }
+}
+
 /// 읽을 씨앗 한 알(7×5): 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.
 pub(super) fn draw_read_seed(c: Vec2) {
     draw_rectangle(c.x - 3.0, c.y + 3.0, 7.0, 1.0, SEED_SHADOW);

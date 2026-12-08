@@ -273,6 +273,19 @@ impl App {
         self.play(c);
     }
 
+    /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
+    pub(super) fn cave_cleared(&mut self) {
+        let first = self.profile.count(crate::errands::CAVE_KEY) == 0;
+        self.profile.add(crate::errands::CAVE_KEY, 1);
+        if self.recording() {
+            self.save_profile();
+        }
+        if first {
+            let c = cutscene::hill_cave_back(&self.world);
+            self.play(c);
+        }
+    }
+
     /// 포포가 읽을 것을 다 만졌다(0342): 기록 `c2.find.*`에 남기고 포포의 말을 튼다. 낯선 씨앗 셋을 이 읽기로
     /// 다 읽었으면 끝에 한 줄 더.
     pub(super) fn read_done(&mut self, read: usize) {
