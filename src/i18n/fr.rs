@@ -1364,4 +1364,18 @@ pub static FR: Strings = Strings {
     lamp_clover_3_3: "Je l'ai remerciée. Ce fil, c'est aussi lui qui a gardé les petits au chaud dans ce terrier froid.",
     lamp_clover_3_4: "Ses yeux se sont mouillés. Je crois que c'est ça qui s'est défait avant le fil.",
     lamp_clover_3_5: "Je vais accrocher cette lanterne près du lit des bébés.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Carte des champs",
+    atlas_enter: "{0} Entrer",
+    atlas_later: "Impossible d'entrer pour l'instant",
+    atlas_seen: "Un nouveau lieu se dessine sur la carte.",
+    atlas_close: "{0} Fermer",
+    site_village: "Village du Grand Arbre",
+    site_head: "Départ du sentier",
+    site_verge: "Lisière verte",
+    site_hill: "Colline ensoleillée",
+    site_water: "Bois du bord de l'eau",
+    site_canopy: "Village des cimes",
+    site_garden: "Jardin oublié",
+    site_beyond: "Par-delà le vent",
 };

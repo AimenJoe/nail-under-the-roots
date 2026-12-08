@@ -1364,4 +1364,18 @@ pub static KO: Strings = Strings {
     lamp_clover_3_3: "나는 고맙다고 했지. 차가운 굴에서 애들을 따뜻하게 감싼 것도 그 실이었으니까.",
     lamp_clover_3_4: "할머니 눈가가 젖더구나. 실보다 먼저 풀린 게 그거였나 봐.",
     lamp_clover_3_5: "이 등불은 아기들 잠자리 곁에 걸어 둘게.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "들판 지도",
+    atlas_enter: "{0} 들어가기",
+    atlas_later: "아직 들어갈 수 없다",
+    atlas_seen: "지도에 새 자리가 흐리게 보인다.",
+    atlas_close: "{0} 닫기",
+    site_village: "큰 나무 마을",
+    site_head: "길머리",
+    site_verge: "초록 가장자리",
+    site_hill: "햇볕 언덕",
+    site_water: "물가 숲",
+    site_canopy: "수관 마을",
+    site_garden: "잊힌 정원",
+    site_beyond: "바람 너머",
 };

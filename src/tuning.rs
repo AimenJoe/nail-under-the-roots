@@ -1302,3 +1302,16 @@ pub const TOGETHER_KNOCK: f32 = 260.0;
 pub const TOGETHER_LIFT_SHAKE: f32 = 0.25;
 pub const TOGETHER_HITSTOP: f32 = 0.06;
 pub const TOGETHER_KICK_SHAKE: f32 = 0.35;
+
+// ── 2장 T1 걷는 지도·P5 자라는 지도(systems.md S2·S11 T1 · 0332) ──
+/// 지도 위 걸음(px/s). 이웃한 자리 사이가 길 200px 남짓이라 5초쯤(명세 5~10초의 짧은 쪽 — 처음 시험은 느림이 거슬리는지 본다).
+pub const ATLAS_SPEED: f32 = 40.0;
+/// 길 띠의 반폭(px): 발밑이 길의 가운데 선에서 이만큼 안이면 걷는다. 그림의 띠는 이보다 조금 좁다.
+pub const ATLAS_BAND: f32 = 6.0;
+/// 자리 그림의 걸을 수 있는 둘레·들어가기를 묻는 거리(px).
+pub const ATLAS_SITE_R: f32 = 13.0;
+/// 포포가 지나온 길을 따라 뒤에 서는 거리(px).
+pub const ATLAS_POPO_GAP: f32 = 20.0;
+/// 떠내려가는 가지의 빠르기(px/s)와 한 번 흘러간 뒤 다음 가지까지 쉬는 시간(초).
+pub const ATLAS_DRIFT_SPEED: f32 = 14.0;
+pub const ATLAS_DRIFT_REST: f32 = 3.0;

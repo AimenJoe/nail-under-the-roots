@@ -135,6 +135,8 @@ pub enum Scenario {
     Ch2Stork(bool),
     /// 2장 T3: 모모가 동행으로 곁에서 싸운다, 자는 들쥐 넷(참이면 맞잡은 손 칸이 가득 찬 채).
     Ch2Together(bool),
+    /// 2장 T1·P5: 길머리의 바깥에서 든 자리(`2`) — 오른쪽으로 한 걸음이면 걷는 지도. 지도의 모습은 줄의 `prep`이 꾸민 기록.
+    Ch2Trailhead,
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -198,7 +200,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 93] = [
+pub const LIST: [Entry; 95] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -762,7 +764,7 @@ pub const LIST: [Entry; 93] = [
     Entry {
         cat: Cat::Ch2,
         name: "1장 참 엔딩 뒤부터",
-        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그를 본 기록 c2.open). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리(작은 모닥불뿐인 빈터), 길머리 오른쪽 끝 → 햇볕 언덕 한 장의 서쪽 어귀. 거꾸로도 걸어서 돌아온다. 프롤로그 장면·초록 가장자리는 아직(M3).",
+        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그를 본 기록 c2.open). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리(작은 모닥불뿐인 빈터), 길머리 오른쪽 끝 → 들판 지도(T1) → 초록 가장자리를 지나 햇볕 언덕에서 확인 → 언덕 서쪽 어귀. 거꾸로도 걸어서(언덕 서쪽 끝 → 지도 → 길머리 → 마을) 돌아온다. 프롤로그 장면·초록 가장자리 지도는 아직(M3).",
         scenario: Scenario::Village,
         prep: Some(prep_c2_after_ending),
     },
@@ -850,6 +852,20 @@ pub const LIST: [Entry; 93] = [
         scenario: Scenario::Ch2Together(true),
         prep: None,
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T1 걷는 지도: 처음 걷기",
+        desc: "길머리 오른쪽 끝에서 시작 — 오른쪽으로 걸으면 들판 지도가 열린다(종이 위를 Naïl과 포포가 걷는다). 그려진 데만 걷는다: 마을·길머리·초록 가장자리, 그리고 흐린 윤곽의 햇볕 언덕까지. 위쪽 가장자리의 물음표 쪽지는 물가 숲의 소문. 언덕에 닿아 확인 → 언덕 서쪽 어귀. 북동 마루 끝(전망 자리)에 서면 물가 숲이 지도에 흐리게 보인다 — 서쪽 끝으로 나와 지도에서 본다. 뒤로 = 지도 닫기.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_atlas_first),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "P5 자라는 지도: 언덕을 푼 뒤",
+        desc: "같은 자리, 햇볕 언덕을 다 푼 기록(황새·표지 사건 끝). 지도에서 언덕에 색이 들고 작은 별, 언덕에서 물가 숲으로 길이 그어졌다. 개울을 따라 풀린 둥지의 가지가 떠내려간다 — 따라가면 물가 숲(아직 들어갈 수 없다). 위쪽 가장자리에 수관 마을의 소문 쪽지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_atlas_grown),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -881,7 +897,33 @@ fn prep_c2_after_ending(p: &mut crate::profile::Profile) {
     *p = check_village_base();
     p.set(key::TRUE_ENDING);
     p.set(key::C2_OPEN);
+    // 프롤로그의 끝(regions.md `runner`): 초록 가장자리를 가 봤고, 언덕 마루에서 햇볕 언덕을 봤고, 길 둘이 그어졌다 —
+    // 장면·가장자리 지도는 아직이라(M3) 기록만 그때처럼 둔다(0332).
+    use crate::atlas::{path_key, place_key, Know};
+    p.set_count(&place_key("verge"), Know::Known as u32);
+    p.set_count(&place_key("hill"), Know::Seen as u32);
+    p.set(&path_key("head-verge"));
+    p.set(&path_key("verge-hill"));
     hear_village_lines(p);
+}
+
+/// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).
+fn prep_c2_atlas_first(p: &mut crate::profile::Profile) {
+    use crate::atlas::{place_key, Know};
+    prep_c2_after_ending(p);
+    p.set_count(&place_key("water"), Know::Rumor as u32);
+}
+
+/// P5 자라는 지도: 햇볕 언덕을 다 푼 기록(`stork`·`mark` 끝) — 물가 숲 봄, 언덕–물가 길, 수관 마을 소문.
+fn prep_c2_atlas_grown(p: &mut crate::profile::Profile) {
+    use crate::atlas::{ev_key, path_key, place_key, Know};
+    prep_c2_after_ending(p);
+    p.set_count(&place_key("hill"), Know::Done as u32);
+    p.set_count(&place_key("water"), Know::Seen as u32);
+    p.set_count(&place_key("canopy"), Know::Rumor as u32);
+    p.set_count(&ev_key("stork"), 2);
+    p.set_count(&ev_key("mark"), 2);
+    p.set(&path_key("hill-water"));
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -1121,6 +1163,15 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
+        Scenario::Ch2Trailhead => {
+            let mut w = World::wild(crate::wild::TRAILHEAD, Some('2'));
+            // 지도에서 마을로 걸어 들어갈 때의 마을 모습(개발 줄은 기록을 모른다 — 뿌리 문만 열린 마을).
+            w.adv.left_village = Some(crate::village::State {
+                root_door: true,
+                ..Default::default()
+            });
+            w
+        }
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -2124,10 +2175,66 @@ mod tests {
             w.player.pos
         );
         assert!(w.npc.is_some(), "포포가 따라 나왔다");
-        let at = w.player.pos;
-        walk(&mut w, at, vec2(1.0, 0.0), Place::Wild, Some(HILL_FULL));
-        let at = w.player.pos;
-        walk(&mut w, at, vec2(-1.0, 0.0), Place::Wild, Some(TRAILHEAD));
+        // 바깥 길은 걷는 지도를 연다(T1, 0332): 월드는 그대로, 지도를 닫으면 설 자리(`arrive`)로 비켜 있다.
+        let to_atlas = |w: &mut World, dir: Vec2, region: usize, site: usize, back: char| {
+            let a = Actions {
+                move_dir: dir,
+                ..Default::default()
+            };
+            for _ in 0..240 {
+                w.tick(&a);
+                if let Some(i) = w
+                    .adv
+                    .events
+                    .iter()
+                    .position(|e| matches!(e, AdvEvent::AtlasOpen(_)))
+                {
+                    assert_eq!(w.adv.events.remove(i), AdvEvent::AtlasOpen(site));
+                    assert_eq!(w.adv.region, Some(region), "지역은 그대로");
+                    let m = crate::map::parse(crate::wild::REGIONS[region].rows);
+                    let back = m.marks.iter().find(|(c, _)| *c == back).unwrap().1;
+                    assert!(
+                        w.player.pos.distance(back) < 1.0,
+                        "닫으면 설 자리 {:?}",
+                        w.player.pos
+                    );
+                    return;
+                }
+            }
+            panic!("지도가 안 열렸다 {:?}", w.player.pos);
+        };
+        let settle = |w: &mut World| {
+            for _ in 0..240 {
+                if w.adv.fade.is_none() {
+                    return;
+                }
+                w.tick(&Actions::default());
+            }
+            panic!("전환이 안 끝났다");
+        };
+        use crate::adventure::AdvEvent;
+        use crate::atlas::{HEAD, HILL, SITES};
+        to_atlas(&mut w, vec2(1.0, 0.0), TRAILHEAD, HEAD, '2');
+        // 지도에서 언덕에 들어간다(멈춰 있던 어두운 전환이 이어진다).
+        w.atlas_enter(SITES[HILL].enter.unwrap());
+        settle(&mut w);
+        assert_eq!((w.adv.place, w.adv.region), (Place::Wild, Some(HILL_FULL)));
+        assert_eq!(w.player.hp, 2, "체력은 그대로");
+        let one = crate::map::parse(crate::wild::REGIONS[HILL_FULL].rows)
+            .marks
+            .iter()
+            .find(|(c, _)| *c == '1')
+            .unwrap()
+            .1;
+        assert!(
+            w.player.pos.distance(one) < 1.0,
+            "언덕 어귀 {:?}",
+            w.player.pos
+        );
+        to_atlas(&mut w, vec2(-1.0, 0.0), HILL_FULL, HILL, '1');
+        w.atlas_enter(SITES[HEAD].enter.unwrap());
+        settle(&mut w);
+        assert_eq!(w.adv.region, Some(TRAILHEAD));
         let two = th.marks.iter().find(|(c, _)| *c == '2').unwrap().1;
         assert!(
             (w.player.pos - two).length() < 16.0,
@@ -2148,6 +2255,32 @@ mod tests {
             (dx, dy + 1),
             "뿌리 문 앞"
         );
+    }
+
+    /// 전망 자리(P5, 0332): 햇볕 언덕 북동 마루의 `5` 곁에 서면 한 번 — 물가 숲이 지도에 보이게 된다.
+    #[test]
+    fn ch2_hill_ridge_is_the_vantage_for_the_waterside() {
+        use crate::adventure::AdvEvent;
+        let mut w = build(Scenario::Ch2Full(Some('5')));
+        let seen = |w: &World| {
+            w.adv
+                .events
+                .iter()
+                .filter(|e| matches!(e, AdvEvent::Vantage(_)))
+                .count()
+        };
+        w.tick(&Actions::default());
+        assert!(w
+            .adv
+            .events
+            .contains(&AdvEvent::Vantage(crate::atlas::WATER)));
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        assert_eq!(seen(&w), 1, "한 번만");
+        let mut far = build(Scenario::Ch2Full(None));
+        far.tick(&Actions::default());
+        assert_eq!(seen(&far), 0);
     }
 
     #[test]

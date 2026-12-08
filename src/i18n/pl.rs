@@ -1364,4 +1364,18 @@ pub static PL: Strings = Strings {
     lamp_clover_3_3: "A ja jej podziękowałam. Przecież ta sama nić grzała maluchy w zimnej norze.",
     lamp_clover_3_4: "Oczy jej zwilgotniały. Chyba to puściło wcześniej niż nić.",
     lamp_clover_3_5: "Powieszę ten lampion przy łóżeczku maleństw.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Mapa pól",
+    atlas_enter: "{0} Wejdź",
+    atlas_later: "Jeszcze nie można wejść",
+    atlas_seen: "Na mapie majaczy nowe miejsce.",
+    atlas_close: "{0} Zamknij",
+    site_village: "Wioska Wielkiego Drzewa",
+    site_head: "Początek szlaku",
+    site_verge: "Zielony Skraj",
+    site_hill: "Słoneczne Wzgórze",
+    site_water: "Nadwodny Las",
+    site_canopy: "Wioska w Koronach",
+    site_garden: "Zapomniany Ogród",
+    site_beyond: "Za Wiatrem",
 };

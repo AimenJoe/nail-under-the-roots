@@ -1364,4 +1364,18 @@ pub static EN: Strings = Strings {
     lamp_clover_3_3: "I thanked her. That thread was also what kept them warm in that cold warren.",
     lamp_clover_3_4: "Her eyes grew wet. I think that came loose before the thread did.",
     lamp_clover_3_5: "I'll hang this lantern by the babies' bed.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Field Map",
+    atlas_enter: "{0} Enter",
+    atlas_later: "Can't go in yet",
+    atlas_seen: "A new place shows faintly on the map.",
+    atlas_close: "{0} Close",
+    site_village: "Great Tree Village",
+    site_head: "Trailhead",
+    site_verge: "Green Verge",
+    site_hill: "Sunny Hill",
+    site_water: "Waterside Wood",
+    site_canopy: "Canopy Village",
+    site_garden: "Forgotten Garden",
+    site_beyond: "Beyond the Wind",
 };

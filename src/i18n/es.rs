@@ -1364,4 +1364,18 @@ pub static ES: Strings = Strings {
     lamp_clover_3_3: "Yo le di las gracias. Ese hilo también fue lo que abrigó a los pequeños en aquella madriguera fría.",
     lamp_clover_3_4: "Se le humedecieron los ojos. Creo que eso se soltó antes que el hilo.",
     lamp_clover_3_5: "Colgaré este farol junto a la camita de los bebés.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Mapa de los campos",
+    atlas_enter: "{0} Entrar",
+    atlas_later: "Aún no se puede entrar",
+    atlas_seen: "Un lugar nuevo se asoma en el mapa.",
+    atlas_close: "{0} Cerrar",
+    site_village: "Aldea del Gran Árbol",
+    site_head: "Inicio del sendero",
+    site_verge: "Linde Verde",
+    site_hill: "Colina Soleada",
+    site_water: "Bosque Ribereño",
+    site_canopy: "Aldea de las Copas",
+    site_garden: "Jardín Olvidado",
+    site_beyond: "Más Allá del Viento",
 };

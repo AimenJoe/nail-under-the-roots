@@ -262,6 +262,8 @@ pub struct World {
     /// 2장 T3: 같이 싸우는 동행(지역의 1장 이웃 — `wild::Companion`)과 맞잡은 손 칸.
     pub companion: Option<crate::wild::Companion>,
     pub hand: crate::wild::Hand,
+    /// 이 지역 지도의 전망 자리(P5, `atlas::VANTAGES`): (표시 자리, 지도에 보이게 될 자리). 서면 한 번 알리고 비운다.
+    pub vantage: Option<(Vec2, usize)>,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
@@ -366,6 +368,7 @@ impl World {
             trail: crate::wild::Trail::default(),
             companion: None,
             hand: crate::wild::Hand::default(),
+            vantage: None,
             guard: None,
             yard: None,
             debug: Debug {

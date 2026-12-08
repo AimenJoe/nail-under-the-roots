@@ -1364,4 +1364,18 @@ pub static DE: Strings = Strings {
     lamp_clover_3_3: "Ich hab mich bedankt. Derselbe Faden hat die Kleinen in dem kalten Bau auch warm gehalten.",
     lamp_clover_3_4: "Ihre Augen wurden feucht. Ich glaube, das hat sich noch vor dem Faden gelöst.",
     lamp_clover_3_5: "Diese Laterne häng ich neben das Bettchen der Babys.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Feldkarte",
+    atlas_enter: "{0} Betreten",
+    atlas_later: "Noch kein Zutritt",
+    atlas_seen: "Ein neuer Ort zeichnet sich auf der Karte ab.",
+    atlas_close: "{0} Schließen",
+    site_village: "Dorf am Großen Baum",
+    site_head: "Wegbeginn",
+    site_verge: "Grüner Saum",
+    site_hill: "Sonnenhügel",
+    site_water: "Uferwald",
+    site_canopy: "Kronendorf",
+    site_garden: "Vergessener Garten",
+    site_beyond: "Jenseits des Windes",
 };

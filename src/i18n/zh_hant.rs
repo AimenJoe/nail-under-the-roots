@@ -1367,4 +1367,18 @@ pub static ZH_HANT: Strings = Strings {
     lamp_clover_3_3: "我說謝謝。在很冷的洞裡讓孩子們暖和的，也是那些線。",
     lamp_clover_3_4: "婆婆的眼角濕了。比線更早鬆開的，也許就是那個吧。",
     lamp_clover_3_5: "這盞燈我掛在寶寶們睡覺的地方旁邊。",
+    // 2장 걷는 지도(0332)
+    atlas_title: "原野地圖",
+    atlas_enter: "{0} 進入",
+    atlas_later: "現在還進不去",
+    atlas_seen: "地圖上隱約出現了新的地方。",
+    atlas_close: "{0} 關閉",
+    site_village: "大樹村",
+    site_head: "路口",
+    site_verge: "綠野邊緣",
+    site_hill: "向陽山坡",
+    site_water: "水邊森林",
+    site_canopy: "樹冠村",
+    site_garden: "被遺忘的庭園",
+    site_beyond: "風的彼方",
 };

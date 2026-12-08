@@ -1364,4 +1364,18 @@ pub static PT_BR: Strings = Strings {
     lamp_clover_3_3: "Eu agradeci. Foram aqueles fios também que aqueceram os pequenos naquela toca fria.",
     lamp_clover_3_4: "Os olhos dela ficaram molhados. Acho que isso se soltou antes dos fios.",
     lamp_clover_3_5: "Vou pendurar esta lanterna perto da caminha dos bebês.",
+    // 2장 걷는 지도(0332)
+    atlas_title: "Mapa dos campos",
+    atlas_enter: "{0} Entrar",
+    atlas_later: "Ainda não dá para entrar",
+    atlas_seen: "Um novo lugar aparece de leve no mapa.",
+    atlas_close: "{0} Fechar",
+    site_village: "Vila da Grande Árvore",
+    site_head: "Início da trilha",
+    site_verge: "Orla Verde",
+    site_hill: "Colina Ensolarada",
+    site_water: "Bosque da Beira-d'Água",
+    site_canopy: "Vila das Copas",
+    site_garden: "Jardim Esquecido",
+    site_beyond: "Além do Vento",
 };

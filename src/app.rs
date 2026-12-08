@@ -7,6 +7,7 @@
 use macroquad::prelude::*;
 
 mod after;
+mod atlas;
 mod dream;
 mod flow;
 mod pick;
@@ -144,6 +145,8 @@ enum Scene {
     CharPick,
     /// 저장 슬롯(타이틀, docs/decisions/0078).
     Slots,
+    /// 2장 걷는 지도(T1·P5, 0332): 지역의 나가는 길에서 열린다.
+    Atlas,
 }
 
 /// 장면이 무엇 위에 떠 있나(0235 R21): 월드를 그리는지, 타이틀 바탕을 그리는지, 타이틀 곡인지가 이것 하나로 갈린다.
@@ -191,7 +194,8 @@ impl Scene {
             | Scene::Decor
             | Scene::Tree
             | Scene::DreamPick
-            | Scene::CharPick => Layer::World,
+            | Scene::CharPick
+            | Scene::Atlas => Layer::World,
         }
     }
 }
@@ -389,6 +393,8 @@ enum Hit {
     LabNudge(usize, i8),
     /// 길 지도: 고를 수 있는 칸(choices 번호).
     RouteNode(usize),
+    /// 걷는 지도의 자리 말풍선(`atlas::SITES` 번호).
+    AtlasSite(usize),
     ShopItem(usize),
     /// 마을 가게 탭(0259).
     ShopTab(usize),
@@ -575,6 +581,8 @@ pub struct App {
     after_cutscene: AfterCut,
     /// 마을 창(포포의 탭 넷·텃밭 창)의 상태(0307 R42).
     village_ui: village_menu::VillageUi,
+    /// 걷는 지도가 열려 있으면 그 상태(`Scene::Atlas`).
+    atlas: Option<atlas::AtlasUi>,
     /// 재주 창 커서(자리, 갈래).
     tree_cursor: (usize, usize),
     /// 일시정지 재주 탭의 고른 칸(줄, 칸, 0247).
@@ -777,6 +785,7 @@ impl App {
             album_rows: Default::default(),
             after_cutscene: AfterCut::Game,
             village_ui: Default::default(),
+            atlas: None,
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_fans: Vec::new(),
@@ -1059,6 +1068,11 @@ impl App {
                 } else {
                     self.scene = Scene::Game;
                 }
+            }
+            // 걷는 지도: 걷는 입력이라 메뉴 소리(커서 소리)를 내지 않는다.
+            Scene::Atlas => {
+                let a = self.input.take();
+                self.update_atlas(&a, dt);
             }
             _ => {
                 let a = self.input.take();
@@ -1914,7 +1928,7 @@ impl App {
             Scene::Tree => self.update_tree(a, tap_hit, dt),
             Scene::DreamPick => self.update_dream_pick(a, tap_hit, dt),
             Scene::CharPick => self.update_char_pick(a, tap_hit),
-            Scene::Game | Scene::Cutscene => {}
+            Scene::Game | Scene::Cutscene | Scene::Atlas => {}
         }
     }
 
@@ -2099,6 +2113,7 @@ impl App {
                 ui.dim();
                 self.draw_route(&ui);
             }
+            Scene::Atlas => self.draw_atlas(&ui),
             Scene::Shop => {
                 // HUD는 그리지 않는다: 창이 화면 위아래 끝까지 와서(0089) 반딧불·씨앗 숫자와 퀵 슬롯이 창 가장자리에 반쯤 비쳤다.
                 // 씨앗은 창 제목 줄에 있다.

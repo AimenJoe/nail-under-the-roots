@@ -27,6 +27,8 @@ pub struct Region {
 pub enum Spot {
     Village,
     Region(usize),
+    /// 라미의 걷는 지도(T1, `atlas.rs`) — 그 자리(`atlas::SITES` 번호)에 선다. 지도를 닫으면 `arrive` 표시로 돌아온다.
+    Atlas(usize),
 }
 
 /// 길목 하나: 땅 층에서 이 글자인 칸을 밟으면 `to`로 건너가 `arrive` 표시(없으면 `P`)에 선다.
@@ -112,11 +114,11 @@ pub const REGIONS: [Region; 4] = [
         rows: &HILL_FULL_ROWS,
         levels: &HILL_FULL_LEVELS,
         biome: Biome::Meadow,
-        // 서쪽 끝 `<` → 길머리(초록 가장자리를 만들 때까지는 길머리와 바로 잇는다).
+        // 서쪽 끝 `<` → 걷는 지도의 햇볕 언덕 자리(T1, 0332). 지도를 닫으면 어귀 `1`로.
         ways: &[Way {
             mark: '<',
-            to: Spot::Region(TRAILHEAD),
-            arrive: Some('2'),
+            to: Spot::Atlas(crate::atlas::HILL),
+            arrive: Some('1'),
         }],
     },
     Region {
@@ -135,11 +137,11 @@ pub const REGIONS: [Region; 4] = [
                 to: Spot::Village,
                 arrive: None,
             },
-            // 초록 가장자리(M3)가 생기기 전에는 햇볕 언덕 한 장의 서쪽 어귀로.
+            // 바깥 길 → 걷는 지도의 길머리 자리(T1, 0332). 지도를 닫으면 바깥에서 든 자리 `2`로.
             Way {
                 mark: '>',
-                to: Spot::Region(HILL_FULL),
-                arrive: None,
+                to: Spot::Atlas(crate::atlas::HEAD),
+                arrive: Some('2'),
             },
         ],
     },

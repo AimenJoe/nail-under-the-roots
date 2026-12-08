@@ -19,6 +19,7 @@ use crate::world::{self, FxKind, World};
 
 // 0169 R3: 한 파일 6,976줄을 그리는 것별로 나눴다. 함수 몸은 그대로, 자식은 `use super::*`로 부모의 가져오기를 함께 쓴다.
 mod actors;
+pub mod atlas;
 mod deep;
 mod descent;
 mod fx;

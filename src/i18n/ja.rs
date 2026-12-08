@@ -1364,4 +1364,18 @@ pub static JA: Strings = Strings {
     lamp_clover_3_3: "わたしはありがとうと言ったわ。冷たい巣穴で子どもたちをあたためてくれたのも、その糸だったから。",
     lamp_clover_3_4: "おばあさんの目もとがぬれてた。糸より先にほどけたのは、それだったのね。",
     lamp_clover_3_5: "このあかりは、赤ちゃんたちの寝床のそばにかけておくわ。",
+    // 2장 걷는 지도(0332)
+    atlas_title: "野原の地図",
+    atlas_enter: "{0} 入る",
+    atlas_later: "まだ入れない",
+    atlas_seen: "地図に新しい場所がうっすら見えた。",
+    atlas_close: "{0} 閉じる",
+    site_village: "大きな木の村",
+    site_head: "道の口",
+    site_verge: "緑のはずれ",
+    site_hill: "ひだまりの丘",
+    site_water: "水辺の森",
+    site_canopy: "樹上の村",
+    site_garden: "忘れられた庭",
+    site_beyond: "風の向こう",
 };

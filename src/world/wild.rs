@@ -42,6 +42,15 @@ impl World {
         w.adv.entrance_pos = at;
         w.adv.shown_biome = Some(r.biome);
         w.adv.region = Some(region);
+        w.vantage = crate::atlas::VANTAGES
+            .iter()
+            .find(|(reg, _, _)| *reg == region)
+            .and_then(|&(_, mark, site)| {
+                p.marks
+                    .iter()
+                    .find(|(m, _)| *m == mark)
+                    .map(|(_, at)| (*at, site))
+            });
         w.biome = r.biome;
         w.snap_cam();
         w
@@ -66,6 +75,22 @@ impl World {
             self.adv.way = Some(way);
             self.start_fade(crate::adventure::Transition::Way);
         }
+        // 전망 자리(P5): 서면 다음 자리가 라미의 지도에 흐리게 보인다 — 한 번만.
+        if let Some((at, site)) = self.vantage {
+            if p.distance(at) < crate::atlas::VANTAGE_R {
+                self.vantage = None;
+                self.adv
+                    .events
+                    .push(crate::adventure::AdvEvent::Vantage(site));
+            }
+        }
+    }
+
+    /// 걷는 지도에서 자리를 골라 들어간다(T1): 지도가 열린 동안 멈춰 있던 어두운 전환이 이어지며 그곳으로 건너간다.
+    /// 전환이 없으면(시험) 바로 건너간다.
+    pub fn atlas_enter(&mut self, way: wild::Way) {
+        self.adv.way = Some(way);
+        self.take_way();
     }
 
     /// 어두운 한가운데: 길목 너머의 장소로 월드를 갈아 끼운다. 걷는 이(플레이어·가방·이야기·통계·설정)는 그대로 데려가고,
@@ -74,6 +99,30 @@ impl World {
         let Some(way) = self.adv.way.take() else {
             return;
         };
+        if let wild::Spot::Atlas(site) = way.to {
+            // 지도는 앱의 장면이다: 월드는 그대로 두고, 지도를 닫으면 설 자리(`arrive`)로 비켜 둔다 —
+            // 길목 칸 위에 그대로 두면 닫자마자 다시 밟는다.
+            let back = way.arrive.zip(self.adv.region).and_then(|(c, r)| {
+                crate::map::parse(REGIONS[r].rows)
+                    .marks
+                    .iter()
+                    .find(|(m, _)| *m == c)
+                    .map(|(_, at)| *at)
+            });
+            if let Some(at) = back {
+                self.player.pos = at;
+                self.player.prev_pos = at;
+                self.adv.save_pos = at;
+                if let Some(npc) = self.npc.as_mut() {
+                    npc.pos = at + vec2(-24.0, 4.0);
+                }
+                self.snap_cam();
+            }
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::AtlasOpen(site));
+            return;
+        }
         let home = self.adv.village.or(self.adv.left_village);
         let mut next = match way.to {
             wild::Spot::Village => {
@@ -92,6 +141,7 @@ impl World {
                 n.adv.left_village = home;
                 n
             }
+            wild::Spot::Atlas(_) => return,
         };
         let at = next.player.pos;
         std::mem::swap(&mut next.player, &mut self.player);

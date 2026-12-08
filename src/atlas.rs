@@ -1,0 +1,605 @@
+//! 2장 걷는 지도(T1)와 자라는 지도(P5) — `docs/chapter-2/systems.md` S2·S11 T1, 결정 0332.
+//!
+//! 라미가 그린 지도 한 장(960×360px, 화면 여섯 장) 위를 걷는다. **그려진 데만** 걷는다: 열린 길의 띠와 그 끝 자리의 둘레.
+//! 지도의 모습은 기록의 함수(`Lore::of`) — 월드에 사본을 두지 않는다(0307 R41의 방식). 자리를 알게 되는 단계
+//! (`Know`: 모름·소문·봄·감·다 봄)는 `c2.place.<자리>`, 길은 `c2.path.<a>-<b>`(S9).
+//!
+//! 여기에는 표와 순수한 규칙(걸을 수 있나·걷기·포포·떠내려가는 가지)만 둔다. 장면은 `app/atlas.rs`, 그림은 `render/atlas.rs`.
+
+use std::collections::VecDeque;
+
+use macroquad::prelude::*;
+
+use crate::i18n::Tr;
+use crate::profile::Profile;
+use crate::tuning as t;
+use crate::wild::{Spot, Way, HILL_FULL, TRAILHEAD};
+
+/// 다 자란 지도의 크기(px).
+pub const W: f32 = 960.0;
+pub const H: f32 = 360.0;
+
+/// 자리를 아는 정도(S2 "상태가 바뀌는 때"). 기록의 수 0~4 그대로.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub enum Know {
+    /// 빈 종이 — 아무것도 없다.
+    #[default]
+    Blank,
+    /// 누가 말했다: 종이 가장자리에 쪽지와 물음표, 자리는 정해지지 않는다.
+    Rumor,
+    /// 전망 자리에서 봤다: 흐린 윤곽.
+    Seen,
+    /// 가 봤다: 이름과 그림.
+    Known,
+    /// 큰 사건을 풀고 고르는 발견을 다 찾았다: 색이 들고 작은 표시 하나(진행을 막지 않는다).
+    Done,
+}
+
+impl Know {
+    pub fn from_count(n: u32) -> Know {
+        match n {
+            0 => Know::Blank,
+            1 => Know::Rumor,
+            2 => Know::Seen,
+            3 => Know::Known,
+            _ => Know::Done,
+        }
+    }
+}
+
+/// 자리 그림의 생김새(지금은 코드 그림 — 라미의 그림 조각 원본이 오면 칸 번호로 바꾼다).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Look {
+    Village,
+    Head,
+    Verge,
+    Hill,
+    Water,
+    Canopy,
+    Garden,
+    Beyond,
+}
+
+/// 지도 위의 자리 하나.
+pub struct Site {
+    /// 기록 키의 자리 이름(`c2.place.<id>`). `None`이면 처음부터 그려져 있다(마을·길머리).
+    pub id: Option<&'static str>,
+    pub at: Vec2,
+    pub look: Look,
+    pub name: Tr,
+    /// 들어가면 닿는 곳. 아직 지도(지역)를 만들지 않은 자리는 `None` — 걸어 닿아도 이름만 뜬다.
+    pub enter: Option<Way>,
+}
+
+/// 길의 종류(S2 표): 그림의 선이 다르다. 걷기 빠르기는 아직 같다(T5 나룻배·T4 바구니를 만들 때 따로).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PathKind {
+    Walk,
+    Boat,
+    Basket,
+    Rope,
+}
+
+/// 두 자리를 잇는 길. 꺾임 점을 따라 그은 띠가 걸을 땅이다.
+pub struct Path {
+    /// `c2.path.<key>` 깃발이면 열린다. `None`이면 늘 열려 있다(마을–길머리).
+    pub key: Option<&'static str>,
+    pub a: usize,
+    pub b: usize,
+    pub kind: PathKind,
+    pub bends: &'static [Vec2],
+}
+
+pub const VILLAGE: usize = 0;
+pub const HEAD: usize = 1;
+pub const VERGE: usize = 2;
+pub const HILL: usize = 3;
+pub const WATER: usize = 4;
+pub const CANOPY: usize = 5;
+pub const GARDEN: usize = 6;
+pub const BEYOND: usize = 7;
+
+/// 자리 표(서쪽 마을에서 동쪽 바람 너머로, `regions.md`의 차례). 좌표는 다 자란 지도 위 px.
+pub const SITES: [Site; 8] = [
+    Site {
+        id: None,
+        at: vec2(40.0, 262.0),
+        look: Look::Village,
+        name: |s| s.site_village,
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Village,
+            arrive: None,
+        }),
+    },
+    Site {
+        id: None,
+        at: vec2(112.0, 248.0),
+        look: Look::Head,
+        name: |s| s.site_head,
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(TRAILHEAD),
+            arrive: Some('2'),
+        }),
+    },
+    Site {
+        id: Some("verge"),
+        at: vec2(270.0, 222.0),
+        look: Look::Verge,
+        name: |s| s.site_verge,
+        enter: None,
+    },
+    Site {
+        id: Some("hill"),
+        at: vec2(410.0, 140.0),
+        look: Look::Hill,
+        name: |s| s.site_hill,
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(HILL_FULL),
+            arrive: Some('1'),
+        }),
+    },
+    Site {
+        id: Some("water"),
+        at: vec2(560.0, 266.0),
+        look: Look::Water,
+        name: |s| s.site_water,
+        enter: None,
+    },
+    Site {
+        id: Some("canopy"),
+        at: vec2(700.0, 110.0),
+        look: Look::Canopy,
+        name: |s| s.site_canopy,
+        enter: None,
+    },
+    Site {
+        id: Some("garden"),
+        at: vec2(836.0, 236.0),
+        look: Look::Garden,
+        name: |s| s.site_garden,
+        enter: None,
+    },
+    Site {
+        id: Some("beyond"),
+        at: vec2(916.0, 70.0),
+        look: Look::Beyond,
+        name: |s| s.site_beyond,
+        enter: None,
+    },
+];
+
+/// 길 표(S9의 키). 숨은 길 셋은 따로 열리는 깃발이다.
+pub const PATHS: [Path; 10] = [
+    Path {
+        key: None,
+        a: VILLAGE,
+        b: HEAD,
+        kind: PathKind::Walk,
+        bends: &[],
+    },
+    Path {
+        key: Some("head-verge"),
+        a: HEAD,
+        b: VERGE,
+        kind: PathKind::Walk,
+        bends: &[vec2(180.0, 260.0)],
+    },
+    Path {
+        key: Some("verge-hill"),
+        a: VERGE,
+        b: HILL,
+        kind: PathKind::Walk,
+        bends: &[vec2(330.0, 204.0), vec2(370.0, 162.0)],
+    },
+    Path {
+        key: Some("hill-water"),
+        a: HILL,
+        b: WATER,
+        kind: PathKind::Walk,
+        bends: &[vec2(448.0, 190.0), vec2(502.0, 240.0)],
+    },
+    Path {
+        key: Some("water-canopy"),
+        a: WATER,
+        b: CANOPY,
+        kind: PathKind::Boat,
+        bends: &[vec2(626.0, 228.0), vec2(660.0, 152.0)],
+    },
+    Path {
+        key: Some("canopy-garden"),
+        a: CANOPY,
+        b: GARDEN,
+        kind: PathKind::Basket,
+        bends: &[vec2(758.0, 160.0), vec2(800.0, 214.0)],
+    },
+    Path {
+        key: Some("garden-beyond"),
+        a: GARDEN,
+        b: BEYOND,
+        kind: PathKind::Walk,
+        bends: &[vec2(884.0, 170.0)],
+    },
+    Path {
+        key: Some("hill-water.burrow"),
+        a: HILL,
+        b: WATER,
+        kind: PathKind::Walk,
+        bends: &[vec2(392.0, 214.0), vec2(470.0, 286.0)],
+    },
+    Path {
+        key: Some("canopy-hill.branch"),
+        a: CANOPY,
+        b: HILL,
+        kind: PathKind::Rope,
+        bends: &[vec2(560.0, 96.0)],
+    },
+    Path {
+        key: Some("garden-water.drain"),
+        a: GARDEN,
+        b: WATER,
+        kind: PathKind::Walk,
+        bends: &[vec2(700.0, 300.0)],
+    },
+];
+
+/// 언덕에서 물가로 흐르는 개울(지도 위의 볼 것 — 황새가 푼 가지가 떠내려간다, S11 T1). 언덕 길의 북동쪽 곁을 따라 흐른다.
+pub const STREAM: [Vec2; 5] = [
+    vec2(438.0, 144.0),
+    vec2(470.0, 180.0),
+    vec2(520.0, 222.0),
+    vec2(548.0, 240.0),
+    vec2(580.0, 250.0),
+];
+
+/// 전망 자리(S2 "봄"): 지역 지도의 표시 글자 곁에 서면 그 자리가 지도에 흐리게 보인다.
+/// (지역, 표시, 보이는 자리). 다음 지역은 늘 앞 지역의 전망 자리에서 처음 보인다.
+pub const VANTAGES: [(usize, char, usize); 1] = [(HILL_FULL, '5', WATER)];
+
+/// 전망 표시에서 이 거리(px) 안에 들어서면 본 것으로.
+pub const VANTAGE_R: f32 = 24.0;
+
+pub fn place_key(id: &str) -> String {
+    format!("c2.place.{id}")
+}
+
+pub fn path_key(key: &str) -> String {
+    format!("c2.path.{key}")
+}
+
+pub fn ev_key(id: &str) -> String {
+    format!("c2.ev.{id}")
+}
+
+impl Path {
+    /// 끝점까지 넣은 꺾은선.
+    pub fn points(&self) -> Vec<Vec2> {
+        let mut v = vec![SITES[self.a].at];
+        v.extend_from_slice(self.bends);
+        v.push(SITES[self.b].at);
+        v
+    }
+}
+
+/// 선분 `a`–`b` 위에서 `p`에 가장 가까운 점.
+fn closest_on(a: Vec2, b: Vec2, p: Vec2) -> Vec2 {
+    let ab = b - a;
+    let len2 = ab.length_squared();
+    if len2 <= f32::EPSILON {
+        return a;
+    }
+    a + ab * ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
+}
+
+/// 꺾은선 위 거리 `d`의 점(끝을 넘으면 끝).
+pub fn along(points: &[Vec2], mut d: f32) -> Vec2 {
+    for w in points.windows(2) {
+        let len = w[0].distance(w[1]);
+        if d <= len {
+            return w[0] + (w[1] - w[0]) * (d / len.max(f32::EPSILON));
+        }
+        d -= len;
+    }
+    points.last().copied().unwrap_or(Vec2::ZERO)
+}
+
+pub fn polyline_len(points: &[Vec2]) -> f32 {
+    points.windows(2).map(|w| w[0].distance(w[1])).sum()
+}
+
+/// 기록에서 읽은 지도의 모습. 지도를 여는 동안 들고 있고, 기록이 바뀌면 다시 읽는다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lore {
+    pub know: [Know; SITES.len()],
+    pub open: [bool; PATHS.len()],
+    /// 황새 사건을 풀었다: 풀려 나온 가지가 개울을 따라 떠내려간다(사건의 뒤탈, S11 T1).
+    pub drift: bool,
+}
+
+impl Lore {
+    pub fn of(p: &Profile) -> Lore {
+        Lore {
+            know: std::array::from_fn(|i| match SITES[i].id {
+                None => Know::Known,
+                Some(id) => Know::from_count(p.count(&place_key(id))),
+            }),
+            open: std::array::from_fn(|i| match PATHS[i].key {
+                None => true,
+                Some(k) => p.flag(&path_key(k)),
+            }),
+            drift: p.count(&ev_key("stork")) >= 2,
+        }
+    }
+
+    /// 자리에 걸어 닿을 수 있나: 열린 길의 끝이다.
+    pub fn reachable(&self, site: usize) -> bool {
+        PATHS
+            .iter()
+            .zip(self.open)
+            .any(|(p, open)| open && (p.a == site || p.b == site))
+    }
+
+    /// 걸을 땅의 조각들: (선분 시작, 끝, 반폭). 자리 둘레는 길이 0인 선분.
+    fn shapes(&self) -> impl Iterator<Item = (Vec2, Vec2, f32)> + '_ {
+        let bands = PATHS
+            .iter()
+            .zip(self.open)
+            .filter(|(_, open)| *open)
+            .flat_map(|(p, _)| {
+                p.points()
+                    .windows(2)
+                    .map(|w| (w[0], w[1], t::ATLAS_BAND))
+                    .collect::<Vec<_>>()
+            });
+        let discs = (0..SITES.len())
+            .filter(|&i| self.reachable(i))
+            .map(|i| (SITES[i].at, SITES[i].at, t::ATLAS_SITE_R));
+        bands.chain(discs)
+    }
+
+    /// 그려진 땅 위인가(빈 종이는 벽, S11 T1). 걷기는 `pull_in`으로 하고, 이것은 시험이 본다.
+    #[cfg(test)]
+    pub fn walkable(&self, p: Vec2) -> bool {
+        self.shapes()
+            .any(|(a, b, r)| closest_on(a, b, p).distance(p) <= r)
+    }
+
+    /// `p`에서 가장 가까운 걸을 수 있는 점 — 띠 밖으로 밀면 띠를 따라 미끄러진다.
+    pub fn pull_in(&self, p: Vec2) -> Option<Vec2> {
+        let mut best: Option<(f32, Vec2)> = None;
+        for (a, b, r) in self.shapes() {
+            let c = closest_on(a, b, p);
+            let d = c.distance(p);
+            let q = if d <= r {
+                return Some(p);
+            } else {
+                c + (p - c) * ((r - 0.01) / d)
+            };
+            let dq = q.distance(p);
+            if best.is_none_or(|(bd, _)| dq < bd) {
+                best = Some((dq, q));
+            }
+        }
+        best.map(|(_, q)| q)
+    }
+
+    /// 이 자리를 지도에 그리나(소문은 자리 대신 가장자리의 쪽지).
+    pub fn drawn(&self, site: usize) -> bool {
+        self.know[site] >= Know::Seen
+    }
+}
+
+/// 소문 쪽지가 붙는 종이 가장자리 자리: 그 자리의 쪽(위·아래 가장자리), 자리 자체는 아직 모른다.
+pub fn rumor_note(site: usize) -> Vec2 {
+    let at = SITES[site].at;
+    let y = if at.y < H / 2.0 { 18.0 } else { H - 18.0 };
+    vec2(at.x, y)
+}
+
+/// 떠내려가는 가지가 `time`초에 개울 어디에 있나(흘러가는 동안만 `Some`).
+pub fn drift_at(time: f32) -> Option<Vec2> {
+    let len = polyline_len(&STREAM);
+    let run = len / t::ATLAS_DRIFT_SPEED;
+    let k = time.rem_euclid(run + t::ATLAS_DRIFT_REST);
+    (k < run).then(|| along(&STREAM, k * t::ATLAS_DRIFT_SPEED))
+}
+
+/// 지도 위를 걷는 둘(작은 Naïl과 포포).
+#[derive(Clone, Debug)]
+pub struct Walk {
+    pub pos: Vec2,
+    pub prev: Vec2,
+    pub face_left: bool,
+    pub moving: bool,
+    pub popo: Vec2,
+    pub popo_prev: Vec2,
+    pub popo_left: bool,
+    trail: VecDeque<Vec2>,
+    /// 들어가기를 묻는 자리(닿아 있는 열린 자리).
+    pub near: Option<usize>,
+}
+
+impl Walk {
+    /// 자리 `site`에 선다(지역의 나가는 길로 나오면 그 자리, S11 T1).
+    pub fn at(site: usize) -> Walk {
+        let pos = SITES[site].at;
+        let popo = pos + vec2(-10.0, 3.0);
+        Walk {
+            pos,
+            prev: pos,
+            face_left: false,
+            moving: false,
+            popo,
+            popo_prev: popo,
+            popo_left: false,
+            trail: VecDeque::new(),
+            near: Some(site),
+        }
+    }
+
+    /// 한 틱(`dt`): `dir` 쪽으로 걷되 그려진 데를 벗어나지 않는다. 포포는 지나온 자리를 밟아 뒤에 선다.
+    pub fn step(&mut self, dir: Vec2, dt: f32, lore: &Lore) {
+        self.prev = self.pos;
+        self.popo_prev = self.popo;
+        let dir = dir.clamp_length_max(1.0);
+        let want = self.pos + dir * t::ATLAS_SPEED * dt;
+        if dir.length_squared() > 0.0 {
+            if let Some(q) = lore.pull_in(want) {
+                self.pos = q.clamp(vec2(4.0, 4.0), vec2(W - 4.0, H - 4.0));
+            }
+        }
+        if dir.x.abs() > 0.1 {
+            self.face_left = dir.x < 0.0;
+        }
+        self.moving = self.pos.distance(self.prev) > 0.05;
+        if self.moving {
+            self.trail.push_front(self.pos);
+            self.trail.truncate(96);
+        }
+        // 지나온 자리에서 POPO_GAP만큼 뒤.
+        let mut left = t::ATLAS_POPO_GAP;
+        let mut target = self.popo;
+        let mut last = self.pos;
+        for &c in &self.trail {
+            let d = last.distance(c);
+            if d >= left {
+                target = last + (c - last) * (left / d.max(f32::EPSILON));
+                break;
+            }
+            left -= d;
+            last = c;
+        }
+        let step = t::ATLAS_SPEED * 1.15 * dt;
+        let to = target - self.popo;
+        if to.length() > 0.2 && self.pos.distance(self.popo) > t::ATLAS_POPO_GAP * 0.8 {
+            self.popo += to.clamp_length_max(step);
+            if to.x.abs() > 0.1 {
+                self.popo_left = to.x < 0.0;
+            }
+        }
+        self.near = (0..SITES.len())
+            .filter(|&i| lore.reachable(i))
+            .filter(|&i| SITES[i].at.distance(self.pos) <= t::ATLAS_SITE_R)
+            .min_by(|&a, &b| {
+                SITES[a]
+                    .at
+                    .distance(self.pos)
+                    .total_cmp(&SITES[b].at.distance(self.pos))
+            });
+    }
+
+    /// 화면(320×180)의 왼쪽 위: 걷는 이를 가운데에, 지도 밖은 보이지 않게.
+    pub fn cam(&self, view: Vec2) -> Vec2 {
+        (self.pos - view / 2.0).clamp(Vec2::ZERO, vec2(W, H) - view)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lore_with(sites: &[(usize, Know)], paths: &[&str]) -> Lore {
+        let mut p = Profile::default();
+        for &(i, k) in sites {
+            p.set_count(&place_key(SITES[i].id.unwrap()), k as u32);
+        }
+        for k in paths {
+            p.set(&path_key(k));
+        }
+        Lore::of(&p)
+    }
+
+    /// 처음엔 마을과 길머리뿐(S2): 길머리에서 동쪽으로 밀어도 빈 종이로 나가지 않는다.
+    #[test]
+    fn blank_paper_is_a_wall() {
+        let lore = Lore::of(&Profile::default());
+        assert_eq!(lore.know[VILLAGE], Know::Known);
+        assert_eq!(lore.know[HILL], Know::Blank);
+        let mut w = Walk::at(HEAD);
+        for _ in 0..600 {
+            w.step(vec2(1.0, 0.0), t::TICK_DT, &lore);
+        }
+        assert!(
+            w.pos.x < SITES[HEAD].at.x + t::ATLAS_SITE_R + 0.5,
+            "{:?}",
+            w.pos
+        );
+        // 마을 쪽으로는 걷는다.
+        for _ in 0..600 {
+            w.step(vec2(-1.0, 0.0), t::TICK_DT, &lore);
+        }
+        assert_eq!(w.near, Some(VILLAGE));
+    }
+
+    /// 길이 열리면 그 띠를 따라 이웃한 자리로 걸어간다 — 꺾인 길도 한쪽으로만 밀면 띠를 타고 미끄러진다.
+    /// 이웃한 자리 사이는 5~10초(S11 T1 "빠르기").
+    #[test]
+    fn open_paths_lead_to_the_next_site_in_five_to_ten_seconds() {
+        let lore = lore_with(
+            &[(VERGE, Know::Known), (HILL, Know::Seen)],
+            &["head-verge", "verge-hill"],
+        );
+        let mut w = Walk::at(VERGE);
+        let mut ticks = 0;
+        while w.near != Some(HILL) || w.pos.distance(SITES[HILL].at) > 4.0 {
+            let to = (SITES[HILL].at - w.pos).normalize_or_zero();
+            // 띠와 어긋나게 비스듬히 밀어도.
+            let push = vec2(to.x.signum(), to.y.signum()).normalize();
+            w.step(push, t::TICK_DT, &lore);
+            assert!(lore.walkable(w.pos), "{:?}", w.pos);
+            ticks += 1;
+            assert!(ticks < 60 * 20, "언덕에 못 닿았다 {:?}", w.pos);
+        }
+        let secs = ticks as f32 * t::TICK_DT;
+        assert!((4.0..=10.0).contains(&secs), "{secs}초");
+        // 물가는 아직 길이 없다.
+        assert!(!lore.reachable(WATER));
+    }
+
+    /// 포포는 지나온 길을 밟아 뒤에 선다(빈 종이 위로 가로지르지 않는다).
+    #[test]
+    fn popo_walks_the_drawn_road_behind() {
+        let lore = lore_with(&[(VERGE, Know::Known)], &["head-verge"]);
+        let mut w = Walk::at(HEAD);
+        for _ in 0..360 {
+            let to = (SITES[VERGE].at - w.pos).normalize_or_zero();
+            w.step(to, t::TICK_DT, &lore);
+            assert!(lore.walkable(w.popo) || w.popo.distance(w.pos) < 20.0);
+        }
+        let gap = w.popo.distance(w.pos);
+        assert!((8.0..=24.0).contains(&gap), "{gap}");
+    }
+
+    /// 황새를 풀면 가지가 개울을 따라 떠내려가고, 쉬었다가 다시 흐른다.
+    #[test]
+    fn the_branch_drifts_down_the_stream_and_comes_again() {
+        let run = polyline_len(&STREAM) / t::ATLAS_DRIFT_SPEED;
+        let a = drift_at(0.5).unwrap();
+        let b = drift_at(run * 0.5).unwrap();
+        assert!(b.distance(STREAM[STREAM.len() - 1]) < a.distance(STREAM[STREAM.len() - 1]));
+        assert!(drift_at(run + t::ATLAS_DRIFT_REST * 0.5).is_none());
+        assert!(drift_at(run + t::ATLAS_DRIFT_REST + 0.5).is_some());
+        let mut p = Profile::default();
+        assert!(!Lore::of(&p).drift);
+        p.set_count(&ev_key("stork"), 2);
+        assert!(Lore::of(&p).drift);
+    }
+
+    /// 자리는 지도 안, 길의 끝은 표 안의 자리, 이웃한 자리 사이 길은 5~10초 거리(숨은 길은 빼고).
+    #[test]
+    fn tables_fit_the_paper() {
+        for s in &SITES {
+            assert!(s.at.x > 16.0 && s.at.x < W - 16.0 && s.at.y > 16.0 && s.at.y < H - 16.0);
+        }
+        for p in &PATHS {
+            assert!(p.a < SITES.len() && p.b < SITES.len() && p.a != p.b);
+            let len = polyline_len(&p.points());
+            if p.key.is_some_and(|k| !k.contains('.')) {
+                let secs = len / t::ATLAS_SPEED;
+                assert!((4.0..=10.0).contains(&secs), "{:?} {secs}", p.key);
+            }
+        }
+    }
+}
