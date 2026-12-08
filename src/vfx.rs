@@ -20,7 +20,8 @@ pub enum Vfx {
     Parry,
     /// 어질어질: 머리 위를 도는 별(`status_confused_001`, 22×23, 되풀이).
     Dizzy,
-    /// 평타에 튀는 뿌리 진액(`directional_splatter_003`, 24 — 팩은 빨강, 읽을 때 보라로 바꾼다 `sap_color`).
+    /// 평타에 튀는 뿌리 진액(`directional_splatter_001`, 25×23 가는 방울 — 팩은 빨강, 읽을 때 보라로 바꾼다 `sap_color`).
+    /// 처음엔 덩어리진 `_003`이었는데 "보라 먼지처럼 보이는데.. 좀 과한 느낌"(설문 2차) → 가는 방울 두 빛, 짧게.
     /// 빨강은 위험 예고 자리라(0197·0327) 그대로는 쓰지 않는다 — 사장 2026-12-08 "보라(뿌리 진액)로 바꾼 시안을 보고 싶다".
     Sap,
 }
@@ -69,11 +70,11 @@ impl Vfx {
                 fps: 15.0,
             },
             Vfx::Sap => Spec {
-                path: "Splatters/directional_splatter_003/directional_splatter_003_small_red",
-                cell: 24.0,
-                cols: 5,
-                frames: 7,
-                fps: 24.0,
+                path: "Splatters/directional_splatter_001/directional_splatter_001_small_red",
+                cell: 32.0,
+                cols: 8,
+                frames: 8,
+                fps: 30.0,
             },
         }
     }
