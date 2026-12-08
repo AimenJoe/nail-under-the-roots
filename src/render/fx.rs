@@ -1506,6 +1506,41 @@ pub(super) fn draw_fx(w: &World) {
             }
             // 깨진 밑동은 바닥 높이 — 정렬 그리기 전에 `draw_wrecks`가 그렸다.
             FxKind::Wreck { .. } => {}
+            // 벤 풀잎: 길쭉한 세 점이 돈다(눕기·비스듬·서기). 땅에 닿으면 누운 채 옅어진다. 바닥엔 작은 그림자.
+            FxKind::Blade { color, z, turn, .. } => {
+                let a = if p > 0.7 { (1.0 - p) / 0.3 } else { 1.0 };
+                let c = Color::new(color.r, color.g, color.b, a);
+                if z > 0.5 {
+                    draw_rectangle(
+                        pos.x,
+                        pos.y + 1.0,
+                        2.0,
+                        1.0,
+                        Color::new(0.0, 0.0, 0.0, 0.18 * a),
+                    );
+                }
+                let y = (pos.y - z).round();
+                let x = pos.x.round();
+                let k = if z <= 0.0 {
+                    0
+                } else {
+                    ((turn.rem_euclid(std::f32::consts::PI)) / (std::f32::consts::PI / 4.0)) as i32
+                };
+                match k {
+                    1 => {
+                        draw_rectangle(x - 1.0, y + 1.0, 1.0, 1.0, c);
+                        draw_rectangle(x, y, 1.0, 1.0, c);
+                        draw_rectangle(x + 1.0, y - 1.0, 1.0, 1.0, c);
+                    }
+                    2 => draw_rectangle(x, y - 1.0, 1.0, 3.0, c),
+                    3 => {
+                        draw_rectangle(x - 1.0, y - 1.0, 1.0, 1.0, c);
+                        draw_rectangle(x, y, 1.0, 1.0, c);
+                        draw_rectangle(x + 1.0, y + 1.0, 1.0, 1.0, c);
+                    }
+                    _ => draw_rectangle(x - 1.0, y, 3.0, 1.0, c),
+                }
+            }
             // 꽃잎(0159): 2×2 점 둘이 흔들림에 따라 가로·세로로 바뀌며 팔랑인다.
             FxKind::Petal { color, phase } => {
                 if f.time < 0.0 {

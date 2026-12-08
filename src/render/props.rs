@@ -471,11 +471,51 @@ fn draw_height_rims(w: &World) {
             draw_rectangle(q.x, q.y, 1.0, 1.0, shade);
         }
     }
-    let step = Color::new(0.30, 0.42, 0.20, 1.0);
+    // 비탈(0344 — 가는 줄 셋은 길로 안 읽혔다): 다져진 흙 디딤 + 통나무 턱. 오르는 쪽이 위아래면 가로 계단(4px마다),
+    // 옆이면 세로 계단. 칸이 이어지면 계단도 이어진다. 끝(벽 곁)은 돌로 막는다.
+    let tread = Color::new(0.70, 0.56, 0.38, 1.0);
+    let tread_hi = Color::new(0.80, 0.67, 0.47, 1.0);
+    let log = Color::new(0.47, 0.31, 0.19, 1.0);
+    let log_hi = Color::new(0.66, 0.46, 0.28, 1.0);
+    let edge = Color::new(0.56, 0.54, 0.50, 1.0);
+    let open = |p: Vec2| !w.room.is_solid(p, 0.0);
     for p in h.slopes() {
-        for k in 0..3 {
-            let y = (p.y - 6.0 + k as f32 * 5.0).floor();
-            draw_rectangle(p.x - 6.0, y, 12.0, 1.0, step);
+        let (x0, y0) = (p.x - 8.0, p.y - 8.0);
+        let (l, r) = (p - vec2(16.0, 0.0), p + vec2(16.0, 0.0));
+        let slope = |q: Vec2| h.mask(q).count_ones() == 2;
+        // 비탈 띠의 놓임으로: 세로로 늘어선 띠는 옆으로 건너고, 가로 띠는 위아래로 오른다. 한 칸짜리는 양옆 단으로.
+        let upright = if slope(p - vec2(0.0, 16.0)) || slope(p + vec2(0.0, 16.0)) {
+            false
+        } else if slope(l) || slope(r) {
+            true
+        } else {
+            !(open(l) && open(r) && h.level(l) != h.level(r))
+        };
+        draw_rectangle(x0, y0, 16.0, 16.0, tread);
+        if upright {
+            for k in 0..4 {
+                let y = y0 + k as f32 * 4.0;
+                draw_rectangle(x0, y, 16.0, 1.0, tread_hi);
+                draw_rectangle(x0, y + 2.0, 16.0, 2.0, log);
+                draw_rectangle(x0, y + 2.0, 16.0, 1.0, log_hi);
+            }
+            for (side, dx) in [(-16.0, 0.0), (16.0, 15.0)] {
+                if !open(p + vec2(side, 0.0)) {
+                    draw_rectangle(x0 + dx, y0, 1.0, 16.0, edge);
+                }
+            }
+        } else {
+            for k in 0..4 {
+                let x = x0 + k as f32 * 4.0;
+                draw_rectangle(x, y0, 1.0, 16.0, tread_hi);
+                draw_rectangle(x + 2.0, y0, 2.0, 16.0, log);
+                draw_rectangle(x + 2.0, y0, 1.0, 16.0, log_hi);
+            }
+            for (side, dy) in [(-16.0, 0.0), (16.0, 15.0)] {
+                if !open(p + vec2(0.0, side)) {
+                    draw_rectangle(x0, y0 + dy, 16.0, 1.0, edge);
+                }
+            }
         }
     }
 }

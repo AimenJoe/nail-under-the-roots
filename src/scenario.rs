@@ -1781,11 +1781,11 @@ fn ch2_heights() -> World {
         "#..c..........#.....c.##.....#",
         "#.............#.......##.....#",
         "#.............#.......##.....#",
-        "#..............###.###.#..c..#",
+        "#..............##...##.#..c..#",
         "#..........P...........#.....#",
         "#......................#.....#",
         "#......................#.....#",
-        "############.###########.....#",
+        "###########...##########.....#",
         "#............................#",
         "#............................#",
         "#...............R........T...#",
@@ -1804,12 +1804,12 @@ fn ch2_heights() -> World {
         "##############################",
         "#-------------#=======##.....#",
         "#-------------#=======##.....#",
-        "#-------------#=vv==v=##.....#",
-        "#--------------###/###-#.....#",
+        "#-------------#=v===v=##.....#",
+        "#--------------##///##-#.....#",
         "#---------------------v#.....#",
         "#---------------------v#.....#",
-        "#----vvvvv------------v#.....#",
-        "############/###########.....#",
+        "#vvvvvvvvv-----vvvvvvvv#.....#",
+        "###########///##########.....#",
         "#............................#",
         "#............................#",
         "#............................#",
@@ -2448,22 +2448,24 @@ mod tests {
                 (d.from, l, d.fall)
             })
             .collect();
-        for x in 5..=9 {
+        // 둔덕 남쪽은 비탈(11~13) 양옆이 다 턱이다(0344 — 뛰어내릴 자리가 적었다).
+        for x in (1..=9).chain(15..=22) {
             assert!(lands.contains(&((x, 8), (x, 10), 1)), "둔덕 남쪽 턱 {x}");
         }
         for y in 6..=8 {
             assert!(lands.contains(&((22, y), (24, y), 1)), "둔덕 동쪽 턱 {y}");
         }
-        for x in [16, 17, 20] {
+        for x in [16, 20] {
             assert!(lands.contains(&((x, 4), (x, 6), 1)), "마루 남쪽 턱 {x}");
         }
-        assert!(
-            lands.contains(&((22, 8), (22, 10), 1)),
-            "모서리 턱은 남쪽으로도"
-        );
-        assert_eq!(lands.len(), 12, "턱은 이것뿐: {lands:?}");
+        assert_eq!(lands.len(), 22, "턱은 이것뿐: {lands:?}");
+        // 비탈은 세 칸 너비(0344 — 한 칸은 좁았다).
         let slopes: Vec<Vec2> = h.slopes().collect();
-        assert_eq!(slopes, vec![cell_center(18, 5), cell_center(12, 9)]);
+        let want: Vec<Vec2> = [(17, 5), (18, 5), (19, 5), (11, 9), (12, 9), (13, 9)]
+            .iter()
+            .map(|&(x, y)| cell_center(x, y))
+            .collect();
+        assert_eq!(slopes, want);
         let mut levels: Vec<u8> = w.enemies.iter().map(|e| h.level(e.pos)).collect();
         levels.sort();
         assert_eq!(levels, vec![0, 0, 0, 1, 2], "단마다 들쥐");
@@ -2624,20 +2626,20 @@ mod tests {
         );
     }
 
-    /// 바람의 세기(◆1 m1-d-wind, Claude 2026-12-08): 부는 동안은 고리 안쪽으로 걸어 들어갈 수 없고, 잦아든 틈에만 건넌다.
+    /// 바람의 세기(◆1 m1-d-wind 사장 답, 0344): 부는 동안에도 거슬러 들어갈 수 있지만 느리고, 잦아든 틈이 더 빠르다.
     #[test]
-    fn ch2_wind_blocks_walking_in_until_the_lull() {
+    fn ch2_wind_slows_walking_in_until_the_lull() {
         use crate::map::cell_center;
         let at = cell_center(30, 16);
         let calm = cell_center(34, 15); // 고리 한가운데 잔잔한 자리(산딸기)
-                                        // 1.5초 동안 한가운데 쪽으로 곧장 걸어 그 둘레 한 칸 안에 닿았나(걸어서 0.7초 거리).
-        let reaches = |time: f32| {
+                                        // 한가운데 쪽으로 곧장 걸어 그 둘레 한 칸 안에 닿기까지 몇 틱(3초 안에 못 닿으면 None).
+        let ticks = |time: f32| {
             let mut w = build(Scenario::Ch2Wild(None));
             w.enemies.clear();
             w.time = time;
             w.player.pos = at;
             w.player.prev_pos = at;
-            (0..90).any(|_| {
+            (0..180).position(|_| {
                 let go = Actions {
                     move_dir: (calm - w.player.pos).normalize_or_zero(),
                     ..Default::default()
@@ -2647,8 +2649,10 @@ mod tests {
             })
         };
         let blow = t::WIND_PERIOD - t::WIND_LULL;
-        assert!(!reaches(0.5), "불 때는 한가운데에 못 닿는다");
-        assert!(reaches(blow + 0.1), "잦아든 틈에는 건넌다");
+        let (hard, easy) = (ticks(0.5), ticks(blow + 0.1));
+        assert!(hard.is_some(), "불 때도 억지로는 들어간다(0344)");
+        assert!(easy.is_some(), "잦아든 틈에는 건넌다");
+        assert!(hard > easy, "불 때가 더 느리다: {hard:?} {easy:?}");
     }
 
     /// 포포가 앞서 가기(◆1 m1-r-popo, Claude 2026-12-08): 볼거리(닫힌 상자·길목) 곁에 들면 포포가 먼저 가서 곁에 서고, 멀어지면 다시 뒤따른다.

@@ -333,6 +333,27 @@ impl World {
             .as_ref()
             .is_some_and(|g| g.at(self.player.pos));
         self.player.wade = hidden && self.player.on_foot();
+        // 풀을 헤치고 걷는다(0344): 걷는 동안 발치에서 풀잎이 한두 장 날린다 — 흔들림만으로는 잘 안 읽혔다.
+        let moving = (self.player.pos - self.player.prev_pos).length_squared() > 0.01;
+        let beat = |t: f32| (t / t::GRASS_RUSTLE_EVERY).floor();
+        if self.player.wade
+            && moving
+            && beat(self.time) != beat(self.time - dt)
+            && self
+                .room
+                .grass
+                .as_ref()
+                .is_some_and(|g| g.standing(self.player.pos))
+        {
+            let dir = (self.player.pos - self.player.prev_pos).normalize_or_zero();
+            clippings(
+                &mut self.juice.fx,
+                self.player.pos - dir * 4.0,
+                -dir * 0.5,
+                1,
+                &GRASS_CLIPS[..2],
+            );
+        }
         if let Some(g) = self.room.grass.as_mut() {
             g.tick(dt);
         }
@@ -371,8 +392,20 @@ impl World {
                 crate::combat::Shape::Circle { center, .. } => center,
                 crate::combat::Shape::Sector { origin, dir, r } => origin + dir * r * 0.6,
             };
-            if g.flatten(at) {
-                puff(&mut self.juice.fx, at, 4, GRASS_CHAFF, 5.0, 0.4);
+            let cut = g.flatten(at);
+            if cut > 0 {
+                let dir = match s.shape {
+                    crate::combat::Shape::Sector { dir, .. } => dir,
+                    crate::combat::Shape::Circle { .. } => Vec2::ZERO,
+                };
+                clippings(
+                    &mut self.juice.fx,
+                    at,
+                    dir,
+                    cut * t::GRASS_CLIPPINGS,
+                    &GRASS_CLIPS,
+                );
+                self.juice.audio.play(sfx::Id::Snip);
             }
         }
     }
@@ -394,7 +427,7 @@ impl World {
         if let Some(mut r) = self.reading {
             if r.told && pp.distance(r.at) > t::READ_LEAVE_R {
                 self.reading = None;
-                self.trail.rejoin();
+                self.trail.rejoin(n.pos);
             } else {
                 let (to, done) = r.step(n.pos, dt);
                 let d = to - n.pos;
@@ -424,7 +457,7 @@ impl World {
         // 볼거리 곁이면 먼저 가서 선다(걸어서 — 충돌 없음). 멀어지면 다시 뒤따른다.
         if let Some((s, _)) = self.trail.ahead {
             if s.distance(pp) > t::TAIL_LEAD_R * 1.5 || !sights.contains(&s) {
-                self.trail.rejoin();
+                self.trail.rejoin(n.pos);
             }
         }
         if self.trail.ahead.is_none() {
@@ -439,10 +472,11 @@ impl World {
                 n.pos + d / d.length() * step
             }
         } else {
-            self.trail.follow(n.pos, pp, t::TAIL_SPEED * dt)
+            self.trail
+                .follow(n.pos, t::TAIL_SPEED * dt, t::TAIL_RUN * dt)
         };
         let step = to - n.pos;
-        if step.length() > t::TAIL_FAR * 0.5 {
+        if step.length() > t::TAIL_GAP {
             // 한 번에 따라붙었다: 미끄러져 보이지 않게 그 자리에서 다시 선다.
             n.prev_pos = to;
         }
@@ -754,6 +788,12 @@ impl World {
 }
 
 /// 풀을 쳤을 때 날리는 검불.
+/// 벤 풀잎의 색: 잎·밝은 잎·벤 자리(옅은 연두).
+const GRASS_CLIPS: [Color; 3] = [
+    Color::new(0.42, 0.64, 0.26, 1.0),
+    Color::new(0.60, 0.80, 0.36, 1.0),
+    Color::new(0.93, 0.95, 0.62, 1.0),
+];
 pub(super) const GRASS_CHAFF: Color = Color::new(0.62, 0.80, 0.36, 1.0);
 /// 몰래 다가간 첫 타의 반짝임(`SNEAK_MUL`).
 pub(super) const SNEAK_SPARK: Color = Color::new(1.0, 0.93, 0.55, 1.0);

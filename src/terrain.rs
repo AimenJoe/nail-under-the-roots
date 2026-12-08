@@ -36,6 +36,9 @@ struct Palette {
 }
 
 const OUT: Rgb = (43, 29, 42);
+/// 벼랑 처마 아래의 옅은 선·옆면에 박힌 돌(밝은 윗면·그늘), 0344.
+const OUT_SOFT: Rgb = (74, 52, 40);
+const STONE: [Rgb; 2] = [(176, 170, 156), (120, 114, 106)];
 const ROOT: [Rgb; 2] = [(170, 130, 92), (120, 86, 60)];
 
 fn palette(b: Biome) -> Palette {
@@ -496,11 +499,10 @@ pub enum Cliff {
     SunnyRaw,
 }
 
-/// 팩 타일셋의 칸(16px 칸 번호): 흙 옆면 가운데·왼끝·오른끝, 풀 끝 입술(아래 세 줄을 쓴다).
+/// 팩 타일셋의 칸(16px 칸 번호): 흙 옆면 가운데·왼끝·오른끝. 처마·잔뿌리·돌·명암은 굽기가 얹는다(0344).
 const CLIFF_FACE: (u32, u32) = (2, 31);
 const CLIFF_FACE_L: (u32, u32) = (1, 31);
 const CLIFF_FACE_R: (u32, u32) = (3, 31);
-const CLIFF_LIP: (u32, u32) = (2, 30);
 
 /// 단의 옆면 칸: 위·아래가 다 바닥인 벽 칸(한 칸 두께의 옆면). 바깥 큰 벽은 아니다.
 fn side_cells(g: &Grid) -> Vec<bool> {
@@ -909,10 +911,52 @@ impl Baker {
                     } else {
                         CLIFF_FACE
                     };
-                    return Some(to(sheet_px(img, tile, mx, my)).unwrap_or(pal.face[0]));
+                    // 위 단의 풀이 옆면 위로 1~3px 늘어진다(처마) — 팩의 붉은 입술 점줄 대신(0344, "에셋으로 그린 게 이 정도?").
+                    let hang =
+                        1 + (rnd(x, cy, 21) * 2.6) as i32 + i32::from(rnd(x / 3, cy, 22) < 0.3);
+                    if my < hang {
+                        return Some(if my + 1 == hang {
+                            pal.floor[2]
+                        } else {
+                            pal.floor[0]
+                        });
+                    }
+                    if my == hang {
+                        return Some(OUT_SOFT);
+                    }
+                    // 늘어진 잔뿌리(칸마다 0~2가닥) · 박힌 돌(칸마다 하나쯤).
+                    for k in 0..2 {
+                        let rx = (rnd(cx, cy, 30 + k) * 13.0) as i32 + 1;
+                        let len = 3 + (rnd(cx, cy, 32 + k) * 6.0) as i32;
+                        if rnd(cx, cy, 34 + k) < 0.55 && mx == rx && my > hang && my <= hang + len {
+                            return Some(if my == hang + len { ROOT[1] } else { ROOT[0] });
+                        }
+                    }
+                    let (sx, sy) = (
+                        2 + (rnd(cx, cy, 40) * 10.0) as i32,
+                        7 + (rnd(cx, cy, 41) * 4.0) as i32,
+                    );
+                    if rnd(cx, cy, 42) < 0.45
+                        && (0..3).contains(&(mx - sx))
+                        && (0..2).contains(&(my - sy))
+                    {
+                        return Some(if my == sy { STONE[0] } else { STONE[1] });
+                    }
+                    // 명암: 위는 볕을 받아 밝고 아래로 갈수록 어둡다, 맨 아래 한 줄은 그늘 선.
+                    let base = to(sheet_px(img, tile, mx, my)).unwrap_or(pal.face[0]);
+                    let k = match my {
+                        15 => 0.62,
+                        13 | 14 => 0.80,
+                        10..=12 => 0.90,
+                        _ if my <= hang + 2 => 1.10,
+                        _ => 1.0,
+                    };
+                    let f = |v: u8| (v as f32 * k).min(255.0) as u8;
+                    return Some((f(base.0), f(base.1), f(base.2)));
                 }
-                if my >= T - 3 && !solid_cell(g, cx, cy) && is_side(cx, cy + 1) {
-                    return to(sheet_px(img, CLIFF_LIP, mx, my));
+                // 위 단 바닥의 끝 줄: 볕 받은 풀 테(옆면으로 꺾이는 자리가 밝다).
+                if my == T - 1 && !solid_cell(g, cx, cy) && is_side(cx, cy + 1) {
+                    return Some(pal.floor[3]);
                 }
                 None
             });
@@ -1437,19 +1481,21 @@ mod tests {
         let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
         k.step(None, None, &mut || false);
         assert_eq!(k.finish().bytes, drawn.bytes, "팩이 없으면 그대로");
-        // 팩 대신 흙색 한 장: 옆면 칸(3줄)의 모든 점이 벽색, 그 위아래 칸 가운데 줄은 바닥(곧은 띠).
+        // 팩 대신 흙색 한 장: 옆면 칸(3줄)은 위 처마(풀, 4px 안) 아래로 다 흙빛(붉은 쪽이 초록보다 세다 — 박힌 돌·잔뿌리도),
+        // 그 위아래 칸은 풀빛 바닥(곧은 띠).
         let sheet = Image::gen_image_color(1024, 1024, Color::from_rgba(183, 97, 69, 255));
         let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
         k.step(None, Some(&sheet), &mut || false);
         let img = k.finish();
         let px = |x: u32, y: u32| img.get_pixel(x, y);
-        let face = px(4 * 16 + 8, 3 * 16 + 8);
+        let soil = |c: Color| c.r > c.g;
         for x in 3 * 16..7 * 16 {
-            for y in [3 * 16, 3 * 16 + 15] {
-                assert_eq!(px(x, y), face, "옆면 칸 ({x},{y})");
+            for y in 3 * 16 + 5..4 * 16 {
+                assert!(soil(px(x, y)), "옆면 칸 ({x},{y})");
             }
-            assert_ne!(px(x, 3 * 16 - 4), face, "위 칸은 바닥 ({x})");
-            assert_ne!(px(x, 4 * 16 + 1), face, "아래 칸은 바닥 ({x})");
+            assert!(!soil(px(x, 3 * 16)), "옆면 맨 윗줄은 늘어진 풀 ({x})");
+            assert!(!soil(px(x, 3 * 16 - 4)), "위 칸은 바닥 ({x})");
+            assert!(!soil(px(x, 4 * 16 + 1)), "아래 칸은 바닥 ({x})");
         }
     }
 

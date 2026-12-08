@@ -38,6 +38,13 @@ pub enum FxKind {
         color: Color,
         phase: f32,
     },
+    /// 벤 풀잎(0344): 높이 `z`로 튀어 오르며 돌고(`turn` — 잎의 기울기), 팔랑이며 내려앉아 잠깐 누워 있다가 옅어진다.
+    Blade {
+        color: Color,
+        z: f32,
+        vz: f32,
+        turn: f32,
+    },
     /// 깨진 소품의 밑동(0327): 부순 자리에 들쭉날쭉한 아랫부분이 `WRECK_TIME` 남았다가 옅어진다. 바닥 높이라
     /// 정렬 그리기 전에 따로 그린다(`render/props.rs draw_wrecks`), `draw_fx`는 건너뛴다.
     Wreck {
@@ -186,6 +193,26 @@ pub(crate) fn puff(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, size: f3
                 r0: size * 0.5,
                 r1: size * 1.3,
                 color,
+            },
+        });
+    }
+}
+
+/// 벤 풀잎 `n`개(0344): 벤 쪽(`dir`)으로 치우쳐 튀어 오르고, 팔랑이며 내려앉는다. 색은 `colors`에서 번갈아.
+pub(crate) fn clippings(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, colors: &[Color]) {
+    for i in 0..n {
+        let ang = rand::gen_range(0.0, std::f32::consts::TAU);
+        let spread = vec2(ang.cos(), ang.sin() * 0.6) * rand::gen_range(10.0, 34.0);
+        fx.push(Fx {
+            pos: pos + vec2(rand::gen_range(-6.0, 6.0), rand::gen_range(-4.0, 4.0)),
+            vel: spread + dir * rand::gen_range(14.0, 30.0),
+            time: 0.0,
+            dur: rand::gen_range(0.9, 1.4),
+            kind: FxKind::Blade {
+                color: colors[i % colors.len().max(1)],
+                z: rand::gen_range(3.0, 8.0),
+                vz: rand::gen_range(40.0, 75.0),
+                turn: rand::gen_range(0.0, std::f32::consts::TAU),
             },
         });
     }
@@ -445,6 +472,18 @@ impl World {
                         *z = 0.0;
                         *vz = -*vz * 0.35;
                         f.vel *= 0.5;
+                    }
+                }
+                // 벤 풀잎: 오를 때는 빨리 돌고, 내려올 때는 공기에 걸려 천천히 팔랑인다. 땅에 닿으면 눕는다.
+                FxKind::Blade { z, vz, turn, .. } => {
+                    if *z > 0.0 {
+                        *vz = (*vz - CLOD_GRAVITY * 0.45 * dt).max(-22.0);
+                        *z = (*z + *vz * dt).max(0.0);
+                        *turn += dt * if *vz > 0.0 { 14.0 } else { 6.0 };
+                        f.vel *= 0.94;
+                        f.vel.x += turn.sin() * 18.0 * dt;
+                    } else {
+                        f.vel = Vec2::ZERO;
                     }
                 }
                 // 실은 천천히 떠오른다.

@@ -10,6 +10,10 @@ const GRASS_BED: Color = Color::new(0.20, 0.42, 0.24, 1.0);
 const BLADE_ROOT: Color = Color::new(0.22, 0.46, 0.25, 1.0);
 const BLADE: Color = Color::new(0.33, 0.60, 0.28, 1.0);
 const BLADE_TIP: Color = Color::new(0.58, 0.80, 0.36, 1.0);
+/// 벤 칸의 깔개(0344): 갓 깎은 풀밭.
+const GRASS_MOWN: Color = Color::new(0.34, 0.56, 0.28, 1.0);
+/// 벤 자리·새로 자란 잎끝(0344).
+const BLADE_CUT: Color = Color::new(0.80, 0.86, 0.50, 1.0);
 const POLLEN: Color = Color::new(1.0, 0.93, 0.52, 1.0);
 const POLLEN_TAIL: Color = Color::new(0.86, 0.74, 0.34, 1.0);
 const POLLEN_DOWN: Color = Color::new(0.72, 0.66, 0.36, 1.0);
@@ -46,12 +50,18 @@ pub(super) fn draw_grass_bed(w: &World, cam: Vec2) {
             let l = if g.cell(cx - 1, cy) { 0.0 } else { 2.0 };
             let r = if g.cell(cx + 1, cy) { 0.0 } else { 2.0 };
             let u = if g.cell(cx, cy - 1) { 0.0 } else { 3.0 };
+            // 벤 칸은 깔개가 밝다(갓 깎은 풀밭) — 다시 자라면 짙어진다.
+            let bed = if g.lying(cx, cy) > 0.5 {
+                GRASS_MOWN
+            } else {
+                GRASS_BED
+            };
             draw_rectangle(
                 cx as f32 * 16.0 + l,
                 cy as f32 * 16.0 + u,
                 16.0 - l - r,
                 16.0 - u,
-                GRASS_BED,
+                bed,
             );
         }
     }
@@ -75,34 +85,133 @@ pub(super) fn collect_grass(w: &World, list: &mut Vec<(f32, Drawable)>) {
     }
 }
 
-/// 풀 포기 한 줄(칸 너비, 잎 여덟). 누운 풀은 낮게. 풀 속에 누가 있으면 그 둘레 잎이 크게 흔들린다 — 숨은 적이 풀로 보인다.
+/// 숲 가장자리 나무(0344): 들판(2장)의 두꺼운 바깥 벽 중 바닥에 닿은 칸에 팩의 둥근 나무를 드문드문 세운다 —
+/// 잎 무늬 벽만으로는 납작했다(사장 ◆1 "디테일이 없음 — 에셋을 더 활용"). 밑동은 벽 칸 안이라 걷는 길을 막지 않는다.
+/// 벼랑 옆면(한 칸 두께)에는 세우지 않는다. 자리는 칸 해시로 늘 같다.
+pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
+    if w.adv.place != crate::adventure::Place::Wild {
+        return;
+    }
+    let Some(g) = &w.room.grid else { return };
+    let wall = |x: i32, y: i32| g.get_i(x, y) == crate::map::Cell::Wall;
+    let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
+    for cy in y0..y1 + 2 {
+        for cx in x0 - 1..x1 + 1 {
+            if !wall(cx, cy) || !wall(cx, cy - 1) {
+                continue;
+            }
+            let h = hash(cx, cy, 300);
+            // 아래가 트였다(남쪽 가장자리): 셋에 하나. 옆이 트였다: 넷에 하나, 칸 가운데로 비켜 세운다.
+            let foot = if !wall(cx, cy + 1) && h.is_multiple_of(3) {
+                vec2(
+                    cx as f32 * 16.0 + 4.0 + (h >> 4 & 7) as f32,
+                    cy as f32 * 16.0 + 10.0,
+                )
+            } else if wall(cx, cy + 1)
+                && (!wall(cx - 1, cy) || !wall(cx + 1, cy))
+                && wall(cx, cy + 2)
+                && h.is_multiple_of(4)
+            {
+                let side = if wall(cx - 1, cy) { 4.0 } else { 12.0 };
+                vec2(cx as f32 * 16.0 + side, cy as f32 * 16.0 + 12.0)
+            } else {
+                continue;
+            };
+            list.push((foot.y, Drawable::EdgeTree(foot)));
+        }
+    }
+}
+
+/// 풀 포기 한 줄(칸 너비, 잎 여덟). 잎은 뿌리·허리·끝 세 마디로 휘어 그린다(0344 — 한 덩어리로 1px 흔들리던 것은 안 읽혔다).
+/// 휘는 것 셋: 늘 살랑이는 것, 들판을 가로질러 지나가는 바람결(지나는 자리의 잎끝이 밝아진다), 풀 속의 몸 — 둘레 잎이
+/// 몸에서 비켜 갈라지고 움직이면 떤다(숨은 적이 풀로 보인다). 벤 칸은 끝이 옅은 밑동과 떨어진 잎 몇 장, 다시 자랄 때는 자라 오른다.
 pub(super) fn draw_grass_row(w: &World, cx: i32, cy: i32, row: u8) {
     let Some(g) = &w.room.grass else { return };
     let x0 = cx as f32 * 16.0;
     let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0);
     let lying = g.lying(cx, cy);
-    let mid = vec2(x0 + 8.0, base - 4.0);
-    // 풀을 흔드는 것: 풀 속의 적(자고 있어도 숨결에 흔들린다), 걷는 플레이어.
-    let near = |p: Vec2| (p - mid).length_squared() < 13.0 * 13.0;
-    let walking = (w.player.pos - w.player.prev_pos).length_squared() > 0.01;
-    let stirred = w.enemies.iter().any(|e| e.alive && near(e.pos))
-        || (walking && w.player.on_foot() && near(w.player.pos));
-    let (amp, rate) = if stirred { (2.0, 9.0) } else { (1.0, 1.6) };
+    // 풀 속의 몸: 자리와 움직이나.
+    let mut bodies: Vec<(Vec2, bool)> = w
+        .enemies
+        .iter()
+        .filter(|e| e.alive)
+        .map(|e| (e.pos, true))
+        .collect();
+    if w.player.on_foot() {
+        let moving = (w.player.pos - w.player.prev_pos).length_squared() > 0.01;
+        bodies.push((w.player.pos, moving));
+    }
+    if let Some(n) = &w.npc {
+        bodies.push((n.pos, (n.pos - n.prev_pos).length_squared() > 0.01));
+    }
+    if let Some(c) = &w.companion {
+        bodies.push((c.pos, (c.pos - c.prev_pos).length_squared() > 0.01));
+    }
+    bodies.retain(|(p, _)| (p.y - base).abs() < 20.0 && (p.x - x0 - 8.0).abs() < 28.0);
     for i in 0..8 {
         let h = hash(cx, cy, row as i32 * 8 + i);
-        let tall = 9.0 + (h % 6) as f32;
-        let height = (tall + (3.0 - tall) * lying).round();
         let x = x0 + i as f32 * 2.0;
-        let low = (height * 0.45).floor().max(1.0);
-        let sway = if lying > 0.0 {
-            0.0
+        let tall = 9.0 + (h % 6) as f32;
+        let stub = 2.0 + (h >> 4 & 1) as f32;
+        let height = (tall + (stub - tall) * lying).round();
+        let low = (height * 0.4).floor().max(1.0);
+        if lying >= 1.0 {
+            // 밑동: 짧게 몇 포기만(줄로 늘어서 보이지 않게 셋에 하나는 비우고 위아래로 흩는다), 벤 끝은 옅다.
+            if h.is_multiple_of(3) {
+                continue;
+            }
+            let y = base - (h >> 9 & 3) as f32;
+            draw_rectangle(x, y - height, 1.0, height, BLADE_ROOT);
+            draw_rectangle(x, y - height, 1.0, 1.0, BLADE_CUT);
+            continue;
+        }
+        // 늘 살랑이는 것(아주 작게) + 지나가는 바람결(왼쪽 위에서 오른쪽 아래로 쓸고 간다, 4초에 한 번).
+        let idle = (w.time * 1.6 + x * 0.35 + cy as f32 * 1.3).sin() * 0.7;
+        let ph = (w.time * 0.25 - x * 0.0035 - base * 0.0025).rem_euclid(1.0);
+        let gust = if ph < 0.16 {
+            (ph / 0.16 * std::f32::consts::PI).sin()
         } else {
-            ((w.time * rate + x * 0.35 + cy as f32 * 1.3).sin() * amp).round()
+            0.0
         };
+        let mut lean = idle + gust * 2.6;
+        let mut bright = gust > 0.55;
+        for (p, moving) in &bodies {
+            let d = vec2(x + 1.0 - p.x, (base - p.y) * 1.6);
+            let r = d.length();
+            if r < 16.0 {
+                let k = 1.0 - r / 16.0;
+                lean += d.x.signum() * 3.5 * k;
+                if *moving {
+                    lean += (w.time * 22.0 + i as f32 * 1.7).sin() * 1.2 * k;
+                    bright |= k > 0.4;
+                }
+            }
+        }
+        let lean = lean * (1.0 - lying);
+        let (mid, top) = ((lean * 0.45).round(), lean.round());
+        let upper = height - low;
+        let half = (upper * 0.5).floor().max(1.0);
         draw_rectangle(x, base - low, 2.0, low, BLADE_ROOT);
-        draw_rectangle(x + sway, base - height, 2.0, height - low, BLADE);
-        if h & 0x100 != 0 && lying < 1.0 {
-            draw_rectangle(x + sway, base - height, 1.0, 2.0, BLADE_TIP);
+        draw_rectangle(x + mid, base - low - half, 2.0, half, BLADE);
+        draw_rectangle(x + top, base - height, 2.0, upper - half, BLADE);
+        if bright {
+            draw_rectangle(x + top, base - height, 2.0, 2.0, BLADE_TIP);
+        } else if h & 0x100 != 0 {
+            draw_rectangle(x + top, base - height, 1.0, 2.0, BLADE_TIP);
+        }
+        if lying > 0.0 && h & 0x200 != 0 {
+            // 다시 자라는 중: 끝이 아직 옅다.
+            draw_rectangle(x + top, base - height, 1.0, 1.0, BLADE_CUT);
+        }
+    }
+    // 벤 칸: 떨어진 잎 두 장(다시 자랄수록 사라진다).
+    if lying > 0.5 {
+        for k in 0..2 {
+            let h = hash(cx, cy, 40 + row as i32 * 2 + k);
+            let lx = x0 + 1.0 + (h % 12) as f32;
+            let ly = base - 1.0 - (h >> 4 & 3) as f32;
+            let c = if h & 0x40 != 0 { BLADE } else { BLADE_TIP };
+            draw_rectangle(lx, ly, 3.0 + (h >> 7 & 1) as f32, 1.0, c);
         }
     }
 }

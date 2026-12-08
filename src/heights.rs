@@ -82,7 +82,7 @@ impl Heights {
     }
 
     /// 비탈·턱 칸의 단을 곁의 보통 바닥에서 정한다: 비탈은 곁의 가장 낮은 단(그 위 단까지 두 단에 속한다),
-    /// 턱은 곁의 가장 높은 단. 곁에 정해진 칸이 없으면 정해진 곁이 생길 때까지 되풀이한다.
+    /// 턱은 곁의 가장 높은 단(곁이 다 턱인 모서리 칸은 정해진 곁 턱의 단). 곁에 정해진 칸이 없으면 정해진 곁이 생길 때까지 되풀이한다.
     fn settle(&mut self, grid: &Grid) {
         let floor = |x: i32, y: i32| grid.get_i(x, y) != Cell::Wall;
         let mut known: Vec<bool> = self.mark.iter().map(|m| *m == Mark::Plain).collect();
@@ -98,8 +98,10 @@ impl Heights {
                         .iter()
                         .filter_map(|(dx, dy)| {
                             let j = self.idx(x + dx, y + dy)?;
-                            (known[j] && floor(x + dx, y + dy) && self.mark[j] == Mark::Plain)
-                                .then_some(self.lv[j])
+                            // 턱은 이미 정해진 곁의 턱에서도 받는다(끝까지 턱인 줄의 모서리 칸 — 0344).
+                            let from = self.mark[j] == Mark::Plain
+                                || (self.mark[i] == Mark::Ledge && self.mark[j] == Mark::Ledge);
+                            (known[j] && floor(x + dx, y + dy) && from).then_some(self.lv[j])
                         })
                         .collect();
                     let pick = match self.mark[i] {

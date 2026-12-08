@@ -33,6 +33,8 @@ pub(super) enum Drawable {
     Lamp(Vec2),
     /// 2장 큰 풀의 풀 포기 한 줄(칸 x·y, 줄 0·1 — `render/wild.rs`). 발 줄로 정렬돼 풀 안에 선 것의 아래를 가린다.
     Grass(i32, i32, u8),
+    /// 2장 들판의 숲 가장자리 나무(0344 — 바깥 벽이 납작한 잎 무늬뿐이라 "디테일이 없다"): 밑동 자리.
+    EdgeTree(Vec2),
 }
 
 /// 그림자 하나: 눕는 벡터(`sun_shear`의 k)와, 굴의 빛 그림자면 도장 채널·진하기.
@@ -56,6 +58,9 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
     if ground {
         // 풀은 그림자를 드리우지 않는다(낮은 것 — 그림자 패스에는 넣지 않는다).
         super::wild::collect_grass(w, &mut list);
+    }
+    if art.sunny.is_some() {
+        super::wild::collect_edge_trees(w, &mut list);
     }
     draw_ground_hazards(w, alpha, ground);
     collect_shots(w, alpha, ground, &mut list);
@@ -663,6 +668,22 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             );
         }
         Drawable::Grass(cx, cy, row) => super::wild::draw_grass_row(w, cx, cy, row),
+        Drawable::EdgeTree(foot) => {
+            if let Some(sunny) = &art.sunny {
+                let (tw, th) = art::SUNNY_TREE;
+                let f = ((w.time * 3.0 + foot.x * 0.07) as u32 % 4) as f32;
+                draw_texture_ex(
+                    &sunny.tree,
+                    (foot.x - tw / 2.0).round(),
+                    (foot.y - th + 3.0).round(),
+                    WHITE,
+                    DrawTextureParams {
+                        source: Some(Rect::new(f * tw, 0.0, tw, th)),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
     }
 }
 
@@ -741,7 +762,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Trace(_, at)
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
-        Drawable::Lamp(at) | Drawable::Folk(_, at) => at.x,
+        Drawable::Lamp(at) | Drawable::Folk(_, at) | Drawable::EdgeTree(at) => at.x,
         Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }

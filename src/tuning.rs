@@ -1180,8 +1180,15 @@ pub const FALL_STUN: f32 = 2.0;
 // ── 2장 P1: 큰 풀·맴도는 바람·보이는 적·따라오는 포포(`docs/chapter-2/systems.md` S3·S4·S5의 출발값, `src/wild.rs`) ──
 /// 큰 풀 안에서 걷는 속도.
 pub const GRASS_SLOW: f32 = 0.85;
-/// 친 자리의 풀이 누워 있는 시간.
-pub const GRASS_FLAT_TIME: f32 = 3.0;
+/// 벤 자리의 풀이 밑동만 남아 있는 시간(끝의 `GRASS_REGROW` 동안 다시 자란다). 3초는 "없어졌다 섰다"로만 읽혀
+/// 길을 내는 손짓이 못 됐다(◆1 m1-p1-flat·grass 사장 답, 0344).
+pub const GRASS_FLAT_TIME: f32 = 6.0;
+pub const GRASS_REGROW: f32 = 1.2;
+/// 친 자리에서 이 안에 가운데가 든 칸을 벤다(곁의 네 칸까지 — 대각선은 남아 벤 자리가 둥글다).
+pub const GRASS_CUT_R: f32 = 20.0;
+/// 큰 풀을 헤치고 걸을 때 풀잎이 날리는 간격(초), 벨 때 칸마다 날리는 풀잎 수.
+pub const GRASS_RUSTLE_EVERY: f32 = 0.22;
+pub const GRASS_CLIPPINGS: usize = 4;
 /// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
 pub const WILD_WAKE: f32 = 56.0;
 pub const WILD_WAKE_GRASS: f32 = 28.0;
@@ -1193,8 +1200,9 @@ pub const NEST_REWARD_SEEDS: usize = 3;
 pub const WILD_SHY_HP: i32 = 3;
 /// 들판에서 자는 적을 친 첫 타의 피해 배수(◆1 m1-r-sneak, 2026-12-08 — 몰래 다가간 보상, 보스 빼고).
 pub const SNEAK_MUL: i32 = 2;
-/// 맴도는 바람(강풍)이 미는 속도. 바깥 몫(약 0.77)이 걷기 90보다 세서 부는 동안은 고리 안으로 못 걸어 들어간다 — 잦아든 틈에 건넌다(◆1 m1-d-wind, 2026-12-08).
-pub const WIND_STRONG: f32 = 130.0;
+/// 맴도는 바람(강풍)이 미는 속도. 걷기 90보다 약해서 불 때도 억지로 거슬러 들어갈 수 있고(느리고 옆으로 밀린다),
+/// 잦아든 틈에 건너면 편하다(◆1 m1-d-wind 사장 답 2026-12-08 — 0331의 130을 되돌림, 0344).
+pub const WIND_STRONG: f32 = 60.0;
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;
@@ -1203,10 +1211,13 @@ pub const WIND_RAMP: f32 = 0.3;
 pub const WIND_WARN: f32 = 1.0;
 /// 고리 바람이 도는 몫(나머지는 바깥으로 민다). 0이면 곧게 밀어내고 1이면 돌기만 한다.
 pub const WIND_SWIRL: f32 = 0.45;
-/// 포포: 플레이어 뒤로 두는 거리(자취를 따라 잰 길이), 따라붙는 거리(곧은 거리), 걷는 속도, 자취 점 간격.
+/// 포포: 플레이어 뒤로 두는 거리(자취를 따라 잰 길이), 이보다 자취가 길면 달려서 따라온다, 걷는 속도, 달리는 속도,
+/// 자취 점 간격. 찾아오는 게 먼저다 — 자취가 `TAIL_LOST`보다 길어야(화면 두 장 너머) 한 번에 곁으로 온다(◆1 m1-p1-popo 사장 답, 0344).
 pub const TAIL_GAP: f32 = 28.0;
-pub const TAIL_FAR: f32 = 120.0;
+pub const TAIL_FAR: f32 = 72.0;
 pub const TAIL_SPEED: f32 = 112.0;
+pub const TAIL_RUN: f32 = 200.0;
+pub const TAIL_LOST: f32 = 560.0;
 pub const TAIL_CRUMB: f32 = 4.0;
 /// 보이는 적(S4): 제 자리에서 `LEASH_R` 넘게 끌려간 채 `LEASH_TIME`이 지나면 돌아가 다시 잔다(`LEASH_HOME` 안에 닿으면).
 pub const LEASH_R: f32 = 96.0;
