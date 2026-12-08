@@ -1399,6 +1399,9 @@ impl App {
     /// 기록(프로필)이 새 월드에 주는 것: 도감·시든 꽃잎, 실뜨기 단계, 저널 보상(장신구 풀), 재주, 보스 깃발과 열린 길.
     /// 시나리오가 만든 월드 위에 얹는다 — `scenario::build`는 기록을 모른다.
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
+        // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
+        self.world.adv.facts = crate::ventures::facts(&self.profile);
+        self.world.apply_facts();
         // 도감은 런을 넘어 남는다. 시든 꽃잎(0164)도.
         self.world
             .story

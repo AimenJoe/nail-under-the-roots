@@ -1,0 +1,252 @@
+//! 2장 사건 표(S9 `c2.ev.<사건>`, 0334): 사건 = 자리 · 앞 사건 · 끝내는 일 · 끝나면 지도에 드러나는 것 한 줄.
+//! 진행은 기록에서 계산한다(`quests.rs`의 방식 — 월드는 기록을 모른다). 월드는 일어난 일(`Fact`)만 알리고,
+//! 앱이 `finish_on`으로 기록을 고친다. 아이디는 `docs/chapter-2/regions.md`의 표 — 바꾸지 않는다(0041).
+
+use crate::atlas::{self, Know, HEAD, HILL, VERGE, WATER};
+use crate::profile::Profile;
+
+/// 월드가 알리는 일(사건을 끝내는 것). 기록을 모르는 월드가 내고, 어느 사건인지는 표가 고른다.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Fact {
+    /// 지키기(S4)가 끝났다 — 지켜 냈든 털렸든 진행은 된다(S4 "다시 하기 없음").
+    GuardEnded,
+    /// 그 지역의 주인이 주저앉았다(체력이 다해도 쓰러지지 않는 주인, `Enemy::spent`).
+    KeeperCalm,
+}
+
+/// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
+#[cfg_attr(not(test), allow(dead_code))]
+pub struct Venture {
+    pub id: &'static str,
+    /// 사건이 일어나는 자리(`atlas::SITES` 번호).
+    pub site: usize,
+    /// 이 사건 앞에 끝나야 하는 사건(같은 자리 안의 차례). 지금 할 사건(`current`)을 고를 때만 본다.
+    pub after: Option<&'static str>,
+    /// 끝내는 일. None이면 아직 게임 안에서 끝낼 길이 없다(읽기·장면 — 만들 때 더한다).
+    pub ends: Option<Fact>,
+    /// 주인과의 사건인가 — 이것이 끝난 지역은 "풀렸다"(0331: 약한 적이 피해 간다).
+    pub keeper: bool,
+    /// 끝나면 지도에서 올라가는 자리와 그 앎(이미 더 알면 그대로).
+    pub reveals: &'static [(usize, Know)],
+    /// 끝나면 열리는 길(`atlas::PATHS`의 키).
+    pub opens: &'static [&'static str],
+}
+
+pub const VENTURES: [Venture; 6] = [
+    // 0. 프롤로그와 초록 가장자리
+    Venture {
+        id: "seed",
+        site: HEAD,
+        after: None,
+        ends: None,
+        keeper: false,
+        reveals: &[],
+        opens: &["head-verge"],
+    },
+    Venture {
+        id: "runner",
+        site: VERGE,
+        after: Some("seed"),
+        ends: None,
+        keeper: false,
+        reveals: &[(VERGE, Know::Known), (HILL, Know::Seen)],
+        opens: &["verge-hill"],
+    },
+    // 1. 햇볕 언덕
+    Venture {
+        id: "tracks",
+        site: HILL,
+        after: Some("runner"),
+        ends: None,
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    Venture {
+        id: "herd",
+        site: HILL,
+        after: Some("tracks"),
+        ends: Some(Fact::GuardEnded),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    Venture {
+        id: "stork",
+        site: HILL,
+        after: Some("herd"),
+        ends: Some(Fact::KeeperCalm),
+        keeper: true,
+        reveals: &[],
+        opens: &[],
+    },
+    Venture {
+        id: "mark",
+        site: HILL,
+        after: Some("stork"),
+        ends: None,
+        keeper: false,
+        reveals: &[(WATER, Know::Seen)],
+        opens: &["hill-water"],
+    },
+];
+
+/// 사건의 단계(S9 `c2.ev.<사건>` 0·1·2).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Stage {
+    NotYet = 0,
+    Doing = 1,
+    Done = 2,
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn get(id: &str) -> Option<&'static Venture> {
+    VENTURES.iter().find(|v| v.id == id)
+}
+
+pub fn stage(p: &Profile, id: &str) -> Stage {
+    match p.count(&atlas::ev_key(id)) {
+        0 => Stage::NotYet,
+        1 => Stage::Doing,
+        _ => Stage::Done,
+    }
+}
+
+pub fn done(p: &Profile, id: &str) -> bool {
+    stage(p, id) == Stage::Done
+}
+
+/// 지금 할 사건: 끝나지 않았고 앞 사건이 끝난 첫 줄(표 차례).
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn current(p: &Profile) -> Option<&'static Venture> {
+    VENTURES
+        .iter()
+        .find(|v| !done(p, v.id) && v.after.is_none_or(|a| done(p, a)))
+}
+
+/// 자리 하나가 풀렸나: 그 자리의 주인 사건이 끝났다(0331 "주인을 이긴 지역").
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn solved(p: &Profile, site: usize) -> bool {
+    VENTURES
+        .iter()
+        .any(|v| v.site == site && v.keeper && done(p, v.id))
+}
+
+/// 끝난 사건이 남긴 일을 지역(`wild::REGIONS` 번호)마다 — 월드에 한 번 넣는다(`Adventure::facts`).
+/// 한 자리의 지도가 여럿이면(개발 지도) 그 자리의 지도마다.
+pub fn facts(p: &Profile) -> Vec<(usize, Fact)> {
+    let mut out = Vec::new();
+    for r in 0..crate::wild::REGIONS.len() {
+        let Some(site) = atlas::site_of_region(r) else {
+            continue;
+        };
+        for v in VENTURES.iter().filter(|v| v.site == site && done(p, v.id)) {
+            if let Some(f) = v.ends {
+                out.push((r, f));
+            }
+        }
+    }
+    out
+}
+
+/// 사건을 끝낸다: 단계 2 + 드러나는 것(자리 앎·길). 자리의 사건이 다 끝나면 그 자리는 "다 봄"(고르는 발견은 아직 없다).
+/// 이미 끝났으면 false.
+pub fn finish(p: &mut Profile, v: &Venture) -> bool {
+    if done(p, v.id) {
+        return false;
+    }
+    p.set_count(&atlas::ev_key(v.id), Stage::Done as u32);
+    for &(site, know) in v.reveals {
+        if let Some(id) = atlas::SITES[site].id {
+            p.raise(&atlas::place_key(id), know as u32);
+        }
+    }
+    for k in v.opens {
+        p.set(&atlas::path_key(k));
+    }
+    if let Some(id) = atlas::SITES[v.site].id {
+        if VENTURES
+            .iter()
+            .filter(|w| w.site == v.site)
+            .all(|w| done(p, w.id))
+        {
+            p.raise(&atlas::place_key(id), Know::Done as u32);
+        }
+    }
+    true
+}
+
+/// 월드가 알린 일: 그 자리에서 그 일로 끝나는 사건을 끝낸다. 끝낸 사건(없으면 None).
+/// 앞 사건이 안 끝났어도 끝낸다 — 차례는 지도(길목·잠긴 길)가 지키고, 표는 일어난 일을 잃지 않는다.
+pub fn finish_on(p: &mut Profile, site: usize, fact: Fact) -> Option<&'static Venture> {
+    let v = VENTURES
+        .iter()
+        .find(|v| v.site == site && v.ends == Some(fact) && !done(p, v.id))?;
+    finish(p, v).then_some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_unique_and_chains_point_back() {
+        for (i, v) in VENTURES.iter().enumerate() {
+            assert!(VENTURES[..i].iter().all(|w| w.id != v.id), "{} 두 번", v.id);
+            if let Some(a) = v.after {
+                let j = VENTURES.iter().position(|w| w.id == a).expect(a);
+                assert!(j < i, "{}의 앞 사건 {}는 표에서 앞에", v.id, a);
+            }
+            for k in v.opens {
+                assert!(
+                    atlas::PATHS.iter().any(|p| p.key == Some(*k)),
+                    "{} 길 {}",
+                    v.id,
+                    k
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_hill_runs_in_order_and_the_stork_solves_it() {
+        let mut p = Profile::default();
+        assert_eq!(current(&p).map(|v| v.id), Some("seed"));
+        for id in ["seed", "runner", "tracks"] {
+            assert!(finish(&mut p, get(id).unwrap()));
+        }
+        assert!(p.flag(&atlas::path_key("verge-hill")));
+        assert_eq!(p.count(&atlas::place_key("hill")), Know::Seen as u32);
+        assert_eq!(current(&p).map(|v| v.id), Some("herd"));
+        assert_eq!(
+            finish_on(&mut p, HILL, Fact::GuardEnded).map(|v| v.id),
+            Some("herd")
+        );
+        assert!(finish_on(&mut p, HILL, Fact::GuardEnded).is_none(), "한 번");
+        assert!(!solved(&p, HILL));
+        let hill = crate::wild::HILL_FULL;
+        assert_eq!(facts(&p), vec![(hill, Fact::GuardEnded)]);
+        assert_eq!(
+            finish_on(&mut p, HILL, Fact::KeeperCalm).map(|v| v.id),
+            Some("stork")
+        );
+        assert!(solved(&p, HILL));
+        assert!(facts(&p).contains(&(hill, Fact::KeeperCalm)));
+        assert!(
+            p.count(&atlas::place_key("hill")) < Know::Done as u32,
+            "표지가 남았다"
+        );
+        assert!(finish(&mut p, get("mark").unwrap()));
+        assert_eq!(p.count(&atlas::place_key("hill")), Know::Done as u32);
+        assert_eq!(p.count(&atlas::place_key("water")), Know::Seen as u32);
+        assert!(p.flag(&atlas::path_key("hill-water")));
+        assert!(current(&p).is_none());
+    }
+
+    #[test]
+    fn a_fact_elsewhere_finishes_nothing() {
+        let mut p = Profile::default();
+        assert!(finish_on(&mut p, VERGE, Fact::KeeperCalm).is_none());
+        assert!(finish_on(&mut p, WATER, Fact::GuardEnded).is_none());
+    }
+}

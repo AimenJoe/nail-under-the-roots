@@ -341,7 +341,7 @@ impl Lore {
                 None => true,
                 Some(k) => p.flag(&path_key(k)),
             }),
-            drift: p.count(&ev_key("stork")) >= 2,
+            drift: crate::ventures::done(p, "stork"),
         }
     }
 

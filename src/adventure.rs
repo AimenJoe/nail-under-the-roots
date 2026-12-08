@@ -153,6 +153,8 @@ pub enum AdvEvent {
     AtlasOpen(usize),
     /// 2장 나들이에서 마을로 돌아왔다(0333): 반딧불·씨앗을 마을에, 텃밭이 자라고, 이어하기를 지운다.
     OutingHome,
+    /// 2장 사건을 끝내는 일이 일어났다(0334) — 앱이 `ventures::finish_on`으로 기록에.
+    Venture(crate::ventures::Fact),
     /// 2장 야영 자리 곁에 닿았다(지역 지도 글자 순서의 몇째, 0333): 그 지역이 지도에 "감", 곧장 갈 자리로 적는다.
     CampReached(usize),
     /// 2장 지역의 전망 자리에 섰다(P5): 앱이 그 자리를 지도에 "봄"으로 적는다.
@@ -262,6 +264,9 @@ pub struct Adventure {
     pub village: Option<crate::village::State>,
     /// 2장 들판에 나가 있는 동안 돌아갈 마을의 모습(뿌리 문으로 돌아오면 이것으로 마을을 다시 세운다).
     pub left_village: Option<crate::village::State>,
+    /// 2장: 끝난 사건이 남긴 일(지역 번호, 일) — 앱이 기록에서 한 번 넣는다(`ventures::facts`, 0334). 지역을 건너도 들고 간다.
+    /// 지키기를 끝낸 지역은 지키기가 다시 서지 않고, 주인이 주저앉은 지역은 약한 적이 피해 간다.
+    pub facts: Vec<(usize, crate::ventures::Fact)>,
     /// 2장 들판이면 지금 지역(`wild::REGIONS` 번호) — 길목을 찾는다.
     pub region: Option<usize>,
     /// 건너가는 중인 길목(어두운 한가운데에서 장소를 바꾼다, `Transition::Way`).

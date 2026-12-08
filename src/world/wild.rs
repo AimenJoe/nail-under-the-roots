@@ -4,6 +4,7 @@
 use super::*;
 use crate::heights::Heights;
 use crate::species::Behavior;
+use crate::ventures::Fact;
 use crate::wild::{self, Branch, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
 
 /// 지도의 보이는 적: 자는 채로, 제자리 끈을 달고(가까이 가야 깬다).
@@ -155,12 +156,27 @@ impl World {
             .iter()
             .find(|(m, _)| *m == GUARD_MARK)
             .map(|(_, at)| Guard::new(*at));
+        self.apply_facts();
         let at = self.adv.save_pos;
         if let Some(npc) = self.npc.as_mut() {
             npc.pos = at + vec2(-24.0, 4.0);
         }
         if let Some(c) = self.companion.as_mut() {
             *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
+        }
+    }
+
+    /// 이 지역에 이 일이 이미 일어났나(끝난 사건, 0334).
+    pub fn has_fact(&self, f: Fact) -> bool {
+        self.adv
+            .region
+            .is_some_and(|r| self.adv.facts.contains(&(r, f)))
+    }
+
+    /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
+    pub fn apply_facts(&mut self) {
+        if self.has_fact(Fact::GuardEnded) {
+            self.guard = None;
         }
     }
 
@@ -266,6 +282,8 @@ impl World {
         next.time = self.time;
         next.adv.fade = self.adv.fade;
         next.adv.dig_winked = self.adv.dig_winked;
+        next.adv.facts = std::mem::take(&mut self.adv.facts);
+        next.apply_facts();
         next.player.pos = at;
         next.player.prev_pos = at;
         if let Some(npc) = next.npc.as_mut() {
@@ -303,8 +321,14 @@ impl World {
         } else {
             t::WILD_WAKE
         };
+        // 주인이 주저앉은 지역(0331·0334): 약한 적은 피해 간다 — 자는 채로 깨지 않는다(치면 깬다).
+        let calm = self.has_fact(Fact::KeeperCalm);
         for e in &mut self.enemies {
-            e.aggro = wake;
+            e.aggro = if calm && e.asleep && e.max_hp <= t::WILD_SHY_HP {
+                0.0
+            } else {
+                wake
+            };
         }
     }
 
@@ -470,6 +494,12 @@ impl World {
             self.juice.feel.add_trauma(t::GUARD_BREAK_SHAKE);
         }
         let Some(end) = end else { return };
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::Venture(Fact::GuardEnded));
+        if let Some(r) = self.adv.region {
+            self.adv.facts.push((r, Fact::GuardEnded));
+        }
         // 싸움이 끝났다: 남은 무리는 흙 속으로 흩어진다(아무것도 떨어뜨리지 않는다).
         let (gone, stay): (Vec<Enemy>, Vec<Enemy>) = std::mem::take(&mut self.enemies)
             .into_iter()
@@ -527,6 +557,12 @@ impl World {
         if spent {
             if !y.calm {
                 y.calm = true;
+                self.adv
+                    .events
+                    .push(crate::adventure::AdvEvent::Venture(Fact::KeeperCalm));
+                if let Some(r) = self.adv.region {
+                    self.adv.facts.push((r, Fact::KeeperCalm));
+                }
                 y.branches.clear();
                 self.room.wind = None;
                 burst(&mut self.juice.fx, at, 14, FEATHER, 60.0);

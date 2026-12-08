@@ -2321,6 +2321,36 @@ mod tests {
         assert!(w.adv.events.contains(&AdvEvent::OutingHome));
     }
 
+    /// 사건이 남긴 일(0334): 지키기를 끝낸 지역은 깨어나도 지킬 것이 다시 서지 않고, 주인이 주저앉은 지역의 약한 적은 곁에 서도 깨지 않는다.
+    #[test]
+    fn ch2_finished_ventures_stay_finished_and_weak_foes_let_you_pass() {
+        use crate::ventures::Fact;
+        let hill = crate::wild::HILL_FULL;
+        let mut w = build(Scenario::Ch2Full(None));
+        assert!(w.guard.is_some());
+        w.adv.facts.push((hill, Fact::GuardEnded));
+        w.wild_respawn();
+        assert!(w.guard.is_none(), "끝낸 지키기는 다시 서지 않는다");
+        let e = w
+            .enemies
+            .iter()
+            .position(|e| e.max_hp <= t::WILD_SHY_HP)
+            .expect("약한 적");
+        let near = |w: &mut World| {
+            let at = w.enemies[e].pos + vec2(20.0, 0.0);
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            for _ in 0..10 {
+                w.tick(&Actions::default());
+            }
+            !w.enemies[e].asleep
+        };
+        assert!(near(&mut w), "풀리기 전엔 깬다");
+        w.wild_respawn();
+        w.adv.facts.push((hill, Fact::KeeperCalm));
+        assert!(!near(&mut w), "주인이 주저앉은 지역에선 피해 간다");
+    }
+
     /// 전망 자리(P5, 0332): 햇볕 언덕 북동 마루의 `5` 곁에 서면 한 번 — 물가 숲이 지도에 보이게 된다.
     #[test]
     fn ch2_hill_ridge_is_the_vantage_for_the_waterside() {

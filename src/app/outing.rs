@@ -105,6 +105,16 @@ impl App {
         }
     }
 
+    /// 사건을 끝내는 일이 일어났다(0334): 지금 지역의 자리에서 그 일로 끝나는 사건을 기록에 끝낸다(드러나는 것까지).
+    pub(super) fn venture_fact(&mut self, f: crate::ventures::Fact) {
+        let Some(site) = self.world.adv.region.and_then(atlas::site_of_region) else {
+            return;
+        };
+        if crate::ventures::finish_on(&mut self.profile, site, f).is_some() && self.recording() {
+            self.save_profile();
+        }
+    }
+
     /// 나들이에서 마을로 돌아왔다(0333): 1장 런이 끝날 때와 같은 셈 — 반딧불·씨앗은 마을에, 텃밭이 한 단계,
     /// 이어하기는 지운다. 마을 모습은 기록에서 다시.
     pub(super) fn outing_home(&mut self) {

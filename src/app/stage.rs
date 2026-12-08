@@ -331,6 +331,7 @@ impl App {
                 // 2장(0332): 지역의 나가는 길 → 걷는 지도, 전망 자리 → 지도에 흐린 윤곽.
                 AdvEvent::AtlasOpen(site) => self.open_atlas(site),
                 AdvEvent::OutingHome => self.outing_home(),
+                AdvEvent::Venture(f) => self.venture_fact(f),
                 AdvEvent::CampReached(i) => self.camp_reached(i),
                 AdvEvent::Vantage(site) => self.atlas_vantage(site),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
