@@ -600,9 +600,9 @@ no borders, no text, no labels. Aspect ratio 1:1.
 
 | 받는 것 | 붙일 그림 | 받은 원본 이름 | 지금 코드 그림 |
 |---|---|---|---|
-| 10-1 어린 들쥐(갇힌 무리) 네 칸 | `sheets/pup_portraits_v1.png` + `sprites/ref/ref_hub_style.png` | `sprites/pup_v1.png` | `draw_herd_bug` |
-| 10-2 언덕의 작은 것 여섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_small_v1.png` | `draw_read_seed`·`draw_sprout`(셋)·`draw_bloom_clump`·방울(`draw_errands`)·`draw_branch` |
-| 10-3 언덕의 큰 것 다섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_big_v1.png` | `draw_nest`(온전·반쪽)·`draw_mark_stone`(읽기 전·뒤)·`draw_board` |
+| 10-1 어린 들쥐(갇힌 무리) 네 칸 | `sheets/pup_portraits_v1.png` + `sprites/ref/ref_hub_style.png` | `sprites/pup_v1.png`(받음, 넣음) | `draw_herd_bug` |
+| 10-2 언덕의 작은 것 여섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_small_v1.png`(받은 둘째 판, 넣음) | `draw_read_seed`·`draw_sprout`(셋)·`draw_bloom_clump`·방울(`draw_errands`)·`draw_branch` |
+| 10-3 언덕의 큰 것 다섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_big_v1.png`(받음, 넣음) | `draw_nest`(온전·반쪽)·`draw_mark_stone`(읽기 전·뒤)·`draw_board` |
 
 ### 10-1. 어린 들쥐(갇힌 무리) 네 칸
 ```

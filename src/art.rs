@@ -61,6 +61,9 @@ pub struct Art {
     /// 야영 자리의 것(`camp.png`) — 전역 칸(`CAMP`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub camp: Option<Texture2D>,
+    /// 햇볕 언덕의 것(`hill.png`, 0359) — 전역 칸(`HILL`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub hill: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -327,6 +330,42 @@ pub const CAMP_SIZE: [(f32, f32); 5] = [
     (30.0, 19.0),
 ];
 
+/// 햇볕 언덕의 남은 코드 그림(0359, `assets/art/hill.png`, `tools/art/hill_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const HILL_CELL: f32 = 32.0;
+/// 어린 들쥐(갇힌 무리) — 앉음·웅크림·걷기 둘.
+pub const HILL_PUP_SIT: u32 = 0;
+pub const HILL_PUP_HUDDLE: u32 = 1;
+pub const HILL_PUP_WALK: u32 = 2;
+pub const HILL_SEED: u32 = 4;
+pub const HILL_SPROUT: u32 = 5;
+pub const HILL_BUD: u32 = 6;
+pub const HILL_FLOWERS: u32 = 7;
+pub const HILL_BELL: u32 = 8;
+pub const HILL_BRANCH: u32 = 9;
+pub const HILL_NEST: u32 = 10;
+pub const HILL_NEST_HALF: u32 = 11;
+pub const HILL_STONE: u32 = 12;
+pub const HILL_STONE_READ: u32 = 13;
+pub const HILL_BOARD: u32 = 14;
+/// 칸마다 그림의 너비·키(외곽선 포함). `hill_cells_match_the_sheet`가 시트와 견준다 — 그림자·자리 맞추기에 쓴다.
+pub const HILL_SIZE: [(f32, f32); 15] = [
+    (11.0, 12.0),
+    (11.0, 11.0),
+    (11.0, 13.0),
+    (11.0, 13.0),
+    (8.0, 6.0),
+    (10.0, 6.0),
+    (8.0, 9.0),
+    (11.0, 10.0),
+    (9.0, 8.0),
+    (14.0, 10.0),
+    (28.0, 18.0),
+    (26.0, 18.0),
+    (18.0, 10.0),
+    (18.0, 10.0),
+    (25.0, 23.0),
+];
+
 /// 마을 뒤편 뿌리 문(`assets/art/root_door.png`, `tools/art/root_door_ai.py`, 0341): 44칸 한 줄, 칸 바닥에 앉아 있다.
 pub const ROOT_DOOR_CELL: f32 = 44.0;
 pub const ROOT_DOOR_CLOSED: u32 = 0;
@@ -354,6 +393,8 @@ thread_local! {
     /// 굴의 것 그림의 약한 손잡이(주인은 `Art::den`).
     static DEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static CAMP: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 햇볕 언덕의 것 그림의 약한 손잡이(주인은 `Art::hill`).
+    static HILL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -414,6 +455,39 @@ pub fn draw_camp_art(frame: u32, feet: Vec2) -> bool {
         );
         true
     })
+}
+
+/// 햇볕 언덕의 것 한 칸(`HILL_*`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. `flip`이면 좌우로 뒤집는다.
+/// 없으면 false — 부르는 쪽이 코드 그림으로.
+pub fn draw_hill_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    HILL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - HILL_CELL / 2.0).round(),
+            (feet.y - (HILL_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * HILL_CELL,
+                    0.0,
+                    HILL_CELL,
+                    HILL_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 햇볕 언덕의 것 그림(`hill.png`)을 읽었나.
+pub fn has_hill_art() -> bool {
+    HILL.with(|t| t.borrow().is_some())
 }
 
 /// 굴의 것 그림(`den.png`)을 읽었나.
@@ -696,6 +770,7 @@ impl Art {
                 "art/quests.png",
                 "art/den.png",
                 "art/camp.png",
+                "art/hill.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -787,6 +862,11 @@ impl Art {
             c.set_filter(FilterMode::Nearest);
         }
         CAMP.with(|c| *c.borrow_mut() = camp.as_ref().map(|t| t.weak_clone()));
+        let hill = crate::loading::texture("art/hill.png").await.ok();
+        if let Some(h) = &hill {
+            h.set_filter(FilterMode::Nearest);
+        }
+        HILL.with(|c| *c.borrow_mut() = hill.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -881,6 +961,7 @@ impl Art {
             quests,
             den,
             camp,
+            hill,
             root_door,
             den_img,
             sig,
@@ -1687,6 +1768,28 @@ mod tests {
         let cell = CAMP_CELL as u32;
         assert_eq!((img.width() as u32, img.height() as u32), (cell * 5, cell));
         for (f, (w, h)) in CAMP_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 햇볕 언덕의 것 시트(`hill.png`): 열다섯 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `HILL_SIZE` 그대로.
+    #[test]
+    fn hill_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/hill.png"), None).unwrap();
+        let cell = HILL_CELL as u32;
+        let n = HILL_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for (f, (w, h)) in HILL_SIZE.iter().enumerate() {
             let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
             let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();

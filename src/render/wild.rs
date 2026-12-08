@@ -279,6 +279,14 @@ const HERD_SPOTS: [(f32, f32); 5] = [
     (7.0, 2.0),
     (-8.0, 3.0),
 ];
+/// 어린 들쥐 그림(11px 너비, 0359)일 때의 자리 — 벌레 자리로는 한 덩어리가 되어 몇 마리인지 안 세어진다(스크린숏).
+const PUP_SPOTS: [(f32, f32); 5] = [
+    (-8.0, -3.0),
+    (7.0, -4.0),
+    (-1.0, 3.0),
+    (10.0, 3.0),
+    (-11.0, 5.0),
+];
 
 /// 지키기: 털기가 파헤치는 진행 중 가장 많이 찬 것(0..1). 싸움 중이 아니거나 파헤치는 것이 없으면 `None`.
 pub(super) fn guard_dig(w: &World) -> Option<f32> {
@@ -290,17 +298,19 @@ pub(super) fn guard_dig(w: &World) -> Option<f32> {
         .reduce(f32::max)
 }
 
-/// 갇힌 무리(지키기의 지킬 것, 임시 그림): 밟힌 풀 자리 + 버팀 칸 수만큼의 작은 벌레(진딧물 꼴). 깎이면 잠깐 떨고,
+/// 갇힌 무리(지키기의 지킬 것): 밟힌 풀 자리 + 버팀 칸 수만큼의 어린 들쥐(`hill.png`, 0359 — 없으면 진딧물 꼴 벌레). 깎이면 잠깐 떨고,
 /// 털리면 빈 자리만, 지켜 내면 통통 뛴다. 바닥 다음, 배우 앞(작고 낮아서 정렬하지 않는다).
 pub(super) fn draw_guard(w: &World) {
     let Some(g) = w.guard.as_ref() else { return };
     let c = g.at.round();
-    draw_ellipse(c.x, c.y + 1.0, 13.0, 7.0, 0.0, NEST_DARK);
-    draw_ellipse(c.x, c.y + 1.0, 11.0, 5.5, 0.0, NEST);
+    // 밟힌 풀 자리 — 들쥐 그림이면 넓게(무리가 그 안에 앉는다).
+    let k = if crate::art::has_hill_art() { 1.5 } else { 1.0 };
+    draw_ellipse(c.x, c.y + 1.0, 13.0 * k, 7.0 * k, 0.0, NEST_DARK);
+    draw_ellipse(c.x, c.y + 1.0, 11.0 * k, 5.5 * k, 0.0, NEST);
     for i in 0..7 {
         // 지푸라기(덩어리가 아니라 가닥).
         let a = i as f32 * 0.9 + 0.4;
-        let p = c + vec2(a.cos() * 9.0, a.sin() * 4.0 + 1.0);
+        let p = c + vec2(a.cos() * 9.0 * k, a.sin() * 4.0 * k + 1.0);
         draw_rectangle(p.x.round(), p.y.round(), 3.0, 1.0, NEST_DARK);
     }
     let shake = if g.shaken < 0.4 {
@@ -309,14 +319,35 @@ pub(super) fn draw_guard(w: &World) {
         0.0
     };
     let held = g.end == Some(crate::wild::GuardEnd::Held);
-    for (i, (dx, dy)) in HERD_SPOTS.iter().take(g.sturdy as usize).enumerate() {
+    let pups = crate::art::has_hill_art();
+    let mut spots: Vec<(usize, &(f32, f32))> = if pups { &PUP_SPOTS } else { &HERD_SPOTS }
+        .iter()
+        .take(g.sturdy as usize)
+        .enumerate()
+        .collect();
+    // 뒤(위)에 있는 것부터 — 그림이 서로 겹친다.
+    spots.sort_by(|a, b| a.1 .1.total_cmp(&b.1 .1));
+    for (i, (dx, dy)) in spots {
         let hop = if held {
             ((w.time * 6.0 + i as f32 * 1.3).sin().max(0.0) * 3.0).round()
         } else {
             ((w.time * 2.0 + i as f32).sin() * 0.6).round().abs()
         };
         let p = vec2((c.x + dx + shake).round(), (c.y + dy - hop).round());
-        draw_herd_bug(p, 1.0);
+        let pose = if g.shaken < 0.4 {
+            crate::art::HILL_PUP_HUDDLE
+        } else {
+            crate::art::HILL_PUP_SIT
+        };
+        draw_herd(p, if i % 2 == 0 { 1.0 } else { -2.0 }, pose);
+    }
+}
+
+/// 무리 하나: 어린 들쥐 그림(`hill.png`, 0359 — `pose`는 `HILL_PUP_*`, 왼쪽을 보면 뒤집는다), 그림이 없으면 진딧물 꼴
+/// 코드 그림. `p`는 몸 가운데(코드 그림의 자리) — 그림은 그 3px 아래에 발을 딛는다.
+pub(super) fn draw_herd(p: Vec2, eye: f32, pose: u32) {
+    if !crate::art::draw_hill_art(pose, p + vec2(0.0, 3.0), eye < 0.0, WHITE) {
+        draw_herd_bug(p, eye);
     }
 }
 
@@ -359,7 +390,7 @@ pub(super) fn draw_herd_home(w: &World) {
         draw_ellipse(
             p.x,
             p.y + 3.0 + hop,
-            3.0,
+            4.0,
             1.2,
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.25),
@@ -369,7 +400,12 @@ pub(super) fn draw_herd_home(w: &World) {
         } else {
             1.0
         };
-        draw_herd_bug(p, eye);
+        let pose = if walking {
+            crate::art::HILL_PUP_WALK + ((w.time * 6.0 + i as f32) as u32 % 2)
+        } else {
+            crate::art::HILL_PUP_SIT
+        };
+        draw_herd(p, eye, pose);
     }
 }
 
@@ -459,6 +495,15 @@ pub(super) fn draw_sprout(c: Vec2, stage: u8, seed: usize, t: f32) {
     } else {
         0.0
     };
+    let frame = [
+        crate::art::HILL_SPROUT,
+        crate::art::HILL_SPROUT,
+        crate::art::HILL_BUD,
+        crate::art::HILL_FLOWERS,
+    ][stage.min(3) as usize];
+    if hill_art(frame, c + vec2(sway, 1.0), !seed.is_multiple_of(2)) {
+        return;
+    }
     let h = [0.0, 3.0, 5.0, 7.0][stage.min(3) as usize];
     draw_rectangle(c.x - 2.0, c.y + 2.0, 5.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x, c.y + 2.0 - h, 1.0, h, STEM);
@@ -486,6 +531,26 @@ pub(super) fn draw_sprout(c: Vec2, stage: u8, seed: usize, t: f32) {
 
 /// 다 핀 언덕 꽃(0354): 한 포기가 아니라 세 포기 덩어리 — 둘레의 들꽃(한 송이)과 크기로 갈린다.
 pub(super) fn draw_bloom_clump(c: Vec2, seed: usize, t: f32) {
+    if crate::art::has_hill_art() {
+        // 그림의 꽃은 한 장에 셋 — 뒤에 봉오리 하나, 앞에 꽃 둘(마주 보게).
+        hill_art(
+            crate::art::HILL_BUD,
+            c + vec2(0.0, -2.0),
+            seed.is_multiple_of(2),
+        );
+        let sway = |k: f32| if (t * 1.3 + k).sin() > 0.6 { 1.0 } else { 0.0 };
+        hill_art(
+            crate::art::HILL_FLOWERS,
+            c + vec2(-5.0 + sway(0.0), 1.0),
+            true,
+        );
+        hill_art(
+            crate::art::HILL_FLOWERS,
+            c + vec2(5.0 + sway(0.9), 1.0),
+            false,
+        );
+        return;
+    }
     for (k, (dx, dy)) in [(-5.0f32, 1.0f32), (0.0, -2.0), (5.0, 1.0)]
         .into_iter()
         .enumerate()
@@ -513,6 +578,23 @@ fn camp_art(frame: u32, feet: Vec2) -> bool {
     draw_rectangle(
         feet.x - half,
         feet.y + 1.0,
+        half * 2.0 + 1.0,
+        1.0,
+        SEED_SHADOW,
+    );
+    true
+}
+
+/// 햇볕 언덕의 것 그림(`hill.png`, 0359): 발밑 `feet`에 그림 + 바닥 그림자 한 줄. 그림이 없으면 false(코드 그림으로).
+fn hill_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    let (w, _) = crate::art::HILL_SIZE[frame as usize];
+    if !crate::art::draw_hill_art(frame, feet, flip, WHITE) {
+        return false;
+    }
+    let half = ((w - 2.0) / 2.0).floor();
+    draw_rectangle(
+        feet.x.round() - half,
+        feet.y.round() + 1.0,
         half * 2.0 + 1.0,
         1.0,
         SEED_SHADOW,
@@ -669,11 +751,13 @@ pub(super) fn draw_errands(w: &World) {
     if l.charm() == 1 {
         if let Some(at) = w.errand_marks(crate::errands::CHARM_MARK).first() {
             let c = at.round();
-            draw_rectangle(c.x - 3.0, c.y - 2.0, 7.0, 5.0, BELL_EDGE);
-            draw_rectangle(c.x - 2.0, c.y - 3.0, 5.0, 7.0, BELL_EDGE);
-            draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 4.0, BELL);
-            draw_rectangle(c.x - 1.0, c.y - 2.0, 1.0, 2.0, BELL_LIT);
-            draw_rectangle(c.x, c.y + 3.0, 1.0, 1.0, BELL_EDGE);
+            if !hill_art(crate::art::HILL_BELL, c + vec2(0.0, 3.0), false) {
+                draw_rectangle(c.x - 3.0, c.y - 2.0, 7.0, 5.0, BELL_EDGE);
+                draw_rectangle(c.x - 2.0, c.y - 3.0, 5.0, 7.0, BELL_EDGE);
+                draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 4.0, BELL);
+                draw_rectangle(c.x - 1.0, c.y - 2.0, 1.0, 2.0, BELL_LIT);
+                draw_rectangle(c.x, c.y + 3.0, 1.0, 1.0, BELL_EDGE);
+            }
             draw_read_glint(c - vec2(-3.0, 6.0), w.time);
         }
     }
@@ -701,6 +785,9 @@ pub(super) fn draw_chime(at: Vec2, t: f32) {
     let c = vec2(b.x + 5.0 + sway, b.y - 10.0);
     draw_rectangle(b.x + 5.0, b.y - 15.0, 1.0, 2.0, STRING);
     draw_rectangle(c.x, c.y - 3.0, 1.0, 1.0, STRING);
+    if crate::art::draw_hill_art(crate::art::HILL_BELL, c + vec2(0.0, 3.0), false, WHITE) {
+        return;
+    }
     draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, BELL_EDGE);
     draw_rectangle(c.x - 3.0, c.y, 7.0, 3.0, BELL_EDGE);
     draw_rectangle(c.x - 1.0, c.y - 1.0, 3.0, 3.0, BELL);
@@ -800,6 +887,9 @@ pub(super) fn draw_cave_mouth(w: &World) {
 
 /// 읽을 씨앗 한 알(7×5): 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.
 pub(super) fn draw_read_seed(c: Vec2) {
+    if hill_art(crate::art::HILL_SEED, c + vec2(0.0, 2.0), false) {
+        return;
+    }
     draw_rectangle(c.x - 3.0, c.y + 3.0, 7.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x - 3.0, c.y - 1.0, 7.0, 3.0, SEED_EDGE);
     draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, SEED_EDGE);
@@ -820,18 +910,15 @@ const GROOVE_LIT: Color = Color::new(0.58, 0.74, 0.86, 1.0);
 /// 바람 아래의 표지(H-7, 0351, 임시 코드 그림): 둥지가 있던 자리 밑의 납작한 돌, 선 셋이 물방울 하나로 모이는 새김.
 /// 읽은 뒤엔 돌에서 마루 동쪽 끝(전망 자리 `5`)까지 홈이 드러나고, 홈 바닥에 물빛이 한 점씩 흘러간다. 모두 불투명한 점.
 fn draw_mark_stone(w: &World, c: Vec2, read: bool) {
-    // 돌: 13×8, 위 왼쪽이 밝다.
-    draw_rectangle(c.x - 6.0, c.y - 3.0, 13.0, 7.0, STONE_EDGE);
-    draw_rectangle(c.x - 5.0, c.y - 4.0, 11.0, 9.0, STONE_EDGE);
-    draw_rectangle(c.x - 5.0, c.y - 3.0, 11.0, 7.0, STONE);
-    draw_rectangle(c.x - 4.0, c.y - 3.0, 6.0, 1.0, STONE_LIT);
-    // 새김: 위의 선 셋이 아래 가운데 물방울로.
-    for (x0, dx) in [(-3.0, 1.0), (0.0, 0.0), (3.0, -1.0)] {
-        draw_rectangle(c.x + x0, c.y - 2.0, 1.0, 1.0, CARVE);
-        draw_rectangle(c.x + x0 + dx, c.y - 1.0, 1.0, 1.0, CARVE);
+    let frame = if read {
+        crate::art::HILL_STONE_READ
+    } else {
+        crate::art::HILL_STONE
+    };
+    let art = hill_art(frame, c + vec2(0.0, 5.0), false);
+    if !art {
+        draw_mark_stone_code(c);
     }
-    draw_rectangle(c.x, c.y, 1.0, 1.0, CARVE);
-    draw_rectangle(c.x - 1.0, c.y + 1.0, 3.0, 2.0, CARVE);
     if !read {
         return;
     }
@@ -840,7 +927,7 @@ fn draw_mark_stone(w: &World, c: Vec2, read: bool) {
     };
     // 홈: 돌 오른쪽에서 동쪽으로 곧게, 끝에서 전망 자리로 꺾인다(2px 짙은 홈 + 아랫줄 그림자 없이 — 파인 자국).
     let y = (c.y + 1.0).round();
-    let x0 = c.x + 7.0;
+    let x0 = c.x + if art { 9.0 } else { 7.0 };
     let x1 = edge.x.round();
     let mut x = x0;
     while x < x1 {
@@ -868,6 +955,21 @@ fn draw_mark_stone(w: &World, c: Vec2, read: bool) {
     }
 }
 
+/// 표지 돌의 옛 코드 그림(13×9, 위 왼쪽이 밝다) — `hill.png`이 없을 때.
+fn draw_mark_stone_code(c: Vec2) {
+    draw_rectangle(c.x - 6.0, c.y - 3.0, 13.0, 7.0, STONE_EDGE);
+    draw_rectangle(c.x - 5.0, c.y - 4.0, 11.0, 9.0, STONE_EDGE);
+    draw_rectangle(c.x - 5.0, c.y - 3.0, 11.0, 7.0, STONE);
+    draw_rectangle(c.x - 4.0, c.y - 3.0, 6.0, 1.0, STONE_LIT);
+    // 새김: 위의 선 셋이 아래 가운데 물방울로.
+    for (x0, dx) in [(-3.0, 1.0), (0.0, 0.0), (3.0, -1.0)] {
+        draw_rectangle(c.x + x0, c.y - 2.0, 1.0, 1.0, CARVE);
+        draw_rectangle(c.x + x0 + dx, c.y - 1.0, 1.0, 1.0, CARVE);
+    }
+    draw_rectangle(c.x, c.y, 1.0, 1.0, CARVE);
+    draw_rectangle(c.x - 1.0, c.y + 1.0, 3.0, 2.0, CARVE);
+}
+
 const BOARD_WOOD: Color = Color::new(0.47, 0.31, 0.19, 1.0);
 const BOARD_LIT: Color = Color::new(0.66, 0.46, 0.28, 1.0);
 const BOARD_EDGE: Color = Color::new(0.20, 0.13, 0.08, 1.0);
@@ -880,6 +982,9 @@ const PAPER_WATER: Color = Color::new(0.35, 0.58, 0.82, 1.0);
 /// 모모가 간 데는 점선, 오른쪽 끝은 아직 빈칸(물방울 하나만). 발 자리 `at`(정렬 그리기).
 pub(super) fn draw_board(at: Vec2) {
     let b = at.round();
+    if hill_art(crate::art::HILL_BOARD, b, false) {
+        return;
+    }
     let (l, t) = (b.x - 11.0, b.y - 22.0);
     for x in [b.x - 8.0, b.x + 6.0] {
         draw_rectangle(x - 1.0, b.y - 10.0, 4.0, 11.0, BOARD_EDGE);
@@ -933,6 +1038,15 @@ pub(super) const GUST_TAIL: Color = Color::new(0.74, 0.82, 0.88, 1.0);
 /// 가지 하나(누운 꼴): 굵은 줄기 + 곁가지 둘 + 잎 몇. `lift`만큼 위에(떨어지는 중).
 fn draw_branch(at: Vec2, lift: f32, seed: f32) {
     let c = vec2(at.x.round(), (at.y - lift).round());
+    let flip = seed.sin() < 0.0;
+    let art = if lift > 0.0 {
+        crate::art::draw_hill_art(crate::art::HILL_BRANCH, c + vec2(0.0, 3.0), flip, WHITE)
+    } else {
+        hill_art(crate::art::HILL_BRANCH, c + vec2(0.0, 3.0), flip)
+    };
+    if art {
+        return;
+    }
     let a = seed.sin() * 0.5;
     let d = vec2(a.cos(), a.sin() * 0.5);
     let (p0, p1) = (c - d * 9.0, c + d * 9.0);
@@ -955,6 +1069,20 @@ pub(super) fn draw_nest(w: &World) {
     let c = k.tree().round();
     // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.
     let n = c + vec2(4.0, -25.0);
+    if crate::art::has_hill_art() {
+        // 그림(0359): 풀리면 오른쪽이 뜯긴 반쪽 — 왼쪽 끝을 온 둥지와 맞춘다(반쪽이 2px 좁다).
+        let (frame, dx) = if calm {
+            (crate::art::HILL_NEST_HALF, -1.0)
+        } else {
+            (crate::art::HILL_NEST, 0.0)
+        };
+        crate::art::draw_hill_art(frame, n + vec2(dx, 8.0), false, WHITE);
+        if calm {
+            // 밑동의 뽑힌 가지는 가는 코드 선 그대로 — 가지 그림 넷은 배우 곁에서 무겁다(스크린숏).
+            draw_dropped_twigs(c);
+        }
+        return;
+    }
     let (cx, rx) = if calm { (n.x - 7.0, 11.0) } else { (n.x, 16.0) };
     draw_ellipse(cx, n.y, rx + 1.0, 7.0, 0.0, BRANCH_DARK);
     draw_ellipse(cx, n.y, rx, 6.0, 0.0, NEST);
@@ -982,25 +1110,29 @@ pub(super) fn draw_nest(w: &World) {
         );
     }
     if calm {
-        // 뽑아 떨어뜨린 가지 — 밑동 둘레.
-        for (dx, dy, a) in [
-            (10.0, 22.0, 0.3),
-            (22.0, 14.0, -0.5),
-            (-16.0, 22.0, 0.9),
-            (24.0, 22.0, 0.1),
-        ] {
-            let p = c + vec2(dx, dy);
-            let d = vec2(f32::cos(a), f32::sin(a) * 0.5) * 5.0;
-            draw_line(
-                p.x - d.x,
-                p.y - d.y + 1.0,
-                p.x + d.x,
-                p.y + d.y + 1.0,
-                1.0,
-                BRANCH_DARK,
-            );
-            draw_line(p.x - d.x, p.y - d.y, p.x + d.x, p.y + d.y, 1.0, BRANCH);
-        }
+        draw_dropped_twigs(c);
+    }
+}
+
+/// 풀린 둥지에서 뽑아 떨어뜨린 가지 — 외나무 밑동(`c`) 둘레의 가는 선 넷.
+fn draw_dropped_twigs(c: Vec2) {
+    for (dx, dy, a) in [
+        (10.0, 22.0, 0.3),
+        (22.0, 14.0, -0.5),
+        (-16.0, 22.0, 0.9),
+        (24.0, 22.0, 0.1),
+    ] {
+        let p = c + vec2(dx, dy);
+        let d = vec2(f32::cos(a), f32::sin(a) * 0.5) * 5.0;
+        draw_line(
+            p.x - d.x,
+            p.y - d.y + 1.0,
+            p.x + d.x,
+            p.y + d.y + 1.0,
+            1.0,
+            BRANCH_DARK,
+        );
+        draw_line(p.x - d.x, p.y - d.y, p.x + d.x, p.y + d.y, 1.0, BRANCH);
     }
 }
 

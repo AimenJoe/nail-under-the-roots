@@ -1591,11 +1591,12 @@ fn pic_guard(c: PicCtx) {
         0.0,
         Color::new(0.50, 0.40, 0.24, 1.0),
     );
-    for (i, (dx, dy)) in [(-5.0, -1.0), (4.0, -2.0), (0.0, 2.0)].iter().enumerate() {
+    for (i, (dx, dy)) in [(4.0, -2.0), (-5.0, -1.0), (0.0, 2.0)].iter().enumerate() {
         let hop = ((time * 2.0 + i as f32).sin() * 0.6).round().abs();
-        wild::draw_herd_bug(
+        wild::draw_herd(
             vec2((nest.x + dx).round(), (nest.y + dy - hop).round()),
-            1.0,
+            if i == 1 { -2.0 } else { 1.0 },
+            art::HILL_PUP_SIT,
         );
     }
     let ph = time % 3.2;
