@@ -169,9 +169,9 @@
 - [x] 사람: 설문 3차 — 진액·실 그물 좋음, "좋으면 PR". 메모 둘(받아치기 효과가 과함·걸리는 그물과 바닥 무늬가 안 갈리고 부술 것인지 모름)을 고쳐 PR에(0346 "설문 3차")
 - [x] 사장 채팅(3차 뒤): HUD 틀은 원래대로, 고른 빠른 칸만 한 겹 테로(0346 "3차 뒤")
 - [x] **v1.0.6 배포(2026-12-08)**: PR #37을 사장 "머지해줘"로 Claude가 squash Merge(2acac58) — main의 deploy-web·release·build-android·build-ios·pages·smoke-web 모두 success, Release `v1.0.6`에 apk·ipa·PC 셋, 운영 웹 build.txt = 2acac58
-- [ ] 사람: 상점 1.0.6(Epic·MS Store·토스 — 글은 각 store-text의 1.0.6 절). **Epic 법적 정보 푸터에 Gigapack 크레딧**(라이선스상 필수) 상점 글 1.0.6 절(Epic 법적 정보 푸터에 Gigapack 크레딧 — 필수)
+- [ ] 사람: 상점 1.0.6(Epic·MS Store·토스 — 글은 각 store-text의 1.0.6 절). Epic 법적 정보 푸터의 Gigapack 이름은 선택(라이선스 크레딧은 게임 설정 → 라이선스 화면이 채운다) 상점 글 1.0.6 절(Epic 법적 정보 푸터에 Gigapack 크레딧 — 필수)
 - [x] 버전: v1.0.5는 2026-12-04에 이미 나갔다 — 설문에 "v1.0.5"라 쓴 것은 잘못, 이 판은 **v1.0.6**
-- [ ] 사람: 상점(Steam·Epic·MS Store·토스) 소개 글의 크레딧에 "Super Pixel Effects Gigapack — Will Tice / unTied Games" (라이선스상 필수)
+- [x] 상점 소개 글의 Gigapack 크레딧 — 필수 아님(게임 안 라이선스 화면으로 채움, 사장 2026-12-08 "그냥 우리 라이선스쪽에 넣으면 안됨?" → 원문 3절 A 2로 확인). 넣는 것은 선택
 - [ ] 배포는 사장이 정한다(v1.0.5에 넣을지)
 
 ### v1.0.3 — 굴의 빛·그림자와 방의 이음(사장 2026-12-02, `release/v1.0` → `release/v1.1`에 합침 0314)
