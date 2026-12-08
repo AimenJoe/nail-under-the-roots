@@ -13,12 +13,6 @@ const UI_DIR: &str = "vendor/sunnyside/Sunnyside_World_ASSET_PACK_V2.1/Sunnyside
 const NINE: [&str; 9] = ["tl", "tc", "tr", "lc", "c", "rc", "bl", "bc", "br"];
 const CORNERS: [&str; 4] = ["tl", "tr", "bl", "br"];
 /// 붙인 한 장: 나무 틀 9쪽은 (0, 0)에 3×3 조각을 제자리대로(9×9), 막대 틀(15×7)은 그 오른쪽, 고른 칸 모서리(8×9) 넷은 그 뒤.
-const BOX: Rect = Rect {
-    x: 0.0,
-    y: 0.0,
-    w: 9.0,
-    h: 9.0,
-};
 /// 막대 틀: 안쪽은 x 2..13, y 2..4. 틀 두께 왼·오른 2, 위 2, 아래 3.
 const BAR: Rect = Rect {
     x: 9.0,
@@ -27,6 +21,14 @@ const BAR: Rect = Rect {
     h: 7.0,
 };
 const SEL_X: f32 = 24.0;
+/// 얇은 나무 틀(6×6, 테 2px): 9쪽 틀에서 바깥 어두운 선 + 밝은 선만 남기고 가운데 갈색 줄을 뺀 것(0346 — 사장 2026-12-08
+/// "선이 좀 두꺼운듯?"). 붙일 때 만든다(`thin_box`). 귀는 둥근 맛을 지키려 한 칸 안쪽에서 딴다.
+const BOX2: Rect = Rect {
+    x: 56.0,
+    y: 0.0,
+    w: 6.0,
+    h: 6.0,
+};
 
 thread_local! {
     static ATLAS: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
@@ -45,11 +47,12 @@ pub fn files() -> Vec<String> {
             .iter()
             .map(|k| format!("{UI_DIR}/selectbox_{k}.png")),
     );
+    v.push(format!("{UI_DIR}/expression_alerted.png"));
     v
 }
 
 pub async fn load() {
-    let mut atlas = Image::gen_image_color(56, 9, Color::new(0.0, 0.0, 0.0, 0.0));
+    let mut atlas = Image::gen_image_color(66, 9, Color::new(0.0, 0.0, 0.0, 0.0));
     let mut put = |img: &Image, x0: u32, y0: u32| {
         for y in 0..img.height as u32 {
             for x in 0..img.width as u32 {
@@ -74,12 +77,65 @@ pub async fn load() {
             Err(_) => ok = false,
         }
     }
+    match crate::loading::image(&format!("{UI_DIR}/expression_alerted.png")).await {
+        Ok(img) => put(&img, ALERT.x as u32, 0),
+        Err(_) => ok = false,
+    }
     if !ok {
         return;
     }
+    thin_box(&mut atlas);
     let t = Texture2D::from_image(&atlas);
     t.set_filter(FilterMode::Nearest);
     ATLAS.with(|a| *a.borrow_mut() = Some(t));
+}
+
+/// 9쪽 틀(테 3px: 어두운 선·밝은 선·갈색 줄)에서 테 2px 틀을 만든다. 변은 바깥 두 줄, 귀는 둥근 모서리가 남게
+/// 왼쪽 귀는 한 칸 오른쪽에서, 아래 귀는 한 줄 아래에서 딴다(조각마다 바깥 선이 대각으로 들어와 있다).
+fn thin_box(atlas: &mut Image) {
+    for y in 0..6u32 {
+        for x in 0..6u32 {
+            let (rx, ry) = (
+                [0, 0, 1, 1, 2, 2][x as usize],
+                [0, 0, 1, 1, 2, 2][y as usize],
+            );
+            let (lx, ly) = (x - rx * 2, y - ry * 2);
+            let corner = rx != 1 && ry != 1;
+            let col = match (rx, corner) {
+                (0, true) => 1,
+                (2, false) => 1,
+                _ => 0,
+            };
+            let row = u32::from(ry == 2);
+            let c = atlas.get_pixel(rx * 3 + col + lx, ry * 3 + row + ly);
+            atlas.set_pixel(BOX2.x as u32 + x, y, c);
+        }
+    }
+}
+
+/// 알아챔 "!"(4×9, 팩 `expression_alerted`): 붙인 한 장의 맨 끝.
+const ALERT: Rect = Rect {
+    x: 62.0,
+    y: 0.0,
+    w: 4.0,
+    h: 9.0,
+};
+
+/// 월드 좌표 `c`(가운데 아래)에 알아챔 "!"를 그린다(0346). 그림이 없으면 false.
+pub fn draw_alert(c: Vec2) -> bool {
+    with(|tex| {
+        draw_texture_ex(
+            tex,
+            (c.x - ALERT.w / 2.0).round(),
+            (c.y - ALERT.h).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(ALERT),
+                ..Default::default()
+            },
+        );
+    })
+    .is_some()
 }
 
 fn with<R>(f: impl FnOnce(&Texture2D) -> R) -> Option<R> {
@@ -107,14 +163,14 @@ fn nine(ui: &Ui, tex: &Texture2D, src: Rect, (l, t, r, b): (f32, f32, f32, f32),
     }
 }
 
-/// HUD 판: 나무 틀(3px) + 안쪽은 반투명 어두운 판. `r`은 판의 바깥 네모.
+/// HUD 판: 나무 틀(2px) + 안쪽은 반투명 어두운 판. `r`은 판의 바깥 네모.
 pub fn plate(ui: &Ui, r: Rect, inside: Color) -> bool {
     with(|tex| {
         ui.rect(
-            Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0),
+            Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0),
             inside,
         );
-        nine(ui, tex, BOX, (3.0, 3.0, 3.0, 3.0), r);
+        nine(ui, tex, BOX2, (2.0, 2.0, 2.0, 2.0), r);
     })
     .is_some()
 }

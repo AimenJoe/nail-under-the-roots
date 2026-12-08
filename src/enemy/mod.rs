@@ -258,6 +258,9 @@ pub struct Enemy {
     pub origin: Vec2,
     /// 호박벌이 꽃 둘레를 도는 각(rad).
     pub orbit: f32,
+    /// 알아챔 "!"(0346, 사장 2026-12-08): 열린 싸움의 적이 처음 문을 넘어 쫓기 시작하면 머리 위에 남은 시간. 한 번만(`alerted`).
+    pub alert: f32,
+    pub alerted: bool,
 }
 
 pub struct Projectile {
@@ -439,6 +442,8 @@ impl Enemy {
             flip_cd: 0.0,
             origin: pos,
             orbit: 0.0,
+            alert: 0.0,
+            alerted: false,
         }
     }
 

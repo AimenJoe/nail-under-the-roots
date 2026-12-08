@@ -1625,6 +1625,20 @@ pub(super) fn draw_enemy(
             0.0
         };
     }
+    // 알아챔 "!"(0346): 열린 싸움의 적이 처음 쫓기 시작할 때 머리 위에서 톡 튀어 오른다.
+    if marks && e.alert > 0.0 {
+        let k = 1.0 - e.alert / t::ALERT_TIME;
+        let pop = if k < 0.15 {
+            (1.0 - k / 0.15) * 3.0
+        } else {
+            0.0
+        };
+        let head = pos - vec2(0.0, r * 2.0 + 7.0 + pop.round());
+        if !crate::uikit::draw_alert(head) {
+            draw_rectangle(head.x.round() - 1.0, head.y.round() - 4.0, 2.0, 5.0, ORANGE);
+            draw_rectangle(head.x.round() - 1.0, head.y.round() + 2.0, 2.0, 2.0, ORANGE);
+        }
+    }
     if e.flying() {
         // 박쥐: 예고·내리꽂기·맞음이 아니면 늘 날갯짓(칸 0·1). 높이만큼 떠서 살랑인다(그림자는 바닥에 남는다).
         if !matches!(

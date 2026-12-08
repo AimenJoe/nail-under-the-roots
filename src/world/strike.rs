@@ -300,6 +300,15 @@ impl World {
                     impact_at = Some((hit_point, dir));
                 }
                 self.juice.fx.push(ring(hit_point, 2.0, 9.0, 0.12, WHITE));
+                // 평타에는 뿌리 진액이 민 쪽으로 튄다(0346 시안 — 센 타는 충격 그림이 맡는다).
+                if !s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_)) {
+                    self.juice.fx.push(sheet(
+                        hit_point + dir.normalize_or_zero() * 8.0,
+                        crate::vfx::Vfx::Sap,
+                        crate::vfx::quarter(dir),
+                        false,
+                    ));
+                }
                 // 맞은 쪽으로 튀는 불똥(0081): 어디로 밀었는지 보인다.
                 spray(&mut self.juice.fx, hit_point, dir, 4, WHITE, 140.0);
                 if e.alive {

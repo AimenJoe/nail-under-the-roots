@@ -1093,6 +1093,7 @@ impl World {
                     continue;
                 }
             }
+            let was_following = e.trail.is_some_and(|v| v != Vec2::ZERO);
             e.trail = self
                 .chase
                 .as_ref()
@@ -1126,6 +1127,12 @@ impl World {
                 if let Some(d) = r.steer(e.pos, at, pace) {
                     e.trail = Some(d);
                 }
+            }
+            // 알아챔(0346): 열린 싸움의 적이 처음으로 길을 따라 쫓기 시작하면 머리 위에 "!" 한 번.
+            e.alert = (e.alert - dt).max(0.0);
+            if chaser && !e.alerted && !was_following && e.trail.is_some_and(|v| v != Vec2::ZERO) {
+                e.alerted = true;
+                e.alert = t::ALERT_TIME;
             }
             // 흰 실 그물(0165): 걷는 적은 느려진다. 나는 것·보스는 그대로.
             e.webbed = (e.webbed - dt).max(0.0);

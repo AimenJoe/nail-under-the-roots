@@ -36,7 +36,7 @@ assets/fonts/NailCJK-zh-Hant.ttf의 한자 일부 — Cubic 11 (Traditional Chin
 일부 타일·장식: Sunnyside World by danieldiggle (https://danieldiggle.itch.io/sunnyside) — 작가 라이선스(크레딧 의무 없음)
 효과 그림(센 타·쓰러짐·받아치기·어질어질): Super Pixel Effects Gigapack — Will Tice / unTied Games
   (https://untiedgames.itch.io/super-pixel-effects-gigapack, 무료판 v3.3.0) — 라이선스 http://untiedgames.com/files/license.txt
-  고친 것: 칸을 골라 재생 속도를 바꾸고 직각으로 돌려 그린다. "AS-IS", 보증 없음(라이선스 5절).
+  고친 것: 칸을 골라 재생 속도를 바꾸고 직각으로 돌려 그린다, 튀김(directional_splatter_003)은 빨강을 보라로 바꾼다. "AS-IS", 보증 없음(라이선스 5절).
 
 == Rust 크레이트 ==
 ------------------------------------------------------------------------

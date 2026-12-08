@@ -226,6 +226,8 @@ pub struct Player {
     pub slow: bool,
     /// 2장 큰 풀 안(`wild::Grass`): 걷기가 `GRASS_SLOW`배. 월드가 플레이어 틱 전에 넣는다.
     pub wade: bool,
+    /// 그물에서 벗어난 뒤 발에 붙은 실이 남은 시간(0346, `WEB_STICK`).
+    pub web_stick: f32,
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
@@ -317,6 +319,7 @@ impl Player {
             targets: Vec::new(),
             slow: false,
             wade: false,
+            web_stick: 0.0,
             threat: false,
             ledge: None,
             ledge_hold: 0.0,
