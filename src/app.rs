@@ -1406,12 +1406,6 @@ impl App {
             // 큰 나무 덤(0246)이 최대 체력을 올렸으면 그만큼 채워서 시작(시나리오가 정한 체력은 그대로 두고 더하기만).
             let before = self.world.player.stats.max_hp;
             self.world.refresh_stats();
-            // 다시 낀 장신구가 칸보다 많으면(칸을 늘리던 재주를 바꿨다) 먼저 낀 것부터 남긴다(0327).
-            let slots = self.world.player.stats.charm_slots();
-            if self.world.inv.charms.len() > slots {
-                self.world.inv.charms.truncate(slots);
-                self.world.refresh_stats();
-            }
             let gained = self.world.player.stats.max_hp - before;
             if gained > 0 {
                 self.world.player.heal(gained);
@@ -1511,7 +1505,8 @@ impl App {
             }
         }
         // 지난 런에 낀 것을 다시(0327): 무기는 가방에 있으면, 장신구는 가방에 든 것만(칸 수는 재주가 정해진 뒤 `fit_charms`).
-        if s == Scenario::Normal && self.inventory.equipped.is_some() {
+        // 마을도 — 마을 가방이 시작 무기·빈 칸으로 보였다가 런을 떠날 때 다시 끼던 것.
+        if Self::story_record(s) && self.inventory.equipped.is_some() {
             let (wk, ck) = (
                 crate::profile::key::gear_weapon(ch),
                 crate::profile::key::gear_charms(ch),
@@ -1526,12 +1521,35 @@ impl App {
             self.world.inv.charms = (0..CHARMS.len().min(32))
                 .filter(|&c| mask & (1 << c) != 0 && self.inventory.has_charm(c))
                 .collect();
+            self.fit_charms();
         }
     }
 
-    /// 낀 무기·장신구를 기록에(0327) — 다음 런 시작 때 다시 낀다. 이야기 런만(개발 시나리오는 기록을 건드리지 않는다).
+    /// 낀 장신구를 능력치에 넣는다(재주가 정해진 뒤에, 0327). 칸보다 많으면(칸을 늘리던 재주를 바꿨다) 먼저 낀 것부터 남기고,
+    /// 장신구가 올린 최대 체력만큼 채운다.
+    fn fit_charms(&mut self) {
+        let before = self.world.player.stats.max_hp;
+        self.world.refresh_stats();
+        let slots = self.world.player.stats.charm_slots();
+        if self.world.inv.charms.len() > slots {
+            self.world.inv.charms.truncate(slots);
+            self.world.refresh_stats();
+        }
+        let gained = self.world.player.stats.max_hp - before;
+        if gained > 0 {
+            self.world.player.heal(gained);
+        }
+    }
+
+    /// 이야기 기록을 읽고 적는 장면: 이야기 런과 마을. `recording`(첫 시작 런만 — 통계·쓰러짐·런 수)보다 넓다:
+    /// 마을에서 한 일(낀 것·본 안내·등불·텃밭)도 기록이다. 개발 판은 기록 사본이라 슬롯에 쓰지 않는다(sandbox, 0269 B3).
+    fn story_record(s: Scenario) -> bool {
+        matches!(s, Scenario::Normal | Scenario::Village)
+    }
+
+    /// 낀 무기·장신구를 기록에(0327) — 마을·다음 런 시작 때 다시 낀다. 이야기 런과 마을만(개발 시나리오는 기록을 건드리지 않는다).
     pub(crate) fn remember_gear(&mut self) {
-        if !self.recording() {
+        if !Self::story_record(self.current) {
             return;
         }
         let ch = self.world.character;
@@ -1547,6 +1565,10 @@ impl App {
             .set_count(&crate::profile::key::gear_weapon(ch), w);
         self.profile
             .set_count(&crate::profile::key::gear_charms(ch), mask);
+        // 마을에는 방 경계 같은 저장 자리가 없다: 바로 적는다(같은 글이면 쓰지 않는다).
+        if self.current == Scenario::Village {
+            self.write_profile();
+        }
     }
 
     /// 첫 장면: 마을·지름길(숙련자)·오프닝 컷씬·튜토리얼·가장 깊은 곳·실의 꿈·이야기 미리보기.

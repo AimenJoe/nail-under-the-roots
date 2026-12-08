@@ -518,6 +518,8 @@ pub(super) fn draw_web(c: Vec2, time: f32, near: f32) {
         0.0,
         Color::new(0.80, 0.74, 0.92, 0.12 + 0.08 * near),
     );
+    // 부술 수 있다는 약속(0205)을 실 그물에도(0346 설문 3차 "이걸 부셔야 하는지 잘 인지되지 않음"): 부술 것과 같은 십자 반짝.
+    // 바닥에 구운 옅은 실 그물 무늬(`terrain::WEB_FLOOR_*`)는 반짝이지 않는다 — 걸리는 것과 무늬가 갈린다. 반짝은 그물 위에.
     // 받은 그림(`den.png`, 사장 2026-12-01 판정: 흐린 원판에 Y자)이 있으면 실 그물은 그것으로 — 바닥에 깔린 것이라 조금 비친다.
     if crate::art::draw_den_art(
         crate::art::DEN_WEB,
@@ -527,6 +529,7 @@ pub(super) fn draw_web(c: Vec2, time: f32, near: f32) {
         ),
         Color::new(1.0, 1.0, 1.0, 0.70 + 0.25 * near),
     ) {
+        super::props::break_glint(c, vec2(x - 3.0, y - 4.0), time);
         return;
     }
     for i in 0..6 {
@@ -538,6 +541,7 @@ pub(super) fn draw_web(c: Vec2, time: f32, near: f32) {
     }
     draw_ellipse_lines(x, y, 5.0, 3.0, 0.0, 1.0, dim);
     draw_circle(x, y, 1.5, silk);
+    super::props::break_glint(c, vec2(x - 3.0, y - 4.0), time);
 }
 
 /// 물이 들고 나는 곳(0275): 물줄기 끝 너머가 벽이면 벽 틈에서 솟는 물(물보라 줄), 바닥이면 그냥 둥글게 닫힌다.
@@ -1426,6 +1430,10 @@ pub(super) fn draw_fx(w: &World) {
                     1.0,
                     Color::new(color.r, color.g, color.b, 1.0 - p),
                 );
+            }
+            // 팩 효과 그림(0346): 칸 차례대로 한 번. 그림이 없으면 같은 자리의 코드 고리·불똥만 남는다.
+            FxKind::Sheet { vfx, turn, flip } => {
+                crate::vfx::draw(vfx, f.time, pos, turn, flip, false, WHITE);
             }
             FxKind::Spark { color } => {
                 let s = if p < 0.5 { 2.0 } else { 1.0 };

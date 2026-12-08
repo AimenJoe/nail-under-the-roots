@@ -2727,10 +2727,18 @@ mod tests {
         w.player.prev_pos = w.player.pos;
         w.adv.events.clear();
         let mut crossed = false;
+        let mut alerts = 0;
         for _ in 0..1200 {
             w.player.hp = 99;
             w.player.pos = nr.center();
+            let before: Vec<bool> = w.enemies.iter().map(|e| e.alerted).collect();
             w.tick(&crate::input::Actions::default());
+            alerts += w
+                .enemies
+                .iter()
+                .zip(&before)
+                .filter(|(e, was)| e.alerted && !**was)
+                .count();
             assert!(!w.room.doors_locked());
             if w.enemies.iter().any(|e| dungeon::room_at(e.pos) == nat) {
                 crossed = true;
@@ -2738,6 +2746,12 @@ mod tests {
             }
         }
         assert!(crossed, "20초 안에 문을 넘어 옆방까지 쫓아온다");
+        // 알아챔(0346): 쫓기 시작한 적 머리 위에 "!" — 적마다 한 번만.
+        assert!(
+            alerts > 0 && alerts <= w.enemies.len(),
+            "쫓기 시작하면 \"!\" {alerts}"
+        );
+        assert!(w.enemies.iter().any(|e| e.alerted));
         assert!(
             !w.adv.events.contains(&AdvEvent::RoomEntered),
             "쫓기는 동안은 방을 넘어도 저장 경계가 아니다"

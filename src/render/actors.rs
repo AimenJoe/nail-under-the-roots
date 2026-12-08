@@ -1431,11 +1431,22 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         enemy::State::Stunned { time: st } => {
             frame = F::HURT;
-            // 머리 위에 노란 점이 돈다.
-            let a = st * 12.0;
-            let s = pos + vec2(a.cos(), a.sin() * 0.5) * (r + 3.0) - vec2(0.0, r + 4.0);
+            // 머리 위에 별이 돈다(0346 팩 그림, 되풀이). 그림이 없으면 노란 점 하나.
             if marks {
-                draw_circle(s.x.round(), s.y.round(), 1.0, YELLOW);
+                let head = pos - vec2(0.0, r * 2.0 + 4.0);
+                if !crate::vfx::draw(
+                    crate::vfx::Vfx::Dizzy,
+                    100.0 - st,
+                    head,
+                    0,
+                    false,
+                    true,
+                    WHITE,
+                ) {
+                    let a = st * 12.0;
+                    let s = pos + vec2(a.cos(), a.sin() * 0.5) * (r + 3.0) - vec2(0.0, r + 4.0);
+                    draw_circle(s.x.round(), s.y.round(), 1.0, YELLOW);
+                }
             }
         }
         enemy::State::Charge { dir, .. } => {
@@ -1562,6 +1573,20 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         (_, enemy::State::Flip { .. }) => frame = F::HURT,
         (_, enemy::State::Lash { .. } | enemy::State::Puff { .. }) => frame = F::STRIKE,
         _ => {}
+    }
+    // 알아챔 "!"(0346): 열린 싸움의 적이 처음 쫓기 시작할 때 머리 위에서 톡 튀어 오른다.
+    if marks && e.alert > 0.0 {
+        let k = 1.0 - e.alert / t::ALERT_TIME;
+        let pop = if k < 0.15 {
+            (1.0 - k / 0.15) * 3.0
+        } else {
+            0.0
+        };
+        let head = pos - vec2(0.0, r * 2.0 + 7.0 + pop.round());
+        if !crate::uikit::draw_alert(head) {
+            draw_rectangle(head.x.round() - 1.0, head.y.round() - 4.0, 2.0, 5.0, ORANGE);
+            draw_rectangle(head.x.round() - 1.0, head.y.round() + 2.0, 2.0, 2.0, ORANGE);
+        }
     }
     if e.flying() {
         // 박쥐: 예고·내리꽂기·맞음이 아니면 늘 날갯짓(칸 0·1). 높이만큼 떠서 살랑인다(그림자는 바닥에 남는다).

@@ -1,0 +1,1115 @@
+use super::*;
+use crate::enemy::{Enemy, Kind};
+
+/// 무너지는 천장의 돌은 플레이어가 걸어 닿는 자리에만(사장 2026-12-04): 문이 잠긴 싸움방에서 벽에 붙어 서도
+/// 돌이 벽 너머 옆 방·벽 칸에 떨어지지 않는다. 비교 삼아 예전 뽑기(벽 밖으로 밀기만)가 벽 너머에 떨어뜨린 수도 센다.
+#[test]
+fn falling_rocks_land_only_where_the_player_can_walk() {
+    use crate::dungeon::{generate, room_rect, Params, RoomKind};
+    use crate::map::{Cell, TILE};
+    rand::srand(7);
+    let (mut bad_old, mut tried) = (0, 0);
+    for seed in 1..12u64 {
+        let prm = Params {
+            biome: Biome::Deep,
+            ..Params::classic(3)
+        };
+        let (d, mut room) = generate(seed, &prm);
+        room.set_doors_locked(true);
+        for r in d
+            .rooms
+            .iter()
+            .filter(|r| r.kind == RoomKind::Combat && !r.hall.any())
+        {
+            let area = room_rect(r.at);
+            let g = room.grid.as_ref().unwrap();
+            // 방 안의 바닥 칸마다 선다(벽에 붙은 칸이 벽 너머로 새던 자리).
+            let mut spots = Vec::new();
+            for y in (area.y / TILE) as usize..(area.bottom() / TILE) as usize {
+                for x in (area.x / TILE) as usize..(area.right() / TILE) as usize {
+                    if g.get(x, y) != Cell::Wall {
+                        spots.push(vec2(x as f32 * TILE + 8.0, y as f32 * TILE + 8.0));
+                    }
+                }
+            }
+            for me in spots {
+                let Some(reach) = crate::chase::Flow::build(&room, me) else {
+                    continue;
+                };
+                if !reach.reaches(me) {
+                    continue;
+                }
+                for _ in 0..4 {
+                    tried += 1;
+                    if let Some(p) = rock_spot(&room, &reach, me) {
+                        let (cx, cy) = ((p.x / TILE) as usize, (p.y / TILE) as usize);
+                        assert!(
+                            area.contains(p),
+                            "seed {seed}: 돌 {p} 이 잠긴 방 {area:?} 밖"
+                        );
+                        assert_ne!(g.get(cx, cy), Cell::Wall, "seed {seed}: 돌 {p} 이 벽 칸");
+                    }
+                    let a = rand::gen_range(0.0, std::f32::consts::TAU);
+                    let mut p = me + Vec2::from_angle(a) * rand::gen_range(0.0, t::ROCK_SPREAD);
+                    room.resolve_circle(&mut p, 6.0);
+                    bad_old += usize::from(!reach.reaches(p));
+                }
+            }
+        }
+    }
+    assert!(tried > 1000);
+    // 예전 뽑기는 이런 자리에 실제로 떨어뜨렸다(이 시험이 헛돌지 않는다).
+    assert!(
+        bad_old > 0,
+        "예전 뽑기가 한 번도 새지 않았다 — 시험이 고침을 보지 못한다"
+    );
+    eprintln!("돌 {tried}번 중 예전 뽑기가 닿지 않는 자리에 {bad_old}번");
+}
+
+/// 보스가 떨군 뿌리 심장(0327 15): `ROOT_HEART_KEEP`까지는 런을 넘어 남는 쪽(`kept_hearts`), 그 뒤로는 이번 런만.
+/// 어느 쪽이든 최대 체력은 하나씩 는다. 획득 창은 남는지를 안다.
+#[test]
+fn boss_hearts_are_kept_up_to_the_limit_then_count_for_the_run() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let base = w.player.stats.max_hp;
+    for _ in 0..3 {
+        w.juice.found.clear();
+        let at = w.player.pos;
+        w.loot
+            .push(crate::loot::Loot::place(LootKind::RootHeart, at));
+        for _ in 0..120 {
+            w.tick(&crate::input::Actions::default());
+        }
+        assert!(w.loot.iter().all(|l| l.kind != LootKind::RootHeart));
+    }
+    assert_eq!(w.inv.kept_hearts, t::ROOT_HEART_KEEP);
+    assert_eq!(w.inv.root_hearts, 3 - t::ROOT_HEART_KEEP);
+    assert_eq!(w.player.stats.max_hp, base + 3);
+    assert_eq!(w.juice.found, vec![Found::Heart(false)]);
+}
+
+fn collision_world(player_pos: Vec2) -> World {
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.pos = player_pos;
+    w
+}
+
+#[test]
+fn player_and_walking_enemy_split_overlap_evenly() {
+    let player_pos = vec2(160.0, 88.0);
+    let mut w = collision_world(player_pos);
+    let mut enemy = Enemy::new(Kind::FieldMouse, player_pos);
+    let distance = w.player.radius() + enemy.radius() - 8.0;
+    enemy.pos = player_pos + vec2(distance, 0.0);
+    let enemy_pos = enemy.pos;
+    let half_overlap = 4.0;
+    w.enemies.push(enemy);
+
+    w.push_enemies_from_player();
+
+    assert!((w.player.pos.x - (player_pos.x - half_overlap)).abs() < 1e-4);
+    assert!((w.enemies[0].pos.x - (enemy_pos.x + half_overlap)).abs() < 1e-4);
+    assert!(
+        (w.enemies[0].pos.distance(w.player.pos) - w.player.radius() - w.enemies[0].radius()).abs()
+            < 1e-4
+    );
+}
+
+#[test]
+fn player_is_pushed_by_boss_but_boss_stays_fixed() {
+    let player_pos = vec2(160.0, 88.0);
+    let mut w = collision_world(player_pos);
+    let mut boss = Enemy::new(Kind::Chief, player_pos);
+    let overlap = 8.0;
+    boss.pos = player_pos + vec2(w.player.radius() + boss.radius() - overlap, 0.0);
+    let boss_pos = boss.pos;
+    w.enemies.push(boss);
+
+    w.push_enemies_from_player();
+
+    assert_eq!(w.enemies[0].pos, boss_pos);
+    assert!((w.player.pos.x - (player_pos.x - overlap)).abs() < 1e-4);
+}
+
+#[test]
+fn eating_player_still_collides_with_walking_enemies() {
+    let player_pos = vec2(160.0, 88.0);
+    let mut w = collision_world(player_pos);
+    w.player.state = player::State::Eat {
+        item: crate::items::Consumable::Berry,
+        time: 0.1,
+    };
+    let mut enemy = Enemy::new(Kind::FieldMouse, player_pos);
+    enemy.pos = player_pos + vec2(w.player.radius() + enemy.radius() - 8.0, 0.0);
+    w.enemies.push(enemy);
+
+    w.push_enemies_from_player();
+
+    assert!(w.player.pos.x < player_pos.x);
+    assert!(w.enemies[0].pos.x > player_pos.x);
+}
+
+#[test]
+fn dodging_or_burrowing_player_passes_through_enemies() {
+    let player_pos = vec2(160.0, 88.0);
+    for state in [
+        player::State::Hop {
+            time: 0.1,
+            dir: vec2(1.0, 0.0),
+        },
+        player::State::Burrow { time: 0.1 },
+    ] {
+        let mut w = collision_world(player_pos);
+        w.player.state = state;
+        let mut enemy = Enemy::new(Kind::FieldMouse, player_pos);
+        enemy.pos = player_pos + vec2(2.0, 0.0);
+        let enemy_pos = enemy.pos;
+        w.enemies.push(enemy);
+
+        w.push_enemies_from_player();
+
+        assert_eq!(w.player.pos, player_pos);
+        assert_eq!(w.enemies[0].pos, enemy_pos);
+    }
+}
+
+#[test]
+fn player_passes_flying_burrowed_and_arriving_enemies() {
+    let player_pos = vec2(160.0, 88.0);
+    let mut w = collision_world(player_pos);
+    let bat = Enemy::new(Kind::Bat, player_pos + vec2(2.0, 0.0));
+    let mut burrowed = Enemy::new(Kind::Momo, player_pos + vec2(0.0, 2.0));
+    burrowed.state = enemy::State::Under { time: 0.1 };
+    let mut arriving = Enemy::new(Kind::FieldMouse, player_pos + vec2(-2.0, 0.0));
+    arriving.arrive(enemy::Entry::Burrow, 0.5);
+    let positions = [bat.pos, burrowed.pos, arriving.pos];
+    w.enemies.extend([bat, burrowed, arriving]);
+
+    w.push_enemies_from_player();
+
+    assert_eq!(w.player.pos, player_pos);
+    for (enemy, pos) in w.enemies.iter().zip(positions) {
+        assert_eq!(enemy.pos, pos);
+    }
+}
+
+#[test]
+fn player_enemy_collision_resolves_against_room_walls() {
+    let mut w = collision_world(vec2(160.0, 88.0));
+    let r = w.room.inner.right();
+    let mut enemy = Enemy::new(Kind::FieldMouse, vec2(r, 88.0));
+    enemy.pos.x = r - enemy.radius() - 1.0;
+    let overlap = 8.0;
+    w.player.pos.x = enemy.pos.x - w.player.radius() - enemy.radius() + overlap;
+    let player_pos = w.player.pos;
+    w.enemies.push(enemy);
+
+    w.push_enemies_from_player();
+
+    assert!((w.enemies[0].pos.x - (r - w.enemies[0].radius())).abs() < 1e-4);
+    assert!((w.player.pos.x - (player_pos.x - overlap / 2.0)).abs() < 1e-4);
+    assert!(!w.room.is_solid(w.enemies[0].pos, w.enemies[0].radius()));
+    assert!(!w.room.is_solid(w.player.pos, w.player.radius()));
+}
+
+/// 토끼풀(0165): 발 구르기는 충격파 + 플레이어 둘레에 실 그물, 고치는 발톱이 튕기며 한마디, 실 한 가닥은 받아치면
+/// 쥬시 지렁이(0200): 들고 쓰러지면 그 틱에 먹고 일어난다. 없으면 쓰러진 그대로.
+#[test]
+fn juicy_worm_revives_on_death() {
+    use crate::enemy::Projectile;
+    let hit = |w: &mut World| {
+        let at = w.player.pos;
+        w.projectiles.push(Projectile {
+            pos: at,
+            prev_pos: at,
+            vel: Vec2::ZERO,
+            alive: true,
+            friendly: false,
+        });
+    };
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.hp = 1;
+    w.player.invuln = 0.0;
+    assert!(w.inv.bag.add(Consumable::Worm));
+    hit(&mut w);
+    w.tick(&Actions::default());
+    // 바로 일어나지 않고 잠깐 눕는다(0243): 쓰러진 게 보이고, 그동안은 안 맞는다.
+    assert!(
+        matches!(w.player.state, player::State::Revive { .. }),
+        "누워서 지렁이를 먹는다"
+    );
+    assert!(w.player.is_alive() && w.player.is_invulnerable());
+    assert!(w.juice.audio.played(sfx::Id::Die));
+    for _ in 0..((t::REVIVE_DOWN_TIME + t::REVIVE_HITSTOP + 0.2) * 60.0) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        matches!(w.player.state, player::State::Free),
+        "다 먹고 일어난다"
+    );
+    assert!(w.player.hp > 1 && w.player.invuln > 0.0);
+    assert!(!w.inv.bag.take(Consumable::Worm), "지렁이는 먹었다");
+    assert!(w.juice.toast.is_some());
+    // 지렁이가 없으면 쓰러진다.
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.hp = 1;
+    w.player.invuln = 0.0;
+    hit(&mut w);
+    w.tick(&Actions::default());
+    assert!(!w.player.is_alive());
+}
+
+/// 바닥 함정(0258): 가시뿌리 덤불은 돌진하지 않는 두꺼비도 찌르고(간격을 두고), 나는 박쥐는 덤불·플레이어가 깐
+/// 가시 덤불 어느 것에도 안 다친다.
+#[test]
+fn floor_traps_prick_walkers_not_fliers() {
+    use crate::enemy::State;
+    let mut w = World::new();
+    w.enemies.clear();
+    let toad = w.player.pos + vec2(80.0, 0.0);
+    let bat = w.player.pos + vec2(-80.0, 0.0);
+    w.spawn_mob(Kind::Toad, toad);
+    w.spawn_mob(Kind::Bat, bat);
+    w.room.thorns = vec![toad, bat];
+    for e in &mut w.enemies {
+        e.state = State::Rest { time: 5.0 };
+    }
+    let hp: Vec<i32> = w.enemies.iter().map(|e| e.hp).collect();
+    let mut deaths = Vec::new();
+    w.thorn_pricks(&mut deaths);
+    assert!(w.enemies[0].hp < hp[0], "두꺼비도 덤불 위면 찔린다");
+    assert_eq!(w.enemies[1].hp, hp[1], "나는 박쥐는 안 찔린다");
+    let after = w.enemies[0].hp;
+    w.thorn_pricks(&mut deaths);
+    assert_eq!(w.enemies[0].hp, after, "다시 찔리기까지 사이가 있다");
+    // 플레이어가 깐 가시 덤불도 박쥐는 그냥 지나간다.
+    w.room.thorns.clear();
+    w.toss.patches.push(crate::world::toss::Patch {
+        pos: w.enemies[1].pos,
+        left: 3.0,
+        pulse: 0.0,
+    });
+    w.tick_toss(t::TICK_DT, false, &mut deaths);
+    assert_eq!(w.enemies[1].hp, hp[1]);
+}
+
+/// 닿기 직전 받아치기(0258): 돌진은 `PARRY_REACH` 안에서 다가오면, 두꺼비 혀는 뻗어 올 줄 위면 — 혀끝·몸이 닿기
+/// 전에 받아친다(창이 닿는 순간보다 앞에).
+#[test]
+fn parry_meets_charges_and_tongues_before_they_land() {
+    use crate::enemy::State;
+    let mut w = World::new();
+    w.enemies.clear();
+    let p = w.player.pos;
+    let right = vec2(1.0, 0.0);
+    let gap = w.player.radius() + 6.0 + t::PARRY_REACH * 0.5;
+    w.spawn_mob(Kind::FieldMouse, p + right * gap);
+    w.enemies[0].state = State::Charge {
+        time: 0.0,
+        dir: -right,
+    };
+    w.player.open_parry_for_test(right);
+    w.hit_player(&[], &[]);
+    assert!(
+        matches!(w.enemies[0].state, State::Stunned { .. }),
+        "닿기 전에 받아쳤다 {:?}",
+        w.enemies[0].state
+    );
+    let mut w = World::new();
+    w.enemies.clear();
+    w.spawn_mob(Kind::Toad, p + right * 60.0);
+    w.enemies[0].state = State::Lash {
+        time: 0.0,
+        dir: -right,
+    };
+    w.player.open_parry_for_test(right);
+    w.hit_player(&[], &[]);
+    assert!(
+        matches!(w.enemies[0].state, State::Stunned { .. }),
+        "혀가 뻗기 시작한 순간에도 받아친다"
+    );
+}
+
+/// 무무의 두 겹 물결(0275 P5): 둘째 고리는 늦게 퍼지고, 걷는 플레이어는 고리마다 한 번씩 맞을 수 있다.
+#[test]
+fn mumu_double_slam_rings_follow_each_other() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let at = w.player.pos + vec2(40.0, 0.0);
+    w.enemy_events.push(enemy::Event::Slam(at, true));
+    w.enemy_events();
+    assert_eq!(w.hazards.waves.len(), 2);
+    assert!(w.hazards.waves[1].time < 0.0 && w.hazards.waves[1].radius() == 0.0);
+    w.player.hp = 9;
+    let hp0 = w.player.hp;
+    for _ in 0..120 {
+        for wv in w.hazards.waves.iter_mut() {
+            wv.time += t::TICK_DT;
+        }
+        w.player.invuln = 0.0;
+        w.hit_player(&[], &[]);
+    }
+    assert_eq!(hp0 - w.player.hp, 2, "고리마다 한 번");
+}
+
+/// 소금쟁이 물결(0275 P4): 퍼지는 고리가 걷는 플레이어를 지날 때 한 번 아프고, 땅속이면 지나간다.
+#[test]
+fn strider_ripple_hits_walkers_once_and_passes_burrowers() {
+    let run = |burrow: bool| {
+        let mut w = World::new();
+        w.enemies.clear();
+        if burrow {
+            w.player.state = crate::player::State::Burrow { time: 0.0 };
+        }
+        let at = w.player.pos + vec2(30.0, 0.0);
+        w.hazards.waves.push(Wave::ripple(at, true));
+        let hp0 = w.player.hp;
+        for _ in 0..90 {
+            for wv in w.hazards.waves.iter_mut() {
+                wv.time += t::TICK_DT;
+            }
+            w.hit_player(&[], &[]);
+        }
+        hp0 - w.player.hp
+    };
+    assert_eq!(run(false), 1, "걸으면 한 번");
+    assert_eq!(run(true), 0, "땅속은 지나간다");
+}
+
+/// 토끼풀이 멈칫하고 아니면 끌려간다.
+#[test]
+fn clover_thump_drops_webs_cocoons_bounce_and_thread_pulls_or_parries() {
+    use crate::combat::{Shape, StrikeKind};
+    let mut w = World::new();
+    let at = w.player.pos + vec2(0.0, -60.0);
+    w.thump_at(at);
+    assert_eq!(w.hazards.waves.len(), 1);
+    assert_eq!(w.room.webs.len(), t::CLOVER_WAVE_WEBS, "실 그물이 떨어진다");
+    assert!(w.juice.audio.played(sfx::Id::Impact));
+    // 고치: 튕기고 한마디.
+    let c = w.player.pos + vec2(20.0, 0.0);
+    w.hazards.cocoons.push(c);
+    w.juice.toast = None;
+    w.cocoon_hit(&Strike {
+        id: 7,
+        kind: StrikeKind::Claw(0),
+        shape: Shape::Circle { center: c, r: 4.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    });
+    assert!(w.juice.toast.is_some(), "고치는 때릴 수 없다");
+    assert!(w.juice.audio.played(sfx::Id::WallHit));
+    // 실 한 가닥: 줄 위에 서 있으면 끌려간다.
+    let mut e = Enemy::new(Kind::Clover, at);
+    e.hp = 10;
+    w.enemies.push(e);
+    w.thread_at(at, vec2(0.0, 1.0));
+    assert!(
+        w.player.vel.y < 0.0,
+        "토끼풀 쪽(위)으로 끌려간다 {:?}",
+        w.player.vel
+    );
+    assert!(w.hazards.thread_lash.is_some());
+    // 받아치면 토끼풀이 멈칫.
+    w.player.vel = Vec2::ZERO;
+    w.player.open_parry_for_test(vec2(0.0, -1.0));
+    let i = w
+        .enemies
+        .iter()
+        .position(|e| e.kind == Kind::Clover)
+        .unwrap();
+    let hp0 = w.enemies[i].hp;
+    w.thread_at(at, vec2(0.0, 1.0));
+    assert!(
+        matches!(w.enemies[i].state, enemy::State::Stunned { .. }) || w.enemies[i].hp < hp0,
+        "받아치기 {:?}",
+        w.enemies[i].state
+    );
+    assert!(w.juice.audio.played(sfx::Id::Parry));
+}
+
+/// 흰 실 그물(0165): 그물 위를 걸으면 느리고(처음엔 한마디), 땅속은 안 걸리고, 발톱이 닿으면 끊긴다.
+#[test]
+fn streams_push_walkers_but_not_the_burrowed_or_flying() {
+    // 플레이어: 서 있기만 해도 흐르는 쪽(+x)으로, 땅속이면 그대로. 처음엔 한마디.
+    let mut w = World::new();
+    let at = w.player.pos;
+    for dx in -1..=3 {
+        w.room
+            .streams
+            .push((at + vec2(dx as f32 * 16.0, 0.0), vec2(1.0, 0.0)));
+    }
+    let x0 = w.player.pos.x;
+    for _ in 0..30 {
+        w.stream_push_player(t::TICK_DT);
+    }
+    let moved = w.player.pos.x - x0;
+    let want = t::STREAM_PUSH * t::TICK_DT * 30.0;
+    assert!((moved - want).abs() < 0.5, "{moved} vs {want}");
+    assert!(w.juice.toast.is_some(), "처음엔 한마디");
+    w.player.pos = at;
+    w.player.state = crate::player::State::Burrow { time: 0.0 };
+    w.stream_push_player(t::TICK_DT);
+    assert_eq!(w.player.pos, at, "땅속은 물살 밑으로 지나간다");
+    // 적: 같은 적을 물살 있는 방·없는 방에서 돌려 흐르는 쪽으로 더 갔는지. 박쥐(나는 것)는 같다.
+    for (kind, pushed) in [(Kind::FieldMouse, true), (Kind::Bat, false)] {
+        let run = |stream: bool| {
+            let mut w = World::new();
+            w.player.pos = vec2(40.0, 40.0);
+            let e = vec2(150.0, 140.0);
+            w.enemies.clear();
+            w.spawn_enemy(kind, e);
+            if stream {
+                for dx in -2..=2 {
+                    w.room
+                        .streams
+                        .push((e + vec2(dx as f32 * 16.0, 0.0), vec2(1.0, 0.0)));
+                }
+            }
+            // 한 틱: 같은 적은 같은 걸음을 하고, 물살이 있으면 그 위에 한 틱만큼 더 밀린다(AI가 섞이지 않게).
+            w.tick_enemies(t::TICK_DT);
+            w.enemies[0].pos.x
+        };
+        let gap = run(true) - run(false);
+        if pushed {
+            let want = t::STREAM_PUSH * t::TICK_DT;
+            assert!((gap - want).abs() < 0.01, "{kind:?} 밀림 {gap} vs {want}");
+        } else {
+            assert!(gap.abs() < 0.01, "{kind:?}는 날아서 안 밀린다 {gap}");
+        }
+    }
+}
+
+#[test]
+fn silk_webs_slow_walking_and_are_cut_by_claws() {
+    use crate::combat::{Shape, StrikeKind};
+    let mut w = World::new();
+    let at = w.player.pos + vec2(0.0, -8.0);
+    w.room.webs.push(at);
+    let walk = Actions {
+        move_dir: vec2(0.0, -1.0),
+        ..Default::default()
+    };
+    let room = Room::new();
+    let y0 = w.player.pos.y;
+    w.web_tick();
+    assert!(w.player.slow, "그물 위에서 느리다");
+    assert!(w.juice.toast.is_some(), "처음엔 한마디");
+    w.player.update(&walk, &room, t::TICK_DT);
+    let slowed = y0 - w.player.pos.y;
+    // 땅속은 안 걸린다.
+    w.player.state = crate::player::State::Burrow { time: 0.0 };
+    w.web_tick();
+    assert!(!w.player.slow, "땅속은 지나간다");
+    w.player.state = crate::player::State::Free;
+    // 벗어나도 잠깐은 실이 발에 붙어 느리다(0346).
+    w.web_tick();
+    w.room.webs[0] = at + vec2(200.0, 0.0);
+    w.web_tick();
+    assert!(w.player.slow, "벗어난 직후엔 아직 느리다");
+    for _ in 0..(t::WEB_STICK / t::TICK_DT) as usize + 2 {
+        w.web_tick();
+    }
+    assert!(!w.player.slow, "조금 뒤엔 풀린다");
+    w.room.webs[0] = at;
+    // 발톱이 닿으면 끊긴다.
+    w.web_cut(&Strike {
+        id: 1,
+        kind: StrikeKind::Claw(0),
+        shape: Shape::Circle { center: at, r: 4.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    });
+    assert!(w.room.webs.is_empty(), "발톱이 그물을 끊는다");
+    assert!(w.juice.audio.played(sfx::Id::Unbind));
+    w.web_tick();
+    let y1 = w.player.pos.y;
+    w.player.update(&walk, &room, t::TICK_DT);
+    let free = y1 - w.player.pos.y;
+    assert!(!w.player.slow);
+    assert!(
+        free > slowed * 1.5,
+        "끊기면 다시 빨라진다 {free} vs {slowed}"
+    );
+}
+
+/// 마지막 굵은 실(사장 2026-12-04 "너무 순식간에 공격해서 패링이 거의 불가능함"): 끝이 다가오다 번쩍·'팅'이 난 뒤
+/// 사람 반응 시간(0.12~0.3초) 안에 공격 버튼을 누르면 — 할매 반대쪽을 보고 서 있어도 — 받아쳐 다 풀린다.
+/// 아무것도 안 누르면 끝이 닿을 때 감긴다(예고가 끝난 틱이 아니라).
+#[test]
+fn deep_final_thread_is_parried_by_pressing_after_the_cue() {
+    // 받아치기 창은 0.3초쯤(사장 2026-12-04 설문): '팅' 뒤 사람이 보고 누르는 0.25초가 한가운데, 너무 이르거나 늦으면 감긴다.
+    for delay in [
+        None,
+        Some(0.05),
+        Some(0.15),
+        Some(0.25),
+        Some(0.38),
+        Some(0.5),
+    ] {
+        let mut w = World::empty();
+        let c = w.player.pos + vec2(0.0, -90.0);
+        let mut d = Deep::new(c);
+        for k in &mut d.knots {
+            k.cut = true;
+        }
+        d.last_thread = true;
+        d.next_pull = 0.2;
+        w.deep = Some(d);
+        w.player.facing = vec2(0.0, 1.0); // 할매 반대쪽을 본다
+        let mut since_cue: Option<f32> = None;
+        let mut windup_over = None;
+        for _ in 0..(4.0 / t::TICK_DT) as usize {
+            let dd = w.deep.as_ref().unwrap();
+            if dd.done_t.is_some() || dd.wrapped > 0.0 {
+                break;
+            }
+            if let Some(p) = dd.pull {
+                if p.time >= p.windup() && windup_over.is_none() {
+                    windup_over = Some(p.time);
+                }
+                if p.cued && since_cue.is_none() {
+                    since_cue = Some(0.0);
+                }
+            }
+            let press = matches!((delay, since_cue), (Some(dl), Some(s)) if (s - dl).abs() < t::TICK_DT / 2.0);
+            let a = crate::input::Actions {
+                attack: press,
+                ..Default::default()
+            };
+            w.tick(&a);
+            if let Some(s) = since_cue.as_mut() {
+                *s += t::TICK_DT;
+            }
+        }
+        let dd = w.deep.as_ref().unwrap();
+        assert!(windup_over.is_some(), "예고가 끝났다");
+        assert!(since_cue.is_some(), "닿기 전에 번쩍·'팅'");
+        match delay {
+            Some(dl) if !(0.1..=0.4).contains(&dl) => {
+                assert!(
+                    dd.wrapped > 0.0,
+                    "번쩍 {dl}초 뒤면 너무 이르거나 늦어서 감긴다"
+                )
+            }
+            Some(dl) => assert!(dd.done_t.is_some(), "번쩍 {dl}초 뒤에 눌러 받아쳤다"),
+            None => assert!(dd.wrapped > 0.0, "안 누르면 끝이 닿을 때 감긴다"),
+        }
+    }
+}
+
+/// 할매 2단계(0233): 매듭이 하나 남으면 당기기 뒤에 곧바로 한 번 더, 그다음은 보통 사이.
+#[test]
+fn deep_last_knot_pulls_twice() {
+    let mut w = World::new();
+    let c = w.player.pos + vec2(0.0, -80.0);
+    w.player.pos = c + vec2(0.0, t::DEEP_PULL_REACH + 60.0); // 실이 닿지 않는 곳(감기지 않게)
+    w.deep = Some(Deep::new(c));
+    let ends = |w: &mut World| {
+        let d = w.deep.as_mut().unwrap();
+        d.next_pull = 0.0;
+        w.deep_tick(t::TICK_DT);
+        while w.deep.as_ref().unwrap().pull.is_some() {
+            w.deep_tick(t::TICK_DT);
+        }
+        w.deep.as_ref().unwrap().next_pull
+    };
+    assert!(ends(&mut w) > t::DEEP_ECHO_GAP, "매듭 셋: 보통 사이");
+    for k in w.deep.as_mut().unwrap().knots.iter_mut().take(2) {
+        k.cut = true;
+    }
+    assert_eq!(
+        ends(&mut w),
+        t::DEEP_ECHO_GAP,
+        "하나 남으면 곧바로 한 번 더"
+    );
+    assert!(ends(&mut w) > t::DEEP_ECHO_GAP, "그다음은 보통 사이");
+}
+
+/// 가장 깊은 곳(0162): 매듭은 평타 여섯(강공격은 두 배)에 끊기고, 당기기에 세 번 감기면 실에 잠긴다.
+/// 감기면 가장 가까운 매듭이 다시 조여진다. 셋 다 끊으면 잠시 뒤 엔딩.
+#[test]
+fn deep_knots_cut_and_three_wraps_put_you_to_sleep() {
+    use crate::adventure::AdvEvent;
+    use crate::combat::{Shape, StrikeKind};
+    let mut w = World::new();
+    let c = w.player.pos + vec2(0.0, -80.0);
+    w.deep = Some(Deep::new(c));
+    let strike = |id: u32, kind: StrikeKind, at: Vec2, damage: i32| Strike {
+        id,
+        kind,
+        shape: Shape::Circle { center: at, r: 4.0 },
+        damage,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    };
+    let k1 = w.deep.as_ref().unwrap().knots[1].pos;
+    let s0 = strike(1, StrikeKind::Claw(0), k1, 1);
+    w.deep_hit(&s0);
+    w.deep_hit(&s0);
+    assert_eq!(
+        w.deep.as_ref().unwrap().knots[1].hp,
+        t::DEEP_KNOT_HP - 1,
+        "같은 공격 번호는 한 번만"
+    );
+    for id in 2..=t::DEEP_KNOT_HP as u32 {
+        w.deep_hit(&strike(id, StrikeKind::Claw(0), k1, 1));
+    }
+    assert!(w.deep.as_ref().unwrap().knots[1].cut, "평타 여섯에 끊긴다");
+    let k0 = w.deep.as_ref().unwrap().knots[0].pos;
+    w.deep_hit(&strike(50, StrikeKind::Heavy, k0, 2));
+    assert_eq!(
+        w.deep.as_ref().unwrap().knots[0].hp,
+        t::DEEP_KNOT_HP - 2 * t::DEEP_HEAVY_MUL,
+        "강공격은 두 배"
+    );
+    // 당기기: 뻗는 틱에 줄 위에 서 있으면 감긴다. 감긴 동안 가장 가까운 매듭(0)이 다시 조여진다.
+    for n in 1..=t::DEEP_WRAPS {
+        // 매듭 0 쪽에 서서(1은 끊겼고 2는 반대편) 줄에 걸린다.
+        w.player.pos = c + (k0 - c).normalize() * 80.0;
+        let d = w.deep.as_mut().unwrap();
+        let dir = (w.player.pos - c).normalize();
+        d.pull = Some(Pull {
+            dir,
+            len: t::DEEP_PULL_REACH,
+            time: t::DEEP_PULL_WINDUP - 0.001,
+            fan: false,
+            big: false,
+            judged: false,
+            snapped: false,
+            cued: false,
+            back: None,
+        });
+        w.deep_tick(t::TICK_DT);
+        assert_eq!(w.deep.as_ref().unwrap().wraps, n, "감겼다");
+        if n == 1 {
+            assert_eq!(
+                w.deep.as_ref().unwrap().knots[0].hp,
+                t::DEEP_KNOT_HP,
+                "매듭이 다시 조여진다"
+            );
+        }
+        for _ in 0..((t::DEEP_WRAP_TIME / t::TICK_DT) as usize + 2) {
+            w.deep_tick(t::TICK_DT);
+        }
+    }
+    assert!(w.deep.as_ref().unwrap().asleep, "세 번이면 실에 잠긴다");
+    assert!(w.adv.events.contains(&AdvEvent::DeepSleep));
+    // 셋 다 끊으면 잠시 뒤 엔딩.
+    let mut w = World::new();
+    w.deep = Some(Deep::new(c));
+    w.deep.as_mut().unwrap().wraps = t::DEEP_WRAPS - 1; // 매듭 싸움에서 둘 감겼다
+    for (i, k) in w.deep.clone().unwrap().knots.iter().enumerate() {
+        for id in 0..t::DEEP_KNOT_HP as u32 {
+            w.deep_hit(&strike(
+                100 + i as u32 * 10 + id,
+                StrikeKind::Claw(0),
+                k.pos,
+                1,
+            ));
+        }
+    }
+    assert!(w.deep.as_ref().unwrap().all_cut());
+    // 0263: 매듭 둘을 끊는 동안 길의 주인 그림자(도토·콩이)가 나왔다 — 떨어뜨리는 것 없이 시간이 되면 풀린다.
+    let shades: Vec<Kind> = w
+        .enemies
+        .iter()
+        .filter(|e| e.shade > 0.0)
+        .map(|e| e.kind)
+        .collect();
+    assert_eq!(shades, vec![Kind::Doto, Kind::Kongi]);
+    assert!(!w.room.webs.is_empty(), "첫 매듭 뒤 바닥에 실 그물");
+    // 셋째 매듭 뒤에는 바로 풀리지 않는다: 가장 굵은 실을 받아쳐야(0263 D).
+    assert!(w.deep.as_ref().unwrap().last_thread);
+    assert_eq!(
+        w.deep.as_ref().unwrap().wraps,
+        0,
+        "마지막 실은 감긴 수를 새로 센다"
+    );
+    for _ in 0..((t::DEEP_DONE_DELAY / t::TICK_DT) as usize + 2) {
+        w.deep_tick(t::TICK_DT);
+        if w.deep.as_ref().unwrap().wrapped > 0.0 {
+            break;
+        }
+    }
+    assert!(
+        !w.adv.events.contains(&AdvEvent::DeepDone),
+        "피하기만 해서는 안 풀린다"
+    );
+    let mut w = World::new();
+    let mut d = Deep::new(c);
+    for k in &mut d.knots {
+        k.cut = true;
+    }
+    d.last_thread = true;
+    d.next_pull = 0.0;
+    w.deep = Some(d);
+    w.player.pos = c + vec2(0.0, 60.0);
+    w.deep_tick(t::TICK_DT);
+    let p = w.deep.as_ref().unwrap().pull.expect("굵은 실");
+    assert!(
+        p.big && !p.fan && p.windup() > t::DEEP_PULL_WINDUP,
+        "예고가 더 길다"
+    );
+    // 끝이 눈에 보이게 다가온다(사장 2026-12-04): 예고가 끝난 틱에는 아직 안 닿고, 끝이 몸 앞까지 와야 받아친다.
+    let (pp, pr) = (w.player.pos, w.player.radius());
+    let eta = |w: &World| {
+        let d = w.deep.as_ref().unwrap();
+        d.pull.and_then(|p| p.arrival(d.center, pp, pr))
+    };
+    let mut cued_before = None;
+    while eta(&w).is_some_and(|e| e > 0.1) {
+        w.deep_tick(t::TICK_DT);
+        let p = w.deep.as_ref().unwrap().pull.unwrap();
+        if p.cued && cued_before.is_none() {
+            cued_before = eta(&w);
+        }
+        assert_eq!(
+            w.deep.as_ref().unwrap().wraps,
+            0,
+            "끝이 닿기 전에는 안 감긴다"
+        );
+    }
+    let p = w.deep.as_ref().unwrap().pull.unwrap();
+    assert!(
+        p.time > p.windup() + 0.15,
+        "예고 뒤 끝이 다가오는 시간이 보인다"
+    );
+    assert!(
+        cued_before.is_some_and(|e| e > t::PARRY_WINDOW),
+        "닿기 전에 번쩍·'팅' — 보고 눌러도 받아치기 창에 든다"
+    );
+    // 닿기 0.1초 전에 휘두르면 끝이 닿는 틱에 받아친다.
+    w.player.open_parry_for_test(vec2(0.0, -1.0));
+    // 받아치면 끝이 튕겨 할매에게 되돌아가고(사장 2026-12-04), 할매에 닿으면 다 풀린다.
+    let mut back = Vec::new();
+    for _ in 0..60 {
+        w.deep_tick(t::TICK_DT);
+        let d = w.deep.as_ref().unwrap();
+        if d.done_t.is_some() || d.wraps > 0 {
+            break;
+        }
+        if let Some(left) = d.pull.and_then(|p| p.back) {
+            back.push(left);
+        }
+    }
+    assert!(
+        w.deep.as_ref().unwrap().done_t.is_some(),
+        "받아치면 다 풀린다"
+    );
+    assert!(
+        back.len() >= 3 && back.windows(2).all(|x| x[1] < x[0]),
+        "받아친 끝이 할매 쪽으로 되돌아간 뒤에 풀린다 {back:?}"
+    );
+    for _ in 0..((t::DEEP_DONE_DELAY / t::TICK_DT) as usize + 2) {
+        w.deep_tick(t::TICK_DT);
+    }
+    assert!(w.adv.events.contains(&AdvEvent::DeepDone));
+    assert!(
+        w.juice.audio.count(sfx::Id::Unbind) >= 3,
+        "놓아주기: 매듭 셋 + 할매의 실이 풀리는 소리가 더 난다(0163) {:?}",
+        w.juice.audio
+    );
+    assert!(
+        w.juice
+            .fx
+            .iter()
+            .any(|f| matches!(f.kind, FxKind::Petal { .. })),
+        "흰 꽃잎"
+    );
+}
+
+/// 길의 샘(0159): 들어서는 게 아니라 발을 담가야 가득 회복, 한 번만.
+#[test]
+fn spring_heals_once_when_stepped_in() {
+    let mut w = World::new();
+    let c = w.player.pos;
+    w.spring = Some(Spring {
+        pos: c + vec2(60.0, 0.0),
+        drunk: false,
+    });
+    w.player.hp = 1;
+    assert!(!w.spring_tick(), "멀리서는 아무 일 없다");
+    assert_eq!(w.player.hp, 1);
+    w.player.pos = c + vec2(60.0 + t::SPRING_RADIUS - 1.0, 0.0);
+    assert!(w.spring_tick(), "발을 담그면 회복");
+    assert_eq!(w.player.hp, w.player.stats.max_hp);
+    assert_eq!(w.stats.springs, 1);
+    assert!(w.spring.unwrap().drunk);
+    w.player.hp = 1;
+    assert!(!w.spring_tick(), "한 번만");
+    assert_eq!(w.player.hp, 1);
+}
+
+/// 입자 효과 설정(0141): 새 장식 효과는 비율만큼 고르게 남고, 공격 범위 고리는 늘 남는다. 한 번 거른 것은 다시 거르지 않는다.
+#[test]
+fn effects_setting_thins_decorative_fx_but_keeps_rings() {
+    let dust = |x: f32| Fx {
+        pos: vec2(x, 0.0),
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur: 1.0,
+        kind: FxKind::Puff {
+            r0: 1.0,
+            r1: 2.0,
+            color: WHITE,
+        },
+    };
+    let ring = Fx {
+        pos: Vec2::ZERO,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur: 1.0,
+        kind: FxKind::Ring {
+            r0: 1.0,
+            r1: 20.0,
+            color: WHITE,
+        },
+    };
+    let mut w = World::new();
+    w.juice.effects = 0.5;
+    w.juice.fx.extend((0..10).map(|i| dust(i as f32)));
+    w.juice.fx.push(ring);
+    w.thin_fx();
+    assert_eq!(w.juice.fx.len(), 6, "먼지 열 중 다섯 + 고리");
+    assert!(w
+        .juice
+        .fx
+        .iter()
+        .any(|f| matches!(f.kind, FxKind::Ring { .. })));
+    // 이미 거른 것은 그대로, 새로 붙은 것만 거른다.
+    w.juice.fx.extend((0..4).map(|i| dust(i as f32)));
+    w.thin_fx();
+    assert_eq!(w.juice.fx.len(), 8);
+    // 0이면 장식은 하나도 남지 않는다.
+    w.juice.effects = 0.0;
+    w.juice.fx.extend((0..5).map(|i| dust(i as f32)));
+    w.thin_fx();
+    assert_eq!(w.juice.fx.len(), 8);
+}
+
+/// 쓰러진 포자버섯의 구름은 예고 뒤에(0254): 그 자리에 서 있어도 `SPORE_DEATH_DELAY` 동안은 아프지 않다.
+#[test]
+fn spore_cap_death_cloud_waits_for_its_tell() {
+    let mut w = World::new();
+    let at = w.player.pos;
+    w.settle_deaths(vec![(at, Kind::SporeCap)]);
+    assert!(
+        w.hazards.clouds.iter().all(|c| c.time < 0.0),
+        "곧바로 퍼지지 않는다"
+    );
+    let hp = w.player.hp;
+    let ticks = ((t::SPORE_DEATH_DELAY + t::SPORE_CLOUD_GRACE) / t::TICK_DT) as usize - 2;
+    for _ in 0..ticks {
+        w.tick(&crate::input::Actions::default());
+    }
+    assert_eq!(w.player.hp, hp, "예고·퍼지는 동안은 안 아프다");
+    for _ in 0..30 {
+        w.tick(&crate::input::Actions::default());
+    }
+    assert!(w.player.hp < hp, "그 뒤 구름 안이면 아프다");
+}
+
+/// 독구름은 스며드는 피해(0264): 체력은 깎이고 무적이 붙지만, 밀리지 않고(넉백) 로직 시계도 멈추지 않으며(히트스톱)
+/// 걷던 걸음·휘두르던 타가 끊기지 않는다. 같은 자리의 가시 덤불(몸으로 받는 위험)은 여전히 밀치고 멈춘다.
+#[test]
+fn spore_cloud_hurts_without_knockback_or_stagger() {
+    use crate::input::Actions;
+    let walk = Actions {
+        move_dir: vec2(1.0, 0.0),
+        ..Default::default()
+    };
+    let mut w = World::new();
+    w.no_damage = false;
+    let hp = w.player.hp;
+    let at = w.player.pos;
+    w.hazards.clouds.push(Cloud {
+        pos: at,
+        time: t::SPORE_CLOUD_GRACE + 0.05,
+    });
+    w.tick(&walk);
+    assert_eq!(w.player.hp, hp - 1, "구름의 피해는 그대로");
+    assert!(
+        w.player.invuln > 0.0,
+        "구름 속에서 매 틱 맞지 않게 무적은 그대로"
+    );
+    assert!(
+        w.player.vel.length() < 1.0,
+        "밀리지 않는다: {:?}",
+        w.player.vel
+    );
+    assert!(w.juice.feel.hitstop <= 0.0, "로직 시계를 멈추지 않는다");
+    assert!(!w.player.knocked, "맞은 자세(경직 그림)도 없다");
+    let x = w.player.pos.x;
+    w.tick(&walk);
+    assert!(w.player.pos.x > x, "걸음이 이어진다");
+
+    // 휘두르던 타는 끊기지 않는다.
+    let mut w = World::new();
+    w.no_damage = false;
+    w.tick(&Actions {
+        attack: true,
+        ..Default::default()
+    });
+    assert!(matches!(w.player.state, player::State::Attack { .. }));
+    let at = w.player.pos;
+    w.hazards.clouds.push(Cloud {
+        pos: at,
+        time: t::SPORE_CLOUD_GRACE + 0.05,
+    });
+    let hp = w.player.hp;
+    w.tick(&Actions::default());
+    assert_eq!(w.player.hp, hp - 1);
+    assert!(
+        matches!(w.player.state, player::State::Attack { .. }),
+        "{:?}",
+        w.player.state
+    );
+
+    // 몸으로 받는 위험(덤불)은 예전대로 밀치고 멈춘다.
+    let mut w = World::new();
+    w.no_damage = false;
+    let at = w.player.pos;
+    w.room.thorns.push(at);
+    w.tick(&Actions::default());
+    assert!(w.player.vel.length() > 100.0, "덤불은 밀친다");
+    assert!(w.juice.feel.hitstop > 0.0, "덤불은 멈춘다");
+    assert!(w.player.knocked);
+}
+
+/// 혀 줄 맞기(0146): 선분까지 거리.
+#[test]
+fn distance_to_tongue_segment() {
+    let (a, b) = (vec2(0.0, 0.0), vec2(10.0, 0.0));
+    assert_eq!(dist_to_segment(vec2(5.0, 3.0), a, b), 3.0);
+    assert_eq!(dist_to_segment(vec2(-4.0, 0.0), a, b), 4.0);
+    assert_eq!(dist_to_segment(vec2(13.0, 4.0), a, b), 5.0);
+}
+
+/// 나는 박쥐는 솟구치기에 밀리지 않는다(0146).
+#[test]
+fn emerge_push_skips_flying_bats() {
+    let o = vec2(100.0, 100.0);
+    let mut es = vec![Enemy::new(Kind::Bat, o + vec2(20.0, 0.0))];
+    emerge_push(&mut es, o, vec2(1.0, 0.0), 3, t::EMERGE_PUSH_RADIUS);
+    assert_eq!(es[0].vel, Vec2::ZERO);
+}
+
+/// 밀쳐내기(0090): 둘레의 잡몹은 피해 없이 바깥으로 밀리고 멈춘다. 가까울수록 세다. 이미 맞은 적·보스·멀리 있는 적은 그대로.
+#[test]
+fn emerge_pushes_nearby_mobs_outward_without_damage() {
+    let o = vec2(100.0, 100.0);
+    let mut es = vec![
+        Enemy::new(Kind::FieldMouse, o + vec2(30.0, 0.0)),
+        Enemy::new(Kind::FieldMouse, o + vec2(0.0, -44.0)),
+        Enemy::new(Kind::FieldMouse, o + vec2(90.0, 0.0)),
+        Enemy::new(Kind::Chief, o + vec2(-30.0, 0.0)),
+        Enemy::new(Kind::FieldMouse, o + vec2(10.0, 0.0)),
+    ];
+    es[4].last_hit_by = 7; // 솟구치기에 이미 맞은 적
+    let hp: Vec<i32> = es.iter().map(|e| e.hp).collect();
+    emerge_push(&mut es, o, vec2(1.0, 0.0), 7, t::EMERGE_PUSH_RADIUS);
+    assert!(
+        es[0].vel.x > 0.0 && es[0].vel.y.abs() < 1e-3,
+        "오른쪽 적은 오른쪽으로"
+    );
+    assert!(es[1].vel.y < 0.0, "위쪽 적은 위로");
+    assert!(es[0].vel.length() > es[1].vel.length(), "가까울수록 세게");
+    assert_eq!(es[2].vel, Vec2::ZERO, "반지름 밖은 그대로");
+    assert_eq!(es[3].vel, Vec2::ZERO, "보스는 버틴다");
+    assert_eq!(es[4].vel, Vec2::ZERO, "이미 맞은 적은 또 밀지 않는다");
+    for (e, h) in es.iter().zip(hp) {
+        assert_eq!(e.hp, h, "밀쳐내기는 피해가 없다");
+    }
+    assert!(matches!(es[0].state, crate::enemy::State::Stunned { .. }));
+}
+
+/// 부술 수 있는 것(0175): 공격이 닿으면 빠지고 막던 자리가 풀리며 소리·흙덩이, 닿지 않으면 그대로. 꿈에서는 빈손.
+#[test]
+fn breakables_break_on_a_strike_and_stop_blocking() {
+    use crate::combat::{Shape, StrikeKind};
+    use crate::room::{Breakable, Prop};
+    let mut w = World::new();
+    let c = w.player.pos + vec2(24.0, 0.0);
+    let rect = Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0);
+    w.room.add_prop(Prop {
+        rect,
+        kind: PropKind::Breakable(Breakable::RockPile),
+    });
+    assert!(w.room.solids.contains(&rect), "소품은 막는다");
+    let strike = |at: Vec2| Strike {
+        id: 9,
+        kind: StrikeKind::Claw(0),
+        shape: Shape::Circle { center: at, r: 4.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    };
+    let brk = |w: &World| {
+        w.room
+            .props
+            .iter()
+            .filter(|p| matches!(p.kind, PropKind::Breakable(_)))
+            .count()
+    };
+    w.prop_break(&strike(c + vec2(40.0, 0.0)));
+    assert_eq!(brk(&w), 1, "안 닿으면 그대로");
+    let fx_before = w.juice.fx.len();
+    w.prop_break(&strike(c + vec2(6.0, 0.0)));
+    assert_eq!(brk(&w), 0, "깨졌다");
+    assert!(!w.room.solids.contains(&rect), "막던 자리가 풀린다");
+    assert!(w.juice.audio.played(sfx::Id::Break));
+    assert!(w.juice.fx.len() > fx_before, "흙덩이·먼지");
+    assert_eq!(w.stats.broken, 1);
+    // 꿈: 빈손. 여러 번 깨도 떨어지는 게 없다(첫 번째 것이 운으로 떨어뜨린 건 치운다).
+    w.loot.clear();
+    w.dream = true;
+    for _ in 0..30 {
+        w.room.add_prop(Prop {
+            rect,
+            kind: PropKind::Breakable(Breakable::Mound),
+        });
+        w.prop_break(&strike(c));
+    }
+    assert!(w.loot.is_empty(), "꿈에서는 아무것도 안 나온다");
+    // 깨어서는 운에 따라 나온다(서른 번이면 거의 확실히 하나는).
+    w.dream = false;
+    for _ in 0..30 {
+        w.room.add_prop(Prop {
+            rect,
+            kind: PropKind::Breakable(Breakable::Mound),
+        });
+        w.prop_break(&strike(c));
+    }
+    assert!(!w.loot.is_empty(), "운에 따라 소모품");
+}

@@ -41,6 +41,10 @@
 - EN: Edge to edge, burrow maps and light. The game now fills 16:10, 4:3 and ultrawide screens without black borders, with pixels still crisp. Enemies flash and chime just before they strike, floor warnings stand out on any ground, and root hearts from Path Keepers stay for the next run. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open.
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
+### 이 버전의 새로운 기능 (1.0.6 — 앞 판을 아직 내지 않았으면 그 글 끝에 이 문장을 붙여 1.0.6으로 낸다)
+- EN: Calmer burrow floors so enemies and warnings stand out, new hit effects (impact, purple sap, smoke, parry ring, dizzy stars), a "!" when an enemy starts chasing you, and stickier silk webs. Effect art: Super Pixel Effects Gigapack — Will Tice / unTied Games.
+- KO: 싸우는 굴의 바닥이 차분해져 적과 예고가 먼저 보이고, 센 타·보라 진액·연기·받아치기·어질 별 효과, 쫓아오기 시작한 적의 "!", 더 끈적한 흰 실 그물. 효과 그림: Super Pixel Effects Gigapack — Will Tice / unTied Games.
+
 ### 이 버전의 새로운 기능 (1.0.5 — 1.0.4를 아직 내지 않았으면 위 1.0.4 글 끝에 이 문장을 붙여 1.0.5로 낸다)
 - EN: The last thick thread in the deepest place now visibly travels toward you, with a flash, a chime and a roomier parry window. Either-or talent cards slide open on the Great Tree, falling rocks only land where you can walk, breakables drop fewer berries and chests give weapons and charms more often.
 - KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만, 부술 것의 산딸기는 덜·상자의 무기·장신구는 더 자주.

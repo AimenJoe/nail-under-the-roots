@@ -337,12 +337,75 @@ pub fn key(g: &Grid, b: Biome, paths: &[(Vec2, Vec2)]) -> u64 {
     h
 }
 
+/// 싸우는 바닥을 조용하게(0346 — 0345의 "차분한 들판"을 1장 굴에): 바닥이 바쁘면 적과 공격 예고가 묻힌다.
+/// 길의 굴·가장 깊은 곳만(`Baker::in_den`). 마을·쉼터·필드는 그대로(`LOUD`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Calm {
+    /// 바닥 잔 점(1px 밝고 어두운 풀)의 몫.
+    pub speck: f32,
+    /// 반대 재질 얼룩 안의 잔 점(흙·이끼·실의 결)의 몫.
+    pub grain: f32,
+    /// 얼룩 모양에 섞는 잔 잡음의 몫 — 작을수록 가장자리가 덜 들쭉날쭉하다.
+    pub ragged: f32,
+    /// 장식을 여섯에 몇 남기나: 빛나는 버섯(길잡이), 그 밖(꽃·풀포기·조약돌·뿌리·이끼).
+    pub glow: u32,
+    pub bits: u32,
+    /// 꽃 둘레에 더 피는 송이의 최대(0이면 무리 없이 한 포기).
+    pub cluster: u32,
+}
+
+/// 흰 실 굴 바닥에 실 그물을 굽는 칸의 몫과 진하기(0346 — 아홉 장 중 가장 밋밋하던 바닥).
+const WEB_FLOOR_CHANCE: f32 = 0.10;
+/// 설문 3차 "느려지는 녀석이랑 느려지지 않는 녀석이랑 구분이 필요한가?" → 0.40에서 0.28로 — 얼룩으로만 읽히게(걸리는 그물은 밝고 반짝인다).
+const WEB_FLOOR_A: f32 = 0.28;
+
+/// 예전 그대로(마을·쉼터·필드).
+pub const LOUD: Calm = Calm {
+    speck: 1.0,
+    grain: 1.0,
+    ragged: 0.25,
+    glow: 6,
+    bits: 6,
+    cluster: 2,
+};
+
+/// 지대마다 굴 바닥의 조용함. 빛나는 버섯은 어두운 지대일수록 많이 남긴다(길잡이, 0095).
+pub fn calm(b: Biome, den: bool) -> Calm {
+    if !den {
+        return LOUD;
+    }
+    let base = Calm {
+        speck: 0.35,
+        grain: 0.4,
+        ragged: 0.12,
+        glow: 2,
+        bits: 2,
+        cluster: 1,
+    };
+    match b {
+        Biome::Meadow | Biome::Roots | Biome::Water => base,
+        Biome::Deep => Calm { glow: 3, ..base },
+        // 흰 실 굴은 바닥 무늬를 실 그물이 맡는다(0346 2) — 얼룩의 결은 더 줄인다.
+        Biome::Silk => Calm {
+            grain: 0.25,
+            ragged: 0.08,
+            ..base
+        },
+    }
+}
+
 /// 칸의 장식(해시 + 무리 밀도). 굽기와 어둠 뒤 다시 그리기(빛나는 버섯)가 같은 것을 쓴다. (장식, 칸 안 x·y 어긋남)
-pub fn decor_at(b: Biome, cx: i32, cy: i32) -> Option<(Decor, f32, f32)> {
+/// `den`이면 `calm`대로 덜어 낸다(0346).
+pub fn decor_at(b: Biome, cx: i32, cy: i32, den: bool) -> Option<(Decor, f32, f32)> {
     let (roll, pick) = biome::hash01(cx, cy, 7);
     // 무리: 저주파 밀도 0.15~1.85배(꽃밭·빈 풀밭).
     let dens = 0.15 + 1.7 * vnoise(cx as f32, cy as f32, 4.5, 77);
     let d = b.decor((roll / dens).min(0.999), pick)?;
+    let c = calm(b, den);
+    let keep = if d == Decor::Mushroom { c.glow } else { c.bits };
+    if hash(cx, cy, 93) % 6 >= keep {
+        return None;
+    }
     let ox = ((pick >> 4) % 9) as f32 - 4.0;
     let oy = ((pick >> 8) % 7) as f32 - 3.0;
     Some((d, ox, oy))
@@ -499,6 +562,11 @@ pub struct Baker {
     water: Vec<bool>,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
+    /// 싸우는 곳(길의 굴·가장 깊은 곳)이면 바닥을 조용하게(0346).
+    den: bool,
+    calm: Calm,
+    /// 굴의 것 그림(`den.png`)의 CPU 사본 — 흰 실 굴 바닥의 옅은 실 그물(0346).
+    den_art: Option<Image>,
     img: Image,
 }
 
@@ -547,6 +615,9 @@ impl Baker {
             water_cells: Vec::new(),
             water: Vec::new(),
             wild: None,
+            den: false,
+            calm: LOUD,
+            den_art: None,
             img: Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 1.0)),
         }
     }
@@ -554,6 +625,19 @@ impl Baker {
     /// 바탕 들꽃 시트(0306, `assets/art/plants.png` 1줄 — CC0 SpiderDave). 없으면 찍지 않는다. 열쇠는 부르는 쪽이 섞는다.
     pub fn with_wild(mut self, plants: Option<&Image>) -> Self {
         self.wild = plants.cloned();
+        self
+    }
+
+    /// 싸우는 곳의 바닥(0346): 잔 점·얼룩의 결·장식을 덜어 낸다. 열쇠는 부르는 쪽이 섞는다.
+    pub fn in_den(mut self, den: bool) -> Self {
+        self.den = den;
+        self.calm = calm(self.b, den);
+        self
+    }
+
+    /// 굴의 것 그림(`den.png`, 0346): 흰 실 굴(싸우는 곳) 바닥에 실 그물 칸을 성기고 옅게 굽는다. 열쇠는 부르는 쪽이 섞는다.
+    pub fn with_den_art(mut self, den: Option<&Image>) -> Self {
+        self.den_art = den.cloned();
         self
     }
 
@@ -709,8 +793,9 @@ impl Baker {
             let (xf, yf) = (x as f32, y as f32);
             self.band_n[by * hw + bx] =
                 vnoise(xf, yf, 56.0, 3) * 0.7 + vnoise(xf, yf, 17.0, 4) * 0.3;
+            let rag = self.calm.ragged;
             self.patch_n[by * hw + bx] =
-                vnoise(xf, yf, 36.0, 6) * 0.75 + vnoise(xf, yf, 9.0, 7) * 0.25;
+                vnoise(xf, yf, 36.0, 6) * (1.0 - rag) + vnoise(xf, yf, 9.0, 7) * rag;
         }
     }
 
@@ -731,8 +816,10 @@ impl Baker {
             patch_n,
             water,
             img,
+            calm,
             ..
         } = self;
+        let Calm { speck, grain, .. } = *calm;
         let (w, h) = (*w, *h);
         let wu = w as usize;
         let is_water = |x: i32, y: i32| {
@@ -788,11 +875,12 @@ impl Baker {
                     pal.floor[0]
                 };
                 let r = rnd(x, y, 5);
-                if r < 0.055 {
+                if r < 0.055 * speck {
                     c = pal.floor[2];
-                } else if r < 0.075 {
+                } else if r < 0.075 * speck {
                     c = pal.floor[3];
-                } else if r > 0.94 && !is_solid(x, y - 1) && rnd(x, y + 1, 5) < 0.055 {
+                } else if r > 1.0 - 0.06 * speck && !is_solid(x, y - 1) && rnd(x, y + 1, 5) < 0.055
+                {
                     c = pal.floor[1];
                 }
                 // 반대 재질 얼룩.
@@ -800,14 +888,14 @@ impl Baker {
                 let edge = (p - pal.patch_at).abs() < 0.012;
                 if p > pal.patch_at && !(edge && checker(x, y)) {
                     let r = rnd(x, y, 8);
-                    c = if r < 0.18 {
+                    c = if r < 0.18 * grain {
                         pal.soil[1]
-                    } else if r < 0.26 {
+                    } else if r < 0.26 * grain {
                         pal.soil[2]
                     } else {
                         pal.soil[0]
                     };
-                    if !pal.patch_is_soil && r > 0.97 {
+                    if !pal.patch_is_soil && r > 1.0 - 0.03 * grain {
                         c = pal.floor[3];
                     }
                 }
@@ -866,9 +954,14 @@ impl Baker {
             img,
             fires,
             wild,
+            den,
+            calm,
+            den_art,
             ..
         } = self;
-        let (w, h, b) = (*w, *h, *b);
+        let (w, h, b, den, calm) = (*w, *h, *b, *den, *calm);
+        // 흰 실 굴 바닥의 옅은 실 그물(0346): 밟으면 느려지는 실 그물(`Room::webs`, 밝고 둥근 빛)과 헷갈리지 않게 바닥에 스민 빛깔로만.
+        let floor_web = den_art.as_ref().filter(|_| den && b == Biome::Silk);
         let bright = b.darkness().0 <= 0.0;
         // 장식 그림자(0102·0103): 발 자리에서 방향을 정하고, 바닥에 붙은 것일수록(꽃 < 조약돌 < 풀포기) 짧게.
         let shadow_for = |foot: Vec2, lift: f32| -> Option<crate::sunny::StampShadow> {
@@ -911,7 +1004,36 @@ impl Baker {
             if g.get_i(cx, cy) != Cell::Floor || wet.contains(&(cx, cy)) {
                 continue;
             }
-            let Some((d, ox, oy)) = decor_at(b, cx, cy) else {
+            if let Some(sheet) = floor_web {
+                if hash(cx, cy, 95) % 1000 < (WEB_FLOOR_CHANCE * 1000.0) as u32 {
+                    let q = hash(cx, cy, 96);
+                    let (x0, y0) = (
+                        cx * T - 4 + (q % 9) as i32,
+                        cy * T - 6 + ((q >> 4) % 7) as i32,
+                    );
+                    let flip = (q >> 8) & 1 == 1;
+                    let cell = (crate::art::DEN_WEB * crate::art::DEN_CELL as u32) as i32;
+                    let n = crate::art::DEN_CELL as i32;
+                    for sy in 0..n {
+                        for sx in 0..n {
+                            let tx = if flip { n - 1 - sx } else { sx };
+                            let s = sheet.get_pixel((cell + tx) as u32, sy as u32);
+                            let (x, y) = (x0 + sx, y0 + sy);
+                            if s.a < 0.5 || x < 0 || y < 0 || x >= w || y >= h || is_solid(x, y) {
+                                continue;
+                            }
+                            let i = idx(x, y) * 4;
+                            let mix = |d: u8, v: f32, t: f32| {
+                                (d as f32 * (1.0 - WEB_FLOOR_A) + v * t * 255.0 * WEB_FLOOR_A) as u8
+                            };
+                            img.bytes[i] = mix(img.bytes[i], s.r, ft.r);
+                            img.bytes[i + 1] = mix(img.bytes[i + 1], s.g, ft.g);
+                            img.bytes[i + 2] = mix(img.bytes[i + 2], s.b, ft.b);
+                        }
+                    }
+                }
+            }
+            let Some((d, ox, oy)) = decor_at(b, cx, cy, den) else {
                 // 빈 풀밭 칸에 가끔 작은 들꽃 한 포기(0306): 팩 꽃 무리와 섞여 들판이 덜 한결같게.
                 if let (Some(sheet), Biome::Meadow) = (wild.as_ref(), b) {
                     let roll = hash(cx, cy, 71);
@@ -964,7 +1086,7 @@ impl Baker {
                         d,
                         Decor::FlowerWhite | Decor::FlowerYellow | Decor::FlowerPink
                     ) {
-                        for k in 0..(pick >> 3) % 3 {
+                        for k in 0..(pick >> 3) % (calm.cluster + 1) as usize {
                             let set = match d {
                                 Decor::FlowerWhite => crate::sunny::FLOWERS_WHITE,
                                 Decor::FlowerYellow => crate::sunny::FLOWERS_BLUE,
@@ -1237,6 +1359,34 @@ mod tests {
     }
 
     /// 나눠 구워도(한 줄마다 멈춰도) 한 번에 구운 것과 같은 그림이다(0068).
+    /// 굴 바닥 조용히(0346): 싸우는 곳이 아니면 예전 그대로, 굴이면 장식은 예전 것의 부분집합(자리·종류는 같고 덜어 낼 뿐).
+    #[test]
+    fn calm_dens_only_thin_the_floor() {
+        for b in [
+            Biome::Meadow,
+            Biome::Roots,
+            Biome::Deep,
+            Biome::Silk,
+            Biome::Water,
+        ] {
+            assert_eq!(calm(b, false), LOUD);
+            let c = calm(b, true);
+            assert!(c.speck < 1.0 && c.grain < 1.0 && c.glow <= 6 && c.bits < 6);
+            let (mut loud, mut quiet) = (0, 0);
+            for cy in 0..40 {
+                for cx in 0..40 {
+                    let a = decor_at(b, cx, cy, false);
+                    if let Some(q) = decor_at(b, cx, cy, true) {
+                        assert_eq!(Some(q), a, "{b:?} {cx},{cy}");
+                        quiet += 1;
+                    }
+                    loud += usize::from(a.is_some());
+                }
+            }
+            assert!(quiet * 2 <= loud + 40, "{b:?}: {quiet} / {loud}");
+        }
+    }
+
     #[test]
     fn baking_in_steps_matches_one_go() {
         let g = room();

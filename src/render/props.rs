@@ -66,6 +66,7 @@ pub(super) fn decor_src(d: Decor) -> Rect {
 /// 바닥 칸마다 (x, y, 장식). 방 그림은 칸 해시로 정해져 프레임마다 같다. 격자 방은 보이는 바닥 칸만.
 pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
     let mut out = Vec::new();
+    let den = super::den_floor(w);
     let (cx0, cy0, cx1, cy1) = match &w.room.grid {
         Some(_) => {
             let (x0, y0) = (
@@ -102,7 +103,7 @@ pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
                 continue;
             }
             // 구운 지도와 같은 자리(무리 밀도·어긋남, terrain.rs).
-            if let Some((d, ox, oy)) = crate::terrain::decor_at(w.biome, cx, cy) {
+            if let Some((d, ox, oy)) = crate::terrain::decor_at(w.biome, cx, cy, den) {
                 out.push((cx as f32 * 16.0 + ox, cy as f32 * 16.0 + oy, d));
             }
         }
@@ -747,17 +748,29 @@ pub(super) fn draw_breakable(
         draw_breakable_code(b, cx, foot, c, time);
     }
     // 반짝: 2.5초마다 0.25초, 자리마다 어긋나게. 몸통 왼쪽 위에 십자(새 그림은 더 커서 두 칸 위).
-    let ph = (time / 2.5 + (c.x * 0.37 + c.y * 0.61).fract()).fract();
-    if ph < 0.1 {
-        let a = 1.0 - (ph / 0.1 - 0.5).abs() * 2.0;
-        let (gx, gy) = (cx - 3.0, foot - if tex.is_some() { 12.0 } else { 8.0 });
-        let w = Color::new(1.0, 1.0, 1.0, a);
-        px(gx, gy, w);
-        px(gx - 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx + 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx, gy - 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx, gy + 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
+    let _ = px;
+    break_glint(
+        c,
+        vec2(cx - 3.0, foot - if tex.is_some() { 12.0 } else { 8.0 }),
+        time,
+    );
+}
+
+/// 부술 수 있다는 약속(0205): 2.5초마다 0.25초 십자 반짝, `seed` 자리마다 어긋나게. 부술 것·흰 실 그물(0346)이 같이 쓴다.
+pub(super) fn break_glint(seed: Vec2, at: Vec2, time: f32) {
+    let ph = (time / 2.5 + (seed.x * 0.37 + seed.y * 0.61).fract()).fract();
+    if ph >= 0.1 {
+        return;
     }
+    let a = 1.0 - (ph / 0.1 - 0.5).abs() * 2.0;
+    let (gx, gy) = (at.x.round(), at.y.round());
+    let px =
+        |x: f32, y: f32, k: f32| draw_rectangle(x, y, 1.0, 1.0, Color::new(1.0, 1.0, 1.0, a * k));
+    px(gx, gy, 1.0);
+    px(gx - 1.0, gy, 0.7);
+    px(gx + 1.0, gy, 0.7);
+    px(gx, gy - 1.0, 0.7);
+    px(gx, gy + 1.0, 0.7);
 }
 
 /// 부술 수 있는 것의 `props.png` 칸.

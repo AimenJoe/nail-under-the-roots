@@ -345,13 +345,8 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
         } else {
             Color::new(0.55, 0.40, 0.28, 0.6)
         };
+        // 고른 칸은 1px 금빛 테 하나와 밝은 바탕으로(0346 — 두 겹 테는 "두꺼운건 별로", 사장 2026-12-08).
         ui.rect_lines(r, border);
-        if selected {
-            ui.rect_lines(
-                Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0),
-                border,
-            );
-        }
         let dim = if n == 0 {
             0.3
         } else if selected {

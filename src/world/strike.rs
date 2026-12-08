@@ -1,0 +1,711 @@
+//! 타격과 맞기(0307 R46): `resolve_strike`(손·탄이 같은 길), 쓰러짐·떨굼, 플레이어가 맞는 `hit_player`.
+
+use super::*;
+
+/// 맞혔을 때의 손맛(0168): 멈춤·흔들림, 맞힌 쪽으로 카메라 킥(박자·딱 맞춤이면 조금 더), 강공격은 번쩍.
+pub(super) fn strike_feel(feel: &mut Feel, player: &Player, s: &Strike, dir: Vec2) {
+    feel.add_hitstop(s.hitstop);
+    feel.add_trauma(s.shake);
+    let beat = if player.on_beat { t::KICK_BONUS } else { 0.0 };
+    let kick = match s.kind {
+        crate::combat::StrikeKind::Heavy => {
+            crate::lab::tun(crate::lab::K::KICK_HEAVY)
+                + if matches!(player.state, player::State::Heavy { perfect: true, .. }) {
+                    t::KICK_BONUS
+                } else {
+                    0.0
+                }
+        }
+        crate::combat::StrikeKind::Claw(_) if s.finisher => {
+            crate::lab::tun(crate::lab::K::KICK_FINISHER) + beat
+        }
+        crate::combat::StrikeKind::Claw(_) => crate::lab::tun(crate::lab::K::KICK_LIGHT) + beat,
+        crate::combat::StrikeKind::Emerge => crate::lab::tun(crate::lab::K::KICK_FINISHER),
+        _ => 0.0,
+    };
+    if kick > 0.0 {
+        feel.add_kick(dir, kick);
+    }
+    if s.kind == crate::combat::StrikeKind::Heavy {
+        feel.flash = feel.flash.max(t::HEAVY_HIT_FLASH);
+    }
+}
+
+/// 적이 쓰러졌다(0169 R1): 수·떨어뜨릴 자리·소리·고리·터짐·실 풀림·흔들림을 한 곳에서. 어떤 원인(공격·독·돌·덤불·벽 쿵·
+/// 되돌린 투사체)이든 같은 손맛이다. 자기 필드들을 따로 받는 건 `self.enemies`를 도는 중에 부르기 때문(빌림이 겹치지 않게).
+/// `ring_color`는 고리 색(보통 그 적의 색, 독이면 초록).
+pub(super) fn enemy_down(
+    fx: &mut Vec<Fx>,
+    audio: &mut sfx::Queue,
+    feel: &mut Feel,
+    kills: &mut u32,
+    deaths: &mut Vec<(Vec2, Kind)>,
+    e: &Enemy,
+    ring_color: Color,
+) {
+    *kills += 1;
+    deaths.push((e.pos, e.kind));
+    audio.play(sfx::Id::EnemyDie);
+    feel.add_trauma(crate::lab::tun(crate::lab::K::ENEMY_DIE_SHAKE));
+    fx.push(ring(e.pos, e.radius(), e.radius() * 3.0, 0.25, ring_color));
+    // 쓰러짐의 연기(0346): 발밑에서 위로 피어오른다 — 맞기(흰 고리)·센 타(충격)와 꼴이 다르다.
+    let smoke = e.pos - vec2(0.0, 16.0 - e.radius() * 0.5);
+    fx.push(sheet(
+        smoke,
+        crate::vfx::Vfx::Smoke,
+        0,
+        e.pos.x as i32 & 1 == 1,
+    ));
+    burst(fx, e.pos, 12, enemy_color(e.kind), 110.0);
+    unravel(fx, e.pos, e.radius());
+}
+
+impl World {
+    /// 볼링(0267): 날려 보낸 적(`Enemy::launched`)이 빠르게 날다 다른 적에 닿으면 그 적을 친다. 맞은 적도 날아가
+    /// 다음 적을 칠 수 있고(공은 `BOWL_KEEP`배로 느려진다), 벽에 박히면 벽 쿵. 타격 규칙은 적이 정한다(`Enemy::receive`).
+    pub(super) fn bowl(&mut self, deaths: &mut Vec<(Vec2, Kind)>) {
+        let n = self.enemies.len();
+        for i in 0..n {
+            let ball = &self.enemies[i];
+            if !ball.alive || ball.launched <= 0.0 || ball.vel.length() < t::LAUNCH_MIN_SPEED {
+                continue;
+            }
+            let (from, vel, r) = (ball.pos, ball.vel, ball.radius());
+            let Some(j) = (0..n).find(|&j| {
+                let b = &self.enemies[j];
+                j != i
+                    && b.alive
+                    && b.hittable()
+                    && b.bowl_cd <= 0.0
+                    && (b.pos - from).length() <= r + b.radius() + 1.0
+            }) else {
+                continue;
+            };
+            self.bowl_id = self.bowl_id.wrapping_add(1);
+            let at = self.enemies[j].pos;
+            let dir = vel.normalize_or_zero();
+            let s = Strike {
+                id: 0x4000_0000 | (self.bowl_id & 0x3fff_ffff),
+                kind: crate::combat::StrikeKind::Bowl,
+                shape: crate::combat::Shape::Circle { center: at, r: 1.0 },
+                damage: t::BOWL_DAMAGE + self.player.talents.bowl_bonus(),
+                knockback: t::BOWL_KNOCK,
+                stun: t::BOWL_STUN,
+                hitstop: t::BOWL_HITSTOP,
+                shake: 0.2,
+                finisher: false,
+                poison: 0.0,
+                crush: false,
+                src: 0,
+            };
+            // 공 쪽에서 날던 쪽으로 민다(옆으로 흩지 않게 날던 쪽을 섞는다).
+            let origin = at - (dir * 2.0 + (at - from).normalize_or(dir)).normalize_or(dir) * 8.0;
+            self.enemies[i].bowl_cd = t::BOWL_CD;
+            self.enemies[i].vel *= t::BOWL_KEEP;
+            let b = &mut self.enemies[j];
+            b.bowl_cd = t::BOWL_CD;
+            let mid = (from + at) * 0.5;
+            match b.receive(&s, origin, dir) {
+                enemy::Struck::Hit { .. } => {
+                    self.stats.bowls += 1;
+                    if b.alive && !b.is_boss() {
+                        b.launched = t::LAUNCH_TIME * self.player.talents.launch_mul();
+                    }
+                    self.juice.audio.play(sfx::Id::Impact);
+                    self.juice.feel.add_hitstop(t::BOWL_HITSTOP);
+                    self.juice.feel.add_trauma(t::BOWL_SHAKE);
+                    self.juice.fx.push(ring(mid, 3.0, 14.0, 0.18, WHITE));
+                    spray(&mut self.juice.fx, mid, dir, 5, WHITE, 150.0);
+                    if !b.alive {
+                        enemy_down(
+                            &mut self.juice.fx,
+                            &mut self.juice.audio,
+                            &mut self.juice.feel,
+                            &mut self.stats.kills,
+                            deaths,
+                            b,
+                            WHITE,
+                        );
+                    }
+                }
+                enemy::Struck::Deflected => {
+                    // 등딱지에 튕겼다: 공이 되튄다.
+                    self.enemies[i].vel = -self.enemies[i].vel;
+                    self.juice.audio.play(sfx::Id::Impact);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// 적 틱 안에서 쓰러진 적(독·벽 쿵). 떨어뜨릴 것은 `deaths`에 모았다가 `settle_deaths`에서.
+    pub(super) fn tick_deaths(&mut self, deaths: &mut Vec<(Vec2, Kind)>) {
+        // 쓰러진 적(독·공격). 떨어뜨릴 것은 루프가 끝난 뒤에.
+        for e in self.enemies.iter_mut().filter(|e| e.died_of_poison) {
+            e.died_of_poison = false;
+            enemy_down(
+                &mut self.juice.fx,
+                &mut self.juice.audio,
+                &mut self.juice.feel,
+                &mut self.stats.kills,
+                deaths,
+                e,
+                POISON,
+            );
+        }
+        // 벽 쿵(0168): 강공격에 날아가다 벽에 박힌 적.
+        for e in self.enemies.iter_mut().filter(|e| e.slammed) {
+            e.slammed = false;
+            self.juice.audio.play(sfx::Id::WallHit);
+            self.juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
+            self.juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
+            let back = e.vel.normalize_or_zero();
+            self.juice.fx.push(ring(e.pos, 3.0, 18.0, 0.2, WHITE));
+            spray(&mut self.juice.fx, e.pos, back, 6, WHITE, 160.0);
+            clods(&mut self.juice.fx, e.pos - back * e.radius(), 5, DIRT, 90.0);
+            if !e.alive {
+                enemy_down(
+                    &mut self.juice.fx,
+                    &mut self.juice.audio,
+                    &mut self.juice.feel,
+                    &mut self.stats.kills,
+                    deaths,
+                    e,
+                    enemy_color(e.kind),
+                );
+            }
+        }
+    }
+
+    /// 3. 플레이어 공격 → 적·투사체·지뢰. 맞힌 확인(킥·멈춤·소리), 등딱지·자세 깨기, 벽 쿵 표시, 패링.
+    pub(super) fn apply_strike(&mut self, strike: Option<Strike>, deaths: &mut Vec<(Vec2, Kind)>) {
+        // 3. 플레이어 공격 → 적·투사체
+        if let Some(s) = strike {
+            let (origin, facing) = (self.player.pos, self.player.facing);
+            self.resolve_strike(s, origin, facing, false, deaths);
+        }
+    }
+
+    /// 타격 하나를 적에게(0195로 갈라 냄): `origin`에서 밀어낸다(원형이면 `facing`). `ranged`면 도토의 탄·터짐 —
+    /// 플레이어는 튕기거나 멈추지 않고, 손 타격만의 것(받아치기·탄 베기·도토리 파내기)은 없다.
+    pub(super) fn resolve_strike(
+        &mut self,
+        s: Strike,
+        origin: Vec2,
+        facing: Vec2,
+        ranged: bool,
+        deaths: &mut Vec<(Vec2, Kind)>,
+    ) {
+        {
+            let mut shell_from = None;
+            let mut broke_at = None;
+            let mut hit_any = false;
+            // 마무리 타·솟구치기가 맞힌 첫 자리(0090): 한 번만 쿵 소리와 충격 고리.
+            let mut impact_at = None;
+            // 볼링(0267): 모모의 마무리 차기·강타는 맞은 적을 날려 보낸다(보스는 안 날아간다).
+            let launch = !ranged
+                && self.character.def().launch
+                && (s.kind == crate::combat::StrikeKind::Heavy
+                    || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_))));
+            for e in &mut self.enemies {
+                // 닿나·튕기나·얼마나 밀리나는 적이 정한다(0170 R10). 월드는 결과로 연출·통계만.
+                let dir = match e.receive(&s, origin, facing) {
+                    enemy::Struck::Miss => continue,
+                    // 밀치기(0214): 흙먼지만 — 맞힘 연출·소리·게이지·통계는 없다.
+                    enemy::Struck::Shoved { dir } => {
+                        spray(
+                            &mut self.juice.fx,
+                            e.pos - dir * e.radius(),
+                            dir,
+                            3,
+                            DIRT,
+                            90.0,
+                        );
+                        continue;
+                    }
+                    enemy::Struck::Deflected => {
+                        shell_from = Some((e.pos, e.kind));
+                        continue;
+                    }
+                    enemy::Struck::Hit { dir, broke_guard } => {
+                        if broke_guard {
+                            broke_at = Some(e.pos);
+                        }
+                        dir
+                    }
+                };
+                if matches!(
+                    s.kind,
+                    crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+                ) {
+                    self.player.gain_sp(s.finisher, s.sp_key());
+                }
+                if matches!(
+                    s.kind,
+                    crate::combat::StrikeKind::Drill
+                        | crate::combat::StrikeKind::DrillWall
+                        | crate::combat::StrikeKind::Stomp
+                        | crate::combat::StrikeKind::Burst
+                ) {
+                    self.player.gain_special_sp();
+                }
+                if s.kind == crate::combat::StrikeKind::Heavy {
+                    self.stats.heavy_hits += 1;
+                }
+                if launch && e.alive && !e.is_boss() {
+                    e.launched = t::LAUNCH_TIME * self.player.talents.launch_mul();
+                    e.bowl_cd = t::BOWL_CD;
+                    e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+                }
+                if s.finisher {
+                    self.stats.finisher_hits += 1;
+                }
+                if s.kind == crate::combat::StrikeKind::Emerge {
+                    self.stats.emerge_hits += 1;
+                }
+                strike_feel(&mut self.juice.feel, &self.player, &s, dir);
+                hit_any = true;
+                let hit_point = e.pos - dir * e.radius() * 0.5;
+                if (s.finisher
+                    || s.kind == crate::combat::StrikeKind::Emerge
+                    || s.kind == crate::combat::StrikeKind::Heavy)
+                    && impact_at.is_none()
+                {
+                    impact_at = Some((hit_point, dir));
+                }
+                self.juice.fx.push(ring(hit_point, 2.0, 9.0, 0.12, WHITE));
+                // 평타에는 뿌리 진액이 민 쪽으로 튄다(0346 시안 — 센 타는 충격 그림이 맡는다).
+                if !s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_)) {
+                    self.juice.fx.push(sheet(
+                        hit_point + dir.normalize_or_zero() * 8.0,
+                        crate::vfx::Vfx::Sap,
+                        crate::vfx::quarter(dir),
+                        false,
+                    ));
+                }
+                // 맞은 쪽으로 튀는 불똥(0081): 어디로 밀었는지 보인다.
+                spray(&mut self.juice.fx, hit_point, dir, 4, WHITE, 140.0);
+                if e.alive {
+                    self.juice.audio.play(sfx::Id::EnemyHit);
+                    self.juice.audio.play(sfx::Id::HitTick);
+                } else {
+                    if s.kind == crate::combat::StrikeKind::Emerge {
+                        self.stats.emerge_kills += 1;
+                    }
+                    enemy_down(
+                        &mut self.juice.fx,
+                        &mut self.juice.audio,
+                        &mut self.juice.feel,
+                        &mut self.stats.kills,
+                        deaths,
+                        e,
+                        enemy_color(e.kind),
+                    );
+                }
+            }
+            if hit_any && !ranged {
+                // 맞히면 전진이 멈춘다(0168): 빗나감과 맞힘이 손에서 다르다.
+                self.player.vel = Vec2::ZERO;
+            }
+            if let Some((p, dir)) = impact_at {
+                self.juice.audio.play(sfx::Id::Impact);
+                self.juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
+                // 센 타의 충격 그림(0346): 민 쪽으로 터진다. 그림의 왼쪽 끝이 맞은 자리에 오게 반 칸 민다.
+                self.juice.fx.push(sheet(
+                    p + dir.normalize_or_zero() * 10.0,
+                    crate::vfx::Vfx::Impact,
+                    crate::vfx::quarter(dir),
+                    false,
+                ));
+                spray(&mut self.juice.fx, p, dir, 8, WHITE, 200.0);
+                clods(&mut self.juice.fx, p, 6, DIRT, 90.0);
+                puff(&mut self.juice.fx, p, 3, self.biome.dust(), 6.0, 0.4);
+            }
+            if s.kind == crate::combat::StrikeKind::Emerge {
+                let k = 1.0 + (t::EMERGE_CHARGE_RADIUS - 1.0) * self.player.burrow_charge();
+                emerge_push(
+                    &mut self.enemies,
+                    origin,
+                    self.player.facing,
+                    s.id,
+                    t::EMERGE_PUSH_RADIUS * k,
+                );
+            }
+            if let Some((from, kind)) = shell_from {
+                if !ranged {
+                    self.player
+                        .recoil(from, t::KONGI_RECOIL, t::KONGI_RECOIL_LOCK);
+                }
+                self.juice.audio.play(sfx::Id::WallHit);
+                self.juice
+                    .feel
+                    .add_hitstop(crate::lab::tun(crate::lab::K::PARRY_HITSTOP) * 0.6);
+                self.juice.feel.add_trauma(t::GUARD_BOUNCE_SHAKE);
+                let p = (self.player.pos + from) * 0.5;
+                self.juice.fx.push(ring(p, 2.0, 14.0, 0.2, SHELL));
+                burst(&mut self.juice.fx, p, 8, SHELL, 100.0);
+                self.juice.toast = Some((
+                    if kind == Kind::Hedgehog {
+                        |s| s.toast_spines
+                    } else {
+                        self.character.def().toast_shell
+                    },
+                    2.0,
+                ));
+            }
+            if let Some(at) = broke_at {
+                self.juice.audio.play(sfx::Id::DrillWall);
+                self.juice.feel.add_trauma(t::DRILL_BREAK_SHAKE);
+                self.juice.fx.push(ring(at, 4.0, 24.0, 0.3, SHELL));
+                burst(&mut self.juice.fx, at, 14, SHELL, 130.0);
+                self.juice.toast = Some((|s| s.toast_guard_break, 2.0));
+            }
+            if !ranged {
+                self.strike_projectiles(&s);
+                self.dig_mines(&s);
+            }
+        }
+    }
+
+    /// 타격이 투사체에 닿으면: 스윙 첫머리에 맞받으면 되돌리고(패링), 아니면 베어 없앤다.
+    pub(super) fn strike_projectiles(&mut self, s: &Strike) {
+        let parry = self.player.parry_dir();
+        let mut parried = false;
+        for p in &mut self.projectiles {
+            if !p.alive || p.friendly || !s.shape.overlaps_circle(p.pos, p.radius()) {
+                continue;
+            }
+            // 스윙 첫머리에 맞받으면 되돌린다(패링), 아니면 베어 없앤다.
+            match parry {
+                Some(dir) if (-p.vel.normalize_or_zero()).dot(dir) > t::PARRY_FRONT => {
+                    p.vel = dir * p.vel.length() * t::PARRY_REFLECT_SPEED;
+                    p.friendly = true;
+                    parried = true;
+                }
+                _ => {
+                    p.alive = false;
+                    self.juice.fx.push(ring(p.pos, 2.0, 8.0, 0.12, PROJECTILE));
+                }
+            }
+        }
+        if parried {
+            self.parry_feedback();
+        }
+    }
+
+    /// 발톱이 닿은 묻힌 도토리는 파낸다(터지지 않는다).
+    pub(super) fn dig_mines(&mut self, s: &Strike) {
+        let before = self.hazards.mines.len();
+        let mut dug = Vec::new();
+        self.hazards.mines.retain(|m| {
+            let hit = s.shape.overlaps_circle(m.pos, 5.0);
+            if hit {
+                dug.push(m.pos);
+            }
+            !hit
+        });
+        if self.hazards.mines.len() < before {
+            self.juice.audio.play(sfx::Id::Claw(0));
+        }
+        for p in dug {
+            self.juice.fx.push(ring(p, 2.0, 8.0, 0.15, DIRT));
+            burst(&mut self.juice.fx, p, 6, DIRT, 70.0);
+        }
+    }
+
+    /// 이번 틱에 쓰러진 적이 떨어뜨리는 것(루프 밖에서).
+    pub(super) fn settle_deaths(&mut self, deaths: Vec<(Vec2, Kind)>) {
+        for (pos, kind) in deaths {
+            // 포자버섯은 쓰러지면서도 한 번 뿜는다 — 예고(X 원) 뒤에(0254). 구름 시간이 음수인 동안이 예고.
+            if kind == Kind::SporeCap {
+                self.hazards.clouds.push(Cloud {
+                    pos,
+                    time: -t::SPORE_DEATH_DELAY,
+                });
+            }
+            self.adv.last_kill = pos;
+            self.drop_loot(pos, kind);
+        }
+    }
+
+    /// 4. 적·투사체·위험물(구름·돌·충격파·덤불·지뢰) → 플레이어. 받아치기 판정도 여기.
+    pub(super) fn hit_player(&mut self, landed: &[Vec2], popped: &[Vec2]) {
+        // 4. 적·투사체 → 플레이어
+        if self.player.is_alive() && !self.player.is_invulnerable() {
+            let pr = self.player.radius();
+            let ppos = self.player.pos;
+            let mut hurt_from = None;
+            let parry = self.player.parry_dir();
+            let mut parried = false;
+            for e in &mut self.enemies {
+                // 닿기 직전 받아치기(0258, 사장 "패링 윈도우가 뒤쪽이 아닌 앞쪽에"): 곧게 오는 것(돌진·혀)이 닿기 전에도
+                // 받아치기 창이 열려 있으면 발톱이 먼저 맞받는다 — 돌진은 `PARRY_REACH` 안에서 다가오는 중, 혀는 뻗어 갈 줄 위.
+                // 일찍 누른 손이 닿는 순간까지 창을 붙들 필요가 없다(창 0.12초가 닿는 때보다 앞에 놓인다).
+                if let (Some(d), Some(sd)) = (parry, e.strike_dir()) {
+                    let to = ppos - e.pos;
+                    let from = (-to).normalize_or_zero();
+                    let coming = if matches!(e.state, crate::enemy::State::Lash { .. }) {
+                        e.tongue_path(&self.room, ppos, pr)
+                    } else {
+                        sd.dot(to) > 0.0 && to.length() <= pr + e.contact_radius() + t::PARRY_REACH
+                    };
+                    if coming && d.dot(from) > t::PARRY_FRONT {
+                        let counter = self.player.talents.parry_counter();
+                        let trip = self.player.talents.parry_stun_mul();
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        e.on_parried();
+                        parried = true;
+                        break;
+                    }
+                }
+                if let Some(dmg) = e.contact_damage() {
+                    let rr = pr + e.contact_radius();
+                    if (e.pos - ppos).length_squared() <= rr * rr {
+                        let from = (e.pos - ppos).normalize_or_zero();
+                        // 곧게 오는 것(돌진·물기·구르기·내리꽂기)만 받아친다(0160). 내려앉기·튀어나오기 같은 둘레 공격은
+                        // 고리로 예고하고 비켜야 한다 — "띠·점선은 튕겨내고 고리는 피한다".
+                        if (e.parryable() || self.player.parry_heavy())
+                            && parry.is_some_and(|d| d.dot(from) > t::PARRY_FRONT)
+                        {
+                            // 패링: 돌진을 받아쳐 크게 멈칫하게 한다. 피해 없음.
+                            // 되받아치기(재주, 0047)면 피해도 준다.
+                            let counter = self.player.talents.parry_counter();
+                            let trip = self.player.talents.parry_stun_mul();
+                            e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                            e.on_parried();
+                            parried = true;
+                            break;
+                        }
+                        e.on_hit_player();
+                        let tier = crate::combat::HurtTier::of_contact(
+                            e.is_boss() || e.elite,
+                            e.strike_dir().is_some(),
+                            dmg,
+                        );
+                        hurt_from = Some((e.pos, dmg, tier));
+                        break;
+                    }
+                }
+            }
+            // 두꺼비 혀(0146): 내민 틱에 혀 줄에 걸리면 맞고 두꺼비 쪽으로 끌려간다. 받아치면 두꺼비가 멈칫한다.
+            let mut pull = None;
+            // 독구름(포자 구름)은 스며드는 피해(0264): 밀리지도·멈추지도(히트스톱)·하던 것이 끊기지도 않는다.
+            let mut seep = false;
+            if hurt_from.is_none() && !parried {
+                for e in &mut self.enemies {
+                    if !e.tongue_reaches(&self.room, ppos, pr) {
+                        continue;
+                    }
+                    let from = (e.pos - ppos).normalize_or_zero();
+                    if parry.is_some_and(|d| d.dot(from) > t::PARRY_FRONT) {
+                        let counter = self.player.talents.parry_counter();
+                        let trip = self.player.talents.parry_stun_mul();
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        parried = true;
+                        break;
+                    }
+                    hurt_from = Some((e.pos, 1, crate::combat::HurtTier::Heavy));
+                    pull = Some(from * t::TOAD_PULL);
+                    break;
+                }
+            }
+            if parried {
+                self.parry_feedback();
+            }
+            if hurt_from.is_none() && !parried {
+                let rr = pr + t::SPORE_CLOUD_R;
+                if let Some(c) = self.hazards.clouds.iter().find(|c| {
+                    c.time >= t::SPORE_CLOUD_GRACE && (c.pos - ppos).length_squared() <= rr * rr
+                }) {
+                    hurt_from = Some((c.pos, 1, crate::combat::HurtTier::Seep));
+                    seep = true;
+                }
+            }
+            if hurt_from.is_none() && !parried {
+                let rr = pr + t::ROCK_R;
+                if let Some(p) = landed
+                    .iter()
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                }
+            }
+            // 토끼풀의 충격파(0165)·소금쟁이의 물결(0275 P4): 퍼지는 고리가 지나는 순간 한 번, 밀린다. 땅속·깡충·드릴은 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                for wv in self.hazards.waves.iter_mut() {
+                    if wv.hit || wv.time < 0.0 || (wv.ripple && wv.time > wv.dur) {
+                        continue;
+                    }
+                    let r = wv.radius();
+                    let d = (ppos - wv.pos).length();
+                    if d <= r + pr && d >= r - 10.0 {
+                        wv.hit = true;
+                        let tier = if wv.ripple && wv.r < t::MUMU_WAVE_R {
+                            crate::combat::HurtTier::Light
+                        } else {
+                            crate::combat::HurtTier::Boss
+                        };
+                        hurt_from = Some((wv.pos, 1, tier));
+                        pull = Some((ppos - wv.pos).normalize_or(vec2(0.0, 1.0)) * wv.knock);
+                        break;
+                    }
+                }
+            }
+            // 덤불은 걸어 들어갈 때만(땅속·드릴·깡충은 아래로·위로 지나간다).
+            let mut thorned = false;
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let rr = pr + t::THORN_R;
+                if let Some(c) = self
+                    .room
+                    .thorns
+                    .iter()
+                    .find(|c| (**c - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*c, 1, crate::combat::HurtTier::Hazard));
+                    thorned = true;
+                }
+            }
+            if hurt_from.is_none() && !parried {
+                let rr = pr + t::DOTO_MINE_RADIUS;
+                if let Some(p) = popped
+                    .iter()
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                }
+            }
+            if hurt_from.is_none() && !parried {
+                for p in &mut self.projectiles {
+                    let rr = pr + p.radius();
+                    if p.alive && !p.friendly && (p.pos - ppos).length_squared() <= rr * rr {
+                        p.alive = false;
+                        hurt_from =
+                            Some((p.pos, t::PROJECTILE_DAMAGE, crate::combat::HurtTier::Light));
+                        break;
+                    }
+                }
+            }
+            if let Some((from, dmg, tier)) = hurt_from {
+                let dmg = if self.no_damage { 0 } else { dmg };
+                let took = if seep {
+                    self.player.take_seep(from, dmg)
+                } else {
+                    self.player.take_damage(from, dmg)
+                };
+                if took {
+                    if let Some(v) = pull {
+                        self.player.vel = v;
+                    }
+                    if thorned && !self.story.thorn_told {
+                        self.story.thorn_told = true;
+                        self.juice.toast = Some((self.character.def().toast_thorn, 2.5));
+                    }
+                    // 근원의 등급마다 손맛 한 벌(0269): 히트스톱은 로직 시계를 멈춰 걸음·동작이 끊기고, 킥은 밀친 쪽으로
+                    // 화면을 민다(구름엔 둘 다 없다). 흔들림은 더하지 않고 "적어도" — 다른 흔들림과 쌓여 길게 남지 않게.
+                    let f = tier.feel();
+                    if f.hitstop > 0.0 {
+                        self.juice.feel.add_hitstop(f.hitstop);
+                    }
+                    if f.kick > 0.0 {
+                        self.juice.feel.add_kick(ppos - from, f.kick);
+                    }
+                    self.juice.feel.raise_trauma(f.shake);
+                    self.juice.feel.hurt = f.edge;
+                    // 패드 진동은 흔들림 세기를 따라 간다(웹·PC, 0269).
+                    self.juice.rumble = self.juice.rumble.max(f.shake);
+                    self.juice.audio.play(sfx::Id::Ouch);
+                    self.juice
+                        .fx
+                        .push(ring(self.player.pos, 4.0, 14.0, 0.2, RED));
+                    if self.player.is_alive() {
+                        self.juice.audio.play(sfx::Id::Hurt);
+                    } else if self.inv.bag.take(Consumable::Worm) {
+                        // 쓰러졌다: 쥬시 지렁이가 있으면 저절로 먹고 일어난다(목숨). 맞은 그 틱에 — 전에는 플레이어 틱
+                        // (맞기 전 단계)에서 이번 틱의 Die 이벤트를 찾아서, 다음 틱엔 이벤트가 지워져 한 번도 못 일어났다(0200).
+                        // 바로 일어나면 쓰러졌는지 몰랐다(사장, 0243) → 쓰러지는 소리·멈춤과 함께 잠깐 눕고(`State::Revive`),
+                        // 지렁이를 다 먹으면 `Event::Rose`로 `worm_rise`.
+                        self.player.start_revive();
+                        self.juice.audio.play(sfx::Id::Die);
+                        self.juice.feel.add_hitstop(t::REVIVE_HITSTOP);
+                        burst(&mut self.juice.fx, self.player.pos, 10, MOLE, 70.0);
+                    } else {
+                        self.juice.audio.play(sfx::Id::Die);
+                        burst(&mut self.juice.fx, self.player.pos, 16, MOLE, 90.0);
+                    }
+                }
+            }
+        }
+    }
+
+    /// 패링 성공 연출: 번쩍, 히트스톱, SP.
+    /// 할 수 없는 행동(0149): 소리 하나 + HUD 칸 떨기. 칸이 이미 떨고 있으면 소리를 다시 내지 않는다(연타).
+    pub(super) fn deny_feedback(&mut self, k: usize) {
+        if self.juice.deny[k] < t::DENY_TIME * 0.5 {
+            self.juice.audio.play(sfx::Id::Deny);
+        }
+        self.juice.deny[k] = t::DENY_TIME;
+    }
+
+    pub(super) fn parry_feedback(&mut self) {
+        self.stats.parries += 1;
+        self.player.on_parry();
+        self.juice
+            .feel
+            .add_hitstop(crate::lab::tun(crate::lab::K::PARRY_HITSTOP));
+        self.juice
+            .feel
+            .add_trauma(crate::lab::tun(crate::lab::K::PARRY_SHAKE));
+        let p = self.player.pos + self.player.facing * 8.0;
+        self.juice.fx.push(ring(p, 2.0, 18.0, 0.22, WHITE));
+        self.juice.fx.push(ring(p, 2.0, 10.0, 0.15, PROJECTILE));
+        // 받아치기의 차가운 반짝 터짐(0346): 드문 순간이라 32px 그림.
+        self.juice
+            .fx
+            .push(sheet(p, crate::vfx::Vfx::Parry, 0, false));
+        burst(&mut self.juice.fx, p, 10, WHITE, 120.0);
+        self.juice.audio.play(sfx::Id::Parry);
+        self.juice.toast = Some((|s| s.toast_parry, 0.8));
+    }
+
+    /// 쓰러진 적이 떨어뜨린다: 반딧불 몇 마리 + 확률로 산딸기(loot::berry_chance).
+    pub(super) fn drop_loot(&mut self, pos: Vec2, kind: Kind) {
+        // 꿈(0055)과 가장 깊은 곳의 실 그림자(0263)는 아무것도 떨어뜨리지 않는다.
+        if self.dream || self.deep.is_some() {
+            return;
+        }
+        let (lo, hi) = loot::glowbugs_for(kind);
+        // 굴이 넓어진 만큼 잡몹의 몫만 덜어 낸다(0244). 길의 주인은 그대로.
+        let keep = if crate::bosses::of(kind).is_some() {
+            1.0
+        } else {
+            t::KILL_LOOT_KEEP
+        };
+        if hi > 0 {
+            for _ in 0..rand::gen_range(lo, hi + 1) {
+                if rand::gen_range(0.0, 1.0) < keep {
+                    self.push_loot(Loot::spawn(LootKind::Glowbug, pos));
+                }
+            }
+        }
+        if rand::gen_range(0.0, 1.0) < kind.species().seed_chance * keep {
+            self.push_loot(Loot::spawn(LootKind::Seed, pos));
+        }
+        if kind != Kind::Dummy && rand::gen_range(0.0, 1.0) < t::WORM_CHANCE * self.knots.worm_mul()
+        {
+            self.push_loot(Loot::spawn(LootKind::Worm, pos));
+        }
+        let max = self.player.stats.max_hp;
+        let missing = self.player.hp < max;
+        let mut p = loot::berry_chance(self.player.hp, max, self.inv.kills_since_berry, kind);
+        // 실뜨기 3: 덜 떨어진다. 불운 보정(확정)은 그대로 둔다.
+        if p < 1.0 {
+            p *= self.knots.berry_mul();
+        }
+        if p > 0.0 && rand::gen_range(0.0, 1.0) < p {
+            self.push_loot(Loot::spawn(LootKind::Berry, pos));
+            self.inv.kills_since_berry = 0;
+        } else if missing && kind != Kind::Dummy {
+            self.inv.kills_since_berry += 1;
+        }
+    }
+}
