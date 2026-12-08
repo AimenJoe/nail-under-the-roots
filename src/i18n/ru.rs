@@ -1371,6 +1371,7 @@ pub static RU: Strings = Strings {
     atlas_later: "Пока туда не войти",
     atlas_seen: "На карте проступило новое место.",
     atlas_close: "{0} Закрыть",
+    atlas_tap: "Тапни место, чтобы пойти туда",
     site_village: "Деревня у Большого дерева",
     site_head: "Начало тропы",
     site_verge: "Зелёная опушка",

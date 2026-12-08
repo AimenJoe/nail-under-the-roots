@@ -1,6 +1,6 @@
 //! 2장 걷는 지도(T1)와 자라는 지도(P5) — `docs/chapter-2/systems.md` S2·S11 T1, 결정 0332.
 //!
-//! 라미가 그린 지도 한 장(960×360px, 화면 여섯 장) 위를 걷는다. **그려진 데만** 걷는다: 열린 길의 띠와 그 끝 자리의 둘레.
+//! 포포가 그린 지도 한 장(0343 — 등짐 속 손 지도)(960×360px, 화면 여섯 장) 위를 걷는다. **그려진 데만** 걷는다: 열린 길의 띠와 그 끝 자리의 둘레.
 //! 지도의 모습은 기록의 함수(`Lore::of`) — 월드에 사본을 두지 않는다(0307 R41의 방식). 자리를 알게 되는 단계
 //! (`Know`: 모름·소문·봄·감·다 봄)는 `c2.place.<자리>`, 길은 `c2.path.<a>-<b>`(S9).
 //!
@@ -47,7 +47,7 @@ impl Know {
     }
 }
 
-/// 자리 그림의 생김새(지금은 코드 그림 — 라미의 그림 조각 원본이 오면 칸 번호로 바꾼다).
+/// 자리 그림의 생김새(지금은 코드 그림 — 지도 그림 원본이 오면 칸 번호로 바꾼다).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Look {
     Village,
@@ -402,6 +402,101 @@ impl Lore {
         best.map(|(_, q)| q)
     }
 
+    /// `from`에서 자리 `to`까지 열린 길을 따라 걷는 꺾은 점들(터치로 자리를 짚었을 때, 0343). `from`이 걸을 땅이 아니면
+    /// 가장 가까운 열린 길 위에서 시작한다. 닿을 수 없으면 `None`.
+    pub fn route(&self, from: Vec2, to: usize) -> Option<Vec<Vec2>> {
+        if !self.reachable(to) {
+            return None;
+        }
+        // 시작: 자리 둘레 안이면 그 자리, 아니면 가장 가까운 열린 길 위의 점에서 그 길의 두 끝으로.
+        let n = SITES.len();
+        let mut dist = vec![f32::INFINITY; n];
+        let mut prev: Vec<Option<(usize, Vec<Vec2>)>> = vec![None; n];
+        let mut lead: Vec<Vec<Vec2>> = vec![Vec::new(); n];
+        if let Some(i) = (0..n)
+            .filter(|&i| self.reachable(i))
+            .find(|&i| SITES[i].at.distance(from) <= t::ATLAS_SITE_R)
+        {
+            dist[i] = 0.0;
+        } else {
+            let (k, at, _) = PATHS
+                .iter()
+                .enumerate()
+                .filter(|(k, _)| self.open[*k])
+                .map(|(k, p)| {
+                    let pts = p.points();
+                    let (seg, q) = pts
+                        .windows(2)
+                        .enumerate()
+                        .map(|(j, w)| (j, closest_on(w[0], w[1], from)))
+                        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)))
+                        .unwrap();
+                    (k, (seg, q), q.distance(from))
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2))?;
+            let pts = PATHS[k].points();
+            let (seg, q) = at;
+            // 앞 끝(a)으로: q → pts[seg] → … → pts[0]
+            let mut to_a = vec![q];
+            to_a.extend(pts[..=seg].iter().rev().copied());
+            let mut to_b = vec![q];
+            to_b.extend(pts[seg + 1..].iter().copied());
+            for (site, way) in [(PATHS[k].a, to_a), (PATHS[k].b, to_b)] {
+                let len = from.distance(way[0]) + polyline_len(&way);
+                if len < dist[site] {
+                    dist[site] = len;
+                    lead[site] = way;
+                }
+            }
+        }
+        // 다익스트라(자리 여덟 — 그냥 고른다).
+        let mut done = vec![false; n];
+        while let Some(u) = (0..n)
+            .filter(|&i| !done[i] && dist[i].is_finite())
+            .min_by(|&a, &b| dist[a].total_cmp(&dist[b]))
+        {
+            done[u] = true;
+            if u == to {
+                break;
+            }
+            for (k, p) in PATHS.iter().enumerate() {
+                if !self.open[k] || (p.a != u && p.b != u) {
+                    continue;
+                }
+                let mut pts = p.points();
+                let v = if p.a == u {
+                    p.b
+                } else {
+                    pts.reverse();
+                    p.a
+                };
+                let d = dist[u] + polyline_len(&pts);
+                if d < dist[v] {
+                    dist[v] = d;
+                    prev[v] = Some((u, pts));
+                }
+            }
+        }
+        if !dist[to].is_finite() {
+            return None;
+        }
+        // 거꾸로 모아 잇는다.
+        let mut legs: Vec<Vec<Vec2>> = Vec::new();
+        let mut at = to;
+        while let Some((u, pts)) = prev[at].clone() {
+            legs.push(pts);
+            at = u;
+        }
+        let mut out = lead[at].clone();
+        for leg in legs.into_iter().rev() {
+            out.extend(leg.into_iter().skip(1));
+        }
+        if out.is_empty() {
+            out.push(SITES[to].at);
+        }
+        Some(out)
+    }
+
     /// 이 자리를 지도에 그리나(소문은 자리 대신 가장자리의 쪽지).
     pub fn drawn(&self, site: usize) -> bool {
         self.know[site] >= Know::Seen
@@ -436,6 +531,10 @@ pub struct Walk {
     trail: VecDeque<Vec2>,
     /// 들어가기를 묻는 자리(닿아 있는 열린 자리).
     pub near: Option<usize>,
+    /// 짚은 자리까지 남은 꺾은 점(터치, 0343). 손으로 방향을 넣으면 버린다.
+    pub route: VecDeque<Vec2>,
+    /// 짚어서 가는 자리.
+    pub heading: Option<usize>,
 }
 
 impl Walk {
@@ -453,6 +552,8 @@ impl Walk {
             popo_left: false,
             trail: VecDeque::new(),
             near: Some(site),
+            route: VecDeque::new(),
+            heading: None,
         }
     }
 
@@ -460,7 +561,26 @@ impl Walk {
     pub fn step(&mut self, dir: Vec2, dt: f32, lore: &Lore) {
         self.prev = self.pos;
         self.popo_prev = self.popo;
-        let dir = dir.clamp_length_max(1.0);
+        let mut dir = dir.clamp_length_max(1.0);
+        if dir.length_squared() > 0.0 {
+            self.route.clear();
+            self.heading = None;
+        } else {
+            // 짚은 길: 다음 꺾은 점 쪽으로(가까우면 다음 점).
+            let reach = t::ATLAS_SPEED * dt;
+            while self
+                .route
+                .front()
+                .is_some_and(|q| q.distance(self.pos) <= reach)
+            {
+                self.route.pop_front();
+            }
+            if let Some(q) = self.route.front() {
+                dir = (*q - self.pos).normalize_or_zero();
+            } else {
+                self.heading = None;
+            }
+        }
         let want = self.pos + dir * t::ATLAS_SPEED * dt;
         if dir.length_squared() > 0.0 {
             if let Some(q) = lore.pull_in(want) {
@@ -507,6 +627,16 @@ impl Walk {
             });
     }
 
+    /// 자리 `site`로 열린 길을 따라 걸어가기 시작한다(터치로 짚었을 때). 갈 수 없으면 `false`.
+    pub fn go_to(&mut self, site: usize, lore: &Lore) -> bool {
+        let Some(r) = lore.route(self.pos, site) else {
+            return false;
+        };
+        self.route = r.into();
+        self.heading = Some(site);
+        true
+    }
+
     /// 화면(320×180)의 왼쪽 위: 걷는 이를 가운데에, 지도 밖은 보이지 않게.
     pub fn cam(&self, view: Vec2) -> Vec2 {
         (self.pos - view / 2.0).clamp(Vec2::ZERO, vec2(W, H) - view)
@@ -526,6 +656,43 @@ mod tests {
             p.set(&path_key(k));
         }
         Lore::of(&p)
+    }
+
+    /// 터치로 짚으면(0343): 열린 길만 따라 그 자리까지 걸어가 닿는다 — 길 한가운데서 짚어도, 닫힌 길은 넘지 않는다.
+    #[test]
+    fn tapping_a_site_walks_the_open_paths_to_it() {
+        let lore = lore_with(
+            &[(VERGE, Know::Known), (HILL, Know::Seen)],
+            &["head-verge", "verge-hill"],
+        );
+        let mut w = Walk::at(VILLAGE);
+        assert!(w.go_to(HILL, &lore));
+        let mut far_from_paths = 0.0f32;
+        for _ in 0..60 * 60 {
+            w.step(Vec2::ZERO, t::TICK_DT, &lore);
+            far_from_paths =
+                far_from_paths.max(lore.pull_in(w.pos).map_or(99.0, |q| q.distance(w.pos)));
+            if w.route.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(w.near, Some(HILL), "{:?}", w.pos);
+        assert!(far_from_paths < 0.5, "길 밖으로 {far_from_paths}");
+        // 길 중간에서 짚어도 된다.
+        let mut mid = Walk::at(HEAD);
+        mid.pos = vec2(180.0, 260.0);
+        assert!(mid.go_to(VILLAGE, &lore));
+        for _ in 0..60 * 30 {
+            mid.step(Vec2::ZERO, t::TICK_DT, &lore);
+        }
+        assert_eq!(mid.near, Some(VILLAGE));
+        // 닫힌 길 너머(물가 숲)는 갈 수 없다.
+        assert!(!Walk::at(HILL).go_to(WATER, &lore));
+        // 손으로 방향을 넣으면 짚은 길을 버린다.
+        let mut w = Walk::at(VILLAGE);
+        w.go_to(HILL, &lore);
+        w.step(vec2(-1.0, 0.0), t::TICK_DT, &lore);
+        assert!(w.route.is_empty() && w.heading.is_none());
     }
 
     /// 처음엔 마을과 길머리뿐(S2): 길머리에서 동쪽으로 밀어도 빈 종이로 나가지 않는다.

@@ -1371,6 +1371,7 @@ pub static EN: Strings = Strings {
     atlas_later: "Can't go in yet",
     atlas_seen: "A new place shows faintly on the map.",
     atlas_close: "{0} Close",
+    atlas_tap: "Tap a place to walk there",
     site_village: "Great Tree Village",
     site_head: "Trailhead",
     site_verge: "Green Verge",

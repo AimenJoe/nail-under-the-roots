@@ -1374,6 +1374,7 @@ pub static ZH_HANT: Strings = Strings {
     atlas_later: "現在還進不去",
     atlas_seen: "地圖上隱約出現了新的地方。",
     atlas_close: "{0} 關閉",
+    atlas_tap: "輕觸想去的地方就會走過去",
     site_village: "大樹村",
     site_head: "路口",
     site_verge: "綠野邊緣",

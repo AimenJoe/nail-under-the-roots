@@ -1371,6 +1371,7 @@ pub static JA: Strings = Strings {
     atlas_later: "まだ入れない",
     atlas_seen: "地図に新しい場所がうっすら見えた。",
     atlas_close: "{0} 閉じる",
+    atlas_tap: "行きたい場所をタップすると歩いていく",
     site_village: "大きな木の村",
     site_head: "道の口",
     site_verge: "緑のはずれ",

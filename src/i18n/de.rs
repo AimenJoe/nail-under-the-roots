@@ -1371,6 +1371,7 @@ pub static DE: Strings = Strings {
     atlas_later: "Noch kein Zutritt",
     atlas_seen: "Ein neuer Ort zeichnet sich auf der Karte ab.",
     atlas_close: "{0} Schließen",
+    atlas_tap: "Tippe auf einen Ort, um hinzugehen",
     site_village: "Dorf am Großen Baum",
     site_head: "Wegbeginn",
     site_verge: "Grüner Saum",

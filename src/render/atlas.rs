@@ -1,9 +1,9 @@
 //! 걷는 지도 그림(T1·P5, `atlas.rs` · 0332): 종이 · 열린 길의 띠 · 자리 그림(아는 정도마다) · 소문 쪽지 · 개울과 떠내려가는 가지 ·
-//! 걷는 둘. 라미의 그림 조각 원본이 오기 전까지 자리 그림은 코드로 찍는다(선은 1px 점을 찍어 게임 픽셀 그대로).
+//! 걷는 둘. 종이·물감·낙서·길·자리 그림은 `paper.rs`가 기록이 바뀔 때만 한 장으로 굽고(0343), 여기는 움직이는 것만 매 프레임 얹는다.
 //! 좌표는 다 자란 지도의 px — 화면 패스에서 게임 픽셀 배율의 행렬을 얹고 그린다(안내 그림 `draw_help_pic`의 방식).
 
 use super::*;
-use crate::atlas::{self, Know, Look, Lore, PathKind, Walk, PATHS, SITES};
+use crate::atlas::{self, Know, Look, Lore, Walk, SITES};
 use crate::equipment::Character;
 
 /// 그리는 데 필요한 것(장면이 들고 있다).
@@ -14,14 +14,15 @@ pub struct AtlasView<'a> {
     pub who: Character,
 }
 
-const PAPER: Color = Color::new(0.93, 0.89, 0.78, 1.0);
-const GRAIN: Color = Color::new(0.86, 0.81, 0.69, 1.0);
-const PENCIL: Color = Color::new(0.55, 0.52, 0.48, 1.0);
-const INK: Color = Color::new(0.36, 0.25, 0.17, 1.0);
-const ROAD: Color = Color::new(0.83, 0.72, 0.52, 1.0);
-const WATER_INK: Color = Color::new(0.33, 0.52, 0.70, 1.0);
+mod paper;
+
+/// 자리 이름을 자리 점에서 이만큼 아래에 적는다(그림 아래 끝 밑, 0343).
+pub const NAME_BELOW: f32 = paper::ICON_FOOT + 8.0;
+
+const PENCIL: Color = Color::new(0.52, 0.48, 0.44, 1.0);
+const INK: Color = Color::new(0.33, 0.22, 0.15, 1.0);
+const WATER_INK: Color = Color::new(0.24, 0.42, 0.62, 1.0);
 const LEAF: Color = Color::new(0.42, 0.62, 0.32, 1.0);
-const WASH: Color = Color::new(0.62, 0.80, 0.50, 0.45);
 
 fn dot(p: Vec2, size: f32, c: Color) {
     draw_rectangle(
@@ -33,106 +34,43 @@ fn dot(p: Vec2, size: f32, c: Color) {
     );
 }
 
-/// 꺾은선을 따라 1px마다 점을 찍는다. `dash`가 있으면 (켬, 끔) px.
-fn stroke(points: &[Vec2], size: f32, c: Color, dash: Option<(f32, f32)>) {
-    let len = atlas::polyline_len(points);
-    let mut d = 0.0;
-    while d <= len {
-        let on = dash.is_none_or(|(a, b)| d.rem_euclid(a + b) < a);
-        if on {
-            dot(atlas::along(points, d), size, c);
-        }
-        d += 1.0;
-    }
-}
-
-fn ring(c: Vec2, r: f32, col: Color, dashed: bool) {
-    let n = (r * 6.3) as i32;
-    for i in 0..n {
-        if dashed && (i / 2) % 2 == 1 {
-            continue;
-        }
-        let a = i as f32 / n as f32 * std::f32::consts::TAU;
-        dot(c + Vec2::from_angle(a) * r, 1.0, col);
-    }
-}
-
-/// 자리 그림(16px 남짓, 코드 그림). `a`는 진하기(흐린 윤곽은 낮게).
-fn site_icon(look: Look, at: Vec2, a: f32, t: f32) {
-    let c = |col: Color| Color::new(col.r, col.g, col.b, col.a * a);
+/// 구운 종이 위에 매 프레임 얹는 움직이는 것: 물가의 반짝임, 길머리 등불, 바람 너머의 소용돌이.
+fn site_life(look: Look, at: Vec2, a: f32, t: f32) {
     let p = at.round();
+    let c = |col: Color| Color::new(col.r, col.g, col.b, col.a * a);
     match look {
-        Look::Village => {
-            draw_rectangle(p.x - 1.0, p.y - 2.0, 3.0, 8.0, c(INK));
-            draw_circle(p.x + 0.5, p.y - 6.0, 7.0, c(LEAF));
-            draw_circle(p.x - 3.0, p.y - 4.0, 4.0, c(LEAF));
-            dot(p + vec2(4.0, 4.0), 3.0, c(INK));
-        }
-        Look::Head => {
-            draw_rectangle(p.x - 1.0, p.y - 7.0, 2.0, 12.0, c(INK));
-            draw_rectangle(p.x - 5.0, p.y - 7.0, 10.0, 4.0, c(ROAD));
-            draw_rectangle_lines(p.x - 5.0, p.y - 7.0, 10.0, 4.0, 1.0, c(INK));
-            let flick = if (t * 6.0) as i32 % 2 == 0 { 0.0 } else { 1.0 };
-            dot(
-                p + vec2(6.0, 3.0 - flick),
-                2.0,
-                c(Color::new(0.95, 0.55, 0.2, 1.0)),
-            );
-        }
-        Look::Verge => {
-            for k in 0..4 {
-                let x = p.x - 6.0 + k as f32 * 4.0;
-                draw_rectangle(x, p.y - 3.0 - (k % 2) as f32 * 2.0, 1.0, 6.0, c(LEAF));
-                draw_rectangle(x + 1.0, p.y - 1.0, 1.0, 4.0, c(LEAF));
-            }
-        }
-        Look::Hill => {
-            draw_circle(p.x - 3.0, p.y + 3.0, 6.0, c(LEAF));
-            draw_circle(
-                p.x + 4.0,
-                p.y + 4.0,
-                5.0,
-                c(Color::new(0.52, 0.70, 0.38, 1.0)),
-            );
-            draw_rectangle(p.x - 10.0, p.y + 4.0, 20.0, 5.0, c(PAPER));
-            draw_rectangle(p.x - 9.0, p.y + 4.0, 18.0, 1.0, c(INK));
-            dot(
-                p + vec2(6.0, -7.0),
-                3.0,
-                c(Color::new(0.95, 0.78, 0.3, 1.0)),
-            );
-        }
         Look::Water => {
-            for k in 0..3 {
-                let y = p.y - 3.0 + k as f32 * 3.0;
-                for x in 0..12 {
-                    let wob = ((x as f32 + t * 4.0 + k as f32 * 2.0) * 0.8).sin().round();
-                    dot(vec2(p.x - 6.0 + x as f32, y + wob * 0.5), 1.0, c(WATER_INK));
+            for k in 0..2 {
+                let ph = ((t * 0.9 + k as f32 * 0.5).fract() * 10.0) as i32;
+                if ph < 3 {
+                    dot(
+                        p + vec2(-4.0 + k as f32 * 7.0, 1.0 + k as f32),
+                        1.0,
+                        c(WHITE),
+                    );
                 }
             }
         }
-        Look::Canopy => {
-            draw_rectangle(p.x - 1.0, p.y - 4.0, 3.0, 10.0, c(INK));
-            draw_circle(p.x + 0.5, p.y - 8.0, 6.0, c(LEAF));
-            draw_rectangle(p.x - 3.0, p.y - 3.0, 6.0, 4.0, c(ROAD));
-        }
-        Look::Garden => {
-            ring(p, 6.0, c(INK), false);
-            for k in 0..5 {
-                let q = p + Vec2::from_angle(k as f32 * 1.256) * 3.0;
-                dot(q, 2.0, c(Color::new(0.90, 0.48, 0.55, 1.0)));
+        Look::Head => {
+            if (t * 5.0) as i32 % 3 == 0 {
+                dot(p + vec2(4.0, -3.0), 1.0, c(Color::new(1.0, 0.95, 0.6, 1.0)));
             }
         }
         Look::Beyond => {
-            for k in 0..3 {
-                let r = 3.0 + k as f32 * 2.5;
-                let n = (r * 4.0) as i32;
+            for k in 0..2 {
+                let r = 5.0 + k as f32 * 3.0;
+                let n = (r * 3.0) as i32;
                 for i in 0..n {
-                    let a = i as f32 / n as f32 * 4.0 + t * 0.6 + k as f32;
-                    dot(p + Vec2::from_angle(a) * r, 1.0, c(PENCIL));
+                    let ang = i as f32 / n as f32 * 3.6 + t * 0.6 + k as f32;
+                    dot(
+                        p + vec2(0.0, -10.0) + Vec2::from_angle(ang) * vec2(r, r * 0.6),
+                        1.0,
+                        c(PENCIL),
+                    );
                 }
             }
         }
+        _ => {}
     }
 }
 
@@ -153,7 +91,7 @@ impl Renderer {
                     0.0,
                 ),
             ));
-        // 종이(지도 밖은 어두운 책상).
+        // 책상(지도 밖) + 구운 종이(기록이 바뀔 때만 다시 굽는다).
         draw_rectangle(
             cam.x - 2.0,
             cam.y - 2.0,
@@ -161,124 +99,76 @@ impl Renderer {
             view.y + 4.0,
             Color::new(0.20, 0.16, 0.13, 1.0),
         );
-        draw_rectangle(0.0, 0.0, atlas::W, atlas::H, PAPER);
-        let (x0, y0) = ((cam.x / 6.0) as i32, (cam.y / 6.0) as i32);
-        for gy in y0..y0 + (view.y / 6.0) as i32 + 2 {
-            for gx in x0..x0 + (view.x / 6.0) as i32 + 2 {
-                let h = (gx.wrapping_mul(73_856_093) ^ gy.wrapping_mul(19_349_663)) as u32;
-                if h.is_multiple_of(3) {
-                    let p = vec2(
-                        gx as f32 * 6.0 + (h >> 4 & 3) as f32,
-                        gy as f32 * 6.0 + (h >> 7 & 3) as f32,
-                    );
-                    if p.x < atlas::W && p.y < atlas::H {
-                        dot(p, 1.0, GRAIN);
-                    }
-                }
-            }
-        }
-        draw_rectangle_lines(
-            0.0,
-            0.0,
-            atlas::W,
-            atlas::H,
-            2.0,
-            Color::new(0.70, 0.62, 0.48, 1.0),
-        );
         let lore = v.lore;
-        // 개울: 언덕을 봤으면 연필로, 가 봤으면 물빛으로.
-        if lore.know[atlas::HILL] >= Know::Seen {
-            // 봄이면 연필 점선(흐린 윤곽과 같은 결), 가 봤으면 물빛 실선.
-            if lore.know[atlas::HILL] >= Know::Known {
-                stroke(&atlas::STREAM, 2.0, WATER_INK, None);
-            } else {
-                stroke(&atlas::STREAM, 1.0, PENCIL, Some((2.0, 2.0)));
+        {
+            let mut cache = self.atlas_paper.borrow_mut();
+            if cache.as_ref().is_none_or(|(l, _)| l != lore) {
+                let tex = Texture2D::from_image(&paper::bake(lore));
+                tex.set_filter(FilterMode::Nearest);
+                *cache = Some((*lore, tex));
+            }
+            if let Some((_, tex)) = cache.as_ref() {
+                // 종이 그늘(책상 위에 놓인 한 장).
+                draw_rectangle(
+                    3.0,
+                    4.0,
+                    atlas::W,
+                    atlas::H,
+                    Color::new(0.0, 0.0, 0.0, 0.35),
+                );
+                draw_texture(tex, 0.0, 0.0, WHITE);
             }
         }
-        // 길: 열린 것만. 띠 + 가운데 잉크 점선(종류마다 결이 다르다).
-        for (p, open) in PATHS.iter().zip(lore.open) {
-            if !open {
+        for (i, s) in SITES.iter().enumerate() {
+            let a = match lore.know[i] {
+                Know::Seen => 0.45,
+                Know::Known | Know::Done => 1.0,
+                _ => continue,
+            };
+            site_life(s.look, s.at, a, v.time);
+            // 소문: 종이 가장자리의 쪽지와 물음표(자리는 아직 정해지지 않는다).
+        }
+        for (i, _) in SITES.iter().enumerate() {
+            if lore.know[i] != Know::Rumor {
                 continue;
             }
-            let pts = p.points();
-            match p.kind {
-                PathKind::Walk => {
-                    stroke(
-                        &pts,
-                        (crate::tuning::ATLAS_BAND * 2.0 - 3.0).max(3.0),
-                        ROAD,
-                        None,
-                    );
-                    stroke(&pts, 1.0, INK, Some((3.0, 2.0)));
-                }
-                PathKind::Boat => {
-                    stroke(&pts, 7.0, Color::new(0.68, 0.80, 0.88, 1.0), None);
-                    stroke(&pts, 1.0, WATER_INK, Some((4.0, 3.0)));
-                }
-                PathKind::Basket => {
-                    stroke(&pts, 5.0, ROAD, None);
-                    stroke(&pts, 2.0, INK, Some((1.0, 4.0)));
-                }
-                PathKind::Rope => {
-                    let n = 2.0;
-                    let side: Vec<Vec2> = pts.iter().map(|q| *q + vec2(0.0, -n)).collect();
-                    stroke(&pts, 4.0, ROAD, None);
-                    stroke(&side, 1.0, INK, None);
-                    stroke(&pts, 1.0, INK, None);
-                }
+            let n = atlas::rumor_note(i).round();
+            draw_rectangle(
+                n.x - 4.0,
+                n.y - 5.0,
+                10.0,
+                12.0,
+                Color::new(0.0, 0.0, 0.0, 0.25),
+            );
+            draw_rectangle(
+                n.x - 5.0,
+                n.y - 6.0,
+                10.0,
+                12.0,
+                Color::new(0.98, 0.96, 0.88, 1.0),
+            );
+            draw_rectangle_lines(n.x - 5.0, n.y - 6.0, 10.0, 12.0, 1.0, PENCIL);
+            dot(n + vec2(0.0, -7.0), 2.0, Color::new(0.80, 0.30, 0.25, 1.0));
+            for q in [
+                (-1.0, -3.0),
+                (0.0, -4.0),
+                (1.0, -3.0),
+                (1.0, -2.0),
+                (0.0, -1.0),
+                (0.0, 0.0),
+                (0.0, 2.0),
+            ] {
+                dot(n + vec2(q.0, q.1), 1.0, INK);
             }
         }
-        // 자리.
-        for (i, s) in SITES.iter().enumerate() {
-            match lore.know[i] {
-                Know::Blank | Know::Rumor => {}
-                Know::Seen => {
-                    ring(s.at, 11.0, PENCIL, true);
-                    site_icon(s.look, s.at, 0.35, v.time);
-                }
-                Know::Known | Know::Done => {
-                    if lore.know[i] == Know::Done {
-                        draw_circle(s.at.x, s.at.y, 15.0, WASH);
-                    }
-                    site_icon(s.look, s.at, 1.0, v.time);
-                    if lore.know[i] == Know::Done {
-                        let star = s.at + vec2(10.0, -10.0);
-                        dot(star, 1.0, INK);
-                        for d in [
-                            vec2(1.0, 0.0),
-                            vec2(-1.0, 0.0),
-                            vec2(0.0, 1.0),
-                            vec2(0.0, -1.0),
-                        ] {
-                            dot(star + d, 1.0, Color::new(0.95, 0.75, 0.25, 1.0));
-                        }
-                    }
-                }
-            }
-            // 소문: 종이 가장자리의 쪽지와 물음표(자리는 아직 정해지지 않는다).
-            if lore.know[i] == Know::Rumor {
-                let n = atlas::rumor_note(i).round();
-                draw_rectangle(
-                    n.x - 5.0,
-                    n.y - 6.0,
-                    10.0,
-                    12.0,
-                    Color::new(0.98, 0.96, 0.88, 1.0),
-                );
-                draw_rectangle_lines(n.x - 5.0, n.y - 6.0, 10.0, 12.0, 1.0, PENCIL);
-                dot(n + vec2(0.0, -7.0), 2.0, Color::new(0.80, 0.30, 0.25, 1.0));
-                // 물음표 점 그림.
-                for q in [
-                    (-1.0, -3.0),
-                    (0.0, -4.0),
-                    (1.0, -3.0),
-                    (1.0, -2.0),
-                    (0.0, -1.0),
-                    (0.0, 0.0),
-                    (0.0, 2.0),
-                ] {
-                    dot(n + vec2(q.0, q.1), 1.0, INK);
-                }
+        // 짚어서 가는 자리(터치, 0343): 보물 지도처럼 붉은 X가 숨 쉰다.
+        if let Some(h) = v.walk.heading {
+            let x = SITES[h].at + vec2(0.0, -4.0);
+            let k = ((v.time * 4.0).sin() * 0.5 + 0.5).round();
+            let red = Color::new(0.82, 0.24, 0.20, 1.0);
+            for d in -(2 + k as i32)..=(2 + k as i32) {
+                dot(x + vec2(d as f32, d as f32), 1.0, red);
+                dot(x + vec2(d as f32, -d as f32), 1.0, red);
             }
         }
         // 사건의 뒤탈: 황새가 푼 가지가 개울을 따라 떠내려간다.

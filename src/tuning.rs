@@ -1323,6 +1323,8 @@ pub const ATLAS_SPEED: f32 = 40.0;
 pub const ATLAS_BAND: f32 = 6.0;
 /// 자리 그림의 걸을 수 있는 둘레·들어가기를 묻는 거리(px).
 pub const ATLAS_SITE_R: f32 = 13.0;
+/// 걷는 지도에서 손가락으로 자리를 짚었다고 볼 거리(px, 0343) — 손가락은 커서보다 굵다.
+pub const ATLAS_TAP_R: f32 = 28.0;
 /// 포포가 지나온 길을 따라 뒤에 서는 거리(px).
 pub const ATLAS_POPO_GAP: f32 = 20.0;
 /// 떠내려가는 가지의 빠르기(px/s)와 한 번 흘러간 뒤 다음 가지까지 쉬는 시간(초).

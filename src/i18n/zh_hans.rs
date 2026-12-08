@@ -1374,6 +1374,7 @@ pub static ZH_HANS: Strings = Strings {
     atlas_later: "现在还进不去",
     atlas_seen: "地图上隐约出现了新的地方。",
     atlas_close: "{0} 关闭",
+    atlas_tap: "点击想去的地方就会走过去",
     site_village: "大树村",
     site_head: "路口",
     site_verge: "绿野外沿",

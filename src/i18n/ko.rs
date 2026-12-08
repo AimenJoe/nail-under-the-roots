@@ -1371,6 +1371,7 @@ pub static KO: Strings = Strings {
     atlas_later: "아직 들어갈 수 없다",
     atlas_seen: "지도에 새 자리가 흐리게 보인다.",
     atlas_close: "{0} 닫기",
+    atlas_tap: "가고 싶은 자리를 터치하면 걸어간다",
     site_village: "큰 나무 마을",
     site_head: "길머리",
     site_verge: "초록 가장자리",

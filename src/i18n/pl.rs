@@ -1371,6 +1371,7 @@ pub static PL: Strings = Strings {
     atlas_later: "Jeszcze nie można wejść",
     atlas_seen: "Na mapie majaczy nowe miejsce.",
     atlas_close: "{0} Zamknij",
+    atlas_tap: "Dotknij miejsca, by tam pójść",
     site_village: "Wioska Wielkiego Drzewa",
     site_head: "Początek szlaku",
     site_verge: "Zielony Skraj",

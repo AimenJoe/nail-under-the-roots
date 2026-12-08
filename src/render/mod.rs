@@ -134,6 +134,8 @@ pub struct Renderer {
     lamp_shade: Option<Material>,
     /// 내려가는 전환(0156)이 시작된 뒤 흐른 실제 시간. 굽는 동안(월드 시계가 멈춘 동안)에도 흙 부스러기가 움직인다.
     descent_clock: f32,
+    /// 걷는 지도의 종이(0343): 기록의 지도 모습이 같으면 다시 굽지 않는다.
+    atlas_paper: std::cell::RefCell<Option<(crate::atlas::Lore, Texture2D)>>,
 }
 
 /// 한 프레임에 지도를 굽는 시간(초). 굽는 동안 화면은 검정이라 프레임이 조금 길어져도 보이지 않는다.
@@ -180,6 +182,7 @@ impl Renderer {
             },
             lamp_shade: lamp_shade_material(),
             descent_clock: 0.0,
+            atlas_paper: std::cell::RefCell::new(None),
         }
     }
 

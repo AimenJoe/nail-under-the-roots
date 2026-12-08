@@ -562,7 +562,7 @@ strings! {
     lamp_clover_3_4,
     lamp_clover_3_5,
     // 2장 걷는 지도(0332)
-    atlas_title, atlas_enter, atlas_later, atlas_seen, atlas_close, site_village, site_head, site_verge, site_hill, site_water, site_canopy, site_garden, site_beyond,
+    atlas_title, atlas_enter, atlas_later, atlas_seen, atlas_close, atlas_tap, site_village, site_head, site_verge, site_hill, site_water, site_canopy, site_garden, site_beyond,
     // 2장 야영 자리(0333)
     ia_rest, rest_title, rest_rest, rest_shop, rest_map, rest_home, toast_rested,
     // 2장 프롤로그(0336, script.md P-1~P-5): pro<장면>_<차례>, 내레이션은 _n

@@ -67,7 +67,23 @@ impl App {
             self.scene = Scene::Game;
             return;
         }
-        let go = a.confirm || matches!(tapped, Some(Hit::AtlasSite(i)) if ui.walk.near == Some(i));
+        // 터치(0343): 지도의 자리를 짚으면 열린 길을 따라 걸어간다 — 닿아 있는 자리를 짚으면 들어간다.
+        let mut go =
+            a.confirm || matches!(tapped, Some(Hit::AtlasSite(i)) if ui.walk.near == Some(i));
+        if let (Some(tap), None) = (a.tap, tapped) {
+            let (scale, ox, oy) = self.last_ui;
+            let ui_p = vec2((tap.x - ox) / scale, (tap.y - oy) / scale);
+            let m = ui_p + ui.walk.cam(crate::view::size()).round() + crate::view::margin();
+            let pick = (0..SITES.len())
+                .filter(|&i| ui.lore.drawn(i) && ui.lore.reachable(i))
+                .filter(|&i| SITES[i].at.distance(m) <= t::ATLAS_TAP_R)
+                .min_by(|&x, &y| SITES[x].at.distance(m).total_cmp(&SITES[y].at.distance(m)));
+            match pick {
+                Some(i) if ui.walk.near == Some(i) => go = true,
+                Some(i) if ui.walk.go_to(i, &ui.lore) => self.sfx.play(crate::sfx::Id::UiMove),
+                _ => {}
+            }
+        }
         let Some(i) = ui.walk.near.filter(|_| go) else {
             return;
         };
@@ -114,6 +130,20 @@ impl App {
         ui.rect_lines(cr, ui::BORDER);
         ui.text(&close, cr.x + 4.0, ui::mid_y(cr), FONT_PX, ui::TEXT_DIM);
         self.hits.push((cr, Hit::Close));
+        // 터치면 아래에 짚어 걷는 법(0343) — 손가락에는 걷는 스틱이 없다.
+        if input::device() == input::Device::Touch && st.walk.route.is_empty() {
+            let w = ui.text_w(s.atlas_tap, FONT_PX) + 8.0;
+            let hr = Rect::new(160.0 - w / 2.0, 176.0 - FONT_PX - 4.0, w, FONT_PX + 4.0);
+            ui.rect(hr, ui::PANEL);
+            ui.rect_lines(hr, ui::BORDER);
+            ui.text(
+                s.atlas_tap,
+                hr.x + 4.0,
+                ui::mid_y(hr),
+                FONT_PX,
+                ui::TEXT_DIM,
+            );
+        }
         // 닿은 자리: 이름 + 들어가기(또는 아직).
         let cam = st.walk.cam(crate::view::size()).round();
         let margin = crate::view::margin();
@@ -130,7 +160,7 @@ impl App {
                     ui.text_center(
                         name,
                         p.x,
-                        p.y + 10.0,
+                        p.y + crate::render::atlas::NAME_BELOW,
                         FONT_PX,
                         Color::new(0.30, 0.22, 0.15, 0.9),
                     );
