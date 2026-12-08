@@ -506,3 +506,77 @@ background, no camera movement, no zoom, no extra objects, no text, no impact ef
 - 앞으로 걸어 나가면(화면 안에서 움직이면): `… he walks in place and stays in the center of the frame.`
 
 **받은 뒤(0340)**: 7-3은 새 그림체로 왔다 — 다만 앞모습이고 주둥이가 튀어나오지 않았다(작은 분홍 코). 고치기 한 줄(`Edit the attached image. In all four panels, make only Naïl's nose bigger: a big round pink mole nose about twice as wide, sticking out a little from the tan muzzle. Keep everything else exactly the same.`)로 코를 키운 판(`sheets/nail_portraits_v3b.png`)을 쓴다. 8-1·8-2는 프롬프트대로 제자리 걸음 30칸, 한 걸음 6칸.
+
+## 9. 언덕의 무기 셋 · 야영 자리 물건 · 작은 들쥐 초상화(2026-12-08)
+사장: "이미지 생성할것 있으면 생성해달라 해." 지금 코드로 그리는 2장 그림과 다음 일(언덕 무기, #38)에 쓸 그림. 틀은 `hub-sprite-prompts.md`의 시트 G(무기)·K(작은 물건)와 위의 라미 초상화 2×2.
+그림체 판은 2026-12-08에 다시 만들었다(`python3 tools/art/hub_ref.py` — 0327에서 부술 것 그림이 바뀌어 옛 판과 달랐다).
+
+| 받는 것 | 붙일 그림 | 받은 원본 이름 |
+|---|---|---|
+| 9-1 언덕 무기 셋 | `sprites/ref/ref_hub_style_blue.png`(흰 깃털이 있어 파란 판) | `sprites/gear_g4_v1.png` |
+| 9-2 야영 자리 물건 넷 + 굴 어귀 | `sprites/ref/ref_hub_style.png` | `sprites/camp_l1_v1.png` |
+| 9-3 작은 들쥐 초상화 넷(2×2) | `sheets/rami.png` + `sheets/rami_portraits_v1.png` | `sheets/pup_portraits_v1.png` |
+
+- 9-1 무기 셋은 지역 물건에서 왔다(A1 — 건네받은 것): Naïl = 두두의 둥지 가지를 라미의 노란 끈으로 묶은 발톱, 모모 = 황새 깃 각반, 도토 = 도꼬마리(털에 붙어 오는 씨 — "길을 잃은 것들은 몸에 딴 곳의 것이 붙어 있다", `chapter-2.md` 5장). 무기 번호는 15·16·17(`equipment::WEAPONS` 끝).
+- 9-2는 0356의 코드 그림 넷(`render/wild.rs draw_stall`·`draw_map_stone`·`draw_home_sign`·`draw_ribbon_stake`)과 0355의 굴 어귀(`draw_cave_mouth`).
+- 9-3 작은 들쥐는 H-4에서 말하는 이(`Speaker::Pup`) — 지금 초상화는 색 네모다.
+
+### 9-1. 언덕 무기 셋
+```
+Draw three new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD:
+big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Do NOT use blue in any of the icons.
+Background: solid pure BLUE, exactly like the attached image.
+One row, three items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no legs, no characters.
+1. Twig claws: a mole's digging mitt made of light-brown woven twigs, with THREE thick knobbly twig claws pointing up and slightly fanned, and one bright yellow ribbon wound twice around the mitt with a short loose end.
+2. Stork feather cuff: for a rabbit's long hind foot, seen from the side, toes pointing right. A thick ankle cuff of white feathers with black tips, the feathers fanning backward like a small wing. The foot is closed at the ankle (not cut off).
+3. Cocklebur: one oval olive-tan burr, taller than wide, covered in short thick hooked spines, with two bigger curved horns at the top. Clearly not round.
+```
+
+### 9-2. 야영 자리 물건 넷 + 굴 어귀
+```
+Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown SMALL in the game, so keep them SIMPLE and BOLD: big chunky shapes, at most 5 colors each,
+one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 is as wide as the mole and half as tall, 2 is a little smaller than the mole,
+3 is as tall as the mole, 4 is as tall as the mole but thin, 5 is about one and a half moles wide.
+Do NOT use pink or purple in any of the objects.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No grass around them, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Trader's mat: a small woven straw mat lying on the ground with three goods on it: a little pile of red berries, a small cloth seed pouch, and a glass jar with a yellow-green firefly glow inside.
+2. Map stone: a flat grey stone with a sheet of cream paper map spread on top, held down by two small pebbles; a simple brown dotted path line on the paper.
+3. Village signpost: a short wooden post with one arrow board pointing LEFT, a tiny house shape carved into the board.
+4. Ribbon stake: a thin wooden stake pushed into the ground with a bright yellow ribbon tied near the top, the ribbon ends fluttering to the right.
+5. Hill cave mouth: a low rounded grassy mound with a dark round burrow opening in the front, a few thick roots hanging over the opening, small stones around the base.
+```
+
+### 9-3. 작은 들쥐 초상화 넷(2×2)
+라미와 같은 무리의 어린 들쥐. 캐릭터 시트 없이 라미 시트·초상화를 그림체 기준으로 바로 받는다 — 말하는 장면이 H-4 하나라 몸 그림(스프라이트)은 받지 않는다(지킬 것의 그림이 몸이다).
+```
+Using the attached character sheet and portraits of Rami as the style and framing reference, create a 2x2 grid of four
+dialogue portraits of a NEW character for the same game: a very young field mouse pup from the same herd as Rami.
+Smaller and rounder than Rami, light golden-brown fur, a cream belly, oversized round ears with pink insides, a tiny pink nose,
+big shiny dark eyes, a little tuft of fur on top of the head, and a small green leaf tied around the neck like a scarf. No bag, no stick.
+The four panels are squares of the same size with the same head-and-shoulders framing as Rami's portraits, centered,
+facing slightly to the right, on the same plain flat light background (#E8E0D0). The four panels are identical except
+for the face: the same size, position, body, scarf, colors and pixel style.
+Top left: curious, looking up a little, ears forward.
+Top right: worried, ears drooping, paws held together at the chest.
+Bottom left: happy, eyes closed in a big smile, ears up.
+Bottom right: surprised, eyes wide, ears straight up.
+Exactly four panels and exactly one pup in each panel. Thin straight gaps of the background color between the panels,
+no borders, no text, no labels. Aspect ratio 1:1.
+```
