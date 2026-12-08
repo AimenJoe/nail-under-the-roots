@@ -165,6 +165,12 @@ pub enum AdvEvent {
     GuardBeat(GuardBeat),
     /// 2장 주인 앞에 섰다(0349, H-5): 앱이 그 사건(`stork`)을 시작하고 장면을 튼다. 끝나면 주인이 깬다.
     KeeperNear,
+    /// 고르는 일(0354): 라미의 표시 막대(`errands::PATH_MARK` 차례 번호)에 닿았다.
+    PathSeen(usize),
+    /// 고르는 일(0354): 꽃 둔덕의 호박벌을 이겼다 — 그 꽃이 꽃 그늘(쉼 자리)이 된다.
+    BeeDown,
+    /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
+    CharmFound,
 }
 
 /// 지키기 한가운데의 한 순간(0347).

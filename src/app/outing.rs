@@ -8,19 +8,25 @@ use crate::atlas::{self, SITES};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Row {
     Rest,
+    /// 다른 야영 자리로 건너간다(라미의 샛길, 0354) — 그 자리 번호.
+    Hop(usize),
     Shop,
     Map,
     Home,
 }
 
-const ROWS: [Row; 4] = [Row::Rest, Row::Shop, Row::Map, Row::Home];
-
-fn label(r: Row, s: &crate::i18n::Strings) -> &'static str {
+fn label(r: Row, s: &crate::i18n::Strings, site: Option<usize>) -> String {
     match r {
-        Row::Rest => s.rest_rest,
-        Row::Shop => s.rest_shop,
-        Row::Map => s.rest_map,
-        Row::Home => s.rest_home,
+        Row::Rest => s.rest_rest.to_string(),
+        Row::Hop(c) => {
+            let name = site
+                .and_then(|k| crate::errands::camp_name(k, c))
+                .map_or("?", |t| t(s));
+            crate::i18n::fill(s.rest_hop, &[&name])
+        }
+        Row::Shop => s.rest_shop.to_string(),
+        Row::Map => s.rest_map.to_string(),
+        Row::Home => s.rest_home.to_string(),
     }
 }
 
@@ -31,8 +37,32 @@ impl App {
         self.scene = Scene::Rest { row: 0 };
     }
 
+    /// 쉬기 창의 줄: 라미의 샛길이 끝난 지역이면 닿아 본 다음 야영 자리로 건너가는 줄이 쉬기 다음에(0354).
+    fn rest_rows(&self) -> Vec<Row> {
+        let mut rows = vec![Row::Rest];
+        if let Some(c) = self.hop_target() {
+            rows.push(Row::Hop(c));
+        }
+        rows.extend([Row::Shop, Row::Map, Row::Home]);
+        rows
+    }
+
+    /// 건너갈 야영 자리: 이 지역의 샛길이 다 지도에 들어갔으면, 지금 자리 다음으로 닿아 본 자리(차례로 돈다).
+    fn hop_target(&self) -> Option<usize> {
+        let site = self.world.adv.region.and_then(atlas::site_of_region)?;
+        if !crate::errands::hops_here(site, &self.world.adv.lore) {
+            return None;
+        }
+        let id = SITES[site].id?;
+        let n = self.world.camps().len();
+        (1..n)
+            .map(|k| (self.rest_camp + k) % n)
+            .find(|&c| self.profile.flag(&atlas::camp_key(id, c)))
+    }
+
     pub(super) fn update_rest(&mut self, a: &Actions, tap_hit: Option<Hit>, row: usize) {
-        let n = ROWS.len();
+        let rows = self.rest_rows();
+        let n = rows.len();
         let mut row = row;
         if a.up {
             row = (row + n - 1) % n;
@@ -54,7 +84,7 @@ impl App {
             return;
         }
         let site = self.world.adv.region.and_then(atlas::site_of_region);
-        match ROWS[row] {
+        match rows[row.min(n - 1)] {
             Row::Rest => {
                 self.world.rest_at(self.rest_camp);
                 if let Some(id) = site.and_then(|s| SITES[s].id) {
@@ -65,6 +95,15 @@ impl App {
                 self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
                 self.sfx.play(crate::sfx::Id::Heal);
                 self.scene = Scene::Game;
+            }
+            Row::Hop(c) => {
+                // 건너간 자리에서 쉰 것으로(체력·깰 자리) — 건너가기는 쉬기의 한 갈래다.
+                self.world.hop_to(c);
+                self.rest_camp = c;
+                self.world.rest_at(c);
+                self.save_progress(true);
+                self.sfx.play(crate::sfx::Id::Heal);
+                self.scene = Scene::Rest { row: 0 };
             }
             Row::Shop => {
                 self.shop_cursor = 0;
@@ -189,6 +228,7 @@ impl App {
                 self.folk_n += 1;
                 cutscene::hill_dudu_chat(&self.world, self.folk_n - 1)
             }
+            Meet::RamiPaths => cutscene::hill_paths_ask(&self.world),
             Meet::RamiBoard => {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)
@@ -203,6 +243,36 @@ impl App {
         self.play(c);
     }
 
+    /// 표시 막대에 닿았다(라미의 샛길, 0354): 기록에 적고 포포가 그 자리에서 보이는 것을 말한다.
+    pub(super) fn path_seen(&mut self, i: usize) {
+        let (fresh, done) = crate::errands::see_path(&mut self.profile, i);
+        if !fresh {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        self.play(cutscene::hill_path_seen(&self.world, i, done));
+    }
+
+    /// 꽃 둔덕의 호박벌을 이겼다 · 큰 풀 속의 방울을 주웠다(0354): 기록에 적고 포포의 한마디.
+    pub(super) fn errand_found(&mut self, key: &str, bee: bool) {
+        if !self.profile.set(key) {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        let c = if bee {
+            cutscene::hill_bee_down(&self.world)
+        } else {
+            cutscene::hill_charm_found(&self.world)
+        };
+        self.play(c);
+    }
+
     /// 포포가 읽을 것을 다 만졌다(0342): 기록 `c2.find.*`에 남기고 포포의 말을 튼다. 낯선 씨앗 셋을 이 읽기로
     /// 다 읽었으면 끝에 한 줄 더.
     pub(super) fn read_done(&mut self, read: usize) {
@@ -210,7 +280,13 @@ impl App {
         let Some(r) = READS.get(read) else {
             return;
         };
-        let seeds = |l: &Lore| SEEDS.iter().all(|&k| l.found(k));
+        // 이 읽기가 든 묶음(낯선 씨앗 셋 · 언덕 꽃 셋, 0354)을 이것으로 다 읽었나.
+        let set: &[usize] = if crate::lore::BLOOMS.contains(&read) {
+            &crate::lore::BLOOMS
+        } else {
+            &SEEDS
+        };
+        let seeds = |l: &Lore| set.iter().all(|&k| l.found(k));
         let before = seeds(&self.world.adv.lore);
         let mut fresh = self.profile.set(&find_key(r.id));
         // 바람 아래의 표지(H-7, 0351): 읽으면 `mark`가 시작되고 그 자리에서 끝난다(물가 숲이 보이고 언덕–물가 길이 열린다).
@@ -251,7 +327,9 @@ impl App {
     pub(super) fn outing_home(&mut self) {
         self.keep_run_currency();
         if self.recording() {
-            if crate::garden::grow(&mut self.profile) {
+            // 텃밭과 언덕의 낯선 씨앗(0354)이 한 단계씩.
+            let grew = crate::garden::grow(&mut self.profile);
+            if crate::errands::grow(&mut self.profile) || grew {
                 self.write_profile();
             }
             self.clear_run();
@@ -261,16 +339,18 @@ impl App {
 
     pub(super) fn draw_rest(&mut self, ui: &Ui, row: usize) {
         let s = i18n::s();
-        let w = ROWS
+        let rows = self.rest_rows();
+        let site = self.world.adv.region.and_then(atlas::site_of_region);
+        let w = rows
             .iter()
-            .map(|&r| ui.text_w(label(r, s), FONT_PX))
+            .map(|&r| ui.text_w(&label(r, s, site), FONT_PX))
             .fold(ui.text_w(s.rest_title, FONT_PX), f32::max)
             + 40.0;
-        let h = 26.0 + ROWS.len() as f32 * 16.0;
+        let h = 26.0 + rows.len() as f32 * 16.0;
         let panel = Rect::new(160.0 - w / 2.0, 90.0 - h / 2.0, w, h);
         ui.panel(panel, Some(s.rest_title));
         self.close_button(ui, panel);
-        for (i, &r) in ROWS.iter().enumerate() {
+        for (i, &r) in rows.iter().enumerate() {
             let rr = Rect::new(
                 panel.x + 6.0,
                 panel.y + 20.0 + i as f32 * 16.0,
@@ -284,7 +364,7 @@ impl App {
                 ui.rect_lines(rr, ui::ACCENT);
             }
             ui.text(
-                label(r, s),
+                &label(r, s, site),
                 rr.x + 6.0,
                 ui::mid_y(rr),
                 FONT_PX,

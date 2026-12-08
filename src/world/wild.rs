@@ -2,6 +2,7 @@
 //! 지역 지도로 월드 만들기, 큰 풀(느려짐·숨기·눕기), 맴도는 바람(밀기), 보이는 적이 깨는 거리, 따라오는 포포, 지키기·털기.
 
 use super::*;
+use crate::adventure::AdvEvent;
 use crate::heights::Heights;
 use crate::species::Behavior;
 use crate::ventures::Fact;
@@ -154,6 +155,106 @@ impl World {
             .iter()
             .filter(|p| p.kind == PropKind::Campfire)
             .map(|p| p.rect.center())
+            .chain(self.shade)
+            .collect()
+    }
+
+    /// 다른 야영 자리로 건너간다(라미의 샛길, 0354): 그 자리 앞에 서고 포포·동행도 곁에.
+    pub fn hop_to(&mut self, camp: usize) {
+        let Some(c) = self.camps().get(camp).copied() else {
+            return;
+        };
+        let at = c + vec2(0.0, 18.0);
+        self.player.pos = at;
+        self.player.prev_pos = at;
+        self.adv.save_pos = at;
+        self.camp_at = Some(camp);
+        if let Some(npc) = self.npc.as_mut() {
+            npc.pos = at + vec2(-24.0, 4.0);
+            npc.prev_pos = npc.pos;
+        }
+        if let Some(c) = self.companion.as_mut() {
+            *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
+        }
+        self.trail = Default::default();
+        self.snap_cam();
+    }
+
+    /// 고르는 일(0354)이 이 지역에 남긴 것: 꽃 둔덕의 호박벌을 이겼으면 호박벌은 없고 그 꽃이 꽃 그늘.
+    fn apply_errands(&mut self) {
+        if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL) || !self.adv.lore.bee()
+        {
+            return;
+        }
+        if let Some(at) = self
+            .enemies
+            .iter()
+            .find(|e| e.kind == Kind::Bumblebee)
+            .map(|e| e.origin)
+        {
+            self.shade = Some(at);
+        }
+        self.enemies.retain(|e| e.kind != Kind::Bumblebee);
+    }
+
+    /// 고르는 일의 자리(0354): 부탁받은 표시 막대에 닿으면, 큰 풀 속의 방울을 밟으면, 꽃 둔덕의 호박벌이 쓰러지면 한 번 알린다.
+    /// 그 뒤는 앱이 기록을 고치고 `sync_lore`로 돌려준다(그 전에 또 알리지 않게 그 자리에서 비켜 둔다).
+    pub(super) fn errand_tick(&mut self) {
+        if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL)
+            || !self.player.is_alive()
+        {
+            return;
+        }
+        let p = self.player.pos;
+        let l = self.adv.lore;
+        if l.paths() == 1 {
+            let marks = self.errand_marks(crate::errands::PATH_MARK);
+            for (i, at) in marks.into_iter().enumerate() {
+                if !l.path_seen(i)
+                    && p.distance(at) < t::INTERACT_RADIUS
+                    && !self.told(AdvEvent::PathSeen(i))
+                {
+                    self.adv.events.push(AdvEvent::PathSeen(i));
+                }
+            }
+        }
+        if l.charm() == 1
+            && self
+                .errand_marks(crate::errands::CHARM_MARK)
+                .first()
+                .is_some_and(|at| p.distance(*at) < 12.0)
+            && !self.told(AdvEvent::CharmFound)
+        {
+            self.juice.audio.play(sfx::Id::Pickup);
+            self.adv.events.push(AdvEvent::CharmFound);
+        }
+        let bee = self
+            .enemies
+            .iter()
+            .find(|e| e.kind == Kind::Bumblebee && e.alive)
+            .map(|e| (e.origin, e.pos));
+        let gone = std::mem::replace(&mut self.bee_last, bee).filter(|_| bee.is_none());
+        if self.shade.is_none() && !l.bee() {
+            if let Some((flower, at)) = gone {
+                self.shade = Some(flower);
+                for _ in 0..crate::errands::BEE_SEEDS {
+                    self.push_loot(Loot::spawn(LootKind::Seed, at));
+                }
+                self.adv.events.push(AdvEvent::BeeDown);
+            }
+        }
+    }
+
+    fn told(&self, e: AdvEvent) -> bool {
+        self.adv.events.contains(&e)
+    }
+
+    /// 이 지도의 그 글자 칸들(지도 글자 차례).
+    pub fn errand_marks(&self, mark: char) -> Vec<Vec2> {
+        self.wild_marks
+            .iter()
+            .filter(|(m, _)| *m == mark)
+            .map(|(_, at)| *at)
             .collect()
     }
 
@@ -213,6 +314,7 @@ impl World {
 
     /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
     pub fn apply_facts(&mut self) {
+        self.apply_errands();
         if self.has_fact(Fact::GuardEnded) {
             self.guard = None;
         }
@@ -452,6 +554,7 @@ impl World {
                 self.juice.audio.play(sfx::Id::Snip);
             }
         }
+        self.errand_tick();
     }
 
     /// 따라오는 포포(S3): 플레이어가 지나온 자리를 `TAIL_GAP` 뒤에서 그대로 밟는다. 막지도 맞지도 않는다.

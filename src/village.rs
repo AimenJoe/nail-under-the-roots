@@ -279,6 +279,8 @@ pub struct State {
     pub glow: u8,
     /// 2장(`c2.open`): 뒤편 뿌리 문이 열려 길머리로 나간다(`wild::ROOT_DOOR`).
     pub root_door: bool,
+    /// 언덕에서 찾아 온 모모의 방울(고르는 일, 0354): 모모 자리 곁 막대에 걸려 흔들린다.
+    pub chime: bool,
 }
 
 impl State {
@@ -319,6 +321,7 @@ impl State {
             tree_ready: crate::talents::any_affordable(p),
             glow: glow_level(p.count(crate::talents::KEY_LIGHT)),
             root_door: p.flag(key::C2_OPEN),
+            chime: crate::errands::charm_stage(p) == 3,
         }
     }
 }

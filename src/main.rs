@@ -32,6 +32,7 @@ mod dungeon;
 mod enemy;
 mod epic;
 mod equipment;
+mod errands;
 mod field;
 mod garden;
 mod heights;

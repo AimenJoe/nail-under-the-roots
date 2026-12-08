@@ -617,6 +617,32 @@ pub const LINES: &[Line] = &[
         needs: &[Flag(crate::lore::HOME_KEY), Flag(key::TRUE_ENDING)],
         once: true,
     },
+    // 모모의 방울(고르는 일, 0354): 귀환 한마디를 들은 뒤 부탁 → 큰 풀 속의 방울을 주워 오면 고마움(모모 자리에 걸린다).
+    Line {
+        id: crate::errands::CHARM_ASK,
+        when: When::TalkMomo,
+        who: Speaker::Momo,
+        text: |s| s.c2_momo_ask,
+        needs: &[
+            Seen("c2_hill_momo"),
+            Flag(crate::lore::HOME_KEY),
+            Flag(key::TRUE_ENDING),
+        ],
+        once: true,
+    },
+    Line {
+        id: crate::errands::CHARM_THANKS,
+        when: When::TalkMomo,
+        who: Speaker::Momo,
+        text: |s| s.c2_momo_thanks,
+        needs: &[
+            Seen(crate::errands::CHARM_ASK),
+            Flag(crate::errands::CHARM_KEY),
+            Flag(crate::lore::HOME_KEY),
+            Flag(key::TRUE_ENDING),
+        ],
+        once: true,
+    },
     Line {
         id: "c2_hill_clover",
         when: When::TalkClover,

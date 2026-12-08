@@ -410,13 +410,172 @@ pub(super) fn draw_reads(w: &World) {
                 let q = (p + vec2(0.5, 0.5) + d * 2.5).round();
                 draw_rectangle(q.x, q.y, 1.0, 1.0, PAW);
             }
+        } else if crate::lore::BLOOMS.contains(&i) {
+            // 언덕 꽃(0354): 그림은 씨앗 자리의 자람이 맡는다(아래) — 반짝만.
         } else if open || reading {
             draw_read_seed(c);
+        } else if crate::lore::SEEDS.contains(&i) {
+            let g = w.adv.lore.grown(i);
+            if g >= crate::errands::GROW_FULL {
+                draw_bloom_clump(c, i, w.time);
+            } else {
+                draw_sprout(c, g, i, w.time);
+            }
         }
         if open {
             draw_read_glint(c - vec2(-3.0, 5.0), w.time + i as f32 * 0.53);
         }
     }
+}
+
+const STEM: Color = Color::new(0.24, 0.48, 0.22, 1.0);
+const LEAF: Color = Color::new(0.46, 0.72, 0.30, 1.0);
+const BUD: Color = Color::new(0.90, 0.86, 0.56, 1.0);
+const FLOWER_EYE: Color = Color::new(0.98, 0.82, 0.30, 1.0);
+/// 언덕 꽃 셋의 꽃잎(어귀 · 큰 풀 · 가장자리 — 바람빛 · 해빛 · 물빛)과 그 외곽선.
+const PETALS: [(Color, Color); 3] = [
+    (
+        Color::new(0.86, 0.92, 0.98, 1.0),
+        Color::new(0.42, 0.52, 0.66, 1.0),
+    ),
+    (
+        Color::new(0.98, 0.74, 0.40, 1.0),
+        Color::new(0.58, 0.32, 0.14, 1.0),
+    ),
+    (
+        Color::new(0.72, 0.66, 0.96, 1.0),
+        Color::new(0.34, 0.28, 0.58, 1.0),
+    ),
+];
+
+/// 읽은 낯선 씨앗이 자라는 모습(0354, 임시 코드 그림): 1 떡잎 · 2 꽃봉오리 · 3 꽃. 불투명한 점만, 꽃은 짙은 외곽선으로
+/// 풀 위에서 읽힌다(KB "눈에 띄어야 하는 물체"). 꽃은 바람에 한 점 흔들린다.
+pub(super) fn draw_sprout(c: Vec2, stage: u8, seed: usize, t: f32) {
+    if stage == 0 {
+        return;
+    }
+    let sway = if stage >= 3 && (t * 1.3 + seed as f32).sin() > 0.6 {
+        1.0
+    } else {
+        0.0
+    };
+    let h = [0.0, 3.0, 5.0, 7.0][stage.min(3) as usize];
+    draw_rectangle(c.x - 2.0, c.y + 2.0, 5.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x, c.y + 2.0 - h, 1.0, h, STEM);
+    // 떡잎 둘(밑동 곁).
+    draw_rectangle(c.x - 2.0, c.y, 2.0, 1.0, LEAF);
+    draw_rectangle(c.x + 1.0, c.y - 1.0, 2.0, 1.0, LEAF);
+    let top = vec2(c.x + sway, c.y + 1.0 - h);
+    match stage {
+        1 => {}
+        2 => {
+            draw_rectangle(top.x - 1.0, top.y - 2.0, 3.0, 3.0, STEM);
+            draw_rectangle(top.x, top.y - 2.0, 1.0, 2.0, BUD);
+        }
+        _ => {
+            let (petal, edge) = PETALS[seed % PETALS.len()];
+            draw_rectangle(top.x - 3.0, top.y - 2.0, 7.0, 3.0, edge);
+            draw_rectangle(top.x - 2.0, top.y - 3.0, 5.0, 5.0, edge);
+            draw_rectangle(top.x - 2.0, top.y - 1.0, 5.0, 1.0, petal);
+            draw_rectangle(top.x, top.y - 3.0 + 1.0, 1.0, 3.0, petal);
+            draw_rectangle(top.x - 1.0, top.y - 2.0, 3.0, 3.0, petal);
+            draw_rectangle(top.x, top.y - 1.0, 1.0, 1.0, FLOWER_EYE);
+        }
+    }
+}
+
+/// 다 핀 언덕 꽃(0354): 한 포기가 아니라 세 포기 덩어리 — 둘레의 들꽃(한 송이)과 크기로 갈린다.
+pub(super) fn draw_bloom_clump(c: Vec2, seed: usize, t: f32) {
+    for (k, (dx, dy)) in [(-5.0f32, 1.0f32), (0.0, -2.0), (5.0, 1.0)]
+        .into_iter()
+        .enumerate()
+    {
+        draw_sprout(c + vec2(dx, dy), 3, seed, t + k as f32 * 0.9);
+    }
+}
+
+const STAKE: Color = Color::new(0.56, 0.40, 0.24, 1.0);
+const STAKE_EDGE: Color = Color::new(0.24, 0.15, 0.09, 1.0);
+const STRING: Color = Color::new(0.98, 0.86, 0.22, 1.0);
+const BELL: Color = Color::new(0.94, 0.78, 0.30, 1.0);
+const BELL_LIT: Color = Color::new(1.0, 0.95, 0.70, 1.0);
+const BELL_EDGE: Color = Color::new(0.42, 0.28, 0.10, 1.0);
+const SHADE: Color = Color::new(0.24, 0.46, 0.24, 1.0);
+
+/// 고르는 일의 자리(0354, 임시 코드 그림): 라미의 노란 끈 막대 · 큰 풀 속 모모의 방울 · 꽃 그늘. 바닥 다음, 배우 앞.
+pub(super) fn draw_errands(w: &World) {
+    let l = &w.adv.lore;
+    if crate::lore::site_of(w.adv.region) != Some(crate::atlas::HILL) {
+        return;
+    }
+    if l.paths() >= 1 {
+        for (i, at) in w.errand_marks(crate::errands::PATH_MARK).iter().enumerate() {
+            let c = at.round();
+            // 막대 3×14 + 외곽선(끝이 뾰족하게 땅에 박혔다), 꼭대기에 맨 노란 끈 두 가닥이 바람에 나부낀다.
+            draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
+            draw_rectangle(c.x - 2.0, c.y - 10.0, 5.0, 14.0, STAKE_EDGE);
+            draw_rectangle(c.x - 1.0, c.y - 9.0, 3.0, 12.0, STAKE);
+            draw_rectangle(c.x - 1.0, c.y - 9.0, 1.0, 12.0, BOARD_LIT);
+            draw_rectangle(c.x, c.y + 4.0, 1.0, 1.0, STAKE_EDGE);
+            let flap = |ph: f32| ((w.time * 5.0 + i as f32 + ph).sin() * 1.5).round();
+            draw_rectangle(c.x - 2.0, c.y - 7.0, 5.0, 2.0, STRING);
+            for (row, ph) in [(0.0, 0.0), (1.0, 1.7)] {
+                let f = flap(ph);
+                draw_rectangle(c.x + 3.0, c.y - 7.0 + row, 2.0, 1.0, STRING);
+                draw_rectangle(
+                    c.x + 5.0,
+                    c.y - 7.0 + row + (f * 0.5).round(),
+                    2.0,
+                    1.0,
+                    STRING,
+                );
+                draw_rectangle(c.x + 7.0, c.y - 7.0 + row + f, 1.0, 1.0, STRING);
+            }
+            if l.paths() == 1 && !l.path_seen(i) {
+                draw_read_glint(c - vec2(-4.0, 14.0), w.time + i as f32 * 0.53);
+            }
+        }
+    }
+    if l.charm() == 1 {
+        if let Some(at) = w.errand_marks(crate::errands::CHARM_MARK).first() {
+            let c = at.round();
+            draw_rectangle(c.x - 3.0, c.y - 2.0, 7.0, 5.0, BELL_EDGE);
+            draw_rectangle(c.x - 2.0, c.y - 3.0, 5.0, 7.0, BELL_EDGE);
+            draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 4.0, BELL);
+            draw_rectangle(c.x - 1.0, c.y - 2.0, 1.0, 2.0, BELL_LIT);
+            draw_rectangle(c.x, c.y + 3.0, 1.0, 1.0, BELL_EDGE);
+            draw_read_glint(c - vec2(-3.0, 6.0), w.time);
+        }
+    }
+    if let Some(at) = w.shade {
+        // 꽃 그늘: 짙은 풀빛 그늘 + 키 큰 꽃 셋(꽃잎은 언덕 꽃 빛).
+        let c = at.round();
+        for (dx, dy, wd) in [(-8.0, 0.0, 17.0), (-10.0, 1.0, 21.0), (-8.0, 2.0, 17.0)] {
+            draw_rectangle(c.x + dx, c.y + 4.0 + dy, wd, 1.0, SHADE);
+        }
+        for (k, dx) in [-6.0f32, 0.0, 6.0].into_iter().enumerate() {
+            draw_bloom_clump(c + vec2(dx * 1.6, 4.0 - (k % 2) as f32 * 3.0), k, w.time);
+        }
+    }
+}
+
+/// 모모의 방울(마을, 0354): 가는 막대 끝 고리에 매단 방울이 바람에 흔들린다(발 자리 기준).
+pub(super) fn draw_chime(at: Vec2, t: f32) {
+    let b = at.round();
+    draw_rectangle(b.x - 1.0, b.y - 16.0, 3.0, 17.0, STAKE_EDGE);
+    draw_rectangle(b.x, b.y - 15.0, 1.0, 15.0, STAKE);
+    // 팔: 막대 꼭대기에서 오른쪽으로 다섯 칸.
+    draw_rectangle(b.x, b.y - 17.0, 7.0, 2.0, STAKE_EDGE);
+    draw_rectangle(b.x + 1.0, b.y - 16.0, 5.0, 1.0, STAKE);
+    let sway = ((t * 2.2).sin() * 1.4).round();
+    let c = vec2(b.x + 5.0 + sway, b.y - 10.0);
+    draw_rectangle(b.x + 5.0, b.y - 15.0, 1.0, 2.0, STRING);
+    draw_rectangle(c.x, c.y - 3.0, 1.0, 1.0, STRING);
+    draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, BELL_EDGE);
+    draw_rectangle(c.x - 3.0, c.y, 7.0, 3.0, BELL_EDGE);
+    draw_rectangle(c.x - 1.0, c.y - 1.0, 3.0, 3.0, BELL);
+    draw_rectangle(c.x - 2.0, c.y + 1.0, 5.0, 1.0, BELL);
+    draw_rectangle(c.x - 1.0, c.y - 1.0, 1.0, 1.0, BELL_LIT);
 }
 
 /// 읽을 씨앗 한 알(7×5): 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.

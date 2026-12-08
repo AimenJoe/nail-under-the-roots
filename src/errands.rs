@@ -1,0 +1,197 @@
+//! 2장 고르는 일(0354, `docs/chapter-2/regions.md` 햇볕 언덕 "고르는 일"): 본편을 막지 않는 일 넷. 사건 표(`ventures.rs`)에
+//! 넣지 않는다 — 넣으면 지도의 "다 봄"과 "지금 할 사건"이 고르는 일을 기다린다. 진행은 기록에서 계산하고(`lore::Lore::of`가
+//! 읽는다), 월드는 일어난 일(`AdvEvent::PathSeen`·`BeeDown`·`CharmFound`)만 알린다. 키는 바꾸지 않는다(0041).
+//!
+//! - 라미의 샛길: 귀환(H-8) 뒤 판자 곁의 라미가 부탁 → 언덕의 표시 막대 셋(`PATH_MARK`)에 닿으면 하나씩 → 셋이면 끝,
+//!   그 지역의 야영 자리 사이를 건너다닌다(쉬기 창 `Row::Hop`).
+//! - 씨앗 자람: 읽은 낯선 씨앗마다 나들이에서 돌아올 때 한 단계(`GROW_FULL`에서 꽃) — 꽃은 읽을 것(`lore::BLOOMS`),
+//!   셋을 다 읽으면 마을 수첩에 한 쪽.
+//! - 숨은 싸움: 꽃 둔덕의 호박벌을 이기면 그 꽃이 쉼 자리(꽃 그늘 — 야영 자리 하나 더)가 되고 씨앗을 떨군다.
+//! - 모모의 부탁: 마을의 모모가 바람에 날아간 방울 이야기를 하면(이야기 줄 `CHARM_ASK`) 큰 풀 속에 방울(`CHARM_MARK`) →
+//!   주워서 돌아가면 모모가 받는다(`CHARM_THANKS`) → 모모 자리에 방울이 걸린다(마을 흔적).
+
+use crate::profile::{key, Profile};
+
+/// 라미의 샛길 부탁: 0 아직 · 1 하는 중 · 2 끝.
+pub const PATHS_KEY: &str = "c2.errand.hill.paths";
+/// 언덕 땅 층의 표시 막대 글자. 지도 글자 차례(위 → 아래, 왼 → 오)가 막대 번호.
+pub const PATH_MARK: char = 'I';
+pub const PATH_COUNT: usize = 3;
+/// 씨앗이 꽃이 되는 단계(나들이 셋).
+pub const GROW_FULL: u8 = 3;
+/// 꽃 둔덕의 호박벌을 이겼다(꽃 그늘).
+pub const BEE_KEY: &str = "c2.find.hill.bee";
+/// 큰 풀 속의 방울을 주웠다.
+pub const CHARM_KEY: &str = "c2.find.hill.charm";
+/// 큰 풀 속 방울의 글자.
+pub const CHARM_MARK: char = 't';
+/// 모모의 부탁·고마움(이야기 줄 아이디 — 본 기록은 `key::line`).
+pub const CHARM_ASK: &str = "c2_momo_ask";
+pub const CHARM_THANKS: &str = "c2_momo_thanks";
+/// 꽃 그늘에서 떨어지는 씨앗.
+pub const BEE_SEEDS: u32 = 5;
+
+pub fn path_key(i: usize) -> String {
+    format!("c2.find.hill.path.{i}")
+}
+
+pub fn paths_stage(p: &Profile) -> u8 {
+    p.count(PATHS_KEY).min(2) as u8
+}
+
+/// 라미가 부탁했다. 바뀌었으면 true.
+pub fn ask_paths(p: &mut Profile) -> bool {
+    if paths_stage(p) != 0 {
+        return false;
+    }
+    p.set_count(PATHS_KEY, 1);
+    true
+}
+
+/// 표시 막대 하나에 닿았다: (새로 적었나, 이것으로 셋이 다 찼나).
+pub fn see_path(p: &mut Profile, i: usize) -> (bool, bool) {
+    if paths_stage(p) != 1 || i >= PATH_COUNT {
+        return (false, false);
+    }
+    let fresh = p.set(&path_key(i));
+    let all = (0..PATH_COUNT).all(|k| p.flag(&path_key(k)));
+    if all {
+        p.set_count(PATHS_KEY, 2);
+    }
+    (fresh, fresh && all)
+}
+
+/// 낯선 씨앗(`lore::READS` 번호)의 자람 기록 키.
+pub fn grow_key(read: usize) -> String {
+    format!("c2.grow.{}", crate::lore::READS[read].id)
+}
+
+pub fn grown(p: &Profile, read: usize) -> u8 {
+    p.count(&grow_key(read)).min(GROW_FULL as u32) as u8
+}
+
+/// 나들이에서 돌아왔다: 읽은 씨앗마다 한 단계(꽃까지). 바뀌었으면 true.
+pub fn grow(p: &mut Profile) -> bool {
+    let mut changed = false;
+    for &s in &crate::lore::SEEDS {
+        if p.flag(&crate::lore::find_key(crate::lore::READS[s].id)) && grown(p, s) < GROW_FULL {
+            p.add(&grow_key(s), 1);
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// 언덕 꽃 셋을 다 읽었다(마을 수첩 한 쪽).
+pub fn blooms_read(p: &Profile) -> bool {
+    crate::lore::BLOOMS
+        .iter()
+        .all(|&b| p.flag(&crate::lore::find_key(crate::lore::READS[b].id)))
+}
+
+/// 방울: 0 아직 · 1 모모가 말했다(큰 풀 속에 있다) · 2 주웠다 · 3 모모에게 건넸다(마을 흔적).
+pub fn charm_stage(p: &Profile) -> u8 {
+    if p.flag(&key::line(CHARM_THANKS)) {
+        3
+    } else if p.flag(CHARM_KEY) {
+        2
+    } else if p.flag(&key::line(CHARM_ASK)) {
+        1
+    } else {
+        0
+    }
+}
+
+/// 이 자리(`atlas::SITES` 번호)에서 야영 자리 사이를 건너다니나: 라미의 샛길이 다 지도에 들어갔다.
+pub fn hops_here(site: usize, l: &crate::lore::Lore) -> bool {
+    site == crate::atlas::HILL && l.paths() == 2
+}
+
+/// 야영 자리의 이름(쉬기 창의 건너가기 줄): 지역 지도의 모닥불 차례(위 → 아래) + 꽃 그늘.
+pub fn camp_name(site: usize, camp: usize) -> Option<crate::i18n::Tr> {
+    const HILL_CAMPS: [crate::i18n::Tr; 4] = [
+        |s| s.camp_mouth,
+        |s| s.camp_ridge,
+        |s| s.camp_field,
+        |s| s.camp_shade,
+    ];
+    match site {
+        crate::atlas::HILL => HILL_CAMPS.get(camp).copied(),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lore::{find_key, READS, SEEDS};
+
+    /// 언덕의 모닥불 셋 + 꽃 그늘 = 이름 넷, 표시 막대는 지도에 셋.
+    #[test]
+    fn hill_camps_and_markers_match_the_map() {
+        let r = crate::wild::HILL_FULL;
+        assert_eq!(crate::lore::site_of(Some(r)), Some(crate::atlas::HILL));
+        let p = crate::map::parse(crate::wild::REGIONS[r].rows);
+        let fires = p
+            .props
+            .iter()
+            .filter(|q| q.kind == crate::room::PropKind::Campfire)
+            .count();
+        assert!(
+            camp_name(crate::atlas::HILL, fires).is_some()
+                && camp_name(crate::atlas::HILL, fires + 1).is_none()
+        );
+        let marks = |c: char| p.marks.iter().filter(|(m, _)| *m == c).count();
+        assert_eq!(marks(PATH_MARK), PATH_COUNT);
+        assert_eq!(marks(CHARM_MARK), 1);
+        assert_eq!(
+            p.enemies
+                .iter()
+                .filter(|e| e.0 == crate::enemy::Kind::Bumblebee)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn rami_paths_finish_when_all_three_markers_are_seen() {
+        let mut p = Profile::default();
+        assert_eq!(see_path(&mut p, 0), (false, false), "부탁 전엔 세지 않는다");
+        assert!(ask_paths(&mut p) && !ask_paths(&mut p));
+        assert_eq!(see_path(&mut p, 0), (true, false));
+        assert_eq!(see_path(&mut p, 0), (false, false), "한 번");
+        assert_eq!(see_path(&mut p, 2), (true, false));
+        assert_eq!(see_path(&mut p, 1), (true, true));
+        assert_eq!(paths_stage(&p), 2);
+    }
+
+    #[test]
+    fn read_seeds_grow_one_step_per_outing_up_to_a_flower() {
+        let mut p = Profile::default();
+        assert!(!grow(&mut p), "읽은 씨앗이 없으면 자라지 않는다");
+        p.set(&find_key(READS[SEEDS[0]].id));
+        for k in 1..=GROW_FULL {
+            assert!(grow(&mut p));
+            assert_eq!(grown(&p, SEEDS[0]), k);
+        }
+        assert!(!grow(&mut p), "꽃에서 멈춘다");
+        assert_eq!(grown(&p, SEEDS[1]), 0);
+        assert!(!blooms_read(&p));
+        for &b in &crate::lore::BLOOMS {
+            p.set(&find_key(READS[b].id));
+        }
+        assert!(blooms_read(&p));
+    }
+
+    #[test]
+    fn the_charm_goes_from_ask_to_grass_to_momo() {
+        let mut p = Profile::default();
+        assert_eq!(charm_stage(&p), 0);
+        p.set(&key::line(CHARM_ASK));
+        assert_eq!(charm_stage(&p), 1);
+        p.set(CHARM_KEY);
+        assert_eq!(charm_stage(&p), 2);
+        p.set(&key::line(CHARM_THANKS));
+        assert_eq!(charm_stage(&p), 3);
+    }
+}

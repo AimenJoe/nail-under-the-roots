@@ -950,6 +950,8 @@ impl App {
             return false;
         };
         self.write_profile();
+        // 한마디가 마을 모습을 바꿀 수 있다(모모의 방울이 걸린다, 0354).
+        self.sync_village();
         let c = cutscene::talk(&self.world, &[(l.who, l.text, cutscene::Face::Happy)]);
         if self.cutscene.is_none() {
             self.cutscene = Some(c);

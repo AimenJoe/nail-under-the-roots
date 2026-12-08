@@ -337,6 +337,10 @@ impl App {
                 AdvEvent::Vantage(site) => self.atlas_vantage(site),
                 AdvEvent::GuardBeat(b) => self.guard_beat(b),
                 AdvEvent::KeeperNear => self.keeper_near(),
+                // 고르는 일(0354).
+                AdvEvent::PathSeen(i) => self.path_seen(i),
+                AdvEvent::BeeDown => self.errand_found(crate::errands::BEE_KEY, true),
+                AdvEvent::CharmFound => self.errand_found(crate::errands::CHARM_KEY, false),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
                 AdvEvent::Woke => self.checkpoint_run(),
                 // 셋째 길 끝 출구, 물길 굴이 열린 기록(0275): 어디로 갈지 묻는다(커서는 가장 깊은 곳에서).

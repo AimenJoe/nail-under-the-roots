@@ -270,6 +270,10 @@ pub struct World {
     pub vantage: Option<(Vec2, usize)>,
     /// 곁에 선 야영 자리(S1, 0333): 바뀌는 순간 한 번 `AdvEvent::CampReached` — 그 자리를 지도에 "감"으로.
     pub camp_at: Option<usize>,
+    /// 꽃 그늘(고르는 일 0354): 꽃 둔덕의 호박벌을 이긴 뒤 그 꽃 자리 — 야영 자리 하나 더(`camps` 끝).
+    pub shade: Option<Vec2>,
+    /// 지난 틱에 살아 있던 언덕 호박벌의 (꽃 자리, 몸 자리) — 쓰러진 적은 같은 틱에 치워지므로 "있다가 없어짐"으로 잡는다.
+    bee_last: Option<(Vec2, Vec2)>,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
@@ -387,6 +391,8 @@ impl World {
             cheer_due: false,
             vantage: None,
             camp_at: None,
+            shade: None,
+            bee_last: None,
             nest: None,
             wild_marks: Vec::new(),
             reading: None,

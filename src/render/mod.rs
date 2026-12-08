@@ -1246,6 +1246,12 @@ impl Renderer {
                 let hub = art.and_then(|a| a.hub.as_ref());
                 props::draw_neighbor_lamp(hub, foot + vec2(0.0, 2.0), t, 3)
             }
+            Spot::Bloom => {
+                for (k, dx) in [-5.0f32, 0.0, 5.0].into_iter().enumerate() {
+                    wild::draw_sprout(foot + vec2(dx, -2.0 - (k % 2) as f32 * 2.0), 3, k, t);
+                }
+            }
+            Spot::Chime => wild::draw_chime(foot + vec2(-3.0, 1.0), t),
             _ => {}
         }
     }

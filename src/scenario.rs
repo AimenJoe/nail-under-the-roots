@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 107] = [
+pub const LIST: [Entry; 110] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -933,6 +933,27 @@ pub const LIST: [Entry; 107] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M4 라미의 샛길",
+        desc: "원정대 귀환까지 본 기록, 길머리에서. 판자 곁의 라미에게 말을 걸면 샛길 부탁(라미 → 포포 '내가 그려 넣을게') — 다시 말을 걸면 막대 자리를 알려 준다. 언덕의 노란 끈 막대 셋(동쪽 둔덕 구석 · 서남쪽 끝 · 남쪽 풀숲 끝)은 개발 줄 M4 고르는 일에서 바로 볼 수 있다.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_hill_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 고르는 일",
+        desc: "샛길 부탁 중(막대 하나는 이미 그림) · 낯선 씨앗 셋이 다 꽃 · 모모가 방울 이야기를 한 기록, 언덕 서쪽 어귀에서. 확인: ① 아래(남서쪽 끝)와 남쪽 풀숲 끝의 노란 끈 막대(반짝)에 닿으면 포포의 한마디 + '지도에 그려 넣었어' — 둘째면 '셋 다 그렸다'. ② 그 뒤 야영 자리(모닥불)에서 쉬기 창에 '건너가기: …' 줄 — 고르면 다른 야영 자리로 옮겨 간다(닿아 본 자리만, 차례로). ③ 씨앗 자리 셋(어귀 아래 · 큰 풀밭 · 남쪽 가장자리)에 핀 꽃 — 확인으로 포포가 읽고, 셋째에 '언덕 꽃' 한마디 → 마을 수첩에 '언덕 꽃'. ④ 큰 풀밭 위쪽 가운데의 방울(반짝)을 밟으면 포포의 한마디 → 마을의 모모에게 말을 걸면 고맙다는 한마디 뒤 모모 자리 왼쪽 막대에 방울이 걸리고 수첩에 '모모의 방울'. ⑤ 위 단 꽃 둔덕의 호박벌을 이기면 씨앗 다섯 + '꽃 그늘이 조용해졌어' → 그 꽃 자리가 넷째 야영 자리(꽃 셋 + 그늘). 나들이에서 돌아올 때마다 읽은 씨앗이 한 단계(떡잎 → 봉오리 → 꽃).",
+        scenario: Scenario::Ch2Full(Some('1')),
+        prep: Some(prep_c2_hill_errands),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 모모의 방울",
+        desc: "언덕 큰 풀 속의 방울을 주워 온 기록, 마을에서. 모모(꽃밭 곁)에게 말을 걸면 '찾아 왔구나!' 한마디 → 모모 자리 왼쪽 막대에 방울이 걸려 흔들린다. 포포의 마을 창 → 수첩 탭에 '모모의 방울'과 '언덕 꽃'(씨앗 꽃 셋을 읽은 기록).",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_charm_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M4 잡몹: 풍뎅이",
         desc: "언덕 서쪽, 큰 풀밭 가에서. 풀밭 안에 풍뎅이 둘이 잔다(초록 등껍질). 앞에서 친 발톱은 튕긴다(옆·뒤로 돌아 치거나 강타·솟구치기). 돌진(띠)을 받아치거나 벽에 박게 하면 뒤집혀 2초 버둥댄다 — 그동안 배는 두 배로 아프다.",
         scenario: Scenario::Ch2Full(Some('9')),
@@ -1049,6 +1070,42 @@ fn prep_c2_hill_marked(p: &mut crate::profile::Profile) {
     let mark = crate::ventures::get("mark").unwrap();
     crate::ventures::start(p, mark);
     crate::ventures::finish(p, mark);
+}
+
+/// M4 라미의 샛길: 원정대 귀환까지 본 기록.
+fn prep_c2_hill_home(p: &mut crate::profile::Profile) {
+    prep_c2_hill_marked(p);
+    p.set(crate::lore::HOME_KEY);
+}
+
+/// M4 고르는 일(0354): 샛길 부탁 중(막대 0은 그림), 낯선 씨앗 셋을 읽고 셋 다 꽃, 모모가 방울 이야기를 했다, 언덕의 야영 자리
+/// 셋에 닿아 봤다. 마을에서 모모의 귀환 한마디도 들었다(방울의 고마움이 바로 나오게).
+fn prep_c2_hill_errands(p: &mut crate::profile::Profile) {
+    use crate::errands as er;
+    use crate::lore::{find_key, READS, SEEDS};
+    prep_c2_hill_home(p);
+    er::ask_paths(p);
+    er::see_path(p, 0);
+    for &k in &SEEDS {
+        p.set(&find_key(READS[k].id));
+        p.set_count(&er::grow_key(k), er::GROW_FULL as u32);
+    }
+    p.set(&crate::profile::key::line("c2_hill_momo"));
+    p.set(&crate::profile::key::line(er::CHARM_ASK));
+    for c in 0..3 {
+        p.set(&crate::atlas::camp_key("hill", c));
+    }
+}
+
+/// M4 모모의 방울: 고르는 일 기록 + 방울을 주웠고 언덕 꽃 셋을 읽었다. 마을의 한 번짜리 한마디는 들은 것으로.
+fn prep_c2_charm_home(p: &mut crate::profile::Profile) {
+    use crate::lore::{find_key, BLOOMS, READS};
+    prep_c2_hill_errands(p);
+    p.set(crate::errands::CHARM_KEY);
+    for &b in &BLOOMS {
+        p.set(&find_key(READS[b].id));
+    }
+    hear_village_lines(p);
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).
@@ -3915,5 +3972,70 @@ mod pilot_probe {
                 }
             }
         }
+    }
+
+    /// 고르는 일(0354): 부탁받은 막대에 닿으면 한 번 알리고, 언덕 호박벌이 쓰러지면 꽃 그늘(넷째 야영 자리) + 씨앗,
+    /// 기록이 이긴 것을 알면 다시 지을 때 호박벌은 없고 그늘은 남는다.
+    #[test]
+    fn ch2_hill_errands_tell_the_app_once() {
+        use crate::adventure::AdvEvent;
+        use crate::enemy::Kind;
+        use crate::lore::Lore;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_hill_errands(&mut p);
+        let mut w = build(Scenario::Ch2Full(Some('1')));
+        w.adv.lore = Lore::of(&p);
+        w.no_damage = true;
+        let camps = w.camps().len();
+        let stakes = w.errand_marks(crate::errands::PATH_MARK);
+        assert_eq!(stakes.len(), crate::errands::PATH_COUNT);
+        // 이미 그린 막대 0에는 알리지 않는다, 막대 1에는 한 번.
+        for i in [0, 1] {
+            w.player.pos = stakes[i];
+            w.player.prev_pos = stakes[i];
+            w.adv.events.clear();
+            for _ in 0..10 {
+                w.tick(&Actions::default());
+            }
+            let n = w
+                .adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::PathSeen(i))
+                .count();
+            assert_eq!(n, usize::from(i == 1), "막대 {i}");
+        }
+        // 호박벌을 쓰러뜨린다.
+        let bee = w
+            .enemies
+            .iter()
+            .position(|e| e.kind == Kind::Bumblebee)
+            .expect("언덕의 호박벌");
+        let flower = w.enemies[bee].origin;
+        w.tick(&Actions::default());
+        w.enemies[bee].alive = false;
+        w.adv.events.clear();
+        let seeds = w.loot.len();
+        for _ in 0..3 {
+            w.tick(&Actions::default());
+        }
+        assert_eq!(w.shade, Some(flower));
+        assert_eq!(w.camps().len(), camps + 1, "꽃 그늘이 야영 자리 하나 더");
+        assert!(w.loot.len() >= seeds + crate::errands::BEE_SEEDS as usize);
+        assert_eq!(
+            w.adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::BeeDown)
+                .count(),
+            1
+        );
+        // 기록이 이긴 것을 안다 → 다시 지은 언덕에는 호박벌이 없고 그늘이 있다.
+        p.set(crate::errands::BEE_KEY);
+        let mut v = build(Scenario::Ch2Full(Some('1')));
+        v.adv.lore = Lore::of(&p);
+        v.apply_facts();
+        assert!(v.enemies.iter().all(|e| e.kind != Kind::Bumblebee));
+        assert_eq!(v.shade, Some(flower));
     }
 }

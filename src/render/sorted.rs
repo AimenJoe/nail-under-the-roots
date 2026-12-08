@@ -19,6 +19,8 @@ pub(super) enum Drawable {
     Folk(crate::lore::Folk, Vec2),
     /// 라미의 판자(길머리, H-8 뒤, 0351).
     Board(Vec2),
+    /// 모모 자리 곁의 방울(고르는 일, 0354).
+    Chime(Vec2),
     Neighbor(usize),
     /// 마을(0045): 큰 나무(자리, 잎 단계), 꾸미기(번호, 자리).
     Tree(Vec2, u8),
@@ -309,6 +311,15 @@ fn collect_village(
             }
             'X' if v.halmae => list.push((at.y + 6.0, Drawable::DreamLoop(*at))),
             // 들어준 부탁의 흔적(0273 B): 그 이웃 자리 곁(이웃이 없어도 — 플레이어가 그 이웃이어도 흔적은 남는다).
+            // 모모의 방울(0354): 모모 자리 왼쪽 막대에. 흔적과 같은 자리 'M'이라 먼저 따로.
+            'M' if v.chime => {
+                let ch = *at + CHIME_OFFSET;
+                list.push((ch.y, Drawable::Chime(ch)));
+                if v.traces[trace_of('M')] {
+                    let at2 = *at + TRACE_OFFSET[trace_of('M')];
+                    list.push((at2.y + 3.0, Drawable::Trace(trace_of('M'), at2)));
+                }
+            }
             'K' | 'b' | 'M' | 'n' | 'g' | 'j' if v.traces[trace_of(*c)] => {
                 let i = trace_of(*c);
                 let at = *at + TRACE_OFFSET[i];
@@ -579,6 +590,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             }
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at),
+        Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
             let left = w.player.pos.x < at.x;
@@ -726,6 +738,9 @@ fn trace_of(c: char) -> usize {
 /// 이웃 등불 자리(이웃 발에서): 오른쪽 뒤. 21px는 몸과 겹쳤다(사장 2026-11-27 "너무 캐릭터 가까이").
 const LAMP_OFFSET: Vec2 = vec2(27.0, 1.0);
 
+/// 모모의 방울 막대(0354): 모모 자리('M')에서 왼쪽 — 흔적(오른쪽 꽃밭)과 몸을 피한다.
+const CHIME_OFFSET: Vec2 = vec2(-20.0, 4.0);
+
 const TRACE_OFFSET: [Vec2; 7] = [
     vec2(-15.0, 15.0),
     vec2(26.0, 9.0),
@@ -787,6 +802,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Lamp(at)
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
+        | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..) => at.x,
         Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }

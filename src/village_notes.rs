@@ -30,6 +30,9 @@ pub enum Spot {
     Trace(u8),
     /// 이웃 곁의 등불(0304) — 그림은 걸린 등불 하나.
     Lamps,
+    /// 2장 고르는 일(0354): 언덕 꽃 셋을 다 읽었다 · 모모의 방울이 걸렸다.
+    Bloom,
+    Chime,
 }
 
 impl Spot {
@@ -68,7 +71,7 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
-pub const NOTES: [Note; 21] = [
+pub const NOTES: [Note; 23] = [
     Note {
         spot: Spot::Tree,
         title: |s| s.vn_tree,
@@ -198,6 +201,19 @@ pub const NOTES: [Note; 21] = [
         title: |s| s.vn_lamps,
         body: |s| s.vn_lamps_d,
         gate: Some(|p| (0..crate::lanterns::ALL.len()).any(|i| crate::lanterns::level(p, i) >= 1)),
+    },
+    // 2장 고르는 일(0354): 포포가 씨를 받아 온 언덕 꽃 · 모모 자리 곁의 방울.
+    Note {
+        spot: Spot::Bloom,
+        title: |s| s.vn_bloom,
+        body: |s| s.vn_bloom_d,
+        gate: Some(crate::errands::blooms_read),
+    },
+    Note {
+        spot: Spot::Chime,
+        title: |s| s.vn_chime,
+        body: |s| s.vn_chime_d,
+        gate: Some(|p| crate::errands::charm_stage(p) == 3),
     },
 ];
 

@@ -94,8 +94,8 @@ pub fn dudu_chat(w: &World, turn: usize) -> Cutscene {
     scene(w, beats)
 }
 
-/// H-2: 포포가 읽은 것(`lore::READS` 번호). `seeds_done`이면 이 읽기로 낯선 씨앗 셋을 다 읽었다.
-pub fn reading(w: &World, read: usize, seeds_done: bool) -> Cutscene {
+/// H-2: 포포가 읽은 것(`lore::READS` 번호). `set_done`이면 이 읽기로 그 묶음(낯선 씨앗 셋 · 언덕 꽃 셋, 0354)을 다 읽었다.
+pub fn reading(w: &World, read: usize, set_done: bool) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Nail, Popo};
     if read == lore::MARK {
@@ -105,6 +105,10 @@ pub fn reading(w: &World, read: usize, seeds_done: bool) -> Cutscene {
         0 => vec![s(Popo, N, |s| s.hill2_mouth)],
         1 => vec![s(Popo, N, |s| s.hill2_grass)],
         2 => vec![s(Popo, Wo, |s| s.hill2_edge)],
+        // 씨앗이 핀 꽃(0354).
+        5 => vec![s(Popo, H, |s| s.bloom_0)],
+        6 => vec![s(Popo, N, |s| s.bloom_1)],
+        7 => vec![s(Popo, N, |s| s.bloom_2)],
         _ => {
             // 맴도는 발자국: 포포가 한 번 틀린다(S5 "틀리기") — 바람이 등짐을 돌려 세우고서야 스스로 고친다.
             let at = w.npc.map_or(w.player.pos, |n| n.pos);
@@ -122,7 +126,9 @@ pub fn reading(w: &World, read: usize, seeds_done: bool) -> Cutscene {
             ]
         }
     };
-    if seeds_done && read != lore::CIRCLING {
+    if set_done && lore::BLOOMS.contains(&read) {
+        beats.push(s(Popo, H, |s| s.bloom_all));
+    } else if set_done && read != lore::CIRCLING {
         beats.push(s(Popo, N, |s| s.hill2_seeds));
     }
     scene(w, beats)
@@ -400,11 +406,59 @@ pub fn home(w: &World) -> Cutscene {
     c
 }
 
-/// 귀환 뒤 판자 곁의 라미: 말 걸 때마다 차례로.
+/// 귀환 뒤 판자 곁의 라미: 말 걸 때마다 차례로. 샛길 부탁(0354)을 하는 동안엔 막대 자리를 먼저, 다 그린 뒤엔 고맙다고.
 pub fn rami_board(w: &World, turn: usize) -> Cutscene {
     const LINES: [(Tr, Face); 2] = [(|s| s.rami_b1, Face::Happy), (|s| s.rami_b2, Face::Normal)];
-    let (text, face) = LINES[turn % LINES.len()];
+    const WAY: [(Tr, Face); 2] = [(|s| s.rami_pw1, Face::Normal), (|s| s.rami_b1, Face::Happy)];
+    const DRAWN: [(Tr, Face); 3] = [
+        (|s| s.rami_pd1, Face::Happy),
+        (|s| s.rami_b1, Face::Happy),
+        (|s| s.rami_b2, Face::Normal),
+    ];
+    let lines: &[(Tr, Face)] = match w.adv.lore.paths() {
+        1 => &WAY,
+        2 => &DRAWN,
+        _ => &LINES,
+    };
+    let (text, face) = lines[turn % lines.len()];
     talk(w, &[(Speaker::Rami, text, face)])
+}
+
+/// 라미의 샛길 부탁(0354): 귀환 뒤 처음 말을 걸면.
+pub fn paths_ask(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Popo, Rami};
+    let beats = vec![
+        s(Rami, H, |s| s.rami_pa1),
+        s(Rami, N, |s| s.rami_pa2),
+        s(Popo, H, |s| s.paths_popo),
+        s(Rami, H, |s| s.rami_pa4),
+    ];
+    scene(w, beats)
+}
+
+/// 표시 막대에 닿았다(0354): 그 자리에서 보이는 것 한 줄 + 지도에 그려 넣었다(셋째면 다 그렸다).
+pub fn path_seen(w: &World, i: usize, done: bool) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::Popo;
+    const VIEW: [Tr; 3] = [|s| s.path_0, |s| s.path_1, |s| s.path_2];
+    let mut beats = vec![s(Popo, N, VIEW[i % VIEW.len()])];
+    beats.push(if done {
+        s(Popo, H, |s| s.path_done)
+    } else {
+        s(Popo, H, |s| s.path_drawn)
+    });
+    scene(w, beats)
+}
+
+/// 꽃 둔덕의 호박벌을 이겼다(0354): 꽃 그늘이 쉼 자리가 된다.
+pub fn bee_down(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.bee_1)])
+}
+
+/// 큰 풀 속의 방울을 주웠다(0354).
+pub fn charm_found(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.charm_1)])
 }
 
 #[cfg(test)]

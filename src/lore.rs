@@ -32,7 +32,7 @@ pub struct Read {
     pub open: fn(&Lore) -> bool,
 }
 
-pub const READS: [Read; 5] = [
+pub const READS: [Read; 8] = [
     // 햇볕 언덕(`tracks`): 낯선 씨앗 셋(어귀·큰 풀밭·들판 가)과 맴도는 발자국.
     Read {
         id: "hill.seed.mouth",
@@ -65,6 +65,25 @@ pub const READS: [Read; 5] = [
         mark: 'N',
         open: |l| l.stage("stork") == Stage::Done,
     },
+    // 씨앗 자람(고르는 일, 0354): 읽은 낯선 씨앗이 나들이마다 한 단계 자라 꽃이 되면 다시 읽을 것 — 같은 글자 칸.
+    Read {
+        id: "hill.bloom.mouth",
+        site: HILL,
+        mark: 'x',
+        open: |l| l.grown(0) >= crate::errands::GROW_FULL,
+    },
+    Read {
+        id: "hill.bloom.grass",
+        site: HILL,
+        mark: 'y',
+        open: |l| l.grown(1) >= crate::errands::GROW_FULL,
+    },
+    Read {
+        id: "hill.bloom.edge",
+        site: HILL,
+        mark: 'z',
+        open: |l| l.grown(2) >= crate::errands::GROW_FULL,
+    },
 ];
 
 /// 맴도는 발자국(`READS` 번호): 읽으면 모모가 들판에 와 있다.
@@ -75,6 +94,8 @@ pub const MARK: usize = 4;
 pub const HOME_KEY: &str = "c2.met.hill.home";
 /// 언덕의 낯선 씨앗 셋(`READS` 번호): 셋을 다 읽은 그 읽기 끝에 포포가 한 줄 더(H-2).
 pub const SEEDS: [usize; 3] = [0, 1, 2];
+/// 씨앗 자리에 핀 언덕 꽃 셋(`READS` 번호, `SEEDS`와 같은 차례 — 고르는 일 0354).
+pub const BLOOMS: [usize; 3] = [5, 6, 7];
 
 pub fn find_key(id: &str) -> String {
     format!("c2.find.{id}")
@@ -204,6 +225,12 @@ pub struct Lore {
     stages: [u8; VENTURES.len()],
     found: u32,
     home: bool,
+    /// 고르는 일(0354, `errands.rs`): 라미의 샛길 단계 · 닿은 표시 막대 · 씨앗마다 자람 · 꽃 그늘 · 방울 단계.
+    paths: u8,
+    path_seen: u8,
+    grow: [u8; 3],
+    bee: bool,
+    charm: u8,
 }
 
 impl Lore {
@@ -218,7 +245,43 @@ impl Lore {
             }
         }
         l.home = p.flag(HOME_KEY);
+        l.paths = crate::errands::paths_stage(p);
+        for i in 0..crate::errands::PATH_COUNT {
+            if p.flag(&crate::errands::path_key(i)) {
+                l.path_seen |= 1 << i;
+            }
+        }
+        for (k, &s) in SEEDS.iter().enumerate() {
+            l.grow[k] = crate::errands::grown(p, s);
+        }
+        l.bee = p.flag(crate::errands::BEE_KEY);
+        l.charm = crate::errands::charm_stage(p);
         l
+    }
+
+    /// 라미의 샛길: 0 아직 · 1 하는 중 · 2 끝(야영 자리 사이를 건너다닌다).
+    pub fn paths(&self) -> u8 {
+        self.paths
+    }
+
+    /// 표시 막대 `i`에 닿았다.
+    pub fn path_seen(&self, i: usize) -> bool {
+        self.path_seen & (1 << i) != 0
+    }
+
+    /// 낯선 씨앗 `k`(`SEEDS` 차례)의 자람 단계(0 = 아직 싹 안 남, `GROW_FULL` = 꽃).
+    pub fn grown(&self, k: usize) -> u8 {
+        self.grow.get(k).copied().unwrap_or(0)
+    }
+
+    /// 꽃 둔덕의 호박벌을 이겼다(꽃 그늘).
+    pub fn bee(&self) -> bool {
+        self.bee
+    }
+
+    /// 모모의 방울: 0 아직 · 1 큰 풀 속에 · 2 주웠다 · 3 건넸다.
+    pub fn charm(&self) -> u8 {
+        self.charm
     }
 
     pub fn stage(&self, id: &str) -> Stage {
@@ -256,7 +319,9 @@ pub enum Meet {
     MomoHerd,
     /// 길머리의 보리·모모·라미(H-8, 0351): 원정대 귀환. 기록 `HOME_KEY`.
     Home,
-    /// 귀환 뒤 판자 곁의 라미: 짧은 한마디(차례로).
+    /// 귀환 뒤 판자 곁의 라미가 처음: 샛길 셋을 부탁한다(고르는 일, 0354).
+    RamiPaths,
+    /// 귀환 뒤 판자 곁의 라미: 짧은 한마디(차례로 — 샛길 부탁의 단계에 따라).
     RamiBoard,
     /// 풀린 뒤의 황새(0352): 딱딱(차례로).
     DuduChat,
@@ -267,6 +332,7 @@ pub fn meet(who: Folk, l: &Lore) -> Meet {
     match who {
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
+        Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
         Folk::Rami if back && l.home() => Meet::RamiBoard,
         Folk::Rami | Folk::Momo if back => Meet::Home,
         Folk::Rami if l.stage("tracks") == Stage::NotYet => Meet::RamiFirst,
@@ -283,6 +349,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::RamiFirst => ("tracks", true),
         Meet::RamiChat | Meet::RamiBoard | Meet::DuduChat => return false,
         Meet::Home => return p.set(HOME_KEY),
+        Meet::RamiPaths => return crate::errands::ask_paths(p),
         Meet::MomoFirst => ("tracks", false),
         Meet::MomoHerd => ("herd", true),
     };
@@ -424,7 +491,14 @@ mod tests {
         assert!(!record_meet(&mut p, Meet::Home), "한 번");
         let l = Lore::of(&p);
         assert_eq!(at(&p, HEAD), vec![(Folk::Rami, 'Z')]);
-        assert_eq!(meet(Folk::Rami, &l), Meet::RamiBoard);
+        assert_eq!(
+            meet(Folk::Rami, &l),
+            Meet::RamiPaths,
+            "귀환 뒤 처음엔 샛길 부탁"
+        );
+        assert!(record_meet(&mut p, Meet::RamiPaths));
+        let l = Lore::of(&p);
+        assert_eq!((meet(Folk::Rami, &l), l.paths()), (Meet::RamiBoard, 1));
         assert!(board_at(HEAD, &l) && !board_at(HILL, &l));
     }
 
