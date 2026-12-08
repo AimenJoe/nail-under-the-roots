@@ -49,9 +49,8 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 법적 정보 푸터 — **영어로만**(Epic 출판 도구는 영어로 읽히지 않는 상품 페이지를 받지 않는다. 한글 상호 `털보네공업사`를 넣었다가 반려됨, Epic 검토 2026-11-11):
 
     © 2026 Beardworks. All rights reserved.
-    Environment art: Sunnyside World by danieldiggle. Effect art: Super Pixel Effects Gigapack by Will Tice / unTied Games. Music and sound effects: CC0 works by Cleyton Kauffman, fluffclipse, Kistol, Aureolus_Omicron, Yoiyami, KarateStudios, Juhani Junkala, mutantleg, Umplix, RandomMind, Écrivain, cynicmusic, beardalaxy, Trex0n, Kenney, artisticdude, Bobjt, themightyglider, qubodup, syncopika, cinameng and JaggedStone. Fonts: Galmuri, Ark Pixel and Cubic 11 (SIL Open Font License 1.1).
-    Character sprites, portraits and illustrations were made from originals generated with a Google Gemini image model, then converted to pixel art and touched up by hand.
-    Full third-party licenses are listed in the game under Settings → Licenses.
+
+포털에 실제로 들어간 것은 이 한 줄이다(사장 2026-12-08). AI 생성 그림 고지와 출처는 **게임 홈페이지**(`site/` 크레딧 문단 → `assets/LICENSES.md`)에, 제3자 라이선스 고지는 **게임 설정 → 라이선스**에 있다 — 푸터에 더 넣지 않는다.
 
 ## 페이지 → Product home → About (필수: 글 + 그림 1장 이상, 10,000자 안)
 그림은 `media/carousel-1-meadow.png`(폭 700px 이상이면 된다). 상점 글에는 무료판(웹·APK)을 알리지 않는다(0276).
@@ -121,7 +120,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### (낼 때 날짜) — 1.0.6 (빌드 `1.0.6-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.5-fa19cf2. 법적 정보 푸터에 Gigapack 크레딧을 더한 것도 함께 — 라이선스상 필수)
+### (낼 때 날짜) — 1.0.6 (빌드 `1.0.6-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.5-fa19cf2. 법적 정보 푸터는 그대로 © Beardworks 한 줄 — 크레딧은 게임 설정 → 라이선스에)
     Version 1.0.6: calmer burrow floors, new hit effects and stickier webs.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: hits now show small stylized effects (an impact burst, a splash of purple plant sap, a puff of smoke when an enemy is defeated). There is no blood or gore; the IARC answers are unchanged.
 

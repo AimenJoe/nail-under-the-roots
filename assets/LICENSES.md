@@ -42,13 +42,13 @@
 |---|---|---|---|
 | 직접 그린 그림(`art/`의 스프라이트·타일·`title_fog`)·합성 효과음(`src/sfx.rs`)·코드 | © 2026 Beardworks | 가능 | — |
 | 나노바나나 생성 그림(초상화 칸 4 말고 모두·컷씬 일러스트·타이틀 바탕) | **Gemini 앱(무료)**으로 생성(사장, 2026-10-29) → Google 서비스 약관(2026-07-30판, 원문 확인): Google은 생성물 소유권을 주장하지 않는다. 금지: 생성형 AI 콘텐츠를 사람이 만든 것처럼 오인하게 하기, AI 생성물로 머신러닝 모델 만들기 | 상업 사용 가능(약관상). AI 결과물 자체는 저작권 보호가 약하다(0231) | SynthID·C2PA를 남긴다(0138). Steam AI 공개(Pre-Generated)를 구체적으로(0232) |
-| Kenney 효과음·Aureolus_Omicron·Cleyton Kauffman·fluffclipse·Kistol 음악, 0234의 OpenGameArt 소리·음악(`sfx/`·`music/`) | CC0 1.0 | 가능 | 법적으로 지킬 것 없음. 크레딧은 고마움으로 남긴다(`THIRD_PARTY_LICENSES.txt`의 소리·음악 칸, 게임 크레딧 화면이 생기면 거기에도) |
+| Kenney 효과음·Aureolus_Omicron·Cleyton Kauffman·fluffclipse·Kistol 음악, 0234의 OpenGameArt 소리·음악(`sfx/`·`music/`) | CC0 1.0 | 가능 | 법적으로 지킬 것 없음 — 어디에도 적지 않는다(사장 2026-12-08 "최소만 맞추자") |
 | Galmuri11 Condensed | SIL OFL 1.1 | 가능(게임에 넣어 판매 가능) | 폰트 파일만 따로 팔지 않는다. OFL 원문과 저작권 고지를 함께 배포 |
 | Ark Pixel 서브셋(NailCJK) | SIL OFL 1.1 | 가능 | 위와 같음. 수정본이라 원래 이름(Ark Pixel)을 폰트 이름으로 쓰지 않는다 |
 | 俐方體11號(Cubic 11, NailCJK TC 안) | SIL OFL 1.1 | 가능 | OFL 원문·원 고지(`fonts/OFL-Cubic11.txt`)를 함께 배포 |
 | Rust 크레이트 192개 | MIT·Apache-2.0·BSD·ISC·Zlib·Unlicense·Unicode-3.0(전부 허용형, GPL 등 카피레프트 없음) | 가능 | 저작권 고지와 라이선스 원문을 배포물에 포함(`THIRD_PARTY_LICENSES.txt`). 게임 안 크레딧 화면은 나중에 |
 | `web/mq_js_bundle.js`, `web/macroquad-gamepads-0.1.js` | MIT OR Apache-2.0 | 가능 | 위와 같음(고지 파일에 포함) |
-| Sunnyside World(레포 밖) | 작가 라이선스 V1(2026-10-25 페이지에서 원문 확인) | 가능 | 재포장·재판매 금지(수정해도), 튜토리얼·교육 외 재배포 금지, AI 학습 금지. 공개 레포에 넣지 않는다. 크레딧은 필수 아님(넣기로 함) |
+| Sunnyside World(레포 밖) | 작가 라이선스 V1(2026-10-25 페이지에서 원문 확인) | 가능 | 재포장·재판매 금지(수정해도), 튜토리얼·교육 외 재배포 금지, AI 학습 금지. 공개 레포에 넣지 않는다. 크레딧은 필수 아님 — 적지 않는다(사장 2026-12-08 "최소만 맞추자") |
 | Super Pixel Effects Gigapack(레포 밖) | Will's Public License(원문 http://untiedgames.com/files/license.txt, 2026-12-08 전문 읽음) | 가능 | **크레딧 필수**("Super Pixel Effects Gigapack — Will Tice / unTied Games" + 라이선스 주소 + 고친 것 표시, 3절), 압축 내용을 게임 밖에 공개 배포 금지(공개 레포 금지), **AI 학습 금지**(2절 A ii), 게임 제작 도구에 묶어 배포 금지, 보증 없음(5절) |
 
 ## 크레딧 점검 (2026-10-27, 원문 다시 읽음)
@@ -61,11 +61,11 @@
 | Kenney 효과음(CC0) | 의무 아님(부탁: "Support us by crediting Kenney or www.kenney.nl (this is not mandatory)") | — | 팩 안 `License.txt` |
 | Aureolus_Omicron·fluffclipse·Kistol·Cleyton Kauffman 음악(CC0) | 의무 아님 | — | 위 음악 행 |
 | Sunnyside World | 의무 아님("Credit is not necessary, but always appreciated.") | — | 아래 원문(2026-10-25). 오늘은 itch.io가 세션 네트워크에서 막혀 다시 보지 못했다 |
-| Super Pixel Effects Gigapack | **필수** — `THIRD_PARTY_LICENSES.txt`(게임 설정 → 라이선스 화면이 그대로 보여 준다, 배포물마다 들어간다)·공식 페이지 크레딧 줄·상점 글(Epic 법적 정보 푸터 등)에 | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림, 튀김은 빨강 → 보라) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
+| Super Pixel Effects Gigapack | **필수 — 게임 안이면 된다**: `THIRD_PARTY_LICENSES.txt`(게임 설정 → 라이선스 화면이 그대로 보여 준다, 배포물마다 들어간다). 라이선스는 "in the credits or wherever appropriate"(요약 2항)·"매체에 맞는 합리적인 방식, 정보가 담긴 곳을 가리켜도 된다"(3절 A 2)라 상점 페이지는 요구하지 않는다(사장 2026-12-08 확인). 공식 페이지 크레딧 줄·Epic 푸터는 고마움 표기(선택) | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림, 튀김은 빨강 → 보라) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
 | 나노바나나 그림(Google, Gemini 앱 무료) | 약관에 표기 의무는 없지만 사람이 만든 것처럼 오인하게 하면 안 된다(Google 서비스 약관 2026-07-30판, 원문 확인) | SynthID·C2PA를 지우지 않는다(0138) | 크레딧·상점·공식 페이지에 생성 그림임을 밝힌다(0232) |
 | Met·rawpixel·Wikimedia 그림(CC0·퍼블릭 도메인) | 의무 아님 | — | 지금은 게임 그림에 쓰이지 않는다(나노바나나로 바뀜) |
 
-- 고마움 크레딧은 `tools/licenses.py`가 `THIRD_PARTY_LICENSES.txt` 머리에 싣는다. 게임 안 크레딧·라이선스 화면은 아직 없다: 웹은 `/THIRD_PARTY_LICENSES.txt`로 열 수 있지만 APK·iOS는 파일이 앱 안에만 있다. 스토어 출시 전에 설정에 "크레딧" 화면을 두는 것이 좋다(관례).
+- 크레딧은 **표기를 요구하는 것만**(사장 2026-12-08 "Sunnyside는 왜 특별취급이야? 다른 음악들도. 걍 최소만 맞추자"): `THIRD_PARTY_LICENSES.txt`(게임 설정 → 라이선스)에 폰트 OFL 고지·Gigapack 표기·크레이트 고지만. CC0 소리·음악·Sunnyside는 게임·공식 페이지·상점 어디에도 적지 않는다(출처 기록은 이 파일에만). AI 생성 그림 고지는 크레딧이 아니라 정책 고지라 남긴다(0232).
 
 ## Sunnyside World 라이선스 원문 (V1, 2026-10-25 https://danieldiggle.itch.io/sunnyside 에서 옮김)
 > This asset pack can be used in free and commercial projects. You can modify the assets as you need.
