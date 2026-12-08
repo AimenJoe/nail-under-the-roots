@@ -75,6 +75,8 @@ pub struct Room {
     pub streams: Vec<(Vec2, Vec2)>,
     /// 고인 물웅덩이 칸(0275, 칸 가운데). 물살처럼 굽지만 흐르지도 밀지도 않는다.
     pub pools: Vec<Vec2>,
+    /// 마른 개울 바닥 칸(2장 물가 숲, 칸 가운데). 막지 않는다 — 굽기가 자갈 바닥으로 그린다(`Baker::with_bed`).
+    pub bed: Vec<Vec2>,
     /// 격자·소품 밖에서 막는 자리(마을의 돌 우물처럼 놓은 꾸미기). `set_blockers`로만 바꾼다.
     blockers: Vec<Rect>,
     /// 높낮이(2장 T2): 칸마다 단·비탈·턱. 없으면 모두 한 단(1장의 모든 곳).
@@ -129,6 +131,7 @@ impl Room {
             webs: Vec::new(),
             streams: Vec::new(),
             pools: Vec::new(),
+            bed: Vec::new(),
             blockers: Vec::new(),
             heights: None,
             cliff: crate::terrain::Cliff::Drawn,
@@ -153,6 +156,7 @@ impl Room {
             webs: Vec::new(),
             streams: Vec::new(),
             pools: Vec::new(),
+            bed: Vec::new(),
             blockers: Vec::new(),
             heights: None,
             cliff: crate::terrain::Cliff::Drawn,

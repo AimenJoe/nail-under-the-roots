@@ -150,7 +150,11 @@ pub const SITES: [Site; 8] = [
         at: vec2(560.0, 266.0),
         look: Look::Water,
         name: |s| s.site_water,
-        enter: None,
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(crate::wild::WATERWOOD),
+            arrive: Some('1'),
+        }),
     },
     Site {
         id: Some("canopy"),

@@ -435,6 +435,7 @@ impl Renderer {
                     ^ (u64::from(den) << 2)
                     ^ (u64::from(art.den_img.is_some()) << 3)
                     ^ crate::terrain::water_key(&water)
+                    ^ crate::terrain::water_key(&w.room.bed).rotate_left(7)
                     ^ (u64::from(art.plants_img.is_some()) << 1)
                     ^ ((w.room.cliff as u64) << 2);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
@@ -449,6 +450,7 @@ impl Renderer {
                                 .in_den(den)
                                 .with_den_art(art.den_img.as_ref())
                                 .with_water(&water)
+                                .with_bed(&w.room.bed)
                                 .with_wild(art.plants_img.as_ref())
                                 .with_cliff(w.room.cliff),
                         ));

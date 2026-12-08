@@ -1255,3 +1255,109 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         }
     }
 }
+
+/// 물가 숲 수달 마을의 집(`wild::HOUSE_MARK` = 문 칸, 그 위 3×2 벽 칸이 집, M5). 물가의 것 그림(프롬프트 4)이 오기 전의
+/// 코드 대역: 짚 지붕을 얹은 나무 오두막 + 둥근 문 + 작은 창. 불투명 색만(KB — 보통 섞기의 반투명은 바닥 위에서 얼룩이 된다).
+pub(super) fn draw_otter_houses(w: &World) {
+    for door in w.errand_marks(crate::wild::HOUSE_MARK) {
+        draw_otter_house(door);
+    }
+    for at in w.errand_marks(crate::wild::BOAT_MARK) {
+        draw_dry_boat(at);
+    }
+}
+
+const HUT_EDGE: Color = Color::new(0.17, 0.11, 0.16, 1.0);
+const HUT_WOOD: Color = Color::new(0.55, 0.38, 0.24, 1.0);
+const HUT_WOOD_DARK: Color = Color::new(0.43, 0.29, 0.18, 1.0);
+const HUT_THATCH: Color = Color::new(0.78, 0.63, 0.36, 1.0);
+const HUT_THATCH_LIT: Color = Color::new(0.88, 0.75, 0.47, 1.0);
+const HUT_THATCH_DARK: Color = Color::new(0.60, 0.46, 0.25, 1.0);
+const HUT_DOOR: Color = Color::new(0.12, 0.08, 0.08, 1.0);
+const HUT_WINDOW: Color = Color::new(0.96, 0.82, 0.48, 1.0);
+
+/// 문 칸 가운데 `door`에서: 집 몸은 문 칸 위 두 칸(32px)에 3칸 너비, 지붕은 그 위로 5px 솟는다.
+fn draw_otter_house(door: Vec2) {
+    let cx = door.x.round();
+    let bottom = (door.y - 8.0).round(); // 문 칸 윗변 = 벽 칸 아랫변
+    let (l, r) = (cx - 22.0, cx + 22.0);
+    // 몸: 세로 판자(두 빛 번갈아) + 외곽선.
+    let body_top = bottom - 18.0;
+    draw_rectangle(
+        l - 1.0,
+        body_top - 1.0,
+        r - l + 2.0,
+        bottom - body_top + 1.0,
+        HUT_EDGE,
+    );
+    let mut x = l;
+    let mut i = 0;
+    while x < r {
+        let c = if i % 2 == 0 { HUT_WOOD } else { HUT_WOOD_DARK };
+        draw_rectangle(x, body_top, 4.0_f32.min(r - x), bottom - body_top, c);
+        x += 4.0;
+        i += 1;
+    }
+    // 지붕: 아래로 넓어지는 짚 더미(가장자리가 몸 밖으로 3px 나온다).
+    let roof_top = body_top - 17.0;
+    for k in 0..19 {
+        let y = roof_top + k as f32;
+        let half = 8.0 + k as f32 * 1.0 + if k > 14 { 2.0 } else { 0.0 };
+        let half = half.min(25.0);
+        draw_rectangle(cx - half - 1.0, y, half * 2.0 + 2.0, 1.0, HUT_EDGE);
+        let c = if k % 4 == 1 {
+            HUT_THATCH_DARK
+        } else if k < 4 {
+            HUT_THATCH_LIT
+        } else {
+            HUT_THATCH
+        };
+        draw_rectangle(cx - half, y, half * 2.0, 1.0, c);
+        // 빛은 위 왼쪽에서: 왼쪽 끝 두 점을 밝게.
+        draw_rectangle(cx - half, y, 2.0, 1.0, HUT_THATCH_LIT);
+    }
+    draw_rectangle(cx - 25.0, roof_top + 19.0, 50.0, 1.0, HUT_EDGE);
+    // 둥근 문(몸 아래 가운데) — 문 칸 바로 위.
+    draw_rectangle(cx - 5.0, bottom - 12.0, 10.0, 12.0, HUT_EDGE);
+    draw_rectangle(cx - 4.0, bottom - 11.0, 8.0, 11.0, HUT_DOOR);
+    draw_rectangle(cx - 3.0, bottom - 13.0, 6.0, 1.0, HUT_EDGE);
+    // 작은 창(왼쪽, 따뜻한 불빛).
+    draw_rectangle(l + 5.0, body_top + 4.0, 7.0, 6.0, HUT_EDGE);
+    draw_rectangle(l + 6.0, body_top + 5.0, 5.0, 4.0, HUT_WINDOW);
+    draw_rectangle(l + 8.0, body_top + 5.0, 1.0, 4.0, HUT_EDGE);
+}
+
+/// 마른 개울 가에 얹힌 나룻배(`wild::BOAT_MARK`, 대역): 물이 없어 자갈에 비스듬히 박혔다 + 걸쳐 둔 장대.
+fn draw_dry_boat(at: Vec2) {
+    let c = at.round() + vec2(0.0, 2.0);
+    // 선체: 위가 넓은 배 단면(아래로 좁아진다).
+    for (k, half) in [
+        (0.0, 13.0),
+        (1.0, 13.0),
+        (2.0, 12.0),
+        (3.0, 11.0),
+        (4.0, 9.0),
+        (5.0, 7.0),
+    ] {
+        draw_rectangle(c.x - half - 1.0, c.y + k, half * 2.0 + 2.0, 1.0, HUT_EDGE);
+        let col = if k == 0.0 {
+            BOARD_LIT
+        } else if k < 3.0 {
+            BOARD_WOOD
+        } else {
+            HUT_WOOD_DARK
+        };
+        draw_rectangle(c.x - half, c.y + k, half * 2.0, 1.0, col);
+    }
+    draw_rectangle(c.x - 12.0, c.y + 6.0, 24.0, 1.0, HUT_EDGE);
+    // 안쪽: 가로 걸침 판 둘.
+    for dx in [-6.0, 5.0] {
+        draw_rectangle(c.x + dx, c.y - 1.0, 2.0, 3.0, HUT_EDGE);
+    }
+    // 장대: 배에 비스듬히 기대 왼쪽 위로(굵게 2px).
+    for i in 0..14 {
+        let (x, y) = (c.x - 4.0 - i as f32, c.y - 1.0 - i as f32 * 0.7);
+        draw_rectangle(x.round(), y.round(), 2.0, 2.0, BOARD_EDGE);
+        draw_rectangle(x.round(), y.round(), 1.0, 1.0, BOARD_LIT);
+    }
+}

@@ -65,6 +65,11 @@ impl World {
         w.room.wind = Wind::parse(r.rows);
         w.room.webs = spider_webs(&w.room, &foes);
         w.room.thorns.extend(wild::thorn_cells(r.rows));
+        // 웅덩이 칸 밑도 마른 바닥이다(물 가장자리와 자갈 사이에 풀이 비지 않게 — 물이 위에 그려진다).
+        w.room.pools = wild::cells_of(r.rows, wild::POOL_MARK);
+        w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
+        w.room.bed.extend(w.room.pools.iter().copied());
+        w.room.set_blockers(wild::house_blockers(r.rows));
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
         w.guard = p

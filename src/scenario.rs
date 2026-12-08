@@ -139,6 +139,8 @@ pub enum Scenario {
     Ch2Trailhead,
     /// 2장 M3: 초록 가장자리의 길머리 쪽 어귀(`1`) — 개미 굴 터·비탈·언덕 마루(0335).
     Ch2Verge,
+    /// 2장 M5: 물가 숲 마른 개울(`wild::WATERWOOD`). 글자가 있으면 그 표시 자리에서.
+    Ch2Water(Option<char>),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -202,7 +204,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 112] = [
+pub const LIST: [Entry; 113] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -987,6 +989,13 @@ pub const LIST: [Entry; 112] = [
         scenario: Scenario::Ch2Full(Some('8')),
         prep: None,
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 마른 개울",
+        desc: "물가 숲 서쪽 어귀(언덕을 다 푼 기록). 수달 마을의 집 다섯과 모닥불, 가운데를 위에서 아래로 지나는 마른 개울 바닥(옅은 잿빛 자갈) — 군데군데 남은 웅덩이만 물빛. 개울 가에 미루(대역)와 바닥에 얹힌 나룻배. 왼쪽 끝은 걷는 지도. 확인: 개울 바닥이 길(갈색)과 갈려 읽히는지, 웅덩이가 바닥 안에 놓였는지.",
+        scenario: Scenario::Ch2Water(Some('1')),
+        prep: Some(prep_c2_atlas_grown),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1385,6 +1394,7 @@ pub fn build(s: Scenario) -> World {
         }
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
+        Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
@@ -3854,6 +3864,30 @@ mod tests {
     }
 
     /// P3 햇볕 언덕 한 장: 표시 자리마다 어귀(P)에서 걸어 닿고, 가장 높은 마루(5)에서 어귀로 돌아올 수 있다.
+    #[test]
+    fn ch2_waterwood_is_walkable_end_to_end() {
+        let w = build(Scenario::Ch2Water(None));
+        let start = w.player.pos;
+        let g = w.room.grid.as_ref().unwrap();
+        assert_eq!((g.w, g.h), (72, 48));
+        let rows = crate::wild::REGIONS[crate::wild::WATERWOOD].rows;
+        let p = crate::map::parse(rows);
+        let to_start = crate::chase::Flow::build(&w.room, start).unwrap();
+        for (m, at) in &p.marks {
+            assert!(to_start.reaches(*at), "{m}에서 어귀로");
+            assert!(!w.room.is_solid(*at, 3.0), "{m} 자리가 막혔다");
+        }
+        assert_eq!(crate::wild::house_blockers(rows).len(), 5, "집 다섯");
+        assert!(!w.room.bed.is_empty() && !w.room.pools.is_empty());
+        // 웅덩이는 마른 바닥 안(곁)에 놓인다 — 바닥 밖 풀밭 한가운데의 물은 없다.
+        for p in &w.room.pools {
+            assert!(
+                w.room.bed.iter().any(|b| (*b - *p).length() <= 16.0 * 1.5),
+                "웅덩이 {p}가 바닥에서 떨어졌다"
+            );
+        }
+    }
+
     #[test]
     fn ch2_full_hill_is_walkable_end_to_end() {
         let w = build(Scenario::Ch2Full(None));

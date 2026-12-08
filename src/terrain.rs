@@ -646,6 +646,9 @@ pub struct Baker {
     /// 물살 칸(0275, 칸 좌표)과 1px마다 물인가. 물은 바닥보다 낮다: 위 물가는 땅이 떨어지는 면, 그 아래 그늘.
     water_cells: Vec<(i32, i32)>,
     water: Vec<bool>,
+    /// 마른 개울 바닥 칸(2장 물가 숲, `Room::bed`)과 1px마다 바닥인가. 물이 빠진 자갈 바닥 — 둘레 땅보다 낮다.
+    bed_cells: Vec<(i32, i32)>,
+    bed: Vec<bool>,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
     /// 벼랑 앞면 그림(2장 높낮이 시안).
@@ -704,6 +707,8 @@ impl Baker {
             patch_n: vec![0.0; hw * hh],
             water_cells: Vec::new(),
             water: Vec::new(),
+            bed_cells: Vec::new(),
+            bed: Vec::new(),
             wild: None,
             cliff: Cliff::Drawn,
             side: Vec::new(),
@@ -746,15 +751,13 @@ impl Baker {
 
     /// 물살 칸(칸 가운데 월드 좌표, `Room::streams`)을 바닥에 굽는다(0275). 열쇠는 `water_key`로.
     pub fn with_water(mut self, cells: &[Vec2]) -> Self {
-        self.water_cells = cells
-            .iter()
-            .map(|c| {
-                (
-                    (c.x / T as f32).floor() as i32,
-                    (c.y / T as f32).floor() as i32,
-                )
-            })
-            .collect();
+        self.water_cells = cell_coords(cells);
+        self
+    }
+
+    /// 마른 개울 바닥 칸(`Room::bed`)을 자갈 바닥으로 굽는다. 열쇠는 `water_key(bed)`를 비틀어 섞는다.
+    pub fn with_bed(mut self, cells: &[Vec2]) -> Self {
+        self.bed_cells = cell_coords(cells);
         self
     }
 
@@ -863,12 +866,18 @@ impl Baker {
     /// 물 모양(0275): 칸 가운데 값을 겹선형으로 잇고 잡음을 더해 0.5에서 자른다 — 벽 윤곽(`shape_row`)과 같은 법이라
     /// 물가가 벽처럼 비스듬히 깎이고 들쭉날쭉하다. 벽 위에는 물이 없다.
     fn water_mask(&mut self) {
-        if self.water_cells.is_empty() {
-            return;
+        self.water = self.blob_mask(&self.water_cells, 61);
+        self.bed = self.blob_mask(&self.bed_cells, 67);
+    }
+
+    /// 칸 목록을 1px 덩어리로: 칸 가운데를 이은 쌍선형 보간 + 잔 잡음이 반을 넘는 점(모서리가 둥글고 가장자리가 들쭉날쭉).
+    /// 칸이 없으면 빈 목록(색칠이 `is_empty`로 건너뛴다).
+    fn blob_mask(&self, cells: &[(i32, i32)], seed: u32) -> Vec<bool> {
+        if cells.is_empty() {
+            return Vec::new();
         }
         let (w, h) = (self.w, self.h);
-        self.water = vec![false; (w * h) as usize];
-        let cells = &self.water_cells;
+        let mut out = vec![false; (w * h) as usize];
         let m = |cx: i32, cy: i32| f32::from(u8::from(cells.contains(&(cx, cy))));
         for &(cx, cy) in cells {
             for y in (cy - 1) * T..(cy + 2) * T {
@@ -883,13 +892,14 @@ impl Baker {
                     let top = m(ci, cj) + (m(ci + 1, cj) - m(ci, cj)) * fu;
                     let bot = m(ci, cj + 1) + (m(ci + 1, cj + 1) - m(ci, cj + 1)) * fu;
                     let f = top + (bot - top) * fv;
-                    let n = (vnoise(x as f32, y as f32, 7.0, 61) - 0.5) * 0.26;
+                    let n = (vnoise(x as f32, y as f32, 7.0, seed) - 0.5) * 0.26;
                     if f + n > 0.5 {
-                        self.water[(y * w + x) as usize] = true;
+                        out[(y * w + x) as usize] = true;
                     }
                 }
             }
         }
+        out
     }
 
     /// 바닥 큰 잡음(띠·얼룩)은 2×2 px마다 한 번만(도트 덩어리, 굽기 시간 ¼). 보이는 칸만.
@@ -925,6 +935,7 @@ impl Baker {
             band_n,
             patch_n,
             water,
+            bed,
             img,
             cliff,
             side,
@@ -1098,6 +1109,29 @@ impl Baker {
                         c = pal.floor[3];
                     }
                 }
+                // 마른 개울 바닥: 옅은 잿빛 자갈 + 굵은 조약돌 점, 가장자리 2px는 낮은 둑의 그늘.
+                let in_bed = |x: i32, y: i32| {
+                    !bed.is_empty() && x >= 0 && y >= 0 && x < w && y < h && bed[idx(x, y)]
+                };
+                if in_bed(x, y) {
+                    let r = rnd(x, y, 21);
+                    c = if r < 0.08 {
+                        BED_PEBBLE_LIGHT
+                    } else if r < 0.15 {
+                        BED_PEBBLE_DARK
+                    } else if patch_n[hb] > 0.55 {
+                        BED_GRAVEL[1]
+                    } else {
+                        BED_GRAVEL[0]
+                    };
+                    // 위쪽 둑(바닥이 낮다 — 빛이 위에서 와서 윗가장자리가 그늘).
+                    if !in_bed(x, y - 1) || !in_bed(x, y - 2) {
+                        c = shade(c, 0.8);
+                    }
+                } else if (-1..=1).any(|d| in_bed(x + d, y) || in_bed(x, y + d)) {
+                    // 바닥 둘레의 마른 흙 테 1px.
+                    c = pal.soil[0];
+                }
                 if path[idx(x, y)] {
                     c = if rnd(x, y, 9) < 0.2 {
                         pal.path[1]
@@ -1203,10 +1237,13 @@ impl Baker {
         };
         let ft = b.floor_tint();
         let wet = &self.water_cells;
+        let bed = &self.bed_cells;
         for cx in 0..g.w as i32 {
             if g.get_i(cx, cy) != Cell::Floor || wet.contains(&(cx, cy)) {
                 continue;
             }
+            // 마른 개울 바닥에는 풀·꽃이 없다 — 조약돌만.
+            let on_bed = bed.contains(&(cx, cy));
             if let Some(sheet) = floor_web {
                 if hash(cx, cy, 95) % 1000 < (WEB_FLOOR_CHANCE * 1000.0) as u32 {
                     let q = hash(cx, cy, 96);
@@ -1236,7 +1273,11 @@ impl Baker {
                     }
                 }
             }
-            let Some((d, ox, oy)) = decor_at(b, cx, cy, den) else {
+            let decor = decor_at(b, cx, cy, den).filter(|(d, ..)| !on_bed || *d == Decor::Pebble);
+            let Some((d, ox, oy)) = decor else {
+                if on_bed {
+                    continue;
+                }
                 // 빈 풀밭 칸에 가끔 작은 들꽃 한 포기(0306): 팩 꽃 무리와 섞여 들판이 덜 한결같게.
                 if let (Some(sheet), Biome::Meadow) = (wild.as_ref(), b) {
                     let roll = hash(cx, cy, 71);
@@ -1395,6 +1436,32 @@ fn water_px(p: &Palette, x: i32, y: i32, is_water: &impl Fn(i32, i32) -> bool) -
     } else {
         MID
     }
+}
+
+/// 마른 개울 자갈(2장 물가 숲): 물빛도 길빛도 아닌 옅은 잿빛 베이지 — 길(`pal.path`)과 갈려야 한다.
+const BED_GRAVEL: [Rgb; 2] = [(176, 166, 142), (164, 154, 132)];
+const BED_PEBBLE_LIGHT: Rgb = (204, 196, 176);
+const BED_PEBBLE_DARK: Rgb = (128, 118, 102);
+
+fn shade(c: Rgb, k: f32) -> Rgb {
+    (
+        (c.0 as f32 * k) as u8,
+        (c.1 as f32 * k) as u8,
+        (c.2 as f32 * k) as u8,
+    )
+}
+
+/// 칸 가운데 월드 좌표 → 칸 좌표.
+fn cell_coords(cells: &[Vec2]) -> Vec<(i32, i32)> {
+    cells
+        .iter()
+        .map(|c| {
+            (
+                (c.x / T as f32).floor() as i32,
+                (c.y / T as f32).floor() as i32,
+            )
+        })
+        .collect()
 }
 
 /// 물살 칸의 굽기 열쇠(0275): `key`와 XOR한다.
