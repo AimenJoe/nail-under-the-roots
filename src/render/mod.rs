@@ -503,6 +503,7 @@ impl Renderer {
             }
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
+            draw_nest(w);
             if over_grass {
                 draw_telegraphs(w, alpha, floor);
             }

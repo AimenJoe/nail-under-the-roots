@@ -63,6 +63,8 @@ impl World {
         w.room.grass = Grass::parse(r.rows);
         w.room.wind = Wind::parse(r.rows);
         w.room.webs = spider_webs(&w.room, &foes);
+        w.room.thorns.extend(wild::thorn_cells(r.rows));
+        w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
         w.guard = p
             .marks
@@ -186,7 +188,13 @@ impl World {
             .find(|(m, _)| *m == GUARD_MARK)
             .map(|(_, at)| Guard::new(*at));
         self.nest = nest_of(&p);
+        // 주인은 기록대로 다시 선다(`sync_keeper` — 깎인 체력도 처음부터).
+        if let Some(k) = self.keeper.as_mut() {
+            k.asked = false;
+            self.yard = None;
+        }
         self.apply_facts();
+        self.sync_keeper();
         let at = self.adv.save_pos;
         if let Some(npc) = self.npc.as_mut() {
             npc.pos = at + vec2(-24.0, 4.0);
@@ -207,6 +215,10 @@ impl World {
     pub fn apply_facts(&mut self) {
         if self.has_fact(Fact::GuardEnded) {
             self.guard = None;
+        }
+        // 주인이 주저앉은 지역(0349 · `regions.md` 풀린 뒤): 맴돌던 바람 고리가 사라진다.
+        if self.has_fact(Fact::KeeperCalm) {
+            self.room.wind = None;
         }
         if self.has_fact(Fact::NestCleared) {
             if let Some(n) = self.nest.take() {
@@ -345,6 +357,7 @@ impl World {
             return;
         }
         self.sync_companion();
+        self.sync_keeper();
         let hidden = self
             .room
             .grass
@@ -386,7 +399,9 @@ impl World {
         let pp = self.player.pos;
         let on_web = self.player.slow;
         for e in &mut self.enemies {
-            e.aggro = if e.kind == Kind::Spider || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
+            // 주인(황새)도 거리로 깨지 않는다 — 싸움터에 들어서야(`keeper_tick`).
+            e.aggro = if matches!(e.kind, Kind::Spider | Kind::Stork)
+                || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
             } else {
@@ -748,6 +763,96 @@ impl World {
 }
 
 impl World {
+    /// 주인(황새)이 기록대로 서 있게 한다(0349, `lore::keeper_at`): 없을 때면 걷고, 있을 때면 자리에 하나 —
+    /// 기다리는 동안·싸움 전엔 둥지 앞에서 자고, 풀린 뒤엔 외나무에 주저앉아 있다. 지도에 주인 자리가 없으면 그대로.
+    pub fn sync_keeper(&mut self) {
+        let Some(k) = self.keeper else { return };
+        let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
+        let have = self.enemies.iter().position(|e| e.kind == Kind::Stork);
+        if state == crate::lore::Keeper::Away {
+            if let Some(i) = have {
+                self.enemies.remove(i);
+            }
+            self.yard = None;
+            return;
+        }
+        let calm = state == crate::lore::Keeper::Calm || self.has_fact(Fact::KeeperCalm);
+        if have.is_none() {
+            let mut e = Enemy::new(Kind::Stork, k.at);
+            e.guard = Some(k.nest);
+            e.asleep = true;
+            e.facing = vec2(0.0, 1.0);
+            e.apply_knots(self.knots, self.tell_mul);
+            if calm {
+                e.hp = 0;
+                e.spent = true;
+                e.asleep = false;
+                e.state = crate::enemy::State::Rest { time: 0.0 };
+            }
+            self.enemies.push(e);
+        }
+        if self.yard.is_none() {
+            self.yard = Some(wild::Yard {
+                calm,
+                ..Default::default()
+            });
+        }
+    }
+
+    /// 주인이 깨어 싸우는 중인가(싸움 한가운데 — 길목·저장을 피한다).
+    pub fn keeper_awake(&self) -> bool {
+        self.enemies
+            .iter()
+            .any(|e| e.alive && e.kind == Kind::Stork && !e.asleep && !e.spent)
+    }
+
+    /// 외나무 마루(0349) 한 틱: 기다리는 주인 앞(싸움터 안)에 서면 한 번 `KeeperNear`(앱이 H-5를 틀고 `stork`를 시작),
+    /// 싸움이면 싸움터에 들어설 때 깨고, 떠나면 둥지로 돌아가 다시 잔다(깎인 체력은 그대로, 떨어진 가지는 치운다).
+    pub(super) fn keeper_tick(&mut self) {
+        let Some(k) = self.keeper else { return };
+        if self.adv.place != Place::Wild || !self.player.is_alive() {
+            return;
+        }
+        let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
+        let p = self.player.pos;
+        match state {
+            crate::lore::Keeper::Waiting => {
+                if k.inside(p) && !k.asked {
+                    if let Some(k) = self.keeper.as_mut() {
+                        k.asked = true;
+                    }
+                    self.adv.events.push(crate::adventure::AdvEvent::KeeperNear);
+                }
+            }
+            crate::lore::Keeper::Fighting => {
+                let Some(e) = self
+                    .enemies
+                    .iter_mut()
+                    .find(|e| e.alive && e.kind == Kind::Stork && !e.spent)
+                else {
+                    return;
+                };
+                if e.asleep && k.inside(p) {
+                    e.wake_now();
+                    e.facing = (p - e.pos).normalize_or(vec2(0.0, 1.0));
+                } else if !e.asleep && k.left(p) {
+                    e.pos = k.at;
+                    e.prev_pos = k.at;
+                    e.vel = Vec2::ZERO;
+                    e.asleep = true;
+                    e.facing = vec2(0.0, 1.0);
+                    e.state = crate::enemy::State::Rest { time: 0.0 };
+                    if let Some(y) = self.yard.as_mut() {
+                        y.branches.clear();
+                        y.laid = false;
+                        y.pricked = false;
+                    }
+                }
+            }
+            crate::lore::Keeper::Away | crate::lore::Keeper::Calm => {}
+        }
+    }
+
     /// 황새 두두(P4) 한 틱 — 지키기 뒤, 적 이벤트 앞: 지난 틱의 쓸기·가지 닿기를 비우고, 가지를 떨어뜨리고, 날갯바람이 바람막이
     /// 밖의 걷는 플레이어를 민다(다치지 않는다 — 가장자리 가시덤불에 닿으면 덤불이 찌른다). 반 아래의 바람은 풀 무더기를 하나 눕힌다.
     /// 황새가 주저앉으면 바람 고리가 그치고 깃이 흩날린다.
@@ -815,8 +920,12 @@ impl World {
             && !y.pricked
             && !wild::sheltered(p, d, self.room.grass.as_ref(), &y.branches)
         {
-            self.player.pos += d * t::STORK_GUST_PUSH * dt;
+            let was = self.player.pos;
             let r = self.player.radius();
+            self.player.pos += d * t::STORK_GUST_PUSH * dt;
+            if let Some(k) = self.keeper.as_ref().filter(|k| k.inside(was)) {
+                self.player.pos = k.hold(self.player.pos, r);
+            }
             self.room.resolve_circle(&mut self.player.pos, r);
             let rr = r + t::THORN_R;
             let q = self.player.pos;

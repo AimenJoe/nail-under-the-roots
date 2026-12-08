@@ -66,13 +66,21 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 3] = [
-    // 라미는 황새 일이 끝날 때까지 어귀에서 기다린다(그 뒤의 자리는 M4 `stork`·`mark`에서).
+pub const STANDS: [Stand; 4] = [
+    // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
         site: HILL,
         mark: 'L',
-        here: |l| l.stage("stork") < Stage::Done,
+        here: |l| l.stage("stork") == Stage::NotYet,
+    },
+    // 황새 앞(H-5, 0349): 뒤따라와 외나무 마루 밑 발판에서 지켜본다. 둥지가 풀린 뒤에도 표지를 읽을 때까지 거기에
+    // (그 뒤의 자리는 M4 `mark`에서).
+    Stand {
+        who: Folk::Rami,
+        site: HILL,
+        mark: 'J',
+        here: |l| l.stage("stork") >= Stage::Doing && l.stage("mark") < Stage::Done,
     },
     // 모모는 발자국을 읽은 뒤에야 보인다 — 그 전엔 들판 어딘가를 뛰어다닌다. 만나면(`tracks` 끝) 둥지 어귀로 앞서 간다.
     Stand {
@@ -95,6 +103,40 @@ pub const STANDS: [Stand; 3] = [
 pub fn companion_at(site: usize, l: &Lore) -> Option<crate::world::Who> {
     (site == HILL && l.stage("herd") >= Stage::Doing && l.stage("stork") < Stage::Done)
         .then_some(crate::world::Who::Momo)
+}
+
+/// 이 자리의 주인(황새)이 지금 어떤가(0349) — 월드가 이것으로 주인을 세운다(`World::sync_keeper`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keeper {
+    /// 아직 없다(언덕: 둥지 어귀의 일이 끝나기 전 — 둥지는 비어 있다).
+    Away,
+    /// 둥지에서 가지를 끼우고 있다. 싸움터에 들어서면 H-5가 시작된다(`AdvEvent::KeeperNear`).
+    Waiting,
+    /// 싸움(`stork` 하는 중): 싸움터에 들어서면 깬다. 나가면 둥지로 돌아간다.
+    Fighting,
+    /// 둥지를 풀고 외나무에 앉아 있다(`stork` 끝 — 풀린 뒤).
+    Calm,
+}
+
+/// 이 자리의 주인. 사건이 없는 지도(개발 줄의 싸움터)는 늘 싸움.
+pub fn keeper_at(site: Option<usize>, l: &Lore) -> Keeper {
+    match site {
+        Some(HILL) if l.stage("herd") < Stage::Done => Keeper::Away,
+        Some(HILL) => match l.stage("stork") {
+            Stage::NotYet => Keeper::Waiting,
+            Stage::Doing => Keeper::Fighting,
+            Stage::Done => Keeper::Calm,
+        },
+        _ => Keeper::Fighting,
+    }
+}
+
+/// 황새 앞에 섰다(H-5): `stork`를 "하는 중"으로(둥지 어귀의 일이 끝났을 때만). 기록이 바뀌었으면 true.
+pub fn record_keeper_near(p: &mut Profile) -> bool {
+    if ventures::stage(p, "herd") != Stage::Done {
+        return false;
+    }
+    ventures::get("stork").is_some_and(|v| ventures::start(p, v))
 }
 
 /// 이 자리의 지키기를 시작해도 되나(0347): 언덕의 갇힌 무리는 모모와 함께(`herd` 시작) 들어섰을 때부터.
@@ -235,6 +277,38 @@ mod tests {
                 assert_eq!(n, 1, "지도 {r}의 {mark}");
             }
         }
+    }
+
+    /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.
+    /// 라미는 황새 일이 시작되면 어귀에서 마루 밑 발판으로 옮긴다. 사건이 없는 지도는 늘 싸움.
+    #[test]
+    fn the_hill_keeper_follows_the_record() {
+        let mut p = Profile::default();
+        let at = |p: &Profile| keeper_at(Some(HILL), &Lore::of(p));
+        let rami = |p: &Profile| {
+            stands_at(HILL, &Lore::of(p))
+                .filter(|s| s.0 == Folk::Rami)
+                .map(|s| s.1)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(at(&p), Keeper::Away);
+        assert!(!record_keeper_near(&mut p), "둥지 어귀의 일이 먼저");
+        assert_eq!(rami(&p), vec!['L']);
+        for id in ["tracks", "herd"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        assert_eq!(at(&p), Keeper::Waiting);
+        assert!(record_keeper_near(&mut p));
+        assert_eq!(at(&p), Keeper::Fighting);
+        assert_eq!(rami(&p), vec!['J']);
+        assert!(companion_at(HILL, &Lore::of(&p)).is_some());
+        assert!(ventures::finish(&mut p, ventures::get("stork").unwrap()));
+        assert_eq!(at(&p), Keeper::Calm);
+        assert_eq!(rami(&p), vec!['J']);
+        assert!(companion_at(HILL, &Lore::of(&p)).is_none());
+        assert_eq!(keeper_at(None, &Lore::default()), Keeper::Fighting);
     }
 
     /// 언덕의 `tracks`: 라미와 처음 → 하는 중, 발자국을 읽으면 모모가 서고, 모모를 만나면 끝(모모는 자리를 뜬다).

@@ -1545,6 +1545,7 @@ pub(super) fn draw_enemy(
     if stork {
         frame = match e.state {
             _ if e.spent => F::DOWN,
+            _ if e.asleep => F::STORK_TWIG,
             enemy::State::Stunned { .. } => F::STORK_STUCK,
             enemy::State::Thump { .. } => F::STORK_SWEEP,
             enemy::State::Howl { .. } => F::STORK_GUST,
@@ -1628,6 +1629,8 @@ pub(super) fn draw_enemy(
     if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
         // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
         frame = F::SPECIAL;
+    } else if e.asleep && e.kind == crate::enemy::Kind::Stork {
+        // 싸움 전의 황새(0349): 자는 게 아니라 둥지에 가지를 끼우는 중 — Z 없이(칸은 아래 황새 칸에서).
     } else if e.asleep {
         frame = F::IDLE + 1;
         // 자는 중: Z가 떠오른다.

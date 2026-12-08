@@ -163,6 +163,8 @@ pub enum AdvEvent {
     Read(usize),
     /// 지키기 한가운데의 한 순간(0347, H-4): 앱이 그 사건이 하는 중이면 짧은 말을 튼다.
     GuardBeat(GuardBeat),
+    /// 2장 주인 앞에 섰다(0349, H-5): 앱이 그 사건(`stork`)을 시작하고 장면을 튼다. 끝나면 주인이 깬다.
+    KeeperNear,
 }
 
 /// 지키기 한가운데의 한 순간(0347).
@@ -1616,6 +1618,7 @@ impl World {
         self.room.doors_locked()
             || self.adv.dungeon.as_ref().is_some_and(Dungeon::chasing)
             || self.guard.as_ref().is_some_and(crate::wild::Guard::live)
+            || self.keeper_awake()
     }
 
     /// 던전: 방이 바뀌면 들르고, 전투방이면 안에 들어선 순간 잠그고 적을 깨운다. 다 잡으면 열고 보상.

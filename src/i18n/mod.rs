@@ -571,6 +571,8 @@ strings! {
     name_rami, card_rami, ia_read, hill1_1, hill1_2, hill1_3, hill1_4, hill1_5, hill1_6, hill1_7, hill1_8, hill1_9, hill1_10, hill1_11, hill1_12, rami_c1, rami_c2, rami_c3, hill2_mouth, hill2_grass, hill2_edge, hill2_seeds, hill2_c1, hill2_c2, hill2_c3, hill2_cn, hill2_c4, hill2_c5, hill2_c6, hill2_c7, hill3_1, hill3_2, hill3_3, hill3_4, hill3_5, hill3_n1, hill3_6, hill3_7, hill3_8, hill3_9, hill3_10, hill3_11,
     // 둥지 어귀(0347, script.md H-4): 작은 들쥐 name_pup, hill4_*
     name_pup, hill4_1, hill4_2, hill4_n1, hill4_3, hill4_4, hill4_5, hill4_6, hill4_lost, hill4_7, hill4_8, hill4_9,
+    // 외나무 마루(0349, script.md H-5·H-6): 황새의 이름 카드 card_stork, hill5_*·hill6_*
+    card_stork, hill5_n1, hill5_1, hill5_2, hill5_3, hill5_4, hill5_5, hill5_n2, hill5_6, hill6_n1, hill6_n2, hill6_1, hill6_2, hill6_3, hill6_n3, hill6_4, hill6_5, hill6_n4, hill6_6, hill6_7, hill6_8, hill6_9, hill6_10, hill6_11, hill6_n5, hill6_12, hill6_13,
 }
 
 #[cfg(test)]

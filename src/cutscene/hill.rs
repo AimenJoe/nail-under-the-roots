@@ -7,6 +7,9 @@
 //! - `herd_open`·`herd_teach`·`herd_cheer`·`herd_end`: H-4 — 둥지 어귀의 갇힌 무리(`herd`, 0347). 모모는 동행으로
 //!   월드가 그린다. 처음(말 걸기) → 둘째 물결에서 함께 치기 가르치기 → 처음 함께 치기 뒤 포포 → 지키기가 끝나면.
 //!
+//! - `stork_open`·`stork_end`: H-5·H-6 — 외나무 마루의 황새(`stork`, 0349). 황새의 몸은 월드의 주인이다(장면 동안 둥지 앞에서
+//!   잔다 — 끝나면 싸움터 안의 플레이어를 보고 깬다). 라미는 기록이 `stork`를 시작한 순간 마루 밑 발판(`J`)에 선다.
+//!
 //! 라미·포포의 몸은 월드가 그린다(배우는 말만 한다). 모모만 장면 안에서 움직인다.
 
 use super::beat::{n, pan, s, scene, Beat};
@@ -181,6 +184,75 @@ pub fn herd_end(w: &World, held: bool) -> Cutscene {
     scene(w, beats)
 }
 
+/// H-5: 외나무 마루. 음악이 그치고, 카메라가 둥지로 — 큰 새가 가지를 끼우다 이쪽을 본다. 끝에 이름 카드.
+pub fn stork_open(w: &World) -> Cutscene {
+    use Face::{Determined as D, Normal as N, Worried as Wo};
+    use Speaker::{Momo, Nail, Popo, Rami};
+    let nest = w
+        .keeper
+        .map_or(w.player.pos, |k| k.tree() - vec2(0.0, TILE));
+    let beats = vec![
+        Beat::Do(Step::Hush(true)),
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: nest - w.player.pos,
+        }),
+        pan(Some(nest), 1.4),
+        n(|s| s.hill5_n1),
+        s(Popo, N, |s| s.hill5_1),
+        s(Momo, D, |s| s.hill5_2),
+        s(Rami, Wo, |s| s.hill5_3),
+        s(Nail, N, |s| s.hill5_4),
+        s(Rami, N, |s| s.hill5_5),
+        Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+        n(|s| s.hill5_n2),
+        s(Popo, Wo, |s| s.hill5_6),
+        Beat::Do(Step::Card {
+            name: i18n::tr(crate::species::STORK.name),
+            sub: |s| s.card_stork,
+            secs: 2.2,
+        }),
+        pan(None, 0.8),
+        Beat::Do(Step::Hush(false)),
+    ];
+    scene(w, beats)
+}
+
+/// H-6: 싸움 뒤. 둥지를 푸는 황새(일러스트 0339) — 그림 위에서 내레이션과 첫 말들, 다시 마루에서 나머지.
+/// 아래 들판의 무리가 걸어 나오는 것은 내레이션으로(무리의 그림은 아직 임시).
+pub fn stork_end(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Momo, Nail, Popo, Rami};
+    let beats = super::cut_to(Some(Illust::StorkNest))
+        .map(Beat::Do)
+        .into_iter()
+        .chain([
+            n(|s| s.hill6_n1),
+            n(|s| s.hill6_n2),
+            s(Momo, N, |s| s.hill6_1),
+            s(Nail, Wo, |s| s.hill6_2),
+            s(Rami, N, |s| s.hill6_3),
+        ])
+        .chain(super::cut_to(None).map(Beat::Do))
+        .chain([
+            n(|s| s.hill6_n3),
+            s(Popo, N, |s| s.hill6_4),
+            s(Rami, N, |s| s.hill6_5),
+            n(|s| s.hill6_n4),
+            s(Rami, H, |s| s.hill6_6),
+            s(Momo, N, |s| s.hill6_7),
+            s(Rami, N, |s| s.hill6_8),
+            s(Momo, H, |s| s.hill6_9),
+            s(Nail, N, |s| s.hill6_10),
+            s(Rami, H, |s| s.hill6_11),
+            n(|s| s.hill6_n5),
+            s(Popo, H, |s| s.hill6_12),
+            s(Momo, N, |s| s.hill6_13),
+        ])
+        .collect();
+    scene(w, beats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,6 +309,8 @@ mod tests {
             herd_cheer(&w),
             herd_end(&w, true),
             herd_end(&w, false),
+            stork_open(&w),
+            stork_end(&w),
         ] {
             play(&mut w, c);
         }

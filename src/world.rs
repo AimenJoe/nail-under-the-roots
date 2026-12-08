@@ -278,6 +278,8 @@ pub struct World {
     pub reading: Option<crate::wild::Reading>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
     pub yard: Option<crate::wild::Yard>,
+    /// 2장 외나무 마루(0349): 이 지도의 주인 자리와 싸움터. 주인이 지금 어떤지는 `adv.lore`(`World::sync_keeper`).
+    pub keeper: Option<crate::wild::Perch>,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -386,6 +388,7 @@ impl World {
             reading: None,
             guard: None,
             yard: None,
+            keeper: None,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,
@@ -491,6 +494,7 @@ impl World {
         self.tick_tail(dt);
         self.guard_tick(dt);
         self.nest_tick();
+        self.keeper_tick();
         self.stork_tick(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);

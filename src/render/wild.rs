@@ -409,6 +409,64 @@ fn draw_branch(at: Vec2, lift: f32, seed: f32) {
     }
 }
 
+/// 외나무 꼭대기의 큰 둥지(0349, 임시 코드 그림): 나무는 지형 굽기가 2×2 벽 칸을 수풀 나무로 그린다 — 둥지만 그 우듬지
+/// 위에 얹는다(정렬 그리기 뒤, 배우 위). 불투명한 점만(KB "반투명 섞기는 바탕을 탁하게"). 둥지가 풀리면(`calm`) 왼쪽 반만
+/// 남고 뽑힌 가지가 밑동에 흩어진다.
+pub(super) fn draw_nest(w: &World) {
+    let Some(k) = w.keeper.as_ref() else { return };
+    let calm = w.yard.as_ref().is_some_and(|y| y.calm);
+    let c = k.tree().round();
+    // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.
+    let n = c + vec2(4.0, -25.0);
+    let (cx, rx) = if calm { (n.x - 7.0, 11.0) } else { (n.x, 16.0) };
+    draw_ellipse(cx, n.y, rx + 1.0, 7.0, 0.0, BRANCH_DARK);
+    draw_ellipse(cx, n.y, rx, 6.0, 0.0, NEST);
+    draw_ellipse(cx, n.y - 2.0, rx - 6.0, 2.5, 0.0, NEST_DARK);
+    // 삐져나온 가지 — 바깥 테두리에서 밖으로.
+    let twigs = if calm { 6 } else { 13 };
+    for i in 0..twigs {
+        let a = if calm {
+            std::f32::consts::PI * (0.55 + i as f32 * 0.17)
+        } else {
+            i as f32 * 0.483 + 0.2
+        };
+        let (dx, dy) = (a.cos(), a.sin());
+        let p0 = vec2(cx + dx * rx * 0.85, n.y + dy * 5.0);
+        let len = 3.0 + (i % 3) as f32 * 2.0;
+        let p1 = p0 + vec2(dx, dy * 0.5) * len;
+        let col = if i % 2 == 0 { BRANCH } else { BRANCH_DARK };
+        draw_line(
+            p0.x.round(),
+            p0.y.round(),
+            p1.x.round(),
+            p1.y.round(),
+            1.0,
+            col,
+        );
+    }
+    if calm {
+        // 뽑아 떨어뜨린 가지 — 밑동 둘레.
+        for (dx, dy, a) in [
+            (10.0, 22.0, 0.3),
+            (22.0, 14.0, -0.5),
+            (-16.0, 22.0, 0.9),
+            (24.0, 22.0, 0.1),
+        ] {
+            let p = c + vec2(dx, dy);
+            let d = vec2(f32::cos(a), f32::sin(a) * 0.5) * 5.0;
+            draw_line(
+                p.x - d.x,
+                p.y - d.y + 1.0,
+                p.x + d.x,
+                p.y + d.y + 1.0,
+                1.0,
+                BRANCH_DARK,
+            );
+            draw_line(p.x - d.x, p.y - d.y, p.x + d.x, p.y + d.y, 1.0, BRANCH);
+        }
+    }
+}
+
 /// 황새 싸움터(P4): 땅에 누운 가지(바람막이) — 바닥 다음, 배우 앞. 사라지기 1초 전부터 깜빡인다.
 pub(super) fn draw_yard(w: &World) {
     let Some(y) = w.yard.as_ref() else { return };

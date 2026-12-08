@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 103] = [
+pub const LIST: [Entry; 105] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -905,6 +905,20 @@ pub const LIST: [Entry; 103] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M4 황새",
+        desc: "같은 언덕, 북동 외나무 마루 밑 발판에서(둥지 어귀의 일까지 본 기록 — herd 끝, 모모가 동행). 오른쪽 비탈로 마루에 오르면 가시덤불이 두른 싸움터 — 들어서면 H-5(딱딱딱 · 배고프대/화났대/길 잃었대요 · 이름 카드 '황새'), 라미가 발판에 와 있다. 장면이 끝나면 황새가 깨어 싸움(날갯바람은 큰 풀 무더기 뒤에서, 받아친 부리는 박힌다, 반 아래면 둥지로 가지를 붙잡으러 간다). 싸움터 밖으로 멀리 나가면 황새는 둥지로 돌아간다(깎인 체력은 그대로). 체력이 다하면 주저앉고 바람 고리가 그친다 → H-6(둥지를 푸는 그림 · '두두라고 부를래요').",
+        scenario: Scenario::Ch2Full(Some('K')),
+        prep: Some(prep_c2_hill_stork),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 황새: 풀린 뒤",
+        desc: "같은 자리, 황새 일을 끝낸 기록(stork 끝). 맴돌던 바람 고리가 없고, 외나무 둥지는 왼쪽 반만 남았다(뽑힌 가지가 밑동에). 황새는 외나무 곁에 주저앉아 있다(싸우지 않는다). 모모는 이제 따라오지 않는다. 라미는 발판에 그대로(표지는 다음 일).",
+        scenario: Scenario::Ch2Full(Some('K')),
+        prep: Some(prep_c2_hill_calm),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M4 잡몹: 풍뎅이",
         desc: "언덕 서쪽, 큰 풀밭 가에서. 풀밭 안에 풍뎅이 둘이 잔다(초록 등껍질). 앞에서 친 발톱은 튕긴다(옆·뒤로 돌아 치거나 강타·솟구치기). 돌진(띠)을 받아치거나 벽에 박게 하면 뒤집혀 2초 버둥댄다 — 그동안 배는 두 배로 아프다.",
         scenario: Scenario::Ch2Full(Some('9')),
@@ -995,6 +1009,22 @@ fn prep_c2_hill_herd(p: &mut crate::profile::Profile) {
     prep_c2_hill_tracking(p);
     p.set(&find_key(READS[CIRCLING].id));
     crate::ventures::finish(p, crate::ventures::get("tracks").unwrap());
+}
+
+/// M4 황새(0349): 둥지 어귀의 일까지 끝낸 기록 — 황새가 외나무 마루에서 기다린다(모모가 동행).
+fn prep_c2_hill_stork(p: &mut crate::profile::Profile) {
+    prep_c2_hill_herd(p);
+    let herd = crate::ventures::get("herd").unwrap();
+    crate::ventures::start(p, herd);
+    crate::ventures::finish(p, herd);
+}
+
+/// M4 황새: 풀린 뒤 — 황새 일까지 끝낸 기록.
+fn prep_c2_hill_calm(p: &mut crate::profile::Profile) {
+    prep_c2_hill_stork(p);
+    let stork = crate::ventures::get("stork").unwrap();
+    crate::ventures::start(p, stork);
+    crate::ventures::finish(p, stork);
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).
@@ -1773,6 +1803,8 @@ fn ch2_stork(half: bool) -> World {
     use crate::wild::{Yard, NEST_MARK, REGIONS, STORK_MARK, STORK_YARD};
     let mut w = World::wild(STORK_YARD, None);
     w.npc = None;
+    // 이 시험 줄은 황새를 손으로 세운다(언덕의 외나무 마루는 기록대로 세운다 — `World::sync_keeper`, 0349).
+    w.keeper = None;
     let p = crate::map::parse(REGIONS[STORK_YARD].rows);
     let mark = |m: char| p.marks.iter().find(|(c, _)| *c == m).map(|(_, at)| *at);
     let g = w.room.grid.as_ref().expect("싸움터 격자");
@@ -3189,6 +3221,156 @@ mod tests {
             .count();
         assert!(seeds >= t::GUARD_REWARD_SEEDS, "씨앗 {seeds}");
     }
+    /// 외나무 마루(0349): `herd` 전엔 둥지가 비어 있고, 끝나면 황새가 둥지 앞에서 가지를 끼운다(깨지 않는다).
+    /// 싸움터에 들어서면 한 번 `KeeperNear` — 기록이 `stork`를 시작하면 깨어 싸움(싸움 한가운데), 멀리 떠나면 둥지로
+    /// 돌아가 다시 기다린다(깎인 체력은 그대로), 다시 들어서면 깬다. 주저앉으면 `Venture(KeeperCalm)`·바람 고리가 그친다.
+    /// 끝낸 기록으로 다시 지으면 황새는 외나무 곁에 주저앉아 있고, 바람 고리도 동행도 없다.
+    #[test]
+    fn ch2_stork_waits_on_the_ridge_then_fights_and_calms() {
+        use crate::adventure::AdvEvent;
+        use crate::enemy::Kind;
+        use crate::lore::{keeper_at, site_of, Keeper, Lore};
+        use crate::map::TILE;
+        use crate::ventures::{self, Fact};
+        /// 황새 하나의 (자나, 자리, 체력, 주저앉았나).
+        #[derive(Clone, Copy)]
+        struct S {
+            asleep: bool,
+            pos: Vec2,
+            hp: i32,
+            spent: bool,
+        }
+        let stork = |w: &World| {
+            w.enemies.iter().find(|e| e.kind == Kind::Stork).map(|e| S {
+                asleep: e.asleep,
+                pos: e.pos,
+                hp: e.hp,
+                spent: e.spent,
+            })
+        };
+        let mut p = crate::profile::Profile::default();
+        prep_c2_hill_herd(&mut p);
+        let mut w = build(Scenario::Ch2Full(Some('K')));
+        w.adv.lore = Lore::of(&p);
+        w.player.hp = 999;
+        let k = w.keeper.expect("외나무 마루");
+        assert!(w.room.thorns.len() > 40, "싸움터 둘레의 가시덤불");
+        assert!(!k.inside(w.player.pos), "K는 싸움터 밖 발판");
+        assert!(w.room.is_solid(k.tree(), 4.0), "외나무와 둥지는 벽");
+        w.tick(&Actions::default());
+        assert!(stork(&w).is_none(), "둥지 어귀의 일 전에는 비어 있다");
+        let herd = ventures::get("herd").unwrap();
+        ventures::start(&mut p, herd);
+        ventures::finish(&mut p, herd);
+        w.adv.lore = Lore::of(&p);
+        w.tick(&Actions::default());
+        assert_eq!(
+            keeper_at(site_of(w.adv.region), &w.adv.lore),
+            Keeper::Waiting
+        );
+        let s = stork(&w).expect("황새가 둥지 앞에");
+        assert!(s.asleep && s.pos.distance(k.at) < 1.0);
+        assert!(w.yard.is_some() && !w.fighting());
+        // 싸움터 한가운데 아래로 들어선다: 한 번 알리고, 장면 전에는 깨지 않는다.
+        let inside = k.at + vec2(0.0, 6.0 * TILE);
+        assert!(k.inside(inside) && !w.room.is_solid(inside, 6.0));
+        w.player.pos = inside;
+        w.player.prev_pos = inside;
+        w.adv.events.clear();
+        for _ in 0..20 {
+            w.tick(&Actions::default());
+        }
+        let asks = w
+            .adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::KeeperNear)
+            .count();
+        assert_eq!(asks, 1);
+        assert!(stork(&w).unwrap().asleep, "장면 전에는 기다린다");
+        // 앱: 장면을 틀며 기록이 stork를 시작한다 → 깬다.
+        assert!(crate::lore::record_keeper_near(&mut p));
+        assert!(!crate::lore::record_keeper_near(&mut p), "한 번");
+        w.adv.lore = Lore::of(&p);
+        w.tick(&Actions::default());
+        assert!(!stork(&w).unwrap().asleep, "싸움터 안이라 깬다");
+        assert!(w.fighting(), "주인과의 싸움은 싸움 한가운데");
+        assert!(w.companion.is_some(), "모모는 황새 일이 끝날 때까지 함께");
+        // 서쪽 입구에 그냥 서 있어도(쪼기·날갯바람에 밀려도) 싸움은 풀리지 않는다 — 20초.
+        {
+            let mut v = build(Scenario::Ch2Full(Some('K')));
+            v.adv.lore = w.adv.lore.clone();
+            v.player.hp = 999;
+            let gate = vec2(70.5 * TILE, 12.5 * TILE);
+            v.player.pos = gate;
+            v.player.prev_pos = gate;
+            v.tick(&Actions::default());
+            for _ in 0..1200 {
+                v.tick(&Actions::default());
+                assert!(!stork(&v).unwrap().asleep, "입구에서 밀려도 싸움은 그대로");
+            }
+        }
+        // 떠나면 둥지로(체력은 그대로), 다시 들어서면 깬다.
+        let hurt = {
+            let e = w
+                .enemies
+                .iter_mut()
+                .find(|e| e.kind == Kind::Stork)
+                .unwrap();
+            e.hp -= 5;
+            e.hp
+        };
+        let away = w.wild_marks.iter().find(|(c, _)| *c == 'L').unwrap().1;
+        assert!(k.left(away));
+        w.player.pos = away;
+        w.player.prev_pos = away;
+        w.tick(&Actions::default());
+        let s = stork(&w).unwrap();
+        assert!(s.asleep && s.pos.distance(k.at) < 1.0 && s.hp == hurt);
+        assert!(!w.fighting());
+        w.player.pos = inside;
+        w.player.prev_pos = inside;
+        w.tick(&Actions::default());
+        assert!(!stork(&w).unwrap().asleep);
+        // 주저앉으면: 사건의 일 · 바람 고리가 그친다 · 싸움이 끝난다.
+        assert!(w.room.wind.is_some());
+        w.adv.events.clear();
+        {
+            let e = w
+                .enemies
+                .iter_mut()
+                .find(|e| e.kind == Kind::Stork)
+                .unwrap();
+            e.hp = 0;
+            e.spent = true;
+        }
+        w.tick(&Actions::default());
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::KeeperCalm)));
+        assert!(w.room.wind.is_none() && !w.fighting());
+        // 끝낸 기록으로 다시 지으면: 외나무 곁에 주저앉은 황새, 바람 고리 없음, 동행 없음.
+        let site = site_of(w.adv.region).unwrap();
+        assert_eq!(
+            ventures::finish_on(&mut p, site, Fact::KeeperCalm).map(|v| v.id),
+            Some("stork")
+        );
+        let mut w = build(Scenario::Ch2Full(Some('K')));
+        w.adv.facts = ventures::facts(&p);
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        w.tick(&Actions::default());
+        let s = stork(&w).expect("풀린 뒤에도 외나무에");
+        assert!(s.spent && s.pos.distance(k.at) < 1.0);
+        assert!(w.room.wind.is_none() && w.companion.is_none() && !w.fighting());
+        assert!(w.yard.as_ref().unwrap().calm);
+        w.adv.events.clear();
+        w.player.pos = inside;
+        w.player.prev_pos = inside;
+        for _ in 0..10 {
+            w.tick(&Actions::default());
+        }
+        assert!(w.adv.events.is_empty(), "풀린 뒤엔 아무 일도 없다");
+    }
+
     /// 둥지 어귀(H-4, 0347): 무리는 바람 고리 한가운데. `herd` 전에는 곁에 서도 지키기가 시작되지 않고, 모모는 `Q`에 선다.
     /// 기록이 `herd`를 시작하면 모모가 그 자리에서 동행이 되고, 지키기가 시작된다. 둘째 물결에 손 칸이 가득 차며
     /// `GuardBeat::Teach`, 처음 함께 치기 뒤 `GuardBeat::Together`(한 번), 물결이 다 끝나면 `Venture(GuardEnded)`.

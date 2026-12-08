@@ -130,6 +130,23 @@ impl App {
                 .is_none_or(|g| g.end != Some(crate::wild::GuardEnd::Lost));
             self.play(cutscene::herd_end(&self.world, held));
         }
+        // 황새가 주저앉았다(H-6, 0349): 제 둥지를 푼다.
+        if v.id == "stork" {
+            self.play(cutscene::stork_end(&self.world));
+        }
+    }
+
+    /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349): 장면을 짓고, `stork`를 시작한다 — 라미가 마루 밑에 서고,
+    /// 장면이 끝나면 황새가 깬다(`World::keeper_tick`).
+    pub(super) fn keeper_near(&mut self) {
+        let c = cutscene::stork_open(&self.world);
+        if crate::lore::record_keeper_near(&mut self.profile) {
+            self.sync_lore();
+            if self.recording() {
+                self.save_profile();
+            }
+        }
+        self.play(c);
     }
 
     /// 지키기 한가운데의 한 순간(H-4, 0347): 그 자리의 `herd`가 하는 중일 때만 말을 튼다(개발 지도의 지키기는 말 없이).
