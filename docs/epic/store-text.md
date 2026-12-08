@@ -129,7 +129,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Hit effects: impact bursts on strong hits, a small purple plant-sap splash on light hits, smoke when an enemy is defeated, a ring on a successful parry, circling stars over dazed enemies.
     - Enemies: an exclamation mark appears over an enemy the first time it chases the player through a door.
     - Hazards: silk webs slow the player more and cling briefly after leaving them; they glint like other breakable objects.
-    - Interface: the selected quick slot has a single thin border.
+    - Interface: the selected quick slot has a single thin border; text sits centered in its boxes.
     - Village: the bag shows the equipment worn last run, and lantern and garden actions are saved right away.
     - No new enemies, weapons, items, currencies or story content.
 

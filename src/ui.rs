@@ -5,6 +5,10 @@ use macroquad::prelude::*;
 
 /// 폰트 기본 크기(논리 px). Galmuri11은 12px 격자.
 pub const FONT_PX: f32 = 12.0;
+/// 글자가 기준선 위로 올라가는 높이(글자 크기에 대한 몫): Galmuri11은 한글·대문자가 12px에서 11px, NailCJK(Ark Pixel)는 10~11px.
+/// 예전엔 0.8(9.6px)로 두어 글자가 준 자리보다 1.4px 위에서 시작했다 — 한글은 아래 꼬리가 없어 글상자 위에 붙어 보였다
+/// (사장 2026-12-08 "한글이 HUD 등 글자상자의 위쪽에 배치되는데 왜그럴까?"). `text`의 `y`가 곧 글자 윗끝이 되게 한다.
+pub const GLYPH_TOP: f32 = 11.0 / 12.0;
 
 pub const PANEL: Color = Color::new(0.07, 0.05, 0.09, 0.94);
 pub const PANEL_LIGHT: Color = Color::new(0.14, 0.10, 0.15, 1.0);
@@ -253,7 +257,7 @@ impl Ui {
     /// 표식 없는 글 한 줄(테두리 켜졌으면 테두리).
     fn plain_text(&self, s: &str, x: f32, y: f32, size: f32, c: Color) {
         let c = self.tint(c);
-        let p = self.px(vec2(x, y + size * 0.8));
+        let p = self.px(vec2(x, y + size * GLYPH_TOP));
         if self.outline {
             // 상하좌우 1게임 px에 어두운 글자를 먼저: 가는 획(Galmuri Condensed)이 뒤의 선과 겹쳐 끊겨 보이지 않게.
             let k = self.scale;
@@ -529,7 +533,8 @@ impl Ui {
 /// 일본어·중국어 Ark Pixel은 y−0.4 ~ y+10.6 — 먹 가운데가 대략 y+4.5). 칸 위에서 +2로 찍으면 글자 윗줄이 칸 테두리에
 /// 닿아 고른 칸이 낮아 보였다(사장 피드백 2026-10-28).
 pub fn mid_y(r: Rect) -> f32 {
-    (r.y + r.h * 0.5 - FONT_PX * 0.375).round()
+    // 글자 높이 11px(`GLYPH_TOP`)의 가운데가 칸 가운데에.
+    (r.y + r.h * 0.5 - FONT_PX * GLYPH_TOP * 0.5).round()
 }
 
 /// 줄바꿈. 띄어쓰기가 있는 글(한국어·영어)은 단어 단위, 띄어쓰기가 없는 글(일본어·중국어)은 글자 단위.
