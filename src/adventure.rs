@@ -161,6 +161,17 @@ pub enum AdvEvent {
     Vantage(usize),
     /// 포포가 읽을 것을 다 만졌다(0342, `lore::READS` 번호): 앱이 기록(`c2.find.*`)에 남기고 포포의 말을 튼다.
     Read(usize),
+    /// 지키기 한가운데의 한 순간(0347, H-4): 앱이 그 사건이 하는 중이면 짧은 말을 튼다.
+    GuardBeat(GuardBeat),
+}
+
+/// 지키기 한가운데의 한 순간(0347).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GuardBeat {
+    /// 둘째 물결이 솟았고 동행이 곁에 있다 — 동행이 함께 치기를 가르친다(맞잡은 손 칸이 가득 찬다).
+    Teach,
+    /// 지키기 동안 처음 함께 치기를 했다 — 숨어 있던 포포가 한마디.
+    Together,
 }
 
 /// 확인 버튼으로 하는 일(쉼터).
@@ -1602,7 +1613,9 @@ impl World {
 
     /// 싸움 한가운데인가: 문이 잠긴 방이거나, 열린 싸움방(0321)의 적에게 쫓기고 있다. 이어하기 저장은 이때를 피한다.
     pub fn fighting(&self) -> bool {
-        self.room.doors_locked() || self.adv.dungeon.as_ref().is_some_and(Dungeon::chasing)
+        self.room.doors_locked()
+            || self.adv.dungeon.as_ref().is_some_and(Dungeon::chasing)
+            || self.guard.as_ref().is_some_and(crate::wild::Guard::live)
     }
 
     /// 던전: 방이 바뀌면 들르고, 전투방이면 안에 들어선 순간 잠그고 적을 깨운다. 다 잡으면 열고 보상.

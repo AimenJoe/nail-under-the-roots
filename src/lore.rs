@@ -66,7 +66,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 2] = [
+pub const STANDS: [Stand; 3] = [
     // 라미는 황새 일이 끝날 때까지 어귀에서 기다린다(그 뒤의 자리는 M4 `stork`·`mark`에서).
     Stand {
         who: Folk::Rami,
@@ -81,7 +81,30 @@ pub const STANDS: [Stand; 2] = [
         mark: 'O',
         here: |l| l.found(CIRCLING) && l.stage("tracks") < Stage::Done,
     },
+    // 둥지 어귀(H-4, 0347): 모모가 바람 고리 한가운데에서 갇힌 무리 곁에 있다. 말을 걸면 `herd`가 시작되고 동행이 된다.
+    Stand {
+        who: Folk::Momo,
+        site: HILL,
+        mark: 'Q',
+        here: |l| l.stage("tracks") == Stage::Done && l.stage("herd") == Stage::NotYet,
+    },
 ];
+
+/// 이 자리의 들판에 함께 걷는 이(S11 T3 "사건이 정한 때부터 그 지역이 풀릴 때까지"): 언덕은 `herd`가 시작되면 모모,
+/// 황새 일이 끝나면 떠난다. 월드는 이것으로 동행을 세운다(`World::sync_companion`).
+pub fn companion_at(site: usize, l: &Lore) -> Option<crate::world::Who> {
+    (site == HILL && l.stage("herd") >= Stage::Doing && l.stage("stork") < Stage::Done)
+        .then_some(crate::world::Who::Momo)
+}
+
+/// 이 자리의 지키기를 시작해도 되나(0347): 언덕의 갇힌 무리는 모모와 함께(`herd` 시작) 들어섰을 때부터.
+/// 사건이 없는 개발 지도는 늘 된다.
+pub fn guard_open(site: Option<usize>, l: &Lore) -> bool {
+    match site {
+        Some(HILL) => l.stage("herd") >= Stage::Doing,
+        _ => true,
+    }
+}
 
 /// 기록이 정하는 2장 들판의 모습: 사건 단계와 읽은 것. 월드가 들고 다닌다(지역을 건너도 그대로).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -130,26 +153,35 @@ pub enum Meet {
     RamiChat,
     /// 들판의 모모(H-3): `tracks`가 끝난다.
     MomoFirst,
+    /// 둥지 어귀의 모모(H-4 처음, 0347): `herd`가 시작된다 — 모모가 동행이 되고 지키기가 열린다.
+    MomoHerd,
 }
 
 pub fn meet(who: Folk, l: &Lore) -> Meet {
     match who {
         Folk::Rami if l.stage("tracks") == Stage::NotYet => Meet::RamiFirst,
         Folk::Rami => Meet::RamiChat,
-        Folk::Momo => Meet::MomoFirst,
+        Folk::Momo if l.stage("tracks") < Stage::Done => Meet::MomoFirst,
+        Folk::Momo => Meet::MomoHerd,
     }
 }
 
-/// 만남이 기록에 남기는 것: 라미와 처음이면 `tracks`를 "하는 중"으로, 모모를 만나면 `tracks`를 끝낸다.
-/// 기록이 바뀌었으면 true.
+/// 만남이 기록에 남기는 것: 라미와 처음이면 `tracks`를 "하는 중"으로, 들판의 모모를 만나면 `tracks`를 끝내고,
+/// 둥지 어귀의 모모를 만나면 `herd`를 "하는 중"으로. 기록이 바뀌었으면 true.
 pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
-    let Some(v) = ventures::get("tracks") else {
+    let (id, start) = match m {
+        Meet::RamiFirst => ("tracks", true),
+        Meet::RamiChat => return false,
+        Meet::MomoFirst => ("tracks", false),
+        Meet::MomoHerd => ("herd", true),
+    };
+    let Some(v) = ventures::get(id) else {
         return false;
     };
-    match m {
-        Meet::RamiFirst => ventures::start(p, v),
-        Meet::RamiChat => false,
-        Meet::MomoFirst => ventures::finish(p, v),
+    if start {
+        ventures::start(p, v)
+    } else {
+        ventures::finish(p, v)
     }
 }
 
@@ -228,6 +260,25 @@ mod tests {
         let m = meet(Folk::Momo, &Lore::of(&p));
         assert!(record_meet(&mut p, m));
         assert!(ventures::done(&p, "tracks"));
+        // 둥지 어귀의 모모(H-4): 말을 걸면 `herd`가 시작되고, 자리를 떠나 동행이 된다. 지키기는 그때부터 열린다.
+        assert_eq!(here(&p), vec![Folk::Rami, Folk::Momo]);
+        assert!(!guard_open(Some(HILL), &Lore::of(&p)));
+        assert_eq!(companion_at(HILL, &Lore::of(&p)), None);
+        let m = meet(Folk::Momo, &Lore::of(&p));
+        assert_eq!(m, Meet::MomoHerd);
+        assert!(record_meet(&mut p, m));
+        assert_eq!(ventures::stage(&p, "herd"), Stage::Doing);
         assert_eq!(here(&p), vec![Folk::Rami]);
+        assert!(guard_open(Some(HILL), &Lore::of(&p)));
+        assert!(guard_open(None, &Lore::default()), "사건 없는 개발 지도");
+        assert_eq!(
+            companion_at(HILL, &Lore::of(&p)),
+            Some(crate::world::Who::Momo)
+        );
+        // 지키기가 끝나도 황새 일이 끝날 때까지 함께 걷는다.
+        assert!(ventures::finish(&mut p, ventures::get("herd").unwrap()));
+        assert!(companion_at(HILL, &Lore::of(&p)).is_some());
+        assert!(ventures::finish(&mut p, ventures::get("stork").unwrap()));
+        assert_eq!(companion_at(HILL, &Lore::of(&p)), None);
     }
 }

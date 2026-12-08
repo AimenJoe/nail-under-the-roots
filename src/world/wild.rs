@@ -327,6 +327,7 @@ impl World {
         if self.adv.place != Place::Wild {
             return;
         }
+        self.sync_companion();
         let hidden = self
             .room
             .grass
@@ -506,6 +507,31 @@ impl World {
     }
 
     /// 이 지도에 선 사람들(0342, `lore::STANDS`): 기록의 모습(`adv.lore`)대로.
+    /// 기록이 정한 동행을 세운다(S11 T3, 0347): 그 자리의 사건이 동행을 부르는데 아직 없으면, 그 이가 서 있던 자리
+    /// (둥지 어귀의 모모 `Q`)나 플레이어 곁에 선다. 없애지는 않는다 — 떠나는 것은 그 사건의 장면이 한다(개발 줄의 동행도 그대로).
+    pub fn sync_companion(&mut self) {
+        if self.companion.is_some() || self.adv.place != Place::Wild {
+            return;
+        }
+        let Some(site) = crate::lore::site_of(self.adv.region) else {
+            return;
+        };
+        let Some(who) = crate::lore::companion_at(site, &self.adv.lore) else {
+            return;
+        };
+        let at = crate::lore::STANDS
+            .iter()
+            .filter(|s| s.site == site && s.who == crate::lore::Folk::Momo && who == Who::Momo)
+            .filter_map(|s| self.wild_mark(s.mark))
+            .min_by(|a, b| {
+                a.distance(self.player.pos)
+                    .total_cmp(&b.distance(self.player.pos))
+            })
+            .filter(|q| q.distance(self.player.pos) < t::TAIL_FAR)
+            .unwrap_or(self.player.pos + vec2(16.0, 4.0));
+        self.companion = Some(wild::Companion::new(who, at));
+    }
+
     pub fn folk_here(&self) -> Vec<(crate::lore::Folk, Vec2)> {
         let Some(site) = crate::lore::site_of(self.adv.region) else {
             return Vec::new();
@@ -585,12 +611,14 @@ impl World {
     /// 지키기(S4) 한 틱 — 적 틱 뒤: 다가가면 시작, 제 시각에 물결이 솟고(털기는 절반까지), 털기가 다 파헤치면 버팀 −1.
     /// 끝나면 남은 무리는 흩어진다 — 지켜 냈으면 무리가 씨앗을 내놓고, 털렸으면 빈 자리만 남는다(진행은 된다, 다시 하기 없음).
     pub(super) fn guard_tick(&mut self, dt: f32) {
+        // 사건이 있는 지도면 그 사건이 시작된 뒤에만(언덕: 모모와 함께 들어선 뒤, 0347).
+        let open = crate::lore::guard_open(crate::lore::site_of(self.adv.region), &self.adv.lore);
         let Some(g) = self.guard.as_mut() else { return };
         if g.end.is_some() {
             g.advance(dt, 0);
             return;
         }
-        if g.begin(self.player.pos) {
+        if open && g.begin(self.player.pos) {
             self.juice.audio.play(sfx::Id::Rumble);
             self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
         }
@@ -621,8 +649,16 @@ impl World {
                 e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
                 self.enemies.push(e);
             }
-            if self.guard.as_ref().is_some_and(|g| g.next_wave > 1) {
+            let next = self.guard.as_ref().map_or(0, |g| g.next_wave);
+            if next > 1 {
                 self.juice.toast = Some((|s| s.enc_wave_next, 2.0));
+            }
+            // 둘째 물결(H-4): 동행이 "아래에서 띄워 봐, 내가 찰게" — 맞잡은 손 칸을 채워 바로 해 보게 한다(0347).
+            if next == 2 && self.companion.is_some() {
+                self.hand.fill = 1.0;
+                self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
+                    crate::adventure::GuardBeat::Teach,
+                ));
             }
         }
         // 털기: 파헤치는 자리는 `RAID_DIGGERS`까지(먼저 닿은 차례).
@@ -804,7 +840,12 @@ const GUARD_GRASS: Color = Color::new(0.74, 0.86, 0.48, 1.0);
 /// 물결이 솟는 자리: 지킬 것에서 `GUARD_SPAWN_R`, 각도 `a`부터 돌려 가며 걸을 수 있고 바람이 없고 같은 단인 첫 자리.
 fn guard_spawn(room: &Room, at: Vec2, a: f32) -> Vec2 {
     for k in 0..24 {
-        for r in [t::GUARD_SPAWN_R, t::GUARD_SPAWN_R * 0.7] {
+        // 바람 고리 한가운데의 무리(0347)는 고리 안쪽에서 솟는다 — 바람 칸에는 솟지 않는다.
+        for r in [
+            t::GUARD_SPAWN_R,
+            t::GUARD_SPAWN_R * 0.7,
+            t::GUARD_SPAWN_R * 0.5,
+        ] {
             let ang = a + k as f32 * 0.26;
             let p = at + vec2(ang.cos(), ang.sin()) * r;
             if !room.is_solid(p, 7.0)

@@ -50,6 +50,11 @@ impl World {
         clods(&mut self.juice.fx, p, 10, DIRT, 110.0);
         self.juice.audio.play(sfx::Id::Emerge);
         self.juice.feel.add_trauma(t::TOGETHER_LIFT_SHAKE);
+        // 지키기 동안 처음이면 숨어 있던 포포가 한마디(H-4, 0347) — 차기가 끝난 뒤에 튼다(`together_kick`).
+        if let Some(g) = self.guard.as_mut().filter(|g| g.live() && !g.cheered) {
+            g.cheered = true;
+            self.cheer_due = true;
+        }
         let mut a = *a;
         a.special = false;
         Some(a)
@@ -188,6 +193,11 @@ impl World {
         }
         self.juice.fx.push(ring(from, 3.0, 20.0, 0.2, HAND_GLOW));
         self.juice.audio.play(sfx::Id::Impact);
+        if std::mem::take(&mut self.cheer_due) {
+            self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
+                crate::adventure::GuardBeat::Together,
+            ));
+        }
         if any {
             self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
             self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);

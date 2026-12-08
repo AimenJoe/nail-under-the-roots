@@ -121,11 +121,37 @@ impl App {
         if v.id == "runner" {
             self.play(cutscene::prologue_bag(&self.world));
         }
+        // 둥지 어귀의 물결이 끝났다(H-4 끝, 0347): 무리 속 작은 들쥐가 바람이 꺾이는 데를 말한다.
+        if v.id == "herd" {
+            let held = self
+                .world
+                .guard
+                .as_ref()
+                .is_none_or(|g| g.end != Some(crate::wild::GuardEnd::Lost));
+            self.play(cutscene::herd_end(&self.world, held));
+        }
+    }
+
+    /// 지키기 한가운데의 한 순간(H-4, 0347): 그 자리의 `herd`가 하는 중일 때만 말을 튼다(개발 지도의 지키기는 말 없이).
+    pub(super) fn guard_beat(&mut self, b: crate::adventure::GuardBeat) {
+        use crate::adventure::GuardBeat;
+        let doing = crate::lore::site_of(self.world.adv.region).is_some()
+            && self.world.adv.lore.stage("herd") == crate::ventures::Stage::Doing;
+        if !doing {
+            return;
+        }
+        let c = match b {
+            GuardBeat::Teach => cutscene::herd_teach(&self.world),
+            GuardBeat::Together => cutscene::herd_cheer(&self.world),
+        };
+        self.play(c);
     }
 
     /// 2장 들판의 모습을 기록에 맞춘다(0342): 누가 서 있고 무엇이 아직 읽을 것인가(`lore::Lore::of`).
     pub(super) fn sync_lore(&mut self) {
         self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
+        self.world.sync_companion();
     }
 
     /// 들판의 사람에게 말 걸기(0342): 무엇을 할지는 `lore::meet` 한 곳. 장면은 기록을 고치기 전에 짠다 —
@@ -140,6 +166,7 @@ impl App {
                 cutscene::hill_rami_chat(&self.world, self.folk_n - 1)
             }
             Meet::MomoFirst => cutscene::hill_momo(&self.world),
+            Meet::MomoHerd => cutscene::herd_open(&self.world),
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();

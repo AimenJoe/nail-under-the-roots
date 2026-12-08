@@ -15,8 +15,8 @@ mod beat;
 mod hill;
 mod prologue;
 pub use hill::{
-    momo_first as hill_momo, rami_chat as hill_rami_chat, rami_first as hill_rami,
-    reading as hill_reading,
+    herd_cheer, herd_end, herd_open, herd_teach, momo_first as hill_momo,
+    rami_chat as hill_rami_chat, rami_first as hill_rami, reading as hill_reading,
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 
@@ -1012,6 +1012,8 @@ pub enum Speaker {
     NailHome,
     /// 라미(2장 언덕의 원정대 들쥐, 0342). 몸은 월드가 그린다(`World::folk_here`), 초상화 칸 43~46.
     Rami,
+    /// 둥지 어귀의 갇힌 무리 가운데 작은 들쥐(H-4, 0347). 초상화·그림은 아직 없다(색 네모 — 몸은 지킬 것의 그림).
+    Pup,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1062,6 +1064,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
             ..story_actor("???", MUMU_SKIN)
         },
         Speaker::Rami => hidden(i18n::s().name_rami, Portrait::RAMI, RAMI_FUR),
+        Speaker::Pup => story_actor(i18n::s().name_pup, RAMI_FUR),
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {

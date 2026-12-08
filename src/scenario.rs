@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 99] = [
+pub const LIST: [Entry; 100] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -896,6 +896,13 @@ pub const LIST: [Entry; 99] = [
         scenario: Scenario::Ch2Full(Some('2')),
         prep: Some(prep_c2_hill_tracking),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 갇힌 무리",
+        desc: "같은 언덕, 바람 고리 남서쪽 가에서(H-3까지 본 기록 — tracks 끝). 고리 안 한가운데의 잔잔한 자리에 갇힌 무리(초록 벌레 넷 — 임시 그림)와 모모가 있다. 꽃가루가 가라앉는 틈에 고리를 건너 모모에게 말을 걸면 H-4 처음(작은 들쥐 · 개미 떼 · '왼쪽은 내가 볼게') → 모모가 곁에서 같이 걷고 지키기가 시작된다. 둘째 물결에 모모가 '아래에서 띄워 봐, 내가 찰게' — 손 칸이 가득 찬다, 모모 곁에서 특기 버튼 = 차올려 받기 → 포포 '한 번 더 해 봐!'. 물결이 끝나면 작은 들쥐가 고개 위의 나뭇단 이야기(털렸으면 모모가 한 줄 먼저). 그 뒤로도 모모가 따라 걷는다.",
+        scenario: Scenario::Ch2Full(Some('2')),
+        prep: Some(prep_c2_hill_herd),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -959,6 +966,14 @@ fn prep_c2_hill_arrive(p: &mut crate::profile::Profile) {
 fn prep_c2_hill_tracking(p: &mut crate::profile::Profile) {
     prep_c2_hill_arrive(p);
     crate::ventures::start(p, crate::ventures::get("tracks").unwrap());
+}
+
+/// M4 갇힌 무리(0347): 라미·발자국·들판의 모모(H-1~H-3)를 다 본 기록 — 모모가 둥지 어귀에서 기다린다.
+fn prep_c2_hill_herd(p: &mut crate::profile::Profile) {
+    use crate::lore::{find_key, CIRCLING, READS};
+    prep_c2_hill_tracking(p);
+    p.set(&find_key(READS[CIRCLING].id));
+    crate::ventures::finish(p, crate::ventures::get("tracks").unwrap());
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).
@@ -3072,6 +3087,114 @@ mod tests {
             .count();
         assert!(seeds >= t::GUARD_REWARD_SEEDS, "씨앗 {seeds}");
     }
+    /// 둥지 어귀(H-4, 0347): 무리는 바람 고리 한가운데. `herd` 전에는 곁에 서도 지키기가 시작되지 않고, 모모는 `Q`에 선다.
+    /// 기록이 `herd`를 시작하면 모모가 그 자리에서 동행이 되고, 지키기가 시작된다. 둘째 물결에 손 칸이 가득 차며
+    /// `GuardBeat::Teach`, 처음 함께 치기 뒤 `GuardBeat::Together`(한 번), 물결이 다 끝나면 `Venture(GuardEnded)`.
+    #[test]
+    fn ch2_herd_starts_with_momo_and_teaches_together() {
+        use crate::adventure::{AdvEvent, GuardBeat};
+        use crate::lore::{Folk, Lore};
+        use crate::ventures::Fact;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_hill_herd(&mut p);
+        let mut w = build(Scenario::Ch2Full(Some('2')));
+        w.adv.lore = Lore::of(&p);
+        w.enemies.clear();
+        w.player.hp = 999;
+        let g = w.guard.as_ref().unwrap().at;
+        let ring =
+            crate::wild::ring_center(crate::wild::REGIONS[crate::wild::HILL_FULL].rows).unwrap();
+        assert!(g.distance(ring) < 24.0, "무리는 고리 한가운데");
+        assert!(
+            w.room.wind.as_ref().unwrap().at(g).is_none(),
+            "무리 자리는 잔잔하다"
+        );
+        let momo = w
+            .folk_here()
+            .into_iter()
+            .find(|(f, _)| *f == Folk::Momo)
+            .map(|(_, q)| q)
+            .expect("모모가 둥지 어귀에");
+        w.player.pos = momo;
+        w.player.prev_pos = momo;
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        assert!(
+            w.guard.as_ref().unwrap().clock.is_none(),
+            "herd 전에는 시작하지 않는다"
+        );
+        assert!(w.companion.is_none());
+        // 말을 걸었다: 기록이 herd를 시작하고 앱이 Lore를 넣는다(`App::sync_lore`).
+        let m = crate::lore::meet(Folk::Momo, &w.adv.lore);
+        assert!(crate::lore::record_meet(&mut p, m));
+        w.adv.lore = Lore::of(&p);
+        w.sync_companion();
+        let c = w.companion.expect("모모가 동행으로");
+        assert!(c.pos.distance(momo) < 1.0, "서 있던 자리에서");
+        assert!(w.folk_here().iter().all(|(f, _)| *f != Folk::Momo));
+        w.tick(&Actions::default());
+        assert!(w.guard.as_ref().unwrap().live(), "곁에 있으니 바로 시작");
+        assert!(w.fighting(), "지키기는 싸움 한가운데");
+        // 물결은 고리 안쪽(바람 칸이 아닌 곳)에서 솟는다.
+        let wind = w.room.wind.clone().unwrap();
+        assert!(w
+            .enemies
+            .iter()
+            .filter(|e| e.raid.is_some())
+            .all(|e| wind.at(e.pos).is_none() && e.pos.distance(g) > 20.0));
+        // 둘째 물결까지: 무리를 잡아 가며.
+        w.adv.events.clear();
+        let mut taught = false;
+        for _ in 0..((t::GUARD_WAVES[1].0 + 0.5) / t::TICK_DT) as usize {
+            for e in w.enemies.iter_mut().filter(|e| e.raid.is_some()) {
+                e.alive = false;
+            }
+            w.tick(&Actions::default());
+            if w.adv
+                .events
+                .contains(&AdvEvent::GuardBeat(GuardBeat::Teach))
+            {
+                taught = true;
+                break;
+            }
+        }
+        assert!(taught, "둘째 물결에 가르친다");
+        assert!(w.hand.full());
+        // 모모 곁에서 특기: 함께 치기 → 차기 뒤에 포포의 한마디(한 번).
+        let c = w.companion.unwrap();
+        w.player.pos = c.pos + vec2(8.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.adv.events.clear();
+        w.tick(&Actions {
+            special: true,
+            ..Default::default()
+        });
+        for _ in 0..40 {
+            w.tick(&Actions::default());
+        }
+        let cheers = w
+            .adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::GuardBeat(GuardBeat::Together))
+            .count();
+        assert_eq!(cheers, 1);
+        assert!(w.guard.as_ref().unwrap().cheered);
+        // 끝까지: 물결을 다 잡으면 끝, 사건이 끝난다.
+        for _ in 0..((t::GUARD_TIME + 1.0) / t::TICK_DT) as usize {
+            for e in w.enemies.iter_mut().filter(|e| e.raid.is_some()) {
+                e.alive = false;
+            }
+            w.tick(&Actions::default());
+            if w.guard.as_ref().unwrap().end.is_some() {
+                break;
+            }
+        }
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::GuardEnded)));
+        assert!(!w.fighting());
+    }
+
     /// T2: 달리다 턱 쪽으로 가면 기다리지 않고 바로 뛰어내린다(모모·도토).
     #[test]
     fn ch2_running_drops_off_a_ledge_at_once() {

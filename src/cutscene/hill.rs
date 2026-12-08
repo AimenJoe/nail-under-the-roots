@@ -4,6 +4,8 @@
 //! - `reading`: H-2 — 포포의 읽기. 몸짓(손 적시기·만지기)은 월드가 이미 했다(`World::reading`), 여기는 말만.
 //!   낯선 씨앗 셋을 다 읽은 그 읽기 끝에 "다 딴 데서 왔네"(어느 씨앗이 마지막이든).
 //! - `momo_first`: H-3 — 맴도는 들판의 모모(`tracks` 끝). 모모는 장면 배우로 보였다가 둥지 어귀 쪽으로 뛰어간다.
+//! - `herd_open`·`herd_teach`·`herd_cheer`·`herd_end`: H-4 — 둥지 어귀의 갇힌 무리(`herd`, 0347). 모모는 동행으로
+//!   월드가 그린다. 처음(말 걸기) → 둘째 물결에서 함께 치기 가르치기 → 처음 함께 치기 뒤 포포 → 지키기가 끝나면.
 //!
 //! 라미·포포의 몸은 월드가 그린다(배우는 말만 한다). 모모만 장면 안에서 움직인다.
 
@@ -138,6 +140,47 @@ pub fn momo_first(w: &World) -> Cutscene {
     c
 }
 
+/// H-4 처음: 둥지 어귀의 모모에게 말을 걸었다. 끝나면 지키기가 시작된다(모모와 함께 들어섰으니 — `lore::guard_open`).
+pub fn herd_open(w: &World) -> Cutscene {
+    use Face::{Determined as D, Worried as Wo};
+    use Speaker::{Momo, Popo, Pup};
+    let beats = vec![
+        s(Pup, Wo, |s| s.hill4_1),
+        s(Momo, D, |s| s.hill4_2),
+        Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+        n(|s| s.hill4_n1),
+        s(Popo, Wo, |s| s.hill4_3),
+        s(Momo, D, |s| s.hill4_4),
+    ];
+    scene(w, beats)
+}
+
+/// H-4 둘째 물결: 모모가 함께 치기를 가르친다(월드가 맞잡은 손 칸을 채웠다).
+pub fn herd_teach(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Momo, Face::Determined, |s| s.hill4_5)])
+}
+
+/// H-4 처음 함께 치기 뒤: 풀숲에 숨은 포포.
+pub fn herd_cheer(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.hill4_6)])
+}
+
+/// H-4 끝: 물결이 끝났다. 털렸으면(`held` 아님) 모모가 먼저 한 줄 — 무리는 다 땅속으로 숨었다.
+pub fn herd_end(w: &World, held: bool) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Momo, Pup};
+    let mut beats = Vec::new();
+    if !held {
+        beats.push(s(Momo, Wo, |s| s.hill4_lost));
+    }
+    beats.extend([
+        s(Pup, N, |s| s.hill4_7),
+        s(Momo, N, |s| s.hill4_8),
+        s(Pup, Wo, |s| s.hill4_9),
+    ]);
+    scene(w, beats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,5 +230,15 @@ mod tests {
             .iter()
             .any(|a| a.visible && a.name == i18n::s().name_momo));
         play(&mut w, c);
+        // 둥지 어귀(H-4).
+        for c in [
+            herd_open(&w),
+            herd_teach(&w),
+            herd_cheer(&w),
+            herd_end(&w, true),
+            herd_end(&w, false),
+        ] {
+            play(&mut w, c);
+        }
     }
 }

@@ -262,6 +262,8 @@ pub struct World {
     /// 2장 T3: 같이 싸우는 동행(지역의 1장 이웃 — `wild::Companion`)과 맞잡은 손 칸.
     pub companion: Option<crate::wild::Companion>,
     pub hand: crate::wild::Hand,
+    /// 지키기 동안 처음 함께 치기를 띄웠다 — 차기가 끝나면 `GuardBeat::Together`를 낸다(0347).
+    pub(crate) cheer_due: bool,
     /// 이 지역 지도의 전망 자리(P5, `atlas::VANTAGES`): (표시 자리, 지도에 보이게 될 자리). 서면 한 번 알리고 비운다.
     pub vantage: Option<(Vec2, usize)>,
     /// 곁에 선 야영 자리(S1, 0333): 바뀌는 순간 한 번 `AdvEvent::CampReached` — 그 자리를 지도에 "감"으로.
@@ -376,6 +378,7 @@ impl World {
             trail: crate::wild::Trail::default(),
             companion: None,
             hand: crate::wild::Hand::default(),
+            cheer_due: false,
             vantage: None,
             camp_at: None,
             nest: None,
