@@ -3192,6 +3192,37 @@ mod tests {
         );
     }
 
+    /// 외나무 마루로 오르는 길(0349): 남쪽 단1 둔덕에서 벼랑에 낸 세 칸 비탈로 올라 벼랑 길(줄 14)에 선다.
+    /// 마루 서쪽 발판에는 비탈이 없다 — 비탈 셋이 십자로 만나던 모퉁이를 걷었다.
+    #[test]
+    fn ch2_ridge_is_climbed_by_the_cliff_stair() {
+        use crate::map::TILE;
+        let mut w = build(Scenario::Ch2Full(Some('K')));
+        let foot = vec2(75.5 * TILE, 16.5 * TILE);
+        w.player.pos = foot;
+        w.player.prev_pos = foot;
+        let up = Actions {
+            move_dir: vec2(0.0, -1.0),
+            ..Default::default()
+        };
+        for _ in 0..120 {
+            w.tick(&up);
+        }
+        assert!(
+            w.player.pos.y < 14.9 * TILE,
+            "비탈로 벼랑 길에 오른다: {:?}",
+            w.player.pos / TILE
+        );
+        // 비탈 옆(벼랑)으로는 못 오른다.
+        let cliff = vec2(80.5 * TILE, 16.5 * TILE);
+        w.player.pos = cliff;
+        w.player.prev_pos = cliff;
+        for _ in 0..120 {
+            w.tick(&up);
+        }
+        assert!(w.player.pos.y > 15.5 * TILE, "벼랑은 막힌다");
+    }
+
     /// 지키기: 물결을 다 잡으면 시간 전에도 지켜 낸다 — 무리가 씨앗을 내놓는다.
     #[test]
     fn ch2_guard_held_when_every_wave_falls() {
