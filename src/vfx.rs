@@ -59,8 +59,10 @@ impl Vfx {
                 path: "Magic Bursts/round_sparkle_burst_001/round_sparkle_burst_001_small_blue",
                 cell: 32.0,
                 cols: 14,
-                frames: 14,
-                fps: 24.0,
+                // 앞 여덟 칸(터지는 고리)만, 빠르게 — 설문 3차 "패리 성공했을때의 효과는 과한듯"(14칸·0.58초 → 8칸·0.27초,
+                // 남아 떠도는 반짝이 무리를 뺐다).
+                frames: 8,
+                fps: 30.0,
             },
             Vfx::Dizzy => Spec {
                 path: "Fantasy Spells/status_confused_001/status_confused_001_small_yellow",

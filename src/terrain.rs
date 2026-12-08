@@ -356,7 +356,8 @@ pub struct Calm {
 
 /// 흰 실 굴 바닥에 실 그물을 굽는 칸의 몫과 진하기(0346 — 아홉 장 중 가장 밋밋하던 바닥).
 const WEB_FLOOR_CHANCE: f32 = 0.10;
-const WEB_FLOOR_A: f32 = 0.40;
+/// 설문 3차 "느려지는 녀석이랑 느려지지 않는 녀석이랑 구분이 필요한가?" → 0.40에서 0.28로 — 얼룩으로만 읽히게(걸리는 그물은 밝고 반짝인다).
+const WEB_FLOOR_A: f32 = 0.28;
 
 /// 예전 그대로(마을·쉼터·필드).
 pub const LOUD: Calm = Calm {
