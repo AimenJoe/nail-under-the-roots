@@ -3,6 +3,16 @@
 `docs/chapter-2/plan.md` "사람이 할 일"의 M1 ◆1 뒤 항목: 라미 · 등짐 진 포포 · 개미 · 풍뎅이 · 작은 거미 · 호박벌 · 황새 두두 · 초상화 라미.
 누가 무엇인지는 `docs/chapter-2/regions.md` "햇볕 언덕"(적 표·주인 표)과 `docs/chapter-2.md` "사람"(라미·두두). 그림 규칙은 0203, 받는 틀은 0220(이웃)·0221(잡몹)·0308(영상 칸).
 
+## 붙일 그림(여기서 바로 저장해 붙인다)
+GitHub에서 이 문서를 열면 그림이 보인다 — 그림을 눌러 연 뒤 저장하거나 끌어다 붙인다. 아직 없는 첨부(고른 안 `ref_rami_pick.png` 같은 것)는 Claude가 만들면 이 표에 더한다.
+
+| 첨부 | 어디에 | 그림 |
+|---|---|---|
+| 그림체 판 `sprites/ref/ref_redo_style.png` | 1(잡몹 넷)·2(여섯 안)·3(시트) — 새 대화마다 | ![그림체 판: 모모·도토·포포·수수·보리](../../tools/art/sources/ai/sprites/ref/ref_redo_style.png) |
+| 포포 캐릭터 시트 `sheets/popo.png` | 3 라미 캐릭터 시트(그림체 참고) | ![포포 캐릭터 시트](../../tools/art/sources/ai/sheets/popo.png) |
+| 포포 시트 `sprites/popo_v1.png`(✦ 지운 판) | 4-1 등짐 진 포포 | ![포포 서기·말하기·기쁨 시트](../../tools/art/sources/ai/sprites/popo_v1.png) |
+| 포포 걷기 `sprites/popo_walk_v1.png` | 4-2 등짐 진 포포 걷기 | ![포포 걷기 네 칸](../../tools/art/sources/ai/sprites/popo_walk_v1.png) |
+
 ## 0. 쓰는 법
 
 ### 지키는 것(앞서 배운 것)
@@ -32,6 +42,8 @@
 | 등짐 진 포포 | `sprites/popo_pack_v1.png`·`popo_pack_walk_v1.png`·`popo_pack_acts_v1.png` | `neighbors_ai.py`에 `popo_pack`(같은 상자로 자른다) |
 
 ## 1. 잡몹 넷(새 대화마다 `ref_redo_style.png` 한 장)
+
+![붙일 그림: 그림체 판](../../tools/art/sources/ai/sprites/ref/ref_redo_style.png)
 
 게임 크기(외곽선까지 키, 오른쪽을 본 옆모습): 개미 약 9px(길이 약 16) · 풍뎅이 약 12px · 작은 거미 약 9px · 호박벌 약 13px(날개까지).
 칸은 1장 잡몹(0221)과 같은 뜻 + 2장에서 더 쓰는 칸 하나(일곱째). 4열 × 2줄.
@@ -131,6 +143,8 @@ piece of stem)   8. knocked out: fallen on its back on the ground, wings folded,
 
 ## 2. 라미 · 두두 — 1단계 생김새 여섯 안(새 대화마다 `ref_redo_style.png` 한 장)
 
+![붙일 그림: 그림체 판](../../tools/art/sources/ai/sprites/ref/ref_redo_style.png)
+
 ### 라미 (들쥐, 언덕의 길잡이 — 요즘 길을 잃어 기가 죽었다. 사건 뒤 지도를 그리기 시작한다. 보리의 무리)
 ```
 Character design exploration for a NEIGHBOR character in a cute top-down pixel art action game: RAMI, a young
@@ -201,6 +215,9 @@ no extra objects, no text, no impact effects. 3 seconds, a smooth loop.
 
 ### 라미 캐릭터 시트 · 초상화(`nano-banana-prompts.md` 0-1·0-2 틀)
 - 캐릭터 시트: 0-1 틀, 첨부 = 고른 안 + 그림체 참고 `sheets/popo.png`(포포와 대화창에 나란히 선다). 캐릭터 글:
+
+  ![붙일 그림: 포포 캐릭터 시트](../../tools/art/sources/ai/sheets/popo.png)
+
   `Rami: a young field mouse, the hill's guide, with warm sandy-brown fur, a cream belly, big round ears with pink insides, a pink nose, a long thin pink tail, big gentle dark eyes, a small shoulder satchel and a walking stick. Gentle, earnest, a little unsure.` (고른 안의 옷·물건으로 고친다)
 - 초상화(0-2, 88×88, 시트만 첨부, 상징 = `the top of the walking stick held in one paw`): 보통 `calm but a little downcast, ears slightly lowered` · 기쁨 `happy, eyes closed in a smile, ears up` · 걱정 `worried, ears drooping, holding the stick close`. 표정은 늘 보통 그림을 고친다.
 
@@ -238,6 +255,8 @@ Row 2: (1) carrying a long twig crosswise in its beak, walking; (2) hurt: flinch
 마을 밖의 포포(`systems.md` "등짐과 병"): 접은 좌판을 등에 지고 샘물 병을 허리에 찬다. **두건은 쓰지 않는다**(사장).
 
 ### 4-1. 서기·말하기·기쁨(첨부: `sprites/popo_v1.png`, ✦ 지운 판)
+
+![붙일 그림: 포포 시트](../../tools/art/sources/ai/sprites/popo_v1.png)
 ```
 Edit this image, the pixel art sprite sheet of Popo the raccoon. Give Popo the travel pack in every frame: a folded
 market stall strapped on the back (two short wooden boards folded flat, two short posts, and a red-and-cream striped
@@ -248,6 +267,9 @@ outline, the same solid magenta background (#FF00FF) and the same pixel style. N
 ```
 
 ### 4-2. 걷기(첨부: `sprites/popo_walk_v1.png`)
+
+![붙일 그림: 포포 걷기](../../tools/art/sources/ai/sprites/popo_walk_v1.png)
+
 위 글의 첫 줄을 `Edit this image, the walk cycle sprite sheet of Popo the raccoon.`로 바꿔 그대로. 등짐이 걸음마다 1px 들썩이는 것은 우리가 하지 않아도 된다(몸을 따라간다).
 
 ### 4-3. 읽기·웅크리기(첨부: 4-1에서 받은 `popo_pack_v1.png`)
