@@ -175,6 +175,8 @@ pub struct RunStats {
     pub slams: u32,
     /// 볼링으로 부딪힌 수(0267).
     pub bowls: u32,
+    /// 2장 함께 치기를 한 수(저널 0353).
+    pub together: u32,
     pub kills: u32,
     /// 솟구침으로 잡은 수(저널용).
     pub emerge_kills: u32,

@@ -157,6 +157,11 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Journal => pic_journal(c),
         Pic::Garden => pic_garden(c),
         Pic::Knot => pic_knot(c),
+        Pic::Grass => pic_grass(c),
+        Pic::Ledge => pic_ledge(c),
+        Pic::Read => pic_read(c),
+        Pic::Together => pic_together(c),
+        Pic::Guard => pic_guard(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1290,4 +1295,351 @@ fn pic_garden(c: PicCtx) {
         );
     }
     nail(art, ((time * 2.0) as u32) % 2, 0, vec2(18.0, y), false);
+}
+
+/// 큰 풀 한 포기(2px 줄기, 밑동·가운데·끝 세 마디 — 들판의 `draw_grass_row`와 같은 색·같은 꼴).
+fn blade(x: f32, base: f32, height: f32, lean: f32, bright: bool) {
+    let low = (height * 0.4).floor().max(1.0);
+    let upper = height - low;
+    let half = (upper * 0.5).floor().max(1.0);
+    let (m, t) = ((lean * 0.45).round(), lean.round());
+    draw_rectangle(x, base - low, 2.0, low, wild::BLADE_ROOT);
+    draw_rectangle(x + m, base - low - half, 2.0, half, wild::BLADE);
+    draw_rectangle(x + t, base - height, 2.0, upper - half, wild::BLADE);
+    let tip = if bright { 2.0 } else { 1.0 };
+    draw_rectangle(x + t, base - height, tip, 2.0, wild::BLADE_TIP);
+}
+
+/// 큰 풀 한 줄: 몸(`body`) 곁은 비켜 눕고, 바람(`gust` 0..1)이 오른쪽으로 쓴다.
+fn grass_row(x0: f32, x1: f32, base: f32, body: f32, gust: f32, time: f32) {
+    let mut x = x0;
+    let mut i = 0;
+    while x < x1 {
+        let h = 9.0 + ((i * 7 + 3) % 6) as f32;
+        let d = x + 1.0 - body;
+        let near = (1.0 - d.abs() / 12.0).max(0.0);
+        let lean = (time * 1.6 + x * 0.35).sin() * 0.7 + gust * 2.6 + d.signum() * 3.5 * near;
+        blade(x.round(), base, h, lean, near > 0.4 || gust > 0.55);
+        x += 3.0;
+        i += 1;
+    }
+}
+
+fn pic_grass(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 큰 풀을 헤치고 걷는 Naïl(풀이 비켜 눕고 아래 몸은 풀 뒤) · 위로 바람 부스러기가 오른쪽으로 흐르다(2초)
+    // 바닥에 가라앉는다(1초) — 가라앉은 동안이 건널 때.
+    let ph = time % 3.0;
+    let blowing = ph < 2.0;
+    let gust = if blowing {
+        (ph / 2.0 * std::f32::consts::PI).sin().max(0.0)
+    } else {
+        0.0
+    };
+    let x = 14.0 + (w - 28.0) * ((time / 4.0).fract());
+    grass_row(4.0, w - 4.0, y + 1.0, x, gust, time);
+    nail(art, 2 + ((time * 8.0) as u32) % 4, 0, vec2(x, y), false);
+    grass_row(5.0, w - 4.0, y + 8.0, x, gust, time + 0.7);
+    for i in 0..7 {
+        let seed = i as f32 * 0.37;
+        let gx = 6.0 + (i as f32 * 19.0) % (w - 12.0);
+        if blowing {
+            // 머리가 밝고 꼬리가 긴 줄기(센 바람일수록 길다).
+            let fx = (gx + ph * 40.0 + seed * 30.0) % (w - 8.0) + 4.0;
+            let fy = (6.0 + (i as f32 * 5.0) % 14.0 + (time * 3.0 + seed * 9.0).sin()).round();
+            let len = (2.0 + 4.0 * gust).round();
+            draw_rectangle(fx.round() - len, fy, len, 1.0, wild::GUST_TAIL);
+            draw_rectangle(fx.round(), fy, 1.0, 1.0, wild::GUST);
+        } else {
+            draw_rectangle(
+                gx.round(),
+                y + 9.0 - (i % 3) as f32,
+                1.0,
+                1.0,
+                wild::GUST_TAIL,
+            );
+        }
+    }
+}
+
+fn pic_ledge(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 왼쪽 단: 끝에 풀 자락이 늘어진 턱(뛸 수 있다) — Naïl이 끝까지 걸어가 누르고 있으면 아래에 내려앉을 자리가
+    // 차오르고, 뛰어내린다. 오른쪽 단: 끝에 말뚝 울타리(막혔다). 3초에 한 번.
+    let top = Color::new(0.47, 0.70, 0.36, 1.0);
+    let face = Color::new(0.52, 0.38, 0.27, 1.0);
+    let face_lo = Color::new(0.40, 0.28, 0.20, 1.0);
+    let grass = Color::new(0.38, 0.61, 0.31, 1.0);
+    let grass_lo = Color::new(0.27, 0.47, 0.26, 1.0);
+    let shade = Color::new(0.17, 0.10, 0.10, 1.0);
+    let lip = y - 6.0; // 높은 단의 앞 끝(그림 칸 40px 안에 위아래 둘 다 들게)
+    let drop = 6.0;
+    // 높은 단 둘(윗면 + 앞면).
+    for (x0, x1) in [(2.0, 58.0), (w - 34.0, w - 2.0)] {
+        draw_rectangle(x0, lip - 12.0, x1 - x0, 12.0, top);
+        draw_rectangle(x0, lip, x1 - x0, drop, face);
+        draw_rectangle(x0, lip + drop - 2.0, x1 - x0, 2.0, face_lo);
+    }
+    // 뛸 턱: 둥근 풀 자락 + 덩굴.
+    const TUFT: [f32; 4] = [3.0, 5.0, 5.0, 3.0];
+    for u in 0..56 {
+        let len = TUFT[u % 4];
+        let x = 2.0 + u as f32;
+        draw_rectangle(x, lip, 1.0, len - 1.0, grass);
+        draw_rectangle(x, lip + len - 1.0, 1.0, 1.0, grass_lo);
+        draw_rectangle(x, lip + len, 1.0, 1.0, shade);
+    }
+    for vx in [12.0, 37.0] {
+        draw_rectangle(vx, lip + 3.0, 1.0, 4.0, Color::new(0.22, 0.40, 0.22, 1.0));
+    }
+    // 막힌 끝: 말뚝 둘 + 처진 새끼줄.
+    let post = Color::new(0.47, 0.31, 0.19, 1.0);
+    let rope = Color::new(0.86, 0.76, 0.54, 1.0);
+    for px in [w - 28.0, w - 10.0] {
+        draw_rectangle(px - 1.0, lip - 6.0, 4.0, 7.0, shade);
+        draw_rectangle(px, lip - 5.0, 2.0, 5.0, post);
+    }
+    for i in 0..15 {
+        let x = w - 26.0 + i as f32;
+        let sag = if (3..12).contains(&i) { 1.0 } else { 0.0 }
+            + if (6..9).contains(&i) { 1.0 } else { 0.0 };
+        draw_rectangle(x, lip - 5.0 + sag, 1.0, 1.0, rope);
+    }
+    // Naïl: 단 위를 걷고 → 끝에서 누르고(자리 차오름) → 뛰어내려 → 아래에 선다.
+    let ph = time % 3.0;
+    let (high, edge, land) = (lip - 6.0, 50.0, vec2(74.0, y));
+    let ring = |k: f32| {
+        let s = 0.3 + 0.7 * k;
+        draw_ellipse(
+            land.x,
+            land.y + 6.0,
+            6.0 * s,
+            3.0 * s,
+            0.0,
+            Color::new(0.05, 0.04, 0.06, 0.3 + 0.2 * k),
+        );
+        draw_ellipse_lines(
+            land.x,
+            land.y + 6.0,
+            7.0,
+            3.5,
+            0.0,
+            1.0,
+            Color::new(1.0, 0.92, 0.66, 0.55 + 0.45 * k),
+        );
+    };
+    if ph < 1.0 {
+        let x = 14.0 + (edge - 14.0) * ph;
+        nail(art, 2 + ((time * 10.0) as u32) % 4, 0, vec2(x, high), false);
+    } else if ph < 1.7 {
+        ring(((ph - 1.0) / 0.6).min(1.0));
+        nail(
+            art,
+            2 + ((time * 6.0) as u32) % 2,
+            0,
+            vec2(edge, high),
+            false,
+        );
+    } else if ph < 2.1 {
+        let k = (ph - 1.7) / 0.4;
+        let at = vec2(edge + (land.x - edge) * k, high + (land.y - high) * k)
+            - vec2(0.0, (k * std::f32::consts::PI).sin() * 6.0);
+        ring(1.0);
+        nail(art, 3, 0, at, false);
+    } else {
+        nail(art, 0, 0, land, false);
+    }
+}
+
+fn pic_read(c: PicCtx) {
+    let PicCtx {
+        art, time, mid, y, ..
+    } = c;
+    // 반짝이는 씨앗 곁에서 포포가 병의 물로 손을 적시고(물방울) → 만지고 읽는다 → 읽은 것이 반짝 퍼진다.
+    let seed = vec2((mid + 18.0).round(), y + 4.0);
+    let popo = vec2(seed.x - 13.0, y);
+    let ph = time % 3.2;
+    nail(art, ((time * 2.0) as u32) % 2, 0, vec2(18.0, y), false);
+    wild::draw_read_seed(seed);
+    if ph < 1.2 {
+        wild::draw_read_glint(seed + vec2(3.0, -5.0), time);
+        kin(art, art::POPO_PACK_ROW, F::POPO_WET, popo, 0.0, false);
+        for i in 0..3 {
+            let k = ((ph * 1.8 + i as f32 * 0.33).fract()) * 7.0;
+            draw_rectangle(
+                popo.x + 3.0 + i as f32,
+                (popo.y - 4.0 + k).round(),
+                1.0,
+                1.0,
+                Color::new(0.62, 0.84, 1.0, 1.0 - k / 7.0),
+            );
+        }
+    } else if ph < 2.3 {
+        kin(art, art::POPO_PACK_ROW, F::POPO_READ, popo, 0.0, false);
+    } else {
+        let k = ((ph - 2.3) / 0.6).min(1.0);
+        kin(art, art::POPO_PACK_ROW, F::IDLE, popo, 0.0, false);
+        for i in 0..6 {
+            let a = i as f32 * 1.047 + time;
+            let r = 2.0 + 9.0 * k;
+            draw_rectangle(
+                (seed.x + a.cos() * r).round(),
+                (seed.y - 3.0 + a.sin() * r * 0.6).round(),
+                1.0,
+                1.0,
+                Color::new(1.0, 0.92, 0.66, 1.0 - k),
+            );
+        }
+    }
+}
+
+fn pic_together(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 손 칸(왼쪽 위)이 찬다 → 모모 머리 위에 맞잡은 손 → 생쥐 둘레가 고리에 들려 뜨고 → 모모가 한 줄로 차 보낸다.
+    let ph = time % 3.2;
+    let fill = (ph / 1.2).min(1.0);
+    let bar = Rect::new(6.0, 3.0, 26.0, 3.0);
+    draw_rectangle(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0, OUTLINE);
+    draw_rectangle(
+        bar.x,
+        bar.y,
+        (bar.w * fill).round(),
+        bar.h,
+        world::HAND_GLOW,
+    );
+    let me = vec2(18.0, y);
+    let mo = vec2(34.0, y);
+    let mice = [vec2(w - 44.0, y - 2.0), vec2(w - 28.0, y + 2.0)];
+    nail(art, ((time * 2.0) as u32) % 2, 0, me, false);
+    if (1.2..2.0).contains(&ph) {
+        for (dx, col) in [(-2.0, world::HAND_GLOW), (2.0, WHITE)] {
+            let top = mo + vec2(dx, -20.0);
+            draw_rectangle(top.x - 1.0, top.y - 2.0, 2.0, 4.0, col);
+            draw_rectangle(top.x - 2.0, top.y - 1.0, 4.0, 2.0, col);
+        }
+    }
+    let kick = ph >= 2.0;
+    momo(art, if kick { F::STRIKE } else { F::IDLE }, mo, 0.0, false);
+    let lift = ((ph - 1.4) / 0.4).clamp(0.0, 1.0) * 6.0;
+    if (1.4..2.0).contains(&ph) {
+        let k = (ph - 1.4) / 0.6;
+        let cx = (mice[0].x + mice[1].x) * 0.5;
+        draw_circle_lines(
+            cx,
+            y + 3.0,
+            6.0 + 12.0 * k,
+            1.0,
+            Color::new(1.0, 0.78, 0.55, 1.0 - k),
+        );
+    }
+    if kick {
+        let k = ((ph - 2.0) / 0.6).min(1.0);
+        for m in mice {
+            let at = m + vec2(30.0 * k, -lift);
+            if at.x < w - 6.0 {
+                critter(art, Kind::FieldMouse, F::HURT, at, true, WHITE);
+            }
+        }
+        // 차 보낸 한 줄.
+        let x0 = mo.x + 8.0;
+        draw_rectangle(
+            x0,
+            y - 3.0,
+            (w - 8.0 - x0) * k,
+            1.0,
+            Color::new(1.0, 0.95, 0.85, 1.0 - k),
+        );
+    } else {
+        for m in mice {
+            critter(
+                art,
+                Kind::FieldMouse,
+                F::IDLE,
+                m - vec2(0.0, lift),
+                true,
+                WHITE,
+            );
+        }
+    }
+}
+
+fn pic_guard(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 왼쪽의 지킬 무리 쪽으로 생쥐가 Naïl을 지나쳐 간다 → Naïl이 뒤에서 한 대 → 생쥐가 돌아서서 Naïl을 노린다.
+    let nest = vec2(20.0, y + 2.0);
+    draw_ellipse(
+        nest.x,
+        nest.y,
+        13.0,
+        6.0,
+        0.0,
+        Color::new(0.36, 0.28, 0.17, 1.0),
+    );
+    draw_ellipse(
+        nest.x,
+        nest.y,
+        11.0,
+        4.5,
+        0.0,
+        Color::new(0.50, 0.40, 0.24, 1.0),
+    );
+    for (i, (dx, dy)) in [(-5.0, -1.0), (4.0, -2.0), (0.0, 2.0)].iter().enumerate() {
+        let hop = ((time * 2.0 + i as f32).sin() * 0.6).round().abs();
+        wild::draw_herd_bug(
+            vec2((nest.x + dx).round(), (nest.y + dy - hop).round()),
+            1.0,
+        );
+    }
+    let ph = time % 3.2;
+    let stop = 60.0;
+    let mouse_x = |t: f32| w - 8.0 - (w - 8.0 - stop) * (t / 1.0).min(1.0);
+    let (mx, nx) = if ph < 1.0 {
+        (mouse_x(ph), 104.0)
+    } else if ph < 1.3 {
+        (stop, 104.0 - 24.0 * (ph - 1.0) / 0.3)
+    } else {
+        (stop, 80.0)
+    };
+    let m = vec2(mx, y);
+    if ph < 1.3 {
+        let frame = if ((time * 8.0) as u32).is_multiple_of(2) {
+            F::IDLE
+        } else {
+            F::WALK
+        };
+        critter(art, Kind::FieldMouse, frame, m, true, WHITE);
+        let col = if ph < 1.0 {
+            ((time * 2.0) as u32) % 2
+        } else {
+            2 + ((time * 10.0) as u32) % 4
+        };
+        nail(art, col, 0, vec2(nx, y), true);
+    } else if ph < 1.6 {
+        critter(
+            art,
+            Kind::FieldMouse,
+            F::HURT,
+            m,
+            true,
+            Color::new(1.0, 0.6, 0.6, 1.0),
+        );
+        nail(art, 0, 1, vec2(nx, y), true);
+    } else {
+        // 돌아섰다: Naïl을 보고 웅크린다 + 머리 위 "!".
+        critter(art, Kind::FieldMouse, F::CROUCH, m, false, WHITE);
+        let k = ((ph - 1.6) / 0.2).min(1.0);
+        let top = vec2(m.x, y - 15.0 - 2.0 * k).round();
+        draw_rectangle(top.x - 1.0, top.y - 1.0, 3.0, 7.0, OUTLINE);
+        draw_rectangle(top.x, top.y, 1.0, 3.0, WHITE);
+        draw_rectangle(top.x, top.y + 4.0, 1.0, 1.0, WHITE);
+        nail(art, 0, 0, vec2(nx, y), true);
+    }
 }

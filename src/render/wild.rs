@@ -7,9 +7,9 @@ use super::sorted::Drawable;
 use super::*;
 
 const GRASS_BED: Color = Color::new(0.20, 0.42, 0.24, 1.0);
-const BLADE_ROOT: Color = Color::new(0.22, 0.46, 0.25, 1.0);
-const BLADE: Color = Color::new(0.33, 0.60, 0.28, 1.0);
-const BLADE_TIP: Color = Color::new(0.58, 0.80, 0.36, 1.0);
+pub(super) const BLADE_ROOT: Color = Color::new(0.22, 0.46, 0.25, 1.0);
+pub(super) const BLADE: Color = Color::new(0.33, 0.60, 0.28, 1.0);
+pub(super) const BLADE_TIP: Color = Color::new(0.58, 0.80, 0.36, 1.0);
 /// 벤 칸의 깔개(0344): 갓 깎은 풀밭.
 const GRASS_MOWN: Color = Color::new(0.34, 0.56, 0.28, 1.0);
 /// 벤 자리·새로 자란 잎끝(0344).
@@ -267,7 +267,7 @@ pub(super) fn draw_pollen(w: &World, cam: Vec2) {
 
 const HERD: Color = Color::new(0.70, 0.86, 0.50, 1.0);
 const HERD_LIT: Color = Color::new(0.86, 0.95, 0.64, 1.0);
-const HERD_EDGE: Color = Color::new(0.24, 0.40, 0.20, 1.0);
+pub(super) const HERD_EDGE: Color = Color::new(0.24, 0.40, 0.20, 1.0);
 const HERD_EYE: Color = Color::new(0.10, 0.08, 0.10, 1.0);
 const NEST: Color = Color::new(0.50, 0.40, 0.24, 1.0);
 const NEST_DARK: Color = Color::new(0.36, 0.28, 0.17, 1.0);
@@ -316,12 +316,17 @@ pub(super) fn draw_guard(w: &World) {
             ((w.time * 2.0 + i as f32).sin() * 0.6).round().abs()
         };
         let p = vec2((c.x + dx + shake).round(), (c.y + dy - hop).round());
-        draw_rectangle(p.x - 3.0, p.y - 2.0, 6.0, 4.0, HERD_EDGE);
-        draw_rectangle(p.x - 2.0, p.y - 3.0, 4.0, 6.0, HERD_EDGE);
-        draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
-        draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
-        draw_rectangle(p.x + 1.0, p.y - 1.0, 1.0, 1.0, HERD_EYE);
+        draw_herd_bug(p, 1.0);
     }
+}
+
+/// 무리 벌레 하나(진딧물 꼴, 6×6 십자 + 빛 점 + 눈). `eye` = 눈의 x 자리(오른쪽 보기 1, 왼쪽 보기 -2).
+pub(super) fn draw_herd_bug(p: Vec2, eye: f32) {
+    draw_rectangle(p.x - 3.0, p.y - 2.0, 6.0, 4.0, HERD_EDGE);
+    draw_rectangle(p.x - 2.0, p.y - 3.0, 4.0, 6.0, HERD_EDGE);
+    draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
+    draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
+    draw_rectangle(p.x + eye, p.y - 1.0, 1.0, 1.0, HERD_EYE);
 }
 
 /// 풀린 뒤의 무리(0352): 지킬 것 자리에서 여섯이 저마다 다른 쪽으로 걸어 나갔다 돌아온다(갈래마다 박자가 다르다).
@@ -359,16 +364,12 @@ pub(super) fn draw_herd_home(w: &World) {
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.25),
         );
-        draw_rectangle(p.x - 3.0, p.y - 2.0, 6.0, 4.0, HERD_EDGE);
-        draw_rectangle(p.x - 2.0, p.y - 3.0, 4.0, 6.0, HERD_EDGE);
-        draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
-        draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
         let eye = if dir.x < 0.0 && ph < 0.5 || dir.x >= 0.0 && ph >= 0.5 {
             -2.0
         } else {
             1.0
         };
-        draw_rectangle(p.x + eye, p.y - 1.0, 1.0, 1.0, HERD_EYE);
+        draw_herd_bug(p, eye);
     }
 }
 
@@ -410,18 +411,22 @@ pub(super) fn draw_reads(w: &World) {
                 draw_rectangle(q.x, q.y, 1.0, 1.0, PAW);
             }
         } else if open || reading {
-            // 7×5 알: 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.
-            draw_rectangle(c.x - 3.0, c.y + 3.0, 7.0, 1.0, SEED_SHADOW);
-            draw_rectangle(c.x - 3.0, c.y - 1.0, 7.0, 3.0, SEED_EDGE);
-            draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, SEED_EDGE);
-            draw_rectangle(c.x - 2.0, c.y - 1.0, 5.0, 3.0, SEED);
-            draw_rectangle(c.x - 1.0, c.y - 1.0, 2.0, 1.0, SEED_LIT);
-            draw_rectangle(c.x - 1.0, c.y - 3.0, 3.0, 1.0, SEED_EDGE); // 꼭지
+            draw_read_seed(c);
         }
         if open {
             draw_read_glint(c - vec2(-3.0, 5.0), w.time + i as f32 * 0.53);
         }
     }
+}
+
+/// 읽을 씨앗 한 알(7×5): 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.
+pub(super) fn draw_read_seed(c: Vec2) {
+    draw_rectangle(c.x - 3.0, c.y + 3.0, 7.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x - 3.0, c.y - 1.0, 7.0, 3.0, SEED_EDGE);
+    draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, SEED_EDGE);
+    draw_rectangle(c.x - 2.0, c.y - 1.0, 5.0, 3.0, SEED);
+    draw_rectangle(c.x - 1.0, c.y - 1.0, 2.0, 1.0, SEED_LIT);
+    draw_rectangle(c.x - 1.0, c.y - 3.0, 3.0, 1.0, SEED_EDGE); // 꼭지
 }
 
 const SEED_SHADOW: Color = Color::new(0.20, 0.36, 0.16, 1.0);
@@ -530,7 +535,7 @@ pub(super) fn draw_board(at: Vec2) {
 }
 
 /// 읽을 것의 짧은 반짝: 1.6초마다 0.35초, 십자가 커졌다 줄어든다.
-fn draw_read_glint(at: Vec2, t: f32) {
+pub(super) fn draw_read_glint(at: Vec2, t: f32) {
     let k = (t / 1.6).fract() * 1.6;
     if k > 0.35 {
         return;
@@ -543,8 +548,8 @@ fn draw_read_glint(at: Vec2, t: f32) {
 const BRANCH: Color = Color::new(0.48, 0.34, 0.22, 1.0);
 const BRANCH_DARK: Color = Color::new(0.32, 0.22, 0.15, 1.0);
 const BRANCH_LEAF: Color = Color::new(0.42, 0.64, 0.30, 1.0);
-const GUST: Color = Color::new(0.95, 0.97, 1.0, 1.0);
-const GUST_TAIL: Color = Color::new(0.74, 0.82, 0.88, 1.0);
+pub(super) const GUST: Color = Color::new(0.95, 0.97, 1.0, 1.0);
+pub(super) const GUST_TAIL: Color = Color::new(0.74, 0.82, 0.88, 1.0);
 
 /// 가지 하나(누운 꼴): 굵은 줄기 + 곁가지 둘 + 잎 몇. `lift`만큼 위에(떨어지는 중).
 fn draw_branch(at: Vec2, lift: f32, seed: f32) {

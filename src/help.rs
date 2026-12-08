@@ -61,6 +61,15 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
+/// 2장 들판에 나섰다(뿌리 문이 열렸다, 0353).
+fn wild(p: &Profile) -> bool {
+    p.flag(key::C2_OPEN)
+}
+/// 둥지 어귀 지키기가 시작됐다(동행·함께 치기·지키기를 처음 만나는 일, 0353).
+fn herd(p: &Profile) -> bool {
+    p.count(&crate::atlas::ev_key("herd")) > 0
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -106,9 +115,19 @@ pub enum Pic {
     Water,
     /// 텃밭(0304 G1): 씨앗 → 새싹 → 산딸기 덤불·꽃이 칸마다 차례로.
     Garden,
+    /// 큰 풀과 바람(2장 0353): 풀을 헤치고 걷는 Naïl · 바람 부스러기가 흐르다 가라앉는다.
+    Grass,
+    /// 턱(0350·0353): 단 끝의 풀 자락 → 내려앉을 자리 → 뛰어내린다.
+    Ledge,
+    /// 포포의 읽기(0342·0353): 반짝이는 씨앗을 적시고 만진다.
+    Read,
+    /// 함께 치기(0331·0353): 손 칸이 차고 → 모모가 둘레를 띄워 한 줄로 찬다.
+    Together,
+    /// 지키기(0347·0353): 무리로 가던 적이 한 대 맞고 나를 돌아본다.
+    Guard,
 }
 
-pub const TOPICS: [Topic; 27] = [
+pub const TOPICS: [Topic; 33] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -308,6 +327,50 @@ pub const TOPICS: [Topic; 27] = [
                 .any(|i| p.flag(&crate::quests::key_of(i, crate::quests::ASKED)))
         }),
     },
+    // 2장 들판(0353): 뿌리 문이 열리면(`c2.open`) 들판·풀·턱, 라미를 만나면(`tracks` 시작) 읽기, 지키기가
+    // 열리면(`herd` 시작) 함께 치기·지키기. 장소·사람 이야기는 쓰지 않는다(조작·규칙만).
+    Topic {
+        id: "wild",
+        title: |s| s.h_wild,
+        body: |s| s.h_wild_d,
+        pic: Pic::Camp,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "grass",
+        title: |s| s.h_grass,
+        body: |s| s.h_grass_d,
+        pic: Pic::Grass,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "ledge",
+        title: |s| s.h_ledge,
+        body: |s| s.h_ledge_d,
+        pic: Pic::Ledge,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "read",
+        title: |s| s.h_read,
+        body: |s| s.h_read_d,
+        pic: Pic::Read,
+        gate: Some(|p| p.count(&crate::atlas::ev_key("tracks")) > 0),
+    },
+    Topic {
+        id: "together",
+        title: |s| s.h_together,
+        body: |s| s.h_together_d,
+        pic: Pic::Together,
+        gate: Some(herd),
+    },
+    Topic {
+        id: "guard",
+        title: |s| s.h_guard,
+        body: |s| s.h_guard_d,
+        pic: Pic::Guard,
+        gate: Some(herd),
+    },
 ];
 
 #[cfg(test)]
@@ -324,6 +387,24 @@ mod tests {
         assert!(!water.open(&p));
         p.set(key::SIDE_PATH);
         assert!(water.open(&p) && water.fresh(&p));
+    }
+
+    /// 2장 안내(0353): 뿌리 문 → 들판·풀·턱, 라미 → 읽기, 지키기 → 함께 치기·지키기.
+    #[test]
+    fn wild_topics_open_with_the_chapter_two_records() {
+        let mut p = Profile::default();
+        p.add(key::RUNS, 1);
+        let open = |p: &Profile, id: &str| TOPICS.iter().find(|t| t.id == id).unwrap().open(p);
+        for id in ["wild", "grass", "ledge", "read", "together", "guard"] {
+            assert!(!open(&p, id), "{id}");
+        }
+        p.set(key::C2_OPEN);
+        assert!(open(&p, "wild") && open(&p, "grass") && open(&p, "ledge"));
+        assert!(!open(&p, "read") && !open(&p, "guard"));
+        p.add(&crate::atlas::ev_key("tracks"), 1);
+        assert!(open(&p, "read") && !open(&p, "together"));
+        p.add(&crate::atlas::ev_key("herd"), 1);
+        assert!(open(&p, "together") && open(&p, "guard"));
     }
 
     #[test]

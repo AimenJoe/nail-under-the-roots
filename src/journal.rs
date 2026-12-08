@@ -28,6 +28,8 @@ pub mod stat {
     pub const BOWLS: &str = "stat.bowls";
     /// 강공격 명중(0168·0173).
     pub const HEAVY: &str = "stat.heavy_hits";
+    /// 2장 함께 치기(S11 T3, 저널 0353).
+    pub const TOGETHER: &str = "stat.together";
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +39,8 @@ pub enum Cat {
     Explore,
     Neighbors,
     Village,
+    /// 2장 들판(0353, S7b G5): 지역마다 서넛 — 한 일을 적는다.
+    Wild,
 }
 
 impl Cat {
@@ -49,6 +53,7 @@ impl Cat {
             Cat::Explore => Color::new(0.55, 0.75, 0.45, 1.0),
             Cat::Neighbors => Color::new(0.50, 0.70, 0.85, 1.0),
             Cat::Village => Color::new(0.85, 0.55, 0.75, 1.0),
+            Cat::Wild => Color::new(0.93, 0.84, 0.42, 1.0),
         }
     }
 
@@ -59,6 +64,7 @@ impl Cat {
             Cat::Explore => |s| s.cat_explore,
             Cat::Neighbors => |s| s.cat_neighbors,
             Cat::Village => |s| s.cat_village,
+            Cat::Wild => |s| s.cat_wild,
         }
     }
 }
@@ -727,6 +733,67 @@ pub const GOALS: &[Goal] = &[
         Some("deepest"),
         Light(50)
     ),
+    // 2장 들판(0353, `systems.md` S7b G5 — "같은 것 N번"이 아니라 한 일을 적는다): 문 너머 하나 + 햇볕 언덕 넷
+    // (처음 만난 이 · 포포가 읽은 것 · 처음 맞춘 함께 치기 · 풀린 사건). 참 엔딩 뒤에야 보인다. 보상은 재화만.
+    goal!(
+        "c2_open",
+        Wild,
+        jg_c2_open,
+        jg_c2_open_d,
+        Flag(key::C2_OPEN),
+        1,
+        Some("true_end"),
+        Light(20)
+    ),
+    goal!(
+        "c2_rami",
+        Wild,
+        jg_c2_rami,
+        jg_c2_rami_d,
+        Count(C2_TRACKS),
+        1,
+        Some("c2_open"),
+        Light(30)
+    ),
+    goal!(
+        "c2_seeds",
+        Wild,
+        jg_c2_seeds,
+        jg_c2_seeds_d,
+        Flags(&C2_SEEDS),
+        3,
+        Some("c2_rami"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_together",
+        Wild,
+        jg_c2_together,
+        jg_c2_together_d,
+        Count(stat::TOGETHER),
+        1,
+        Some("c2_rami"),
+        Light(40)
+    ),
+    goal!(
+        "c2_hill",
+        Wild,
+        jg_c2_hill,
+        jg_c2_hill_d,
+        Flag(crate::lore::HOME_KEY),
+        1,
+        Some("c2_rami"),
+        Light(60)
+    ),
+];
+
+/// 언덕의 첫 사건(`c2.ev.tracks` — `atlas::ev_key("tracks")`와 같은 글, 시험이 본다).
+const C2_TRACKS: &str = "c2.ev.tracks";
+/// 언덕의 낯선 씨앗 셋(`lore::find_key(READS[SEEDS[i]].id)`와 같은 글, 시험이 본다).
+const C2_SEEDS: [&str; 3] = [
+    "c2.find.hill.seed.mouth",
+    "c2.find.hill.seed.grass",
+    "c2.find.hill.seed.edge",
 ];
 
 /// 실뜨기가 열린 단계(2 = 1단계로 깼다). profile::key::knots_open(Mole)와 같은 문자열.
@@ -1003,6 +1070,31 @@ mod tests {
         assert_eq!(claim(&mut p, kills), None, "두 번 받지 않는다");
         assert_eq!(kills2.progress(&p), 30);
         assert_eq!(ready_count(&p), 0);
+    }
+
+    /// 2장 들판 묶음(0353): 참 엔딩 전엔 안 보이고, 키 글은 기록이 쓰는 글과 같다.
+    #[test]
+    fn wild_goals_follow_the_chapter_two_records() {
+        use crate::lore::{find_key, READS, SEEDS};
+        assert_eq!(C2_TRACKS, crate::atlas::ev_key("tracks"));
+        for (i, k) in SEEDS.iter().enumerate() {
+            assert_eq!(C2_SEEDS[i], find_key(READS[*k].id));
+        }
+        let seen = |p: &Profile, id: &str| visible(p).iter().any(|g| g.id == id);
+        let mut p = Profile::default();
+        assert!(!seen(&p, "c2_open"), "참 엔딩 전엔 2장이 없다");
+        p.set(key::TRUE_ENDING);
+        assert!(seen(&p, "c2_open") && !seen(&p, "c2_rami"));
+        p.set(key::C2_OPEN);
+        assert!(seen(&p, "c2_rami") && !seen(&p, "c2_hill"));
+        crate::ventures::start(&mut p, crate::ventures::get("tracks").unwrap());
+        assert!(by_id("c2_rami").unwrap().done(&p));
+        for g in ["c2_seeds", "c2_together", "c2_hill"] {
+            assert!(seen(&p, g) && !by_id(g).unwrap().done(&p));
+        }
+        p.add(stat::TOGETHER, 1);
+        p.set(crate::lore::HOME_KEY);
+        assert!(by_id("c2_together").unwrap().done(&p) && by_id("c2_hill").unwrap().done(&p));
     }
 
     /// 옆 굴 목표(0275 P7)는 엔딩 전에는 보이지 않는다 — 스포일러.

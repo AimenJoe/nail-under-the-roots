@@ -231,10 +231,10 @@ enum Back {
 
 /// 런 통계를 기록에 쌓을 때의 기준(저널, docs/decisions/0048). 월드가 새로 만들어지면 0부터.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-struct Tally([u32; 12]);
+struct Tally([u32; 13]);
 
 impl Tally {
-    const KEYS: [&'static str; 12] = [
+    const KEYS: [&'static str; 13] = [
         crate::journal::stat::KILLS,
         crate::journal::stat::EMERGE_KILLS,
         crate::journal::stat::PARRIES,
@@ -247,6 +247,7 @@ impl Tally {
         crate::journal::stat::HEAVY,
         crate::journal::stat::BROKEN,
         crate::journal::stat::BOWLS,
+        crate::journal::stat::TOGETHER,
     ];
 
     fn of(w: &World) -> Self {
@@ -263,6 +264,7 @@ impl Tally {
             w.stats.heavy_hits,
             w.stats.broken,
             w.stats.bowls,
+            w.stats.together,
         ])
     }
 }

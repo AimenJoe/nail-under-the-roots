@@ -193,6 +193,7 @@ impl World {
         }
         self.juice.fx.push(ring(from, 3.0, 20.0, 0.2, HAND_GLOW));
         self.juice.audio.play(sfx::Id::Impact);
+        self.stats.together += 1;
         if std::mem::take(&mut self.cheer_due) {
             self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
                 crate::adventure::GuardBeat::Together,
