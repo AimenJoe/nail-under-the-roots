@@ -170,8 +170,7 @@
 - [x] 사장 채팅(3차 뒤): HUD 틀은 원래대로, 고른 빠른 칸만 한 겹 테로(0346 "3차 뒤")
 - [x] **v1.0.6 배포(2026-12-08)**: PR #37을 사장 "머지해줘"로 Claude가 squash Merge(2acac58) — main의 deploy-web·release·build-android·build-ios·pages·smoke-web 모두 success, Release `v1.0.6`에 apk·ipa·PC 셋, 운영 웹 build.txt = 2acac58
 - [x] **v1.0.6 뒤 정리·Epic 업로드(2026-12-08)**: PR #38(크레딧은 요구하는 것만·공식 페이지) Merge 095c54f — pages·deploy-web(사장 승인)·smoke·APK·iOS success, 운영 웹 build.txt = 095c54f. store-deploy epic run 48055194903 success → 빌드 `1.0.6-095c54f-windows`·`-macos`
-- [ ] 사람: Epic 포털에서 1.0.6 빌드의 플랫폼 지정·라벨·출시 + content notes(store-text 1.0.6 절). MS Store·토스 1.0.6
-- [ ] (옛 줄) 상점 1.0.6(Epic·MS Store·토스 — 글은 각 store-text의 1.0.6 절). Epic 법적 정보 푸터는 © Beardworks 그대로(크레딧은 게임 설정 → 라이선스, AI 고지는 게임 홈페이지) 상점 글 1.0.6 절(Epic 법적 정보 푸터에 Gigapack 크레딧 — 필수)
+- [ ] 사람: Epic 포털에서 1.0.6 빌드의 플랫폼 지정·라벨·출시 + content notes(store-text 1.0.6 절). MS Store·토스 1.0.6 — 패치 노트(영어·한국어)도 store-text 1.0.6 절에. Epic 법적 정보 푸터는 © Beardworks 그대로(크레딧은 게임 설정 → 라이선스)
 - [x] 버전: v1.0.5는 2026-12-04에 이미 나갔다 — 설문에 "v1.0.5"라 쓴 것은 잘못, 이 판은 **v1.0.6**
 - [x] 상점 소개 글의 Gigapack 크레딧 — 필수 아님(게임 안 라이선스 화면으로 채움, 사장 2026-12-08 "그냥 우리 라이선스쪽에 넣으면 안됨?" → 원문 3절 A 2로 확인). 넣는 것은 선택
 - [ ] 배포는 사장이 정한다(v1.0.5에 넣을지)
