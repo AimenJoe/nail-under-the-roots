@@ -1104,3 +1104,39 @@ fn breakables_break_on_a_strike_and_stop_blocking() {
     }
     assert!(!w.loot.is_empty(), "운에 따라 소모품");
 }
+
+/// 몰래 다가간 첫 타(2장 ◆1 m1-r-sneak): 들판에서 자는 적은 `SNEAK_MUL`배로 맞고, 깨어 있으면 그대로. 1장(들판 밖)은 늘 그대로.
+#[test]
+fn sneak_hit_on_a_sleeping_foe_in_the_wild_counts_double() {
+    use crate::combat::{Shape, StrikeKind};
+    let hit = |w: &mut World, asleep: bool| {
+        w.enemies.clear();
+        let at = w.player.pos + vec2(12.0, 0.0);
+        let mut e = Enemy::new(Kind::Dummy, at);
+        e.asleep = asleep;
+        let hp = e.hp;
+        w.enemies.push(e);
+        let s = Strike {
+            id: 7,
+            kind: StrikeKind::Claw(0),
+            shape: Shape::Circle { center: at, r: 6.0 },
+            damage: 1,
+            knockback: 0.0,
+            stun: 0.0,
+            hitstop: 0.0,
+            shake: 0.0,
+            finisher: false,
+            poison: 0.0,
+            crush: false,
+            src: 0,
+        };
+        let mut deaths = Vec::new();
+        w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+        hp - w.enemies[0].hp
+    };
+    let mut w = World::wild(crate::wild::HILL, None);
+    assert_eq!(hit(&mut w, true), t::SNEAK_MUL, "들판에서 자는 적");
+    assert_eq!(hit(&mut w, false), 1, "깨어 있는 적");
+    let mut cave = World::new();
+    assert_eq!(hit(&mut cave, true), 1, "1장(들판 밖)은 그대로");
+}

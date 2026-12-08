@@ -1185,8 +1185,10 @@ pub const GRASS_FLAT_TIME: f32 = 3.0;
 /// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
 pub const WILD_WAKE: f32 = 56.0;
 pub const WILD_WAKE_GRASS: f32 = 28.0;
-/// 맴도는 바람(강풍)이 미는 속도. 걷기는 90.
-pub const WIND_STRONG: f32 = 60.0;
+/// 들판에서 자는 적을 친 첫 타의 피해 배수(◆1 m1-r-sneak, 2026-12-08 — 몰래 다가간 보상, 보스 빼고).
+pub const SNEAK_MUL: i32 = 2;
+/// 맴도는 바람(강풍)이 미는 속도. 바깥 몫(약 0.77)이 걷기 90보다 세서 부는 동안은 고리 안으로 못 걸어 들어간다 — 잦아든 틈에 건넌다(◆1 m1-d-wind, 2026-12-08).
+pub const WIND_STRONG: f32 = 130.0;
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;
@@ -1208,6 +1210,8 @@ pub const LEASH_HOME: f32 = 6.0;
 pub const LEASH_STUCK: f32 = 1.5;
 /// 깨어 있는 적이 플레이어에게서 이 안에 있으면 포포는 웅크린다.
 pub const TAIL_HIDE_R: f32 = 150.0;
+/// 플레이어가 볼거리(닫힌 상자·길목)의 이 안에 들면 포포가 먼저 가서 곁에 선다(◆1 m1-r-popo). 이 1.5배 밖으로 멀어지면 다시 뒤따른다.
+pub const TAIL_LEAD_R: f32 = 96.0;
 
 // ── 2장 P2: 지키기·털기(`docs/chapter-2/systems.md` S4 "지키기"의 출발값, `src/wild.rs` `Guard`·`Raider`) ──
 /// 지킬 것에서 이 안으로 들어서면 싸움이 시작된다.

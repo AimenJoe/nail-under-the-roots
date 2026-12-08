@@ -204,8 +204,15 @@ impl World {
                 if !self.room.same_level(origin, e.pos) {
                     continue;
                 }
+                // 몰래 다가간 첫 타(2장, ◆1 m1-r-sneak): 들판에서 자는 적을 치면 피해가 `SNEAK_MUL`배 — 큰 풀이 길이 된다.
+                let sneak =
+                    self.adv.place == crate::adventure::Place::Wild && e.asleep && !e.is_boss();
+                let mut hit = s;
+                if sneak {
+                    hit.damage *= t::SNEAK_MUL;
+                }
                 // 닿나·튕기나·얼마나 밀리나는 적이 정한다(0170 R10). 월드는 결과로 연출·통계만.
-                let dir = match e.receive(&s, origin, facing) {
+                let dir = match e.receive(&hit, origin, facing) {
                     enemy::Struck::Miss => continue,
                     // 밀치기(0214): 흙먼지만 — 맞힘 연출·소리·게이지·통계는 없다.
                     enemy::Struck::Shoved { dir } => {
@@ -226,6 +233,16 @@ impl World {
                     enemy::Struck::Hit { dir, broke_guard } => {
                         if broke_guard {
                             broke_at = Some(e.pos);
+                        }
+                        if sneak {
+                            puff(
+                                &mut self.juice.fx,
+                                e.pos,
+                                6,
+                                super::wild::SNEAK_SPARK,
+                                18.0,
+                                0.35,
+                            );
                         }
                         dir
                     }

@@ -176,6 +176,7 @@ impl World {
             return;
         }
         let pp = self.player.pos;
+        let sights = self.sights();
         let Some(n) = self.npc.as_mut() else { return };
         if self.player.on_foot() {
             self.trail.leave(pp);
@@ -187,7 +188,26 @@ impl World {
         if self.trail.hiding {
             return;
         }
-        let to = self.trail.follow(n.pos, pp, t::TAIL_SPEED * dt);
+        // 볼거리 곁이면 먼저 가서 선다(걸어서 — 충돌 없음). 멀어지면 다시 뒤따른다.
+        if let Some((s, _)) = self.trail.ahead {
+            if s.distance(pp) > t::TAIL_LEAD_R * 1.5 || !sights.contains(&s) {
+                self.trail.rejoin();
+            }
+        }
+        if self.trail.ahead.is_none() {
+            self.trail.ahead = wild::sight_near(&sights, pp).map(|s| (s, wild::lead_spot(s, pp)));
+        }
+        let to = if let Some((_, spot)) = self.trail.ahead {
+            let d = spot - n.pos;
+            let step = t::TAIL_SPEED * dt;
+            if d.length() <= step {
+                spot
+            } else {
+                n.pos + d / d.length() * step
+            }
+        } else {
+            self.trail.follow(n.pos, pp, t::TAIL_SPEED * dt)
+        };
         let step = to - n.pos;
         if step.length() > t::TAIL_FAR * 0.5 {
             // 한 번에 따라붙었다: 미끄러져 보이지 않게 그 자리에서 다시 선다.
@@ -197,6 +217,21 @@ impl World {
             n.face_left = step.x < 0.0;
         }
         n.pos = to;
+    }
+
+    /// 포포가 앞서 가는 볼거리: 닫힌 상자와 이 지역의 길목(글자 칸 덩어리의 가운데).
+    pub(super) fn sights(&self) -> Vec<Vec2> {
+        let mut out: Vec<Vec2> = self
+            .room
+            .props
+            .iter()
+            .filter(|p| matches!(p.kind, PropKind::Chest { opened: false }))
+            .map(|p| p.rect.center())
+            .collect();
+        if let Some(r) = self.adv.region {
+            out.extend(REGIONS[r].way_centers());
+        }
+        out
     }
 
     /// 지키기(S4) 한 틱 — 적 틱 뒤: 다가가면 시작, 제 시각에 물결이 솟고(털기는 절반까지), 털기가 다 파헤치면 버팀 −1.
@@ -388,6 +423,8 @@ impl World {
 
 /// 풀을 쳤을 때 날리는 검불.
 const GRASS_CHAFF: Color = Color::new(0.62, 0.80, 0.36, 1.0);
+/// 몰래 다가간 첫 타의 반짝임(`SNEAK_MUL`).
+pub(super) const SNEAK_SPARK: Color = Color::new(1.0, 0.93, 0.55, 1.0);
 
 /// 갇힌 무리 둘레의 검불(버팀이 깎일 때).
 const GUARD_GRASS: Color = Color::new(0.74, 0.86, 0.48, 1.0);

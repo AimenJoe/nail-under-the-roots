@@ -39,6 +39,27 @@ pub struct Way {
 
 impl Region {
     /// `p` 자리 칸이 길목이면 그 길목.
+    /// 길목마다 그 글자 칸 덩어리의 가운데(포포가 앞서 가는 볼거리).
+    pub fn way_centers(&self) -> Vec<Vec2> {
+        self.ways
+            .iter()
+            .filter_map(|w| {
+                let cells: Vec<Vec2> = self
+                    .rows
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(y, row)| {
+                        row.chars()
+                            .enumerate()
+                            .filter(move |(_, c)| *c == w.mark)
+                            .map(move |(x, _)| cell_center(x, y))
+                    })
+                    .collect();
+                (!cells.is_empty()).then(|| cells.iter().sum::<Vec2>() / cells.len() as f32)
+            })
+            .collect()
+    }
+
     pub fn way_at(&self, p: Vec2) -> Option<Way> {
         let (x, y) = ((p.x / 16.0).floor(), (p.y / 16.0).floor());
         if x < 0.0 || y < 0.0 {
@@ -660,9 +681,34 @@ pub struct Trail {
     crumbs: VecDeque<Vec2>,
     /// 싸움이 나서 웅크리고 있다.
     pub hiding: bool,
+    /// 앞서 가서 기다리는 볼거리(◆1 m1-r-popo — 걸을 때는 뒤, 볼거리 곁에서는 먼저 가서 선다).
+    /// (볼거리, 서는 자리).
+    pub ahead: Option<(Vec2, Vec2)>,
+}
+
+/// 포포가 볼거리 곁에서 서는 자리: 볼거리에서 플레이어 쪽으로 20px, 비스듬히(곧게 가는 길을 비운다).
+/// 길목이 지도 끝이어도 늘 지도 안쪽(플레이어 쪽)에 선다.
+pub fn lead_spot(sight: Vec2, player: Vec2) -> Vec2 {
+    let to_me = (player - sight).normalize_or(vec2(-1.0, 0.0));
+    sight + Vec2::from_angle(0.9).rotate(to_me) * 20.0
+}
+
+/// 플레이어 곁 `TAIL_LEAD_R` 안의 가장 가까운 볼거리(없으면 None).
+pub fn sight_near(sights: &[Vec2], player: Vec2) -> Option<Vec2> {
+    sights
+        .iter()
+        .copied()
+        .filter(|s| s.distance(player) < t::TAIL_LEAD_R)
+        .min_by(|a, b| a.distance(player).total_cmp(&b.distance(player)))
 }
 
 impl Trail {
+    /// 앞서 간 자리에서 다시 뒤따르기로 — 그동안 쌓인 자취는 버린다(되돌아 걷지 않게).
+    pub fn rejoin(&mut self) {
+        self.ahead = None;
+        self.crumbs.clear();
+    }
+
     /// 플레이어가 선 자리를 남긴다(`TAIL_CRUMB`보다 멀어졌을 때만).
     pub fn leave(&mut self, p: Vec2) {
         if self

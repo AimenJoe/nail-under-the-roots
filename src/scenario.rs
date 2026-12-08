@@ -2294,6 +2294,59 @@ mod tests {
         );
     }
 
+    /// 바람의 세기(◆1 m1-d-wind, Claude 2026-12-08): 부는 동안은 고리 안쪽으로 걸어 들어갈 수 없고, 잦아든 틈에만 건넌다.
+    #[test]
+    fn ch2_wind_blocks_walking_in_until_the_lull() {
+        use crate::map::cell_center;
+        let at = cell_center(30, 16);
+        let calm = cell_center(34, 15); // 고리 한가운데 잔잔한 자리(산딸기)
+                                        // 1.5초 동안 한가운데 쪽으로 곧장 걸어 그 둘레 한 칸 안에 닿았나(걸어서 0.7초 거리).
+        let reaches = |time: f32| {
+            let mut w = build(Scenario::Ch2Wild(None));
+            w.enemies.clear();
+            w.time = time;
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            (0..90).any(|_| {
+                let go = Actions {
+                    move_dir: (calm - w.player.pos).normalize_or_zero(),
+                    ..Default::default()
+                };
+                w.tick(&go);
+                w.player.pos.distance(calm) < 16.0
+            })
+        };
+        let blow = t::WIND_PERIOD - t::WIND_LULL;
+        assert!(!reaches(0.5), "불 때는 한가운데에 못 닿는다");
+        assert!(reaches(blow + 0.1), "잦아든 틈에는 건넌다");
+    }
+
+    /// 포포가 앞서 가기(◆1 m1-r-popo, Claude 2026-12-08): 볼거리(닫힌 상자·길목) 곁에 들면 포포가 먼저 가서 곁에 서고, 멀어지면 다시 뒤따른다.
+    #[test]
+    fn ch2_popo_goes_ahead_to_sights() {
+        use crate::wild::{REGIONS, TRAILHEAD};
+        let mut w = World::wild(TRAILHEAD, Some('1'));
+        // 길머리 오른쪽 길목(햇볕 언덕으로).
+        let exit = REGIONS[TRAILHEAD].way_centers()[1];
+        w.player.pos = exit + vec2(-70.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.npc.as_mut().unwrap().pos = w.player.pos + vec2(-30.0, 0.0);
+        for _ in 0..90 {
+            w.tick(&Actions::default());
+        }
+        let popo = w.npc.unwrap().pos;
+        assert!(
+            popo.distance(exit) < 26.0,
+            "길목 곁에 먼저 섰다: {popo:?} {exit:?}"
+        );
+        assert!(w.trail.ahead.is_some());
+        // 멀어지면 다시 뒤따른다.
+        w.player.pos = exit + vec2(-200.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.tick(&Actions::default());
+        assert!(w.trail.ahead.is_none());
+    }
+
     /// 포포(S3): 밟은 자리를 뒤따르고, 깨어 있는 적이 가까우면 그 자리에 웅크렸다가 조용해지면 다시 온다.
     #[test]
     fn ch2_popo_follows_and_hides_from_fights() {
