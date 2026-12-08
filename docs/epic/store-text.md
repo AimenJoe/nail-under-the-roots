@@ -132,6 +132,63 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Village: the bag shows the equipment worn last run, and lantern and garden actions are saved right away.
     - No new enemies, weapons, items, currencies or story content.
 
+#### 1.0.6 플레이어용 패치 노트(상점 소식·패치 노트 칸 — 위 content notes와 따로, 사장 2026-12-08)
+영어:
+
+    Version 1.0.6 — Quiet Burrows, Hits You Can Feel
+
+    Calmer burrows
+    - Burrow floors where you fight are less busy: fewer specks, stones, tufts and glowing mushrooms, so enemies and attack warnings stand out. The deep zone keeps a few more mushrooms to light the way.
+    - The white-silk burrow floor now shows faint web patterns.
+
+    New hit effects
+    - Finishers, heavy strikes and burrow bursts land with an impact burst.
+    - Light hits splash a little purple root sap.
+    - Defeated enemies vanish in a puff of smoke.
+    - A successful parry flashes a cold ring.
+    - Dazed enemies have stars circling their heads.
+
+    Enemies and hazards
+    - In fight rooms whose doors stay open, an enemy shows a "!" the first time it chases you through a door.
+    - Silk webs slow you much more and cling to your feet for a moment after you step off. Webs now glint like other breakable objects, so you know you can cut them.
+
+    Interface
+    - Text sits centered in its boxes instead of hugging the top edge.
+    - The selected quick slot has a single thin border.
+
+    Village
+    - Your bag in the village shows the weapon and charms you wore last run, and remembers changes you make there.
+    - The "new" dot on a help topic clears once you read it.
+    - Lantern and garden actions are saved right away.
+
+한국어:
+
+    버전 1.0.6 — 조용한 굴, 손에 닿는 타격
+
+    차분해진 굴
+    - 싸우는 굴의 바닥에서 잔 점·돌·풀포기·야광버섯을 덜어, 적과 공격 예고가 먼저 보입니다. 어두운 심층에는 길잡이 버섯을 조금 더 남겼습니다.
+    - 흰 실 굴의 바닥에 옅은 실 그물 무늬가 생겼습니다.
+
+    새 타격 효과
+    - 마무리·강타·솟구치기에 충격 터짐이 납니다.
+    - 평타에는 보라 뿌리 진액이 조금 튑니다.
+    - 쓰러진 적은 연기로 사라집니다.
+    - 받아치기에 성공하면 차가운 빛 고리가 번쩍입니다.
+    - 어질어질한 적의 머리 위에 별이 돕니다.
+
+    적과 장애물
+    - 문이 잠기지 않는 싸움방에서, 적이 처음 문을 넘어 쫓아올 때 머리 위에 "!"가 뜹니다.
+    - 흰 실 그물에 걸리면 훨씬 느려지고, 벗어난 뒤에도 잠깐 실이 발에 붙습니다. 그물이 다른 부술 것처럼 반짝여 끊을 수 있다는 걸 알 수 있습니다.
+
+    화면
+    - 글자가 글상자 위에 붙지 않고 가운데에 옵니다.
+    - 고른 빠른 칸은 얇은 한 겹 테로 표시합니다.
+
+    마을
+    - 마을에서 가방을 열면 지난 런에 낀 무기·장신구가 보이고, 마을에서 바꾼 것도 남습니다.
+    - 안내 주제의 "새" 점은 그 주제를 보면 사라집니다.
+    - 등불 맡기기·텃밭은 바로 저장됩니다.
+
 ### 2026-12-04 — 1.0.5 (빌드 `1.0.5-fa19cf2-windows`·`-macos`, 2026-12-04 store-deploy 실행 run 47358348721 — 라벨·출시는 사장이 포털에서, 앞 빌드 1.0.4-3a3f4e2)
     Version 1.0.5: small fixes to the final fight, the talent screen and falling rocks.
     Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
