@@ -48,6 +48,11 @@ pub enum Illust {
     MemFirstSprout,
     /// 실의 기억 6: 실이 물든 날 — 늙은 큰 나무의 뿌리를 꽉 붙잡은 할매, 흰 실이 뿌리 쪽으로 보라로 물든다.
     MemDyedThread,
+    /// 2장 프롤로그 P-5(0339): 언덕 마루에서 돌아본 큰 나무 — 손바닥만 한 큰 나무, 등짐 진 포포와 Naïl의 뒷모습.
+    /// 2장 앨범은 아직 정하지 않아 `ALL`이 아니라 `LOADED`에만.
+    RidgeTree,
+    /// 2장 H-6: 제 둥지를 부리로 푸는 황새 두두(0339). 그리는 곳은 M4 `stork` 끝 — 지금은 `LOADED`에만.
+    StorkNest,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -91,7 +96,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 17] = [
+    pub const LOADED: [Illust; 19] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -109,6 +114,8 @@ impl Illust {
         Illust::MemAlone,
         Illust::MemFirstSprout,
         Illust::MemDyedThread,
+        Illust::RidgeTree,
+        Illust::StorkNest,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -154,6 +161,8 @@ impl Illust {
             Illust::MemAlone => ("mem_alone", still, 1.0, Fx::Spores),
             Illust::MemFirstSprout => ("mem_first_sprout", still, 1.0, Fx::Sparkles),
             Illust::MemDyedThread => ("mem_dyed_thread", still, 1.0, Fx::Leaves),
+            Illust::RidgeTree => ("ridge_tree", still, 1.0, Fx::Leaves),
+            Illust::StorkNest => ("stork_nest", still, 1.0, Fx::Leaves),
         };
         Spec {
             file,

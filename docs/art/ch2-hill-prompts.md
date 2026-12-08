@@ -12,6 +12,8 @@ GitHub에서 이 문서를 열면 그림이 보인다 — 그림을 눌러 연 �
 | 포포 캐릭터 시트 `sheets/popo.png` | 3 라미 캐릭터 시트(그림체 참고) | ![포포 캐릭터 시트](../../tools/art/sources/ai/sheets/popo.png) |
 | 포포 시트 `sprites/popo_v1.png`(✦ 지운 판) | 4-1 등짐 진 포포 | ![포포 서기·말하기·기쁨 시트](../../tools/art/sources/ai/sprites/popo_v1.png) |
 | 포포 걷기 `sprites/popo_walk_v1.png` | 4-2 등짐 진 포포 걷기 | ![포포 걷기 네 칸](../../tools/art/sources/ai/sprites/popo_walk_v1.png) |
+| 포포 걷기 영상 첫 칸 `sprites/ref/ref_popo_walk_first.png` | 8-1 포포 걷기 영상 | ![포포 걷기 영상 첫 칸](../../tools/art/sources/ai/sprites/ref/ref_popo_walk_first.png) |
+| 등짐 포포 걷기 영상 첫 칸 `sprites/ref/ref_popo_pack_walk_first.png` | 8-2 등짐 포포 걷기 영상 | ![등짐 포포 걷기 영상 첫 칸](../../tools/art/sources/ai/sprites/ref/ref_popo_pack_walk_first.png) |
 
 ## 0. 쓰는 법
 
@@ -41,7 +43,7 @@ GitHub에서 이 문서를 열면 그림이 보인다 — 그림을 눌러 연 �
 | 두두 시트 | `sprites/dudu_v1.png`·`dudu_v1b.png` | `mobs_ai.py`(64칸, 무무 56칸과 같은 길) |
 | 등짐 진 포포 | `sprites/popo_pack_v1.png`·`popo_pack_walk_v1.png`·`popo_pack_acts_v1.png` | `neighbors_ai.py`에 `popo_pack`(같은 상자로 자른다) |
 
-**받은 것(2026-12-08)**: 잡몹 넷 · 라미 여섯 안·시트·걷기 영상·캐릭터 시트·초상화 넷 · 두두 시트 두 장 · 등짐 포포 4×2(두 안 — A를 골랐다)·동작 1×4 — 0337·0338. **아직**: 등짐 포포 걷기(4-2, `popo_pack_walk_v1.png` — 지금은 서기·걷기 칸을 번갈아 대신한다). 등짐 포포 두 장은 512×190(절반 크기)으로 와서 두 배로 키워 썼다 — 원본 크기가 있으면 바꿔 넣는다. 두두 여섯 안은 건너뛰고 시트가 바로 왔다.
+**받은 것(2026-12-08)**: 잡몹 넷 · 라미 여섯 안·시트·걷기 영상·캐릭터 시트·초상화 넷 · 두두 시트 두 장 · 등짐 포포 4×2(두 안 — A를 골랐다)·동작 1×4 — 0337·0338. 등짐 포포 걷기(6-1)·마루 일러스트(6-2)·둥지를 푸는 황새(6-4)도 같은 날 왔다(0339). **아직**: 뿌리 문(6-3)·Naïl 초상화(7-3)·포포 걷기 영상 둘(8). 등짐 포포 세 장(시트·걷기)·Naïl 초상화 2×2는 절반 크기로 와서 두 배로 키워 썼다 — 원본 크기가 있으면 바꿔 넣는다. 두두 여섯 안은 건너뛰고 시트가 바로 왔다.
 
 ## 1. 잡몹 넷(새 대화마다 `ref_redo_style.png` 한 장)
 
@@ -440,3 +442,65 @@ same as the sheet. No visible ears. Aspect ratio 1:1.
 - 네 얼굴이 칸마다 달라지면: 보통 하나만 1:1로 받고 0-2의 "표정만 바꾸기"로.
 
 받으면 Claude가: 넷을 잘라 `ai_portraits.py`의 `nail` 칸(0~3)에 넣고, 털빛 셋(칸 18~29, `fur_variant`)이 새 털에서 다시 맞는지·얼린 팔레트 `nail_palette.png`를 새로 떠야 하는지 본다. 게임 Naïl(v5)과 얼굴이 어긋나 보이면 그때 따로 말한다.
+
+### 7-3. 다시 — 앞모습의 그림체로(2026-12-08)
+7-1·7-2를 받아 게임 크기(88칸)로 견줘 보니 **새 초상화가 옛것과 거의 같았다** — 털이 여전히 가시처럼 잘고 결이 잡음 같다. 까닭: 7-1 시트의
+**옆모습(오른쪽)이 v5 참고의 옛 털 결을 그대로 옮겼고**, 7-2는 그 시트에서 그렸다. 시트의 **앞모습(왼쪽)만** 새 그림체(큰 털 덩어리·깨끗한 얼굴)로 나왔다.
+앞모습은 주둥이가 납작해(고양이 입) 두더지의 튀어나온 분홍 코를 잃었다 — 그래서 **그림체는 앞모습에서, 주둥이·코 모양만 v5에서** 가져오게 한다.
+받은 7-1·7-2는 기록으로 `sheets/nail_v2.png`·`nail_portraits_v2.png`에 두었다(게임에는 넣지 않았다). **이번에도 원본 크기로**(7-2가 512×512로 왔다).
+
+| 첨부 | 어디에 | 그림 |
+|---|---|---|
+| 새 시트의 앞모습 `sprites/ref/ref_nail_v2_front.png` | 7-3(첫째 — 그림체·털·얼굴) | ![Naïl 앞모습](../../tools/art/sources/ai/sprites/ref/ref_nail_v2_front.png) |
+| Naïl v5 참고 `sprites/ref/ref_nail_v5.png` | 7-3(둘째 — 주둥이·코 모양만) | ![Naïl v5 참고](../../tools/art/sources/ai/sprites/ref/ref_nail_v5.png) |
+
+**첨부 순서: 앞모습 → v5 참고.** 새 대화.
+```
+Create a 2x2 grid of four dialogue portraits of Naïl, the baby mole, for a cozy pixel-art game.
+Draw him exactly in the style of the first attached image: soft fur drawn as a few big rounded tufts with 3-4 flat
+shades, a clean dark plum outline, big shiny lavender eyes with white highlights, rosy cheeks, the knitted red-orange
+checked scarf, and big pink front paws with cream claws. Never spiky, thin or noisy fur. No visible ears.
+Turn him a little to the right (a three-quarter view). Seen this way, his short tan muzzle sticks out forward with a
+big round pink nose at its tip, like the second attached image; take only the shape of the muzzle and nose from the
+second image, nothing else.
+The four panels are squares of the same size, each with the same head-and-shoulders framing, centered, his big pink
+front paws raised in front of his scarf visible at the bottom, on the same plain flat light background (#E8E0D0).
+The four panels are identical except for the face: the same size, position, body, paws, scarf, colors and pixel style.
+Top left: calm and neutral.
+Top right: happy, eyes closed in a smile.
+Bottom left: gently concerned, brows raised and a small, uneasy mouth.
+Bottom right: gentle, brave determination: brows only slightly lowered, eyes bright and steady, a small firm but
+soft mouth, never fierce.
+Exactly four panels and exactly one Naïl in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Aspect ratio 1:1.
+```
+- 또 털이 가시처럼 나오면: 받은 그림을 앞모습 → 받은 그림 순서로 붙이고 `Edit the last attached image. Redraw only the fur to match the first attached image: a few big smooth rounded tufts with clean flat shading. Keep the faces, muzzle, nose, eyes, scarf and paws exactly the same.`
+- 주둥이가 납작하면(고양이 입): `… make his muzzle stick out forward to the right with the big round pink nose at its tip, like a mole.`
+
+## 8. 포포 걷기 영상 둘(2026-12-08, 사장 "그냥 포포 걷는걸 gif 로 다시 받자. 그러면서 짐 멘 버전의 gif 도 받고")
+**왜 영상으로**: 지금 포포 걷기(`popo_walk_v1.png`)는 시트 한 장으로 받아 칸마다 따로 그려졌다 — 머리가 서기 칸보다 크고, 칸마다 얼굴·몸 너비가 조금씩 다르다. 등짐 판(6-1)은 그것을 고쳐 그려 같은 흠을 물려받았고 절반 크기로 왔다. 영상은 한 몸이 이어져 칸마다 얼굴·몸 너비가 같다(Naïl 0308·라미 0337이 그 길). 두 영상의 **첫 칸을 같은 자리·같은 배율**로 만들어 두어(서기 칸을 세 배로, 1280×720 마젠타 판) 둘이 같은 창으로 잘리고 같은 크기로 들어온다.
+
+받으면 Claude가: `walk_ai.CLIPS`에 `popo`·`popo_pack` 두 줄(디딤·지나감 네 칸을 고르고 같은 창) → `<이름>_walk_v1.png` 띠를 영상에서 다시 만들고 `WALK` 상자를 띠에 맞춘다. 1장 마을의 포포 걷기도 함께 바뀐다(같은 포포). 그때까지는 지금 그림(6-1을 두 배로 키운 것)을 쓴다.
+
+### 8-1. 포포 걷기 → `sprites/popo_walk_v1.gif`
+**첫 칸: `ref_popo_walk_first.png`.** 16:9.
+```
+Keep the camera fixed. Keep the raccoon's size, proportions, colors and pixel art style exactly as in the first
+frame, always in the same three-quarter view, facing right. The raccoon walks in place: short, easy steps, one foot
+then the other, the arms swinging a little, the big striped tail swaying and the ears bobbing gently. The yellow
+pencil stays behind his ear. Plain magenta background, no camera movement, no zoom, no extra objects, no text,
+no impact effects. 3 seconds, a smooth loop.
+```
+
+### 8-2. 등짐 포포 걷기 → `sprites/popo_pack_walk_v1.gif`
+**첫 칸: `ref_popo_pack_walk_first.png`.** 16:9. 8-1과 같은 말에 등짐 한 줄만 더했다(두 걸음이 같은 박자로 오게).
+```
+Keep the camera fixed. Keep the raccoon's size, proportions, colors and pixel art style exactly as in the first
+frame, always in the same three-quarter view, facing right. The raccoon walks in place: short, easy steps, one foot
+then the other, the arms swinging a little, the big striped tail swaying and the ears bobbing gently. The yellow
+pencil stays behind his ear. The wooden travel pack stays strapped on his back, bouncing slightly with each step,
+and the small blue bottle at his hip swings a little; the pack never covers his face or arms. Plain magenta
+background, no camera movement, no zoom, no extra objects, no text, no impact effects. 3 seconds, a smooth loop.
+```
+- 옆모습으로 돌아서면: `… keep the same three-quarter view as the first frame; do not turn him to a side view.`
+- 앞으로 걸어 나가면(화면 안에서 움직이면): `… he walks in place and stays in the center of the frame.`

@@ -3,8 +3,8 @@
 //! - `root_door`: P-1(나가는 씨)·P-2(원정대)·P-3(뿌리 문) — 참 엔딩 뒤 마을에 다시 들어설 때 한 번(`flow::prologue_due`).
 //!   마을 이웃은 월드가 그린다(배우는 말만 한다). 걷는 것은 나일뿐 — 큰 나무 앞 → 모닥불 곁 → 뿌리 문 앞.
 //! - `bag`: P-4 — 초록 가장자리의 개미 굴 터를 비운 뒤(`runner`가 끝나는 순간).
-//! - `ridge`: P-5 — 초록 가장자리 마루(전망 자리)에서 언덕이 처음 보일 때. 일러스트(언덕 마루에서 돌아본 큰 나무)는
-//!   사장 그림이 오면 `Step::Illust`를 넣는다 — 그때까지는 월드 위에 내레이션.
+//! - `ridge`: P-5 — 초록 가장자리 마루(전망 자리)에서 언덕이 처음 보일 때. 첫 내레이션 뒤 일러스트 `Illust::RidgeTree`
+//!   (언덕 마루에서 돌아본 큰 나무, 0339) 위에서 둘이 말하고, 지도의 첫 줄은 월드로 돌아와서.
 //!
 //! 그림이 없는 몸짓(꽃이 지는 것, 씨가 머리에 떨어지는 것, 포포가 손을 적시는 것)은 짧은 내레이션으로 말한다.
 
@@ -222,14 +222,21 @@ pub fn ridge(w: &World) -> Cutscene {
         }),
         n(|s| s.pro5_n1),
         pan(Some(back), 1.6),
-        n(|s| s.pro5_n2),
-        s(Nail, N, |s| s.pro5_1),
-        s(Popo, H, |s| s.pro5_2),
-        s(Nail, H, |s| s.pro5_3),
-        s(Popo, H, |s| s.pro5_4),
-        n(|s| s.pro5_n3),
-        pan(None, 1.0),
     ];
+    // 돌아본 큰 나무(0339): 그림이 들어서고, 둘의 말은 그림 위에서. 지도의 첫 줄은 다시 월드에서.
+    let beats = beats
+        .into_iter()
+        .chain(super::cut_to(Some(Illust::RidgeTree)).map(Beat::Do))
+        .chain([
+            n(|s| s.pro5_n2),
+            s(Nail, N, |s| s.pro5_1),
+            s(Popo, H, |s| s.pro5_2),
+            s(Nail, H, |s| s.pro5_3),
+            s(Popo, H, |s| s.pro5_4),
+        ])
+        .chain(super::cut_to(None).map(Beat::Do))
+        .chain([n(|s| s.pro5_n3), pan(None, 1.0)])
+        .collect();
     scene(w, beats)
 }
 

@@ -65,8 +65,8 @@ SHEETS = {
     # 등짐 진 포포(2장 마을 밖, 0338): 포포 원본(`popo_v1`)을 고쳐 그린 판이라 칸이 같다 — 상자·표지·눈은 포포 그대로.
     # 받은 두 안 가운데 A(나무 판 등짐이 32칸에서 또렷하다 — B는 붉은 천이 짙은 얼룩이 됐다)를 `popo_pack_v1.png`로,
     # B는 `popo_pack_v1b.png`(기록용). 받은 그림이 반 크기(512×190)라 두 배(nearest)로 키워 원본 상자에 꼭 맞춘다.
-    # 샘물 병(하늘색)은 작아 색표에 못 들어 원본에서 옮겨 칠한다(붉은 천은 나무 등짐과 색이 겹쳐 옮기지 않는다). 걷기 넷은 아직 없다 —
-    # 칸 6~9는 걷기 둘·서기로 채워 두고(`walk_fill`), 칸 10~13은 동작 넷(`acts` — 손 적시기·흔적 읽기·웅크려 숨기·엿보기).
+    # 샘물 병(하늘색)은 작아 색표에 못 들어 원본에서 옮겨 칠한다(붉은 천은 나무 등짐과 색이 겹쳐 옮기지 않는다). 걷기 넷(칸 6~9)은
+    # `popo_pack_walk_v1.png`(0339, `walk_ai.WALK["popo_pack"]`), 칸 10~13은 동작 넷(`acts` — 손 적시기·흔적 읽기·웅크려 숨기·엿보기).
     "popo_pack": dict(
         frames=dict(zip(NAMES, [(33, 12, 196, 184), (292, 21, 459, 184), (547, 11, 717, 185),
                                 (36, 200, 204, 375), (292, 200, 466, 375), (549, 200, 716, 375)])),
@@ -78,7 +78,6 @@ SHEETS = {
                 & (np.arange(r.shape[0])[:, None] < r.shape[0] * 0.3), (236, 190, 64), 3),
                (lambda r: (r[..., 2] > 170) & (r[..., 2] - r[..., 0] > 50) & (r[..., 1] > 120), (126, 196, 232), 3)],
         sparkle=(56, 61, 64),
-        walk_fill=["walk_a", "idle_a", "walk_b", "idle_a"],
         acts=dict(file="popo_pack_acts_v1.png", ref="wet", h=24, strip=12,
                   frames={"wet": (64, 96, 416, 464), "read": (536, 184, 976, 464), "hide": (1056, 192, 1488, 464),
                           "peek": (1568, 160, 1992, 464)}),
@@ -232,9 +231,6 @@ def build(name):
         wsrc = np.asarray(Image.open(walk_ai.source(name)).convert("RGB")).astype(int)
         walk = walk_ai.cells(name, sp.sources[0], CELL, FOOT, sp.palette_ref[1])
         plan += [(k, walk[k], wsrc, box) for k, box in zip(walk_ai.NAMES, walk_ai.WALK[name]["boxes"])]
-    elif "walk_fill" in SHEETS[name]:
-        done = dict((k, (c, b)) for k, c, _, b in plan)
-        plan += [(k, done[f][0], src, done[f][1]) for k, f in zip(walk_ai.NAMES, SHEETS[name]["walk_fill"])]
     for base in SHEETS[name].get("extra", []):
         plan.append((base, seat(spr[base], CELL, FOOT), src, SHEETS[name]["frames"][base]))
     if "acts" in SHEETS[name]:
