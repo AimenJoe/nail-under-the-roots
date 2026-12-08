@@ -503,6 +503,125 @@ const BELL_EDGE: Color = Color::new(0.42, 0.28, 0.10, 1.0);
 const SHADE: Color = Color::new(0.24, 0.46, 0.24, 1.0);
 
 /// 고르는 일의 자리(0354, 임시 코드 그림): 라미의 노란 끈 막대 · 큰 풀 속 모모의 방울 · 꽃 그늘. 바닥 다음, 배우 앞.
+/// 노란 끈 막대(라미의 샛길 0354·야영 자리의 건너가기 0356): 막대 3×14 + 외곽선(끝이 뾰족하게 땅에 박혔다),
+/// 꼭대기에 맨 노란 끈 두 가닥이 바람에 나부낀다. `c`는 땅에 박힌 자리.
+fn draw_ribbon_stake(c: Vec2, t: f32) {
+    draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x - 2.0, c.y - 10.0, 5.0, 14.0, STAKE_EDGE);
+    draw_rectangle(c.x - 1.0, c.y - 9.0, 3.0, 12.0, STAKE);
+    draw_rectangle(c.x - 1.0, c.y - 9.0, 1.0, 12.0, BOARD_LIT);
+    draw_rectangle(c.x, c.y + 4.0, 1.0, 1.0, STAKE_EDGE);
+    let flap = |ph: f32| ((t * 5.0 + ph).sin() * 1.5).round();
+    draw_rectangle(c.x - 2.0, c.y - 7.0, 5.0, 2.0, STRING);
+    for (row, ph) in [(0.0, 0.0), (1.0, 1.7)] {
+        let f = flap(ph);
+        draw_rectangle(c.x + 3.0, c.y - 7.0 + row, 2.0, 1.0, STRING);
+        draw_rectangle(
+            c.x + 5.0,
+            c.y - 7.0 + row + (f * 0.5).round(),
+            2.0,
+            1.0,
+            STRING,
+        );
+        draw_rectangle(c.x + 7.0, c.y - 7.0 + row + f, 1.0, 1.0, STRING);
+    }
+}
+
+const RUG: Color = Color::new(0.62, 0.26, 0.22, 1.0);
+const RUG_LIT: Color = Color::new(0.84, 0.58, 0.36, 1.0);
+const RUG_EDGE: Color = Color::new(0.28, 0.11, 0.10, 1.0);
+const BERRY: Color = Color::new(0.86, 0.20, 0.26, 1.0);
+const JAR: Color = Color::new(0.70, 0.84, 0.86, 1.0);
+const JAR_GLOW: Color = Color::new(1.0, 0.94, 0.46, 1.0);
+const MAP_PAPER: Color = Color::new(0.94, 0.86, 0.66, 1.0);
+const INK: Color = Color::new(0.44, 0.28, 0.16, 1.0);
+const MARK_RED: Color = Color::new(0.82, 0.22, 0.20, 1.0);
+
+/// 야영 자리의 물건(0356, 임시 코드 그림 — 모두 불투명한 점, 짙은 외곽선): 포포의 좌판 깔개·지도 돌·마을 길 표지·노란 끈 막대.
+/// 모닥불(꽃 그늘)은 원래 그림 그대로.
+pub(super) fn draw_camp_things(w: &World) {
+    use crate::world::CampThing;
+    for k in 0..w.camps().len() {
+        for (th, at) in w.camp_things(k) {
+            let c = at.round();
+            match th {
+                CampThing::Fire => {}
+                CampThing::Stall => draw_stall(c, w.time),
+                CampThing::Map => draw_map_stone(c),
+                CampThing::Sign => draw_home_sign(c),
+                CampThing::Hop => draw_ribbon_stake(c, w.time + k as f32),
+            }
+        }
+    }
+}
+
+/// 포포의 좌판: 줄무늬 깔개(17×9) 위에 산딸기 둘·씨앗 주머니·반딧불 병.
+fn draw_stall(c: Vec2, t: f32) {
+    draw_rectangle(c.x - 9.0, c.y + 4.0, 19.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x - 9.0, c.y - 5.0, 19.0, 9.0, RUG_EDGE);
+    draw_rectangle(c.x - 8.0, c.y - 4.0, 17.0, 7.0, RUG);
+    for dy in [-3.0, 1.0] {
+        draw_rectangle(c.x - 8.0, c.y + dy, 17.0, 1.0, RUG_LIT);
+    }
+    // 산딸기 둘.
+    for dx in [-6.0, -4.0] {
+        draw_rectangle(c.x + dx, c.y - 2.0, 2.0, 2.0, BERRY);
+    }
+    draw_rectangle(c.x - 5.0, c.y - 3.0, 1.0, 1.0, LEAF);
+    // 씨앗 주머니.
+    draw_rectangle(c.x - 1.0, c.y - 4.0, 4.0, 5.0, SEED_EDGE);
+    draw_rectangle(c.x, c.y - 3.0, 2.0, 3.0, SEED);
+    draw_rectangle(c.x, c.y - 5.0, 2.0, 1.0, SEED_EDGE);
+    // 반딧불 병: 꽁무니 빛이 천천히 깜박인다(빛은 더하지 않고 두 빛깔만 번갈아).
+    draw_rectangle(c.x + 4.0, c.y - 6.0, 5.0, 7.0, BELL_EDGE);
+    draw_rectangle(c.x + 5.0, c.y - 5.0, 3.0, 5.0, JAR);
+    let lit = (t * 2.0).sin() > -0.3;
+    draw_rectangle(
+        c.x + 6.0,
+        c.y - 3.0,
+        1.0,
+        2.0,
+        if lit { JAR_GLOW } else { BUD },
+    );
+    draw_rectangle(c.x + 5.0, c.y - 7.0, 3.0, 1.0, STAKE_EDGE);
+}
+
+/// 지도 돌: 납작한 돌(15×8) 위에 펴 둔 손 지도 — 길 한 줄과 붉은 표시.
+fn draw_map_stone(c: Vec2) {
+    draw_rectangle(c.x - 8.0, c.y + 4.0, 17.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x - 7.0, c.y - 3.0, 15.0, 7.0, STONE_EDGE);
+    draw_rectangle(c.x - 8.0, c.y - 2.0, 17.0, 5.0, STONE_EDGE);
+    draw_rectangle(c.x - 7.0, c.y - 2.0, 15.0, 5.0, STONE);
+    draw_rectangle(c.x - 6.0, c.y - 2.0, 6.0, 1.0, STONE_LIT);
+    // 종이(9×6): 외곽선 → 종이 → 길 → 붉은 X.
+    draw_rectangle(c.x - 5.0, c.y - 7.0, 11.0, 8.0, INK);
+    draw_rectangle(c.x - 4.0, c.y - 6.0, 9.0, 6.0, MAP_PAPER);
+    draw_rectangle(c.x - 3.0, c.y - 2.0, 3.0, 1.0, INK);
+    draw_rectangle(c.x, c.y - 3.0, 2.0, 1.0, INK);
+    draw_rectangle(c.x + 2.0, c.y - 4.0, 1.0, 1.0, INK);
+    draw_rectangle(c.x + 2.0, c.y - 5.0, 1.0, 1.0, MARK_RED);
+    draw_rectangle(c.x + 3.0, c.y - 4.0, 1.0, 1.0, MARK_RED);
+    draw_rectangle(c.x + 1.0, c.y - 6.0, 1.0, 1.0, MARK_RED);
+}
+
+/// 마을 길 표지: 막대 위 왼쪽(마을 쪽 — 들판의 서쪽 끝)을 가리키는 화살 판, 판에 작은 지붕 하나.
+fn draw_home_sign(c: Vec2) {
+    draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
+    draw_rectangle(c.x - 1.0, c.y - 10.0, 3.0, 15.0, BOARD_EDGE);
+    draw_rectangle(c.x, c.y - 9.0, 1.0, 13.0, BOARD_WOOD);
+    // 화살 판(13×6, 왼쪽 끝이 뾰족).
+    draw_rectangle(c.x - 6.0, c.y - 15.0, 13.0, 7.0, BOARD_EDGE);
+    draw_rectangle(c.x - 8.0, c.y - 13.0, 2.0, 3.0, BOARD_EDGE);
+    draw_rectangle(c.x - 9.0, c.y - 12.0, 1.0, 1.0, BOARD_EDGE);
+    draw_rectangle(c.x - 5.0, c.y - 14.0, 11.0, 5.0, BOARD_WOOD);
+    draw_rectangle(c.x - 7.0, c.y - 12.0, 2.0, 1.0, BOARD_WOOD);
+    draw_rectangle(c.x - 5.0, c.y - 14.0, 11.0, 1.0, BOARD_LIT);
+    // 지붕 하나(마을).
+    draw_rectangle(c.x + 1.0, c.y - 12.0, 3.0, 1.0, BOARD_EDGE);
+    draw_rectangle(c.x, c.y - 11.0, 5.0, 1.0, BOARD_EDGE);
+    draw_rectangle(c.x + 1.0, c.y - 10.0, 3.0, 1.0, RUG);
+}
+
 pub(super) fn draw_errands(w: &World) {
     let l = &w.adv.lore;
     if crate::lore::site_of(w.adv.region) != Some(crate::atlas::HILL) {
@@ -511,26 +630,7 @@ pub(super) fn draw_errands(w: &World) {
     if l.paths() >= 1 {
         for (i, at) in w.errand_marks(crate::errands::PATH_MARK).iter().enumerate() {
             let c = at.round();
-            // 막대 3×14 + 외곽선(끝이 뾰족하게 땅에 박혔다), 꼭대기에 맨 노란 끈 두 가닥이 바람에 나부낀다.
-            draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
-            draw_rectangle(c.x - 2.0, c.y - 10.0, 5.0, 14.0, STAKE_EDGE);
-            draw_rectangle(c.x - 1.0, c.y - 9.0, 3.0, 12.0, STAKE);
-            draw_rectangle(c.x - 1.0, c.y - 9.0, 1.0, 12.0, BOARD_LIT);
-            draw_rectangle(c.x, c.y + 4.0, 1.0, 1.0, STAKE_EDGE);
-            let flap = |ph: f32| ((w.time * 5.0 + i as f32 + ph).sin() * 1.5).round();
-            draw_rectangle(c.x - 2.0, c.y - 7.0, 5.0, 2.0, STRING);
-            for (row, ph) in [(0.0, 0.0), (1.0, 1.7)] {
-                let f = flap(ph);
-                draw_rectangle(c.x + 3.0, c.y - 7.0 + row, 2.0, 1.0, STRING);
-                draw_rectangle(
-                    c.x + 5.0,
-                    c.y - 7.0 + row + (f * 0.5).round(),
-                    2.0,
-                    1.0,
-                    STRING,
-                );
-                draw_rectangle(c.x + 7.0, c.y - 7.0 + row + f, 1.0, 1.0, STRING);
-            }
+            draw_ribbon_stake(c, w.time + i as f32);
             if l.paths() == 1 && !l.path_seen(i) {
                 draw_read_glint(c - vec2(-4.0, 14.0), w.time + i as f32 * 0.53);
             }

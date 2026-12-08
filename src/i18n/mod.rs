@@ -564,7 +564,7 @@ strings! {
     // 2장 걷는 지도(0332)
     atlas_title, atlas_enter, atlas_later, atlas_seen, atlas_close, atlas_tap, site_village, site_head, site_verge, site_hill, site_water, site_canopy, site_garden, site_beyond,
     // 2장 야영 자리(0333)
-    ia_rest, rest_title, rest_rest, rest_shop, rest_map, rest_home, toast_rested,
+    ia_rest, ia_stall, ia_map, ia_home, toast_rested,
     // 2장 프롤로그(0336, script.md P-1~P-5): pro<장면>_<차례>, 내레이션은 _n
     pro1_n1, pro1_1, pro1_2, pro1_n2, pro1_3, pro1_4, pro1_5, pro1_6, pro1_n3, pro1_7, pro1_8, pro1_n4, pro1_9, pro1_10, pro1_11, pro1_n5, pro1_12, pro1_13, pro1_14, pro2_1, pro2_2, pro2_3, pro2_4, pro2_5, pro2_6, pro2_7, pro2_8, pro2_9, pro2_10, pro2_11, pro3_n1, pro3_1, pro3_2, pro3_3, pro3_4, pro3_5, pro3_6, pro3_7, pro3_n2, pro4_n1, pro4_1, pro4_2, pro4_n2, pro4_3, pro4_4, pro4_5, pro4_6, pro5_n1, pro5_n2, pro5_1, pro5_2, pro5_3, pro5_4, pro5_n3,
     // 2장 햇볕 언덕(0342, script.md H-1~H-3): hill<장면>_<차례>, 라미의 한마디 rami_c*
@@ -574,7 +574,7 @@ strings! {
     // 외나무 마루(0349, script.md H-5·H-6): 황새의 이름 카드 card_stork, hill5_*·hill6_*
     card_stork, hill5_n1, hill5_1, hill5_2, hill5_3, hill5_4, hill5_5, hill5_n2, hill5_6, hill6_n1, hill6_n2, hill6_1, hill6_2, hill6_3, hill6_n3, hill6_4, hill6_5, hill6_n4, hill6_6, hill6_7, hill6_8, hill6_9, hill6_10, hill6_11, hill6_n5, hill6_12, hill6_13,
     // 바람 아래의 표지·원정대 귀환(0351, script.md H-7·H-8): hill7_*·hill8_*, 판자 곁 라미 rami_b*
-    hill7_1, hill7_2, hill7_3, hill7_4, hill7_n1, hill7_5, hill7_6, hill7_7, hill7_8, hill7_n2, hill8_1, hill8_2, hill8_3, hill8_n1, hill8_4, hill8_5, hill8_6, rami_b1, rami_b2, rami_s1, rami_s2, rami_d1, rami_d2, dudu_n, dudu_1, dudu_2, dudu_3, dudu_4, c2_hill_bori, c2_hill_momo, c2_hill_clover, cat_wild, jg_c2_open, jg_c2_open_d, jg_c2_rami, jg_c2_rami_d, jg_c2_seeds, jg_c2_seeds_d, jg_c2_together, jg_c2_together_d, jg_c2_hill, jg_c2_hill_d, h_wild, h_wild_d, h_grass, h_grass_d, h_ledge, h_ledge_d, h_read, h_read_d, h_together, h_together_d, h_guard, h_guard_d, rami_pa1, rami_pa2, paths_popo, rami_pa4, rami_pw1, rami_pd1, path_0, path_1, path_2, path_drawn, path_done, bloom_0, bloom_1, bloom_2, bloom_all, bee_1, charm_1, ia_cave, ia_out, cave_1, c2_momo_ask, c2_momo_thanks, rest_hop, camp_mouth, camp_ridge, camp_field, camp_shade, vn_bloom, vn_bloom_d, vn_chime, vn_chime_d,
+    hill7_1, hill7_2, hill7_3, hill7_4, hill7_n1, hill7_5, hill7_6, hill7_7, hill7_8, hill7_n2, hill8_1, hill8_2, hill8_3, hill8_n1, hill8_4, hill8_5, hill8_6, rami_b1, rami_b2, rami_s1, rami_s2, rami_d1, rami_d2, dudu_n, dudu_1, dudu_2, dudu_3, dudu_4, c2_hill_bori, c2_hill_momo, c2_hill_clover, cat_wild, jg_c2_open, jg_c2_open_d, jg_c2_rami, jg_c2_rami_d, jg_c2_seeds, jg_c2_seeds_d, jg_c2_together, jg_c2_together_d, jg_c2_hill, jg_c2_hill_d, h_wild, h_wild_d, h_grass, h_grass_d, h_ledge, h_ledge_d, h_read, h_read_d, h_together, h_together_d, h_guard, h_guard_d, rami_pa1, rami_pa2, paths_popo, rami_pa4, rami_pw1, rami_pd1, path_0, path_1, path_2, path_drawn, path_done, bloom_0, bloom_1, bloom_2, bloom_all, bee_1, charm_1, ia_cave, ia_out, cave_1, c2_momo_ask, c2_momo_thanks, ia_hop, toast_no_hop, camp_mouth, camp_ridge, camp_field, camp_shade, vn_bloom, vn_bloom_d, vn_chime, vn_chime_d,
 }
 
 #[cfg(test)]

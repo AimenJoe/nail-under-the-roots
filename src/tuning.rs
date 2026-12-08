@@ -1028,6 +1028,8 @@ pub const PRICE_CHARM: u32 = 12;
 pub const PACK_SEEDS: u32 = 2;
 /// 이웃 곁에서 말 걸기 버튼이 먹히는 거리(px).
 pub const INTERACT_RADIUS: f32 = 22.0;
+/// 야영 자리 물건(0356)끼리 떨어진 거리(px) — 말풍선이 선 자리로 갈린다.
+pub const CAMP_THING_GAP: f32 = 26.0;
 /// 들판에서 찾은 굴(0355)의 싸움방 수 — 짧은 한 판(명세 S6 "방 5~7").
 pub const CAVE_ROOMS: usize = 6;
 

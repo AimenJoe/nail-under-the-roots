@@ -3,7 +3,7 @@
 //! 읽는다), 월드는 일어난 일(`AdvEvent::PathSeen`·`BeeDown`·`CharmFound`)만 알린다. 키는 바꾸지 않는다(0041).
 //!
 //! - 라미의 샛길: 귀환(H-8) 뒤 판자 곁의 라미가 부탁 → 언덕의 표시 막대 셋(`PATH_MARK`)에 닿으면 하나씩 → 셋이면 끝,
-//!   그 지역의 야영 자리 사이를 건너다닌다(쉬기 창 `Row::Hop`).
+//!   그 지역의 야영 자리 사이를 건너다닌다(모닥불 곁 노란 끈 막대 `CampThing::Hop`, 0356).
 //! - 씨앗 자람: 읽은 낯선 씨앗마다 나들이에서 돌아올 때 한 단계(`GROW_FULL`에서 꽃) — 꽃은 읽을 것(`lore::BLOOMS`),
 //!   셋을 다 읽으면 마을 수첩에 한 쪽.
 //! - 숨은 싸움: 꽃 둔덕의 호박벌을 이기면 그 꽃이 쉼 자리(꽃 그늘 — 야영 자리 하나 더)가 되고 씨앗을 떨군다.
@@ -109,7 +109,7 @@ pub fn hops_here(site: usize, l: &crate::lore::Lore) -> bool {
     site == crate::atlas::HILL && l.paths() == 2
 }
 
-/// 야영 자리의 이름(쉬기 창의 건너가기 줄): 지역 지도의 모닥불 차례(위 → 아래) + 꽃 그늘.
+/// 야영 자리의 이름(건너가기 막대의 말풍선): 지역 지도의 모닥불 차례(위 → 아래) + 꽃 그늘.
 pub fn camp_name(site: usize, camp: usize) -> Option<crate::i18n::Tr> {
     const HILL_CAMPS: [crate::i18n::Tr; 4] = [
         |s| s.camp_mouth,

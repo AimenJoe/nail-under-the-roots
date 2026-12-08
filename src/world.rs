@@ -17,7 +17,9 @@ use crate::sfx;
 use crate::tuning as t;
 
 pub mod toss;
+pub use camp::CampThing;
 pub use toss::Toss;
+mod camp;
 mod cave;
 mod deep;
 mod fx;

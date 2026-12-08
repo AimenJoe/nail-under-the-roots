@@ -126,7 +126,7 @@ impl World {
             }
         }
         // 야영 자리에 닿았다(S2 "감"): 곁에 들어선 순간 한 번.
-        let near = self.camp_near();
+        let near = self.camp_near().map(|(k, _)| k);
         if near != self.camp_at {
             self.camp_at = near;
             if let Some(i) = near {
@@ -258,15 +258,7 @@ impl World {
             .collect()
     }
 
-    /// 곁의 야영 자리(모닥불이 막혀 있어 말 걸기보다 조금 넉넉히).
-    pub(crate) fn camp_near(&self) -> Option<usize> {
-        let p = self.player.pos;
-        self.camps()
-            .iter()
-            .position(|c| c.distance(p) < t::INTERACT_RADIUS + 6.0)
-    }
-
-    /// 야영 자리에서 쉰다(S1 쉬기 창): 체력이 다 차고, 쓰러지면 여기서 깬다(모닥불 앞).
+    /// 야영 자리에서 쉰다(모닥불, 0333·0356): 체력이 다 차고, 쓰러지면 여기서 깬다(모닥불 앞).
     pub fn rest_at(&mut self, camp: usize) {
         let Some(c) = self.camps().get(camp).copied() else {
             return;
@@ -355,7 +347,7 @@ impl World {
 
     /// 걷는 지도에서 자리를 골라 들어간다(T1): 지도가 열린 동안 멈춰 있던 어두운 전환이 이어지며 그곳으로 건너간다.
     /// 전환이 없으면(시험) 바로 건너간다.
-    /// 쉬기 창에서 연 지도처럼 전환 밖에서 고르면, 어두워졌다가 건너간다.
+    /// 지도 돌에서 연 지도처럼 전환 밖에서 고르면, 어두워졌다가 건너간다.
     pub fn atlas_enter(&mut self, way: wild::Way) {
         self.adv.way = Some(way);
         if self.adv.fade.is_some() {

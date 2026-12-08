@@ -1,54 +1,60 @@
-//! 2장 나들이의 야영 자리 쉬기 창(S1, 0333): 쉬기 · 포포의 좌판 · 지도 펴기 · 마을로 돌아가기. 뒤로 닫기.
+//! 2장 나들이(0333): 야영 자리의 물건(0356 — 모닥불·좌판 깔개·지도 돌·마을 길 표지·노란 끈 막대)과 들판의 일.
 //! 쉬면 체력이 다 차고 쓰러지면 여기서 깬다(`World::rest_at`), 기록에 `c2.camp.<자리>.<몇째>`.
 
 use super::*;
 use crate::atlas::{self, SITES};
-
-/// 쉬기 창의 줄(차례 = 화면 차례).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Row {
-    Rest,
-    /// 다른 야영 자리로 건너간다(라미의 샛길, 0354) — 그 자리 번호.
-    Hop(usize),
-    Shop,
-    Map,
-    Home,
-}
-
-fn label(r: Row, s: &crate::i18n::Strings, site: Option<usize>) -> String {
-    match r {
-        Row::Rest => s.rest_rest.to_string(),
-        Row::Hop(c) => {
-            let name = site
-                .and_then(|k| crate::errands::camp_name(k, c))
-                .map_or("?", |t| t(s));
-            crate::i18n::fill(s.rest_hop, &[&name])
-        }
-        Row::Shop => s.rest_shop.to_string(),
-        Row::Map => s.rest_map.to_string(),
-        Row::Home => s.rest_home.to_string(),
-    }
-}
+use crate::world::CampThing;
 
 impl App {
-    pub(super) fn open_rest(&mut self, camp: usize) {
+    /// 야영 자리의 물건(0356)을 썼다: 모닥불 = 쉬기, 좌판 깔개 = 포포의 좌판, 지도 돌 = 걷는 지도, 표지 = 마을로,
+    /// 노란 끈 막대 = 건너가기. 0333의 쉬기 창 줄 하나하나가 물건 하나다.
+    pub(super) fn use_camp(&mut self, camp: usize, thing: CampThing) {
         self.rest_camp = camp;
-        self.world.freeze();
-        self.scene = Scene::Rest { row: 0 };
-    }
-
-    /// 쉬기 창의 줄: 라미의 샛길이 끝난 지역이면 닿아 본 다음 야영 자리로 건너가는 줄이 쉬기 다음에(0354).
-    fn rest_rows(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Rest];
-        if let Some(c) = self.hop_target() {
-            rows.push(Row::Hop(c));
+        let site = self.world.adv.region.and_then(atlas::site_of_region);
+        match thing {
+            CampThing::Fire => {
+                self.world.rest_at(camp);
+                if let Some(id) = site.and_then(|s| SITES[s].id) {
+                    self.profile.set(&atlas::camp_key(id, camp));
+                }
+                // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
+                self.save_progress(true);
+                self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
+                self.sfx.play(crate::sfx::Id::Heal);
+            }
+            CampThing::Hop => match self.hop_target() {
+                Some(c) => {
+                    // 건너간 자리에서 쉰 것으로(체력·깰 자리) — 건너가기는 쉬기의 한 갈래다.
+                    self.world.hop_to(c);
+                    self.rest_camp = c;
+                    self.world.rest_at(c);
+                    self.save_progress(true);
+                    self.sfx.play(crate::sfx::Id::Heal);
+                }
+                None => self.world.juice.toast = Some((|s| s.toast_no_hop, 3.0)),
+            },
+            CampThing::Stall => {
+                self.world.freeze();
+                self.shop_cursor = 0;
+                self.shop_ask = None;
+                self.shop_msg = None;
+                self.scene = Scene::Shop;
+            }
+            CampThing::Map => {
+                if let Some(s) = site {
+                    self.open_atlas(s);
+                }
+            }
+            CampThing::Sign => {
+                if let Some(way) = SITES[atlas::VILLAGE].enter {
+                    self.world.atlas_enter(way);
+                }
+            }
         }
-        rows.extend([Row::Shop, Row::Map, Row::Home]);
-        rows
     }
 
-    /// 건너갈 야영 자리: 이 지역의 샛길이 다 지도에 들어갔으면, 지금 자리 다음으로 닿아 본 자리(차례로 돈다).
-    fn hop_target(&self) -> Option<usize> {
+    /// 건너갈 야영 자리: 이 지역의 샛길이 다 지도에 들어갔으면, 지금 자리 다음으로 쉬어 본 자리(차례로 돈다).
+    pub(super) fn hop_target(&self) -> Option<usize> {
         let site = self.world.adv.region.and_then(atlas::site_of_region)?;
         if !crate::errands::hops_here(site, &self.world.adv.lore) {
             return None;
@@ -58,70 +64,6 @@ impl App {
         (1..n)
             .map(|k| (self.rest_camp + k) % n)
             .find(|&c| self.profile.flag(&atlas::camp_key(id, c)))
-    }
-
-    pub(super) fn update_rest(&mut self, a: &Actions, tap_hit: Option<Hit>, row: usize) {
-        let rows = self.rest_rows();
-        let n = rows.len();
-        let mut row = row;
-        if a.up {
-            row = (row + n - 1) % n;
-        }
-        if a.down {
-            row = (row + 1) % n;
-        }
-        let mut go = a.confirm;
-        if let Some(Hit::RestRow(i)) = tap_hit {
-            go = row == i;
-            row = i;
-        }
-        self.scene = Scene::Rest { row };
-        if a.cancel || a.menu || tap_hit == Some(Hit::Close) {
-            self.scene = Scene::Game;
-            return;
-        }
-        if !go {
-            return;
-        }
-        let site = self.world.adv.region.and_then(atlas::site_of_region);
-        match rows[row.min(n - 1)] {
-            Row::Rest => {
-                self.world.rest_at(self.rest_camp);
-                if let Some(id) = site.and_then(|s| SITES[s].id) {
-                    self.profile.set(&atlas::camp_key(id, self.rest_camp));
-                }
-                // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
-                self.save_progress(true);
-                self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
-                self.sfx.play(crate::sfx::Id::Heal);
-                self.scene = Scene::Game;
-            }
-            Row::Hop(c) => {
-                // 건너간 자리에서 쉰 것으로(체력·깰 자리) — 건너가기는 쉬기의 한 갈래다.
-                self.world.hop_to(c);
-                self.rest_camp = c;
-                self.world.rest_at(c);
-                self.save_progress(true);
-                self.sfx.play(crate::sfx::Id::Heal);
-                self.scene = Scene::Rest { row: 0 };
-            }
-            Row::Shop => {
-                self.shop_cursor = 0;
-                self.shop_ask = None;
-                self.shop_msg = None;
-                self.scene = Scene::Shop;
-            }
-            Row::Map => match site {
-                Some(s) => self.open_atlas(s),
-                None => self.scene = Scene::Game,
-            },
-            Row::Home => {
-                self.scene = Scene::Game;
-                if let Some(way) = SITES[atlas::VILLAGE].enter {
-                    self.world.atlas_enter(way);
-                }
-            }
-        }
     }
 
     /// 야영 자리에 닿았다(S2 "감", 0333): 그 지역이 지도에 이름과 그림으로, 그 자리는 곧장 갈 수 있는 자리로 적는다.
@@ -348,41 +290,5 @@ impl App {
             self.clear_run();
         }
         self.sync_village();
-    }
-
-    pub(super) fn draw_rest(&mut self, ui: &Ui, row: usize) {
-        let s = i18n::s();
-        let rows = self.rest_rows();
-        let site = self.world.adv.region.and_then(atlas::site_of_region);
-        let w = rows
-            .iter()
-            .map(|&r| ui.text_w(&label(r, s, site), FONT_PX))
-            .fold(ui.text_w(s.rest_title, FONT_PX), f32::max)
-            + 40.0;
-        let h = 26.0 + rows.len() as f32 * 16.0;
-        let panel = Rect::new(160.0 - w / 2.0, 90.0 - h / 2.0, w, h);
-        ui.panel(panel, Some(s.rest_title));
-        self.close_button(ui, panel);
-        for (i, &r) in rows.iter().enumerate() {
-            let rr = Rect::new(
-                panel.x + 6.0,
-                panel.y + 20.0 + i as f32 * 16.0,
-                panel.w - 12.0,
-                14.0,
-            );
-            self.hits.push((rr, Hit::RestRow(i)));
-            let on = i == row;
-            if on {
-                ui.rect(rr, ui::PANEL_LIGHT);
-                ui.rect_lines(rr, ui::ACCENT);
-            }
-            ui.text(
-                &label(r, s, site),
-                rr.x + 6.0,
-                ui::mid_y(rr),
-                FONT_PX,
-                if on { ui::ACCENT } else { ui::TEXT },
-            );
-        }
     }
 }

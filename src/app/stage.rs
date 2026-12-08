@@ -16,6 +16,7 @@ use crate::items::Consumable;
 use crate::route::{NodeKind, Route};
 use crate::tuning as t;
 use crate::ui::{self, Ui, FONT_PX};
+use crate::world::CampThing;
 use crate::world::{Gift, Who};
 
 /// 가게 물건.
@@ -602,7 +603,8 @@ impl App {
             Interact::Dream => self.open_dream(),
             // 텃밭(0304 G1): 마을 창의 텃밭 탭.
             Interact::Garden(i) => self.open_garden(i),
-            Interact::Camp(i) => self.open_rest(i),
+            // 야영 자리의 물건(0356).
+            Interact::Camp(i, th) => self.use_camp(i, th),
             // 들판의 굴 어귀(0355).
             Interact::Cave => self.world.enter_cave(),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
@@ -1157,7 +1159,13 @@ impl App {
             Interact::Tree => s.ia_tree,
             Interact::Dream => s.ia_dream,
             Interact::Garden(_) => s.ia_garden,
-            Interact::Camp(_) => s.ia_rest,
+            Interact::Camp(_, CampThing::Fire) => s.ia_rest,
+            Interact::Camp(_, CampThing::Stall) => s.ia_stall,
+            Interact::Camp(_, CampThing::Map) => s.ia_map,
+            Interact::Camp(_, CampThing::Sign) => s.ia_home,
+            // 갈 자리가 아직 없으면 막대를 살펴보기(쓰면 알림).
+            Interact::Camp(_, CampThing::Hop) if self.hop_target().is_some() => s.ia_hop,
+            Interact::Camp(_, CampThing::Hop) => s.ia_look,
             Interact::Cave => s.ia_cave,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
@@ -1168,7 +1176,18 @@ impl App {
             Interact::Exit if w.in_cave() => s.ia_out,
             Interact::Exit => s.ia_descend,
         };
-        let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);
+        // 건너가기 막대는 갈 자리 이름까지(0356 — 없으면 막대만).
+        let hop = match i {
+            Interact::Camp(_, CampThing::Hop) => self
+                .hop_target()
+                .and_then(|c| {
+                    let site = w.adv.region.and_then(crate::atlas::site_of_region)?;
+                    crate::errands::camp_name(site, c)
+                })
+                .map_or(String::new(), |t| t(s).to_string()),
+            _ => String::new(),
+        };
+        let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack)), &hop]);
         let p = (anchor - w.adv.cam - crate::view::margin()).round();
         let tw = ui.text_w(&text, FONT_PX) + 8.0;
         let mut r = Rect::new(
@@ -1340,6 +1359,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::CampThing;
 
     /// 길 지도(0156): 어떤 시드·길이든 칸이 위아래 끝에 붙지 않고, 같은 층 칸끼리 겹치지 않는다.
     #[test]

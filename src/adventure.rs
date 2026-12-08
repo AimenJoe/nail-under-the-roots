@@ -203,8 +203,8 @@ pub enum Interact {
     Exit,
     /// 마을 텃밭 칸(0304 G1, `garden.rs`): 마을 창의 텃밭 탭을 그 칸에 맞춰 연다.
     Garden(usize),
-    /// 2장 야영 자리(S1, 0333): 지역 지도의 모닥불(그 지역 안 몇째) — 쉬기 창.
-    Camp(usize),
+    /// 2장 야영 자리(S1, 0333): 지역 지도의 모닥불(그 지역 안 몇째)과 그 둘레의 물건 하나(0356).
+    Camp(usize, crate::world::CampThing),
     /// 2장 들판의 사람(0342): 말 걸기.
     Meet(crate::lore::Folk),
     /// 2장 읽을 것(0342, `lore::READS` 번호): 포포가 읽는다.
@@ -662,8 +662,8 @@ impl World {
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
         }
-        if let Some(i) = self.camp_near() {
-            return Some(Interact::Camp(i));
+        if let Some((i, th)) = self.camp_near() {
+            return Some(Interact::Camp(i, th));
         }
         // 2장 들판(0342): 사람에게 말 걸기, 읽을 것(포포가 읽는 동안은 없다).
         if self.adv.place == Place::Wild {
@@ -775,9 +775,14 @@ impl World {
     /// 확인 말풍선을 띄울 자리(이웃·자리·길 위).
     pub fn interact_anchor(&self) -> Option<Vec2> {
         let p = self.player.pos;
-        // 야영 자리(0333)는 모닥불이 막혀 있어 조금 넉넉히 — `camp_near`와 같은 거리.
-        if let Some(i) = self.camp_near() {
-            return Some(self.camps()[i] - vec2(0.0, 14.0));
+        // 야영 자리의 물건(0356): 그 물건 위에(모닥불은 막혀 있어 조금 넉넉히 — `camp_near`와 같은 거리).
+        if let Some((i, th)) = self.camp_near() {
+            let at = self
+                .camp_things(i)
+                .into_iter()
+                .find(|(t, _)| *t == th)
+                .map_or(self.camps()[i], |(_, q)| q);
+            return Some(at - vec2(0.0, 14.0));
         }
         let mut best: Option<(f32, Vec2)> = None;
         let mut consider = |q: Vec2, up: f32| {

@@ -305,6 +305,7 @@ pub(super) fn draw_grid_art(
         draw_reads(w);
         super::wild::draw_errands(w);
         super::wild::draw_cave_mouth(w);
+        super::wild::draw_camp_things(w);
     }
     let (x0, y0) = (
         (cam.x / 16.0).floor() as i32 - 1,
