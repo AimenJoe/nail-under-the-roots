@@ -260,6 +260,8 @@ pub struct Adventure {
     pub heart_sold: bool,
     /// 이번 런(월드)에서 윙크하는 내려가기를 이미 보였나(0327 — 첫 내려가기만, 되풀이하면 늘어진다).
     pub dig_winked: bool,
+    /// 뿌리 문이 이 월드에서 열린 때(`World::time`, 0341) — 열리는 중 칸을 잠깐 보인다. 처음부터 열린 마을은 None.
+    pub root_door_opened: Option<f32>,
     /// 마을이면 그 모습(이웃·꾸미기·나무)과 자리 표시(0045).
     pub village: Option<crate::village::State>,
     /// 2장 들판에 나가 있는 동안 돌아갈 마을의 모습(뿌리 문으로 돌아오면 이것으로 마을을 다시 세운다).
@@ -1228,6 +1230,9 @@ impl World {
     /// 뿌리 문을 연다(프롤로그 P-3의 `Cue::RootOpen`, 건너뛰어도). 마을이 아니면 아무것도 안 한다.
     pub fn open_root_door(&mut self) {
         if let Some(v) = self.adv.village.as_mut() {
+            if !v.root_door {
+                self.adv.root_door_opened = Some(self.time);
+            }
             v.root_door = true;
             self.sync_village_blockers();
         }

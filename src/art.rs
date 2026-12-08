@@ -58,6 +58,9 @@ pub struct Art {
     /// 굴의 것 다섯(tools/art/den_ai.py, 사장 2026-12-01): 24칸(`DEN_*`) — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴.
     #[allow(dead_code)]
     pub den: Option<Texture2D>,
+    /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
+    #[allow(dead_code)]
+    pub root_door: Option<Texture2D>,
     /// 고유 재주 셋(tools/art/sig_ai.py, 사장 2026-12-01): 16칸 — 독 발톱·가시 발·갈라지는 열매. `draw_sig_art`가 읽는다(재주 나무 칸).
     #[allow(dead_code)]
     pub sig: Option<Texture2D>,
@@ -302,6 +305,12 @@ pub const DEN_DRILL: u32 = 4;
 /// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
 pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
 
+/// 마을 뒤편 뿌리 문(`assets/art/root_door.png`, `tools/art/root_door_ai.py`, 0341): 44칸 한 줄, 칸 바닥에 앉아 있다.
+pub const ROOT_DOOR_CELL: f32 = 44.0;
+pub const ROOT_DOOR_CLOSED: u32 = 0;
+pub const ROOT_DOOR_OPENING: u32 = 1;
+pub const ROOT_DOOR_OPEN: u32 = 2;
+
 /// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 셋 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토).
 /// 재주 나무의 다른 칸은 동작 그림 × 바뀌는 것으로 그리고(`app/tree.rs`), 고유 재주만 물건에 가까워 그림이다.
 pub const SIG_H: [f32; 3] = [15.0, 15.0, 12.0];
@@ -322,6 +331,34 @@ thread_local! {
     static QUEST: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 굴의 것 그림의 약한 손잡이(주인은 `Art::den`).
     static DEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
+    static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 뿌리 문 한 칸(`ROOT_DOOR_*`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄 바로 아래)에 그린다. 없으면 false.
+pub fn draw_root_door_art(frame: u32, feet: Vec2) -> bool {
+    ROOT_DOOR.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - ROOT_DOOR_CELL / 2.0).round(),
+            (feet.y - ROOT_DOOR_CELL).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * ROOT_DOOR_CELL,
+                    0.0,
+                    ROOT_DOOR_CELL,
+                    ROOT_DOOR_CELL,
+                ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 부탁 물건 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 코드 그림).
@@ -603,6 +640,7 @@ impl Art {
                 "art/charms.png",
                 "art/quests.png",
                 "art/den.png",
+                "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
                 "art/strata.png",
@@ -686,6 +724,11 @@ impl Art {
             d.set_filter(FilterMode::Nearest);
         }
         DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
+        let root_door = crate::loading::texture("art/root_door.png").await.ok();
+        if let Some(d) = &root_door {
+            d.set_filter(FilterMode::Nearest);
+        }
+        ROOT_DOOR.with(|c| *c.borrow_mut() = root_door.as_ref().map(|t| t.weak_clone()));
         let sig = crate::loading::texture("art/sig.png").await.ok();
         if let Some(s) = &sig {
             s.set_filter(FilterMode::Nearest);
@@ -774,6 +817,7 @@ impl Art {
             charms,
             quests,
             den,
+            root_door,
             sig,
             tree,
             digs,
@@ -1518,6 +1562,21 @@ mod tests {
         let r = rows(DEN_DRILL);
         let (top, bottom) = (r[0], cell - 1 - *r.last().unwrap());
         assert!(top.abs_diff(bottom) <= 1, "드릴은 한가운데({top}·{bottom})");
+    }
+
+    /// 뿌리 문 시트(`root_door.png`): 세 칸, 모두 칸 맨 아랫줄에 앉는다(벽의 아랫줄에 맞춰 그린다).
+    #[test]
+    fn root_door_cells_sit_on_the_floor() {
+        let img = Image::from_file_with_format(include_bytes!("../assets/art/root_door.png"), None)
+            .unwrap();
+        let cell = ROOT_DOOR_CELL as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * 3, cell));
+        for f in [ROOT_DOOR_CLOSED, ROOT_DOOR_OPENING, ROOT_DOOR_OPEN] {
+            assert!(
+                (0..cell).any(|x| img.get_pixel(f * cell + x, cell - 1).a > 0.5),
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+        }
     }
 
     fn item_cells_match(img: &Image, heights: &[f32]) {

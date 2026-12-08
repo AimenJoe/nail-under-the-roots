@@ -395,15 +395,33 @@ pub(super) fn draw_grid_art(
     draw_root_door(w);
 }
 
-/// 2장 마을 뒤편 뿌리 문(`wild::ROOT_DOOR`, `c2.open`이면 트인다): 어두운 굴 어귀 + 뿌리 테. 코드 대역 — 그림은 프롤로그(M3)와 함께 청한다.
-/// 불투명 색만(보통 섞기의 반투명은 풀 위에서 얼룩이 된다 — KB `guides/pixel-art-without-an-artist.md`).
+/// 마을 뒤편 뿌리 문(`wild::ROOT_DOOR`, 그림 `art::ROOT_DOOR_*`, 0341): 벽의 맨 아랫줄에 앉힌다. 닫힌 문은 1장 마을에도
+/// 늘 보이고(큰 나무 뒤의 닫힌 문 — 2장의 복선), `c2.open`이면 열림. 장면 속에서 열리면(`Adventure::root_door_opened`)
+/// `ROOT_DOOR_SWING`초 동안 열리는 중 칸. 그림이 없으면 옛 코드 그림(열렸을 때만).
 fn draw_root_door(w: &World) {
-    if w.adv.place != crate::adventure::Place::Village
-        || !w.adv.village.is_some_and(|v| v.root_door)
-    {
+    if w.adv.place != crate::adventure::Place::Village {
         return;
     }
+    let open = w.adv.village.is_some_and(|v| v.root_door);
     let (cx, cy) = crate::wild::ROOT_DOOR;
+    let feet = vec2(cx as f32 * 16.0 + 8.0, (cy + 1) as f32 * 16.0);
+    let frame = match (open, w.adv.root_door_opened) {
+        (false, _) => crate::art::ROOT_DOOR_CLOSED,
+        (true, Some(at)) if w.time - at < ROOT_DOOR_SWING => crate::art::ROOT_DOOR_OPENING,
+        (true, _) => crate::art::ROOT_DOOR_OPEN,
+    };
+    if crate::art::draw_root_door_art(frame, feet) || !open {
+        return;
+    }
+    draw_root_door_fallback(cx, cy);
+}
+
+/// 뿌리 문이 열리는 동안 열리는 중 칸을 보이는 시간(초) — 콩이가 미는 흙먼지(`Cue::RootOpen`)와 같은 길이쯤.
+const ROOT_DOOR_SWING: f32 = 0.5;
+
+/// 뿌리 문 그림이 없을 때(옛 코드 대역): 어두운 굴 어귀 + 뿌리 테. 불투명 색만(보통 섞기의 반투명은 풀 위에서 얼룩이 된다 —
+/// KB `guides/pixel-art-without-an-artist.md`).
+fn draw_root_door_fallback(cx: usize, cy: usize) {
     let (x0, y0) = (cx as f32 * 16.0, cy as f32 * 16.0);
     let dark = Color::new(0.09, 0.07, 0.07, 1.0);
     let root = Color::new(0.47, 0.33, 0.21, 1.0);
