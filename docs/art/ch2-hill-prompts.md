@@ -593,3 +593,77 @@ Bottom right: surprised, eyes wide, ears straight up.
 Exactly four panels and exactly one pup in each panel. Thin straight gaps of the background color between the panels,
 no borders, no text, no labels. Aspect ratio 1:1.
 ```
+
+## 10. 언덕의 남은 코드 그림(2026-12-08, ◆3 설문 "지금 언덕 소품 시트 한 장으로")
+지금 코드로 그리는 언덕의 것을 원본으로 바꾼다. 틀은 9-2(야영 자리 물건)와 같다 — 한 줄, 그림 사이 띄움, 닫힌 외곽선, 마젠타 바탕.
+**갇힌 무리는 어린 들쥐로 바꾼다**(Claude 정함 2026-12-08): 지금 그림은 진딧물 꼴 초록 벌레(임시)였는데, H-4가 "작은 짐승들 사이에서"이고 말하는 이가 작은 들쥐(9-3 초상화)다 — 지킬 것이 무리의 새끼들이면 털기(개미가 파헤친다)가 더 아프고, 초상화와 몸이 이어진다.
+
+| 받는 것 | 붙일 그림 | 받은 원본 이름 | 지금 코드 그림 |
+|---|---|---|---|
+| 10-1 어린 들쥐(갇힌 무리) 네 칸 | `sheets/pup_portraits_v1.png` + `sprites/ref/ref_hub_style.png` | `sprites/pup_v1.png` | `draw_herd_bug` |
+| 10-2 언덕의 작은 것 여섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_small_v1.png` | `draw_read_seed`·`draw_sprout`(셋)·`draw_bloom_clump`·방울(`draw_errands`)·`draw_branch` |
+| 10-3 언덕의 큰 것 다섯 | `sprites/ref/ref_hub_style.png` | `sprites/hill_big_v1.png` | `draw_nest`(온전·반쪽)·`draw_mark_stone`(읽기 전·뒤)·`draw_board` |
+
+### 10-1. 어린 들쥐(갇힌 무리) 네 칸
+```
+Using the attached portraits of the field mouse pup as the character reference and the attached sprites as the STYLE reference,
+draw a small sprite sheet of the SAME pup character for a cute top-down action game, seen from the same top-down three-quarter
+view as the style sprites: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left.
+The pup is tiny: about HALF as tall as the mole in the style reference. Light golden-brown fur, cream belly, oversized round ears
+with pink insides, a tiny pink nose, big shiny dark eyes, a little tuft of fur on top of the head, a small green leaf scarf.
+Keep it SIMPLE and BOLD for a very small sprite: at most 5 colors, every part at least 3 blocks thick, no thin whiskers.
+One row of FOUR frames, the same pup at the same size in every frame, all facing slightly to the right, well separated:
+1. Sitting, paws together, ears up.
+2. Sitting, huddled and scared, ears flat back, eyes squeezed shut.
+3. Walking, left foot forward.
+4. Walking, right foot forward.
+Background: solid pure MAGENTA (#FF00FF). No text, no shadows, no glow, no ground.
+Every frame must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+```
+
+### 10-2. 언덕의 작은 것 여섯
+```
+Draw six new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown VERY SMALL in the game, on bright green grass, so keep them SIMPLE and BOLD: big chunky shapes,
+at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick. Do NOT make anything green-on-green: give every leaf a dark outline.
+Sizes compared to the mole in the reference: 1 is a quarter of the mole, 2 to 4 grow from a quarter to half of the mole,
+5 is a quarter of the mole, 6 is as wide as the mole and a quarter as tall.
+Do NOT use pink or purple in any of the objects.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, six objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no grass around them, no characters.
+1. Strange seed: one plump oval seed lying on its side, warm chestnut brown, one cream white speck on top. Clearly a seed, not a stone.
+2. Sprout: a tiny stem with two round seed leaves, standing up.
+3. Bud: the same stem, a little taller, with two leaves and one closed round flower bud on top.
+4. Hill flowers: a small clump of THREE open flowers on short stems, one orange, one pale yellow, one lavender blue, each with a dark center.
+5. Little bell: one round brass bell with a short loop of bright red string on top.
+6. Fallen branch: one short forked branch lying down, light brown bark, two side twigs with a few small leaves.
+```
+
+### 10-3. 언덕의 큰 것 다섯
+```
+Draw five new game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: big chunky shapes, at most 5 colors each, one bright highlight, a thick clear silhouette,
+NO thin lines, NO tiny details. Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 and 2 are two moles wide and one mole tall, 3 and 4 are one and a half moles wide
+and half a mole tall, 5 is one and a half moles wide and one and a half moles tall.
+Do NOT use pink or purple in any of the objects.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no grass, no tree, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Big stork nest: a wide messy bowl of thick sticks and twigs woven together, a few sticks poking out at the sides, empty inside.
+2. The same nest half pulled apart: only the left half is still there, the right side is gone, with a few loose sticks hanging off the broken edge.
+3. Flat mark stone: a low flat grey stone with three short carved lines on top that all lead into one carved water drop shape.
+4. The same flat mark stone after it was read: the carved lines and the water drop now hold a little bright blue water.
+5. Notice board: two short wooden posts holding one wide plank, and a sheet of cream paper pinned on the plank with a simple drawing:
+   a green hill, a brown dotted path, and one small blue water drop in the empty right corner.
+```
