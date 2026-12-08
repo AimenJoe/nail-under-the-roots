@@ -505,4 +505,4 @@ background, no camera movement, no zoom, no extra objects, no text, no impact ef
 - 옆모습으로 돌아서면: `… keep the same three-quarter view as the first frame; do not turn him to a side view.`
 - 앞으로 걸어 나가면(화면 안에서 움직이면): `… he walks in place and stays in the center of the frame.`
 
-**받은 뒤(0340)**: 7-3은 새 그림체로 왔다 — 다만 앞모습이고 주둥이가 튀어나오지 않았다(작은 분홍 코). 8-1·8-2는 프롬프트대로 제자리 걸음 30칸, 한 걸음 6칸.
+**받은 뒤(0340)**: 7-3은 새 그림체로 왔다 — 다만 앞모습이고 주둥이가 튀어나오지 않았다(작은 분홍 코). 고치기 한 줄(`Edit the attached image. In all four panels, make only Naïl's nose bigger: a big round pink mole nose about twice as wide, sticking out a little from the tan muzzle. Keep everything else exactly the same.`)로 코를 키운 판(`sheets/nail_portraits_v3b.png`)을 쓴다. 8-1·8-2는 프롬프트대로 제자리 걸음 30칸, 한 걸음 6칸.
