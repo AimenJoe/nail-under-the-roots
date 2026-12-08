@@ -308,7 +308,7 @@ impl Renderer {
                 continue;
             };
             if popo {
-                actors::draw_critter_at(art, art::RACCOON_ROW, at, left, moving, v.time);
+                actors::draw_critter_at(art, art::POPO_PACK_ROW, at, left, moving, v.time);
                 continue;
             }
             match v.who {

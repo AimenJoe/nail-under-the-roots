@@ -211,6 +211,23 @@ MOBS = {
         eyes=("up", "flap", "fly", "rear", "dash"),
         cell=(32, 30),
     ),
+    # 황새 두두(2장 햇볕 언덕의 주인, 0338): 3×2 두 장(`dudu_v1.png` + "같은 새·같은 블록"으로 받은 `dudu_v1b.png`).
+    # 두 장을 위아래로 이어 한 장처럼 줄인다(`below` — 둘째 장 상자는 y + 첫 장 높이) — 서기 칸 하나의 배율이 두 장에 같다.
+    # 게임 칸: 0 서기 · 1 날숨 · 2·3 걷기(걷는 칸 ↔ 서기) · 4 찌르기 들기 · 5 찌르기 · 6 맞음 · 7 주저앉음(체력이 다했다) +
+    # 8 부리 박힘 · 9 날개 쓸기 · 10 날갯바람 · 11 가지 물기 · 12 부리 딱딱(`frame::STORK_*`). 원본의 숨 칸(첫 장 둘째)은 안 쓴다.
+    "dudu": dict(
+        frames={"stand": (71, 32, 351, 397), "walk": (890, 65, 1183, 390), "clatter": (58, 448, 345, 813),
+                "windup": (474, 500, 761, 813), "thrust": (845, 598, 1235, 806),
+                "stuck": (58, 869, 358, 1219), "sweep": (424, 904, 824, 1228), "gust": (848, 886, 1211, 1227),
+                "twig": (57, 1313, 396, 1638), "hurt": (474, 1323, 761, 1644), "tired": (869, 1410, 1198, 1639)},
+        below="dudu_v1b.png",
+        order=["stand", "~stand", "walk", "stand", "windup", "thrust", "hurt", "tired"],
+        extra=["stuck", "sweep", "gust", "twig", "clatter"],
+        body_h=54,   # 외곽선까지 56(`regions.md` "황새 64칸쯤")
+        strip=4,   # 8이면 가는 다리가 몸과 끊겨 조각으로 버려졌다(서기 칸에 다리가 없었다)
+        marks=[],
+        cell=(64, 62),
+    ),
 }
 
 
@@ -262,12 +279,23 @@ def bridge(cell, ink):
     return out
 
 
+def source_img(name):
+    """원본(`below`가 있으면 그 장을 아래에 이어 붙인 한 장)."""
+    img = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").convert("RGB")).astype(int)
+    if MOBS[name].get("below"):
+        low = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / MOBS[name]["below"]).convert("RGB")).astype(int)
+        assert low.shape == img.shape, (name, low.shape, img.shape)
+        img = np.concatenate([img, low])
+    return img
+
+
 def spec(name):
     m = MOBS[name]
     ref = m["order"][0].lstrip("~")
+    prep = (lambda img, frames: (source_img(name), frames)) if m.get("below") else None
     return Spec(
         sources=[Source(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png", m["frames"],
-                        groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"])],
+                        groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"], prep=prep)],
         palette_ref=(0, ref),
         body_h=m["body_h"],
     )
@@ -276,7 +304,7 @@ def spec(name):
 def build(name):
     m = MOBS[name]
     spr = convert(spec(name))
-    src = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").convert("RGB")).astype(int)
+    src = source_img(name)
     size, foot = m.get("cell", (CELL, FOOT))
     cols = []
     for src_name in m["order"] + m.get("extra", []):

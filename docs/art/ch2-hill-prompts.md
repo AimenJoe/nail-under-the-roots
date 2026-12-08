@@ -37,9 +37,11 @@ GitHub에서 이 문서를 열면 그림이 보인다 — 그림을 눌러 연 �
 | 잡몹 넷 | `sprites/ant_v1.png`·`beetle_v1.png`·`spider_v1.png`·`bumblebee_v1.png` | `mobs_ai.py` 표 `MOBS`에 한 줄씩(24칸, 호박벌은 32칸 — 날개) |
 | 라미 여섯 안 · 두두 여섯 안 | `sprites/rami_concepts.png`·`dudu_concepts.png` | 실제 크기로 줄인 시안·한 색 실루엣 시험 → 설문 |
 | 라미 시트 · 걷기 영상 | `sprites/rami_v1.png`·`rami_walk_v1.gif` | `neighbors_ai.py` `SHEETS`에 `rami`(32칸) |
-| 라미 캐릭터 시트 · 초상화 | `sheets/rami.png` · `rami_normal.png`·`rami_happy.png`·`rami_worried.png` | `ai_portraits.py` → 초상화 칸 |
+| 라미 캐릭터 시트 · 초상화 | `sheets/rami.png` · 2×2 한 장 `sheets/rami_portraits_v1.png` → `rami_normal·happy·worried·proud.png` | `ai_portraits.py` → 초상화 칸 43~46 |
 | 두두 시트 | `sprites/dudu_v1.png`·`dudu_v1b.png` | `mobs_ai.py`(64칸, 무무 56칸과 같은 길) |
 | 등짐 진 포포 | `sprites/popo_pack_v1.png`·`popo_pack_walk_v1.png`·`popo_pack_acts_v1.png` | `neighbors_ai.py`에 `popo_pack`(같은 상자로 자른다) |
+
+**받은 것(2026-12-08)**: 잡몹 넷 · 라미 여섯 안·시트·걷기 영상·캐릭터 시트·초상화 넷 · 두두 시트 두 장 · 등짐 포포 4×2(두 안 — A를 골랐다)·동작 1×4 — 0337·0338. **아직**: 등짐 포포 걷기(4-2, `popo_pack_walk_v1.png` — 지금은 서기·걷기 칸을 번갈아 대신한다). 등짐 포포 두 장은 512×190(절반 크기)으로 와서 두 배로 키워 썼다 — 원본 크기가 있으면 바꿔 넣는다. 두두 여섯 안은 건너뛰고 시트가 바로 왔다.
 
 ## 1. 잡몹 넷(새 대화마다 `ref_redo_style.png` 한 장)
 

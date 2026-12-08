@@ -558,7 +558,7 @@ pub static CLOVER: Species = Species {
 };
 
 /// 황새 두두(2장 P4). 2장의 적은 물들지 않았다 — 도감 글(`lore`·`attack`·`tip`)은 2장 도감을 만들 때(M4),
-/// 지금은 이름만(`BESTIARY`에 넣지 않는다). 그림은 원본이 오기 전까지 코드 대역(`render/actors.rs draw_stork`).
+/// 지금은 이름만(`BESTIARY`에 넣지 않는다). 그림은 `dudu.png`(64칸, 0338) — 칸 고르기는 `render/actors.rs`의 황새 갈래.
 pub static STORK: Species = Species {
     name: |s| s.mob_stork,
     behavior: Behavior::Stork,
@@ -576,6 +576,7 @@ pub static STORK: Species = Species {
     glowbugs: (0, 0),
     seed_chance: 0.0,
     color: Color::new(0.94, 0.93, 0.90, 1.0),
+    sheet_row: crate::art::DUDU_ROW,
     ..BASE
 };
 

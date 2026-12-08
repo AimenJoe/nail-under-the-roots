@@ -1355,7 +1355,8 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         _ => {}
     }
-    if e.kind == crate::enemy::Kind::Stork {
+    // 황새: 두두 시트(0338)가 있으면 아래 칸 고르기로, 그림 파일이 없을 때만 코드 그림(`draw_stork`).
+    if e.kind == crate::enemy::Kind::Stork && !art.is_some_and(|a| a.critter_is_big(sp.sheet_row)) {
         draw_stork(e, pos, time);
         return;
     }
@@ -1502,6 +1503,7 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             let k = (tt / e.thump_windup()).min(1.0);
             tint = Color::new(1.0, 1.0 - 0.45 * k, 1.0 - 0.45 * k, 1.0);
         }
+        enemy::State::Gather { .. } if e.kind == crate::enemy::Kind::Stork => {}
         enemy::State::Gather { time: gt } => {
             frame = F::CROUCH;
             tint = Color::new(0.88, 0.82, 1.0, 1.0);
@@ -1529,7 +1531,22 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             _ => {}
         }
     }
-    if let (enemy::State::Howl { time: ht }, false) = (e.state, e.kind == crate::enemy::Kind::Doto)
+    // 황새 두두(0338): 제 칸들 — 박힘·날개 쓸기·날갯바람·가지 물기·부리 딱딱(쉬는 동안), 체력이 다하면 주저앉음.
+    // 날갯바람의 바람 줄·가지는 `render/wild.rs`가 그린다(울음 고리는 그리지 않는다).
+    let stork = e.kind == crate::enemy::Kind::Stork;
+    if stork {
+        frame = match e.state {
+            _ if e.spent => F::DOWN,
+            enemy::State::Stunned { .. } => F::STORK_STUCK,
+            enemy::State::Thump { .. } => F::STORK_SWEEP,
+            enemy::State::Howl { .. } => F::STORK_GUST,
+            enemy::State::Gather { .. } => F::STORK_TWIG,
+            enemy::State::Rest { .. } => F::STORK_CLATTER,
+            _ => frame,
+        };
+    }
+    if let (enemy::State::Howl { time: ht }, false) =
+        (e.state, e.kind == crate::enemy::Kind::Doto || stork)
     {
         // 울음: 퍼지는 고리 둘.
         for k in (0..2).filter(|_| marks) {
@@ -1904,7 +1921,7 @@ mod tests {
     }
 }
 
-/// 황새 두두(2장 P4)의 대역 그림 — 나노바나나 그림(`docs/art/ch2-hill-prompts.md`)이 올 때까지 코드로.
+/// 황새 두두(2장 P4)의 코드 그림 — 시트 `dudu.png`(0338)가 없을 때만(그림 파일 없이 돌리는 시험·옛 빌드).
 /// 흰 몸·검은 날개 끝·붉은 부리와 다리. 날개 쓸기 예고는 날개를 펴고, 날갯바람은 날개를 들어 퍼덕이고, 받아친 찌르기는
 /// 부리가 땅에 박혀 고개를 숙이고, 주저앉으면 다리를 접고 앉는다.
 fn draw_stork(e: &Enemy, pos: Vec2, time: f32) {

@@ -58,6 +58,10 @@ CHARACTERS = {
     'mumu': (42, ('normal',), None, 16),
     # 물든 무무: 보통 초상화를 고쳐 그려 틀이 같다. 눈 대신 피부 밑 붉은 빛 둘, 보라 실은 목·앞발·아가미 밑동.
     'mumu_tainted': (41, ('glare',), None, 16),
+    # 라미(2장 햇볕 언덕의 길잡이 들쥐, 0338): 2×2 한 장(`sheets/rami_portraits_v1.png`)을 네 칸으로 잘라 받았다.
+    # 칸 43~46 = 보통·기쁨·걱정·뿌듯함(뿌듯함은 `Face::Determined` 자리). 지팡이·가방까지 들어 높이로 맞추면 얼굴이
+    # 포포보다 작다 — 1.0(가방은 칸 아래로). 1.1은 얼굴이 포포만 해지지만 넓은 오른귀가 칸 옆에서 잘렸다.
+    'rami': (43, ('normal', 'happy', 'worried', 'proud'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}

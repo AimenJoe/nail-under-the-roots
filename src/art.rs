@@ -566,6 +566,10 @@ pub const MUMU_ROW: u32 = BIG_ONLY + 2;
 pub const MUMU_FREED_ROW: u32 = BIG_ONLY + 3;
 /// 2장 개미(0337, `mobs_ai.py` → `ant.png` 24칸 — 칸 8 = 파헤치기 `frame::SPECIAL`).
 pub const ANT_ROW: u32 = BIG_ONLY + 4;
+/// 등짐 진 포포(2장 마을 밖, 0338, `neighbors_ai.py` → `popo_pack.png` 32칸 — 칸 12·13 웅크려 숨기·엿보기).
+pub const POPO_PACK_ROW: u32 = BIG_ONLY + 5;
+/// 황새 두두(2장 햇볕 언덕의 주인, 0338, `mobs_ai.py` → `dudu.png` 64칸 — 칸 8~12 `frame::STORK_*`).
+pub const DUDU_ROW: u32 = BIG_ONLY + 6;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -895,9 +899,18 @@ pub mod frame {
     pub const HOWL: u32 = 7;
     /// 2장 잡몹만의 칸(0337, 원본의 일곱째 칸): 개미 파헤치기 · 풍뎅이 뒤집힘 · 거미 숨기 · 호박벌 박힘. 있는지는 `Art::has_special`.
     pub const SPECIAL: u32 = 8;
+    /// 황새 두두(0338): 부리 박힘 · 날개 쓸기 · 날갯바람 · 가지 물기 · 부리 딱딱.
+    pub const STORK_STUCK: u32 = 8;
+    pub const STORK_SWEEP: u32 = 9;
+    pub const STORK_GUST: u32 = 10;
+    pub const STORK_TWIG: u32 = 11;
+    pub const STORK_CLATTER: u32 = 12;
+    /// 등짐 진 포포(0338): 웅크려 숨기 · 한 눈으로 엿보기(칸 10·11 손 적시기·흔적 읽기는 길 표지 읽기 M4에서).
+    pub const POPO_HIDE: u32 = 12;
+    pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 21] = [
+pub const BIG_SHEETS: [BigSheet; 23] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1094,6 +1107,26 @@ pub const BIG_SHEETS: [BigSheet; 21] = [
         walk4: 0,
         run4: 0,
         foot: 22.0,
+    },
+    // 등짐 진 포포(0338): 걷기 넷(칸 6~9)은 아직 걷기 둘·서기로 채워 둔 자리 — 받으면 그 자리에 들어간다.
+    BigSheet {
+        file: "art/popo_pack.png",
+        back: POPO_PACK_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 황새 두두(0338): 외곽선까지 키 56.
+    BigSheet {
+        file: "art/dudu.png",
+        back: DUDU_ROW,
+        tainted: None,
+        cell: 64.0,
+        walk4: 0,
+        run4: 0,
+        foot: 62.0,
     },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").

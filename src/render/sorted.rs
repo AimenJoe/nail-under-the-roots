@@ -513,13 +513,28 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             if let Some(n) = &w.npc {
                 let q = lerp(n.prev_pos, n.pos, alpha);
                 let moving = (n.pos - n.prev_pos).length() > 0.05;
-                // 2장: 싸움이 나면 웅크린다(조금 낮게 — 풀밭이면 풀에 묻힌다).
-                let q = if w.trail.hiding {
-                    q + vec2(0.0, 2.0)
+                // 2장 들판(`adv.region`)의 포포는 등짐을 졌다(0338) — 1장 튜토리얼의 포포는 그대로.
+                // 싸움이 나면 웅크려 숨고 가끔 한 눈으로 엿본다.
+                let row = if w.adv.region.is_some() {
+                    art::POPO_PACK_ROW
                 } else {
-                    q
+                    art::RACCOON_ROW
                 };
-                draw_critter_at(art, art::RACCOON_ROW, q, n.face_left, moving, w.time);
+                let hide = art.critter(
+                    if (w.time * 0.4).fract() > 0.75 {
+                        art::frame::POPO_PEEK
+                    } else {
+                        art::frame::POPO_HIDE
+                    },
+                    art::POPO_PACK_ROW,
+                );
+                match hide {
+                    Some(c) if w.trail.hiding => {
+                        let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
+                        c.draw(feet, Vec2::ONE, n.face_left, WHITE);
+                    }
+                    _ => draw_critter_at(art, row, q, n.face_left, moving, w.time),
+                }
             }
         }
         Drawable::Companion => {
