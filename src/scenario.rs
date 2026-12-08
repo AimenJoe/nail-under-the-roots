@@ -137,6 +137,8 @@ pub enum Scenario {
     Ch2Together(bool),
     /// 2장 T1·P5: 길머리의 바깥에서 든 자리(`2`) — 오른쪽으로 한 걸음이면 걷는 지도. 지도의 모습은 줄의 `prep`이 꾸민 기록.
     Ch2Trailhead,
+    /// 2장 M3: 초록 가장자리의 길머리 쪽 어귀(`1`) — 개미 굴 터·비탈·언덕 마루(0335).
+    Ch2Verge,
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -200,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 95] = [
+pub const LIST: [Entry; 96] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -764,7 +766,7 @@ pub const LIST: [Entry; 95] = [
     Entry {
         cat: Cat::Ch2,
         name: "1장 참 엔딩 뒤부터",
-        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그를 본 기록 c2.open). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리(작은 모닥불뿐인 빈터), 길머리 오른쪽 끝 → 들판 지도(T1) → 초록 가장자리를 지나 햇볕 언덕에서 확인 → 언덕 서쪽 어귀. 거꾸로도 걸어서(언덕 서쪽 끝 → 지도 → 길머리 → 마을) 돌아온다. 프롤로그 장면·초록 가장자리 지도는 아직(M3).",
+        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그 앞 절반의 기록 — 장면은 아직). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리, 오른쪽 끝 → 들판 지도(T1)에서 초록 가장자리로 → 개미 굴 터를 다 잡으면 언덕으로 가는 길이 그어지고, 마루에서 언덕이 보인다 → 오른쪽 끝 → 지도로 언덕까지. 거꾸로도 걸어서 마을로 돌아온다.",
         scenario: Scenario::Village,
         prep: Some(prep_c2_after_ending),
     },
@@ -866,6 +868,13 @@ pub const LIST: [Entry; 95] = [
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_atlas_grown),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M3 초록 가장자리",
+        desc: "길머리에서 이어지는 옛길의 왼쪽 어귀에서 시작(프롤로그 앞 절반의 기록 — 장면은 아직). 곧 위 모닥불이 첫 야영 자리. 가운데 개미 굴 터에 다가가면 개미가 한꺼번에 깬다(그림이 오기 전엔 생쥐가 대역) — 다 잡으면 씨앗, 지도에 가장자리가 '감'이 되고 언덕으로 가는 길이 그어진다. 오른쪽 비탈로 마루에 올라 끝 곁에 서면 햇볕 언덕이 지도에 보인다. 양 끝은 걷는 지도.",
+        scenario: Scenario::Ch2Verge,
+        prep: Some(prep_c2_after_ending),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -897,27 +906,31 @@ fn prep_c2_after_ending(p: &mut crate::profile::Profile) {
     *p = check_village_base();
     p.set(key::TRUE_ENDING);
     p.set(key::C2_OPEN);
-    // 프롤로그의 끝(regions.md `runner`): 초록 가장자리를 가 봤고, 언덕 마루에서 햇볕 언덕을 봤고, 길 둘이 그어졌다 —
-    // 장면·가장자리 지도는 아직이라(M3) 기록만 그때처럼 둔다(0332).
-    use crate::atlas::{path_key, place_key, Know};
-    p.set_count(&place_key("verge"), Know::Known as u32);
-    p.set_count(&place_key("hill"), Know::Seen as u32);
-    p.set(&path_key("head-verge"));
-    p.set(&path_key("verge-hill"));
+    // 프롤로그 앞 절반(regions.md `seed`): 뿌리 문이 열렸고 초록 가장자리가 지도에 흐리게 — 그 뒤는 걸어서(0335).
+    // 장면은 아직이라(M3b) 기록만 그때처럼 둔다.
+    crate::ventures::finish(p, crate::ventures::get("seed").unwrap());
     hear_village_lines(p);
+}
+
+/// 프롤로그를 다 지난 기록(`runner` 끝 + 마루에서 언덕을 봄): 걷는 지도로 언덕에 바로 가 보는 줄들의 바탕.
+fn prep_c2_prologue_done(p: &mut crate::profile::Profile) {
+    use crate::atlas::{place_key, Know};
+    prep_c2_after_ending(p);
+    crate::ventures::finish(p, crate::ventures::get("runner").unwrap());
+    p.raise(&place_key("hill"), Know::Seen as u32);
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).
 fn prep_c2_atlas_first(p: &mut crate::profile::Profile) {
     use crate::atlas::{place_key, Know};
-    prep_c2_after_ending(p);
+    prep_c2_prologue_done(p);
     p.set_count(&place_key("water"), Know::Rumor as u32);
 }
 
 /// P5 자라는 지도: 햇볕 언덕을 다 푼 기록(`stork`·`mark` 끝) — 물가 숲 봄, 언덕–물가 길, 수관 마을 소문.
 fn prep_c2_atlas_grown(p: &mut crate::profile::Profile) {
     use crate::atlas::{ev_key, path_key, place_key, Know};
-    prep_c2_after_ending(p);
+    prep_c2_prologue_done(p);
     p.set_count(&place_key("hill"), Know::Done as u32);
     p.set_count(&place_key("water"), Know::Seen as u32);
     p.set_count(&place_key("canopy"), Know::Rumor as u32);
@@ -1163,8 +1176,12 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
-        Scenario::Ch2Trailhead => {
-            let mut w = World::wild(crate::wild::TRAILHEAD, Some('2'));
+        Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
+            let mut w = if s == Scenario::Ch2Verge {
+                World::wild(crate::wild::VERGE, Some('1'))
+            } else {
+                World::wild(crate::wild::TRAILHEAD, Some('2'))
+            };
             // 지도에서 마을로 걸어 들어갈 때의 마을 모습(개발 줄은 기록을 모른다 — 뿌리 문만 열린 마을).
             w.adv.left_village = Some(crate::village::State {
                 root_door: true,
@@ -3242,6 +3259,77 @@ mod tests {
         }
         assert!(w.guard.is_some(), "둥지 어귀의 갇힌 무리");
         assert!(w.room.wind.is_some() && w.room.grass.is_some());
+    }
+
+    /// 초록 가장자리(M3, 0335): 길머리 쪽 어귀에서 표시 모두·마루·언덕 쪽 끝까지 걸어 닿고, 굴 터에 다가가면 개미가 다 깨고,
+    /// 다 잡으면 씨앗 + `NestCleared` 한 번, 그 뒤로는 깨어나도 굴 터의 개미가 없다. 마루에 서면 언덕이 보인다.
+    #[test]
+    fn ch2_verge_nest_wakes_together_and_stays_cleared() {
+        use crate::adventure::AdvEvent;
+        use crate::ventures::Fact;
+        use crate::wild::{REGIONS, VERGE};
+        let mut w = World::wild(VERGE, Some('1'));
+        let start = w.player.pos;
+        let p = crate::map::parse(REGIONS[VERGE].rows);
+        let to_start = crate::chase::Flow::build(&w.room, start).unwrap();
+        for (m, at) in &p.marks {
+            assert!(to_start.reaches(*at), "{m}에서 어귀로");
+        }
+        let exit = REGIONS[VERGE].way_centers()[1];
+        assert!(to_start.reaches(exit), "언덕 쪽 끝");
+        let n = w.nest.expect("굴 터");
+        let ants = |w: &World| {
+            w.enemies
+                .iter()
+                .filter(|e| e.alive && e.leash.as_ref().is_some_and(|l| n.holds(l.nest)))
+                .count()
+        };
+        assert_eq!(ants(&w), 5);
+        assert!(w.enemies.iter().all(|e| e.asleep));
+        // 굴 터 곁(아직 어느 개미의 깨는 거리 밖)에 서면 다 깬다.
+        let near = n.at + vec2(-60.0, 0.0);
+        w.player.pos = near;
+        w.player.prev_pos = near;
+        w.player.hp = 99;
+        w.tick(&Actions::default());
+        assert!(w.nest.unwrap().woke);
+        assert!(w
+            .enemies
+            .iter()
+            .filter(|e| e.leash.as_ref().is_some_and(|l| n.holds(l.nest)))
+            .all(|e| !e.asleep));
+        // 쓰러졌다 깨면 개미는 잠든 채 되살아나고 굴 터도 처음부터.
+        w.wild_respawn();
+        assert!(!w.nest.unwrap().woke && ants(&w) == 5);
+        for e in w
+            .enemies
+            .iter_mut()
+            .filter(|e| e.leash.as_ref().is_some_and(|l| n.holds(l.nest)))
+        {
+            e.alive = false;
+        }
+        w.nest = Some(crate::wild::Nest { woke: true, ..n });
+        let seeds = w.loot.len();
+        w.adv.events.clear();
+        w.tick(&Actions::default());
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::NestCleared)));
+        assert!(w.nest.is_none());
+        assert!(w.loot.len() >= seeds + t::NEST_REWARD_SEEDS, "씨앗");
+        w.wild_respawn();
+        assert!(
+            w.nest.is_none() && ants(&w) == 0,
+            "다 잡은 굴 터는 비어 있다"
+        );
+        // 마루(전망 자리 `5`)에 서면 언덕이 보인다.
+        let ridge = p.marks.iter().find(|(m, _)| *m == '5').unwrap().1;
+        w.player.pos = ridge;
+        w.player.prev_pos = ridge;
+        w.adv.events.clear();
+        w.tick(&Actions::default());
+        assert!(w
+            .adv
+            .events
+            .contains(&AdvEvent::Vantage(crate::atlas::HILL)));
     }
 
     #[test]

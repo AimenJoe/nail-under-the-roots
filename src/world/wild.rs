@@ -5,9 +5,18 @@ use super::*;
 use crate::heights::Heights;
 use crate::species::Behavior;
 use crate::ventures::Fact;
-use crate::wild::{self, Branch, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
+use crate::wild::{
+    self, Branch, Grass, Guard, GuardEnd, Nest, Raider, Wind, GUARD_MARK, NEST_SITE_MARK, REGIONS,
+};
 
 /// 지도의 보이는 적: 자는 채로, 제자리 끈을 달고(가까이 가야 깬다).
+fn nest_of(p: &crate::map::Parsed) -> Option<Nest> {
+    p.marks
+        .iter()
+        .find(|(m, _)| *m == NEST_SITE_MARK)
+        .map(|&(_, at)| Nest { at, woke: false })
+}
+
 fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
     p.enemies
         .iter()
@@ -31,6 +40,7 @@ impl World {
             .and_then(|c| p.marks.iter().find(|(m, _)| *m == c).map(|(_, at)| *at))
             .unwrap_or(p.start);
         let foes = wild_foes(&p);
+        let nest = nest_of(&p);
         let mut w = World::empty();
         w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
         w.room.heights = Some(heights);
@@ -43,6 +53,7 @@ impl World {
             .iter()
             .find(|(m, _)| *m == GUARD_MARK)
             .map(|(_, at)| Guard::new(*at));
+        w.nest = nest;
         w.player.pos = at;
         w.player.prev_pos = at;
         w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
@@ -156,6 +167,7 @@ impl World {
             .iter()
             .find(|(m, _)| *m == GUARD_MARK)
             .map(|(_, at)| Guard::new(*at));
+        self.nest = nest_of(&p);
         self.apply_facts();
         let at = self.adv.save_pos;
         if let Some(npc) = self.npc.as_mut() {
@@ -177,6 +189,12 @@ impl World {
     pub fn apply_facts(&mut self) {
         if self.has_fact(Fact::GuardEnded) {
             self.guard = None;
+        }
+        if self.has_fact(Fact::NestCleared) {
+            if let Some(n) = self.nest.take() {
+                self.enemies
+                    .retain(|e| !e.leash.as_ref().is_some_and(|l| n.holds(l.nest)));
+            }
         }
     }
 
@@ -423,6 +441,38 @@ impl World {
         // 야영 자리(0333): 포포가 먼저 가서 좌판 펼 자리에 선다.
         out.extend(self.camps());
         out
+    }
+
+    /// 개미 굴 터(0335) 한 틱 — 적 틱 뒤: 다가가면 굴 터의 개미가 다 깨고, 다 쓰러지면 씨앗을 남기고 끝(`Fact::NestCleared`).
+    /// 멀리 달아나면 개미는 제자리로 돌아가 다시 잔다(보이는 적의 끈) — 굴 터는 깬 채로, 남은 개미를 다 잡아야 끝난다.
+    pub(super) fn nest_tick(&mut self) {
+        let Some(n) = self.nest else { return };
+        let mine = |e: &Enemy| e.leash.as_ref().is_some_and(|l| n.holds(l.nest));
+        if !n.woke {
+            if self.player.is_alive() && self.player.pos.distance(n.at) < t::NEST_WAKE_R {
+                for e in self.enemies.iter_mut().filter(|e| mine(e)) {
+                    e.asleep = false;
+                }
+                self.nest = Some(Nest { woke: true, ..n });
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
+            }
+            return;
+        }
+        if self.enemies.iter().any(|e| e.alive && mine(e)) {
+            return;
+        }
+        self.nest = None;
+        for _ in 0..t::NEST_REWARD_SEEDS {
+            self.push_loot(Loot::spawn(LootKind::Seed, n.at));
+        }
+        self.juice.audio.play(sfx::Id::Unbind);
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::Venture(Fact::NestCleared));
+        if let Some(r) = self.adv.region {
+            self.adv.facts.push((r, Fact::NestCleared));
+        }
     }
 
     /// 지키기(S4) 한 틱 — 적 틱 뒤: 다가가면 시작, 제 시각에 물결이 솟고(털기는 절반까지), 털기가 다 파헤치면 버팀 −1.

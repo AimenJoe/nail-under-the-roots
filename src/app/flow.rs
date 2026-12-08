@@ -107,6 +107,7 @@ pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
             | Scenario::Tutorial
             | Scenario::Ch2Full(_)
             | Scenario::Ch2Trailhead
+            | Scenario::Ch2Verge
     );
     if in_arena || alive {
         Fall::Restart

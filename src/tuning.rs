@@ -1185,6 +1185,10 @@ pub const GRASS_FLAT_TIME: f32 = 3.0;
 /// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
 pub const WILD_WAKE: f32 = 56.0;
 pub const WILD_WAKE_GRASS: f32 = 28.0;
+/// 개미 굴 터(0335): 이만큼 다가가면 굴 터의 개미가 다 깬다 · 굴 터의 개미로 세는 제자리 반지름 · 다 잡으면 나오는 씨앗.
+pub const NEST_WAKE_R: f32 = 64.0;
+pub const NEST_R: f32 = 80.0;
+pub const NEST_REWARD_SEEDS: usize = 3;
 /// 주인을 이긴 지역(0331 m1-r-respawn · 0334)에서 피해 가는 "약한 적": 체력이 이만큼까지(개미 1·들쥐·거미 2 — 풍뎅이 4는 남는다).
 pub const WILD_SHY_HP: i32 = 3;
 /// 들판에서 자는 적을 친 첫 타의 피해 배수(◆1 m1-r-sneak, 2026-12-08 — 몰래 다가간 보상, 보스 빼고).

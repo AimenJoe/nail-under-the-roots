@@ -10,6 +10,8 @@ use crate::profile::Profile;
 pub enum Fact {
     /// 지키기(S4)가 끝났다 — 지켜 냈든 털렸든 진행은 된다(S4 "다시 하기 없음").
     GuardEnded,
+    /// 개미 굴 터의 개미를 다 잡았다(초록 가장자리, 0335).
+    NestCleared,
     /// 그 지역의 주인이 주저앉았다(체력이 다해도 쓰러지지 않는 주인, `Enemy::spent`).
     KeeperCalm,
 }
@@ -40,16 +42,17 @@ pub const VENTURES: [Venture; 6] = [
         after: None,
         ends: None,
         keeper: false,
-        reveals: &[],
+        reveals: &[(VERGE, Know::Seen)],
         opens: &["head-verge"],
     },
     Venture {
         id: "runner",
         site: VERGE,
         after: Some("seed"),
-        ends: None,
+        // 굴 터에서 가방과 쪽지를 줍는다 — 언덕으로 가는 길이 그어진다. 언덕이 "봄"이 되는 것은 마루(전망 자리)에서.
+        ends: Some(Fact::NestCleared),
         keeper: false,
-        reveals: &[(VERGE, Know::Known), (HILL, Know::Seen)],
+        reveals: &[(VERGE, Know::Known)],
         opens: &["verge-hill"],
     },
     // 1. 햇볕 언덕
@@ -99,7 +102,6 @@ pub enum Stage {
     Done = 2,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn get(id: &str) -> Option<&'static Venture> {
     VENTURES.iter().find(|v| v.id == id)
 }
@@ -216,7 +218,16 @@ mod tests {
             assert!(finish(&mut p, get(id).unwrap()));
         }
         assert!(p.flag(&atlas::path_key("verge-hill")));
-        assert_eq!(p.count(&atlas::place_key("hill")), Know::Seen as u32);
+        assert_eq!(
+            p.count(&atlas::place_key("verge")),
+            Know::Done as u32,
+            "가장자리의 사건은 하나뿐"
+        );
+        assert_eq!(
+            p.count(&atlas::place_key("hill")),
+            0,
+            "언덕은 마루에서 본다"
+        );
         assert_eq!(current(&p).map(|v| v.id), Some("herd"));
         assert_eq!(
             finish_on(&mut p, HILL, Fact::GuardEnded).map(|v| v.id),
@@ -225,7 +236,13 @@ mod tests {
         assert!(finish_on(&mut p, HILL, Fact::GuardEnded).is_none(), "한 번");
         assert!(!solved(&p, HILL));
         let hill = crate::wild::HILL_FULL;
-        assert_eq!(facts(&p), vec![(hill, Fact::GuardEnded)]);
+        assert_eq!(
+            facts(&p),
+            vec![
+                (hill, Fact::GuardEnded),
+                (crate::wild::VERGE, Fact::NestCleared)
+            ]
+        );
         assert_eq!(
             finish_on(&mut p, HILL, Fact::KeeperCalm).map(|v| v.id),
             Some("stork")

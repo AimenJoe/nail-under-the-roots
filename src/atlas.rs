@@ -128,7 +128,11 @@ pub const SITES: [Site; 8] = [
         at: vec2(270.0, 222.0),
         look: Look::Verge,
         name: |s| s.site_verge,
-        enter: None,
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(crate::wild::VERGE),
+            arrive: Some('1'),
+        }),
     },
     Site {
         id: Some("hill"),
@@ -256,7 +260,8 @@ pub const STREAM: [Vec2; 5] = [
 
 /// 전망 자리(S2 "봄"): 지역 지도의 표시 글자 곁에 서면 그 자리가 지도에 흐리게 보인다.
 /// (지역, 표시, 보이는 자리). 다음 지역은 늘 앞 지역의 전망 자리에서 처음 보인다.
-pub const VANTAGES: [(usize, char, usize); 1] = [(HILL_FULL, '5', WATER)];
+pub const VANTAGES: [(usize, char, usize); 2] =
+    [(crate::wild::VERGE, '5', HILL), (HILL_FULL, '5', WATER)];
 
 /// 전망 표시에서 이 거리(px) 안에 들어서면 본 것으로.
 pub const VANTAGE_R: f32 = 24.0;

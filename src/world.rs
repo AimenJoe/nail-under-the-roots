@@ -268,6 +268,8 @@ pub struct World {
     pub camp_at: Option<usize>,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
+    /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
+    pub nest: Option<crate::wild::Nest>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
     pub yard: Option<crate::wild::Yard>,
     pub debug: Debug,
@@ -372,6 +374,7 @@ impl World {
             hand: crate::wild::Hand::default(),
             vantage: None,
             camp_at: None,
+            nest: None,
             guard: None,
             yard: None,
             debug: Debug {
@@ -472,6 +475,7 @@ impl World {
         self.tick_companion(dt, &mut deaths);
         self.tick_tail(dt);
         self.guard_tick(dt);
+        self.nest_tick();
         self.stork_tick(dt);
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
