@@ -340,6 +340,8 @@ const HILL_LEVELS: [&str; 28] = [
 // 왼쪽 어귀(P·`1`) → 키 큰 풀밭 → 맴도는 바람 고리(`2`, 안쪽 잔잔한 자리) / 위로 꽃 둔덕(단 1 — 서쪽 비탈로 오르고
 // 동쪽 끝 턱에서 뛰어내린다, `6`은 풀뿌리 굴 앞) / 동쪽 둔덕(단 1 — 고리 곁 비탈과 남쪽 비탈 `3`으로 오른다, `4` 둥지
 // 어귀의 갇힌 무리) / 북동 마루(단 2 — 동쪽 둔덕에서 비탈로, `5` 전망). 들쥐(c)는 대역.
+// 사람과 읽을 것(0342, `lore.rs`): `L` 라미(어귀) · `O` 먼저 온 모모(고리 서쪽 바깥) · 낯선 씨앗 `x` 어귀 · `y` 큰 풀밭 · `z` 들판 가 ·
+// `V` 맴도는 발자국(고리 서쪽).
 #[rustfmt::skip]
 const HILL_FULL_ROWS: [&str; 48] = [
     "################################################################################################",
@@ -367,20 +369,20 @@ const HILL_FULL_ROWS: [&str; 48] = [
     "####..............w.wwwwwwwwwwwwwwcwwwwwwwwwwwwwwwwwwww...............................R.....####",
     "###..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.w....@@@@@@.###....................####",
     "#.......F...........wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.......@@@@@@@@@@@@#...................####",
-    "#..................wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww...w..@@@@@@@@@@@@@@#.....4.............####",
+    "#..............L...wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww...w..@@@@@@@@@@@@@@#.....4.............####",
     "<.........1.......w.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.....@@@@@@@@@@@@@@@#...................####",
-    "<..P................wwwwwwwwwwwwwwwwwwww..wwww.ww..w.w..@@@@@@@@....@@@@####................####",
+    "<..P................wwwwwwwwwwwwwwwwwwww.ywwww.ww..w.w..@@@@@@@@....@@@@####................####",
     "<...................wwwwwwwwwwwwwwwwwww.w...w...w.......@@@@@@........@@@@@@#.......############",
     "#..................wwwwwwwwwwwwwwwwwwwww...w...w...w....@@@@@@........@@@@@@#.......############",
-    "#.................w.wwwwwwcwwwwwwwwwwwww................@@@@@@........@@@@@@#.......############",
+    "#.....x...........w.wwwwwwcwwwwwwwwwwwww.............V..@@@@@@........@@@@@@#.......############",
     "#...................www.wwwwwwwwwwww.www.w..............@@@@@@........@@@@@@#.......############",
     "####................w....wwwwwwwwww.w...................@@@@@@@@....@@@@@@@@....################",
     "######.................wwwwwwwwwwww....w.................@@@@@@@@@@@@@@@@@@.....################",
     "####........R.........w..wwwwwwwwwww..................2...@@@@@@@@@@@@@@@@......################",
-    "####....................wwww.ww.w..w.w......................@@@@@@@@@@@@..F..3..################",
+    "####....................wwww.ww.w..w.w.............O........@@@@@@@@@@@@..F..3..################",
     "#####...................w...w...w.............................@@@@@@@@......####################",
     "####.......................w...w...w........................................####################",
-    "####..T.........................................c.....................F.....####################",
+    "####..T.........................................c...........z.........F.....####################",
     "####........................................................................####################",
     "####................c.............................................T.....########################",
     "####...................................................................#########################",
@@ -675,6 +677,21 @@ pub struct Wind {
     dir: Vec<Vec2>,
 }
 
+/// 땅 층 `@` 칸들의 한가운데(맴도는 바람 고리의 안쪽 — 장면이 카메라를 거기로 돌린다, 0342). 바람이 없으면 None.
+pub fn ring_center(rows: &[&str]) -> Option<Vec2> {
+    let cells: Vec<Vec2> = rows
+        .iter()
+        .enumerate()
+        .flat_map(|(y, row)| {
+            row.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == '@')
+                .map(move |(x, _)| cell_center(x, y))
+        })
+        .collect();
+    (!cells.is_empty()).then(|| cells.iter().copied().sum::<Vec2>() / cells.len() as f32)
+}
+
 impl Wind {
     /// 땅 층의 `@` 칸. 이어진 덩어리마다 한 고리: 덩어리 한가운데를 축으로 시계 방향 + 바깥쪽.
     pub fn parse(rows: &[&str]) -> Option<Self> {
@@ -771,6 +788,76 @@ pub fn settle(time: f32) -> f32 {
         (ph - (blow - t::WIND_WARN)) / t::WIND_WARN
     } else {
         1.0
+    }
+}
+
+/// 포포가 읽을 것을 읽는다(0342, S5 "손"): 곁으로 걸어가 서고 → 병의 물로 손을 적시고 → 만진다. 다 만지면 한 번 알린다
+/// (앱이 포포의 말을 튼다). 말이 끝난 뒤에도 그 자리에 쪼그려 있다가 플레이어가 멀어지면 다시 따라온다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reading {
+    /// `lore::READS` 번호.
+    pub read: usize,
+    /// 읽을 것의 자리.
+    pub at: Vec2,
+    /// 곁으로 걸어간 시간.
+    pub walked: f32,
+    /// 곁에 선 뒤 흐른 시간(None이면 아직 걷는 중).
+    pub here: Option<f32>,
+    /// 다 만졌다고 알렸다.
+    pub told: bool,
+}
+
+/// 읽는 동안 포포의 몸짓.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadPose {
+    Walk,
+    Wet,
+    Touch,
+}
+
+impl Reading {
+    pub fn new(read: usize, at: Vec2) -> Self {
+        Self {
+            read,
+            at,
+            walked: 0.0,
+            here: None,
+            told: false,
+        }
+    }
+
+    /// 포포가 서는 자리: 읽을 것의 왼쪽 곁.
+    pub fn spot(&self) -> Vec2 {
+        self.at + vec2(-t::READ_SIDE, 1.0)
+    }
+
+    pub fn pose(&self) -> ReadPose {
+        match self.here {
+            None => ReadPose::Walk,
+            Some(h) if h < t::READ_WET => ReadPose::Wet,
+            Some(_) => ReadPose::Touch,
+        }
+    }
+
+    /// 한 틱: 포포 몸의 자리 `pos`를 받아 다음 자리를 낸다. 다 만진 틱이면 `true`도(한 번).
+    pub fn step(&mut self, pos: Vec2, dt: f32) -> (Vec2, bool) {
+        let spot = self.spot();
+        let Some(h) = self.here else {
+            self.walked += dt;
+            let d = spot - pos;
+            let reach = t::TAIL_SPEED * dt;
+            if d.length() <= reach || self.walked >= t::READ_WALK_MAX {
+                self.here = Some(0.0);
+                return (spot, false);
+            }
+            return (pos + d / d.length() * reach, false);
+        };
+        self.here = Some(h + dt);
+        let done = !self.told && h + dt >= t::READ_WET + t::READ_TOUCH;
+        if done {
+            self.told = true;
+        }
+        (spot, done)
     }
 }
 
@@ -1196,6 +1283,36 @@ impl Raider {
 mod tests {
     use super::*;
     use crate::heights::Heights;
+
+    /// 읽기(0342): 곁으로 걸어가 서고 → 적시고 → 만지고, 다 만졌다는 알림은 한 번뿐. 막혀도 `READ_WALK_MAX` 뒤엔 그 자리에 선다.
+    #[test]
+    fn reading_walks_wets_touches_and_tells_once() {
+        let at = vec2(200.0, 100.0);
+        let mut r = Reading::new(0, at);
+        let mut pos = vec2(120.0, 100.0);
+        let dt = 1.0 / 60.0;
+        let mut told = 0;
+        let mut poses = Vec::new();
+        for _ in 0..600 {
+            let (p, done) = r.step(pos, dt);
+            pos = p;
+            told += done as u32;
+            if poses.last() != Some(&r.pose()) {
+                poses.push(r.pose());
+            }
+        }
+        assert_eq!(poses, [ReadPose::Walk, ReadPose::Wet, ReadPose::Touch]);
+        assert_eq!(told, 1);
+        assert_eq!(pos, r.spot());
+        // 멀리서 시작해도(벽에 막혀 못 가도) 걷기 한도 뒤엔 선다.
+        let mut far = Reading::new(0, at);
+        let mut t_walk = 0.0;
+        while far.here.is_none() {
+            far.step(vec2(-5000.0, 0.0), dt);
+            t_walk += dt;
+        }
+        assert!(t_walk <= t::READ_WALK_MAX + dt * 2.0);
+    }
 
     /// 지역 지도마다: 두 층의 크기가 같고, 시작 자리가 바닥이고, 턱은 모두 낮은 단으로 내려서고, 큰 풀·바람 칸은 바닥이다.
     #[test]

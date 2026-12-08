@@ -154,6 +154,8 @@ pub enum Cue {
     /// 콩이가 뿌리 문을 밀어 연다(2장 프롤로그 P-3, 0336): 흙먼지·흙덩이·땅 울림, 마을의 뿌리 문 칸이 트인다.
     /// 기록(`c2.open`)은 장면이 시작될 때 앱이 이미 적었다 — 이것은 월드의 마을 모습을 그 기록에 맞출 뿐이다.
     RootOpen,
+    /// 휙 — 맴도는 바람 한 줄기(2장 H-2, 0342): 풀 부스러기가 둘레를 돌며 날리고 바람 소리.
+    Gust,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -600,6 +602,24 @@ impl World {
                 puff(&mut self.juice.fx, at, 7, DIRT, 10.0, 0.9);
                 clods(&mut self.juice.fx, at, 8, DIRT, 50.0);
                 self.open_root_door();
+            }
+            Cue::Gust => {
+                self.juice.audio.play(sfx::Id::Dodge);
+                for k in 0..10 {
+                    let ang = k as f32 / 10.0 * std::f32::consts::TAU;
+                    let off = vec2(ang.cos() * 14.0, ang.sin() * 8.0);
+                    // 시계 방향으로 돌며 바깥으로(맴도는 바람과 같은 쪽).
+                    let vel = vec2(-ang.sin(), ang.cos()) * 70.0 + off * 1.5;
+                    self.juice.fx.push(Fx {
+                        pos: at + off - vec2(0.0, 6.0),
+                        vel,
+                        time: -0.03 * k as f32,
+                        dur: 0.6,
+                        kind: FxKind::Spark {
+                            color: super::wild::GRASS_CHAFF,
+                        },
+                    });
+                }
             }
             Cue::Sparkle => {
                 self.juice.audio.play(sfx::Id::Glowbug);

@@ -573,6 +573,8 @@ pub struct App {
     /// 보리에게 말 건 횟수(말이 돌아간다).
     /// 이웃마다 늘 하는 말 차례(0269 R34: 전엔 하나를 같이 써서 이웃 사이를 오가면 순서가 튀었다).
     talk_n: [u32; crate::story::WHO_COUNT],
+    /// 2장 들판의 사람에게 말 건 수(0342) — 한마디를 차례로.
+    folk_n: usize,
     /// 런을 넘어 남는 기록(docs/decisions/0041).
     profile: crate::profile::Profile,
     /// Steam 연결과 업적(0276) — `steam` 기능이 없으면 빈 손.
@@ -784,6 +786,7 @@ impl App {
             shop_ask: None,
             pause_ask: None,
             talk_n: [0; crate::story::WHO_COUNT],
+            folk_n: 0,
             profile: crate::profile::load(),
             steam,
             epic,
@@ -1401,6 +1404,7 @@ impl App {
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
         // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
         self.world.adv.facts = crate::ventures::facts(&self.profile);
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
         self.world.apply_facts();
         // 도감은 런을 넘어 남는다. 시든 꽃잎(0164)도.
         self.world

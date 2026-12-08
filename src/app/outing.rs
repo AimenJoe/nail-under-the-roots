@@ -113,6 +113,7 @@ impl App {
         let Some(v) = crate::ventures::finish_on(&mut self.profile, site, f) else {
             return;
         };
+        self.sync_lore();
         if self.recording() {
             self.save_profile();
         }
@@ -120,6 +121,51 @@ impl App {
         if v.id == "runner" {
             self.play(cutscene::prologue_bag(&self.world));
         }
+    }
+
+    /// 2장 들판의 모습을 기록에 맞춘다(0342): 누가 서 있고 무엇이 아직 읽을 것인가(`lore::Lore::of`).
+    pub(super) fn sync_lore(&mut self) {
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+    }
+
+    /// 들판의 사람에게 말 걸기(0342): 무엇을 할지는 `lore::meet` 한 곳. 장면은 기록을 고치기 전에 짠다 —
+    /// 모모는 `tracks`가 끝나면 월드의 자리를 비우므로, 그 전의 자리에서 장면 배우로 선다.
+    pub(super) fn meet_folk(&mut self, who: crate::lore::Folk) {
+        use crate::lore::Meet;
+        let m = crate::lore::meet(who, &self.world.adv.lore);
+        let c = match m {
+            Meet::RamiFirst => cutscene::hill_rami(&self.world),
+            Meet::RamiChat => {
+                self.folk_n += 1;
+                cutscene::hill_rami_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::MomoFirst => cutscene::hill_momo(&self.world),
+        };
+        if crate::lore::record_meet(&mut self.profile, m) {
+            self.sync_lore();
+            if self.recording() {
+                self.save_profile();
+            }
+        }
+        self.play(c);
+    }
+
+    /// 포포가 읽을 것을 다 만졌다(0342): 기록 `c2.find.*`에 남기고 포포의 말을 튼다. 낯선 씨앗 셋을 이 읽기로
+    /// 다 읽었으면 끝에 한 줄 더.
+    pub(super) fn read_done(&mut self, read: usize) {
+        use crate::lore::{find_key, Lore, READS, SEEDS};
+        let Some(r) = READS.get(read) else {
+            return;
+        };
+        let seeds = |l: &Lore| SEEDS.iter().all(|&k| l.found(k));
+        let before = seeds(&self.world.adv.lore);
+        let fresh = self.profile.set(&find_key(r.id));
+        self.sync_lore();
+        let seeds_done = !before && seeds(&self.world.adv.lore);
+        if fresh && self.recording() {
+            self.save_profile();
+        }
+        self.play(cutscene::hill_reading(&self.world, read, seeds_done));
     }
 
     /// 마을에 들어설 때의 이야기(0336): 프롤로그(P-1~P-3)가 때면 그것, 아니면 늘 하던 한마디.

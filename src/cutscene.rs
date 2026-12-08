@@ -11,7 +11,13 @@ use crate::illust::Illust;
 use crate::input::{Act, Actions};
 use crate::world::{Cue, World};
 
+mod beat;
+mod hill;
 mod prologue;
+pub use hill::{
+    momo_first as hill_momo, rami_chat as hill_rami_chat, rami_first as hill_rami,
+    reading as hill_reading,
+};
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -556,6 +562,11 @@ impl Cutscene {
         }
     }
 
+    /// 짠 장면 끝에 걸음을 더 붙인다(배우를 장면 뒤에 고친 다음 — `hill::momo_first`).
+    pub(crate) fn push_steps(&mut self, steps: impl IntoIterator<Item = Step>) {
+        self.steps.extend(steps);
+    }
+
     pub fn is_done(&self) -> bool {
         self.done
     }
@@ -999,6 +1010,8 @@ pub enum Speaker {
     MumuTainted,
     /// 마을에 남은 Naïl(다른 캐릭터로 걸을 때의 이웃, 0249). `Nail`은 늘 이번 런의 플레이어다.
     NailHome,
+    /// 라미(2장 언덕의 원정대 들쥐, 0342). 몸은 월드가 그린다(`World::folk_here`), 초상화 칸 43~46.
+    Rami,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1048,6 +1061,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
             pos: w.player.pos,
             ..story_actor("???", MUMU_SKIN)
         },
+        Speaker::Rami => hidden(i18n::s().name_rami, Portrait::RAMI, RAMI_FUR),
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {
@@ -1057,6 +1071,9 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         }
     }
 }
+
+/// 라미의 털빛(이름표·말풍선 테두리, 0342): 볕에 그은 들쥐의 밝은 갈색.
+const RAMI_FUR: Color = Color::new(0.78, 0.58, 0.40, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);

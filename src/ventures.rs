@@ -56,6 +56,7 @@ pub const VENTURES: [Venture; 6] = [
         opens: &["verge-hill"],
     },
     // 1. 햇볕 언덕
+    // 라미와 처음 말하면 시작, 들판의 모모를 만나면 끝 — 둘 다 장면이라 월드의 일이 아니다(`lore::record_meet`, 0342).
     Venture {
         id: "tracks",
         site: HILL,
@@ -149,6 +150,15 @@ pub fn facts(p: &Profile) -> Vec<(usize, Fact)> {
         }
     }
     out
+}
+
+/// 사건을 시작한다: 단계 0이면 1(하는 중). 바뀌었으면 true.
+pub fn start(p: &mut Profile, v: &Venture) -> bool {
+    if stage(p, v.id) != Stage::NotYet {
+        return false;
+    }
+    p.set_count(&atlas::ev_key(v.id), Stage::Doing as u32);
+    true
 }
 
 /// 사건을 끝낸다: 단계 2 + 드러나는 것(자리 앎·길). 자리의 사건이 다 끝나면 그 자리는 "다 봄"(고르는 발견은 아직 없다).

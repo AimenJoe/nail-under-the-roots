@@ -332,6 +332,7 @@ impl App {
                 AdvEvent::AtlasOpen(site) => self.open_atlas(site),
                 AdvEvent::OutingHome => self.outing_home(),
                 AdvEvent::Venture(f) => self.venture_fact(f),
+                AdvEvent::Read(i) => self.read_done(i),
                 AdvEvent::CampReached(i) => self.camp_reached(i),
                 AdvEvent::Vantage(site) => self.atlas_vantage(site),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
@@ -492,6 +493,9 @@ impl App {
                 self.save_progress(true);
             }
             Interact::Exit => self.world.use_exit(),
+            // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
+            Interact::Meet(who) => self.meet_folk(who),
+            Interact::Read(i) => self.world.begin_read(i),
             // 빈 자리: 모모를 이긴 만큼 꽃잎이 물들어 있다(0046). 줄은 `story::seat_line`(0269 R34).
             Interact::Seat => {
                 let (line, face) = crate::story::seat_line(
@@ -1138,6 +1142,8 @@ impl App {
                 | Who::Nail,
             ) => s.ia_talk,
             Interact::Talk(Who::Halmae) => s.ia_knots,
+            Interact::Meet(_) => s.ia_talk,
+            Interact::Read(_) => s.ia_read,
             Interact::Seat => s.ia_look,
             Interact::Tree => s.ia_tree,
             Interact::Dream => s.ia_dream,

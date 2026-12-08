@@ -607,6 +607,8 @@ pub const ANT_ROW: u32 = BIG_ONLY + 4;
 pub const POPO_PACK_ROW: u32 = BIG_ONLY + 5;
 /// 황새 두두(2장 햇볕 언덕의 주인, 0338, `mobs_ai.py` → `dudu.png` 64칸 — 칸 8~12 `frame::STORK_*`).
 pub const DUDU_ROW: u32 = BIG_ONLY + 6;
+/// 라미(2장 언덕의 원정대 들쥐, 0337·0342, `neighbors_ai.py` → `rami.png` 32칸 — 칸 4 길 가리키기·5 기쁨·6~9 걷기·10 지도 그리기·11 시무룩).
+pub const RAMI_ROW: u32 = BIG_ONLY + 7;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -949,12 +951,14 @@ pub mod frame {
     pub const STORK_GUST: u32 = 10;
     pub const STORK_TWIG: u32 = 11;
     pub const STORK_CLATTER: u32 = 12;
-    /// 등짐 진 포포(0338): 웅크려 숨기 · 한 눈으로 엿보기(칸 10·11 손 적시기·흔적 읽기는 길 표지 읽기 M4에서).
+    /// 등짐 진 포포(0338): 손 적시기 · 흔적 읽기(읽을 것, 0342) · 웅크려 숨기 · 한 눈으로 엿보기.
+    pub const POPO_WET: u32 = 10;
+    pub const POPO_READ: u32 = 11;
     pub const POPO_HIDE: u32 = 12;
     pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 23] = [
+pub const BIG_SHEETS: [BigSheet; 24] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1171,6 +1175,16 @@ pub const BIG_SHEETS: [BigSheet; 23] = [
         walk4: 0,
         run4: 0,
         foot: 62.0,
+    },
+    // 라미(0337·0342): 이웃 칸(포포·수수와 같은 꼴), 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/rami.png",
+        back: RAMI_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
     },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
@@ -1451,6 +1465,11 @@ impl Portrait {
     pub const MUMU: Portrait = Portrait {
         first: 42,
         faces: 1,
+    };
+    /// 라미(0338): 칸 43~46(보통·기쁨·걱정·뿌듯함 — 뿌듯함은 결의 자리).
+    pub const RAMI: Portrait = Portrait {
+        first: 43,
+        faces: 4,
     };
 
     pub fn frame(self, face: Face) -> u32 {

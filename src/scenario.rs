@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 97] = [
+pub const LIST: [Entry; 99] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -882,6 +882,20 @@ pub const LIST: [Entry; 97] = [
         scenario: Scenario::Village,
         prep: Some(prep_c2_prologue),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 사라진 발자국",
+        desc: "햇볕 언덕 서쪽 어귀(프롤로그를 다 지난 기록). 바로 오른쪽 위에 서 있는 다람쥐 라미에게 말을 걸면 H-1(원정대 이야기, 사건 tracks 시작). 언덕에 흩어진 낯선 씨앗 셋(작은 갈색 알 — 이따금 흰 반짝)에 다가가 '읽기'면 포포가 곁에 가서 손을 적시고 쪼그려 만진 뒤 한마디(H-2) — 셋째 씨앗 뒤엔 '셋 다 딴 데서 왔네'. 바람 고리 가의 발자국 고리를 읽으면 고리가 휘감기고 '발자국이 바람에 지워졌다'. 그 뒤 고리 서쪽에 모모가 서 있다 — 말을 걸면 H-3, 모모가 동쪽으로 달려가고 tracks 끝. 포포는 아직 안 읽은 자리 쪽으로 앞서 걷는다.",
+        scenario: Scenario::Ch2Full(Some('1')),
+        prep: Some(prep_c2_hill_arrive),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 사라진 발자국: 고리 가",
+        desc: "같은 언덕, 바람 고리 남쪽 가에서(라미는 만난 기록 — tracks 하는 중). 바로 위의 발자국 고리를 '읽기' → H-2의 끝(바람이 휘감아 발자국이 지워진다). 그러면 왼쪽 아래에 모모가 나타난다 — 말을 걸면 H-3: 카메라가 고리 한가운데로 갔다 오고, 모모가 동쪽으로 달려간다.",
+        scenario: Scenario::Ch2Full(Some('2')),
+        prep: Some(prep_c2_hill_tracking),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -931,6 +945,20 @@ fn prep_c2_prologue_done(p: &mut crate::profile::Profile) {
     prep_c2_after_ending(p);
     crate::ventures::finish(p, crate::ventures::get("runner").unwrap());
     p.raise(&place_key("hill"), Know::Seen as u32);
+}
+
+/// M4 사라진 발자국: 프롤로그를 다 지나 가장자리–언덕 길을 걸어 언덕에 처음 든 기록(라미를 아직 안 만남).
+fn prep_c2_hill_arrive(p: &mut crate::profile::Profile) {
+    use crate::atlas::{path_key, place_key, Know};
+    prep_c2_prologue_done(p);
+    p.set_count(&place_key("verge"), Know::Done as u32);
+    p.set(&path_key("verge-hill"));
+}
+
+/// M4 고리 가: 언덕에 든 기록 + 라미를 만나 tracks를 시작한 기록.
+fn prep_c2_hill_tracking(p: &mut crate::profile::Profile) {
+    prep_c2_hill_arrive(p);
+    crate::ventures::start(p, crate::ventures::get("tracks").unwrap());
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).

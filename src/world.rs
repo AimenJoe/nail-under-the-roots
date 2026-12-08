@@ -270,6 +270,10 @@ pub struct World {
     pub guard: Option<crate::wild::Guard>,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
+    /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
+    pub wild_marks: Vec<(char, Vec2)>,
+    /// 포포가 읽고 있는 것(0342): 곁으로 가서 손을 적시고 만진다 — 다 읽으면 `AdvEvent::Read`.
+    pub reading: Option<crate::wild::Reading>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
     pub yard: Option<crate::wild::Yard>,
     pub debug: Debug,
@@ -375,6 +379,8 @@ impl World {
             vantage: None,
             camp_at: None,
             nest: None,
+            wild_marks: Vec::new(),
+            reading: None,
             guard: None,
             yard: None,
             debug: Debug {
@@ -457,6 +463,12 @@ impl World {
         // 가장 깊은 곳(0162): 감겨 있는 동안은 입력이 닿지 않고 가운데로 끌려간다.
         let still = Actions::default();
         let a = if self.deep.as_ref().is_some_and(|d| d.wrapped > 0.0) {
+            &still
+        } else {
+            a
+        };
+        // 포포가 읽는 동안(0342)은 곁에 서서 기다린다 — 만지기가 끝나면(말이 열린다) 다시 움직인다.
+        let a = if self.reading.is_some_and(|r| !r.told) {
             &still
         } else {
             a

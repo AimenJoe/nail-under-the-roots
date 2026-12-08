@@ -165,6 +165,12 @@ pub fn parse(rows: &[&str]) -> Parsed {
                     | 'h'
                     | 'p'
                     | 'f'
+                    // 2장 들판의 사람·읽을 것(0342, `lore.rs`).
+                    | 'L'
+                    | 'O'
+                    | 'V'
+                    | 'x'
+                    | 'y'
                     | '1'..='9'
             ) {
                 marks.push((ch, at));

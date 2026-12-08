@@ -46,6 +46,7 @@ mod lab;
 mod lanterns;
 mod loading;
 mod loot;
+mod lore;
 mod map;
 mod memories;
 mod moveset;

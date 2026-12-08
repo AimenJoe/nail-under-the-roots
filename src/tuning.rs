@@ -1218,6 +1218,13 @@ pub const LEASH_STUCK: f32 = 1.5;
 pub const TAIL_HIDE_R: f32 = 150.0;
 /// 플레이어가 볼거리(닫힌 상자·길목)의 이 안에 들면 포포가 먼저 가서 곁에 선다(◆1 m1-r-popo). 이 1.5배 밖으로 멀어지면 다시 뒤따른다.
 pub const TAIL_LEAD_R: f32 = 96.0;
+/// 포포의 읽기(0342, `wild::Reading`): 읽을 것 곁(왼쪽)에 서는 자리, 걸어가다 이만큼 지나면 그 자리에 다시 선다,
+/// 손을 적시는 동안, 만지는 동안(끝나면 말이 열린다), 말이 끝난 뒤 이만큼 더 멀어지면 다시 따라온다.
+pub const READ_SIDE: f32 = 11.0;
+pub const READ_WALK_MAX: f32 = 1.5;
+pub const READ_WET: f32 = 0.55;
+pub const READ_TOUCH: f32 = 0.7;
+pub const READ_LEAVE_R: f32 = 40.0;
 
 // ── 2장 P2: 지키기·털기(`docs/chapter-2/systems.md` S4 "지키기"의 출발값, `src/wild.rs` `Guard`·`Raider`) ──
 /// 지킬 것에서 이 안으로 들어서면 싸움이 시작된다.

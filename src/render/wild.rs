@@ -205,6 +205,69 @@ pub(super) fn draw_guard(w: &World) {
     }
 }
 
+const SEED: Color = Color::new(0.80, 0.56, 0.26, 1.0);
+const SEED_LIT: Color = Color::new(0.98, 0.84, 0.52, 1.0);
+const SEED_EDGE: Color = Color::new(0.30, 0.18, 0.10, 1.0);
+const PAW: Color = Color::new(0.24, 0.16, 0.09, 1.0);
+
+/// 읽을 것(0342, 임시 그림 — 그림이 오면 바꾼다): 바닥 다음, 배우 앞. 낯선 씨앗은 어두운 외곽선 + 밝은 몸의 도토리꼴
+/// 알(풀 위에서 명도로 읽힌다, KB "눈에 띄어야 하는 물체" — 들꽃보다 크고 꽃잎이 없다), 맴도는 발자국은 한 바퀴 도는
+/// 작은 발 열둘(짙은 발바닥 + 발가락). 아직 안 읽은 것은 1.6초마다 짧은 반짝(자리마다 어긋나게). 줍는 것의 표시
+/// (`draw_pickup_mark`의 퍼지는 고리)는 쓰지 않는다 — 줍는 것이 아니라 포포가 읽는 자리다. 씨앗은 읽으면 포포가
+/// 챙긴다(없어진다), 발자국은 남는다.
+pub(super) fn draw_reads(w: &World) {
+    let Some(site) = crate::lore::site_of(w.adv.region) else {
+        return;
+    };
+    let unread: Vec<(usize, Vec2)> = w.reads_here();
+    for (i, r) in crate::lore::READS.iter().enumerate() {
+        if r.site != site {
+            continue;
+        }
+        let Some(at) = w.wild_marks.iter().find(|(m, _)| *m == r.mark).map(|m| m.1) else {
+            continue;
+        };
+        let c = at.round();
+        let open = unread.iter().any(|(k, _)| *k == i);
+        let reading = w.reading.is_some_and(|q| q.read == i && !q.told);
+        if i == crate::lore::CIRCLING {
+            for k in 0..12 {
+                let a = k as f32 / 12.0 * std::f32::consts::TAU;
+                let p = (c + vec2(a.cos() * 15.0, a.sin() * 8.0)).round();
+                // 발 하나 = 짙은 발바닥(2×2) + 돌아가는 쪽의 발가락 점 하나.
+                draw_rectangle(p.x, p.y, 2.0, 2.0, PAW);
+                let d = vec2(-a.sin(), a.cos() * 0.5).normalize_or_zero();
+                let q = (p + vec2(0.5, 0.5) + d * 2.5).round();
+                draw_rectangle(q.x, q.y, 1.0, 1.0, PAW);
+            }
+        } else if open || reading {
+            // 7×5 알: 외곽선 → 몸 → 위 왼쪽 빛 점, 아래에 짧은 그림자.
+            draw_rectangle(c.x - 3.0, c.y + 3.0, 7.0, 1.0, SEED_SHADOW);
+            draw_rectangle(c.x - 3.0, c.y - 1.0, 7.0, 3.0, SEED_EDGE);
+            draw_rectangle(c.x - 2.0, c.y - 2.0, 5.0, 5.0, SEED_EDGE);
+            draw_rectangle(c.x - 2.0, c.y - 1.0, 5.0, 3.0, SEED);
+            draw_rectangle(c.x - 1.0, c.y - 1.0, 2.0, 1.0, SEED_LIT);
+            draw_rectangle(c.x - 1.0, c.y - 3.0, 3.0, 1.0, SEED_EDGE); // 꼭지
+        }
+        if open {
+            draw_read_glint(c - vec2(-3.0, 5.0), w.time + i as f32 * 0.53);
+        }
+    }
+}
+
+const SEED_SHADOW: Color = Color::new(0.20, 0.36, 0.16, 1.0);
+
+/// 읽을 것의 짧은 반짝: 1.6초마다 0.35초, 십자가 커졌다 줄어든다.
+fn draw_read_glint(at: Vec2, t: f32) {
+    let k = (t / 1.6).fract() * 1.6;
+    if k > 0.35 {
+        return;
+    }
+    let r = (1.0 + 2.0 * (k / 0.35 * std::f32::consts::PI).sin()).round();
+    draw_rectangle(at.x - r, at.y, 2.0 * r + 1.0, 1.0, WHITE);
+    draw_rectangle(at.x, at.y - r, 1.0, 2.0 * r + 1.0, WHITE);
+}
+
 const BRANCH: Color = Color::new(0.48, 0.34, 0.22, 1.0);
 const BRANCH_DARK: Color = Color::new(0.32, 0.22, 0.15, 1.0);
 const BRANCH_LEAF: Color = Color::new(0.42, 0.64, 0.30, 1.0);

@@ -15,6 +15,8 @@ pub(super) enum Drawable {
     Npc,
     /// 2장 T3: 같이 싸우는 동행(`World::companion`).
     Companion,
+    /// 2장 들판의 사람(0342, `World::folk_here`): 누구·자리.
+    Folk(crate::lore::Folk, Vec2),
     Neighbor(usize),
     /// 마을(0045): 큰 나무(자리, 잎 단계), 꾸미기(번호, 자리).
     Tree(Vec2, u8),
@@ -218,6 +220,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         list.push((q.y + 6.0, Drawable::Companion));
         if ground {
             draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    for (who, at) in w.folk_here() {
+        list.push((at.y + 6.0, Drawable::Folk(who, at)));
+        if ground {
+            draw_ellipse(at.x, at.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
     }
     for (i, n) in w.neighbors.iter().enumerate() {
@@ -528,8 +536,22 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     },
                     art::POPO_PACK_ROW,
                 );
-                match hide {
-                    Some(c) if w.trail.hiding => {
+                // 읽는 중(0342): 곁에 서면 병의 물로 손을 적시고, 다음엔 쪼그려 만진다(말이 끝날 때까지).
+                let read = w.reading.and_then(|r| match r.pose() {
+                    crate::wild::ReadPose::Walk => None,
+                    crate::wild::ReadPose::Wet => {
+                        art.critter(art::frame::POPO_WET, art::POPO_PACK_ROW)
+                    }
+                    crate::wild::ReadPose::Touch => {
+                        art.critter(art::frame::POPO_READ, art::POPO_PACK_ROW)
+                    }
+                });
+                match (hide, read) {
+                    (_, Some(c)) => {
+                        let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
+                        c.draw(feet, Vec2::ONE, n.face_left, WHITE);
+                    }
+                    (Some(c), None) if w.trail.hiding => {
                         let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
                         c.draw(feet, Vec2::ONE, n.face_left, WHITE);
                     }
@@ -541,6 +563,15 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             if let Some(c) = &w.companion {
                 crate::render::wild::draw_companion(art, w, c, alpha);
             }
+        }
+        Drawable::Folk(who, at) => {
+            // 플레이어 쪽을 본다(가까이 오면 돌아본다).
+            let left = w.player.pos.x < at.x;
+            let row = match who {
+                crate::lore::Folk::Rami => art::RAMI_ROW,
+                crate::lore::Folk::Momo => art::MOMO_BLOOM_ROW,
+            };
+            draw_critter_at(art, row, at, left, false, w.time);
         }
         Drawable::Neighbor(i) => {
             let n = &w.neighbors[i];
@@ -710,7 +741,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Trace(_, at)
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
-        Drawable::Lamp(at) => at.x,
+        Drawable::Lamp(at) | Drawable::Folk(_, at) => at.x,
         Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }

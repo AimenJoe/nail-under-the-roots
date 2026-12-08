@@ -54,6 +54,7 @@ impl World {
             .find(|(m, _)| *m == GUARD_MARK)
             .map(|(_, at)| Guard::new(*at));
         w.nest = nest;
+        w.wild_marks = p.marks.clone();
         w.player.pos = at;
         w.player.prev_pos = at;
         w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
@@ -301,6 +302,7 @@ impl World {
         next.adv.fade = self.adv.fade;
         next.adv.dig_winked = self.adv.dig_winked;
         next.adv.facts = std::mem::take(&mut self.adv.facts);
+        next.adv.lore = self.adv.lore;
         next.apply_facts();
         next.player.pos = at;
         next.player.prev_pos = at;
@@ -388,6 +390,30 @@ impl World {
         if self.player.on_foot() {
             self.trail.leave(pp);
         }
+        // 읽는 중(0342): 곁으로 가서 적시고 만진다. 말이 끝난 뒤 플레이어가 멀어지면 다시 뒤따른다.
+        if let Some(mut r) = self.reading {
+            if r.told && pp.distance(r.at) > t::READ_LEAVE_R {
+                self.reading = None;
+                self.trail.rejoin();
+            } else {
+                let (to, done) = r.step(n.pos, dt);
+                let d = to - n.pos;
+                if d.x.abs() > 0.05 {
+                    n.face_left = d.x < 0.0;
+                }
+                if r.here.is_some() {
+                    n.face_left = false;
+                }
+                n.pos = to;
+                self.reading = Some(r);
+                if done {
+                    self.adv
+                        .events
+                        .push(crate::adventure::AdvEvent::Read(r.read));
+                }
+                return;
+            }
+        }
         self.trail.hiding = self
             .enemies
             .iter()
@@ -440,7 +466,54 @@ impl World {
         }
         // 야영 자리(0333): 포포가 먼저 가서 좌판 펼 자리에 선다.
         out.extend(self.camps());
+        // 아직 안 읽은 것(0342): 포포가 먼저 가서 곁에 선다 — 말로 알려 주지 않고 몸으로(A4).
+        out.extend(self.reads_here().into_iter().map(|(_, q)| q));
         out
+    }
+
+    /// 이 지도에 선 사람들(0342, `lore::STANDS`): 기록의 모습(`adv.lore`)대로.
+    pub fn folk_here(&self) -> Vec<(crate::lore::Folk, Vec2)> {
+        let Some(site) = crate::lore::site_of(self.adv.region) else {
+            return Vec::new();
+        };
+        crate::lore::stands_at(site, &self.adv.lore)
+            .filter_map(|(who, c)| self.wild_mark(c).map(|q| (who, q)))
+            .collect()
+    }
+
+    /// 이 지도의 아직 안 읽은 것(0342): (`lore::READS` 번호, 자리). 지금 읽고 있는 것도 뺀다.
+    pub fn reads_here(&self) -> Vec<(usize, Vec2)> {
+        let Some(site) = crate::lore::site_of(self.adv.region) else {
+            return Vec::new();
+        };
+        crate::lore::unread_at(site, &self.adv.lore)
+            .filter(|(i, _)| self.reading.is_none_or(|r| r.read != *i))
+            .filter_map(|(i, c)| self.wild_mark(c).map(|q| (i, q)))
+            .collect()
+    }
+
+    fn wild_mark(&self, c: char) -> Option<Vec2> {
+        self.wild_marks
+            .iter()
+            .find(|(m, _)| *m == c)
+            .map(|(_, q)| *q)
+    }
+
+    /// 읽을 것 곁에서 버튼(0342): 포포가 곁으로 가서 읽는다. 다 읽으면 `AdvEvent::Read`. 포포가 없거나 이미 읽는 중이면 아무것도.
+    pub fn begin_read(&mut self, read: usize) {
+        if self.npc.is_none() || self.reading.is_some_and(|r| !r.told) {
+            return;
+        }
+        let Some(at) = self
+            .reads_here()
+            .into_iter()
+            .find(|(i, _)| *i == read)
+            .map(|(_, q)| q)
+        else {
+            return;
+        };
+        self.reading = Some(wild::Reading::new(read, at));
+        self.trail.ahead = None;
     }
 
     /// 개미 굴 터(0335) 한 틱 — 적 틱 뒤: 다가가면 굴 터의 개미가 다 깨고, 다 쓰러지면 씨앗을 남기고 끝(`Fact::NestCleared`).
@@ -681,7 +754,7 @@ impl World {
 }
 
 /// 풀을 쳤을 때 날리는 검불.
-const GRASS_CHAFF: Color = Color::new(0.62, 0.80, 0.36, 1.0);
+pub(super) const GRASS_CHAFF: Color = Color::new(0.62, 0.80, 0.36, 1.0);
 /// 몰래 다가간 첫 타의 반짝임(`SNEAK_MUL`).
 pub(super) const SNEAK_SPARK: Color = Color::new(1.0, 0.93, 0.55, 1.0);
 

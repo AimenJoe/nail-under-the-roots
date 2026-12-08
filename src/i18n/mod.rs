@@ -567,6 +567,8 @@ strings! {
     ia_rest, rest_title, rest_rest, rest_shop, rest_map, rest_home, toast_rested,
     // 2장 프롤로그(0336, script.md P-1~P-5): pro<장면>_<차례>, 내레이션은 _n
     pro1_n1, pro1_1, pro1_2, pro1_n2, pro1_3, pro1_4, pro1_5, pro1_6, pro1_n3, pro1_7, pro1_8, pro1_n4, pro1_9, pro1_10, pro1_11, pro1_n5, pro1_12, pro1_13, pro1_14, pro2_1, pro2_2, pro2_3, pro2_4, pro2_5, pro2_6, pro2_7, pro2_8, pro2_9, pro2_10, pro2_11, pro3_n1, pro3_1, pro3_2, pro3_3, pro3_4, pro3_5, pro3_6, pro3_7, pro3_n2, pro4_n1, pro4_1, pro4_2, pro4_n2, pro4_3, pro4_4, pro4_5, pro4_6, pro5_n1, pro5_n2, pro5_1, pro5_2, pro5_3, pro5_4, pro5_n3,
+    // 2장 햇볕 언덕(0342, script.md H-1~H-3): hill<장면>_<차례>, 라미의 한마디 rami_c*
+    name_rami, card_rami, ia_read, hill1_1, hill1_2, hill1_3, hill1_4, hill1_5, hill1_6, hill1_7, hill1_8, hill1_9, hill1_10, hill1_11, hill1_12, rami_c1, rami_c2, rami_c3, hill2_mouth, hill2_grass, hill2_edge, hill2_seeds, hill2_c1, hill2_c2, hill2_c3, hill2_cn, hill2_c4, hill2_c5, hill2_c6, hill2_c7, hill3_1, hill3_2, hill3_3, hill3_4, hill3_5, hill3_n1, hill3_6, hill3_7, hill3_8, hill3_9, hill3_10, hill3_11,
 }
 
 #[cfg(test)]

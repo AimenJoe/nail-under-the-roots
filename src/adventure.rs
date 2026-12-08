@@ -159,6 +159,8 @@ pub enum AdvEvent {
     CampReached(usize),
     /// 2장 지역의 전망 자리에 섰다(P5): 앱이 그 자리를 지도에 "봄"으로 적는다.
     Vantage(usize),
+    /// 포포가 읽을 것을 다 만졌다(0342, `lore::READS` 번호): 앱이 기록(`c2.find.*`)에 남기고 포포의 말을 튼다.
+    Read(usize),
 }
 
 /// 확인 버튼으로 하는 일(쉼터).
@@ -180,6 +182,10 @@ pub enum Interact {
     Garden(usize),
     /// 2장 야영 자리(S1, 0333): 지역 지도의 모닥불(그 지역 안 몇째) — 쉬기 창.
     Camp(usize),
+    /// 2장 들판의 사람(0342): 말 걸기.
+    Meet(crate::lore::Folk),
+    /// 2장 읽을 것(0342, `lore::READS` 번호): 포포가 읽는다.
+    Read(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -269,6 +275,8 @@ pub struct Adventure {
     /// 2장: 끝난 사건이 남긴 일(지역 번호, 일) — 앱이 기록에서 한 번 넣는다(`ventures::facts`, 0334). 지역을 건너도 들고 간다.
     /// 지키기를 끝낸 지역은 지키기가 다시 서지 않고, 주인이 주저앉은 지역은 약한 적이 피해 간다.
     pub facts: Vec<(usize, crate::ventures::Fact)>,
+    /// 2장 들판의 모습(0342): 사건 단계와 읽은 것 — 누가 어디 서고 무엇이 아직 읽을 것인가. 앱이 기록에서 넣는다(`lore::Lore::of`).
+    pub lore: crate::lore::Lore,
     /// 2장 들판이면 지금 지역(`wild::REGIONS` 번호) — 길목을 찾는다.
     pub region: Option<usize>,
     /// 건너가는 중인 길목(어두운 한가운데에서 장소를 바꾼다, `Transition::Way`).
@@ -632,6 +640,20 @@ impl World {
         if let Some(i) = self.camp_near() {
             return Some(Interact::Camp(i));
         }
+        // 2장 들판(0342): 사람에게 말 걸기, 읽을 것(포포가 읽는 동안은 없다).
+        if self.adv.place == Place::Wild {
+            let p = self.player.pos;
+            let near = |q: Vec2| q.distance(p) < t::INTERACT_RADIUS;
+            if let Some((who, _)) = self.folk_here().into_iter().find(|(_, q)| near(*q)) {
+                return Some(Interact::Meet(who));
+            }
+            if self.reading.is_none_or(|r| r.told) {
+                if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
+                    return Some(Interact::Read(i));
+                }
+            }
+            return None;
+        }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
         if !hub {
             return None;
@@ -735,6 +757,12 @@ impl World {
         };
         for n in &self.neighbors {
             consider(n.pos, if n.who == Who::Bori { 26.0 } else { 16.0 });
+        }
+        for (_, q) in self.folk_here() {
+            consider(q, 18.0);
+        }
+        for (_, q) in self.reads_here() {
+            consider(q, 8.0);
         }
         for pr in &self.room.props {
             match pr.kind {
