@@ -314,7 +314,7 @@ both paws over the head, eyes squeezed shut; (4) peeking: still crouched low, on
 |---|---|---|
 | 등짐 포포 시트 `sprites/popo_pack_v1.png`(A안) | 6-1(첫째) | ![등짐 포포 시트 A안](../../tools/art/sources/ai/sprites/popo_pack_v1.png) |
 | 포포 걷기 `sprites/popo_walk_v1.png` | 6-1(둘째 = 고칠 그림, 마지막에) | ![포포 걷기 네 칸](../../tools/art/sources/ai/sprites/popo_walk_v1.png) |
-| Naïl 캐릭터 시트 `sheets/nail.png` | 6-2 | ![Naïl 캐릭터 시트](../../tools/art/sources/ai/sheets/nail.png) |
+| Naïl 새 캐릭터 시트 `sheets/nail_v2.png`(7-1에서 받는 것 — 오기 전엔 `sprites/ref/ref_nail_v5.png`) | 6-2 | ![Naïl v5 참고](../../tools/art/sources/ai/sprites/ref/ref_nail_v5.png) |
 | 포포 캐릭터 시트 `sheets/popo.png` | 6-2 | ![포포 캐릭터 시트](../../tools/art/sources/ai/sheets/popo.png) |
 | 등짐 참고 `sprites/ref/ref_popo_pack.png` | 6-2(셋째) | ![등짐 진 포포 참고](../../tools/art/sources/ai/sprites/ref/ref_popo_pack.png) |
 | 크기 자 `sprites/ref/ref_props_v2.png`(게임 Naïl ×10) | 6-3(첫째) | ![크기 자: Naïl 10배](../../tools/art/sources/ai/sprites/ref/ref_props_v2.png) |
@@ -336,7 +336,7 @@ lines, no shadows.
 - 칸 수가 바뀌거나 포포가 커지면: `Keep exactly four frames in one row, each the same size and position as in the last attached image.`
 
 ### 6-2. 일러스트 `ridge_tree` — 언덕 마루에서 돌아본 큰 나무(P-5) → `illust/ridge_tree.png`
-게임 640×360. 장면 글은 `docs/chapter-2/script.md` P-5("돌아보니 큰 나무가 손바닥만 했다"). 아래 1/3은 대화창. **첨부 순서: Naïl 시트 → 포포 시트 → 등짐 참고.**
+게임 640×360. 장면 글은 `docs/chapter-2/script.md` P-5("돌아보니 큰 나무가 손바닥만 했다"). 아래 1/3은 대화창. **첨부 순서: Naïl 새 시트(7-1) → 포포 시트 → 등짐 참고.** 옛 `sheets/nail.png`는 붙이지 않는다(옛 얼굴을 따라 그린다) — 7-1을 먼저 받는다.
 ```
 Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This scene is from chapter 2: after the great tree's roots were healed, the friends walk out across the wide sunny fields beyond the great tree for the first time. The mood is warm and open, a little wistful, never scary; there are no villains.
 Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Characters are outlined in dark plum (#2B1D2A), about two pixels thick. Soft light comes from the upper left. A warm, muted, earthy limited palette of browns, moss greens, dusky lavender and soft gold. Cute, round animal characters with big gentle eyes.
@@ -390,3 +390,53 @@ Scene: After a long struggle, on a hilltop where one lone old tree stands agains
 - 무섭게(날개를 펴고 노려봄) 나오면: `… make Dudu calm: wings folded, head lowered, the eye soft and half closed.`
 
 받으면 Claude가: 6-1은 `neighbors_ai.py` `popo_pack`의 `walk_fill`을 걷기 넷으로 바꾸고, 6-2·6-4는 `strip_logo.py` → `ai_illust.py`(`ridge_tree`는 P-5 `prologue.rs ridge`의 `Step::Illust`, `stork_nest`는 M4 H-6), 6-3은 칸으로 잘라 `draw_root_door`를 그림으로(닫힘 칸은 1장 마을 벽에도 둘지 그때 본다).
+
+## 7. Naïl 초상화 다시(2026-12-08, 사장 "나일 초상화는 너무 옛날 그림 같은데?")
+**왜 옛날 같나**: 지금 초상화 넷(`nail_normal·happy·worried·determined.png`)은 2026-10-26 첫 판이다(0107·0108). 그 뒤 받은 포포·라미 초상화와 견주면
+털이 가시처럼 잘게 뻗고 결이 잡음처럼 흩어져 있고(손으로 문지른 듯한 점), 선이 흐리고, 눈이 머리에 비해 작다. 라미·포포는 털을 큰 덩어리 3~4단으로 나누고
+선이 고르고 얼굴이 깨끗하다. 게임 Naïl(v5, 0308)은 이 초상화 얼굴에서 다시 그린 것이라 **생김새는 그대로 두고 그림체만** 새 판에 맞춘다.
+옛 캐릭터 시트 `sheets/nail.png`는 더 옛날(둥근 공 몸·민무늬 목도리)이라 붙이지 않는다 — 붙이면 그 얼굴을 따라 그린다(0206·0224·0238에서 겪음).
+
+| 첨부 | 어디에 | 그림 |
+|---|---|---|
+| Naïl v5 참고 `sprites/ref/ref_nail_v5.png`(게임 시트의 서기 칸) | 7-1(첫째 — 생김새) | ![Naïl v5 참고](../../tools/art/sources/ai/sprites/ref/ref_nail_v5.png) |
+| 라미 캐릭터 시트 `sheets/rami.png` | 7-1(둘째 — 그림체만) | ![라미 캐릭터 시트](../../tools/art/sources/ai/sheets/rami.png) |
+
+### 7-1. 새 캐릭터 시트 → `sheets/nail_v2.png`
+**첨부 순서: Naïl v5 참고 → 라미 시트.** 새 대화.
+```
+Create a character reference sheet for a cozy pixel-art game: the baby mole from the first attached image, standing,
+shown from the front and from a three-quarter view side by side on a plain light background (#E8E0D0), full body,
+same proportions and colors as the first image. Naïl: a tiny baby mole with no visible ears (a mole's ears are hidden
+in its fur), a big round head on a small round body, soft brown fur with a small tuft on top of the head, a big round
+pink nose on a short tan muzzle, big shiny lavender eyes with a white highlight, rosy cheeks, large pink front paws
+with cream claws, short legs, and a knitted red-orange checked scarf tied at the front with a knot. Cute and brave.
+Use the second attached image only as a style reference for line, palette and pixel density: clean dark plum outline,
+fur drawn as a few big soft shapes with 3-4 flat shades (not many thin spikes, no noisy texture), a clean face.
+Take Naïl's design only from the first image. A clean, wordless image with no title, labels or color swatches.
+Aspect ratio 16:9.
+```
+- 털이 또 가시처럼 잘게 나오면: `Keep everything the same, but draw the fur as a few big smooth tufts like the second attached image, with clean flat shading.`
+- 귀가 생기면: `Remove the ears; a mole's ears are hidden in its fur.`
+
+### 7-2. 초상화 넷(2×2 한 장) → `sheets/nail_portraits_v2.png`
+**첨부: 7-1에서 받은 새 시트 한 장.** 새 대화. 받은 것은 Claude가 네 칸으로 잘라 `nail_normal·happy·worried·determined.png`를 바꾼다(라미 초상화와 같은 길, 0338).
+```
+Using the attached character sheet of Naïl, create a 2x2 grid of four dialogue portraits of the same character for
+the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
+centered, facing slightly to the right, with his big pink front paws with cream claws raised in front of his scarf
+visible at the bottom, on the same plain flat light background (#E8E0D0). The four panels are identical except for
+the face: the same size, position, body, paws, scarf, colors and pixel style.
+Top left: calm and neutral.
+Top right: happy, eyes closed in a smile.
+Bottom left: gently concerned, brows raised and a small, uneasy mouth.
+Bottom right: gentle, brave determination: brows only slightly lowered, eyes bright and steady, a small firm but
+soft mouth, never fierce.
+Exactly four panels and exactly one Naïl in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, clothing, colors and pixel style exactly the
+same as the sheet. No visible ears. Aspect ratio 1:1.
+```
+- 걱정 칸이 거절되면("언어 모델일 뿐이라…"): 맨 앞에 `Edit this image.`, 걱정을 `thoughtful, slightly unsure look`으로(0-2의 적어 둔 길).
+- 네 얼굴이 칸마다 달라지면: 보통 하나만 1:1로 받고 0-2의 "표정만 바꾸기"로.
+
+받으면 Claude가: 넷을 잘라 `ai_portraits.py`의 `nail` 칸(0~3)에 넣고, 털빛 셋(칸 18~29, `fur_variant`)이 새 털에서 다시 맞는지·얼린 팔레트 `nail_palette.png`를 새로 떠야 하는지 본다. 게임 Naïl(v5)과 얼굴이 어긋나 보이면 그때 따로 말한다.
