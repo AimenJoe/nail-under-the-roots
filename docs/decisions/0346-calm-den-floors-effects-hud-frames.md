@@ -30,7 +30,7 @@
    위쪽 이름 판·보스 체력·싸움 막대·게이지 두 줄·고른 빠른 칸. 보스·싸움 막대 안쪽은 3px(틀 아래가 두꺼워 알림 판 위 26에 닿지 않게).
 5. **라이선스·크레딧**(Gigapack 전문 http://untiedgames.com/files/license.txt 을 2026-12-08에 다 읽었다 — 지난번 503): 크레딧 필수, AI 학습 금지,
    압축 내용 공개 배포 금지. 원본은 비공개 `nail-assets`의 `gigapack/`(팩 경로 그대로, 쓰는 `spritesheet.png` 넷 + `license.txt` + 전문 사본)에만.
-   크레딧은 `THIRD_PARTY_LICENSES.txt`(`tools/licenses.py` — 게임 설정 → 라이선스 화면이 이 파일을 그대로 보여 주고 배포물마다 들어간다)·공식 페이지 크레딧 줄(두 언어)·`assets/LICENSES.md`·상점 글(Epic 법적 정보 푸터·MS Store·토스 1.0.6 글)에.
+   크레딧은 `THIRD_PARTY_LICENSES.txt`(`tools/licenses.py` — 게임 설정 → 라이선스 화면이 이 파일을 그대로 보여 주고 배포물마다 들어간다)·`assets/LICENSES.md`에(공식 페이지·상점 글의 이름 줄은 사장 2026-12-08 "최소만 맞추자"로 뺐다 — Epic 푸터는 © Beardworks 한 줄).
    CI는 `ASSETS_REPO`를 통째로 `assets/vendor`에 받으므로 새 파일도 그대로 실린다(빈칸 있는 경로도 웹에서 읽힘을 헤드리스로 확인).
 
 ## 다르게 한 것
