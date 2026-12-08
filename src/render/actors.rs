@@ -1431,11 +1431,22 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         enemy::State::Stunned { time: st } => {
             frame = F::HURT;
-            // 머리 위에 노란 점이 돈다.
-            let a = st * 12.0;
-            let s = pos + vec2(a.cos(), a.sin() * 0.5) * (r + 3.0) - vec2(0.0, r + 4.0);
+            // 머리 위에 별이 돈다(0346 팩 그림, 되풀이). 그림이 없으면 노란 점 하나.
             if marks {
-                draw_circle(s.x.round(), s.y.round(), 1.0, YELLOW);
+                let head = pos - vec2(0.0, r * 2.0 + 4.0);
+                if !crate::vfx::draw(
+                    crate::vfx::Vfx::Dizzy,
+                    100.0 - st,
+                    head,
+                    0,
+                    false,
+                    true,
+                    WHITE,
+                ) {
+                    let a = st * 12.0;
+                    let s = pos + vec2(a.cos(), a.sin() * 0.5) * (r + 3.0) - vec2(0.0, r + 4.0);
+                    draw_circle(s.x.round(), s.y.round(), 1.0, YELLOW);
+                }
             }
         }
         enemy::State::Charge { dir, .. } => {

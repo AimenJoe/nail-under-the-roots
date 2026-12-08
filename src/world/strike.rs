@@ -48,6 +48,14 @@ pub(super) fn enemy_down(
     audio.play(sfx::Id::EnemyDie);
     feel.add_trauma(crate::lab::tun(crate::lab::K::ENEMY_DIE_SHAKE));
     fx.push(ring(e.pos, e.radius(), e.radius() * 3.0, 0.25, ring_color));
+    // 쓰러짐의 연기(0346): 발밑에서 위로 피어오른다 — 맞기(흰 고리)·센 타(충격)와 꼴이 다르다.
+    let smoke = e.pos - vec2(0.0, 16.0 - e.radius() * 0.5);
+    fx.push(sheet(
+        smoke,
+        crate::vfx::Vfx::Smoke,
+        0,
+        e.pos.x as i32 & 1 == 1,
+    ));
     burst(fx, e.pos, 12, enemy_color(e.kind), 110.0);
     unravel(fx, e.pos, e.radius());
 }
@@ -258,7 +266,9 @@ impl World {
                 strike_feel(&mut self.juice.feel, &self.player, &s, dir);
                 hit_any = true;
                 let hit_point = e.pos - dir * e.radius() * 0.5;
-                if (s.finisher || s.kind == crate::combat::StrikeKind::Emerge)
+                if (s.finisher
+                    || s.kind == crate::combat::StrikeKind::Emerge
+                    || s.kind == crate::combat::StrikeKind::Heavy)
                     && impact_at.is_none()
                 {
                     impact_at = Some((hit_point, dir));
@@ -291,6 +301,13 @@ impl World {
             if let Some((p, dir)) = impact_at {
                 self.juice.audio.play(sfx::Id::Impact);
                 self.juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
+                // 센 타의 충격 그림(0346): 민 쪽으로 터진다. 그림의 왼쪽 끝이 맞은 자리에 오게 반 칸 민다.
+                self.juice.fx.push(sheet(
+                    p + dir.normalize_or_zero() * 10.0,
+                    crate::vfx::Vfx::Impact,
+                    crate::vfx::quarter(dir),
+                    false,
+                ));
                 spray(&mut self.juice.fx, p, dir, 8, WHITE, 200.0);
                 clods(&mut self.juice.fx, p, 6, DIRT, 90.0);
                 puff(&mut self.juice.fx, p, 3, self.biome.dust(), 6.0, 0.4);
@@ -632,6 +649,10 @@ impl World {
         let p = self.player.pos + self.player.facing * 8.0;
         self.juice.fx.push(ring(p, 2.0, 18.0, 0.22, WHITE));
         self.juice.fx.push(ring(p, 2.0, 10.0, 0.15, PROJECTILE));
+        // 받아치기의 차가운 반짝 터짐(0346): 드문 순간이라 32px 그림.
+        self.juice
+            .fx
+            .push(sheet(p, crate::vfx::Vfx::Parry, 0, false));
         burst(&mut self.juice.fx, p, 10, WHITE, 120.0);
         self.juice.audio.play(sfx::Id::Parry);
         self.juice.toast = Some((|s| s.toast_parry, 0.8));

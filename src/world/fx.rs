@@ -43,6 +43,13 @@ pub enum FxKind {
     Wreck {
         b: crate::room::Breakable,
     },
+    /// 팩 효과 그림 한 번(0346, `vfx.rs`): 센 타의 충격·쓰러짐의 연기·받아치기의 반짝 터짐. 그림이 없으면 안 그린다
+    /// (같은 자리의 코드 고리·불똥은 늘 함께 낸다). `turn`은 시계 방향 4분의 1 바퀴 수.
+    Sheet {
+        vfx: crate::vfx::Vfx,
+        turn: u8,
+        flip: bool,
+    },
 }
 
 pub struct Fx {
@@ -160,6 +167,17 @@ pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
         time: 0.0,
         dur,
         kind: FxKind::Ring { r0, r1, color },
+    }
+}
+
+/// 팩 효과 그림 한 번(0346): 길이는 그림의 칸 수 ÷ 초당 칸.
+pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx {
+    Fx {
+        pos,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur: vfx.dur(),
+        kind: FxKind::Sheet { vfx, turn, flip },
     }
 }
 
@@ -297,9 +315,15 @@ impl World {
             let mut i = start;
             while i < self.juice.fx.len() {
                 // 고리(위험 표시)와 깨진 밑동(무엇이 깨졌는지)은 솎지 않는다.
+                // 센 타·받아치기 그림(0346)도 세기를 알리는 표시라 남긴다.
                 if matches!(
                     self.juice.fx[i].kind,
-                    FxKind::Ring { .. } | FxKind::Wreck { .. }
+                    FxKind::Ring { .. }
+                        | FxKind::Wreck { .. }
+                        | FxKind::Sheet {
+                            vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
+                            ..
+                        }
                 ) {
                     i += 1;
                     continue;
