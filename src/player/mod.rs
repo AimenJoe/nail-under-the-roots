@@ -215,6 +215,8 @@ pub struct Player {
     pub targets: Vec<Vec2>,
     /// 흰 실 그물(0165)에 걸려 있다: 월드가 틱마다 정한다. 걷는 속도 `WEB_SLOW`배.
     pub slow: bool,
+    /// 그물에서 벗어난 뒤 발에 붙은 실이 남은 시간(0346, `WEB_STICK`).
+    pub web_stick: f32,
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
@@ -301,6 +303,7 @@ impl Player {
             spawns: Vec::new(),
             targets: Vec::new(),
             slow: false,
+            web_stick: 0.0,
             threat: false,
             drill_lock: None,
             moveset: &moveset::CLAWS,

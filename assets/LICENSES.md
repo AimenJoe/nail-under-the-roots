@@ -32,8 +32,8 @@
 | `art/tiles.png` | 직접 그림. 원본 `tools/art/tiles.py` | © 2026 Beardworks | Sunnyside가 들어오기 전 대체 타일(풀·꽃·흙·벼랑·그루터기·바위·버섯·뿌리·얼룩) |
 | `site/img/s_*.png` | 게임 스크린숏(`tools/site/shots.js`) | 게임 화면 | 공식 페이지용(0069). Sunnyside 그림이 **게임 화면 안에** 들어 있다. 팩 원본 파일이 아니고 칸을 꺼낼 수 없는 합성 화면이라, 게임 소개 용도로 둔다. `site/img/p_*`·`i_*`는 게임 초상화·일러스트(나노바나나, 위 행)를 자르거나 복사한 것, `favicon.png`는 `art/nail.png` 첫 칸(`tools/site/make_images.py`) |
 | `site/fonts/galmuri11-sub.woff2` | Galmuri11 Condensed를 페이지 글자만 남겨 줄임 | SIL OFL 1.1(예약 이름 없음, `site/fonts/OFL.md`) | 공식 페이지 제목용 |
-| `vendor/sunnyside/` (레포 밖) | [Sunnyside World](https://danieldiggle.itch.io/sunnyside) by danieldiggle, ASSET PACK V2.1 | 아래 "Sunnyside World 라이선스 원문" | 공개 레포라 커밋하지 않는다(`.gitignore`, docs/decisions/0010). CI는 비공개 레포 `AimenJoe/nail-assets`(게임이 쓰는 파일만, 2026-10-25 · 2026-12-08 HUD 틀로 `UI/`의 나무 틀 9쪽·`redbar_00`·`selectbox_*` 넷 열네 장 더함, 0346)를 Secrets `ASSETS_REPO`·`ASSETS_TOKEN`으로 받는다. Name your own price |
-| `vendor/gigapack/` (레포 밖) | [Super Pixel Effects Gigapack](https://untiedgames.itch.io/super-pixel-effects-gigapack) — Will Tice / unTied Games, 무료판 v3.3.0(2026-12-08 받음, Name your own price $0) | 아래 "Super Pixel Effects Gigapack 라이선스" | 게임이 쓰는 `spritesheet.png` 넷(작은 판: `directional_impact_001` 파랑·`directional_smoke_burst_001` 흰·`round_sparkle_burst_001` 파랑·`status_confused_001` 노랑)과 `license.txt`만 비공개 레포 `AimenJoe/nail-assets`의 `gigapack/`에 팩 경로 그대로(0346). 공개 레포·페이지에 넣지 않는다. 크레딧 필수 |
+| `vendor/sunnyside/` (레포 밖) | [Sunnyside World](https://danieldiggle.itch.io/sunnyside) by danieldiggle, ASSET PACK V2.1 | 아래 "Sunnyside World 라이선스 원문" | 공개 레포라 커밋하지 않는다(`.gitignore`, docs/decisions/0010). CI는 비공개 레포 `AimenJoe/nail-assets`(게임이 쓰는 파일만, 2026-10-25 · 2026-12-08 HUD 틀로 `UI/`의 나무 틀 9쪽·`redbar_00`·`selectbox_*` 넷·알아챔 `expression_alerted` 열다섯 장 더함, 0346)를 Secrets `ASSETS_REPO`·`ASSETS_TOKEN`으로 받는다. Name your own price |
+| `vendor/gigapack/` (레포 밖) | [Super Pixel Effects Gigapack](https://untiedgames.itch.io/super-pixel-effects-gigapack) — Will Tice / unTied Games, 무료판 v3.3.0(2026-12-08 받음, Name your own price $0) | 아래 "Super Pixel Effects Gigapack 라이선스" | 게임이 쓰는 `spritesheet.png` 넷(작은 판: `directional_impact_001` 파랑·`directional_smoke_burst_001` 흰·`round_sparkle_burst_001` 파랑·`status_confused_001` 노랑·`directional_splatter_003` 빨강 — 게임이 읽을 때 보라로 바꾼다)과 `license.txt`만 비공개 레포 `AimenJoe/nail-assets`의 `gigapack/`에 팩 경로 그대로(0346). 공개 레포·페이지에 넣지 않는다. 크레딧 필수 |
 | `fonts/OFL.md` | Galmuri 레포 `ofl.md` | — | Galmuri 폰트의 OFL 원문. 폰트와 함께 배포해야 한다(예약 폰트 이름 없음) |
 | `THIRD_PARTY_LICENSES.txt` | `tools/licenses.py`가 생성 | — | Rust 크레이트·웹 JS·폰트 고지문 모음. 배포물(웹 `dist/`, APK assets)에 함께 들어간다 |
 
@@ -61,7 +61,7 @@
 | Kenney 효과음(CC0) | 의무 아님(부탁: "Support us by crediting Kenney or www.kenney.nl (this is not mandatory)") | — | 팩 안 `License.txt` |
 | Aureolus_Omicron·fluffclipse·Kistol·Cleyton Kauffman 음악(CC0) | 의무 아님 | — | 위 음악 행 |
 | Sunnyside World | 의무 아님("Credit is not necessary, but always appreciated.") | — | 아래 원문(2026-10-25). 오늘은 itch.io가 세션 네트워크에서 막혀 다시 보지 못했다 |
-| Super Pixel Effects Gigapack | **필수** — 게임 안 크레딧 화면이 없어 `THIRD_PARTY_LICENSES.txt`(배포물마다 들어간다)·공식 페이지 크레딧 줄·상점 소개 크레딧에 | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
+| Super Pixel Effects Gigapack | **필수** — 게임 안 크레딧 화면이 없어 `THIRD_PARTY_LICENSES.txt`(배포물마다 들어간다)·공식 페이지 크레딧 줄·상점 소개 크레딧에 | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림, 튀김은 빨강 → 보라) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
 | 나노바나나 그림(Google, Gemini 앱 무료) | 약관에 표기 의무는 없지만 사람이 만든 것처럼 오인하게 하면 안 된다(Google 서비스 약관 2026-07-30판, 원문 확인) | SynthID·C2PA를 지우지 않는다(0138) | 크레딧·상점·공식 페이지에 생성 그림임을 밝힌다(0232) |
 | Met·rawpixel·Wikimedia 그림(CC0·퍼블릭 도메인) | 의무 아님 | — | 지금은 게임 그림에 쓰이지 않는다(나노바나나로 바뀜) |
 

@@ -373,7 +373,17 @@ impl World {
     /// 흰 실 그물(0165): 걸어 들어가면 느려진다(땅속·깡충·드릴은 지나간다). 처음엔 한마디. 플레이어 틱 전에.
     pub(super) fn web_tick(&mut self) {
         self.player.slow = false;
-        if self.room.webs.is_empty() || !self.player.on_foot() {
+        if !self.player.on_foot() {
+            // 땅속·뛰기·드릴은 실을 떨쳐 낸다.
+            self.player.web_stick = 0.0;
+            return;
+        }
+        // 벗어난 뒤에도 잠깐 실이 발에 붙어 있다(0346).
+        if self.player.web_stick > 0.0 {
+            self.player.web_stick = (self.player.web_stick - t::TICK_DT).max(0.0);
+            self.player.slow = true;
+        }
+        if self.room.webs.is_empty() {
             return;
         }
         let pp = self.player.pos;
@@ -387,6 +397,7 @@ impl World {
             return;
         }
         self.player.slow = true;
+        self.player.web_stick = t::WEB_STICK;
         if !self.story.web_told {
             self.story.web_told = true;
             self.juice.toast = Some((self.character.def().toast_web, 2.5));
@@ -562,6 +573,10 @@ impl World {
                 true
             }
         });
+        if !cut.is_empty() {
+            // 끊으면 발에 붙은 실도 풀린다.
+            self.player.web_stick = 0.0;
+        }
         for c in cut {
             self.juice.audio.play(sfx::Id::Unbind);
             self.juice.fx.push(ring(c, 3.0, 16.0, 0.3, WHITE));

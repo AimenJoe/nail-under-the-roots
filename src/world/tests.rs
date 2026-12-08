@@ -513,6 +513,16 @@ fn silk_webs_slow_walking_and_are_cut_by_claws() {
     w.web_tick();
     assert!(!w.player.slow, "땅속은 지나간다");
     w.player.state = crate::player::State::Free;
+    // 벗어나도 잠깐은 실이 발에 붙어 느리다(0346).
+    w.web_tick();
+    w.room.webs[0] = at + vec2(200.0, 0.0);
+    w.web_tick();
+    assert!(w.player.slow, "벗어난 직후엔 아직 느리다");
+    for _ in 0..(t::WEB_STICK / t::TICK_DT) as usize + 2 {
+        w.web_tick();
+    }
+    assert!(!w.player.slow, "조금 뒤엔 풀린다");
+    w.room.webs[0] = at;
     // 발톱이 닿으면 끊긴다.
     w.web_cut(&Strike {
         id: 1,

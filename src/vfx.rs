@@ -20,6 +20,9 @@ pub enum Vfx {
     Parry,
     /// 어질어질: 머리 위를 도는 별(`status_confused_001`, 22×23, 되풀이).
     Dizzy,
+    /// 평타에 튀는 뿌리 진액(`directional_splatter_003`, 24 — 팩은 빨강, 읽을 때 보라로 바꾼다 `sap_color`).
+    /// 빨강은 위험 예고 자리라(0197·0327) 그대로는 쓰지 않는다 — 사장 2026-12-08 "보라(뿌리 진액)로 바꾼 시안을 보고 싶다".
+    Sap,
 }
 
 pub struct Spec {
@@ -33,7 +36,7 @@ pub struct Spec {
 }
 
 impl Vfx {
-    pub const ALL: [Vfx; 4] = [Vfx::Impact, Vfx::Smoke, Vfx::Parry, Vfx::Dizzy];
+    pub const ALL: [Vfx; 5] = [Vfx::Impact, Vfx::Smoke, Vfx::Parry, Vfx::Dizzy, Vfx::Sap];
 
     pub fn spec(self) -> Spec {
         match self {
@@ -65,6 +68,13 @@ impl Vfx {
                 frames: 16,
                 fps: 15.0,
             },
+            Vfx::Sap => Spec {
+                path: "Splatters/directional_splatter_003/directional_splatter_003_small_red",
+                cell: 24.0,
+                cols: 5,
+                frames: 7,
+                fps: 24.0,
+            },
         }
     }
 
@@ -74,6 +84,7 @@ impl Vfx {
             Vfx::Smoke => 1,
             Vfx::Parry => 2,
             Vfx::Dizzy => 3,
+            Vfx::Sap => 4,
         }
     }
 
@@ -89,7 +100,7 @@ impl Vfx {
 }
 
 thread_local! {
-    static SHEETS: std::cell::RefCell<[Option<Texture2D>; 4]> = const { std::cell::RefCell::new([None, None, None, None]) };
+    static SHEETS: std::cell::RefCell<[Option<Texture2D>; 5]> = const { std::cell::RefCell::new([None, None, None, None, None]) };
 }
 
 /// 시작할 때 받는 파일(`Art::files`에 더한다).
@@ -97,12 +108,43 @@ pub fn files() -> Vec<String> {
     Vfx::ALL.iter().map(|v| v.file()).collect()
 }
 
+/// 팩의 빨간 진액 네 빛(어두움 → 밝음)을 뿌리 진액 보라 네 빛으로(밝기 차례는 그대로). 가운데 빛은 실 보라 `world::THREAD`.
+pub fn sap_color(c: Color) -> Color {
+    if c.a <= 0.0 {
+        return c;
+    }
+    let l = 0.30 * c.r + 0.59 * c.g + 0.11 * c.b;
+    // 팩의 네 빛은 밝기 0.37·0.53·0.71·0.86쯤 — 그 사이에서 끊는다.
+    let (r, g, b) = if l < 0.45 {
+        (110, 52, 150)
+    } else if l < 0.62 {
+        (173, 115, 235)
+    } else if l < 0.79 {
+        (206, 170, 245)
+    } else {
+        (236, 222, 252)
+    };
+    Color::from_rgba(r, g, b, (c.a * 255.0) as u8)
+}
+
 pub async fn load() {
     for v in Vfx::ALL {
-        let t = crate::loading::texture(&v.file()).await.ok();
-        if let Some(t) = &t {
-            t.set_filter(FilterMode::Nearest);
-        }
+        let t = match crate::loading::image(&v.file()).await {
+            Ok(mut img) => {
+                if v == Vfx::Sap {
+                    for y in 0..img.height as u32 {
+                        for x in 0..img.width as u32 {
+                            let c = img.get_pixel(x, y);
+                            img.set_pixel(x, y, sap_color(c));
+                        }
+                    }
+                }
+                let t = Texture2D::from_image(&img);
+                t.set_filter(FilterMode::Nearest);
+                Some(t)
+            }
+            Err(_) => None,
+        };
         SHEETS.with(|s| s.borrow_mut()[v.index()] = t);
     }
 }
@@ -176,6 +218,25 @@ mod tests {
         assert_eq!(quarter(vec2(0.1, 1.0)), 1);
         assert_eq!(quarter(vec2(-1.0, 0.3)), 2);
         assert_eq!(quarter(vec2(0.0, -1.0)), 3);
+    }
+
+    /// 진액은 빨강이 남지 않는다(빨강은 위험 예고 자리, 0346): 팩의 네 빛이 모두 보라 쪽(파랑 ≥ 빨강)으로, 밝기 차례는 그대로.
+    #[test]
+    fn sap_is_never_red() {
+        let pack = [
+            (212, 42, 65),
+            (252, 88, 66),
+            (252, 156, 126),
+            (253, 205, 190),
+        ];
+        let mut last = -1.0;
+        for (r, g, b) in pack {
+            let c = sap_color(Color::from_rgba(r, g, b, 255));
+            assert!(c.b >= c.r, "{c:?}");
+            let l = 0.30 * c.r + 0.59 * c.g + 0.11 * c.b;
+            assert!(l > last);
+            last = l;
+        }
     }
 
     /// 효과 그림은 캐릭터(키 23px)보다 크지 않게 — 32px 칸까지, 그보다 큰 것은 줄이지 않고 쓰지 않는다(0346).

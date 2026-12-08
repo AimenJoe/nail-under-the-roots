@@ -45,3 +45,12 @@
 - 흰 실 바닥: `WEB_FLOOR_CHANCE`·`WEB_FLOOR_A`, 또는 `with_den_art(None)`.
 - 효과: `vfx::Vfx::spec`(파일·속도), 끄려면 `strike.rs`의 `sheet(…)` 세 줄과 `actors.rs` 별 한 줄. 팩 파일을 `nail-assets`에서 지워도 코드 효과로 물러선다.
 - HUD: `uikit::load`가 실패하면(파일 없음) 모든 자리가 옛 네모로 그린다.
+
+## 설문 1차(2026-12-08 저녁) → 고침
+판정: 굴 바닥·심층 버섯·흰 실 바닥·충격·연기·받아치기·어질 별 **좋음**, HUD 틀 **고칠 것**("선이 좀 두꺼운듯?"). 흰 실 바닥 메모 "근데 별로 느려지는것 같지 않음".
+결정: 평타 튀김 — "보라(뿌리 진액)로 바꾼 시안을 보고 싶다", 알아챔 "!" — "열린 싸움의 쫓는 적에 넣어 본다", 배포 — "판정이 좋으면 v1.0.5에 넣는다".
+1. **HUD 틀을 얇게**: 9쪽 틀(테 3px: 어두운 선·밝은 선·갈색 줄)에서 가운데 갈색 줄을 뺀 테 2px 틀을 붙일 때 만든다(`uikit::thin_box` — 귀는 둥근 맛이 남게 한 칸 안쪽에서 딴다). 판 안쪽은 1px 더 넓어졌다.
+2. **실 그물이 느려지게**: 겹친 몇 틱만 느려 걸어 지나면 몰랐다 → 느림 0.5 → 0.4배, 벗어난 뒤에도 `WEB_STICK` 0.45초 실이 발에 붙어 느리다(`Player::web_stick`, 땅속·뛰기·드릴로 떨치고, 발톱으로 끊으면 풀린다). 시험 `silk_webs_slow_walking_and_are_cut_by_claws`에 더함.
+3. **보라 진액 시안**: `directional_splatter_003`(24, 팩은 빨강)을 읽을 때 밝기 차례대로 보라 네 빛으로 바꿔(`vfx::sap_color`, 가운데 빛은 실 보라) 평타에만 민 쪽으로 튄다(센 타는 충격 그림). 시험 `sap_is_never_red`.
+4. **알아챔 "!"**: 열린 싸움의 적(`Enemy::chases`)이 처음으로 길을 따라 쫓기 시작하면 머리 위에 Sunnyside `expression_alerted`(4×9)가 톡 튀어 `ALERT_TIME` 0.8초 — 적마다 한 번(`Enemy::alerted`). 시험 `open_fight_keeps_the_doors_open_and_follows_the_player`에 더함.
+- 되돌릴 자리: 틀 두께는 `uikit::plate`의 `BOX2`(예전 3px은 9쪽 그대로 `(3,3,3,3)`), 그물은 `WEB_SLOW`·`WEB_STICK`, 진액은 `strike.rs`의 `Vfx::Sap` 한 줄, "!"는 `world.rs`의 알아챔 몇 줄.
