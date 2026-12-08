@@ -280,7 +280,7 @@ mod tests {
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.
-    /// 라미는 황새 일이 시작되면 어귀에서 마루 밑 발판으로 옮긴다. 사건이 없는 지도는 늘 싸움.
+    /// 라미는 황새 일이 시작되면 어귀에서 마루 서쪽 끝으로 옮긴다. 사건이 없는 지도는 늘 싸움.
     #[test]
     fn the_hill_keeper_follows_the_record() {
         let mut p = Profile::default();
