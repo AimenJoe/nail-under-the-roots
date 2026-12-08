@@ -45,7 +45,9 @@ ITEMS = [
     # 가시(한 블록 굵기)가 다수결에서 져 사라지고 딱정벌레처럼 보였다(KB `agent-sprite-forge-small-sprite-lessons`).
     (15, "twig", "gear_g4_v1.png", (79, 160, 288, 416), 14, 16),
     (16, "feather", "gear_g4_v1.png", (384, 160, 640, 416), 14, 16),
-    (17, "burr", "gear_g4_v1.png", (719, 160, 945, 416), 14, 16),
+    # 도꼬마리는 다시 받았다(v2, 2026-12-08): v1은 옆 가시가 좌우 쌍이라 가방 칸에서 벌레(다리)처럼 읽혔다.
+    # v2는 v1을 고친 판이라 그림체는 같고 캔버스만 1344폭(한 블록 21px).
+    (17, "burr", "gear_g4_v2.png", (945, 211, 1239, 546), 14, 21),
 ]
 
 
@@ -133,7 +135,7 @@ def prep_g4(img, frames):
     return img, frames
 
 
-PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g4_v1.png": prep_g4}
+PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g4_v1.png": prep_g4, "gear_g4_v2.png": prep_g2}
 PINK = {"gear_g2_v2.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
 
 

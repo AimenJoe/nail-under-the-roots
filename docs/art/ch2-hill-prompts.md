@@ -540,6 +540,19 @@ IMPORTANT: draw ONLY the objects. No ground, no hands, no legs, no characters.
 3. Cocklebur: one oval olive-tan burr, taller than wide, covered in short thick hooked spines, with two bigger curved horns at the top. Clearly not round.
 ```
 
+### 9-1b. 도꼬마리 다시(2026-12-08)
+v1의 도꼬마리는 옆 가시가 좌우 쌍이라 가방 칸(22px)에서 작은 벌레처럼 읽혔다 — 사장 "도꼬마리 다시 받자". v1 원본(`sprites/gear_g4_v1.png`)을 붙여 고치기로 → `sprites/gear_g4_v2.png`(변환기는 셋째 칸만 v2에서).
+```
+Edit the attached image. Change ONLY the third item on the right (the cocklebur). Keep the first two items, the blue background, the pixel size and the canvas exactly the same.
+
+Redraw the cocklebur so it can NOT be mistaken for a bug or a beetle:
+- One plump olive-shaped seed pod, a little taller than wide, slightly tilted, in olive green-brown (two or three tones, one light highlight at the top-left).
+- Covered ALL OVER with many short stubby hooked spines: small light-tan bumps sticking out evenly all around the outline, at different angles, NOT in matching left-right pairs, and some spine dots on the body too.
+- Two big thick curved hooks at the top, like two little horns bending outward.
+- No center line or seam down the middle, no head, no legs, no segments, no eyes.
+- Same chunky pixel blocks and the same dark plum outline as the other two items, every part at least 2 blocks thick.
+```
+
 ### 9-2. 야영 자리 물건 넷 + 굴 어귀
 ```
 Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
