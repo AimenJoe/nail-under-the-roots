@@ -219,7 +219,7 @@ pub fn herd_cheer(w: &World) -> Cutscene {
 
 /// H-4 끝: 물결이 끝났다. 털렸으면(`held` 아님) 모모가 먼저 한 줄 — 무리는 다 땅속으로 숨었다.
 pub fn herd_end(w: &World, held: bool) -> Cutscene {
-    use Face::{Normal as N, Worried as Wo};
+    use Face::{Determined as Surprised, Normal as N, Worried as Wo};
     use Speaker::{Momo, Pup};
     let mut beats = Vec::new();
     if !held {
@@ -228,7 +228,8 @@ pub fn herd_end(w: &World, held: bool) -> Cutscene {
     beats.extend([
         s(Pup, N, |s| s.hill4_7),
         s(Momo, N, |s| s.hill4_8),
-        s(Pup, Wo, |s| s.hill4_9),
+        // 작은 들쥐의 넷째 표정은 놀람(결의 자리, `Portrait::PUP`).
+        s(Pup, Surprised, |s| s.hill4_9),
     ]);
     scene(w, beats)
 }

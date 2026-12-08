@@ -62,6 +62,9 @@ CHARACTERS = {
     # 칸 43~46 = 보통·기쁨·걱정·뿌듯함(뿌듯함은 `Face::Determined` 자리). 지팡이·가방까지 들어 높이로 맞추면 얼굴이
     # 포포보다 작다 — 1.0(가방은 칸 아래로). 1.1은 얼굴이 포포만 해지지만 넓은 오른귀가 칸 옆에서 잘렸다.
     'rami': (43, ('normal', 'happy', 'worried', 'proud'), 1.0, 16),
+    # 작은 들쥐(H-4의 말하는 이, 0357 뒤): 2×2 한 장(`sheets/pup_portraits_v1.png`)을 네 칸으로 잘랐다.
+    # 칸 47~50 = 보통(궁금함)·기쁨·걱정·놀람(놀람은 `Face::Determined` 자리). 라미와 같은 틀.
+    'pup': (47, ('normal', 'happy', 'worried', 'surprised'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}

@@ -502,10 +502,31 @@ const BELL_LIT: Color = Color::new(1.0, 0.95, 0.70, 1.0);
 const BELL_EDGE: Color = Color::new(0.42, 0.28, 0.10, 1.0);
 const SHADE: Color = Color::new(0.24, 0.46, 0.24, 1.0);
 
+/// 야영 자리의 것 그림(`camp.png`, 0357 뒤): 발밑 `feet`에 그림 + 바닥 그림자 한 줄. 그림이 없으면 false(코드 그림으로).
+fn camp_art(frame: u32, feet: Vec2) -> bool {
+    let (w, _) = crate::art::CAMP_SIZE[frame as usize];
+    if !crate::art::draw_camp_art(frame, feet) {
+        return false;
+    }
+    let half = ((w - 2.0) / 2.0).floor();
+    // 그림 뒤가 아니라 앞(아래)에 한 줄 — 그림이 칸 맨 아랫줄까지 차 있어서.
+    draw_rectangle(
+        feet.x - half,
+        feet.y + 1.0,
+        half * 2.0 + 1.0,
+        1.0,
+        SEED_SHADOW,
+    );
+    true
+}
+
 /// 고르는 일의 자리(0354, 임시 코드 그림): 라미의 노란 끈 막대 · 큰 풀 속 모모의 방울 · 꽃 그늘. 바닥 다음, 배우 앞.
 /// 노란 끈 막대(라미의 샛길 0354·야영 자리의 건너가기 0356): 막대 3×14 + 외곽선(끝이 뾰족하게 땅에 박혔다),
 /// 꼭대기에 맨 노란 끈 두 가닥이 바람에 나부낀다. `c`는 땅에 박힌 자리.
 fn draw_ribbon_stake(c: Vec2, t: f32) {
+    if camp_art(crate::art::CAMP_STAKE, c + vec2(0.0, 4.0)) {
+        return;
+    }
     draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x - 2.0, c.y - 10.0, 5.0, 14.0, STAKE_EDGE);
     draw_rectangle(c.x - 1.0, c.y - 9.0, 3.0, 12.0, STAKE);
@@ -537,7 +558,7 @@ const MAP_PAPER: Color = Color::new(0.94, 0.86, 0.66, 1.0);
 const INK: Color = Color::new(0.44, 0.28, 0.16, 1.0);
 const MARK_RED: Color = Color::new(0.82, 0.22, 0.20, 1.0);
 
-/// 야영 자리의 물건(0356, 임시 코드 그림 — 모두 불투명한 점, 짙은 외곽선): 포포의 좌판 깔개·지도 돌·마을 길 표지·노란 끈 막대.
+/// 야영 자리의 물건(0356 — 그림은 `camp.png`, 없으면 아래의 코드 그림: 모두 불투명한 점, 짙은 외곽선): 포포의 좌판 깔개·지도 돌·마을 길 표지·노란 끈 막대.
 /// 모닥불(꽃 그늘)은 원래 그림 그대로.
 pub(super) fn draw_camp_things(w: &World) {
     use crate::world::CampThing;
@@ -557,6 +578,9 @@ pub(super) fn draw_camp_things(w: &World) {
 
 /// 포포의 좌판: 줄무늬 깔개(17×9) 위에 산딸기 둘·씨앗 주머니·반딧불 병.
 fn draw_stall(c: Vec2, t: f32) {
+    if camp_art(crate::art::CAMP_STALL, c + vec2(0.0, 4.0)) {
+        return;
+    }
     draw_rectangle(c.x - 9.0, c.y + 4.0, 19.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x - 9.0, c.y - 5.0, 19.0, 9.0, RUG_EDGE);
     draw_rectangle(c.x - 8.0, c.y - 4.0, 17.0, 7.0, RUG);
@@ -588,6 +612,9 @@ fn draw_stall(c: Vec2, t: f32) {
 
 /// 지도 돌: 납작한 돌(15×8) 위에 펴 둔 손 지도 — 길 한 줄과 붉은 표시.
 fn draw_map_stone(c: Vec2) {
+    if camp_art(crate::art::CAMP_MAP, c + vec2(0.0, 4.0)) {
+        return;
+    }
     draw_rectangle(c.x - 8.0, c.y + 4.0, 17.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x - 7.0, c.y - 3.0, 15.0, 7.0, STONE_EDGE);
     draw_rectangle(c.x - 8.0, c.y - 2.0, 17.0, 5.0, STONE_EDGE);
@@ -606,6 +633,9 @@ fn draw_map_stone(c: Vec2) {
 
 /// 마을 길 표지: 막대 위 왼쪽(마을 쪽 — 들판의 서쪽 끝)을 가리키는 화살 판, 판에 작은 지붕 하나.
 fn draw_home_sign(c: Vec2) {
+    if camp_art(crate::art::CAMP_SIGN, c + vec2(0.0, 4.0)) {
+        return;
+    }
     draw_rectangle(c.x - 3.0, c.y + 4.0, 7.0, 1.0, SEED_SHADOW);
     draw_rectangle(c.x - 1.0, c.y - 10.0, 3.0, 15.0, BOARD_EDGE);
     draw_rectangle(c.x, c.y - 9.0, 1.0, 13.0, BOARD_WOOD);
@@ -691,6 +721,9 @@ const ROOT_DARK: Color = Color::new(0.40, 0.30, 0.18, 1.0);
 pub(super) fn draw_cave_mouth(w: &World) {
     let Some(at) = w.cave_mouth() else { return };
     let c = at.round();
+    if camp_art(crate::art::CAMP_CAVE, c + vec2(0.0, 6.0)) {
+        return;
+    }
     let span = |dy: f32, half: f32, col: Color| {
         draw_rectangle(c.x - half, c.y + dy, half * 2.0, 1.0, col);
     };

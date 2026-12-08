@@ -1072,7 +1072,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
             ..story_actor("???", MUMU_SKIN)
         },
         Speaker::Rami => hidden(i18n::s().name_rami, Portrait::RAMI, RAMI_FUR),
-        Speaker::Pup => story_actor(i18n::s().name_pup, RAMI_FUR),
+        Speaker::Pup => hidden(i18n::s().name_pup, Portrait::PUP, RAMI_FUR),
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {
