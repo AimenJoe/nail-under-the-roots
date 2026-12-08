@@ -151,6 +151,9 @@ pub enum Cue {
     Trail,
     /// 아기들의 고치가 풀린다(0165): 고치마다 실이 풀리고 반짝임·분홍 꽃잎, 고치가 없어진다.
     Hatch,
+    /// 콩이가 뿌리 문을 밀어 연다(2장 프롤로그 P-3, 0336): 흙먼지·흙덩이·땅 울림, 마을의 뿌리 문 칸이 트인다.
+    /// 기록(`c2.open`)은 장면이 시작될 때 앱이 이미 적었다 — 이것은 월드의 마을 모습을 그 기록에 맞출 뿐이다.
+    RootOpen,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -590,6 +593,13 @@ impl World {
                         self.juice.fx.push(g);
                     }
                 }
+            }
+            Cue::RootOpen => {
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                puff(&mut self.juice.fx, at, 7, DIRT, 10.0, 0.9);
+                clods(&mut self.juice.fx, at, 8, DIRT, 50.0);
+                self.open_root_door();
             }
             Cue::Sparkle => {
                 self.juice.audio.play(sfx::Id::Glowbug);

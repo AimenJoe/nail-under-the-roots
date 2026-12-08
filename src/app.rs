@@ -1609,7 +1609,7 @@ impl App {
             flow::First::Village => {
                 self.scene = Scene::Game;
                 if self.story_after_ascent.is_none() {
-                    self.say_story(crate::story::When::Village);
+                    self.village_story();
                 }
             }
             flow::First::Descend => {

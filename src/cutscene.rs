@@ -11,6 +11,9 @@ use crate::illust::Illust;
 use crate::input::{Act, Actions};
 use crate::world::{Cue, World};
 
+mod prologue;
+pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
+
 /// 글자가 찍히는 속도(초당 글자 수).
 const CHARS_PER_SEC: f32 = 40.0;
 /// 대화창 한 장의 줄 수. 넘는 글은 "▼" 다음 장으로 이어진다(2026-11-03 사장 "장 넘김으로").
@@ -843,6 +846,10 @@ impl Cutscene {
                     cue: Cue::Trail,
                     at,
                 } => w.story.add_petal(at),
+                // 건너뛰어도 뿌리 문은 열린다(0336) — 기록은 이미 열려 있다.
+                Step::Cue {
+                    cue: Cue::RootOpen, ..
+                } => w.open_root_door(),
                 _ => {}
             }
         }

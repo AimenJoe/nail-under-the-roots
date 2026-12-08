@@ -1216,6 +1216,21 @@ impl World {
             })
             .collect();
         self.room.set_blockers(blockers);
+        // 2장 뿌리 문(0336): 기록이 문을 열었으면 칸도 튼다 — 마을을 새로 지을 때(`village`)뿐 아니라 장면 중에 열려도.
+        if v.root_door {
+            if let Some(g) = self.room.grid.as_mut() {
+                let (x, y) = crate::wild::ROOT_DOOR;
+                g.set(x, y, Cell::Floor);
+            }
+        }
+    }
+
+    /// 뿌리 문을 연다(프롤로그 P-3의 `Cue::RootOpen`, 건너뛰어도). 마을이 아니면 아무것도 안 한다.
+    pub fn open_root_door(&mut self) {
+        if let Some(v) = self.adv.village.as_mut() {
+            v.root_door = true;
+            self.sync_village_blockers();
+        }
     }
 
     /// 보리의 갈대 피리(0273 B): 부탁을 들어준 마을에서, 보리 바로 곁(`PIPE_HEAR` 안)에 있으면 음표가 `PIPE_EVERY`번

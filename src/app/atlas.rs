@@ -41,6 +41,10 @@ impl App {
             self.world.juice.toast = Some((|s| s.atlas_seen, 3.0));
             self.sfx.play(crate::sfx::Id::Glowbug);
             self.save_profile();
+            // 초록 가장자리 마루에서 언덕이 처음 보일 때: 돌아본 큰 나무(프롤로그 P-5, 0336).
+            if site == atlas::HILL && self.world.adv.region == Some(crate::wild::VERGE) {
+                self.play(crate::cutscene::prologue_ridge(&self.world));
+            }
         }
     }
 

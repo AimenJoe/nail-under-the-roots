@@ -125,6 +125,17 @@ pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
     }
 }
 
+/// 2장 프롤로그(0336, P-1~P-3)를 지금 마을에 들어서며 틀까(순수 함수 — 시험이 본다): 참 엔딩을 봤고, 뿌리 문은
+/// 아직이고, 엔딩 뒤 처음 온 날의 포포 한마디(`popo_true`)는 이미 들은 뒤 — 엔딩에서 올라온 그날이 아니라 그다음
+/// 아침이다. 2장의 풀리지 않은 맨 앞 사건은 Naïl이 처음 걷는다(0330) — 모모·도토로 걸으면 기다린다.
+pub fn prologue_due(p: &crate::profile::Profile, ch: Character) -> bool {
+    use crate::profile::key;
+    ch == Character::Mole
+        && p.flag(key::TRUE_ENDING)
+        && !p.flag(key::C2_OPEN)
+        && p.flag(&key::line("popo_true"))
+}
+
 /// 이어하기를 적는 자리인가(0259 · 2장 0333): 1장 런은 쉼터를 지난 뒤의 쉼터·굴, 2장 나들이는 들판(지역 지도·길머리) 어디서나.
 /// 마을·필드(쉼터 전)·가장 깊은 곳은 적지 않는다.
 pub fn run_saves_here(
@@ -157,6 +168,22 @@ mod tests {
     use super::*;
 
     /// 이어하기를 적는 자리(0333): 2장 나들이는 들판 어디서나, 1장은 쉼터를 지난 런의 쉼터·굴만.
+    /// 프롤로그(0336): 참 엔딩 뒤 다음 날(포포의 엔딩 뒤 한마디를 들은 뒤), Naïl로, 뿌리 문이 아직일 때만.
+    #[test]
+    fn prologue_waits_for_the_morning_after_and_for_nail() {
+        use crate::profile::{key, Profile};
+        let mut p = Profile::default();
+        assert!(!prologue_due(&p, Character::Mole), "1장 중");
+        p.set(key::TRUE_ENDING);
+        assert!(!prologue_due(&p, Character::Mole), "엔딩에서 올라온 그날");
+        p.set(&key::line("popo_true"));
+        assert!(prologue_due(&p, Character::Mole));
+        assert!(!prologue_due(&p, Character::Momo), "모모·도토는 기다린다");
+        assert!(!prologue_due(&p, Character::Doto));
+        p.set(key::C2_OPEN);
+        assert!(!prologue_due(&p, Character::Mole), "한 번만");
+    }
+
     #[test]
     fn outings_save_in_the_wild_and_chapter_one_runs_after_the_camp() {
         use crate::adventure::Place;

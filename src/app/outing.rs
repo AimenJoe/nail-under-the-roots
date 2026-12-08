@@ -110,9 +110,34 @@ impl App {
         let Some(site) = self.world.adv.region.and_then(atlas::site_of_region) else {
             return;
         };
-        if crate::ventures::finish_on(&mut self.profile, site, f).is_some() && self.recording() {
+        let Some(v) = crate::ventures::finish_on(&mut self.profile, site, f) else {
+            return;
+        };
+        if self.recording() {
             self.save_profile();
         }
+        // 개미 굴 터를 비우면(`runner`) 떨어뜨린 가방과 쪽지(프롤로그 P-4, 0336).
+        if v.id == "runner" {
+            self.play(cutscene::prologue_bag(&self.world));
+        }
+    }
+
+    /// 마을에 들어설 때의 이야기(0336): 프롤로그(P-1~P-3)가 때면 그것, 아니면 늘 하던 한마디.
+    /// 기록(뿌리 문 `c2.open` · 사건 `seed` 끝)은 장면을 틀기 전에 적는다 — 장면 도중에 앱이 꺼져도 다음엔 문이 열려 있다.
+    /// 월드의 마을 모습은 장면 속 콩이가 뿌리를 밀 때(`Cue::RootOpen`) 기록에 맞춰진다.
+    pub(super) fn village_story(&mut self) {
+        if !flow::prologue_due(&self.profile, self.world.character) {
+            self.say_story(crate::story::When::Village);
+            return;
+        }
+        self.profile.set(crate::profile::key::C2_OPEN);
+        if let Some(seed) = crate::ventures::get("seed") {
+            crate::ventures::finish(&mut self.profile, seed);
+        }
+        if self.recording() {
+            self.write_profile();
+        }
+        self.play(cutscene::prologue_root_door(&self.world));
     }
 
     /// 나들이에서 마을로 돌아왔다(0333): 1장 런이 끝날 때와 같은 셈 — 반딧불·씨앗은 마을에, 텃밭이 한 단계,

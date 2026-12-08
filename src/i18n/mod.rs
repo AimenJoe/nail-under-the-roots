@@ -565,6 +565,8 @@ strings! {
     atlas_title, atlas_enter, atlas_later, atlas_seen, atlas_close, site_village, site_head, site_verge, site_hill, site_water, site_canopy, site_garden, site_beyond,
     // 2장 야영 자리(0333)
     ia_rest, rest_title, rest_rest, rest_shop, rest_map, rest_home, toast_rested,
+    // 2장 프롤로그(0336, script.md P-1~P-5): pro<장면>_<차례>, 내레이션은 _n
+    pro1_n1, pro1_1, pro1_2, pro1_n2, pro1_3, pro1_4, pro1_5, pro1_6, pro1_n3, pro1_7, pro1_8, pro1_n4, pro1_9, pro1_10, pro1_11, pro1_n5, pro1_12, pro1_13, pro1_14, pro2_1, pro2_2, pro2_3, pro2_4, pro2_5, pro2_6, pro2_7, pro2_8, pro2_9, pro2_10, pro2_11, pro3_n1, pro3_1, pro3_2, pro3_3, pro3_4, pro3_5, pro3_6, pro3_7, pro3_n2, pro4_n1, pro4_1, pro4_2, pro4_n2, pro4_3, pro4_4, pro4_5, pro4_6, pro5_n1, pro5_n2, pro5_1, pro5_2, pro5_3, pro5_4, pro5_n3,
 }
 
 #[cfg(test)]

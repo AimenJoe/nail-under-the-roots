@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 96] = [
+pub const LIST: [Entry; 97] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -766,7 +766,7 @@ pub const LIST: [Entry; 96] = [
     Entry {
         cat: Cat::Ch2,
         name: "1장 참 엔딩 뒤부터",
-        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(2장 프롤로그 앞 절반의 기록 — 장면은 아직). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리, 오른쪽 끝 → 들판 지도(T1)에서 초록 가장자리로 → 개미 굴 터를 다 잡으면 언덕으로 가는 길이 그어지고, 마루에서 언덕이 보인다 → 오른쪽 끝 → 지도로 언덕까지. 거꾸로도 걸어서 마을로 돌아온다.",
+        desc: "이웃이 다 돌아오고 참 엔딩을 본 마을(프롤로그 P-1~P-3은 본 기록 — 장면은 \"M3 프롤로그: 뿌리 문\"). 큰 나무 바로 오른쪽 뒤 벽(콩이 곁)에 뿌리 문이 트여 있다 — 걸어 들어가면 길머리, 오른쪽 끝 → 들판 지도(T1)에서 초록 가장자리로 → 개미 굴 터를 다 잡으면 언덕으로 가는 길이 그어지고, 마루에서 언덕이 보인다 → 오른쪽 끝 → 지도로 언덕까지. 거꾸로도 걸어서 마을로 돌아온다.",
         scenario: Scenario::Village,
         prep: Some(prep_c2_after_ending),
     },
@@ -871,9 +871,16 @@ pub const LIST: [Entry; 96] = [
     Entry {
         cat: Cat::Ch2,
         name: "M3 초록 가장자리",
-        desc: "길머리에서 이어지는 옛길의 왼쪽 어귀에서 시작(프롤로그 앞 절반의 기록 — 장면은 아직). 곧 위 모닥불이 첫 야영 자리. 가운데 개미 굴 터에 다가가면 개미가 한꺼번에 깬다(그림이 오기 전엔 생쥐가 대역) — 다 잡으면 씨앗, 지도에 가장자리가 '감'이 되고 언덕으로 가는 길이 그어진다. 오른쪽 비탈로 마루에 올라 끝 곁에 서면 햇볕 언덕이 지도에 보인다. 양 끝은 걷는 지도.",
+        desc: "길머리에서 이어지는 옛길의 왼쪽 어귀에서 시작(프롤로그 P-1~P-3은 본 기록). 곧 위 모닥불이 첫 야영 자리. 가운데 개미 굴 터에 다가가면 개미가 한꺼번에 깬다(그림이 오기 전엔 생쥐가 대역) — 다 잡으면 씨앗, 지도에 가장자리가 '감'이 되고 언덕으로 가는 길이 그어진다. 오른쪽 비탈로 마루에 올라 끝 곁에 서면 햇볕 언덕이 지도에 보인다. 양 끝은 걷는 지도.",
         scenario: Scenario::Ch2Verge,
         prep: Some(prep_c2_after_ending),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M3 프롤로그: 뿌리 문",
+        desc: "참 엔딩 다음 날 아침의 마을(뿌리 문은 아직). 들어서면 프롤로그 P-1~P-3이 돈다 — 큰 나무 앞 새싹의 꽃씨, 나일의 머리에 떨어진 낯선 씨앗, 보리의 원정대, 포포의 등짐, 콩이가 뿌리를 밀어 문이 열린다. 끝나면 문으로 걸어 나가 그대로 이어 간다(개미 굴 터 → P-4 가방, 마루 → P-5).",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_prologue),
     },
 ];
 
@@ -900,14 +907,20 @@ fn check_village_base() -> crate::profile::Profile {
     p
 }
 
-/// 2장 이음 확인: 1장을 다 본 마을 + 프롤로그를 본 기록(`c2.open` — 뿌리 문이 열린다).
-fn prep_c2_after_ending(p: &mut crate::profile::Profile) {
+/// 프롤로그 앞(0336): 1장을 다 본 마을, 엔딩 뒤 첫날의 한마디까지 들었고 뿌리 문은 아직 — 들어서면 P-1~P-3.
+fn prep_c2_prologue(p: &mut crate::profile::Profile) {
     use crate::profile::key;
     *p = check_village_base();
     p.set(key::TRUE_ENDING);
+    hear_village_lines(p);
+}
+
+/// 2장 이음 확인: 1장을 다 본 마을 + 프롤로그 P-1~P-3을 본 기록(`c2.open` — 뿌리 문이 열린다).
+fn prep_c2_after_ending(p: &mut crate::profile::Profile) {
+    use crate::profile::key;
+    prep_c2_prologue(p);
     p.set(key::C2_OPEN);
     // 프롤로그 앞 절반(regions.md `seed`): 뿌리 문이 열렸고 초록 가장자리가 지도에 흐리게 — 그 뒤는 걸어서(0335).
-    // 장면은 아직이라(M3b) 기록만 그때처럼 둔다.
     crate::ventures::finish(p, crate::ventures::get("seed").unwrap());
     hear_village_lines(p);
 }
