@@ -758,6 +758,67 @@ impl Trail {
     }
 }
 
+/// 동행(T3): 지역마다 1장 이웃 하나가 같이 싸운다. **맞지 않고, 노려지지 않고, 쓰러지지 않는다**(S10-11).
+/// 혼자서는 이어 치기만 한다 — 플레이어가 맞힌 적을 곁에서 한 번 더 찬다. 판을 바꾸는 큰 재주(함께 치기)는
+/// 플레이어가 버튼으로 연다(0331 m1-r-auto: 동행이 혼자 쓰면 플레이어가 한 일이 아니다 — 갓 오브 워 2018).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Companion {
+    pub who: crate::world::Who,
+    pub pos: Vec2,
+    pub prev_pos: Vec2,
+    pub face_left: bool,
+    /// 이어 치기를 다시 하기까지.
+    pub follow_cd: f32,
+    /// 이어 치러 가는 자리와 차기까지 남은 시간.
+    pub dash: Option<(Vec2, f32)>,
+    /// 함께 치기: 띄운 뒤 차기까지 남은 시간.
+    pub kick: Option<f32>,
+    /// 막 찬 모습을 보이는 시간.
+    pub pose: f32,
+}
+
+impl Companion {
+    pub fn new(who: crate::world::Who, pos: Vec2) -> Self {
+        Self {
+            who,
+            pos,
+            prev_pos: pos,
+            face_left: false,
+            follow_cd: 0.0,
+            dash: None,
+            kick: None,
+            pose: 0.0,
+        }
+    }
+
+    /// 걸을 때 서는 자리: 플레이어 곁, 보는 쪽의 비스듬히 뒤(포포의 자취와 겹치지 않게 옆으로).
+    pub fn post(player: Vec2, facing: Vec2) -> Vec2 {
+        let f = facing.normalize_or(vec2(1.0, 0.0));
+        player - f * 10.0 + vec2(-f.y, f.x) * t::COMP_SIDE
+    }
+
+    /// 함께 치기를 열 수 있는 거리(곁).
+    pub fn beside(&self, player: Vec2) -> bool {
+        self.pos.distance(player) <= t::COMP_JOIN_R
+    }
+}
+
+/// 맞잡은 손 칸(T3, HUD 필살 게이지 곁): 박자 맞춘 타·받아치기로 찬다. 가득 차면 동행 곁에서 특기 버튼으로 함께 치기.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Hand {
+    /// 0..1.
+    pub fill: f32,
+}
+
+impl Hand {
+    pub fn add(&mut self, k: f32) {
+        self.fill = (self.fill + k).min(1.0);
+    }
+    pub fn full(&self) -> bool {
+        self.fill >= 1.0
+    }
+}
+
 /// 보이는 적의 제 자리(S4): 제 자리에서 `LEASH_R` 넘게 끌려가 `LEASH_TIME`이 지나면 돌아가 다시 잔다.
 /// 돌아가는 동안은 싸우지 않는다. 맞으면 다시 싸운다(시계도 처음부터).
 #[derive(Debug, Clone, Copy, PartialEq)]

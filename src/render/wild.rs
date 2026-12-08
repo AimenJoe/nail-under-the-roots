@@ -288,3 +288,34 @@ pub(super) fn draw_gust(w: &World, cam: Vec2) {
         draw_rectangle(q.x, q.y, 1.0, 1.0, GUST);
     }
 }
+
+/// 2장 T3 동행: 몸(돌아온 모습 줄)과, 손 칸이 가득할 때 머리 위의 표시 — 곁(함께 치기를 열 수 있는 거리)이면 또렷이 뛰고,
+/// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다.
+pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, alpha: f32) {
+    let q = lerp(c.prev_pos, c.pos, alpha);
+    let moving = (c.pos - c.prev_pos).length() > 0.05;
+    let lift = if c.pose > 0.0 { -2.0 } else { 0.0 };
+    let row = match c.who {
+        world::Who::Momo => art::MOMO_BLOOM_ROW,
+        world::Who::Doto => art::DOTO_ROW + 1,
+        _ => art::RACCOON_ROW,
+    };
+    super::actors::draw_critter_at(art, row, q + vec2(0.0, lift), c.face_left, moving, w.time);
+    if w.hand.full() {
+        let near = c.beside(w.player.pos);
+        let bob = if near {
+            (w.time * 6.0).sin().abs() * -2.0
+        } else {
+            0.0
+        };
+        let top = (q + vec2(0.0, -22.0 + bob)).round();
+        let glow = world::HAND_GLOW;
+        let a = if near { 1.0 } else { 0.45 };
+        // 맞잡은 두 손: 작은 마름모 둘이 맞닿는다(글 없이).
+        for (dx, col) in [(-2.0, glow), (2.0, WHITE)] {
+            let col = Color::new(col.r, col.g, col.b, a);
+            draw_rectangle(top.x + dx - 1.0, top.y - 2.0, 2.0, 4.0, col);
+            draw_rectangle(top.x + dx - 2.0, top.y - 1.0, 4.0, 2.0, col);
+        }
+    }
+}

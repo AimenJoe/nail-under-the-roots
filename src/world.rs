@@ -24,6 +24,8 @@ mod hazards;
 mod ledge;
 mod story;
 mod strike;
+mod together;
+pub use together::HAND_GLOW;
 mod wild;
 pub use deep::*;
 pub use fx::*;
@@ -257,6 +259,9 @@ pub struct World {
     pub adv: Adventure,
     /// 2장: 따라오는 포포가 밟는 자취(`wild::Trail`). 포포의 몸은 `npc`.
     pub trail: crate::wild::Trail,
+    /// 2장 T3: 같이 싸우는 동행(지역의 1장 이웃 — `wild::Companion`)과 맞잡은 손 칸.
+    pub companion: Option<crate::wild::Companion>,
+    pub hand: crate::wild::Hand,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
@@ -359,6 +364,8 @@ impl World {
             tell_mul: 1.0,
             adv: Adventure::default(),
             trail: crate::wild::Trail::default(),
+            companion: None,
+            hand: crate::wild::Hand::default(),
             guard: None,
             yard: None,
             debug: Debug {
@@ -445,6 +452,9 @@ impl World {
         } else {
             a
         };
+        // 2장 T3: 함께 치기가 특기 입력을 먹었으면 그 뒤 모두(플레이어·거절 표시)가 먹은 입력을 본다.
+        let together = self.together_press(a);
+        let a = together.as_ref().unwrap_or(a);
         // 1. 플레이어 → 아이템·줍기
         let strike = self.tick_player(a, dt);
         self.tick_items(a, dt);
@@ -453,6 +463,7 @@ impl World {
         let frozen = self.player.drill_revving();
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
+        self.tick_companion(dt, &mut deaths);
         self.tick_tail(dt);
         self.guard_tick(dt);
         self.stork_tick(dt);
@@ -585,6 +596,7 @@ impl World {
     fn player_events(&mut self) {
         let mut ate = None;
         let mut rose = false;
+        let mut parried = false;
         for ev in &self.player.events {
             match ev {
                 player::Event::Swing(i) => self.juice.audio.play(sfx::Id::Claw(*i)),
@@ -826,7 +838,8 @@ impl World {
                     clods(&mut self.juice.fx, p, 8, DIRT, 70.0);
                 }
                 player::Event::Rose => rose = true,
-                player::Event::Hurt | player::Event::Die | player::Event::Parry => {}
+                player::Event::Parry => parried = true,
+                player::Event::Hurt | player::Event::Die => {}
             }
         }
         if let Some(c) = ate {
@@ -834,6 +847,9 @@ impl World {
         }
         if rose {
             self.worm_rise();
+        }
+        if parried {
+            self.together_on_parry();
         }
     }
 

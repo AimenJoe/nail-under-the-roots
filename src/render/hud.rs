@@ -944,6 +944,29 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, lef
             Color::new(c.r, c.g, c.b, a),
         );
     }
+    // 2장 T3 맞잡은 손 칸(SP 판 아래, 동행이 있을 때만): 박자 맞춘 타·받아치기로 찬다. 가득이면 복숭아빛이 숨 쉰다 —
+    // 동행 곁에서 특기 버튼이 함께 치기(머리 위 표시는 `render/wild.rs draw_companion`).
+    if w.companion.is_some() {
+        let hand = w.hand.fill;
+        let glow = crate::world::HAND_GLOW;
+        hud_plate(ui, Rect::new(x - 3.0, 15.0, bw + 6.0, 8.0));
+        ui.rect(Rect::new(x - 1.0, 16.0, bw + 2.0, 5.0), frame);
+        ui.rect(Rect::new(x, 17.0, bw, 3.0), dark);
+        let ready = w.hand.full();
+        let col = if ready && ((w.time * 6.0) as i32) % 2 == 0 {
+            WHITE
+        } else {
+            glow
+        };
+        ui.rect(Rect::new(x, 17.0, (bw * hand).round(), 3.0), col);
+        if ready {
+            let a = 0.5 + 0.5 * (w.time * 5.0).sin();
+            ui.rect_lines(
+                Rect::new(x - 2.0, 15.0, bw + 4.0, 7.0),
+                Color::new(glow.r, glow.g, glow.b, a),
+            );
+        }
+    }
 }
 
 /// 할 수 없는 행동(0149)의 붉은 테두리.

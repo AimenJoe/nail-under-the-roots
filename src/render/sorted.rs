@@ -13,6 +13,8 @@ pub(super) enum Drawable {
     /// 도토가 던진 도토리(0195).
     Shot(usize),
     Npc,
+    /// 2장 T3: 같이 싸우는 동행(`World::companion`).
+    Companion,
     Neighbor(usize),
     /// 마을(0045): 큰 나무(자리, 잎 단계), 꾸미기(번호, 자리).
     Tree(Vec2, u8),
@@ -113,7 +115,11 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
         // 위로 1px은 거의 몸에 가려지고, 보이는 두께는 아래로 1px만 는다.
         let body = matches!(
             d,
-            Drawable::Player | Drawable::Enemy(_) | Drawable::Npc | Drawable::Neighbor(_)
+            Drawable::Player
+                | Drawable::Enemy(_)
+                | Drawable::Npc
+                | Drawable::Companion
+                | Drawable::Neighbor(_)
         );
         let Some(pass) = shade else {
             draw_one(art, w, alpha, d);
@@ -203,6 +209,13 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     if let Some(n) = &w.npc {
         let q = lerp(n.prev_pos, n.pos, alpha);
         list.push((q.y + 6.0, Drawable::Npc));
+        if ground {
+            draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    if let Some(c) = &w.companion {
+        let q = lerp(c.prev_pos, c.pos, alpha);
+        list.push((q.y + 6.0, Drawable::Companion));
         if ground {
             draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
@@ -509,6 +522,11 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 draw_critter_at(art, art::RACCOON_ROW, q, n.face_left, moving, w.time);
             }
         }
+        Drawable::Companion => {
+            if let Some(c) = &w.companion {
+                crate::render::wild::draw_companion(art, w, c, alpha);
+            }
+        }
         Drawable::Neighbor(i) => {
             let n = &w.neighbors[i];
             let left = (w.player.pos.x < n.pos.x) != n.face_left;
@@ -666,6 +684,10 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
             .npc
             .as_ref()
             .map_or(0.0, |n| lerp(n.prev_pos, n.pos, alpha).x),
+        Drawable::Companion => w
+            .companion
+            .as_ref()
+            .map_or(0.0, |c| lerp(c.prev_pos, c.pos, alpha).x),
         Drawable::Neighbor(i) => w.neighbors[i].pos.x,
         Drawable::Tree(at, _)
         | Drawable::Decor(_, at)

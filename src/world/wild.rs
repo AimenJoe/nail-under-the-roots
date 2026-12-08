@@ -114,6 +114,13 @@ impl World {
             // 포포는 곁에서 함께 건너온다.
             npc.pos = at + vec2(-24.0, 4.0);
         }
+        // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
+        next.hand = self.hand;
+        if matches!(way.to, wild::Spot::Region(_)) {
+            next.companion = self
+                .companion
+                .map(|c| wild::Companion::new(c.who, at + vec2(16.0, 4.0)));
+        }
         *self = next;
         self.snap_cam();
     }

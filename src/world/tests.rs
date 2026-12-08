@@ -1140,3 +1140,96 @@ fn sneak_hit_on_a_sleeping_foe_in_the_wild_counts_double() {
     let mut cave = World::new();
     assert_eq!(hit(&mut cave, true), 1, "1장(들판 밖)은 그대로");
 }
+
+/// 2장 T3 동행(0331 m1-r-auto): 혼자서는 플레이어가 맞힌 적을 한 번 이어 찰 뿐이고, 함께 치기는 손 칸이 가득할 때
+/// 동행 곁에서 특기 버튼으로만 — 곁이 아니면 특기 입력을 먹지 않는다(평소 필살기).
+#[test]
+fn companion_follows_up_and_together_needs_the_button_beside() {
+    use crate::combat::{Shape, StrikeKind};
+    use crate::wild::Companion;
+    let setup = |foes: &[Vec2], beside: bool| {
+        let mut w = World::wild(crate::wild::HILL, None);
+        w.enemies.clear();
+        w.no_damage = true;
+        let p = crate::map::cell_center(8, 22);
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        w.player.facing = vec2(1.0, 0.0);
+        let c_at = if beside {
+            Companion::post(p, vec2(1.0, 0.0))
+        } else {
+            p + vec2(-60.0, 0.0)
+        };
+        w.companion = Some(Companion::new(Who::Momo, c_at));
+        for &f in foes {
+            let mut e = Enemy::new(Kind::FieldMouse, p + f);
+            e.knotted = true; // 실뜨기가 첫 틱에 체력을 다시 채우지 않게
+            w.enemies.push(e);
+        }
+        w
+    };
+    let hp0 = Enemy::new(Kind::FieldMouse, Vec2::ZERO).hp;
+    // 이어 치기: 내가 1을 맞히면 동행이 곧 1을 더 찬다(한 번 — 다시 하기까지 `COMP_FOLLOW_CD`).
+    let mut w = setup(&[vec2(14.0, 0.0)], true);
+    let at = w.enemies[0].pos;
+    let s = Strike {
+        id: 3,
+        kind: StrikeKind::Claw(0),
+        shape: Shape::Circle { center: at, r: 6.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.6,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    };
+    let mut deaths = Vec::new();
+    w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+    assert_eq!(w.enemies[0].hp, hp0 - 1);
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(
+        w.enemies[0].hp,
+        hp0 - 1 - t::COMP_FOLLOW_DMG,
+        "동행의 이어 치기"
+    );
+    assert!(w.hand.fill == 0.0, "박자 밖의 타는 손 칸을 채우지 않는다");
+    // 받아치기는 손 칸을 채운다.
+    for _ in 0..3 {
+        w.together_on_parry();
+    }
+    assert!(w.hand.full());
+
+    // 함께 치기: 곁에서 특기 버튼 → 둘레 적을 띄웠다가 모모가 차 날린다. 손 칸은 비고 특기 입력은 먹힌다.
+    let foes = [vec2(20.0, 0.0), vec2(0.0, 24.0), vec2(-18.0, -12.0)];
+    let mut w = setup(&foes, true);
+    w.hand.fill = 1.0;
+    w.player.sp = t::SP_MAX;
+    let press = Actions {
+        special: true,
+        ..Default::default()
+    };
+    w.tick(&press);
+    assert_eq!(w.hand.fill, 0.0);
+    assert!(w.player.sp_full(), "평소 필살기는 나가지 않았다");
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    for e in &w.enemies {
+        assert_eq!(e.hp, hp0 - t::TOGETHER_DMG, "차올려 받기");
+    }
+
+    // 곁이 아니면: 손 칸은 그대로, 적도 그대로(특기 입력은 평소 필살기로 간다).
+    let mut w = setup(&foes, false);
+    w.hand.fill = 1.0;
+    w.tick(&press);
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert!(w.hand.full());
+    assert!(w.enemies.iter().all(|e| e.hp == hp0));
+}

@@ -199,6 +199,8 @@ impl World {
                 && self.character.def().launch
                 && (s.kind == crate::combat::StrikeKind::Heavy
                     || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_))));
+            // 2장 T3: 손 타격이 처음 맞힌 자리 — 곁의 동행이 이어 찬다.
+            let mut first_hit: Option<Vec2> = None;
             for e in &mut self.enemies {
                 // 같은 단끼리만 맞는다(2장 T2 — 높낮이가 없는 곳은 늘 같다).
                 if !self.room.same_level(origin, e.pos) {
@@ -233,6 +235,9 @@ impl World {
                     enemy::Struck::Hit { dir, broke_guard } => {
                         if broke_guard {
                             broke_at = Some(e.pos);
+                        }
+                        if !ranged && first_hit.is_none() {
+                            first_hit = Some(e.pos);
                         }
                         if sneak {
                             puff(
@@ -308,6 +313,9 @@ impl World {
             if hit_any && !ranged {
                 // 맞히면 전진이 멈춘다(0168): 빗나감과 맞힘이 손에서 다르다.
                 self.player.vel = Vec2::ZERO;
+            }
+            if let Some(at) = first_hit {
+                self.together_on_hit(at, self.player.on_beat);
             }
             if let Some((p, dir)) = impact_at {
                 self.juice.audio.play(sfx::Id::Impact);

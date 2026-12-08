@@ -133,6 +133,8 @@ pub enum Scenario {
     Ch2Full(Option<char>),
     /// 2장 P4: 황새 두두의 싸움터(참이면 반 아래 — 둥지가 기운 뒤부터).
     Ch2Stork(bool),
+    /// 2장 T3: 모모가 동행으로 곁에서 싸운다, 자는 들쥐 넷(참이면 맞잡은 손 칸이 가득 찬 채).
+    Ch2Together(bool),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -196,7 +198,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 91] = [
+pub const LIST: [Entry; 93] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -834,6 +836,20 @@ pub const LIST: [Entry; 91] = [
         scenario: Scenario::Ch2HeightsLook(crate::terrain::Cliff::Drawn),
         prep: None,
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T3 동행·함께 치기",
+        desc: "햇볕 언덕 아래 빈터. 모모가 곁에서 걷고, 내가 맞힌 적을 이어 찬다(드물게, 작게). 박자 맞춘 타·받아치기로 오른쪽 위 SP 판 아래의 복숭아빛 칸(맞잡은 손)이 찬다. 가득 차면 모모 머리 위에 맞잡은 두 손 — 모모 곁에서 특기 버튼이면 차올려 받기(둘레의 적을 띄워 모모가 한 줄로 차 날린다). 곁이 아니면 평소 필살기.",
+        scenario: Scenario::Ch2Together(false),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "T3 동행: 손 칸 가득",
+        desc: "같은 자리, 맞잡은 손 칸이 가득 찬 채로 — 들쥐에게 다가가 모모 곁에서 특기 버튼(차올려 받기).",
+        scenario: Scenario::Ch2Together(true),
+        prep: None,
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1104,6 +1120,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
+        Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -1574,6 +1591,34 @@ fn ch2_full(start: Option<char>) -> World {
         LootKind::Berry,
         crate::map::cell_center(66, 29),
     ));
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Together`(2장 T3): 햇볕 언덕 어귀 아래 빈터, 곁에 모모(동행), 자는 들쥐 넷(다가가면 깬다).
+fn ch2_together(full: bool) -> World {
+    use crate::map::cell_center;
+    let mut w = World::wild(crate::wild::HILL, None);
+    w.enemies.clear();
+    let at = cell_center(8, 22);
+    w.player.pos = at;
+    w.player.prev_pos = at;
+    w.npc.as_mut().unwrap().pos = at + vec2(-24.0, 4.0);
+    w.companion = Some(crate::wild::Companion::new(
+        crate::world::Who::Momo,
+        crate::wild::Companion::post(at, vec2(1.0, 0.0)),
+    ));
+    // 들판의 보이는 적처럼 자는 채로(가까이 가면 깬다 — 시작하자마자 덤비지 않게).
+    for (x, y) in [(15, 21), (16, 23), (17, 22), (15, 23)] {
+        let pos = cell_center(x, y);
+        let mut e = Enemy::new(Kind::FieldMouse, pos);
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    if full {
+        w.hand.fill = 1.0;
+    }
+    w.snap_cam();
     w
 }
 

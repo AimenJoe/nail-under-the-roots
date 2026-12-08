@@ -1269,3 +1269,36 @@ pub const STORK_BRANCH_R: f32 = 10.0;
 /// 반 아래: 수 몇 번마다 둥지로 가지를 붙잡으러 가나(수 하나 ≈ 3초 — 약 12초), 둥지에서 붙잡는 시간(빈틈).
 pub const STORK_GRAB_EVERY: u32 = 4;
 pub const STORK_GRAB_TIME: f32 = 4.0;
+
+// ── 2장 T3 동행·함께 치기(systems.md S11 T3 · 0331 m1-r-auto) ──
+/// 동행이 걷는 자리: 플레이어 곁 옆으로 이만큼.
+pub const COMP_SIDE: f32 = 16.0;
+/// 동행이 걷는 빠르기(플레이어보다 조금 빨라 떨어지지 않는다).
+pub const COMP_SPEED: f32 = 120.0;
+/// 이어 치기: 플레이어가 맞힌 적이 동행에게서 이 안이면 달려가 찬다.
+pub const COMP_FOLLOW_R: f32 = 72.0;
+/// 이어 치기 사이(초) — 혼자 판을 바꾸지 않게 드물게.
+pub const COMP_FOLLOW_CD: f32 = 1.4;
+/// 이어 치기: 달려가 차기까지(초).
+pub const COMP_FOLLOW_DELAY: f32 = 0.22;
+/// 이어 치기 피해(작게 — 마무리는 플레이어의 것).
+pub const COMP_FOLLOW_DMG: i32 = 1;
+pub const COMP_FOLLOW_KNOCK: f32 = 110.0;
+/// 함께 치기를 여는 거리(곁, S7b G1의 24px보다 조금 넉넉히 — 걸어 다니는 곁이 16px 옆이다).
+pub const COMP_JOIN_R: f32 = 28.0;
+/// 맞잡은 손 칸이 차는 몫: 박자 맞춘 타 하나·받아치기 하나.
+pub const HAND_BEAT: f32 = 0.15;
+pub const HAND_PARRY: f32 = 0.34;
+/// 차올려 받기(모모): Naïl 둘레 이 안의 적을 띄운다.
+pub const TOGETHER_R: f32 = 56.0;
+/// 띄운 뒤 모모가 차기까지(초).
+pub const TOGETHER_KICK_DELAY: f32 = 0.24;
+/// 띄우는 동안 묶어 두는 시간(초) — 차기 전에 떨어져 흩어지지 않게.
+pub const TOGETHER_LIFT: f32 = 0.4;
+/// 차서 날리는 피해·밀기.
+pub const TOGETHER_DMG: i32 = 2;
+pub const TOGETHER_KNOCK: f32 = 260.0;
+/// 함께 치기의 손맛: 띄울 때 흔들림, 찰 때 멈춤·흔들림.
+pub const TOGETHER_LIFT_SHAKE: f32 = 0.25;
+pub const TOGETHER_HITSTOP: f32 = 0.06;
+pub const TOGETHER_KICK_SHAKE: f32 = 0.35;
