@@ -503,7 +503,13 @@ impl World {
                     at,
                     turn + i as f32 * std::f32::consts::TAU / n as f32,
                 );
-                let mut e = Enemy::new(Kind::FieldMouse, pos);
+                // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이 자리 — 풍뎅이(M4)가 올 때까지 들쥐가 대역.
+                let kind = if i < raid {
+                    Kind::Ant
+                } else {
+                    Kind::FieldMouse
+                };
+                let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
                 e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
                 self.enemies.push(e);

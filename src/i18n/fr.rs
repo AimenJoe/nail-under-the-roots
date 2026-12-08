@@ -205,6 +205,7 @@ pub static FR: Strings = Strings {
     mob_mumu_atk: "Crache un jet d'eau tout droit, glisse pour charger et frappe l'eau de sa queue pour lancer une grande onde. Sous la moitié de sa vie : trois jets, deux charges, ondes doubles.",
     mob_mumu_tip: "Pare le jet et la charge : les gouttes repartent. Passe l'onde sous terre ou en sautant. Elle est aveugle : sous terre, elle ne te trouve pas.",
     mob_stork: "Cigogne",
+    mob_ant: "Fourmi",
     name_mumu: "Mumu",
     mumu_meet_1: "…Qui est là ? Le bruit de l'eau s'est brouillé. Personne n'entre dans ce cours d'eau.",
     mumu_meet_1b: "Je vais défaire la soie. L'eau doit couler jusqu'au village.",

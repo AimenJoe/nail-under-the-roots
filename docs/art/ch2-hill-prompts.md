@@ -220,6 +220,22 @@ no extra objects, no text, no impact effects. 3 seconds, a smooth loop.
 
   `Rami: a young field mouse, the hill's guide, with warm sandy-brown fur, a cream belly, big round ears with pink insides, a pink nose, a long thin pink tail, big gentle dark eyes, a small shoulder satchel and a walking stick. Gentle, earnest, a little unsure.` (고른 안의 옷·물건으로 고친다)
 - 초상화(0-2, 88×88, 시트만 첨부, 상징 = `the top of the walking stick held in one paw`): 보통 `calm but a little downcast, ears slightly lowered` · 기쁨 `happy, eyes closed in a smile, ears up` · 걱정 `worried, ears drooping, holding the stick close`. 표정은 늘 보통 그림을 고친다.
+- **한 번에 받기(먼저 해 볼 것)**: 2026-10-26에 넷을 한 줄로 받다 겹친 것은 정사각형 넷(4:1)에 16:9를 적어서였다 — 2×2는 1:1에 꼭 맞는다. 시트만 첨부, 아래 그대로. 받은 그림은 Claude가 네 칸으로 잘라 `rami_normal·happy·worried·proud.png`로 둔다. 칸 수가 틀리거나 얼굴이 칸마다 다르면 위의 한 장씩(보통 → 고치기)으로.
+  ```
+  Using the attached character sheet of Rami, create a 2x2 grid of four dialogue portraits of the same character for
+  the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
+  centered, facing slightly to the right, with the top of the walking stick held in one paw visible at the bottom,
+  on the same plain flat light background (#E8E0D0). The four panels are identical except for the face: the same
+  size, position, body, paw, clothing, colors and pixel style.
+  Top left: calm but a little downcast, ears slightly lowered.
+  Top right: happy, eyes closed in a smile, ears up.
+  Bottom left: worried, ears drooping, brows raised.
+  Bottom right: a small proud smile, eyes open and bright, ears up.
+  Exactly four panels and exactly one Rami in each panel. Thin straight gaps of the background color between the
+  panels, no borders, no text, no labels. Keep the character's design, clothing, colors and pixel style exactly the
+  same as the sheet. Aspect ratio 1:1.
+  ```
+  넷째(뿌듯함)는 지도를 다 그린 뒤의 라미 — 대본에 쓸 자리가 생기면 쓰고, 아니면 버린다.
 
 ### 두두 시트 — 두 장(3×2씩, 칸이 크다)
 게임 칸 64(키 약 56px). 1장(`dudu_v1.png`)을 받은 뒤, 2장(`dudu_v1b.png`)은 **받은 1장을 붙여** "같은 새, 같은 크기, 같은 블록"으로.

@@ -5,7 +5,8 @@
 참고 그림·프롬프트는 `mobs_ref.py`(0221). 받은 시트는 3×2 여섯 칸(서기·걷기·예고·공격·맞음·쓰러짐)이 기본이지만 잡몹마다
 다르게 와서(뒷모습 칸 등) `frames`(원본 칸 상자)와 `order`(게임 칸 여덟)로 고른다. "~이름"은 그 칸을 1px 내쉰 칸,
 "!이름"은 좌우로 뒤집은 칸(왼쪽을 보고 온 칸). 칸 크기는 기본 24(발바닥 22), 박쥐만 날개 때문에 32(`cell`).
-게임 칸(critters 그 잡몹 줄과 같은 뜻 + 큰 시트의 7): 0 서기, 1 날숨, 2·3 걷기, 4 예고, 5 공격, 6 맞음, 7 쓰러짐.
+게임 칸(critters 그 잡몹 줄과 같은 뜻 + 큰 시트의 7): 0 서기, 1 날숨, 2·3 걷기, 4 예고, 5 공격, 6 맞음, 7 쓰러짐,
+(2장 잡몹만) 8 제 동작(`extra`).
 시트: 줄 0 잡몹, 줄 1은 줄 0과 같다(잡몹은 물든 모습 하나 — 큰 시트 줄 순서를 맞추려고), 줄 2·3 흰 실루엣(피격 번쩍).
 
 물든 표지(붉은 눈·보라 뿌리)는 원본에서 드문 색이라 색표(NCOL)에 못 들거나 다수결에 진다 → 원본에서 옮겨 칠한다
@@ -161,6 +162,55 @@ MOBS = {
         cell=(56, 54),
         marks=[],
     ),
+    # 2장 언덕 잡몹 넷(0337): 4×2 여덟 칸이 프롬프트대로 왔다 — 서기·걷기 둘·예고·공격·맞음·**일곱째**·쓰러짐.
+    # 일곱째 원본 칸은 게임 칸 8(`extra`, `art::frame::SPECIAL`): 개미 파헤치기·풍뎅이 뒤집힘·거미 숨기·호박벌 박힘.
+    # 2장의 적은 물들지 않았다 — 표지 옮기기 없음(`marks=[]`), 눈은 원본의 검은 눈 + 빛점을 다시 찍는다(`eyes`).
+    "ant": dict(
+        frames={"stand": (32, 104, 232, 256), "walk_a": (288, 104, 488, 256), "walk_b": (544, 112, 752, 256),
+                "aim": (792, 128, 1008, 256), "bite": (24, 336, 240, 488), "hurt": (288, 320, 480, 488),
+                "dig": (544, 360, 752, 496), "down": (792, 392, 1008, 488)},
+        order=["stand", "~stand", "walk_a", "walk_b", "aim", "bite", "hurt", "down"],
+        extra=["dig"],
+        body_h=12,   # 더듬이까지 — 10이면 다리·더듬이가 다 뭉개져 붉은 덩어리였다
+        strip=8,
+        marks=[],
+        eyes=("stand", "walk_a", "walk_b", "aim", "bite"),
+    ),
+    "beetle": dict(
+        frames={"stand": (32, 76, 232, 216), "walk_a": (288, 72, 488, 216), "walk_b": (544, 72, 744, 216),
+                "crouch": (792, 80, 1004, 216), "charge": (20, 320, 240, 472), "hurt": (288, 288, 476, 476),
+                "flip": (540, 320, 748, 472), "down": (784, 352, 1012, 476)},
+        order=["stand", "~stand", "walk_a", "walk_b", "crouch", "charge", "hurt", "down"],
+        extra=["flip"],
+        body_h=12,
+        strip=8,
+        marks=[],
+        eyes=("stand", "walk_a", "walk_b", "crouch", "charge", "flip"),
+    ),
+    "spider": dict(
+        frames={"stand": (32, 88, 224, 224), "walk_a": (288, 88, 488, 224), "walk_b": (544, 88, 736, 224),
+                "crouch": (792, 96, 1008, 224), "jump": (16, 312, 240, 448), "hurt": (280, 320, 488, 480),
+                "hide": (536, 368, 744, 480), "down": (800, 344, 992, 480)},
+        order=["stand", "~stand", "walk_a", "walk_b", "crouch", "jump", "hurt", "down"],
+        extra=["hide"],
+        body_h=10,
+        strip=8,
+        marks=[],
+        eyes=("stand", "walk_a", "walk_b", "crouch", "jump", "hide"),
+    ),
+    # 호박벌: 늘 난다 — 서기·걷기 칸이 날갯짓(박쥐처럼). 박힘 칸의 꽃줄기는 원본 그대로 남긴다(초록, 짧은 토막).
+    "bumblebee": dict(
+        frames={"up": (32, 80, 224, 248), "flap": (288, 116, 480, 248), "fly": (548, 72, 736, 244),
+                "rear": (804, 76, 976, 256), "dash": (32, 348, 224, 496), "hurt": (288, 332, 472, 512),
+                "stuck": (548, 320, 732, 528), "down": (800, 384, 996, 524)},
+        order=["up", "flap", "fly", "flap", "rear", "dash", "hurt", "down"],
+        extra=["stuck"],
+        body_h=12,
+        strip=8,
+        marks=[],
+        eyes=("up", "flap", "fly", "rear", "dash"),
+        cell=(32, 30),
+    ),
 }
 
 
@@ -229,7 +279,7 @@ def build(name):
     src = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").convert("RGB")).astype(int)
     size, foot = m.get("cell", (CELL, FOOT))
     cols = []
-    for src_name in m["order"]:
+    for src_name in m["order"] + m.get("extra", []):
         base = src_name.lstrip("~!")
         sprite = spr[base]
         if src_name.startswith("~"):
@@ -241,6 +291,8 @@ def build(name):
             cell = transfer(cell, src, m["frames"][base], pred, ink, hits)   # 뒤집은 칸은 자리가 안 맞아 건너뛴다
         if m.get("bridge"):
             cell = bridge(cell, m["bridge"])
+        if base in m.get("eyes", ()):
+            cell = redraw_eyes(cell, src, m["frames"][base], False, band=(0.1, 0.75))
         if base in m.get("red_eyes", ()):
             cell = redraw_eyes(cell, src, m["frames"][base], False, ink=RED_EYE[1], band=(0.15, 0.7))
         cols.append((cell, cell))

@@ -205,6 +205,7 @@ pub static ZH_HANS: Strings = Strings {
     mob_mumu_atk: "笔直喷出水柱，滑动身体冲撞，用尾巴拍水掀起大波纹。体力过半后，水柱变三道，冲撞两次，波纹两层。",
     mob_mumu_tip: "水柱和冲撞可以招架——水珠会弹回去。波纹往地下躲或跳过去。它看不见，躲进地下就找不到你。",
     mob_stork: "白鹳",
+    mob_ant: "蚂蚁",
     name_mumu: "沐沐",
     mumu_meet_1: "…是谁？水声乱了。这条水道，谁也不许进来。",
     mumu_meet_1b: "我来帮你解开丝线。水得流到村子里才行。",

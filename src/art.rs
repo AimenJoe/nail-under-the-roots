@@ -564,6 +564,8 @@ pub const STRIDER_ROW: u32 = BIG_ONLY + 1;
 pub const MUMU_ROW: u32 = BIG_ONLY + 2;
 /// 풀린 무무(0275, `mumu_freed.png` — 싸움 시트를 고쳐 그린 판): 풀려남 컷씬의 배우.
 pub const MUMU_FREED_ROW: u32 = BIG_ONLY + 3;
+/// 2장 개미(0337, `mobs_ai.py` → `ant.png` 24칸 — 칸 8 = 파헤치기 `frame::SPECIAL`).
+pub const ANT_ROW: u32 = BIG_ONLY + 4;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -891,9 +893,11 @@ pub mod frame {
     pub const DOWN: u32 = 7;
     /// 울기·부르기(대장 chief.png 칸 7, 0216). 큰 시트에서는 쓰러짐과 같은 자리라 대장만 쓴다.
     pub const HOWL: u32 = 7;
+    /// 2장 잡몹만의 칸(0337, 원본의 일곱째 칸): 개미 파헤치기 · 풍뎅이 뒤집힘 · 거미 숨기 · 호박벌 박힘. 있는지는 `Art::has_special`.
+    pub const SPECIAL: u32 = 8;
 }
 
-pub const BIG_SHEETS: [BigSheet; 20] = [
+pub const BIG_SHEETS: [BigSheet; 21] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1081,6 +1085,16 @@ pub const BIG_SHEETS: [BigSheet; 20] = [
         run4: 0,
         foot: 54.0,
     },
+    // 2장 개미(0337): 가장자리 굴 터·털기. 물든 모습이 없다(2장의 적은 물들지 않았다).
+    BigSheet {
+        file: "art/ant.png",
+        back: ANT_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -1116,6 +1130,12 @@ impl CritterCell<'_> {
 
 impl Art {
     /// 이 critters 줄을 대신하는 새 그림 시트와 그 안의 줄(0 돌아온, 1 물든).
+    /// 그 줄의 큰 시트에 그 잡몹만의 칸(`frame::SPECIAL`)이 있나 — 2장 잡몹(0337). 그림이 없으면 거짓.
+    pub fn has_special(&self, row: u32) -> bool {
+        self.big_sheet(row_base(row).0)
+            .is_some_and(|(_, b, tex, _)| tex.width() >= (frame::SPECIAL + 1) as f32 * b.cell)
+    }
+
     fn big_sheet(&self, base: u32) -> Option<(usize, &BigSheet, &Texture2D, u32)> {
         BIG_SHEETS
             .iter()

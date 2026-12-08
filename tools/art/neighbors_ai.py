@@ -4,7 +4,8 @@
 
 원본: `sources/ai/sprites/<이름>_v1.png`(✦ 지움). 크기 기준 그림(`neighbors_silhouette.py`의 `ref_neighbors_scale`)을 붙여 받았다.
 칸(critters 그 이웃 줄과 같은 뜻 — `art::BIG_SHEETS`가 critters 줄을 여기로 돌린다):
-  칸 0·1 서기(들숨·날숨), 2·3 걷기, 4 말하기(포포)·파기(수수), 5 기쁨
+  칸 0·1 서기(들숨·날숨), 2·3 걷기, 4 말하기(포포)·파기(수수)·길 가리키기(라미), 5 기쁨, 6~9 걷기 넷(`walk_ai`),
+  10~ 그 이웃만 쓰는 칸(`extra` — 라미 지도 그리기·시무룩)
   이웃마다 원본 칸(`frames`)이 다르게 와서 `order`로 게임 칸 여섯을 고른다("~이름"은 그 칸을 1px 내쉰 칸, `breathe`).
   줄 0 이웃, 줄 1은 줄 0과 같다(물든 모습이 없다 — 큰 시트 줄 순서를 맞추려고), 줄 2·3 흰 실루엣.
 """
@@ -47,6 +48,18 @@ SHEETS = {
         # 더듬이: 가는 짙은 갈색 줄이라 줄이면 사라진다 — 몸 밖으로 뻗은 부분만 원본에서 옮겨 그린다.
         marks=[(lambda r: ((r * [0.299, 0.587, 0.114]).sum(-1) > 30) & ((r * [0.299, 0.587, 0.114]).sum(-1) < 80)
                 & (r[..., 0] - r[..., 2] > 15), (70, 44, 30), 60, True)],
+        eyes=True,
+    ),
+    # 라미(2장 언덕의 길잡이 들쥐, 0337): 3×2 여섯 칸이 프롬프트대로 왔다 — 서기·숨·길 가리키기 / 기쁨·지도 그리기·시무룩.
+    # 숨 칸은 따로 그린 칸이라 몸 너비가 달라 깜빡인다 → 서기를 1px 내쉰다(KB 노트). 걷기 넷은 영상(`walk_ai.CLIPS`).
+    # 2장에서 더 쓰는 두 칸(지도 그리기·시무룩)은 걷기 넷 뒤 칸 10·11(`extra`).
+    "rami": dict(
+        frames={"idle": (41, 31, 364, 395), "breath": (457, 52, 801, 395), "point": (873, 52, 1228, 395),
+                "happy": (41, 457, 364, 811), "draw": (468, 457, 770, 801), "down": (873, 478, 1196, 811)},
+        order=["idle", "~idle", "idle", "~idle", "point", "happy"],
+        extra=["draw", "down"],
+        body_h=21,      # 외곽선 안 키(귀까지) → 외곽선까지 23, 포포(26)보다 조금 작은 어린 들쥐
+        strip=8,
         eyes=True,
     ),
 }
@@ -141,14 +154,15 @@ def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55)):
     on = cell[..., 3] > 0
     rgb = cell[..., :3].astype(int)
     lum = (rgb * [0.299, 0.587, 0.114]).sum(-1)
+    H, W = on.shape
     for my, mx, comp in found:
         ty, tx = (int(round(v)) for v in to(my, mx))
         box_px = [(y, x) for y in range(ty - 2, ty + 3) for x in range(tx - 2, tx + 3)
-                  if 0 <= y < 32 and 0 <= x < 32 and on[y, x]]
+                  if 0 <= y < H and 0 <= x < W and on[y, x]]
         face = [tuple(int(v) for v in rgb[y, x]) for y, x in box_px if lum[y, x] > 80 and not (rgb[y, x, 0] > 200)]
         base = max(face, key=face.count) if face else None
         for y, x in box_px:
-            interior = all(0 <= y + dy < 32 and 0 <= x + dx < 32 and on[y + dy, x + dx]
+            interior = all(0 <= y + dy < H and 0 <= x + dx < W and on[y + dy, x + dx]
                            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)))
             if base and interior and lum[y, x] < 60:
                 out[y, x, :3] = base
@@ -196,6 +210,8 @@ def build(name):
         wsrc = np.asarray(Image.open(walk_ai.source(name)).convert("RGB")).astype(int)
         walk = walk_ai.cells(name, sp.sources[0], CELL, FOOT, sp.palette_ref[1])
         plan += [(k, walk[k], wsrc, box) for k, box in zip(walk_ai.NAMES, walk_ai.WALK[name]["boxes"])]
+    for base in SHEETS[name].get("extra", []):
+        plan.append((base, seat(spr[base], CELL, FOOT), src, SHEETS[name]["frames"][base]))
     cols = []
     for k, cell, src, box in plan:
         for pred, ink, hits, *outside in SHEETS[name].get("marks", []):

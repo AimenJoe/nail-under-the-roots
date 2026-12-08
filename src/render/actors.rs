@@ -1484,6 +1484,12 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             frame = F::HOWL;
         }
     }
+    // 털기(2장 S4): 파헤치는 동안 그 잡몹만의 칸이 있으면 그것(개미 = 앞발로 긁기, 0337).
+    if e.raid.is_some_and(|r| r.digging().is_some())
+        && art.is_some_and(|a| a.has_special(sp.sheet_row))
+    {
+        frame = F::SPECIAL;
+    }
     // 토끼풀(0165): 발 구르기 예고는 웅크려 떨고(점점 붉게), 품기는 보랏빛으로 실을 감는다.
     match e.state {
         enemy::State::Thump { time: tt } => {

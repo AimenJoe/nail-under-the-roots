@@ -579,6 +579,27 @@ pub static STORK: Species = Species {
     ..BASE
 };
 
+/// 2장 개미(0337, `regions.md` "개미 — 체력 1, 셋~다섯이 줄지어 온다, 물고 늘어진다(짧은 타), 짧은 띠").
+/// 생쥐(대역이었다, 0335)와 같은 작은 돌격이되 더 짧게 문다: 다가오는 거리·돌진 시간이 짧고 쉬기도 짧아 자주 문다.
+/// 2장 도감은 아직 없다 — 이름만(황새처럼), 도감 줄(`BESTIARY`)에는 2장 도감을 만들 때.
+pub static ANT: Species = Species {
+    name: |s| s.mob_ant,
+    hp: 1,
+    radius: 4.0,
+    speed: 54.0,
+    trigger: 30.0,
+    windup: 0.3,
+    dash_speed: 170.0,
+    dash_time: 0.16,
+    rest: 0.35,
+    wall_rest: 0.6,
+    glowbugs: (1, 1),
+    seed_chance: 0.02,
+    color: Color::new(0.62, 0.30, 0.20, 1.0),
+    sheet_row: crate::art::ANT_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -623,6 +644,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Clover => &CLOVER,
         Kind::Mumu => &MUMU,
         Kind::Stork => &STORK,
+        Kind::Ant => &ANT,
     }
 }
 

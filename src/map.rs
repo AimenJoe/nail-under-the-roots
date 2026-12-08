@@ -132,6 +132,7 @@ pub fn parse(rows: &[&str]) -> Parsed {
                 'o' => spawn_points.push(at),
                 'c' => enemies.push((Kind::FieldMouse, at)),
                 'm' => enemies.push((Kind::HouseMouse, at)),
+                'a' => enemies.push((Kind::Ant, at)),
                 'r' => enemies.push((Kind::SewerRat, at)),
                 's' => enemies.push((Kind::Chipmunk, at)),
                 'q' => enemies.push((Kind::RedSquirrel, at)),
