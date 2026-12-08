@@ -416,6 +416,34 @@ pub(super) fn draw_jump_aim(w: &World, alpha: f32) {
     }
 }
 
+/// 턱 쪽으로 누르는 동안 아래 단에 내려앉을 자리(0350 — 한쪽으로만 가는 길은 위에서도 어디로 떨어지는지 보여야 한다):
+/// 그림자 타원이 기다림(`LEDGE_HOLD`)만큼 차오르고, 다 차면 뛴다.
+pub(super) fn draw_ledge_aim(w: &World) {
+    let Some((to, k)) = w.player.ledge_aim() else {
+        return;
+    };
+    let c = (to + vec2(0.0, 6.0)).round();
+    // 그림자(몸 그림자와 같은 짙기)가 차오르고, 크림 테는 늘 다 큰 자리에.
+    let s = 0.3 + 0.7 * k;
+    draw_ellipse(
+        c.x,
+        c.y,
+        6.0 * s,
+        3.0 * s,
+        0.0,
+        Color::new(0.05, 0.04, 0.06, 0.30 + 0.20 * k),
+    );
+    draw_ellipse_lines(
+        c.x,
+        c.y,
+        7.0,
+        3.5,
+        0.0,
+        1.0,
+        Color::new(1.0, 0.92, 0.66, 0.55 + 0.45 * k),
+    );
+}
+
 /// 모모 이어 뛰기 조준(0261): 첫 내려앉을 자리의 고리와 가는 길의 점, 적에게 붙으면 그 적에 꺾쇠.
 pub(super) fn draw_chain_aim(w: &World, alpha: f32) {
     let p = &w.player;

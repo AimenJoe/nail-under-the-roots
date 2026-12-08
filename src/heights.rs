@@ -37,6 +37,17 @@ pub struct Drop {
     pub fall: u8,
 }
 
+impl Drop {
+    /// 턱 칸 안의 `pos`에서 뛰면 내려앉는 자리 — 옆으로 어긋난 만큼은 그대로, 앞뒤만 내려앉는 칸으로.
+    pub fn landing(&self, pos: Vec2) -> Vec2 {
+        if self.dir.x != 0.0 {
+            vec2(self.land.x, pos.y)
+        } else {
+            vec2(pos.x, self.land.y)
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Heights {
     w: usize,
@@ -44,6 +55,15 @@ pub struct Heights {
     lv: Vec<u8>,
     mark: Vec<Mark>,
     drops: Vec<Drop>,
+    rims: Vec<Rim>,
+}
+
+/// 막힌 벼랑 끝(0350): 높은 단의 바닥 칸 하나의 한 쪽이 옆면(벽) 너머로 낮은 바닥을 내려다보는데 턱이 아닌 곳.
+/// 그림은 여기에 막는 물건을 세운다 — "열린 풀 입술 = 뛸 수 있다, 무언가 서 있다 = 못 간다"(KB 높낮이 노트 "읽힘").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rim {
+    pub at: (i32, i32),
+    pub dir: Vec2,
 }
 
 impl Heights {
@@ -70,9 +90,11 @@ impl Heights {
             lv,
             mark,
             drops: Vec::new(),
+            rims: Vec::new(),
         };
         hs.settle(grid);
         hs.find_drops(grid);
+        hs.find_rims(grid);
         hs
     }
 
@@ -151,6 +173,46 @@ impl Heights {
             }
         }
         self.drops = drops;
+    }
+
+    /// 막힌 벼랑 끝: 비탈이 아닌 바닥 칸에서 네 쪽을 턱과 같게 훑어(바로 곁이 벽이어야 — 옆면), 더 낮은 단의 바닥을
+    /// 만나는데 그 쪽 뛰어내리기가 없으면 끝. 벽 너머가 비탈이면 오르는 길이 곁에 있으니 빼지 않는다(비탈 둘레는 막힌 끝이다).
+    fn find_rims(&mut self, grid: &Grid) {
+        let mut rims = Vec::new();
+        for y in 0..self.h as i32 {
+            for x in 0..self.w as i32 {
+                let Some(i) = self.idx(x, y) else { continue };
+                if grid.get_i(x, y) == Cell::Wall || self.mark[i] == Mark::Slope {
+                    continue;
+                }
+                for (dx, dy) in [(0, 1), (1, 0), (-1, 0), (0, -1)] {
+                    if grid.get_i(x + dx, y + dy) != Cell::Wall {
+                        continue;
+                    }
+                    let dir = vec2(dx as f32, dy as f32);
+                    if self.drops.iter().any(|d| d.from == (x, y) && d.dir == dir) {
+                        continue;
+                    }
+                    for k in 2..=DROP_SCAN + 1 {
+                        let (cx, cy) = (x + dx * k, y + dy * k);
+                        let Some(j) = self.idx(cx, cy) else { break };
+                        if grid.get_i(cx, cy) == Cell::Wall {
+                            continue;
+                        }
+                        if self.lv[j] < self.lv[i] {
+                            rims.push(Rim { at: (x, y), dir });
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        self.rims = rims;
+    }
+
+    /// 막힌 벼랑 끝들(그리기).
+    pub fn rims(&self) -> &[Rim] {
+        &self.rims
     }
 
     fn cell(p: Vec2) -> (i32, i32) {
@@ -283,5 +345,42 @@ mod tests {
             h.drop_toward(cell_center(3, 4), vec2(0.0, -1.0)).is_none(),
             "아래에서 위로는 못 간다"
         );
+    }
+
+    #[test]
+    fn rims_mark_the_blocked_edges_beside_the_ledges() {
+        // 0350: 옆면 너머로 낮은 바닥을 내려다보는 칸 중 턱이 아닌 곳만 — 비탈 입구 위와 턱 칸은 빠진다.
+        let lv = [
+            "#########",
+            "#-------#",
+            "#--vv---#",
+            "####/####",
+            "#.......#",
+            "#########",
+        ];
+        let g = crate::map::parse(&MAP).grid;
+        let h = Heights::parse(&lv, &g);
+        let mut at: Vec<_> = h.rims().iter().map(|r| r.at.0).collect();
+        at.sort();
+        assert_eq!(
+            at,
+            vec![1, 2, 5, 6, 7],
+            "턱(3·4)과 비탈 위(4)는 막힌 끝이 아니다"
+        );
+        assert!(h
+            .rims()
+            .iter()
+            .all(|r| r.dir == vec2(0.0, 1.0) && r.at.1 == 2));
+        assert!(
+            h.rims()
+                .iter()
+                .all(|r| h.drops().iter().all(|d| d.from != r.at || d.dir != r.dir)),
+            "같은 칸·같은 쪽이 턱이면서 막힌 끝일 수는 없다"
+        );
+        // 아래 단에서는 막힌 끝이 없다(내려다볼 더 낮은 곳이 없다).
+        assert!(h
+            .rims()
+            .iter()
+            .all(|r| h.level(cell_center(r.at.0 as usize, r.at.1 as usize)) == 1));
     }
 }

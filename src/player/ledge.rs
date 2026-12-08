@@ -21,6 +21,18 @@ impl Player {
         false
     }
 
+    /// 턱 쪽으로 누르는 동안(0350): (내려앉을 자리, 기다림 0..1). 렌더가 아래 단에 내려앉을 자리를 미리 그린다.
+    pub fn ledge_aim(&self) -> Option<(Vec2, f32)> {
+        if !matches!(self.state, State::Free) {
+            return None;
+        }
+        let d = self.ledge?;
+        Some((
+            d.landing(self.pos),
+            (self.ledge_hold / t::LEDGE_HOLD).clamp(0.0, 1.0),
+        ))
+    }
+
     pub(super) fn start_drop(&mut self, d: crate::heights::Drop, slam: bool) {
         self.ledge_hold = 0.0;
         self.attack_buf = 0.0;
@@ -29,12 +41,7 @@ impl Player {
         self.queued = None;
         self.vel = Vec2::ZERO;
         self.facing = d.dir;
-        // 턱 칸 안의 지금 자리에서 뛴다 — 옆으로 어긋난 만큼은 그대로 두고 앞뒤만 내려앉는 칸으로.
-        let to = if d.dir.x != 0.0 {
-            vec2(d.land.x, self.pos.y)
-        } else {
-            vec2(self.pos.x, d.land.y)
-        };
+        let to = d.landing(self.pos);
         self.state = State::Drop {
             time: 0.0,
             from: self.pos,

@@ -452,24 +452,99 @@ fn draw_root_door_fallback(cx: usize, cy: usize) {
 /// (시험 줄 — 본편은 굽기로 옮긴다).
 fn draw_height_rims(w: &World) {
     let Some(h) = &w.room.heights else { return };
-    let lip = Color::new(0.96, 0.92, 0.66, 1.0);
-    let shade = Color::new(0.20, 0.13, 0.08, 1.0);
+    // 0350 — 턱의 앞면은 막힌 벼랑과 같은 그림이라 점선 한 줄로는 안 읽혔다. "열린 풀 입술 = 뛸 수 있다,
+    // 무언가 서 있다 = 못 간다"(KB 높낮이 노트): 뛸 턱은 풀이 앞면 위로 둥글게 늘어지고 덩굴이 내려가며,
+    // 막힌 벼랑 끝에는 말뚝 울타리가 선다. 모두 불투명 점(바닥 패스).
+    let grass = Color::new(0.38, 0.61, 0.31, 1.0);
+    let grass_hi = Color::new(0.50, 0.80, 0.37, 1.0);
+    let grass_lo = Color::new(0.27, 0.47, 0.26, 1.0);
+    let shade = Color::new(0.17, 0.10, 0.10, 1.0);
+    let vine = Color::new(0.22, 0.40, 0.22, 1.0);
+    // 가장자리 자리(u: 가장자리를 따라 0..16, v: 바깥쪽으로 0.. — 음수는 칸 안) → 화면 점.
+    let at = |x0: f32, y0: f32, dir: Vec2, u: f32, v: f32| match (dir.x as i32, dir.y as i32) {
+        (0, 1) => vec2(x0 + u, y0 + 16.0 + v),
+        (0, -1) => vec2(x0 + u, y0 - 1.0 - v),
+        (1, 0) => vec2(x0 + 16.0 + v, y0 + u),
+        _ => vec2(x0 - 1.0 - v, y0 + u),
+    };
+    // 둥근 풀 자락: 4px마다 3·5·5·3으로 늘어진다(구운 벼랑 위끝의 풀보다 길게 — 아래에서도 "부드러운 턱"으로).
+    const TUFT: [i32; 4] = [3, 5, 5, 3];
     for d in h.drops() {
         let (x0, y0) = (d.from.0 as f32 * 16.0, d.from.1 as f32 * 16.0);
-        // 점 자리에 딱 맞게(1px 선은 두 줄에 걸친다): 입술 줄의 시작·한 걸음, 그림자는 바깥 한 줄.
-        let (start, step, out) = match (d.dir.x as i32, d.dir.y as i32) {
-            (0, 1) => (vec2(x0, y0 + 15.0), vec2(1.0, 0.0), vec2(0.0, 1.0)),
-            (0, -1) => (vec2(x0, y0), vec2(1.0, 0.0), vec2(0.0, -1.0)),
-            (1, 0) => (vec2(x0 + 15.0, y0), vec2(0.0, 1.0), vec2(1.0, 0.0)),
-            _ => (vec2(x0, y0), vec2(0.0, 1.0), vec2(-1.0, 0.0)),
+        let px = |u: i32, v: i32, c: Color| {
+            let q = at(x0, y0, d.dir, u as f32, v as f32);
+            draw_rectangle(q.x, q.y, 1.0, 1.0, c);
         };
-        for i in 0..16 {
-            let p = start + step * i as f32;
-            if i % 4 != 3 {
-                draw_rectangle(p.x, p.y, 1.0, 1.0, lip);
+        for u in 0..16 {
+            let len = TUFT[(u % 4) as usize];
+            px(u, -1, grass_hi);
+            for v in 0..len {
+                px(u, v, if v + 1 == len { grass_lo } else { grass });
             }
-            let q = p + out;
-            draw_rectangle(q.x, q.y, 1.0, 1.0, shade);
+            px(u, len, shade);
+        }
+        // 앞면(아래로 보이는 쪽)에만 덩굴 둘: 칸마다 자리와 길이를 조금씩.
+        if d.dir.y > 0.0 {
+            let seed = (d.from.0 * 7 + d.from.1 * 3).rem_euclid(4);
+            for (u, len) in [(2 + seed, 6 + seed % 2), (10 - seed / 2, 8 - seed % 3)] {
+                for v in 5..5 + len {
+                    px(u, v, vine);
+                }
+                px(u - 1, 5 + len / 2, grass);
+                px(u + 1, 4 + len, grass);
+            }
+        }
+    }
+    // 막힌 벼랑 끝: 말뚝 울타리(말뚝 둘 + 처진 새끼줄). 이웃 칸과 줄이 이어진다.
+    let post = Color::new(0.47, 0.31, 0.19, 1.0);
+    let post_hi = Color::new(0.66, 0.46, 0.28, 1.0);
+    let rope = Color::new(0.86, 0.76, 0.54, 1.0);
+    let rope_lo = Color::new(0.62, 0.52, 0.36, 1.0);
+    for r in h.rims() {
+        let (x0, y0) = (r.at.0 as f32 * 16.0, r.at.1 as f32 * 16.0);
+        if r.dir.y != 0.0 {
+            // 가로 가장자리: 말뚝 밑동은 가장자리 줄(남쪽이면 칸 아래끝, 북쪽이면 위끝).
+            let base = if r.dir.y > 0.0 { y0 + 15.0 } else { y0 + 1.0 };
+            {
+                let x = x0 + 7.0;
+                draw_rectangle(x - 1.0, base - 5.0, 4.0, 7.0, shade);
+                draw_rectangle(x, base - 4.0, 2.0, 5.0, post);
+                draw_rectangle(x, base - 4.0, 1.0, 5.0, post_hi);
+            }
+            for i in 0..16 {
+                let x = x0 + i as f32;
+                let near = (x - (x0 + 7.5)).abs();
+                if near < 2.0 {
+                    continue;
+                }
+                // 말뚝 사이(16px)에서 새끼줄이 한가운데로 갈수록 처진다.
+                let y = base - 4.0
+                    + if near > 6.0 {
+                        2.0
+                    } else if near > 3.5 {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                draw_rectangle(x, y, 1.0, 1.0, rope);
+                draw_rectangle(x, y + 1.0, 1.0, 1.0, rope_lo);
+            }
+        } else {
+            // 세로 가장자리: 말뚝이 위아래로 늘어서고 줄은 말뚝 머리를 잇는다.
+            let x = if r.dir.x > 0.0 { x0 + 13.0 } else { x0 + 1.0 };
+            {
+                let base = y0 + 10.0;
+                draw_rectangle(x - 1.0, base - 5.0, 4.0, 7.0, shade);
+                draw_rectangle(x, base - 4.0, 2.0, 5.0, post);
+                draw_rectangle(x, base - 4.0, 1.0, 5.0, post_hi);
+            }
+            for i in 0..16 {
+                let y = y0 + i as f32 - 3.0;
+                if (i as f32 - 7.0).abs() < 2.0 {
+                    continue;
+                }
+                draw_rectangle(x + 2.0, y, 1.0, 1.0, rope);
+            }
         }
     }
     // 비탈(0344 — 가는 줄 셋은 길로 안 읽혔다): 다져진 흙 디딤 + 통나무 턱. 오르는 쪽이 위아래면 가로 계단(4px마다),
