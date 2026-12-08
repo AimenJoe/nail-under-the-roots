@@ -183,6 +183,7 @@ impl World {
                 shake: 0.3,
                 finisher: false,
                 poison: 0.0,
+                burr: 0.0,
                 crush: false,
                 src: 0,
             };
@@ -228,6 +229,7 @@ impl World {
                 shake: 0.05,
                 finisher: false,
                 poison: 0.0,
+                burr: 0.0,
                 crush: false,
                 src: 0,
             };

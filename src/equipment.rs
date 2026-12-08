@@ -114,8 +114,12 @@ pub const BEETLE: usize = 12;
 /// 수수가 주는 가벼운 무기(0266): 모모 새싹 짚신·도토 해바라기씨. Naïl의 새싹 발톱과 같은 자리.
 pub const SANDALS: usize = 13;
 pub const SEEDS: usize = 14;
+/// 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 주는 곳은 `hill_weapon`.
+pub const TWIG: usize = 15;
+pub const FEATHER: usize = 16;
+pub const BURR: usize = 17;
 
-pub static WEAPONS: [Weapon; 15] = [
+pub static WEAPONS: [Weapon; 18] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -256,7 +260,45 @@ pub static WEAPONS: [Weapon; 15] = [
         key: Some("weapon.seeds"),
         found_on_road: false,
     },
+    // 언덕의 무기 셋(0358): 2장 풀뿌리 굴을 그 캐릭터로 처음 끝까지 — `hill_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_twig,
+        desc: |s| s.w_twig_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::TWIG,
+        color: Color::new(0.78, 0.62, 0.40, 1.0),
+        key: Some("weapon.twig"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_feather,
+        desc: |s| s.w_feather_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::FEATHER,
+        color: Color::new(0.96, 0.96, 0.92, 1.0),
+        key: Some("weapon.feather"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_burr,
+        desc: |s| s.w_burr_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::BURRS,
+        color: Color::new(0.66, 0.62, 0.34, 1.0),
+        key: Some("weapon.burr"),
+        found_on_road: false,
+    },
 ];
+
+/// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
+/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄).
+pub fn hill_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => TWIG,
+        WeaponKind::Kick => FEATHER,
+        WeaponKind::Acorn => BURR,
+    }
+}
 
 /// 플레이어가 실제로 쓰는 수치. `Stats::compute`로만 만든다.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -820,6 +862,21 @@ mod tests {
                 .poison,
             claw.poison
         );
+    }
+
+    /// 언덕의 무기(0358): 캐릭터마다 제 종류 하나, 얻으면 기록에 남고 길·상자에서는 안 나온다. 도꼬마리는 모든 타가 붙고,
+    /// 잔가지 발톱은 기본 발톱보다 멀리 닿고, 황새 깃 각반의 첫 차기는 뒷발 기본보다 멀리 민다.
+    #[test]
+    fn hill_weapons_one_per_character() {
+        for d in &crate::characters::ALL {
+            let w = &WEAPONS[hill_weapon(d.weapon_kind)];
+            assert_eq!(w.kind, d.weapon_kind);
+            assert!(w.key.is_some() && !w.found_on_road);
+        }
+        assert!(moveset::BURRS.hits.iter().all(|h| h.burr > 0.0));
+        assert!(moveset::BURRS.heavy().burr > 0.0, "강타 큰 알도 붙는다");
+        assert!(moveset::TWIG.hits[0].range > moveset::CLAWS.hits[0].range);
+        assert!(moveset::FEATHER.hits[0].knockback > 2.0 * moveset::KICKS.hits[0].knockback);
     }
 
     /// 캐릭터의 첫 무기는 그 캐릭터가 쓰는 종류다(0056).

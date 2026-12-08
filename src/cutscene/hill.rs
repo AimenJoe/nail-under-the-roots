@@ -463,8 +463,24 @@ pub fn charm_found(w: &World) -> Cutscene {
 }
 
 /// 풀뿌리 굴(0355)을 처음 끝까지 다녀왔다 — 어귀에서 기다린 포포.
-pub fn cave_back(w: &World) -> Cutscene {
-    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.cave_1)])
+/// 풀뿌리 굴을 다녀왔다(0355): 처음이면 포포의 한마디. 이 캐릭터로 처음이면 언덕의 무기를 건넨다(0358 — `gift`는
+/// `equipment::hill_weapon`의 번호, 말은 무기마다).
+pub fn cave_back(w: &World, first: bool, gift: Option<usize>) -> Cutscene {
+    use crate::equipment as eq;
+    let mut beats = Vec::new();
+    if first {
+        beats.push(s(Speaker::Popo, Face::Happy, |s| s.cave_1));
+    }
+    if let Some(g) = gift {
+        let line: crate::i18n::Tr = match g {
+            eq::FEATHER => |s| s.cave_gift_feather,
+            eq::BURR => |s| s.cave_gift_burr,
+            _ => |s| s.cave_gift_twig,
+        };
+        beats.push(s(Speaker::Popo, Face::Happy, line));
+        beats.push(Beat::Do(Step::Give(g)));
+    }
+    scene(w, beats)
 }
 
 /// 모닥불의 긴 이야기(0357): 수다 표의 `When::Rest` 한 토막을 대화창으로. 걷는 동안의 말풍선과 같은 줄을 쓴다.
@@ -520,6 +536,21 @@ mod tests {
         assert!(w.board_down, "장면 처음엔 걷혀 있다");
         c2.update(&skip, 1.0 / 60.0, &mut w);
         assert!(c2.is_done() && !w.board_down);
+    }
+
+    /// 풀뿌리 굴의 무기(0358): 건넬 것이 있으면 장면 끝에 획득 창으로, 없으면 한마디만.
+    #[test]
+    fn cave_back_hands_over_the_hill_weapon() {
+        let mut w = hill();
+        let c = cave_back(&w, true, None);
+        play(&mut w, c);
+        assert!(w.inv.gifts.is_empty());
+        let c = cave_back(&w, false, Some(crate::equipment::BURR));
+        play(&mut w, c);
+        assert_eq!(
+            w.inv.gifts,
+            vec![crate::world::Gift::Weapon(crate::equipment::BURR)]
+        );
     }
 
     /// 언덕의 장면은 다 끝까지 돈다(읽기 넷 × 씨앗을 다 읽었나).

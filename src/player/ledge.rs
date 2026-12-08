@@ -93,6 +93,7 @@ impl Player {
             shake: t::PLUNGE_SHAKE,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: true,
             src: 0,
         }

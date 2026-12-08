@@ -108,6 +108,7 @@ impl Player {
                 shake: t::DRILL_HIT_SHAKE,
                 finisher: false,
                 poison: 0.0,
+                burr: 0.0,
                 crush: false,
                 src: 0,
             });
@@ -201,6 +202,7 @@ impl Player {
             shake: t::EMERGE_SHAKE + t::EMERGE_CHARGE_SHAKE * charge,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         }

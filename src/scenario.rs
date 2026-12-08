@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 111] = [
+pub const LIST: [Entry; 112] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -738,9 +738,16 @@ pub const LIST: [Entry; 111] = [
     Entry {
         cat: Cat::Items,
         name: "무기 비교",
-        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 넷, 모모·도토 다섯씩, 0246·0266), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다.",
+        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 다섯, 모모·도토 여섯씩, 0246·0266·0358), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다.",
         scenario: Scenario::AllClaws,
         prep: None,
+    },
+    Entry {
+        cat: Cat::Items,
+        name: "무기 비교: 도토",
+        desc: "'무기 비교'를 도토로(고른 캐릭터와 상관없이). 언덕의 도꼬마리(0358, 가방 맨 끝)를 끼고 허수아비를 맞히면 머리 양옆에 가시 씨가 붙는다 — 붙은 적은 2.5초 동안 느리게 움직인다(허수아비는 원래 안 움직인다).",
+        scenario: Scenario::AllClaws,
+        prep: Some(prep_pick_doto),
     },
     Entry {
         cat: Cat::Items,
@@ -948,7 +955,7 @@ pub const LIST: [Entry; 111] = [
     Entry {
         cat: Cat::Ch2,
         name: "M4 풀뿌리 굴",
-        desc: "원정대 귀환까지 본 기록, 언덕 위 단 동쪽(꽃 둔덕 끝)에서. 확인: ① 바로 오른쪽 위의 흙 둔덕 구멍(잔뿌리)에 가면 말풍선 '굴로' → 어두워졌다 뿌리 굴(포포·모모는 어귀에서 기다린다). ② 싸움방 여섯쯤 + 끝방 무리(엘리트), 시작방 구석의 구멍은 '나가기'(언제든 들판으로). ③ 끝방을 다 잡으면 열리는 구멍으로 나오면 어귀 아래 — 처음이면 포포 '끝까지 다녀왔구나!'. ④ 굴에서 쓰러지면 어귀에서 깬다(굴은 다음에 새로 뻗는다).",
+        desc: "원정대 귀환까지 본 기록, 언덕 위 단 동쪽(꽃 둔덕 끝)에서. 확인: ① 바로 오른쪽 위의 흙 둔덕 구멍(잔뿌리)에 가면 말풍선 '굴로' → 어두워졌다 뿌리 굴(포포·모모는 어귀에서 기다린다). ② 싸움방 여섯쯤 + 끝방 무리(엘리트), 시작방 구석의 구멍은 '나가기'(언제든 들판으로). ③ 끝방을 다 잡으면 열리는 구멍으로 나오면 어귀 아래 — 처음이면 포포 '끝까지 다녀왔구나!' + 이 캐릭터의 언덕 무기(Naïl 잔가지 발톱 — 획득 창, 0358, 모모·도토는 그 캐릭터로 처음 다녀오면). 새 무기 셋의 손맛은 개발 '무기 비교'(캐릭터를 고르고 가방에서 바꿔 낀다). ④ 굴에서 쓰러지면 어귀에서 깬다(굴은 다음에 새로 뻗는다).",
         scenario: Scenario::Ch2Full(Some('6')),
         prep: Some(prep_c2_hill_home),
     },
@@ -1080,6 +1087,15 @@ fn prep_c2_hill_marked(p: &mut crate::profile::Profile) {
 }
 
 /// M4 라미의 샛길: 원정대 귀환까지 본 기록.
+/// "무기 비교: 도토"(0358): 도토를 연 기록 + 뿌리 길에서 도토를 고른 것으로.
+fn prep_pick_doto(p: &mut crate::profile::Profile) {
+    let d = crate::equipment::Character::Doto.def();
+    if let Some(k) = d.unlock {
+        p.set(k);
+    }
+    p.set_count(crate::profile::key::CHAR_PICK, d.code as u32);
+}
+
 fn prep_c2_hill_home(p: &mut crate::profile::Profile) {
     prep_c2_hill_marked(p);
     p.set(crate::lore::HOME_KEY);

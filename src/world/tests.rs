@@ -406,6 +406,7 @@ fn clover_thump_drops_webs_cocoons_bounce_and_thread_pulls_or_parries() {
         shake: 0.0,
         finisher: false,
         poison: 0.0,
+        burr: 0.0,
         crush: false,
         src: 0,
     });
@@ -536,6 +537,7 @@ fn silk_webs_slow_walking_and_are_cut_by_claws() {
         shake: 0.0,
         finisher: false,
         poison: 0.0,
+        burr: 0.0,
         crush: false,
         src: 0,
     });
@@ -665,6 +667,7 @@ fn deep_knots_cut_and_three_wraps_put_you_to_sleep() {
         shake: 0.0,
         finisher: false,
         poison: 0.0,
+        burr: 0.0,
         crush: false,
         src: 0,
     };
@@ -1073,6 +1076,7 @@ fn breakables_break_on_a_strike_and_stop_blocking() {
         shake: 0.0,
         finisher: false,
         poison: 0.0,
+        burr: 0.0,
         crush: false,
         src: 0,
     };
@@ -1137,6 +1141,7 @@ fn sneak_hit_on_a_sleeping_foe_in_the_wild_counts_double() {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         };
@@ -1193,6 +1198,7 @@ fn companion_follows_up_and_together_needs_the_button_beside() {
         shake: 0.0,
         finisher: false,
         poison: 0.0,
+        burr: 0.0,
         crush: false,
         src: 0,
     };

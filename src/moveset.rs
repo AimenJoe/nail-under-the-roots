@@ -29,6 +29,8 @@ pub struct Hit {
     pub dodge_cancel_after: f32,
     /// 맞은 적에게 거는 독(초). 0 = 없음. 독은 POISON_TICK마다 1씩 깎는다.
     pub poison: f32,
+    /// 맞은 적에게 붙는 도꼬마리(초, 0358). 0 = 없음.
+    pub burr: f32,
     /// 던지기(도토, 0195): 활성 구간 첫 틱에 탄을 낸다. `range`는 그때 손앞의 짧은 판정(받아치기·탄 베기)만 —
     /// 적은 손으로 때리지 않고 탄이 맞힌다. `Throw::None`이면 보통 근접 타.
     pub throw: Throw,
@@ -115,6 +117,7 @@ pub fn heavy_of(last: Hit) -> Hit {
         lunge: last.lunge + 10.0,
         dodge_cancel_after: HEAVY_ACTIVE_START + (last.active.1 - last.active.0) + 0.03,
         poison: last.poison,
+        burr: last.burr,
         thorns: last.thorns,
         crush: last.crush,
         // 던지는 무기의 강타는 큰 도토리 하나(0195): 느리고 크게 날아가 맞은 자리에서 튄다.
@@ -158,6 +161,7 @@ const BASE: Hit = Hit {
     lunge: t::CLAW_LUNGE,
     dodge_cancel_after: 0.0,
     poison: 0.0,
+    burr: 0.0,
     throw: Throw::None,
     thorns: false,
     crush: false,
@@ -972,6 +976,158 @@ pub static CHESTNUT: Moveset = Moveset {
     combo_window: 0.32,
     move_factor: 0.6,
     mark: Color::new(0.56, 0.36, 0.22, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_THROW,
+};
+
+// ---- 언덕의 무기 셋(0358): 2장 풀뿌리 굴을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다 ----------------------
+
+/// Naïl 잔가지 발톱: 두두네 둥지에서 떨어진 잔가지를 라미의 노란 끈으로 묶었다. 기본 발톱과 같은 3연타인데
+/// 가지가 길어 멀리 닿고(`TWIG_RANGE`), 가벼워 덜 민다. 바위 발톱(무거움)·새싹 발톱(빠름)·딱정벌레 발톱(등딱지)과 달리
+/// "거리"로 가른다 — 예고를 보고 한 발 물러선 자리에서 닿는다.
+pub static TWIG: Moveset = Moveset {
+    hits: &[
+        Hit {
+            range: t::TWIG_RANGE,
+            knockback: 70.0,
+            lunge: 34.0,
+            ..claw(0)
+        },
+        Hit {
+            range: t::TWIG_RANGE,
+            knockback: 75.0,
+            lunge: 34.0,
+            ..claw(1)
+        },
+        Hit {
+            range: t::TWIG_RANGE + 2.0,
+            knockback: 190.0,
+            lunge: 40.0,
+            ..claw(2)
+        },
+    ],
+    combo_window: t::CLAW_COMBO_WINDOW,
+    move_factor: t::CLAW_MOVE_FACTOR,
+    mark: Color::new(0.98, 0.86, 0.36, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+};
+
+/// 모모 황새 깃 각반: 바람에 날려 온 흰 깃을 엮었다. 한 방은 가볍지만(피해 1) 모든 차기가 날갯바람처럼 멀리 민다 —
+/// 둘러싸였을 때 자리를 연다. 마무리는 여느 뒷발처럼 날려 보낸다(볼링, 0267).
+pub static FEATHER: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.12,
+            active: (0.02, 0.08),
+            knockback: 190.0,
+            stun: 0.18,
+            hitstop: 0.06,
+            shake: 0.14,
+            range: 16.8,
+            lunge: 28.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.12,
+            active: (0.03, 0.08),
+            knockback: 210.0,
+            stun: 0.18,
+            hitstop: 0.06,
+            shake: 0.14,
+            range: 18.0,
+            lunge: 30.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.24,
+            active: (0.09, 0.16),
+            recovery: 0.12,
+            knockback: 380.0,
+            stun: 0.40,
+            hitstop: 0.12,
+            shake: 0.45,
+            range: 21.0,
+            lunge: 20.0,
+            dodge_cancel_after: 0.16,
+            ..BASE
+        },
+    ],
+    combo_window: 0.30,
+    move_factor: 0.5,
+    mark: Color::new(0.96, 0.96, 0.92, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+};
+
+/// 도꼬마리 한 알(갈고리 가시라 맞으면 붙는다).
+const fn burr(count: u8, spread: f32) -> Throw {
+    Throw::Shot {
+        count,
+        spread,
+        speed: t::BURR_SPEED,
+        reach: t::BURR_REACH,
+        radius: t::BURR_RADIUS,
+        splash: 0.0,
+        bounce: 0,
+        split: 0,
+        thorns: false,
+        seed: false,
+    }
+}
+
+/// 도토 도꼬마리: 몸에 붙어 따라온 씨. 도토리와 같은 3타(셋째는 둘로 퍼진다)인데, 맞은 적에게 붙어
+/// `BURR_TIME`초 동안 그 적의 시간이 느리게 간다(`BURR_SLOW` — 걸음·예고·쉬기 모두). 피해는 늘 1.
+pub static BURRS: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 40.0,
+            stun: 0.12,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            burr: t::BURR_TIME,
+            throw: burr(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 45.0,
+            stun: 0.12,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            burr: t::BURR_TIME,
+            throw: burr(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.24,
+            active: (0.07, 0.14),
+            recovery: 0.10,
+            knockback: 100.0,
+            stun: 0.25,
+            hitstop: 0.07,
+            shake: 0.20,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            dodge_cancel_after: 0.14,
+            burr: t::BURR_TIME,
+            throw: burr(2, t::ACORN_FAN_SPREAD),
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.65,
+    mark: Color::new(0.66, 0.62, 0.34, 1.0),
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,

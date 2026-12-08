@@ -238,14 +238,21 @@ impl App {
     }
 
     /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
+    /// 이 캐릭터의 언덕 무기(0358)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
     pub(super) fn cave_cleared(&mut self) {
         let first = self.profile.count(crate::errands::CAVE_KEY) == 0;
         self.profile.add(crate::errands::CAVE_KEY, 1);
         if self.recording() {
             self.save_profile();
         }
-        if first {
-            let c = cutscene::hill_cave_back(&self.world);
+        let w = crate::equipment::hill_weapon(self.world.character.weapon_kind());
+        let owned = crate::equipment::WEAPONS[w]
+            .key
+            .is_none_or(|k| self.profile.flag(k))
+            || self.inventory.has(w);
+        let gift = (!owned).then_some(w);
+        if first || gift.is_some() {
+            let c = cutscene::hill_cave_back(&self.world, first, gift);
             self.play(c);
         }
     }

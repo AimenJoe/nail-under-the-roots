@@ -650,10 +650,36 @@ pub(super) fn draw_projectile(p: &enemy::Projectile, alpha: f32) {
 }
 
 /// 도토가 던진 도토리(0195): 적의 도토리와 같은 그림, 큰 도토리는 두 배 크기. 날아가며 돈다.
+/// 도꼬마리 한 알(0358): 진한 테두리의 올리브 씨에 갈고리 가시 넷. 날아가는 탄과 적에게 붙은 표시가 같이 쓴다.
+fn draw_burr(p: Vec2) {
+    let (x, y) = (p.x.round(), p.y.round());
+    for (dx, dy) in [(-2.0, -2.0), (1.0, -2.0), (-2.0, 1.0), (1.0, 1.0)] {
+        draw_rectangle(x + dx, y + dy, 1.0, 1.0, OUTLINE);
+    }
+    draw_rectangle(x - 1.0, y - 2.0, 2.0, 4.0, OUTLINE);
+    draw_rectangle(x - 2.0, y - 1.0, 4.0, 2.0, OUTLINE);
+    draw_rectangle(
+        x - 1.0,
+        y - 1.0,
+        2.0,
+        2.0,
+        Color::new(0.66, 0.62, 0.34, 1.0),
+    );
+    draw_rectangle(
+        x - 1.0,
+        y - 1.0,
+        1.0,
+        1.0,
+        Color::new(0.84, 0.80, 0.50, 1.0),
+    );
+}
+
 pub(super) fn draw_shot(s: &world::toss::Shot, alpha: f32) {
     let pos = lerp(s.prev, s.pos, alpha);
     let spin = (pos.x + pos.y) * 0.25;
-    if s.seed {
+    if s.strike.burr > 0.0 && s.splash <= 0.0 {
+        draw_burr(pos);
+    } else if s.seed {
         // 해바라기씨(0266): 작은 검은 물방울 꼴에 흰 줄 하나, 날아가는 쪽을 향한다.
         let p = pos.round();
         let d = s.vel.normalize_or(vec2(1.0, 0.0));
@@ -1413,6 +1439,18 @@ pub(super) fn draw_enemy(
                 1.0,
                 Color::new(0.55, 0.9, 0.35, 1.0 - ph),
             );
+        }
+    }
+    if e.burr > 0.0 && e.flash <= 0.0 {
+        // 도꼬마리(0358): 붙어 느려진 적은 칙칙한 풀빛이 돌고, 머리 양옆에 가시 씨 둘이 매달려 천천히 흔들린다.
+        if e.poison <= 0.0 {
+            tint = Color::new(0.86, 0.88, 0.66, 1.0);
+        }
+        for k in (0..2).filter(|_| marks) {
+            let side = k as f32 * 2.0 - 1.0;
+            let sway = ((time * 1.2 + k as f32 * 1.7).sin() * 1.0).round();
+            let q = vec2(pos.x + side * (r * 0.8 + 2.0), pos.y - r * 1.4 + sway).round();
+            draw_burr(q);
         }
     }
     let moving = (e.pos - e.prev_pos).length() > 0.05;

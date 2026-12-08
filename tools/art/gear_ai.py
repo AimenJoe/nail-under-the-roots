@@ -3,7 +3,7 @@
 실행: python3 tools/art/gear_ai.py [출력 경로]
 
 원본: `sources/ai/sprites/gear_g1_v1.png`(Naïl 발톱 넷)·`gear_g2_v2.png`(모모의 뒷발 무기 다섯, 파란 바탕)·
-`gear_g3_v1.png`(도토가 던지는 것 다섯), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
+`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g4_v1.png`(언덕의 무기 셋, 파란 바탕, 0358), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
 (`docs/art/hub-sprite-prompts.md` 시트 G).
 **칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
 (`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 15                      # `equipment::WEAPONS`의 줄 수
+COUNT = 18                      # `equipment::WEAPONS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
 ITEMS = [
@@ -40,6 +40,12 @@ ITEMS = [
     (10, "walnut", "gear_g3_v1.png", (949, 37, 1310, 433), 12, 16),
     (11, "chestnut", "gear_g3_v1.png", (1407, 37, 1811, 448), 12, 16),
     (14, "seeds", "gear_g3_v1.png", (1910, 58, 2308, 433), 12, 16),
+    # 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 흰 깃이 있어 파란 바탕으로 받았다(G2와 같은 바꾸기).
+    # 원본이 이미 한 블록 16px의 큰 도트라 안 키를 블록 수 그대로(14) — 한 블록 = 한 점. 12로 줄이면 도꼬마리의
+    # 가시(한 블록 굵기)가 다수결에서 져 사라지고 딱정벌레처럼 보였다(KB `agent-sprite-forge-small-sprite-lessons`).
+    (15, "twig", "gear_g4_v1.png", (79, 160, 288, 416), 14, 16),
+    (16, "feather", "gear_g4_v1.png", (384, 160, 640, 416), 14, 16),
+    (17, "burr", "gear_g4_v1.png", (719, 160, 945, 416), 14, 16),
 ]
 
 
@@ -113,7 +119,21 @@ def prep_g2(img, frames):
     return img, frames
 
 
-PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3}
+def prep_g4(img, frames):
+    """파란 바탕 → 마젠타(G2와 같다) + 황새 깃 끝의 검정을 외곽선보다 밝은 먹색으로. 깃 끝(무채색, RGB 합 100쯤)이
+    외곽선(자줏빛 먹)과 같이 "바탕에서 한 블록 안의 어두운 점"이라 벗겨져 깃이 흰 덩어리로 남았다."""
+    img, frames = prep_g2(img, frames)
+    if "feather" in frames:
+        x0, y0, x1, y1 = frames["feather"]
+        a = img[y0:y1, x0:x1].astype(int)
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        tip = (abs(r - g) < 14) & (a.sum(-1) < 200) & (b >= r)
+        img = img.copy()
+        img[y0:y1, x0:x1][tip] = (72, 72, 84)
+    return img, frames
+
+
+PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g4_v1.png": prep_g4}
 PINK = {"gear_g2_v2.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
 
 

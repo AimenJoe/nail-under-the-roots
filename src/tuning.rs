@@ -973,6 +973,18 @@ pub const THORN_PATCH_PERIOD: f32 = 0.5;
 pub const THORN_PATCH_DAMAGE: i32 = 1;
 /// 한 번에 놓일 수 있는 가시 덤불 수(오래된 것부터 사라진다).
 pub const THORN_PATCH_MAX: usize = 6;
+
+// ---- 언덕의 무기 셋(0358, 2장 풀뿌리 굴 첫 완주) ----
+/// 잔가지 발톱(Naïl): 가지가 길어 멀리 닿는다 — 근접 타 범위(`CLAW_RANGE` 17)보다 넓고, 대신 한 방이 덜 민다.
+pub const TWIG_RANGE: f32 = 22.0;
+/// 도꼬마리(도토): 맞은 적에게 이만큼(초) 붙어, 그동안 그 적의 시간이 `BURR_SLOW`배로 간다(주인은 `BURR_SLOW_BOSS`).
+/// 다시 맞으면 남은 시간을 새로 채운다(더하지 않는다).
+pub const BURR_TIME: f32 = 2.5;
+pub const BURR_SLOW: f32 = 0.6;
+pub const BURR_SLOW_BOSS: f32 = 0.85;
+pub const BURR_SPEED: f32 = 250.0;
+pub const BURR_REACH: f32 = 100.0;
+pub const BURR_RADIUS: f32 = 3.0;
 /// 뒤로 뛰기(회피): 시간·거리·높이. 서 있으면 겨눈 쪽 반대로, 움직이면 그쪽으로. 공중에서는 안 맞는다.
 pub const BACKLEAP_TIME: f32 = 0.32;
 pub const BACKLEAP_DIST: f32 = 62.0;

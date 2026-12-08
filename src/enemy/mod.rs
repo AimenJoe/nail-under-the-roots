@@ -218,6 +218,8 @@ pub struct Enemy {
     /// 남은 독(초)과 다음 독 피해까지 남은 시간.
     pub poison: f32,
     poison_tick: f32,
+    /// 붙은 도꼬마리(남은 초, 0358): 0보다 크면 이 적의 걸음·공격 시계가 `BURR_SLOW`배로 간다.
+    pub burr: f32,
     /// 이번 틱에 독으로 쓰러졌다(월드가 처치로 센다).
     pub died_of_poison: bool,
     /// 필드의 적: 플레이어가 가까이 오거나 맞기 전까지 제자리.
@@ -415,6 +417,7 @@ impl Enemy {
             last_hit_by: 0,
             fire_cd: sp.fire_every * 0.5,
             poison: 0.0,
+            burr: 0.0,
             poison_tick: t::POISON_TICK,
             died_of_poison: false,
             slam: 0,
@@ -674,6 +677,18 @@ impl Enemy {
         self.thorn_cd = (self.thorn_cd - dt).max(0.0);
         self.flip_cd = (self.flip_cd - dt).max(0.0);
         self.tick_poison(dt);
+        // 도꼬마리(0358): 붙어 있는 동안 이 적의 시간이 느리게 간다(걸음·예고·쉬기 모두 — 예고가 길어질 뿐 짧아지지 않는다).
+        // 독·깜빡임은 위에서 제 시간으로 이미 셌다. 길의 주인은 덜 느려진다.
+        let dt = if self.burr > 0.0 {
+            self.burr = (self.burr - dt).max(0.0);
+            dt * if self.is_boss() {
+                t::BURR_SLOW_BOSS
+            } else {
+                t::BURR_SLOW
+            }
+        } else {
+            dt
+        };
         let sp = self.sp();
         if sp.behavior == Behavior::Dummy {
             // 허수아비: 넉백만 받고 제자리로 돌아오지 않는다. 경직은 즉시 푼다.
@@ -1028,6 +1043,9 @@ impl Enemy {
         if s.poison > 0.0 && self.alive {
             self.apply_poison(s.poison);
         }
+        if s.burr > 0.0 && self.alive {
+            self.burr = self.burr.max(s.burr);
+        }
         // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더.
         if matches!(s.kind, StrikeKind::Heavy | StrikeKind::Bowl) && self.alive {
             self.slam = t::WALL_SLAM_DAMAGE;
@@ -1262,6 +1280,7 @@ mod tests {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         };
@@ -1321,6 +1340,7 @@ mod tests {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         }
@@ -2391,6 +2411,27 @@ mod tests {
         }
         assert!(ev.contains(&Event::Spore));
         assert!((near.pos - at).length() < 0.5);
+    }
+
+    /// 도꼬마리(0358): 붙은 적은 같은 시간에 덜 다가오고(시계가 `BURR_SLOW`배), 붙은 시간이 다하면 떨어진다.
+    #[test]
+    fn burr_slows_the_enemy_then_falls_off() {
+        let room = Room::new();
+        let (mut ev, mut pr) = (Vec::new(), Vec::new());
+        let at = room.center();
+        let player = at + vec2(120.0, 0.0);
+        let mut plain = Enemy::new(Kind::FieldMouse, at);
+        let mut stuck = Enemy::new(Kind::FieldMouse, at);
+        stuck.burr = t::BURR_TIME;
+        for _ in 0..40 {
+            plain.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            stuck.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+        }
+        assert!((stuck.pos - at).length() < (plain.pos - at).length() * 0.8);
+        for _ in 0..((t::BURR_TIME / t::TICK_DT) as usize) {
+            stuck.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+        }
+        assert_eq!(stuck.burr, 0.0);
     }
 
     #[test]

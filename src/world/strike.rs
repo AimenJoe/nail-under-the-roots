@@ -95,6 +95,7 @@ impl World {
                 shake: 0.2,
                 finisher: false,
                 poison: 0.0,
+                burr: 0.0,
                 crush: false,
                 src: 0,
             };

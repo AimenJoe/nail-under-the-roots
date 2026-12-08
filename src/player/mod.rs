@@ -1009,6 +1009,7 @@ impl Player {
                     shake: t::DRILL_WALL_SHAKE,
                     finisher: false,
                     poison: 0.0,
+                    burr: 0.0,
                     crush: false,
                     src: 0,
                 });
