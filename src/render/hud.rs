@@ -17,27 +17,6 @@ fn top_center_drop(left_end: f32, nw: f32) -> f32 {
     }
 }
 
-/// 위쪽 가운데 이름·라벨 판(0346): 팩 틀이면 틀 두께만큼 넓게.
-fn name_plate(ui: &Ui, nw: f32, dy: f32) {
-    let r = Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0);
-    let wide = Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0);
-    if !crate::uikit::plate(ui, wide, Color::new(0.07, 0.05, 0.09, 0.75)) {
-        ui.rect(r, Color::new(0.07, 0.05, 0.09, 0.75));
-    }
-}
-
-/// 막대 틀(0346): 팩의 빈 막대 틀, 없으면 옛 1px 테 + 바탕.
-fn bar_frame(ui: &Ui, bar: Rect, back: Color) {
-    if crate::uikit::bar(ui, bar) {
-        return;
-    }
-    ui.rect(
-        Rect::new(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0),
-        OUTLINE,
-    );
-    ui.rect(bar, back);
-}
-
 pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
     let Some(b) = w.enemies.iter().find(|e| e.is_boss() && !e.asleep) else {
         return;
@@ -45,11 +24,17 @@ pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
     let name = crate::i18n::tr(b.sp().name);
     let nw = ui.text_w(name, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);
-    // 팩 막대 틀(0346)은 아래 3px이 두껍다 — 아래 알림 판(`toast_box`, 위 26)에 닿지 않게 안쪽을 3px로.
-    let bar = Rect::new(90.0, dy + 4.0 + crate::ui::FONT_PX + 4.0, 140.0, 3.0);
-    name_plate(ui, nw, dy);
+    let bar = Rect::new(90.0, dy + 4.0 + crate::ui::FONT_PX + 4.0, 140.0, 4.0);
+    ui.rect(
+        Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0),
+        Color::new(0.07, 0.05, 0.09, 0.75),
+    );
     ui.text_center(name, 160.0, dy + 3.0, crate::ui::FONT_PX, crate::ui::ACCENT);
-    bar_frame(ui, bar, Color::new(0.20, 0.10, 0.14, 1.0));
+    ui.rect(
+        Rect::new(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0),
+        OUTLINE,
+    );
+    ui.rect(bar, Color::new(0.20, 0.10, 0.14, 1.0));
     let k = (b.hp.max(0) as f32 / b.max_hp.max(1) as f32).clamp(0.0, 1.0);
     // 2단계(0233): 깨어나면 막대가 짙은 붉은 보라로 숨 쉰다.
     let (fill, top) = if b.roused {
@@ -95,7 +80,10 @@ pub(super) fn draw_fight_bar(ui: &Ui, w: &World, left_end: f32) {
     };
     let nw = ui.text_w(&label, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);
-    name_plate(ui, nw, dy);
+    ui.rect(
+        Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0),
+        Color::new(0.07, 0.05, 0.09, 0.75),
+    );
     ui.text_center(
         &label,
         160.0,
@@ -105,7 +93,11 @@ pub(super) fn draw_fight_bar(ui: &Ui, w: &World, left_end: f32) {
     );
     if let Some(k) = k {
         let bar = Rect::new(110.0, dy + 4.0 + crate::ui::FONT_PX + 4.0, 100.0, 3.0);
-        bar_frame(ui, bar, Color::new(0.16, 0.12, 0.10, 1.0));
+        ui.rect(
+            Rect::new(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0),
+            OUTLINE,
+        );
+        ui.rect(bar, Color::new(0.16, 0.12, 0.10, 1.0));
         ui.rect(
             Rect::new(bar.x, bar.y, (bar.w * k).round(), bar.h),
             Color::new(0.86, 0.66, 0.34, 1.0),
@@ -121,7 +113,10 @@ pub(super) fn draw_deep_bar(ui: &Ui, w: &World, left_end: f32) {
     let name = crate::i18n::s().name_halmae;
     let nw = ui.text_w(name, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);
-    name_plate(ui, nw, dy);
+    ui.rect(
+        Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0),
+        Color::new(0.07, 0.05, 0.09, 0.75),
+    );
     ui.text_center(name, 160.0, dy + 3.0, crate::ui::FONT_PX, crate::ui::ACCENT);
     let y = dy + 4.0 + crate::ui::FONT_PX + 5.0;
     for (i, k) in d.knots.iter().enumerate() {
@@ -278,10 +273,6 @@ pub(super) fn near_fade(ui: &Ui, r: Rect) -> f32 {
 }
 
 pub(super) fn hud_plate(ui: &Ui, r: Rect) {
-    // Sunnyside 나무 틀(0346) — 팩이 없으면 옛 반투명 판 + 1px 테.
-    if crate::uikit::plate(ui, r, Color::new(0.06, 0.04, 0.08, 0.62)) {
-        return;
-    }
     ui.rect(r, Color::new(0.06, 0.04, 0.08, 0.62));
     ui.rect_lines(r, Color::new(0.02, 0.01, 0.03, 0.75));
 }
@@ -354,21 +345,8 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
         } else {
             Color::new(0.55, 0.40, 0.28, 0.6)
         };
+        // 고른 칸은 1px 금빛 테 하나와 밝은 바탕으로(0346 — 두 겹 테는 "두꺼운건 별로", 사장 2026-12-08).
         ui.rect_lines(r, border);
-        // 고른 칸(0346): 팩의 고른 칸 모서리 넷. 못 먹음·바뀜 깜빡임은 그 색으로 물들인다. 팩이 없으면 두 겹 테.
-        if selected {
-            let tint = if border == crate::ui::ACCENT {
-                WHITE
-            } else {
-                border
-            };
-            if !crate::uikit::select(ui, r, tint) {
-                ui.rect_lines(
-                    Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0),
-                    border,
-                );
-            }
-        }
         let dim = if n == 0 {
             0.3
         } else if selected {
@@ -839,25 +817,13 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, lef
     let x = t::VIEW_W - 4.0 - bw + deny_shake(w.juice.deny[0]);
     let plate = Rect::new(x - 3.0, -1.0, bw + 6.0, 16.0);
     let ui = &ui.faded(near_fade(ui, plate));
-    // 팩 막대 틀(0346)이면 판은 없이 막대 둘만(틀이 곧 판) — 위 막대 안쪽 2px, 아래 4px.
-    let kit = crate::uikit::loaded();
+    hud_plate(ui, plate);
     let frame = Color::new(0.02, 0.01, 0.03, 1.0);
-    let (cd_r, sp_r) = if kit {
-        (Rect::new(x, 2.0, bw, 2.0), Rect::new(x, 9.0, bw, 4.0))
-    } else {
-        hud_plate(ui, plate);
-        ui.rect(Rect::new(x - 1.0, 1.0, bw + 2.0, 5.0), frame);
-        ui.rect(Rect::new(x - 1.0, 7.0, bw + 2.0, 7.0), frame);
-        (Rect::new(x, 2.0, bw, 3.0), Rect::new(x, 8.0, bw, 5.0))
-    };
-    if kit {
-        crate::uikit::bar(ui, cd_r);
-        crate::uikit::bar(ui, sp_r);
-    }
-    ui.rect(cd_r, dark);
+    ui.rect(Rect::new(x - 1.0, 1.0, bw + 2.0, 5.0), frame);
+    ui.rect(Rect::new(x, 2.0, bw, 3.0), dark);
     let ready = cd <= 0.0;
     ui.rect(
-        Rect::new(x, cd_r.y, (bw * (1.0 - cd).max(0.0)).round(), cd_r.h),
+        Rect::new(x, 2.0, (bw * (1.0 - cd).max(0.0)).round(), 3.0),
         if ready {
             Color::new(0.78, 0.60, 0.40, 1.0)
         } else {
@@ -867,14 +833,15 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, lef
     // SP 게이지(그 아래). 가득이면 깜빡인다 — 필살기를 쓸 수 있다. 색은 캐릭터의 게이지 종류(두더지 = 분노).
     let sp = w.player.sp / t::SP_MAX;
     let full = w.player.sp_full();
-    ui.rect(sp_r, dark);
+    ui.rect(Rect::new(x - 1.0, 7.0, bw + 2.0, 7.0), frame);
+    ui.rect(Rect::new(x, 8.0, bw, 5.0), dark);
     let gc = w.character.gauge().color();
     let gold = if full && ((w.time * 6.0) as i32) % 2 == 0 {
         Color::new(1.0, 1.0, 0.85, 1.0)
     } else {
         gc
     };
-    ui.rect(Rect::new(x, sp_r.y, (bw * sp).round(), sp_r.h), gold);
+    ui.rect(Rect::new(x, 8.0, (bw * sp).round(), 5.0), gold);
     if w.juice.deny[0] > 0.0 {
         ui.rect_lines(
             Rect::new(x - 2.0, 6.0, bw + 4.0, 9.0),

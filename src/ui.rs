@@ -166,25 +166,6 @@ impl Ui {
         );
     }
 
-    /// 텍스처 한 칸을 논리 좌표의 네모 `dst`에 늘려 찍는다(9쪽 틀의 변, 0346).
-    pub fn sprite_to(&self, tex: &Texture2D, src: Rect, dst: Rect, tint: Color) {
-        if dst.w <= 0.0 || dst.h <= 0.0 {
-            return;
-        }
-        let p = self.px(vec2(dst.x, dst.y));
-        draw_texture_ex(
-            tex,
-            p.x,
-            p.y,
-            self.tint(tint),
-            DrawTextureParams {
-                source: Some(src),
-                dest_size: Some(vec2(dst.w * self.scale, dst.h * self.scale)),
-                ..Default::default()
-            },
-        );
-    }
-
     pub fn rect_lines(&self, r: Rect, c: Color) {
         #[cfg(feature = "dev")]
         check::frame(r);
