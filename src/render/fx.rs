@@ -1486,6 +1486,10 @@ pub(super) fn draw_fx(w: &World) {
                     Color::new(color.r, color.g, color.b, 1.0 - p),
                 );
             }
+            // 팩 효과 그림(0346): 칸 차례대로 한 번. 그림이 없으면 같은 자리의 코드 고리·불똥만 남는다.
+            FxKind::Sheet { vfx, turn, flip } => {
+                crate::vfx::draw(vfx, f.time, pos, turn, flip, false, WHITE);
+            }
             FxKind::Spark { color } => {
                 let s = if p < 0.5 { 2.0 } else { 1.0 };
                 draw_rectangle(

@@ -61,6 +61,8 @@ pub struct Art {
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
+    /// 같은 그림의 CPU 사본: 흰 실 굴 바닥에 실 그물을 옅게 굽는다(0346).
+    pub den_img: Option<Image>,
     /// 고유 재주 셋(tools/art/sig_ai.py, 사장 2026-12-01): 16칸 — 독 발톱·가시 발·갈라지는 열매. `draw_sig_art`가 읽는다(재주 나무 칸).
     #[allow(dead_code)]
     pub sig: Option<Texture2D>,
@@ -725,10 +727,12 @@ impl Art {
             q.set_filter(FilterMode::Nearest);
         }
         QUEST.with(|c| *c.borrow_mut() = quests.as_ref().map(|t| t.weak_clone()));
-        let den = crate::loading::texture("art/den.png").await.ok();
-        if let Some(d) = &den {
-            d.set_filter(FilterMode::Nearest);
-        }
+        let den_img = crate::loading::image("art/den.png").await.ok();
+        let den = den_img.as_ref().map(|img| {
+            let t = Texture2D::from_image(img);
+            t.set_filter(FilterMode::Nearest);
+            t
+        });
         DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
@@ -824,6 +828,7 @@ impl Art {
             quests,
             den,
             root_door,
+            den_img,
             sig,
             tree,
             digs,
