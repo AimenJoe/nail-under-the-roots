@@ -11,7 +11,7 @@
 | 2 | 미루(수달 나루지기) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/miru_concepts.png` | 실제 크기 시안 → 고르기(대화) |
 | 2 | 다루(비버 둑 목수, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/daru_concepts.png` | 같음 |
 | 3 | 고른 안으로 미루 시트·걷기 영상·캐릭터 시트·초상화 넷 | 고른 안 | `sprites/miru_v1.png`·`miru_walk_v1.gif`·`sheets/miru.png`·`sheets/miru_portraits_v1.png` | 언덕의 라미와 같은 길(`neighbors_ai.py`·`ai_portraits.py`) |
-| 3 | 고른 안으로 다루 시트 두 장(3×2씩)·초상화 넷·새끼 셋 | 고른 안 | `sprites/daru_v1.png`·`daru_v1b.png`·`sheets/daru_portraits_v1.png`·`sprites/kits_v1.png` | 두두와 같은 길(`mobs_ai.py` 48칸) |
+| 3 | 고른 안으로 다루 시트 두 장(3×2씩)·캐릭터 시트·초상화 넷·새끼 셋 | 고른 안 | `sprites/daru_v1.png`·`daru_v1b.png`·`sheets/daru.png`·`sheets/daru_portraits_v1.png`·`sprites/kits_v1.png` | 두두와 같은 길(`mobs_ai.py` 48칸) |
 | 4 | 물가의 것(나룻배·장대·떠내려오는 통나무·물목 말뚝 셋 빛깔·물문·수달네 집 문·조개 목걸이·비버 이빨 조각) | `sprites/ref/ref_hub_style.png` | `sprites/water_props_v1.png` | 언덕 10-2·10-3과 같은 틀 |
 | 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | 고른 안 둘 | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
@@ -86,6 +86,7 @@ eyes, purple threads or anything scary. Never blue as the main color.
 - 1 물방개 → `sprites/diving_beetle_v1.png`(✦ 지움) → `mobs_ai.py` `diving_beetle`(24칸, 게임 칸 8 = 잠김) → `assets/art/diving_beetle.png`.
   적 `물방개`를 만들 때 쓴다(M5).
 - 2 미루 여섯 안 → `sprites/miru_concepts.png` · 다루 여섯 안 → `sprites/daru_concepts.png`(✦ 지움).
+- 3-1 미루 시트 → `sprites/miru_v1.png`(✦ 지움, 여섯 칸 다 맞음) — 걷기 영상 첫 칸 `sprites/ref/ref_miru_walk_first.png`를 만들어 둠.
 
 ### 고른 안(Claude 정함 2026-12-08 — 0331, 게임 크기 시안으로)
 미루를 28px·다루를 44px로 줄여 흙빛·물빛 바탕에 나란히 놓고 골랐다(시안은 대화로 보임).
@@ -95,9 +96,10 @@ eyes, purple threads or anything scary. Never blue as the main color.
 | 다루 | **② 둥글고 복슬한 몸 + 연장 띠·갉은 막대** | 44px에서 꼬리 격자무늬와 앞니가 가장 또렷하고, 꼬리가 몸 뒤(왼쪽)에 와서 오른쪽 보기 시트에 맞는다(③·⑥은 꼬리가 앞쪽). 밝은 배가 짙은 흙 바닥에서 떠오르고, 둥근 몸이 "무섭지 않은 주인"에 맞는다. 앞치마(①③)는 짙은 갈색이라 흙에 묻혔다 | 같음(`ref/ref_daru_pick.png`) |
 
 ## 3. 2단계 시트(고른 안으로)
-붙이는 것: **고른 안**(`sprites/ref/ref_miru_pick.png`·`ref_daru_pick.png`) + **그림체 판** `sprites/ref/ref_redo_style.png`. 새 대화마다.
+**프롬프트는 칸마다 통째로 복사해 붙인다** — 다른 칸을 고쳐 쓰라는 칸은 없다(사장 2026-12-08). 칸마다 새 대화, 첨부는 적힌 차례대로.
 
-### 3-1. 미루 시트 — 서기·말하기·기쁨·장대 밀기·걱정(이웃 칸, 0220) → `sprites/miru_v1.png`
+### 3-1. 미루 시트 → `sprites/miru_v1.png` — **받음(2026-12-08)**
+서기·숨·빠른 말 / 기쁨·장대 밀기·걱정 여섯 칸이 프롬프트대로 왔다(✦ 지움). 받은 프롬프트(기록):
 ```
 Redraw the river otter from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of the
 second attached image (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left).
@@ -116,36 +118,50 @@ Row 2: (1) happy and proud: eyes closed in a smile, the pole raised high like a 
        leaning on its shoulder.
 ```
 
-### 3-2. 미루 걷기 영상(받은 시트의 서기 칸을 16:9 첫 칸으로) → `sprites/miru_walk_v1.gif`
-첫 칸: Claude가 받은 시트의 서기 칸을 마젠타 16:9 판 가운데에 키워 둔다(`sprites/ref/ref_miru_walk_first.png`). 이것을 첫 칸으로:
+### 3-2. 미루 걷기 영상 → `sprites/miru_walk_v1.gif`
+새 대화(영상). 첫 칸으로 넣을 그림: `sprites/ref/ref_miru_walk_first.png`(받은 시트의 서기 칸을 마젠타 16:9 판 가운데에 두 배로).
 ```
 Keep the camera fixed. Keep the otter's size, proportions, colors and pixel art style exactly as in the first frame,
 always seen from the side, facing right. The otter walks in place: quick short steps, one foot then the other, the
-long pole swinging a little, the straw hat bobbing, the thick tail swaying behind. Plain magenta background, no
-camera movement, no zoom, no extra objects, no text, no water. 3 seconds, a smooth loop.
+long wooden pole held upright in one paw and swinging a little, the wide straw hat bobbing, the thick tail swaying
+behind. Plain magenta background, no camera movement, no zoom, no extra objects, no text, no water. 3 seconds, a
+smooth loop.
 ```
 
-### 3-3. 미루 캐릭터 시트 · 초상화 넷 → `sheets/miru.png` · `sheets/miru_portraits_v1.png`
-- 캐릭터 시트: `nano-banana-prompts.md` 0-1 틀, 첨부 = 고른 안 + 그림체 참고 `sheets/popo.png`. 캐릭터 글:
-  `Miru: a river otter, the ferry-keeper of a riverside wood, with glossy chestnut-brown fur, a cream throat and belly, a wide pale muzzle with thick whiskers, small round ears, a long thick tapering tail, webbed paws, big kind dark eyes, a wide woven straw ferry hat and a long wooden pushing pole. Quick-talking, worried, proud of steering the boat.`
-- 초상화(2×2 한 장, 시트만 첨부):
-  ```
-  Using the attached character sheet of Miru, create a 2x2 grid of four dialogue portraits of the same character for
-  the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
-  centered, facing slightly to the right, with the brim of the straw hat fully inside the panel and the top of the
-  pole held in one paw visible at the bottom, on the same plain flat light background (#E8E0D0). The four panels are
-  identical except for the face: the same size, position, body, paw, hat, colors and pixel style.
-  Top left: calm, a little anxious, whiskers down.
-  Top right: happy, eyes closed in a smile, whiskers up.
-  Bottom left: worried, brows raised, mouth slightly open, talking fast.
-  Bottom right: proud, chin up, a confident little smile.
-  Exactly four panels and exactly one Miru in each panel. Thin straight gaps of the background color between the
-  panels, no borders, no text, no labels. Keep the character's design, clothing, colors and pixel style exactly the
-  same as the sheet. Aspect ratio 1:1.
-  ```
+### 3-3. 미루 캐릭터 시트 → `sheets/miru.png`
+새 대화. 첨부: ① `sprites/ref/ref_miru_pick.png` ② `sheets/popo.png`(그림체만).
+```
+Create a character reference sheet for a cozy pixel-art game: the river otter from the first attached image,
+standing, shown from the front and from a three-quarter view side by side on a plain light background (#E8E0D0),
+full body, same proportions and colors as the first image. Miru: a river otter, the ferry-keeper of a riverside
+wood, with glossy chestnut-brown fur, a cream throat and belly, a wide pale muzzle with thick whiskers, small round
+ears, a long thick tapering tail, webbed paws, big kind dark eyes, a wide woven straw ferry hat and a long wooden
+pushing pole. Quick-talking, a little worried, proud of steering the boat. Use the second attached image only as a
+style reference for line, palette and pixel density: clean dark plum outline, fur drawn as a few big soft shapes
+with 3-4 flat shades (not many thin spikes, no noisy texture), a clean face. Take Miru's design only from the first
+image. Never blue fur or blue clothes. A clean, wordless image with no title, labels or color swatches.
+Aspect ratio 16:9.
+```
 
-### 3-4. 다루 시트 — 두 장(3×2씩, 칸이 크다) → `sprites/daru_v1.png` · `daru_v1b.png`
-게임 칸 48(키 약 44px). 1장을 받은 뒤, 2장은 **받은 1장을 붙여** "같은 비버, 같은 크기, 같은 블록"으로.
+### 3-4. 미루 초상화 넷 → `sheets/miru_portraits_v1.png`
+새 대화. 첨부: ① 3-3에서 받은 `sheets/miru.png` 하나만.
+```
+Using the attached character sheet of Miru, create a 2x2 grid of four dialogue portraits of the same character for
+the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
+centered, facing slightly to the right, with the brim of the straw hat fully inside the panel and the top of the
+wooden pole held in one paw visible at the bottom, on the same plain flat light background (#E8E0D0). The four
+panels are identical except for the face: the same size, position, body, paw, hat, pole, colors and pixel style.
+Top left: calm, a little anxious, whiskers down.
+Top right: happy, eyes closed in a smile, whiskers up.
+Bottom left: worried, brows raised, mouth slightly open, talking fast.
+Bottom right: proud, chin up, a confident little smile.
+Exactly four panels and exactly one Miru in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, clothing, colors and pixel style exactly the
+same as the sheet. Aspect ratio 1:1.
+```
+
+### 3-5. 다루 시트 첫 장 → `sprites/daru_v1.png`
+게임 칸 48(키 약 44px). 새 대화. 첨부: ① `sprites/ref/ref_daru_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
 ```
 Redraw the beaver from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of the second
 attached image (chunky pixels, dark plum outline, soft 3-4 tone shading, light from the top-left). The second image
@@ -163,12 +179,19 @@ Row 2: (1) tail slap wind-up: the big tail raised high over its back; (2) tail s
        behind it, body bouncing; (3) log push: leaning forward with both paws on a short log lying in front of it,
        about to roll it.
 ```
-2장:
+
+### 3-6. 다루 시트 둘째 장 → `sprites/daru_v1b.png`
+새 대화. 첨부: ① 3-5에서 받은 `sprites/daru_v1.png` 하나만.
 ```
 Using the attached sprite sheet of Daru the beaver (same beaver, same size, same pixel block size, same colors and
-outline), draw six more frames in the same pixel style. 2 rows x 3 frames, evenly spaced on a solid magenta
-background (#FF00FF), no text, no grid lines, no shadows, no ground, no water, no wood chips flying, side view facing
-RIGHT, feet on the same baseline. The tail and the teeth stay big and clear. Never scary.
+outline), draw six more frames in the same pixel style. Keep Daru's design exactly as in the sheet: round fluffy
+brown body, lighter belly and muzzle, the tool belt, the twig behind the ear, two big orange front teeth, the BIG
+flat paddle tail with a crisscross pattern. Daru is a boss but not a villain: never red glowing eyes, purple threads
+or anything scary. The tail and the teeth stay big and clear in every frame.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no water, no wood chips flying, no motion lines. Every frame the same beaver size and the same pixel
+block size, side view facing RIGHT (the tail behind, on the left), feet on the same baseline.
 Row 1: (1) gnawing: standing on its hind legs, front paws and teeth on a thin tree trunk in front of it (draw the
        trunk only from its feet to its head); (2) gnaw dash wind-up: crouched low, teeth bared, eyes narrowed;
        (3) gnaw dash: lunging forward low and fast, teeth first.
@@ -177,20 +200,54 @@ Row 2: (1) arms crossed, stubborn, chin up (talking); (2) hurt: flinching back, 
        dead).
 ```
 
-### 3-5. 다루 초상화 넷 · 새끼 셋 → `sheets/daru_portraits_v1.png` · `sprites/kits_v1.png`
-- 초상화: 3-3의 2×2 틀 그대로, 첨부 = 받은 다루 시트 1장, `Miru`를 `Daru`로, 둘째 문장의 hat·pole을
-  `with the twig behind one ear fully inside the panel and the top of the gnawed stick held in one paw visible at the bottom`로,
-  표정 넷은 `Top left: stubborn, brows down, teeth showing.` · `Top right: proud, chin up, a big toothy grin.` ·
-  `Bottom left: worried, ears down, looking aside.` · `Bottom right: gentle, eyes soft, a small smile.`
-- 새끼 셋(첨부 = 받은 다루 시트 1장 + `ref_redo_style.png`):
-  ```
-  Draw three beaver kits, the children of the beaver in the first attached sprite sheet, in EXACTLY the same pixel
-  style, colors and outline. Each kit is about one third as tall as the adult, very round, with the same orange
-  front teeth (small), a small flat paddle tail with the crisscross pattern, big shiny eyes. Make the three kits
-  easy to tell apart: one with a wood chip on its head, one a little bigger, one hiding a twig in its paws.
-  3 columns x 2 rows on a solid magenta background (#FF00FF): row 1 each kit standing, facing right; row 2 the same
-  kit happy, jumping a little, eyes closed in a smile. Every frame the same pixel block size, feet on the same
-  baseline, no text, no shadows, no ground, no water.
-  ```
+### 3-7. 다루 캐릭터 시트 → `sheets/daru.png`
+초상화와 맺음 일러스트(5 `water_gate`)가 이것을 쓴다. 새 대화. 첨부: ① `sprites/ref/ref_daru_pick.png` ② `sheets/popo.png`(그림체만).
+```
+Create a character reference sheet for a cozy pixel-art game: the beaver from the first attached image, standing,
+shown from the front and from a three-quarter view side by side on a plain light background (#E8E0D0), full body,
+same proportions and colors as the first image. Daru: a big round beaver, the dam carpenter of a riverside wood,
+with thick fluffy warm-brown fur, a lighter tan belly and muzzle, small round ears, two big orange front teeth, big
+dark eyes under heavy brows, a twig tucked behind one ear, a leather tool belt with a small mallet, and a BIG flat
+paddle tail with a crisscross pattern. Stubborn and proud, but a gentle parent of three kits; never scary, never a
+villain. Use the second attached image only as a style reference for line, palette and pixel density: clean dark
+plum outline, fur drawn as a few big soft shapes with 3-4 flat shades (not many thin spikes, no noisy texture), a
+clean face. Take Daru's design only from the first image. Never blue as the main color. A clean, wordless image with
+no title, labels or color swatches. Aspect ratio 16:9.
+```
+
+### 3-8. 다루 초상화 넷 → `sheets/daru_portraits_v1.png`
+새 대화. 첨부: ① 3-7에서 받은 `sheets/daru.png` 하나만.
+```
+Using the attached character sheet of Daru, create a 2x2 grid of four dialogue portraits of the same character for
+the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
+centered, facing slightly to the right, with the twig behind one ear fully inside the panel and the top of the
+tool belt with the small mallet visible at the bottom, on the same plain flat light background (#E8E0D0). The four
+panels are identical except for the face: the same size, position, body, ears, twig, colors and pixel style. The
+two big orange front teeth show in every panel.
+Top left: stubborn, brows down, teeth showing.
+Top right: proud, chin up, a big toothy grin.
+Bottom left: worried, ears down, looking aside.
+Bottom right: gentle, eyes soft, a small smile.
+Exactly four panels and exactly one Daru in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, colors and pixel style exactly the same as the
+sheet. Never scary. Aspect ratio 1:1.
+```
+
+### 3-9. 다루네 새끼 셋 → `sprites/kits_v1.png`
+새 대화. 첨부: ① 3-5에서 받은 `sprites/daru_v1.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Draw three beaver kits, the children of the beaver in the first attached sprite sheet, as a pixel art sprite sheet
+in EXACTLY the same pixel style, colors and dark plum outline as the first image. The second attached image is only
+a style reference: do not draw those animals. Each kit is about one third as tall as the adult beaver, very round,
+with warm-brown fluffy fur, a lighter belly, two small orange front teeth, a small flat paddle tail with the
+crisscross pattern, and big shiny eyes. Make the three kits easy to tell apart: kit 1 has a wood chip on its head,
+kit 2 is a little bigger than the others, kit 3 holds a small twig in its paws. Never scary, never blue.
+
+3 columns x 2 rows, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows, no
+ground, no water, no effects. Column 1 is kit 1, column 2 is kit 2, column 3 is kit 3. Every frame the same pixel
+block size, side view facing RIGHT, feet on the same baseline.
+Row 1: each kit standing.
+Row 2: the same kit happy, jumping a little, eyes closed in a smile.
+```
 
 4(물가의 것)·5(일러스트 `water_gate`)는 미루·다루 시트를 받은 뒤 더한다.
