@@ -1378,4 +1378,12 @@ pub static DE: Strings = Strings {
     site_canopy: "Kronendorf",
     site_garden: "Vergessener Garten",
     site_beyond: "Jenseits des Windes",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Rasten",
+    rest_title: "Lagerplatz",
+    rest_rest: "Rasten",
+    rest_shop: "Popos Stand",
+    rest_map: "Karte öffnen",
+    rest_home: "Zurück ins Dorf",
+    toast_rested: "Gerastet. Fällst du, wachst du hier auf.",
 };

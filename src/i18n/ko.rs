@@ -1378,4 +1378,12 @@ pub static KO: Strings = Strings {
     site_canopy: "수관 마을",
     site_garden: "잊힌 정원",
     site_beyond: "바람 너머",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} 쉬기",
+    rest_title: "야영 자리",
+    rest_rest: "쉬기",
+    rest_shop: "포포의 좌판",
+    rest_map: "지도 펴기",
+    rest_home: "마을로 돌아가기",
+    toast_rested: "쉬었다. 쓰러지면 여기서 깬다.",
 };

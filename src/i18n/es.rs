@@ -1378,4 +1378,12 @@ pub static ES: Strings = Strings {
     site_canopy: "Aldea de las Copas",
     site_garden: "Jardín Olvidado",
     site_beyond: "Más Allá del Viento",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Descansar",
+    rest_title: "Campamento",
+    rest_rest: "Descansar",
+    rest_shop: "Puesto de Popo",
+    rest_map: "Abrir el mapa",
+    rest_home: "Volver a la aldea",
+    toast_rested: "Descansaste. Si caes, despertarás aquí.",
 };

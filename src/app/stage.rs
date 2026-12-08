@@ -330,6 +330,8 @@ impl App {
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
                 // 2장(0332): 지역의 나가는 길 → 걷는 지도, 전망 자리 → 지도에 흐린 윤곽.
                 AdvEvent::AtlasOpen(site) => self.open_atlas(site),
+                AdvEvent::OutingHome => self.outing_home(),
+                AdvEvent::CampReached(i) => self.camp_reached(i),
                 AdvEvent::Vantage(site) => self.atlas_vantage(site),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
                 AdvEvent::Woke => self.checkpoint_run(),
@@ -588,6 +590,7 @@ impl App {
             Interact::Dream => self.open_dream(),
             // 텃밭(0304 G1): 마을 창의 텃밭 탭.
             Interact::Garden(i) => self.open_garden(i),
+            Interact::Camp(i) => self.open_rest(i),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
@@ -1138,6 +1141,7 @@ impl App {
             Interact::Tree => s.ia_tree,
             Interact::Dream => s.ia_dream,
             Interact::Garden(_) => s.ia_garden,
+            Interact::Camp(_) => s.ia_rest,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

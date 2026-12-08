@@ -1378,4 +1378,12 @@ pub static PL: Strings = Strings {
     site_canopy: "Wioska w Koronach",
     site_garden: "Zapomniany Ogród",
     site_beyond: "Za Wiatrem",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Odpocznij",
+    rest_title: "Obozowisko",
+    rest_rest: "Odpocznij",
+    rest_shop: "Stragan Popo",
+    rest_map: "Rozłóż mapę",
+    rest_home: "Wróć do wioski",
+    toast_rested: "Odpoczęto. Jeśli upadniesz, obudzisz się tutaj.",
 };

@@ -2257,6 +2257,70 @@ mod tests {
         );
     }
 
+    /// 야영 자리(S1, 0333): 햇볕 언덕에 모닥불 셋, 곁에서 버튼이면 쉬기 창. 쉬면 체력이 차고, 쓰러지면 그 앞에서 깬다 —
+    /// 횟수 제한 없이(실뿌리를 세지 않는다), 보이는 적은 다시 잠든 채 제자리, 주운 것은 그대로. 길머리의 모닥불은 야영 자리가 아니다.
+    #[test]
+    fn ch2_campfires_are_rest_spots_and_falling_wakes_there() {
+        use crate::adventure::Interact;
+        let mut w = build(Scenario::Ch2Full(None));
+        let camps = w.camps();
+        assert_eq!(camps.len(), 3, "어귀·들판 끝·마루 밑");
+        w.player.pos = camps[1] + vec2(0.0, 18.0);
+        w.player.prev_pos = w.player.pos;
+        assert_eq!(w.interactable(), Some(Interact::Camp(1)));
+        w.tick(&Actions::default());
+        assert!(w
+            .adv
+            .events
+            .contains(&crate::adventure::AdvEvent::CampReached(1)));
+        w.adv.events.clear();
+        w.tick(&Actions::default());
+        assert!(w.adv.events.is_empty(), "닿은 순간 한 번");
+        w.player.hp = 1;
+        w.rest_at(1);
+        assert_eq!(w.player.hp, w.player.stats.max_hp);
+        let foes = w.enemies.len();
+        w.enemies.iter_mut().for_each(|e| e.asleep = false);
+        w.enemies.pop();
+        w.inv.glowbugs = 4;
+        for _ in 0..5 {
+            w.player.hp = 0;
+            w.respawn_at_save();
+            assert!(!w.run_over() && !w.strands_shown());
+        }
+        assert_eq!(w.adv.falls, 0);
+        assert!(w.player.pos.distance(camps[1] + vec2(0.0, 18.0)) < 1.0);
+        assert_eq!(w.enemies.len(), foes, "보이는 적은 되살아난다");
+        assert!(w.enemies.iter().all(|e| e.asleep));
+        assert_eq!(w.inv.glowbugs, 4);
+        let th = World::wild(crate::wild::TRAILHEAD, None);
+        assert!(th.camps().is_empty(), "길머리의 작은 모닥불");
+    }
+
+    /// 나들이 이어하기(0333): 마을에서 시작한 월드가 적어 둔 지역의 쉰 자리에 다시 서고, 마을로 돌아가면 끝을 알린다.
+    #[test]
+    fn ch2_outing_resumes_at_the_rested_camp_and_ends_at_home() {
+        use crate::adventure::{AdvEvent, Place};
+        let hill = crate::wild::HILL_FULL;
+        let camp = World::wild(hill, None).camps()[2] + vec2(0.0, 18.0);
+        let home = crate::village::State {
+            root_door: true,
+            ..Default::default()
+        };
+        let mut w = World::village(home);
+        w.resume_outing(hill, camp, home);
+        assert_eq!(w.adv.place, Place::Wild);
+        assert_eq!(w.adv.region, Some(hill));
+        assert!(w.player.pos.distance(camp) < 1.0);
+        assert!(w.player.pos.distance(w.adv.save_pos) < 1.0);
+        assert_eq!(w.adv.left_village, Some(home));
+        w.adv.events.clear();
+        w.atlas_enter(crate::atlas::SITES[crate::atlas::VILLAGE].enter.unwrap());
+        w.take_way();
+        assert_eq!(w.adv.place, Place::Village);
+        assert!(w.adv.events.contains(&AdvEvent::OutingHome));
+    }
+
     /// 전망 자리(P5, 0332): 햇볕 언덕 북동 마루의 `5` 곁에 서면 한 번 — 물가 숲이 지도에 보이게 된다.
     #[test]
     fn ch2_hill_ridge_is_the_vantage_for_the_waterside() {

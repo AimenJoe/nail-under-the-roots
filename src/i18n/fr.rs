@@ -1378,4 +1378,12 @@ pub static FR: Strings = Strings {
     site_canopy: "Village des cimes",
     site_garden: "Jardin oublié",
     site_beyond: "Par-delà le vent",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Se reposer",
+    rest_title: "Campement",
+    rest_rest: "Se reposer",
+    rest_shop: "Étal de Popo",
+    rest_map: "Ouvrir la carte",
+    rest_home: "Rentrer au village",
+    toast_rested: "Reposé. Si tu tombes, tu te réveilleras ici.",
 };

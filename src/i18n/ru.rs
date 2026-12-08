@@ -1378,4 +1378,12 @@ pub static RU: Strings = Strings {
     site_canopy: "Деревня в кронах",
     site_garden: "Забытый сад",
     site_beyond: "За ветром",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Отдохнуть",
+    rest_title: "Стоянка",
+    rest_rest: "Отдохнуть",
+    rest_shop: "Лоток Попо",
+    rest_map: "Развернуть карту",
+    rest_home: "Вернуться в деревню",
+    toast_rested: "Отдохнули. Если упадёшь, очнёшься здесь.",
 };

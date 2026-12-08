@@ -151,6 +151,10 @@ pub enum AdvEvent {
     RoomCleared,
     /// 2장 지역의 나가는 길을 밟았다(T1, 0332): 앱이 걷는 지도를 그 자리(`atlas::SITES` 번호)에서 연다.
     AtlasOpen(usize),
+    /// 2장 나들이에서 마을로 돌아왔다(0333): 반딧불·씨앗을 마을에, 텃밭이 자라고, 이어하기를 지운다.
+    OutingHome,
+    /// 2장 야영 자리 곁에 닿았다(지역 지도 글자 순서의 몇째, 0333): 그 지역이 지도에 "감", 곧장 갈 자리로 적는다.
+    CampReached(usize),
     /// 2장 지역의 전망 자리에 섰다(P5): 앱이 그 자리를 지도에 "봄"으로 적는다.
     Vantage(usize),
 }
@@ -172,6 +176,8 @@ pub enum Interact {
     Exit,
     /// 마을 텃밭 칸(0304 G1, `garden.rs`): 마을 창의 텃밭 탭을 그 칸에 맞춰 연다.
     Garden(usize),
+    /// 2장 야영 자리(S1, 0333): 지역 지도의 모닥불(그 지역 안 몇째) — 쉬기 창.
+    Camp(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -616,6 +622,9 @@ impl World {
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
         }
+        if let Some(i) = self.camp_near() {
+            return Some(Interact::Camp(i));
+        }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
         if !hub {
             return None;
@@ -706,6 +715,10 @@ impl World {
     /// 확인 말풍선을 띄울 자리(이웃·자리·길 위).
     pub fn interact_anchor(&self) -> Option<Vec2> {
         let p = self.player.pos;
+        // 야영 자리(0333)는 모닥불이 막혀 있어 조금 넉넉히 — `camp_near`와 같은 거리.
+        if let Some(i) = self.camp_near() {
+            return Some(self.camps()[i] - vec2(0.0, 14.0));
+        }
         let mut best: Option<(f32, Vec2)> = None;
         let mut consider = |q: Vec2, up: f32| {
             let d = (q - p).length();
@@ -1476,7 +1489,7 @@ impl World {
         !self.assist && self.adv.home == Place::Camp
     }
 
-    fn respawn_at_save(&mut self) {
+    pub(crate) fn respawn_at_save(&mut self) {
         // 길의 주인에게 쓰러져도 주인은 남는다(0210). 포포의 응원도 주인을 건너뛰게 하지 않는다(0256 — 이야기가 주인을 이겨야 나아간다).
         let strand = self.strands_shown();
         self.clear_fight();
@@ -1496,6 +1509,7 @@ impl World {
         if self.adv.place == Place::Field {
             self.reset_field_boss();
         }
+        let wild = self.adv.place == Place::Wild;
         if self.adv.home == Place::Camp {
             // 길은 새로 짠다(같은 쉼터에서 다시 고른다).
             let stage = self.adv.stage;
@@ -1512,6 +1526,9 @@ impl World {
         self.player.hp = self.player.stats.max_hp;
         self.player.pos = self.adv.save_pos;
         self.player.prev_pos = self.player.pos;
+        if wild {
+            self.wild_respawn();
+        }
         // 들고 있던 반딧불·씨앗은 그대로(0259, 사장 "런을 끝내기 전에 모인 재화가 없어지는 게 불합리") — 쓰러짐의 대가는
         // 실뿌리(0210 A)와 지나온 굴·길(길을 새로 짠다)이다. 0210 C(맡기지 않은 반딧불은 다 잃는다)는 걷었다.
         self.adv.events.push(AdvEvent::Woke);

@@ -1378,4 +1378,12 @@ pub static JA: Strings = Strings {
     site_canopy: "樹上の村",
     site_garden: "忘れられた庭",
     site_beyond: "風の向こう",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} 休む",
+    rest_title: "野営地",
+    rest_rest: "休む",
+    rest_shop: "ポポの店",
+    rest_map: "地図を広げる",
+    rest_home: "村へ帰る",
+    toast_rested: "休んだ。倒れたらここで目覚める。",
 };

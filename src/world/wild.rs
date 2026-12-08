@@ -6,6 +6,19 @@ use crate::heights::Heights;
 use crate::species::Behavior;
 use crate::wild::{self, Branch, Grass, Guard, GuardEnd, Raider, Wind, GUARD_MARK, REGIONS};
 
+/// 지도의 보이는 적: 자는 채로, 제자리 끈을 달고(가까이 가야 깬다).
+fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
+    p.enemies
+        .iter()
+        .map(|&(kind, pos)| {
+            let mut e = Enemy::new(kind, pos);
+            e.asleep = true;
+            e.leash = Some(wild::Leash::new(pos, e.hp));
+            e
+        })
+        .collect()
+}
+
 impl World {
     /// 지역 지도 한 장의 월드. `start`가 있으면 그 표시(`'1'`~`'9'`) 자리에서, 없으면 `P`에서 시작한다(개발 줄).
     /// 들쥐는 자는 채로 놓인다(보이는 적 — 가까이 가야 깬다). 포포가 곁에서 따라온다.
@@ -16,18 +29,14 @@ impl World {
         let at = start
             .and_then(|c| p.marks.iter().find(|(m, _)| *m == c).map(|(_, at)| *at))
             .unwrap_or(p.start);
+        let foes = wild_foes(&p);
         let mut w = World::empty();
         w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
         w.room.heights = Some(heights);
         w.room.cliff = crate::terrain::Cliff::Sunny;
         w.room.grass = Grass::parse(r.rows);
         w.room.wind = Wind::parse(r.rows);
-        for (kind, pos) in p.enemies {
-            let mut e = Enemy::new(kind, pos);
-            e.asleep = true;
-            e.leash = Some(wild::Leash::new(pos, e.hp));
-            w.enemies.push(e);
-        }
+        w.enemies = foes;
         w.guard = p
             .marks
             .iter()
@@ -84,13 +93,110 @@ impl World {
                     .push(crate::adventure::AdvEvent::Vantage(site));
             }
         }
+        // 야영 자리에 닿았다(S2 "감"): 곁에 들어선 순간 한 번.
+        let near = self.camp_near();
+        if near != self.camp_at {
+            self.camp_at = near;
+            if let Some(i) = near {
+                self.adv
+                    .events
+                    .push(crate::adventure::AdvEvent::CampReached(i));
+            }
+        }
+    }
+
+    /// 이 지역의 야영 자리들(S1, 0333): 지도 위 자리가 있는 지역의 모닥불, 지도 글자 순서대로. 길머리의 작은 모닥불은 아니다.
+    pub fn camps(&self) -> Vec<Vec2> {
+        if self.adv.place != Place::Wild {
+            return Vec::new();
+        }
+        let named = self
+            .adv
+            .region
+            .and_then(crate::atlas::site_of_region)
+            .is_some_and(|s| crate::atlas::SITES[s].id.is_some());
+        if !named {
+            return Vec::new();
+        }
+        self.room
+            .props
+            .iter()
+            .filter(|p| p.kind == PropKind::Campfire)
+            .map(|p| p.rect.center())
+            .collect()
+    }
+
+    /// 곁의 야영 자리(모닥불이 막혀 있어 말 걸기보다 조금 넉넉히).
+    pub(crate) fn camp_near(&self) -> Option<usize> {
+        let p = self.player.pos;
+        self.camps()
+            .iter()
+            .position(|c| c.distance(p) < t::INTERACT_RADIUS + 6.0)
+    }
+
+    /// 야영 자리에서 쉰다(S1 쉬기 창): 체력이 다 차고, 쓰러지면 여기서 깬다(모닥불 앞).
+    pub fn rest_at(&mut self, camp: usize) {
+        let Some(c) = self.camps().get(camp).copied() else {
+            return;
+        };
+        self.player.hp = self.player.stats.max_hp;
+        self.adv.save_pos = c + vec2(0.0, 18.0);
+    }
+
+    /// 쓰러져 깰 때(S1 "쓰러짐의 값"): 보이는 적은 다시 잠든 채 제자리에, 지키기는 처음부터, 포포·동행은 곁에.
+    pub(crate) fn wild_respawn(&mut self) {
+        let Some(region) = self.adv.region else {
+            return;
+        };
+        let p = crate::map::parse(REGIONS[region].rows);
+        self.enemies = wild_foes(&p);
+        self.guard = p
+            .marks
+            .iter()
+            .find(|(m, _)| *m == GUARD_MARK)
+            .map(|(_, at)| Guard::new(*at));
+        let at = self.adv.save_pos;
+        if let Some(npc) = self.npc.as_mut() {
+            npc.pos = at + vec2(-24.0, 4.0);
+        }
+        if let Some(c) = self.companion.as_mut() {
+            *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
+        }
+    }
+
+    /// 나들이 이어하기(0333): 적어 둔 지역의 깰 자리에 다시 선다. 마을 모습(`home`)은 돌아갈 때 쓴다.
+    /// 지역 번호가 표 밖이면(형식이 어긋남) 그대로 둔다.
+    pub fn resume_outing(&mut self, region: usize, at: Vec2, home: crate::village::State) {
+        if region >= REGIONS.len() {
+            return;
+        }
+        self.adv.village = None;
+        self.adv.left_village = Some(home);
+        self.adv.way = Some(wild::Way {
+            mark: ' ',
+            to: wild::Spot::Region(region),
+            arrive: None,
+        });
+        self.take_way();
+        if at != Vec2::ZERO {
+            self.player.pos = at;
+            self.player.prev_pos = at;
+            self.adv.save_pos = at;
+            self.wild_respawn();
+            self.snap_cam();
+        }
     }
 
     /// 걷는 지도에서 자리를 골라 들어간다(T1): 지도가 열린 동안 멈춰 있던 어두운 전환이 이어지며 그곳으로 건너간다.
     /// 전환이 없으면(시험) 바로 건너간다.
+    /// 쉬기 창에서 연 지도처럼 전환 밖에서 고르면, 어두워졌다가 건너간다.
     pub fn atlas_enter(&mut self, way: wild::Way) {
         self.adv.way = Some(way);
-        self.take_way();
+        if self.adv.fade.is_some() {
+            self.take_way();
+        } else {
+            self.start_fade(crate::adventure::Transition::Way);
+        }
     }
 
     /// 어두운 한가운데: 길목 너머의 장소로 월드를 갈아 끼운다. 걷는 이(플레이어·가방·이야기·통계·설정)는 그대로 데려가고,
@@ -130,6 +236,8 @@ impl World {
                     return;
                 };
                 let mut n = World::village(v);
+                // 나들이가 끝났다(0333): 앱이 재화를 마을에 맡기고 이어하기를 지운다.
+                n.adv.events.push(crate::adventure::AdvEvent::OutingHome);
                 let (x, y) = wild::ROOT_DOOR;
                 let at = crate::map::cell_center(x, y + 1) + vec2(0.0, 4.0);
                 n.player.pos = at;
@@ -288,6 +396,8 @@ impl World {
         if let Some(r) = self.adv.region {
             out.extend(REGIONS[r].way_centers());
         }
+        // 야영 자리(0333): 포포가 먼저 가서 좌판 펼 자리에 선다.
+        out.extend(self.camps());
         out
     }
 

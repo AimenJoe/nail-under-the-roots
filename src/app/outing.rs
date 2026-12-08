@@ -1,0 +1,154 @@
+//! 2장 나들이의 야영 자리 쉬기 창(S1, 0333): 쉬기 · 포포의 좌판 · 지도 펴기 · 마을로 돌아가기. 뒤로 닫기.
+//! 쉬면 체력이 다 차고 쓰러지면 여기서 깬다(`World::rest_at`), 기록에 `c2.camp.<자리>.<몇째>`.
+
+use super::*;
+use crate::atlas::{self, SITES};
+
+/// 쉬기 창의 줄(차례 = 화면 차례).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Row {
+    Rest,
+    Shop,
+    Map,
+    Home,
+}
+
+const ROWS: [Row; 4] = [Row::Rest, Row::Shop, Row::Map, Row::Home];
+
+fn label(r: Row, s: &crate::i18n::Strings) -> &'static str {
+    match r {
+        Row::Rest => s.rest_rest,
+        Row::Shop => s.rest_shop,
+        Row::Map => s.rest_map,
+        Row::Home => s.rest_home,
+    }
+}
+
+impl App {
+    pub(super) fn open_rest(&mut self, camp: usize) {
+        self.rest_camp = camp;
+        self.world.freeze();
+        self.scene = Scene::Rest { row: 0 };
+    }
+
+    pub(super) fn update_rest(&mut self, a: &Actions, tap_hit: Option<Hit>, row: usize) {
+        let n = ROWS.len();
+        let mut row = row;
+        if a.up {
+            row = (row + n - 1) % n;
+        }
+        if a.down {
+            row = (row + 1) % n;
+        }
+        let mut go = a.confirm;
+        if let Some(Hit::RestRow(i)) = tap_hit {
+            go = row == i;
+            row = i;
+        }
+        self.scene = Scene::Rest { row };
+        if a.cancel || a.menu || tap_hit == Some(Hit::Close) {
+            self.scene = Scene::Game;
+            return;
+        }
+        if !go {
+            return;
+        }
+        let site = self.world.adv.region.and_then(atlas::site_of_region);
+        match ROWS[row] {
+            Row::Rest => {
+                self.world.rest_at(self.rest_camp);
+                if let Some(id) = site.and_then(|s| SITES[s].id) {
+                    self.profile.set(&atlas::camp_key(id, self.rest_camp));
+                }
+                // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
+                self.save_progress(true);
+                self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
+                self.sfx.play(crate::sfx::Id::Heal);
+                self.scene = Scene::Game;
+            }
+            Row::Shop => {
+                self.shop_cursor = 0;
+                self.shop_ask = None;
+                self.shop_msg = None;
+                self.scene = Scene::Shop;
+            }
+            Row::Map => match site {
+                Some(s) => self.open_atlas(s),
+                None => self.scene = Scene::Game,
+            },
+            Row::Home => {
+                self.scene = Scene::Game;
+                if let Some(way) = SITES[atlas::VILLAGE].enter {
+                    self.world.atlas_enter(way);
+                }
+            }
+        }
+    }
+
+    /// 야영 자리에 닿았다(S2 "감", 0333): 그 지역이 지도에 이름과 그림으로, 그 자리는 곧장 갈 수 있는 자리로 적는다.
+    pub(super) fn camp_reached(&mut self, camp: usize) {
+        let Some(id) = self
+            .world
+            .adv
+            .region
+            .and_then(atlas::site_of_region)
+            .and_then(|s| SITES[s].id)
+        else {
+            return;
+        };
+        let known = self
+            .profile
+            .raise(&atlas::place_key(id), atlas::Know::Known as u32);
+        let camp = self.profile.set(&atlas::camp_key(id, camp));
+        if known || camp {
+            self.save_profile();
+        }
+    }
+
+    /// 나들이에서 마을로 돌아왔다(0333): 1장 런이 끝날 때와 같은 셈 — 반딧불·씨앗은 마을에, 텃밭이 한 단계,
+    /// 이어하기는 지운다. 마을 모습은 기록에서 다시.
+    pub(super) fn outing_home(&mut self) {
+        self.keep_run_currency();
+        if self.recording() {
+            if crate::garden::grow(&mut self.profile) {
+                self.write_profile();
+            }
+            self.clear_run();
+        }
+        self.sync_village();
+    }
+
+    pub(super) fn draw_rest(&mut self, ui: &Ui, row: usize) {
+        let s = i18n::s();
+        let w = ROWS
+            .iter()
+            .map(|&r| ui.text_w(label(r, s), FONT_PX))
+            .fold(ui.text_w(s.rest_title, FONT_PX), f32::max)
+            + 40.0;
+        let h = 26.0 + ROWS.len() as f32 * 16.0;
+        let panel = Rect::new(160.0 - w / 2.0, 90.0 - h / 2.0, w, h);
+        ui.panel(panel, Some(s.rest_title));
+        self.close_button(ui, panel);
+        for (i, &r) in ROWS.iter().enumerate() {
+            let rr = Rect::new(
+                panel.x + 6.0,
+                panel.y + 20.0 + i as f32 * 16.0,
+                panel.w - 12.0,
+                14.0,
+            );
+            self.hits.push((rr, Hit::RestRow(i)));
+            let on = i == row;
+            if on {
+                ui.rect(rr, ui::PANEL_LIGHT);
+                ui.rect_lines(rr, ui::ACCENT);
+            }
+            ui.text(
+                label(r, s),
+                rr.x + 6.0,
+                ui::mid_y(rr),
+                FONT_PX,
+                if on { ui::ACCENT } else { ui::TEXT },
+            );
+        }
+    }
+}

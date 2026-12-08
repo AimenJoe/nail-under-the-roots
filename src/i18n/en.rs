@@ -1378,4 +1378,12 @@ pub static EN: Strings = Strings {
     site_canopy: "Canopy Village",
     site_garden: "Forgotten Garden",
     site_beyond: "Beyond the Wind",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Rest",
+    rest_title: "Campsite",
+    rest_rest: "Rest",
+    rest_shop: "Popo's stall",
+    rest_map: "Open the map",
+    rest_home: "Return to the village",
+    toast_rested: "Rested. If you fall, you'll wake here.",
 };

@@ -99,7 +99,15 @@ pub fn back_to_village(s: Scenario) -> bool {
 
 pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
     // 이야기 런(새 런·마을에서 나선 런·튜토리얼)만 저장 지점에서 깬다.
-    let story = matches!(s, Scenario::Normal | Scenario::Village | Scenario::Tutorial);
+    // 2장 들판의 개발 줄(언덕 한 장·길머리)도 깬다 — 야영 자리 규칙(0333)을 해 볼 수 있게.
+    let story = matches!(
+        s,
+        Scenario::Normal
+            | Scenario::Village
+            | Scenario::Tutorial
+            | Scenario::Ch2Full(_)
+            | Scenario::Ch2Trailhead
+    );
     if in_arena || alive {
         Fall::Restart
     } else if run_over {
@@ -113,6 +121,21 @@ pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
         }
     } else {
         Fall::Restart
+    }
+}
+
+/// 이어하기를 적는 자리인가(0259 · 2장 0333): 1장 런은 쉼터를 지난 뒤의 쉼터·굴, 2장 나들이는 들판(지역 지도·길머리) 어디서나.
+/// 마을·필드(쉼터 전)·가장 깊은 곳은 적지 않는다.
+pub fn run_saves_here(
+    home: crate::adventure::Place,
+    place: crate::adventure::Place,
+    region: bool,
+) -> bool {
+    use crate::adventure::Place;
+    match place {
+        Place::Camp | Place::Dungeon => home == Place::Camp,
+        Place::Wild => region,
+        Place::Arena | Place::Field | Place::Village | Place::Deep => false,
     }
 }
 
@@ -131,6 +154,31 @@ pub fn seen_an_ending(p: &crate::profile::Profile) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 이어하기를 적는 자리(0333): 2장 나들이는 들판 어디서나, 1장은 쉼터를 지난 런의 쉼터·굴만.
+    #[test]
+    fn outings_save_in_the_wild_and_chapter_one_runs_after_the_camp() {
+        use crate::adventure::Place;
+        assert!(run_saves_here(Place::Wild, Place::Wild, true));
+        assert!(!run_saves_here(Place::Wild, Place::Wild, false));
+        assert!(run_saves_here(Place::Camp, Place::Dungeon, false));
+        assert!(!run_saves_here(Place::Field, Place::Dungeon, false));
+        assert!(!run_saves_here(Place::Wild, Place::Village, false));
+        assert!(!run_saves_here(Place::Camp, Place::Deep, false));
+    }
+
+    /// 2장 들판의 개발 줄은 쓰러지면 깬다(야영 자리를 해 보게), 다른 개발 줄은 다시 시작.
+    #[test]
+    fn wild_dev_lines_wake_at_the_campfire() {
+        assert!(matches!(
+            fall(Scenario::Ch2Full(None), false, false, false),
+            Fall::Respawn { wake_line: false }
+        ));
+        assert_eq!(
+            fall(Scenario::Ch2Stork(false), false, false, false),
+            Fall::Restart
+        );
+    }
 
     /// 물길 굴(0275): 처음 하는 기록은 닫혀 있고, 어느 캐릭터의 끝이든 하나면 열린다.
     #[test]

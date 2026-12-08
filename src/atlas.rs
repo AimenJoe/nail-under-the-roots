@@ -261,6 +261,18 @@ pub const VANTAGES: [(usize, char, usize); 1] = [(HILL_FULL, '5', WATER)];
 /// 전망 표시에서 이 거리(px) 안에 들어서면 본 것으로.
 pub const VANTAGE_R: f32 = 24.0;
 
+/// 지역 지도(`wild::REGIONS` 번호)가 지도 위 어느 자리인가.
+pub fn site_of_region(region: usize) -> Option<usize> {
+    SITES
+        .iter()
+        .position(|s| s.enter.is_some_and(|w| w.to == Spot::Region(region)))
+}
+
+/// 쉰 적 있는 야영 자리(S9 `c2.camp.<자리>.<몇째>`, 몇째는 1부터).
+pub fn camp_key(id: &str, n: usize) -> String {
+    format!("c2.camp.{id}.{}", n + 1)
+}
+
 pub fn place_key(id: &str) -> String {
     format!("c2.place.{id}")
 }

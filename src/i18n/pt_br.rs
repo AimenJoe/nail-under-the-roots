@@ -1378,4 +1378,12 @@ pub static PT_BR: Strings = Strings {
     site_canopy: "Vila das Copas",
     site_garden: "Jardim Esquecido",
     site_beyond: "Além do Vento",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} Descansar",
+    rest_title: "Acampamento",
+    rest_rest: "Descansar",
+    rest_shop: "Banca do Popo",
+    rest_map: "Abrir o mapa",
+    rest_home: "Voltar à vila",
+    toast_rested: "Descansou. Se cair, acorda aqui.",
 };

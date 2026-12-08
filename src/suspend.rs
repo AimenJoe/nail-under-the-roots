@@ -58,6 +58,9 @@ pub struct RunSave {
     pub route: Option<(u32, u32)>,
     /// 길 가운데서 적었을 때의 체력(0259): 이어하기가 쉼터를 다시 세워도 회복 칸이 되지 않게. 0 = 가득(쉼터에서 적음).
     pub hp: u32,
+    /// 2장 나들이(0333): (지역 `wild::REGIONS` 번호, 깰 자리 x, y px) — 이으면 그 지역의 그 자리(쉰 야영 자리 앞)에서.
+    /// 없으면 적지 않는다(옛 글과 같다).
+    pub outing: Option<(u32, u32, u32)>,
 }
 
 /// 리스트 칸 키(`slot.3`).
@@ -92,6 +95,11 @@ impl RunSave {
         }
         if self.hp > 0 {
             p.set_count("hp", self.hp);
+        }
+        if let Some((r, x, y)) = self.outing {
+            p.set_count("outing.region", r + 1);
+            p.set_count("outing.x", x);
+            p.set_count("outing.y", y);
         }
         for (on, key) in [
             (self.heart_sold, "heart_sold"),
@@ -190,6 +198,10 @@ impl RunSave {
                 l => Some((l - 1, p.count("route.at"))),
             },
             hp: p.count("hp"),
+            outing: match p.count("outing.region") {
+                0 => None,
+                r => Some((r - 1, p.count("outing.x"), p.count("outing.y"))),
+            },
         })
     }
 }
@@ -231,6 +243,7 @@ mod tests {
             charms_found: vec![0, 5],
             route: None,
             hp: 0,
+            outing: None,
         }
     }
 
@@ -288,6 +301,14 @@ mod tests {
         assert_eq!(back.route, Some((0, 2)));
         assert_eq!(back.hp, 3);
         assert_eq!(back.character, 2);
+        assert_eq!(back.outing, None);
+        let o = RunSave {
+            outing: Some((1, 152, 408)),
+            ..sample()
+        };
+        let back =
+            RunSave::from_profile(&Profile::decode(&o.to_profile().encode()).unwrap()).unwrap();
+        assert_eq!(back.outing, Some((1, 152, 408)));
     }
 
     /// 빈 기록·다른 형식 번호는 이어하기가 아니다.

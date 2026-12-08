@@ -1381,4 +1381,12 @@ pub static ZH_HANT: Strings = Strings {
     site_canopy: "樹冠村",
     site_garden: "被遺忘的庭園",
     site_beyond: "風的彼方",
+    // 2장 야영 자리(0333)
+    ia_rest: "{0} 休息",
+    rest_title: "營地",
+    rest_rest: "休息",
+    rest_shop: "波波的小攤",
+    rest_map: "打開地圖",
+    rest_home: "回村子",
+    toast_rested: "休息好了。倒下的話會在這裡醒來。",
 };

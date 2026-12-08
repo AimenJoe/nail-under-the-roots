@@ -10,6 +10,7 @@ mod after;
 mod atlas;
 mod dream;
 mod flow;
+mod outing;
 mod pick;
 mod run;
 mod slots;
@@ -147,6 +148,10 @@ enum Scene {
     Slots,
     /// 2장 걷는 지도(T1·P5, 0332): 지역의 나가는 길에서 열린다.
     Atlas,
+    /// 2장 야영 자리의 쉬기 창(S1, 0333). `row`: 커서.
+    Rest {
+        row: usize,
+    },
 }
 
 /// 장면이 무엇 위에 떠 있나(0235 R21): 월드를 그리는지, 타이틀 바탕을 그리는지, 타이틀 곡인지가 이것 하나로 갈린다.
@@ -195,7 +200,8 @@ impl Scene {
             | Scene::Tree
             | Scene::DreamPick
             | Scene::CharPick
-            | Scene::Atlas => Layer::World,
+            | Scene::Atlas
+            | Scene::Rest { .. } => Layer::World,
         }
     }
 }
@@ -395,6 +401,8 @@ enum Hit {
     RouteNode(usize),
     /// 걷는 지도의 자리 말풍선(`atlas::SITES` 번호).
     AtlasSite(usize),
+    /// 야영 자리 쉬기 창의 줄.
+    RestRow(usize),
     ShopItem(usize),
     /// 마을 가게 탭(0259).
     ShopTab(usize),
@@ -583,6 +591,8 @@ pub struct App {
     village_ui: village_menu::VillageUi,
     /// 걷는 지도가 열려 있으면 그 상태(`Scene::Atlas`).
     atlas: Option<atlas::AtlasUi>,
+    /// 쉬기 창을 연 야영 자리(지역 안 몇째, `World::camps`).
+    rest_camp: usize,
     /// 재주 창 커서(자리, 갈래).
     tree_cursor: (usize, usize),
     /// 일시정지 재주 탭의 고른 칸(줄, 칸, 0247).
@@ -786,6 +796,7 @@ impl App {
             after_cutscene: AfterCut::Game,
             village_ui: Default::default(),
             atlas: None,
+            rest_camp: 0,
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_fans: Vec::new(),
@@ -1928,6 +1939,7 @@ impl App {
             Scene::Tree => self.update_tree(a, tap_hit, dt),
             Scene::DreamPick => self.update_dream_pick(a, tap_hit, dt),
             Scene::CharPick => self.update_char_pick(a, tap_hit),
+            Scene::Rest { row } => self.update_rest(a, tap_hit, row),
             Scene::Game | Scene::Cutscene | Scene::Atlas => {}
         }
     }
@@ -2114,6 +2126,10 @@ impl App {
                 self.draw_route(&ui);
             }
             Scene::Atlas => self.draw_atlas(&ui),
+            Scene::Rest { row } => {
+                ui.dim();
+                self.draw_rest(&ui, row);
+            }
             Scene::Shop => {
                 // HUD는 그리지 않는다: 창이 화면 위아래 끝까지 와서(0089) 반딧불·씨앗 숫자와 퀵 슬롯이 창 가장자리에 반쯤 비쳤다.
                 // 씨앗은 창 제목 줄에 있다.

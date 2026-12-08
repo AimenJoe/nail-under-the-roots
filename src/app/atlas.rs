@@ -72,15 +72,6 @@ impl App {
             self.sfx.play(crate::sfx::Id::Deny);
             return;
         };
-        // 가 봤다(감): 지금은 그 지역에 들어선 것으로 센다 — 야영 자리가 생기면 첫 야영 자리에 닿을 때로(0332).
-        if let Some(id) = SITES[i].id {
-            if self
-                .profile
-                .raise(&atlas::place_key(id), atlas::Know::Known as u32)
-            {
-                self.save_profile();
-            }
-        }
         self.atlas = None;
         self.sfx.play(crate::sfx::Id::UiConfirm);
         self.scene = Scene::Game;
