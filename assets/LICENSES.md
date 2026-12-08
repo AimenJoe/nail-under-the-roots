@@ -61,7 +61,7 @@
 | Kenney 효과음(CC0) | 의무 아님(부탁: "Support us by crediting Kenney or www.kenney.nl (this is not mandatory)") | — | 팩 안 `License.txt` |
 | Aureolus_Omicron·fluffclipse·Kistol·Cleyton Kauffman 음악(CC0) | 의무 아님 | — | 위 음악 행 |
 | Sunnyside World | 의무 아님("Credit is not necessary, but always appreciated.") | — | 아래 원문(2026-10-25). 오늘은 itch.io가 세션 네트워크에서 막혀 다시 보지 못했다 |
-| Super Pixel Effects Gigapack | **필수** — `THIRD_PARTY_LICENSES.txt`(게임 설정 → 라이선스 화면이 그대로 보여 준다, 배포물마다 들어간다)·공식 페이지 크레딧 줄·상점 글(Epic 법적 정보 푸터 등)에 | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림, 튀김은 빨강 → 보라) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
+| Super Pixel Effects Gigapack | **필수 — 게임 안이면 된다**: `THIRD_PARTY_LICENSES.txt`(게임 설정 → 라이선스 화면이 그대로 보여 준다, 배포물마다 들어간다). 라이선스는 "in the credits or wherever appropriate"(요약 2항)·"매체에 맞는 합리적인 방식, 정보가 담긴 곳을 가리켜도 된다"(3절 A 2)라 상점 페이지는 요구하지 않는다(사장 2026-12-08 확인). 공식 페이지 크레딧 줄·Epic 푸터는 고마움 표기(선택) | 이름·작가·팩 주소·라이선스 주소·고친 것(칸을 골라 속도를 바꾸고 직각으로 돌림, 튀김은 빨강 → 보라) | 라이선스 3절 A(Attribution), 압축 안 `license.txt` 요약 2항 |
 | 나노바나나 그림(Google, Gemini 앱 무료) | 약관에 표기 의무는 없지만 사람이 만든 것처럼 오인하게 하면 안 된다(Google 서비스 약관 2026-07-30판, 원문 확인) | SynthID·C2PA를 지우지 않는다(0138) | 크레딧·상점·공식 페이지에 생성 그림임을 밝힌다(0232) |
 | Met·rawpixel·Wikimedia 그림(CC0·퍼블릭 도메인) | 의무 아님 | — | 지금은 게임 그림에 쓰이지 않는다(나노바나나로 바뀜) |
 

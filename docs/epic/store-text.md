@@ -121,7 +121,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### (낼 때 날짜) — 1.0.6 (빌드 `1.0.6-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.5-fa19cf2. 법적 정보 푸터에 Gigapack 크레딧을 더한 것도 함께 — 라이선스상 필수)
+### (낼 때 날짜) — 1.0.6 (빌드 `1.0.6-<커밋>-windows`·`-macos` — store-deploy가 만든 이름으로 고친다, 앞 빌드 1.0.5-fa19cf2. 법적 정보 푸터에 Gigapack 이름을 더한 것은 고마움 표기 — 선택. 라이선스가 요구하는 크레딧은 게임 설정 → 라이선스 화면이 채운다)
     Version 1.0.6: calmer burrow floors, new hit effects and stickier webs.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: hits now show small stylized effects (an impact burst, a splash of purple plant sap, a puff of smoke when an enemy is defeated). There is no blood or gore; the IARC answers are unchanged.
 
