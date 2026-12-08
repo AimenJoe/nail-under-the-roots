@@ -1028,6 +1028,25 @@ pub const PRICE_CHARM: u32 = 12;
 pub const PACK_SEEDS: u32 = 2;
 /// 이웃 곁에서 말 걸기 버튼이 먹히는 거리(px).
 pub const INTERACT_RADIUS: f32 = 22.0;
+/// 동행 수다(0357): 다음 수다까지 쉬는 시간(초).
+pub const BANTER_GAP: f32 = 25.0;
+/// 싸움 없이 이만큼 걸으면 걷는 수다를 묻는다(초).
+pub const BANTER_IDLE: f32 = 35.0;
+/// 지역에 들어서 이만큼 조용히 걸으면 들어섬 수다(초).
+pub const BANTER_ARRIVE: f32 = 3.0;
+/// 멈춘 수다를 다시 잇기까지 조용한 시간(초).
+pub const BANTER_RESUME: f32 = 3.0;
+/// 이 안에 깨어난 적이 있으면 수다를 멈춘다(px).
+pub const BANTER_DANGER_R: f32 = 140.0;
+/// 지도 글자 곁 수다(`When::Near`)의 거리(px).
+pub const BANTER_NEAR_R: f32 = 48.0;
+/// 한 줄이 떠 있는 시간: 기본 + 글자마다, 최대(초).
+pub const BANTER_LINE_BASE: f32 = 1.4;
+pub const BANTER_LINE_PER_CHAR: f32 = 0.07;
+pub const BANTER_LINE_MAX: f32 = 5.0;
+/// 수다 말풍선의 글 너비(px)와 말하는 이 발밑에서 머리 위까지(px).
+pub const BANTER_BUBBLE_W: f32 = 150.0;
+pub const BANTER_HEAD: f32 = 22.0;
 /// 야영 자리 물건(0356)끼리 떨어진 거리(px) — 말풍선이 선 자리로 갈린다.
 pub const CAMP_THING_GAP: f32 = 26.0;
 /// 들판에서 찾은 굴(0355)의 싸움방 수 — 짧은 한 판(명세 S6 "방 5~7").

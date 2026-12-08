@@ -173,6 +173,8 @@ pub enum AdvEvent {
     BeeDown,
     /// 들판의 굴(0355)을 끝방까지 다 잡고 나왔다 — 앱이 기록(`errands::CAVE_KEY`)을 센다.
     CaveCleared,
+    /// 동행 수다 하나를 다 했다(0357) — 앱이 기록 `c2.banter.<id>`에.
+    Banter(&'static str),
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
 }

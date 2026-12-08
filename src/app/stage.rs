@@ -343,6 +343,8 @@ impl App {
                 AdvEvent::BeeDown => self.errand_found(crate::errands::BEE_KEY, true),
                 AdvEvent::CharmFound => self.errand_found(crate::errands::CHARM_KEY, false),
                 AdvEvent::CaveCleared => self.cave_cleared(),
+                // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
+                AdvEvent::Banter(id) => self.banter_said(id),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
                 AdvEvent::Woke => self.checkpoint_run(),
                 // 셋째 길 끝 출구, 물길 굴이 열린 기록(0275): 어디로 갈지 묻는다(커서는 가장 깊은 곳에서).
@@ -1133,6 +1135,68 @@ impl App {
     }
 
     /// 쉼터: 말 걸 수 있는 것 위에 "버튼 + 할 일" 말풍선.
+    /// 걷는 동안의 동행 수다(0357): 말하는 이의 머리 위에 꼬리 달린 말풍선. 말 걸기 말풍선이 떠 있으면 그 위로 비킨다.
+    pub(super) fn draw_banter_bubble(&self, ui: &Ui) {
+        let w = &self.world;
+        let Some((who, text)) = w.chatter.now.and_then(|t| t.shown()) else {
+            return;
+        };
+        let Some(at) = w.voice_at(who) else {
+            return;
+        };
+        let text = text(i18n::s());
+        let lines = crate::ui::wrap(ui, text, t::BANTER_BUBBLE_W, FONT_PX);
+        let lh = FONT_PX + 1.0;
+        let tw = lines
+            .iter()
+            .map(|l| ui.text_w(l, FONT_PX))
+            .fold(0.0, f32::max)
+            + 8.0;
+        let th = lh * lines.len() as f32 + 3.0;
+        let head = (at - w.adv.cam - crate::view::margin() - vec2(0.0, t::BANTER_HEAD)).round();
+        let mut r = Rect::new(
+            (head.x - tw / 2.0).clamp(2.0, 318.0 - tw),
+            (head.y - th - 4.0).max(2.0),
+            tw,
+            th,
+        );
+        // 말 걸기 말풍선(플레이어 곁)과 겹칠 만하면 그 위로 — 할 수 있는 일이 먼저 보여야 한다.
+        if let (Some(_), Some(ia)) = (w.interactable(), w.interact_anchor()) {
+            if at.distance(w.player.pos) < t::BANTER_NEAR_R {
+                let top = (ia - w.adv.cam - crate::view::margin()).y.round() - FONT_PX - 8.0;
+                r.y = r.y.min(top - th - 2.0).max(2.0);
+            }
+        }
+        // 꼬리: 말풍선 아래 가장자리에서 말하는 이 쪽으로(말풍선 안에서만 옆으로 민다).
+        let tx = head.x.clamp(r.x + 4.0, r.right() - 4.0);
+        let tail = (r.bottom() + 3.0).min(head.y);
+        ui.rect(r, ui::PANEL);
+        ui.rect_lines(r, ui::BORDER);
+        if tail > r.bottom() {
+            ui.tri(
+                vec2(tx - 3.0, r.bottom() - 1.0),
+                vec2(tx + 3.0, r.bottom() - 1.0),
+                vec2(tx, tail),
+                ui::BORDER,
+            );
+            ui.tri(
+                vec2(tx - 2.0, r.bottom() - 1.0),
+                vec2(tx + 2.0, r.bottom() - 1.0),
+                vec2(tx, tail - 1.5),
+                ui::PANEL,
+            );
+        }
+        for (i, l) in lines.iter().enumerate() {
+            ui.text_center(
+                l,
+                r.center().x,
+                r.y + 2.0 + lh * i as f32,
+                FONT_PX,
+                ui::TEXT,
+            );
+        }
+    }
+
     pub(super) fn draw_interact_bubble(&self, ui: &Ui) {
         let w = &self.world;
         let (Some(i), Some(anchor)) = (w.interactable(), w.interact_anchor()) else {

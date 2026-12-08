@@ -466,6 +466,21 @@ pub fn cave_back(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.cave_1)])
 }
 
+/// 모닥불의 긴 이야기(0357): 수다 표의 `When::Rest` 한 토막을 대화창으로. 걷는 동안의 말풍선과 같은 줄을 쓴다.
+pub fn camp_talk(w: &World, b: &crate::banter::Banter) -> Cutscene {
+    use crate::banter::Voice;
+    let beats = b
+        .lines
+        .iter()
+        .map(|l| match l.who {
+            Voice::Me => s(Speaker::Nail, Face::Normal, l.text),
+            Voice::Popo => s(Speaker::Popo, Face::Happy, l.text),
+            Voice::Momo => s(Speaker::Momo, Face::Happy, l.text),
+        })
+        .collect();
+    scene(w, beats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,6 +21,7 @@ pub use camp::CampThing;
 pub use toss::Toss;
 mod camp;
 mod cave;
+mod chatter;
 mod deep;
 mod fx;
 mod hazards;
@@ -279,6 +280,8 @@ pub struct World {
     bee_last: Option<(Vec2, Vec2)>,
     /// 들판에서 들어온 굴(0355) 동안 비켜 둔 것 — 있으면 지금 굴 안이거나 굴에서 쓰러져 어귀에서 깬 참.
     pub cave: Option<cave::CaveAside>,
+    /// 동행 수다(0357).
+    pub chatter: chatter::Chatter,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
@@ -399,6 +402,7 @@ impl World {
             shade: None,
             bee_last: None,
             cave: None,
+            chatter: Default::default(),
             nest: None,
             wild_marks: Vec::new(),
             reading: None,

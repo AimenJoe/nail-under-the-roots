@@ -2112,6 +2112,7 @@ impl App {
                 }
                 // 말풍선은 마을 숫자(오른쪽 위) 뒤에: 할매·실 고리 곁에서 숫자가 말풍선 위로 찍혔다(0089).
                 if self.gift.is_none() {
+                    self.draw_banter_bubble(&ui);
                     self.draw_interact_bubble(&ui);
                 }
                 if !self.world.player.is_alive() {

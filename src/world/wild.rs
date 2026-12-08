@@ -547,6 +547,7 @@ impl World {
             }
         }
         self.errand_tick();
+        self.banter_tick(dt);
     }
 
     /// 따라오는 포포(S3): 플레이어가 지나온 자리를 `TAIL_GAP` 뒤에서 그대로 밟는다. 막지도 맞지도 않는다.

@@ -19,6 +19,7 @@ mod assist;
 mod atlas;
 #[cfg(feature = "clip")]
 mod autopilot;
+mod banter;
 mod biome;
 mod bosses;
 mod camp;

@@ -21,6 +21,14 @@ impl App {
                 self.save_progress(true);
                 self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
                 self.sfx.play(crate::sfx::Id::Heal);
+                // 쉬고 나면 모닥불 곁의 긴 이야기 한 토막(0357, BG3의 야영 대화) — 걷는 동안의 수다를 끊고 이것만.
+                self.world.chatter.now = None;
+                if let Some(b) = self.world.banter_pick(crate::banter::When::Rest) {
+                    self.world.chatter.said.push(b.id);
+                    let c = cutscene::hill_camp_talk(&self.world, b);
+                    self.play(c);
+                    self.banter_said(b.id);
+                }
             }
             CampThing::Hop => match self.hop_target() {
                 Some(c) => {
@@ -150,6 +158,20 @@ impl App {
         self.world.adv.lore = crate::lore::Lore::of(&self.profile);
         // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
         self.world.sync_companion();
+        // 한 번 한 수다는 런을 넘어 다시 하지 않는다(0357) — 기록이 정본, 월드는 사본만.
+        self.world.chatter.said = crate::banter::BANTERS
+            .iter()
+            .filter(|b| self.profile.flag(&crate::banter::key(b.id)))
+            .map(|b| b.id)
+            .collect();
+    }
+
+    /// 동행 수다 한 마당이 끝났다(0357).
+    pub(super) fn banter_said(&mut self, id: &'static str) {
+        self.profile.set(&crate::banter::key(id));
+        if self.recording() {
+            self.save_profile();
+        }
     }
 
     /// 들판의 사람에게 말 걸기(0342): 무엇을 할지는 `lore::meet` 한 곳. 장면은 기록을 고치기 전에 짠다 —

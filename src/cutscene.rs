@@ -15,11 +15,11 @@ mod beat;
 mod hill;
 mod prologue;
 pub use hill::{
-    bee_down as hill_bee_down, cave_back as hill_cave_back, charm_found as hill_charm_found,
-    dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open, herd_teach, home as hill_home,
-    momo_first as hill_momo, path_seen as hill_path_seen, paths_ask as hill_paths_ask,
-    rami_board as hill_rami_board, rami_chat as hill_rami_chat, rami_first as hill_rami,
-    reading as hill_reading, stork_end, stork_open,
+    bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
+    charm_found as hill_charm_found, dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open,
+    herd_teach, home as hill_home, momo_first as hill_momo, path_seen as hill_path_seen,
+    paths_ask as hill_paths_ask, rami_board as hill_rami_board, rami_chat as hill_rami_chat,
+    rami_first as hill_rami, reading as hill_reading, stork_end, stork_open,
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 
