@@ -42,8 +42,8 @@
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
 ### 이 버전의 새로운 기능 (1.0.6 — 앞 판을 아직 내지 않았으면 그 글 끝에 이 문장을 붙여 1.0.6으로 낸다)
-- EN: Calmer burrow floors so enemies and warnings stand out, new hit effects (impact, purple sap, smoke, parry ring, dizzy stars), a "!" when an enemy starts chasing you, stickier silk webs and wooden HUD frames. Effect art: Super Pixel Effects Gigapack — Will Tice / unTied Games.
-- KO: 싸우는 굴의 바닥이 차분해져 적과 예고가 먼저 보이고, 센 타·보라 진액·연기·받아치기·어질 별 효과, 쫓아오기 시작한 적의 "!", 더 끈적한 흰 실 그물, 나무 틀 HUD. 효과 그림: Super Pixel Effects Gigapack — Will Tice / unTied Games.
+- EN: Calmer burrow floors so enemies and warnings stand out, new hit effects (impact, purple sap, smoke, parry ring, dizzy stars), a "!" when an enemy starts chasing you, and stickier silk webs. Effect art: Super Pixel Effects Gigapack — Will Tice / unTied Games.
+- KO: 싸우는 굴의 바닥이 차분해져 적과 예고가 먼저 보이고, 센 타·보라 진액·연기·받아치기·어질 별 효과, 쫓아오기 시작한 적의 "!", 더 끈적한 흰 실 그물. 효과 그림: Super Pixel Effects Gigapack — Will Tice / unTied Games.
 
 ### 이 버전의 새로운 기능 (1.0.5 — 1.0.4를 아직 내지 않았으면 위 1.0.4 글 끝에 이 문장을 붙여 1.0.5로 낸다)
 - EN: The last thick thread in the deepest place now visibly travels toward you, with a flash, a chime and a roomier parry window. Either-or talent cards slide open on the Great Tree, falling rocks only land where you can walk, breakables drop fewer berries and chests give weapons and charms more often.
