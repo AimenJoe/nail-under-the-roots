@@ -30,6 +30,7 @@
 - 첫 원고에서 "바람이 냄새를 다 가져가. 코가 심심해."를 포포에게, "눈은 내가 좋아."를 Naïl에게 주었다가 바꿨다 — 두더지는 코가 좋고 눈이 나쁘다(스크린숏에서 봤다). 
 - 간체 한 줄("虽然" — Ark 간체에 '然'이 없다)은 "可我没见过大海"로 고쳐 썼다.
 - 소리(말 소리 '뽁')는 아직 넣지 않았다 — 그림·글만. 넣으면 `sfx::Id` 한 줄.
+- (M4 끝 넘침 검사, 2026-12-08) 일본어·러시아어·포르투갈어·독일어는 넘침 없음. 가짜 언어(Pseudo — 개발판은 브라우저 언어 `en-XA`로도 켜진다, `Lang::from_tag`)에서 네 줄 말풍선이 위쪽 HUD 띠(재화 숫자)를 덮었다 → 말풍선 윗끝은 `BANTER_TOP` 14px 아래로, 머리 위에 자리가 없으면 발밑 아래로 뒤집고 꼬리를 위로(꼬리가 머리에 닿아 사라지면 누가 말하는지 모른다).
 
 ## 되돌리려면
 `src/banter.rs`, `src/world/chatter.rs`(`World::chatter`, `wild_post`의 `banter_tick` 한 줄), `AdvEvent::Banter`, `App::banter_said`·`sync_lore`의 세 줄·`use_camp`의 모닥불 이야기 블록, `draw_banter_bubble`과 그 부름, `cutscene::hill_camp_talk`, `bt_*` 글.

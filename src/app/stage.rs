@@ -1154,35 +1154,46 @@ impl App {
             + 8.0;
         let th = lh * lines.len() as f32 + 3.0;
         let head = (at - w.adv.cam - crate::view::margin() - vec2(0.0, t::BANTER_HEAD)).round();
+        let feet = head + vec2(0.0, t::BANTER_HEAD);
+        // 머리 위에 자리가 없으면(말하는 이가 화면 위쪽 · 긴 말) 발밑 아래로 뒤집는다 — 꼬리가 말하는 이를 가리켜야 누가 말하는지 안다.
+        let below = head.y - th - 4.0 < t::BANTER_TOP;
         let mut r = Rect::new(
             (head.x - tw / 2.0).clamp(2.0, 318.0 - tw),
-            (head.y - th - 4.0).max(2.0),
+            if below {
+                feet.y + 4.0
+            } else {
+                head.y - th - 4.0
+            },
             tw,
             th,
         );
         // 말 걸기 말풍선(플레이어 곁)과 겹칠 만하면 그 위로 — 할 수 있는 일이 먼저 보여야 한다.
-        if let (Some(_), Some(ia)) = (w.interactable(), w.interact_anchor()) {
+        if let (false, Some(_), Some(ia)) = (below, w.interactable(), w.interact_anchor()) {
             if at.distance(w.player.pos) < t::BANTER_NEAR_R {
                 let top = (ia - w.adv.cam - crate::view::margin()).y.round() - FONT_PX - 8.0;
-                r.y = r.y.min(top - th - 2.0).max(2.0);
+                r.y = r.y.min(top - th - 2.0).max(t::BANTER_TOP);
             }
         }
-        // 꼬리: 말풍선 아래 가장자리에서 말하는 이 쪽으로(말풍선 안에서만 옆으로 민다).
+        // 꼬리: 말풍선 가장자리에서 말하는 이 쪽으로(말풍선 안에서만 옆으로 민다).
         let tx = head.x.clamp(r.x + 4.0, r.right() - 4.0);
-        let tail = (r.bottom() + 3.0).min(head.y);
+        let (edge, tip, dir) = if below {
+            (r.y + 1.0, (r.y - 3.0).max(feet.y), -1.0)
+        } else {
+            (r.bottom() - 1.0, (r.bottom() + 3.0).min(head.y), 1.0)
+        };
         ui.rect(r, ui::PANEL);
         ui.rect_lines(r, ui::BORDER);
-        if tail > r.bottom() {
+        if (tip - edge) * dir > 1.0 {
             ui.tri(
-                vec2(tx - 3.0, r.bottom() - 1.0),
-                vec2(tx + 3.0, r.bottom() - 1.0),
-                vec2(tx, tail),
+                vec2(tx - 3.0, edge),
+                vec2(tx + 3.0, edge),
+                vec2(tx, tip),
                 ui::BORDER,
             );
             ui.tri(
-                vec2(tx - 2.0, r.bottom() - 1.0),
-                vec2(tx + 2.0, r.bottom() - 1.0),
-                vec2(tx, tail - 1.5),
+                vec2(tx - 2.0, edge),
+                vec2(tx + 2.0, edge),
+                vec2(tx, tip - 1.5 * dir),
                 ui::PANEL,
             );
         }

@@ -136,6 +136,10 @@ impl Lang {
         let rest: Vec<&str> = parts.collect();
         match primary {
             "ko" => Some(Lang::Ko),
+            // 개발 빌드: 가짜 언어의 표준 태그 en-XA(Android·Chrome의 pseudolocale)면 Pseudo — 스크린숏 도구가
+            // `LOCALES=en-XA`로 넘침을 본다(설정 화면을 몰지 않고).
+            #[cfg(feature = "dev")]
+            "en" if rest.first() == Some(&"xa") => Some(Lang::Pseudo),
             "en" => Some(Lang::En),
             "ja" => Some(Lang::Ja),
             // zh-Hans-HK처럼 문자 표시가 있으면 그것이 먼저.
@@ -717,6 +721,8 @@ mod tests {
         assert_eq!(Lang::from_tag("de-AT"), Some(Lang::De));
         assert_eq!(Lang::from_tag("ru-RU"), Some(Lang::Ru));
         assert_eq!(Lang::from_tag("it"), None);
+        #[cfg(feature = "dev")]
+        assert_eq!(Lang::from_tag("en-XA"), Some(Lang::Pseudo));
         // 선호 목록에서 가진 첫 언어. 없으면 영어.
         assert_eq!(Lang::pick(["it-IT", "ko-KR", "en"]), Lang::Ko);
         assert_eq!(Lang::pick(["it-IT", "en-GB", "ko"]), Lang::En);
