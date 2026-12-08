@@ -878,17 +878,29 @@ pub(super) fn draw_breakable(
         draw_breakable_code(b, cx, foot, c, time);
     }
     // 반짝: 2.5초마다 0.25초, 자리마다 어긋나게. 몸통 왼쪽 위에 십자(새 그림은 더 커서 두 칸 위).
-    let ph = (time / 2.5 + (c.x * 0.37 + c.y * 0.61).fract()).fract();
-    if ph < 0.1 {
-        let a = 1.0 - (ph / 0.1 - 0.5).abs() * 2.0;
-        let (gx, gy) = (cx - 3.0, foot - if tex.is_some() { 12.0 } else { 8.0 });
-        let w = Color::new(1.0, 1.0, 1.0, a);
-        px(gx, gy, w);
-        px(gx - 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx + 1.0, gy, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx, gy - 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
-        px(gx, gy + 1.0, Color::new(1.0, 1.0, 1.0, a * 0.7));
+    let _ = px;
+    break_glint(
+        c,
+        vec2(cx - 3.0, foot - if tex.is_some() { 12.0 } else { 8.0 }),
+        time,
+    );
+}
+
+/// 부술 수 있다는 약속(0205): 2.5초마다 0.25초 십자 반짝, `seed` 자리마다 어긋나게. 부술 것·흰 실 그물(0346)이 같이 쓴다.
+pub(super) fn break_glint(seed: Vec2, at: Vec2, time: f32) {
+    let ph = (time / 2.5 + (seed.x * 0.37 + seed.y * 0.61).fract()).fract();
+    if ph >= 0.1 {
+        return;
     }
+    let a = 1.0 - (ph / 0.1 - 0.5).abs() * 2.0;
+    let (gx, gy) = (at.x.round(), at.y.round());
+    let px =
+        |x: f32, y: f32, k: f32| draw_rectangle(x, y, 1.0, 1.0, Color::new(1.0, 1.0, 1.0, a * k));
+    px(gx, gy, 1.0);
+    px(gx - 1.0, gy, 0.7);
+    px(gx + 1.0, gy, 0.7);
+    px(gx, gy - 1.0, 0.7);
+    px(gx, gy + 1.0, 0.7);
 }
 
 /// 부술 수 있는 것의 `props.png` 칸.
