@@ -58,6 +58,15 @@ pub use shadow::*;
 use sorted::*;
 use wild::*;
 
+/// 싸우는 곳의 바닥인가(0346): 길의 굴·가장 깊은 곳의 격자 지도. 굽기와 어둠 뒤 다시 그리는 버섯이 같이 본다.
+pub(super) fn den_floor(w: &World) -> bool {
+    w.room.grid.is_some()
+        && matches!(
+            w.adv.place,
+            crate::adventure::Place::Dungeon | crate::adventure::Place::Deep
+        )
+}
+
 fn vw() -> u32 {
     crate::view::w() as u32
 }
@@ -420,8 +429,11 @@ impl Renderer {
                     .map(|s| s.0)
                     .chain(w.room.pools.iter().copied())
                     .collect();
+                let den = den_floor(w);
                 let key = crate::terrain::key(g, w.biome, &paths)
                     ^ u64::from(sunny_img.is_some())
+                    ^ (u64::from(den) << 2)
+                    ^ (u64::from(art.den_img.is_some()) << 3)
                     ^ crate::terrain::water_key(&water)
                     ^ (u64::from(art.plants_img.is_some()) << 1)
                     ^ ((w.room.cliff as u64) << 2);
@@ -434,6 +446,8 @@ impl Renderer {
                         self.baking = Some((
                             key,
                             crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
+                                .in_den(den)
+                                .with_den_art(art.den_img.as_ref())
                                 .with_water(&water)
                                 .with_wild(art.plants_img.as_ref())
                                 .with_cliff(w.room.cliff),

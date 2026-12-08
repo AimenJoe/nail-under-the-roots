@@ -73,7 +73,9 @@ mod terrain;
 mod tuning;
 mod tutorial;
 mod ui;
+mod uikit;
 mod ventures;
+mod vfx;
 mod view;
 mod village;
 mod village_notes;
@@ -157,6 +159,8 @@ async fn main() {
     }
     let mut files: Vec<String> = font_files.iter().map(|f| f.to_string()).collect();
     files.extend(art::Art::files());
+    files.extend(vfx::files());
+    files.extend(uikit::files());
     files.extend(sfx::Sfx::files());
     // 받은 뒤 남은 단계: 그림 만들기, 소리 풀기.
     loading::prefetch(&files, 2).await;
@@ -171,6 +175,8 @@ async fn main() {
         }
     }
     let art = art::Art::load().await;
+    vfx::load().await;
+    uikit::load().await;
     if art.is_none() {
         eprintln!("그림 에셋(assets/art) 로드 실패: 도형으로 그린다");
     }

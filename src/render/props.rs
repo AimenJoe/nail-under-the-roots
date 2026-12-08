@@ -66,6 +66,7 @@ pub(super) fn decor_src(d: Decor) -> Rect {
 /// 바닥 칸마다 (x, y, 장식). 방 그림은 칸 해시로 정해져 프레임마다 같다. 격자 방은 보이는 바닥 칸만.
 pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
     let mut out = Vec::new();
+    let den = super::den_floor(w);
     let (cx0, cy0, cx1, cy1) = match &w.room.grid {
         Some(_) => {
             let (x0, y0) = (
@@ -102,7 +103,7 @@ pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
                 continue;
             }
             // 구운 지도와 같은 자리(무리 밀도·어긋남, terrain.rs).
-            if let Some((d, ox, oy)) = crate::terrain::decor_at(w.biome, cx, cy) {
+            if let Some((d, ox, oy)) = crate::terrain::decor_at(w.biome, cx, cy, den) {
                 out.push((cx as f32 * 16.0 + ox, cy as f32 * 16.0 + oy, d));
             }
         }
