@@ -589,6 +589,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     draw_bori_at(art, at, left, false, w.time);
                     return;
                 }
+                // 황새는 표에 서지 않는다 — 몸은 월드의 주인이 그린다(0352).
+                crate::lore::Folk::Dudu => return,
             };
             draw_critter_at(art, row, at, left, false, w.time);
         }

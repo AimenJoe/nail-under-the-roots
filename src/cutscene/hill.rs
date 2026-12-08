@@ -46,15 +46,52 @@ pub fn rami_first(w: &World) -> Cutscene {
     scene(w, beats)
 }
 
-/// 라미의 한마디(H-1 뒤): 말 걸 때마다 차례로.
+/// 라미의 한마디(H-1 뒤): 말 걸 때마다 차례로. 어디서 무엇을 기다리는지에 따라 줄이 다르다(0352) —
+/// 어귀에서 친구들을 기다릴 때 · 마루 끝에서 황새 싸움을 지켜볼 때 · 둥지가 풀린 뒤 표지를 가리킬 때.
 pub fn rami_chat(w: &World, turn: usize) -> Cutscene {
-    const LINES: [(Tr, Face); 3] = [
+    use crate::ventures::Stage;
+    const WAIT: [(Tr, Face); 3] = [
         (|s| s.rami_c1, Face::Happy),
         (|s| s.rami_c2, Face::Normal),
         (|s| s.rami_c3, Face::Determined),
     ];
-    let (text, face) = LINES[turn % LINES.len()];
+    const WATCH: [(Tr, Face); 2] = [
+        (|s| s.rami_s1, Face::Worried),
+        (|s| s.rami_s2, Face::Determined),
+    ];
+    const CALM: [(Tr, Face); 2] = [(|s| s.rami_d1, Face::Worried), (|s| s.rami_d2, Face::Happy)];
+    let lines: &[(Tr, Face)] = match w.adv.lore.stage("stork") {
+        Stage::NotYet => &WAIT,
+        Stage::Doing => &WATCH,
+        Stage::Done => &CALM,
+    };
+    let (text, face) = lines[turn % lines.len()];
     talk(w, &[(Speaker::Rami, text, face)])
+}
+
+/// 풀린 뒤의 황새(0352, `regions.md` "말 걸면 딱딱"): 황새는 말하지 않는다 — 부리를 딱딱 치고, 포포가 제멋대로 옮긴다.
+/// 말 걸 때마다 차례로.
+pub fn dudu_chat(w: &World, turn: usize) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::Popo;
+    // 들판은 풀린 뒤 모모·도토로도 걷는다(0330) — 플레이어 배우의 말은 두지 않는다.
+    let at = w
+        .enemies
+        .iter()
+        .find(|e| e.kind == crate::enemy::Kind::Stork)
+        .map_or(w.player.pos, |e| e.pos);
+    let clack = || {
+        Beat::Do(Step::Cue {
+            cue: Cue::Clack,
+            at,
+        })
+    };
+    let beats = match turn % 3 {
+        0 => vec![clack(), n(|s| s.dudu_n), s(Popo, H, |s| s.dudu_1)],
+        1 => vec![clack(), s(Popo, N, |s| s.dudu_2)],
+        _ => vec![clack(), s(Popo, Wo, |s| s.dudu_3), s(Popo, H, |s| s.dudu_4)],
+    };
+    scene(w, beats)
 }
 
 /// H-2: 포포가 읽은 것(`lore::READS` 번호). `seeds_done`이면 이 읽기로 낯선 씨앗 셋을 다 읽었다.
@@ -420,6 +457,27 @@ mod tests {
             let c = rami_chat(&w, t);
             play(&mut w, c);
         }
+        // 라미의 한마디는 황새 일의 단계마다 다르다, 황새의 딱딱은 셋(0352).
+        for stage in ["herd", "stork"] {
+            let mut p = crate::profile::Profile::default();
+            let v = crate::ventures::get(stage).unwrap();
+            crate::ventures::start(&mut p, v);
+            if stage == "stork" {
+                crate::ventures::finish(&mut p, v);
+            } else {
+                crate::ventures::start(&mut p, crate::ventures::get("stork").unwrap());
+            }
+            w.adv.lore = lore::Lore::of(&p);
+            for t in 0..2 {
+                let c = rami_chat(&w, t);
+                play(&mut w, c);
+            }
+        }
+        for t in 0..3 {
+            let c = dudu_chat(&w, t);
+            play(&mut w, c);
+        }
+        w.adv.lore = lore::Lore::default();
         let c = home(&w);
         play(&mut w, c);
         for t in 0..2 {

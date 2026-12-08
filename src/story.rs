@@ -599,6 +599,32 @@ pub const LINES: &[Line] = &[
         needs: &[Flag(key::TRUE_ENDING)],
         once: true,
     },
+    // 2장 햇볕 언덕이 풀린 뒤(0352, `regions.md` "마을: 보리·모모·토끼풀 가족의 한마디"): 원정대 귀환(H-8)을 본 뒤 한 번씩.
+    // 참 엔딩 조건을 같이 걸어 할매 줄(조건 하나)보다 먼저 — 다녀온 이야기가 먼저다.
+    Line {
+        id: "c2_hill_bori",
+        when: When::TalkBori,
+        who: Speaker::Bori,
+        text: |s| s.c2_hill_bori,
+        needs: &[Flag(crate::lore::HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
+    Line {
+        id: "c2_hill_momo",
+        when: When::TalkMomo,
+        who: Speaker::Momo,
+        text: |s| s.c2_hill_momo,
+        needs: &[Flag(crate::lore::HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
+    Line {
+        id: "c2_hill_clover",
+        when: When::TalkClover,
+        who: Speaker::Clover,
+        text: |s| s.c2_hill_clover,
+        needs: &[Flag(crate::lore::HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
     Line {
         id: "clover_t_halmae",
         when: When::TalkClover,

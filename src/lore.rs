@@ -15,6 +15,9 @@ pub enum Folk {
     Momo,
     /// 보리(들쥐 대장, 이웃): 언덕이 풀리면 원정대를 맞으러 길머리까지 나와 있다(H-8, 0350 — 귀환을 본 뒤엔 마을로).
     Bori,
+    /// 황새 두두(0352): 둥지를 푼 뒤 외나무 아래에서 둥지를 다시 짓는다. 말을 걸면 부리를 딱딱 — 포포가 옮긴다.
+    /// 서 있는 자리는 표(`STANDS`)가 아니라 월드의 주인(`World::keeper_calm_at`).
+    Dudu,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -255,12 +258,15 @@ pub enum Meet {
     Home,
     /// 귀환 뒤 판자 곁의 라미: 짧은 한마디(차례로).
     RamiBoard,
+    /// 풀린 뒤의 황새(0352): 딱딱(차례로).
+    DuduChat,
 }
 
 pub fn meet(who: Folk, l: &Lore) -> Meet {
     let back = l.stage("mark") == Stage::Done;
     match who {
         Folk::Bori => Meet::Home,
+        Folk::Dudu => Meet::DuduChat,
         Folk::Rami if back && l.home() => Meet::RamiBoard,
         Folk::Rami | Folk::Momo if back => Meet::Home,
         Folk::Rami if l.stage("tracks") == Stage::NotYet => Meet::RamiFirst,
@@ -275,7 +281,7 @@ pub fn meet(who: Folk, l: &Lore) -> Meet {
 pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
     let (id, start) = match m {
         Meet::RamiFirst => ("tracks", true),
-        Meet::RamiChat | Meet::RamiBoard => return false,
+        Meet::RamiChat | Meet::RamiBoard | Meet::DuduChat => return false,
         Meet::Home => return p.set(HOME_KEY),
         Meet::MomoFirst => ("tracks", false),
         Meet::MomoHerd => ("herd", true),

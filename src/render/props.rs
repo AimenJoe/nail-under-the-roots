@@ -298,6 +298,7 @@ pub(super) fn draw_grid_art(
     }
     draw_grass_bed(w, cam);
     draw_guard(w);
+    draw_herd_home(w);
     draw_yard(w);
     draw_reads(w);
     let (x0, y0) = (

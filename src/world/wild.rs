@@ -584,6 +584,24 @@ impl World {
             .collect()
     }
 
+    /// 풀린 뒤 둥지를 다시 짓는 황새의 자리(0352) — 말 걸기. 싸움이 끝난 바로 그 자리에서도(주저앉은 채).
+    pub fn keeper_calm_at(&self) -> Option<Vec2> {
+        let calm = self.yard.as_ref().is_some_and(|y| y.calm);
+        self.enemies
+            .iter()
+            .find(|e| calm && e.alive && e.spent && e.kind == Kind::Stork)
+            .map(|e| e.pos)
+    }
+
+    /// 풀려난 무리가 사는 자리(0352, `regions.md` 풀린 뒤 "주민들이 여러 갈래로 다닌다"): 지키기도 끝나고 주인도 풀린
+    /// 지역의 지킬 것 자리(땅 층 `4`). 무리는 그림만이다 — 거기서 여러 쪽으로 흩어졌다 돌아온다(`render/wild.rs`).
+    pub fn herd_home(&self) -> Option<Vec2> {
+        let calm = self.yard.as_ref().is_some_and(|y| y.calm);
+        (calm && self.has_fact(Fact::GuardEnded))
+            .then(|| self.wild_mark('4'))
+            .flatten()
+    }
+
     /// 라미의 판자가 선 자리(H-8 뒤, 0351, `lore::board_at`) — 발 자리(칸 아래끝).
     pub fn board_here(&self) -> Option<Vec2> {
         let site = crate::lore::site_of(self.adv.region)?;
@@ -793,9 +811,9 @@ impl World {
             e.facing = vec2(0.0, 1.0);
             e.apply_knots(self.knots, self.tell_mul);
             if calm {
+                // 풀린 뒤(0352): 주저앉은 채가 아니라 둥지 앞에서 가지를 다시 끼운다(칸 `STORK_TWIG` — 자는 표시 없음).
                 e.hp = 0;
                 e.spent = true;
-                e.asleep = false;
                 e.state = crate::enemy::State::Rest { time: 0.0 };
             }
             self.enemies.push(e);

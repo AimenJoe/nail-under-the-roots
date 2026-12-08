@@ -574,7 +574,7 @@ strings! {
     // 외나무 마루(0349, script.md H-5·H-6): 황새의 이름 카드 card_stork, hill5_*·hill6_*
     card_stork, hill5_n1, hill5_1, hill5_2, hill5_3, hill5_4, hill5_5, hill5_n2, hill5_6, hill6_n1, hill6_n2, hill6_1, hill6_2, hill6_3, hill6_n3, hill6_4, hill6_5, hill6_n4, hill6_6, hill6_7, hill6_8, hill6_9, hill6_10, hill6_11, hill6_n5, hill6_12, hill6_13,
     // 바람 아래의 표지·원정대 귀환(0351, script.md H-7·H-8): hill7_*·hill8_*, 판자 곁 라미 rami_b*
-    hill7_1, hill7_2, hill7_3, hill7_4, hill7_n1, hill7_5, hill7_6, hill7_7, hill7_8, hill7_n2, hill8_1, hill8_2, hill8_3, hill8_n1, hill8_4, hill8_5, hill8_6, rami_b1, rami_b2,
+    hill7_1, hill7_2, hill7_3, hill7_4, hill7_n1, hill7_5, hill7_6, hill7_7, hill7_8, hill7_n2, hill8_1, hill8_2, hill8_3, hill8_n1, hill8_4, hill8_5, hill8_6, rami_b1, rami_b2, rami_s1, rami_s2, rami_d1, rami_d2, dudu_n, dudu_1, dudu_2, dudu_3, dudu_4, c2_hill_bori, c2_hill_momo, c2_hill_clover,
 }
 
 #[cfg(test)]

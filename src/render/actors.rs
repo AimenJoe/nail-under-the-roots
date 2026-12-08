@@ -1583,7 +1583,8 @@ pub(super) fn draw_enemy(
     let stork = e.kind == crate::enemy::Kind::Stork;
     if stork {
         frame = match e.state {
-            _ if e.spent => F::DOWN,
+            // 막 주저앉은 황새만 주저앉은 칸 — 다시 와 보면(기록이 풀림) 둥지를 다시 짓고 있다(0352).
+            _ if e.spent && !e.asleep => F::DOWN,
             _ if e.asleep => F::STORK_TWIG,
             enemy::State::Stunned { .. } => F::STORK_STUCK,
             enemy::State::Thump { .. } => F::STORK_SWEEP,

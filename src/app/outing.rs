@@ -185,6 +185,10 @@ impl App {
             Meet::MomoFirst => cutscene::hill_momo(&self.world),
             Meet::MomoHerd => cutscene::herd_open(&self.world),
             Meet::Home => cutscene::hill_home(&self.world),
+            Meet::DuduChat => {
+                self.folk_n += 1;
+                cutscene::hill_dudu_chat(&self.world, self.folk_n - 1)
+            }
             Meet::RamiBoard => {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)

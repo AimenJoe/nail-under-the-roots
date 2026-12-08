@@ -324,6 +324,54 @@ pub(super) fn draw_guard(w: &World) {
     }
 }
 
+/// 풀린 뒤의 무리(0352): 지킬 것 자리에서 여섯이 저마다 다른 쪽으로 걸어 나갔다 돌아온다(갈래마다 박자가 다르다).
+/// 길은 그 쪽으로 벽에 닿기 전까지(`HERD_ROAM` 안) — 벽을 넘지 않는다. 그림은 지키기의 벌레 그대로, 걷는 동안 통통.
+pub(super) fn draw_herd_home(w: &World) {
+    const HERD_ROAM: f32 = 52.0;
+    let Some(c) = w.herd_home() else { return };
+    for i in 0..6 {
+        let a = i as f32 * 1.05 + 0.3;
+        let dir = vec2(a.cos(), a.sin() * 0.8).normalize();
+        let mut reach = 0.0;
+        while reach < HERD_ROAM && !w.room.is_solid(c + dir * (reach + 4.0), 3.0) {
+            reach += 4.0;
+        }
+        let period = 7.0 + i as f32 * 1.3;
+        let ph = ((w.time + i as f32 * 2.7) / period).fract();
+        // 나가며 걷고(0..0.4) · 잠깐 서고 · 돌아오며 걷고(0.5..0.9) · 잠깐 선다.
+        let (k, walking) = match ph {
+            p if p < 0.4 => (p / 0.4, true),
+            p if p < 0.5 => (1.0, false),
+            p if p < 0.9 => (1.0 - (p - 0.5) / 0.4, true),
+            _ => (0.0, false),
+        };
+        let hop = if walking {
+            ((w.time * 9.0 + i as f32).sin().abs() * 1.5).round()
+        } else {
+            0.0
+        };
+        let p = (c + dir * reach * k).round() - vec2(0.0, hop);
+        draw_ellipse(
+            p.x,
+            p.y + 3.0 + hop,
+            3.0,
+            1.2,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.25),
+        );
+        draw_rectangle(p.x - 3.0, p.y - 2.0, 6.0, 4.0, HERD_EDGE);
+        draw_rectangle(p.x - 2.0, p.y - 3.0, 4.0, 6.0, HERD_EDGE);
+        draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, HERD);
+        draw_rectangle(p.x - 2.0, p.y - 2.0, 2.0, 1.0, HERD_LIT);
+        let eye = if dir.x < 0.0 && ph < 0.5 || dir.x >= 0.0 && ph >= 0.5 {
+            -2.0
+        } else {
+            1.0
+        };
+        draw_rectangle(p.x + eye, p.y - 1.0, 1.0, 1.0, HERD_EYE);
+    }
+}
+
 const SEED: Color = Color::new(0.80, 0.56, 0.26, 1.0);
 const SEED_LIT: Color = Color::new(0.98, 0.84, 0.52, 1.0);
 const SEED_EDGE: Color = Color::new(0.30, 0.18, 0.10, 1.0);
@@ -592,6 +640,9 @@ pub(super) fn draw_yard(w: &World) {
 /// 끊긴다 — 어디에 서면 되는지가 보인다. 배우 위에 그린다.
 pub(super) fn draw_gust(w: &World, cam: Vec2) {
     let Some(y) = w.yard.as_ref() else { return };
+    if y.calm {
+        draw_breeze(w, cam);
+    }
     for (i, b) in y.branches.iter().enumerate() {
         if let Some(k) = b.falling() {
             draw_branch(b.pos, (1.0 - k) * 120.0, i as f32 * 2.1 + b.pos.x * 0.07);
@@ -627,6 +678,30 @@ pub(super) fn draw_gust(w: &World, cam: Vec2) {
         }
         for j in (1..=len).rev() {
             let q = (p - dir * j as f32).round();
+            draw_rectangle(q.x, q.y, 1.0, 1.0, GUST_TAIL);
+        }
+        let q = p.round();
+        draw_rectangle(q.x, q.y, 1.0, 1.0, GUST);
+    }
+}
+
+/// 풀린 뒤 마루를 넘는 약한 바람 한 줄(0352, `regions.md`): 주인 자리 높이의 띠(±`BAND`)를 풀 부스러기가 천천히 동쪽으로
+/// 흘러간다. 밀지 않는다 — 그림만. 날갯바람(260px/s·꼬리 10)보다 훨씬 느리고 짧게, 수도 적게.
+fn draw_breeze(w: &World, cam: Vec2) {
+    const BAND: f32 = 28.0;
+    let Some(k) = w.keeper.as_ref() else { return };
+    let span = 400.0;
+    for i in 0..9 {
+        let h = hash(i, 11, 53) as f32;
+        let x = cam.x - 40.0 + ((w.time * (22.0 + (h % 13.0)) + h % 701.0) % span);
+        let y = k.at.y - 20.0 + ((h / 701.0) % (BAND * 2.0)) - BAND
+            + (w.time * 1.3 + i as f32).sin() * 3.0;
+        let p = vec2(x, y);
+        if w.room.is_solid(p, 0.0) {
+            continue;
+        }
+        for j in 1..=3 {
+            let q = (p - vec2(j as f32 * 1.5, 0.0)).round();
             draw_rectangle(q.x, q.y, 1.0, 1.0, GUST_TAIL);
         }
         let q = p.round();

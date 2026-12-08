@@ -170,6 +170,8 @@ pub enum Cue {
     RootOpen,
     /// 휙 — 맴도는 바람 한 줄기(2장 H-2, 0342): 풀 부스러기가 둘레를 돌며 날리고 바람 소리.
     Gust,
+    /// 딱딱 — 풀린 뒤의 황새가 부리를 친다(0352): 나무 두드리는 소리 둘과 부리 끝에 작은 흰 점 둘.
+    Clack,
     /// 라미의 판자를 걷는다(false)·세운다(true, 흙먼지 조금) — H-8(0351). 기록이 정한 판자를 장면 동안만 가린다.
     Board(bool),
 }
@@ -695,6 +697,20 @@ impl World {
                             color: super::wild::GRASS_CHAFF,
                         },
                     });
+                }
+            }
+            Cue::Clack => {
+                self.juice.audio.play(sfx::Id::BeatTick);
+                self.juice.audio.play(sfx::Id::WallHit);
+                // 부리는 몸(발 자리)보다 높이, 바라보는 쪽 — 64칸 황새의 머리 언저리.
+                for k in 0..2 {
+                    let mut g = glint(
+                        at + vec2(10.0 + 3.0 * k as f32, -34.0 - 2.0 * k as f32),
+                        WHITE,
+                        0.3,
+                    );
+                    g.time = -0.12 * k as f32;
+                    self.juice.fx.push(g);
                 }
             }
             Cue::Sparkle => {

@@ -660,6 +660,9 @@ impl World {
             if let Some((who, _)) = self.folk_here().into_iter().find(|(_, q)| near(*q)) {
                 return Some(Interact::Meet(who));
             }
+            if self.keeper_calm_at().is_some_and(near) {
+                return Some(Interact::Meet(crate::lore::Folk::Dudu));
+            }
             if self.reading.is_none_or(|r| r.told) {
                 if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
                     return Some(Interact::Read(i));
@@ -773,6 +776,9 @@ impl World {
         }
         for (_, q) in self.folk_here() {
             consider(q, 18.0);
+        }
+        if let Some(q) = self.keeper_calm_at() {
+            consider(q, 40.0);
         }
         for (_, q) in self.reads_here() {
             consider(q, 8.0);
