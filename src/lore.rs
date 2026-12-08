@@ -2,7 +2,7 @@
 //! 누가 어디에 서 있고 어느 읽을 것이 아직 남았는지는 **기록의 함수** `Lore::of` — 월드는 기록을 모르고 이 값만 든다
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
-use crate::atlas::{self, HILL};
+use crate::atlas::{self, HEAD, HILL};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 
@@ -13,6 +13,8 @@ pub enum Folk {
     Rami,
     /// 모모: 뿌리 문에서 먼저 뛰어 나가 맴도는 들판에 먼저 와 있다(H-3).
     Momo,
+    /// 보리(들쥐 대장, 이웃): 언덕이 풀리면 원정대를 맞으러 길머리까지 나와 있다(H-8, 0350 — 귀환을 본 뒤엔 마을로).
+    Bori,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -23,34 +25,51 @@ pub struct Read {
     pub site: usize,
     /// 땅 층의 글자.
     pub mark: char,
+    /// 읽을 수 있게 되는 때(그 전엔 그냥 돌·풀).
+    pub open: fn(&Lore) -> bool,
 }
 
-pub const READS: [Read; 4] = [
+pub const READS: [Read; 5] = [
     // 햇볕 언덕(`tracks`): 낯선 씨앗 셋(어귀·큰 풀밭·들판 가)과 맴도는 발자국.
     Read {
         id: "hill.seed.mouth",
         site: HILL,
         mark: 'x',
+        open: |_| true,
     },
     Read {
         id: "hill.seed.grass",
         site: HILL,
         mark: 'y',
+        open: |_| true,
     },
     Read {
         id: "hill.seed.edge",
         site: HILL,
         mark: 'z',
+        open: |_| true,
     },
     Read {
         id: "hill.circling",
         site: HILL,
         mark: 'V',
+        open: |_| true,
+    },
+    // 둥지가 있던 자리 밑의 오래된 돌(H-7 `mark`, 0351): 황새가 둥지를 푼 뒤에야 드러난다.
+    Read {
+        id: "hill.mark",
+        site: HILL,
+        mark: 'N',
+        open: |l| l.stage("stork") == Stage::Done,
     },
 ];
 
 /// 맴도는 발자국(`READS` 번호): 읽으면 모모가 들판에 와 있다.
 pub const CIRCLING: usize = 3;
+/// 바람 아래의 표지(`READS` 번호): 읽으면 `mark`가 시작되고 끝난다(H-7).
+pub const MARK: usize = 4;
+/// 원정대 귀환(H-8)을 본 기록 — 보리·모모는 길머리를 떠나고 라미는 판자 곁에 남는다. 키는 바꾸지 않는다(0041).
+pub const HOME_KEY: &str = "c2.met.hill.home";
 /// 언덕의 낯선 씨앗 셋(`READS` 번호): 셋을 다 읽은 그 읽기 끝에 포포가 한 줄 더(H-2).
 pub const SEEDS: [usize; 3] = [0, 1, 2];
 
@@ -66,7 +85,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 4] = [
+pub const STANDS: [Stand; 7] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -96,7 +115,35 @@ pub const STANDS: [Stand; 4] = [
         mark: 'Q',
         here: |l| l.stage("tracks") == Stage::Done && l.stage("herd") == Stage::NotYet,
     },
+    // 원정대 귀환(H-8, 0351): 표지를 읽고(`mark` 끝) 길머리로 오면 보리가 문 밖까지 나와 있고, 모모·라미가 먼저 와 있다.
+    // 셋 중 누구에게 말을 걸어도 H-8. 본 뒤엔 보리·모모는 마을로, 라미는 판자 곁에 남는다.
+    Stand {
+        who: Folk::Bori,
+        site: HEAD,
+        mark: 'A',
+        here: |l| l.stage("mark") == Stage::Done && !l.home(),
+    },
+    Stand {
+        who: Folk::Momo,
+        site: HEAD,
+        mark: 'C',
+        here: |l| l.stage("mark") == Stage::Done && !l.home(),
+    },
+    Stand {
+        who: Folk::Rami,
+        site: HEAD,
+        mark: 'Z',
+        here: |l| l.stage("mark") == Stage::Done,
+    },
 ];
+
+/// 라미의 판자(H-8 뒤): 길머리의 땅 층 글자 `E`에 선다.
+pub const BOARD_MARK: char = 'E';
+
+/// 이 자리에 라미의 판자가 서 있나(원정대 귀환을 본 뒤의 길머리).
+pub fn board_at(site: usize, l: &Lore) -> bool {
+    site == HEAD && l.home()
+}
 
 /// 이 자리의 들판에 함께 걷는 이(S11 T3 "사건이 정한 때부터 그 지역이 풀릴 때까지"): 언덕은 `herd`가 시작되면 모모,
 /// 황새 일이 끝나면 떠난다. 월드는 이것으로 동행을 세운다(`World::sync_companion`).
@@ -153,6 +200,7 @@ pub fn guard_open(site: Option<usize>, l: &Lore) -> bool {
 pub struct Lore {
     stages: [u8; VENTURES.len()],
     found: u32,
+    home: bool,
 }
 
 impl Lore {
@@ -166,6 +214,7 @@ impl Lore {
                 l.found |= 1 << i;
             }
         }
+        l.home = p.flag(HOME_KEY);
         l
     }
 
@@ -184,6 +233,11 @@ impl Lore {
     pub fn found(&self, read: usize) -> bool {
         self.found & (1 << read) != 0
     }
+
+    /// 원정대 귀환(H-8)을 봤다.
+    pub fn home(&self) -> bool {
+        self.home
+    }
 }
 
 /// 말을 걸면 하는 일.
@@ -197,10 +251,18 @@ pub enum Meet {
     MomoFirst,
     /// 둥지 어귀의 모모(H-4 처음, 0347): `herd`가 시작된다 — 모모가 동행이 되고 지키기가 열린다.
     MomoHerd,
+    /// 길머리의 보리·모모·라미(H-8, 0351): 원정대 귀환. 기록 `HOME_KEY`.
+    Home,
+    /// 귀환 뒤 판자 곁의 라미: 짧은 한마디(차례로).
+    RamiBoard,
 }
 
 pub fn meet(who: Folk, l: &Lore) -> Meet {
+    let back = l.stage("mark") == Stage::Done;
     match who {
+        Folk::Bori => Meet::Home,
+        Folk::Rami if back && l.home() => Meet::RamiBoard,
+        Folk::Rami | Folk::Momo if back => Meet::Home,
         Folk::Rami if l.stage("tracks") == Stage::NotYet => Meet::RamiFirst,
         Folk::Rami => Meet::RamiChat,
         Folk::Momo if l.stage("tracks") < Stage::Done => Meet::MomoFirst,
@@ -213,7 +275,8 @@ pub fn meet(who: Folk, l: &Lore) -> Meet {
 pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
     let (id, start) = match m {
         Meet::RamiFirst => ("tracks", true),
-        Meet::RamiChat => return false,
+        Meet::RamiChat | Meet::RamiBoard => return false,
+        Meet::Home => return p.set(HOME_KEY),
         Meet::MomoFirst => ("tracks", false),
         Meet::MomoHerd => ("herd", true),
     };
@@ -240,15 +303,14 @@ pub fn unread_at(site: usize, l: &Lore) -> impl Iterator<Item = (usize, char)> +
     READS
         .iter()
         .enumerate()
-        .filter(move |(i, r)| r.site == site && !l.found(*i))
+        .filter(move |(i, r)| r.site == site && !l.found(*i) && (r.open)(l))
         .map(|(i, r)| (i, r.mark))
 }
 
 /// 지역 지도(`wild::REGIONS` 번호)의 자리.
 pub fn site_of(region: Option<usize>) -> Option<usize> {
-    region
-        .and_then(atlas::site_of_region)
-        .filter(|&s| atlas::SITES[s].id.is_some())
+    // 길머리(`HEAD`)처럼 사건이 없는 자리도 — 사람이 설 수 있다(H-8, 0351).
+    region.and_then(atlas::site_of_region)
 }
 
 #[cfg(test)]
@@ -309,6 +371,55 @@ mod tests {
         assert_eq!(rami(&p), vec!['J']);
         assert!(companion_at(HILL, &Lore::of(&p)).is_none());
         assert_eq!(keeper_at(None, &Lore::default()), Keeper::Fighting);
+    }
+
+    /// 바람 아래의 표지(0351): 황새 일이 끝나야 읽을 것이 되고, 표지 사건이 끝나면 라미는 마루를 떠나 길머리로 —
+    /// 보리·모모와 함께 맞는다(누구에게 말을 걸어도 귀환). 귀환을 본 뒤엔 라미만 판자 곁에 남는다.
+    #[test]
+    fn the_mark_opens_after_the_stork_and_the_expedition_comes_home() {
+        let mut p = Profile::default();
+        for id in ["tracks", "herd", "stork"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            if id == "stork" {
+                assert!(
+                    unread_at(HILL, &Lore::of(&p)).all(|(i, _)| i != MARK),
+                    "황새와 싸우는 동안엔 그냥 돌"
+                );
+            }
+            ventures::finish(&mut p, v);
+        }
+        for i in 0..MARK {
+            p.set(&find_key(READS[i].id));
+        }
+        assert_eq!(
+            unread_at(HILL, &Lore::of(&p)).collect::<Vec<_>>(),
+            vec![(MARK, 'N')]
+        );
+        let at = |p: &Profile, site| stands_at(site, &Lore::of(p)).collect::<Vec<_>>();
+        assert!(at(&p, HEAD).is_empty(), "표지 전엔 길머리에 아무도");
+        let mark = ventures::get("mark").unwrap();
+        ventures::start(&mut p, mark);
+        ventures::finish(&mut p, mark);
+        assert!(
+            at(&p, HILL).iter().all(|s| s.0 != Folk::Rami),
+            "라미는 마루를 떠났다"
+        );
+        assert_eq!(
+            at(&p, HEAD),
+            vec![(Folk::Bori, 'A'), (Folk::Momo, 'C'), (Folk::Rami, 'Z')]
+        );
+        let l = Lore::of(&p);
+        for who in [Folk::Bori, Folk::Momo, Folk::Rami] {
+            assert_eq!(meet(who, &l), Meet::Home, "{who:?}");
+        }
+        assert!(!board_at(HEAD, &l));
+        assert!(record_meet(&mut p, Meet::Home));
+        assert!(!record_meet(&mut p, Meet::Home), "한 번");
+        let l = Lore::of(&p);
+        assert_eq!(at(&p, HEAD), vec![(Folk::Rami, 'Z')]);
+        assert_eq!(meet(Folk::Rami, &l), Meet::RamiBoard);
+        assert!(board_at(HEAD, &l) && !board_at(HILL, &l));
     }
 
     /// 언덕의 `tracks`: 라미와 처음 → 하는 중, 발자국을 읽으면 모모가 서고, 모모를 만나면 끝(모모는 자리를 뜬다).

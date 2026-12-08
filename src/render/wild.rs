@@ -349,7 +349,9 @@ pub(super) fn draw_reads(w: &World) {
         let c = at.round();
         let open = unread.iter().any(|(k, _)| *k == i);
         let reading = w.reading.is_some_and(|q| q.read == i && !q.told);
-        if i == crate::lore::CIRCLING {
+        if i == crate::lore::MARK {
+            draw_mark_stone(w, c, w.adv.lore.found(i));
+        } else if i == crate::lore::CIRCLING {
             for k in 0..12 {
                 let a = k as f32 / 12.0 * std::f32::consts::TAU;
                 let p = (c + vec2(a.cos() * 15.0, a.sin() * 8.0)).round();
@@ -375,6 +377,109 @@ pub(super) fn draw_reads(w: &World) {
 }
 
 const SEED_SHADOW: Color = Color::new(0.20, 0.36, 0.16, 1.0);
+
+const STONE: Color = Color::new(0.62, 0.62, 0.58, 1.0);
+const STONE_LIT: Color = Color::new(0.76, 0.76, 0.70, 1.0);
+const STONE_EDGE: Color = Color::new(0.30, 0.30, 0.30, 1.0);
+const CARVE: Color = Color::new(0.38, 0.38, 0.36, 1.0);
+const GROOVE: Color = Color::new(0.30, 0.22, 0.14, 1.0);
+const GROOVE_LIT: Color = Color::new(0.58, 0.74, 0.86, 1.0);
+
+/// 바람 아래의 표지(H-7, 0351, 임시 코드 그림): 둥지가 있던 자리 밑의 납작한 돌, 선 셋이 물방울 하나로 모이는 새김.
+/// 읽은 뒤엔 돌에서 마루 동쪽 끝(전망 자리 `5`)까지 홈이 드러나고, 홈 바닥에 물빛이 한 점씩 흘러간다. 모두 불투명한 점.
+fn draw_mark_stone(w: &World, c: Vec2, read: bool) {
+    // 돌: 13×8, 위 왼쪽이 밝다.
+    draw_rectangle(c.x - 6.0, c.y - 3.0, 13.0, 7.0, STONE_EDGE);
+    draw_rectangle(c.x - 5.0, c.y - 4.0, 11.0, 9.0, STONE_EDGE);
+    draw_rectangle(c.x - 5.0, c.y - 3.0, 11.0, 7.0, STONE);
+    draw_rectangle(c.x - 4.0, c.y - 3.0, 6.0, 1.0, STONE_LIT);
+    // 새김: 위의 선 셋이 아래 가운데 물방울로.
+    for (x0, dx) in [(-3.0, 1.0), (0.0, 0.0), (3.0, -1.0)] {
+        draw_rectangle(c.x + x0, c.y - 2.0, 1.0, 1.0, CARVE);
+        draw_rectangle(c.x + x0 + dx, c.y - 1.0, 1.0, 1.0, CARVE);
+    }
+    draw_rectangle(c.x, c.y, 1.0, 1.0, CARVE);
+    draw_rectangle(c.x - 1.0, c.y + 1.0, 3.0, 2.0, CARVE);
+    if !read {
+        return;
+    }
+    let Some(edge) = w.wild_marks.iter().find(|(m, _)| *m == '5').map(|m| m.1) else {
+        return;
+    };
+    // 홈: 돌 오른쪽에서 동쪽으로 곧게, 끝에서 전망 자리로 꺾인다(2px 짙은 홈 + 아랫줄 그림자 없이 — 파인 자국).
+    let y = (c.y + 1.0).round();
+    let x0 = c.x + 7.0;
+    let x1 = edge.x.round();
+    let mut x = x0;
+    while x < x1 {
+        let wob = if ((x / 7.0) as i32) % 3 == 1 {
+            1.0
+        } else {
+            0.0
+        };
+        draw_rectangle(x, y + wob, 1.0, 2.0, GROOVE);
+        x += 1.0;
+    }
+    let (ya, yb) = (y.min(edge.y.round()), y.max(edge.y.round()));
+    draw_rectangle(x1, ya, 2.0, yb - ya + 2.0, GROOVE);
+    // 홈 바닥의 물빛 점 셋이 동쪽으로 흐른다(아래로 흐르는 쪽).
+    let len = (x1 - x0).max(1.0);
+    for k in 0..3 {
+        let t = ((w.time * 0.35 + k as f32 / 3.0).fract() * len).floor();
+        let px = x0 + t;
+        let wob = if ((px / 7.0) as i32) % 3 == 1 {
+            1.0
+        } else {
+            0.0
+        };
+        draw_rectangle(px, y + wob, 1.0, 1.0, GROOVE_LIT);
+    }
+}
+
+const BOARD_WOOD: Color = Color::new(0.47, 0.31, 0.19, 1.0);
+const BOARD_LIT: Color = Color::new(0.66, 0.46, 0.28, 1.0);
+const BOARD_EDGE: Color = Color::new(0.20, 0.13, 0.08, 1.0);
+const PAPER: Color = Color::new(0.95, 0.91, 0.78, 1.0);
+const PAPER_INK: Color = Color::new(0.36, 0.28, 0.22, 1.0);
+const PAPER_HILL: Color = Color::new(0.45, 0.66, 0.34, 1.0);
+const PAPER_WATER: Color = Color::new(0.35, 0.58, 0.82, 1.0);
+
+/// 라미의 판자(H-8 뒤, 0351, 임시 코드 그림): 말뚝 둘에 판자, 그 위에 붙인 종이 — 포포의 금(가로줄) 옆에 초록 언덕,
+/// 모모가 간 데는 점선, 오른쪽 끝은 아직 빈칸(물방울 하나만). 발 자리 `at`(정렬 그리기).
+pub(super) fn draw_board(at: Vec2) {
+    let b = at.round();
+    let (l, t) = (b.x - 11.0, b.y - 22.0);
+    for x in [b.x - 8.0, b.x + 6.0] {
+        draw_rectangle(x - 1.0, b.y - 10.0, 4.0, 11.0, BOARD_EDGE);
+        draw_rectangle(x, b.y - 9.0, 2.0, 9.0, BOARD_WOOD);
+    }
+    draw_rectangle(l - 1.0, t - 1.0, 24.0, 15.0, BOARD_EDGE);
+    draw_rectangle(l, t, 22.0, 13.0, BOARD_WOOD);
+    draw_rectangle(l, t, 22.0, 1.0, BOARD_LIT);
+    // 종이.
+    draw_rectangle(l + 2.0, t + 2.0, 18.0, 9.0, PAPER);
+    // 포포의 금(오래된 가로줄).
+    draw_rectangle(l + 3.0, t + 8.0, 16.0, 1.0, PAPER_INK);
+    // 언덕: 금 위의 둥근 초록.
+    for (dx, h) in [
+        (4.0, 1.0),
+        (5.0, 2.0),
+        (6.0, 3.0),
+        (7.0, 3.0),
+        (8.0, 3.0),
+        (9.0, 2.0),
+        (10.0, 1.0),
+    ] {
+        draw_rectangle(l + dx, t + 8.0 - h, 1.0, h, PAPER_HILL);
+    }
+    // 모모의 점선(언덕 왼쪽 위로).
+    for dx in [3.0, 5.0, 7.0, 9.0] {
+        draw_rectangle(l + dx, t + 3.0 + (dx - 3.0) / 4.0, 1.0, 1.0, PAPER_INK);
+    }
+    // 빈칸의 물방울(물가 숲 — 아직 모른다).
+    draw_rectangle(l + 16.0, t + 4.0, 1.0, 1.0, PAPER_WATER);
+    draw_rectangle(l + 15.0, t + 5.0, 3.0, 2.0, PAPER_WATER);
+}
 
 /// 읽을 것의 짧은 반짝: 1.6초마다 0.35초, 십자가 커졌다 줄어든다.
 fn draw_read_glint(at: Vec2, t: f32) {

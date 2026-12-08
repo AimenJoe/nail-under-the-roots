@@ -170,6 +170,8 @@ pub enum Cue {
     RootOpen,
     /// 휙 — 맴도는 바람 한 줄기(2장 H-2, 0342): 풀 부스러기가 둘레를 돌며 날리고 바람 소리.
     Gust,
+    /// 라미의 판자를 걷는다(false)·세운다(true, 흙먼지 조금) — H-8(0351). 기록이 정한 판자를 장면 동안만 가린다.
+    Board(bool),
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -669,6 +671,13 @@ impl World {
                 puff(&mut self.juice.fx, at, 7, DIRT, 10.0, 0.9);
                 clods(&mut self.juice.fx, at, 8, DIRT, 50.0);
                 self.open_root_door();
+            }
+            Cue::Board(up) => {
+                self.board_down = !up;
+                if up {
+                    self.juice.audio.play(sfx::Id::Step);
+                    puff(&mut self.juice.fx, at, 4, DIRT, 6.0, 0.6);
+                }
             }
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);

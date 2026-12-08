@@ -584,6 +584,15 @@ impl World {
             .collect()
     }
 
+    /// 라미의 판자가 선 자리(H-8 뒤, 0351, `lore::board_at`) — 발 자리(칸 아래끝).
+    pub fn board_here(&self) -> Option<Vec2> {
+        let site = crate::lore::site_of(self.adv.region)?;
+        (crate::lore::board_at(site, &self.adv.lore) && !self.board_down)
+            .then(|| self.wild_mark(crate::lore::BOARD_MARK))
+            .flatten()
+            .map(|q| q + vec2(0.0, 7.0))
+    }
+
     /// 이 지도의 아직 안 읽은 것(0342): (`lore::READS` 번호, 자리). 지금 읽고 있는 것도 뺀다.
     pub fn reads_here(&self) -> Vec<(usize, Vec2)> {
         let Some(site) = crate::lore::site_of(self.adv.region) else {

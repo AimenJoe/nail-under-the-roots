@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 105] = [
+pub const LIST: [Entry; 107] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -864,7 +864,7 @@ pub const LIST: [Entry; 105] = [
     Entry {
         cat: Cat::Ch2,
         name: "P5 자라는 지도: 언덕을 푼 뒤",
-        desc: "같은 자리, 햇볕 언덕을 다 푼 기록(황새·표지 사건 끝). 지도에서 언덕에 색이 들고 작은 별, 언덕에서 물가 숲으로 길이 그어졌다. 개울을 따라 풀린 둥지의 가지가 떠내려간다 — 따라가면 물가 숲(아직 들어갈 수 없다). 위쪽 가장자리에 수관 마을의 소문 쪽지.",
+        desc: "같은 자리, 햇볕 언덕을 다 푼 기록(황새·표지 사건 끝). 지도에서 언덕에 색이 들고 작은 별, 언덕에서 물가 숲으로 길이 그어졌다. 개울을 따라 풀린 둥지의 가지가 떠내려간다 — 따라가면 물가 숲(아직 들어갈 수 없다). 위쪽 가장자리에 수관 마을의 소문 쪽지. (길머리에는 귀환을 맞는 보리·모모·라미가 서 있다 — 0351.)",
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_atlas_grown),
     },
@@ -913,9 +913,23 @@ pub const LIST: [Entry; 105] = [
     Entry {
         cat: Cat::Ch2,
         name: "M4 황새: 풀린 뒤",
-        desc: "같은 자리, 황새 일을 끝낸 기록(stork 끝). 맴돌던 바람 고리가 없고, 외나무 둥지는 왼쪽 반만 남았다(뽑힌 가지가 밑동에). 황새는 외나무 곁에 주저앉아 있다(싸우지 않는다). 모모는 이제 따라오지 않는다. 라미는 마루 서쪽 끝에 그대로(표지는 다음 일).",
+        desc: "같은 자리, 황새 일을 끝낸 기록(stork 끝). 맴돌던 바람 고리가 없고, 외나무 둥지는 왼쪽 반만 남았다(뽑힌 가지가 밑동에). 황새는 외나무 곁에 주저앉아 있다(싸우지 않는다). 모모는 이제 따라오지 않는다. 라미는 마루 서쪽 끝에 그대로. 외나무 밑의 납작한 돌이 반짝인다(표지 — 개발 줄 M4 표지).",
         scenario: Scenario::Ch2Full(Some('K')),
         prep: Some(prep_c2_hill_calm),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 표지",
+        desc: "황새 일까지 끝낸 기록, 외나무 밑의 돌 곁에서(H-7). 반짝이는 돌 곁에서 확인 → 포포가 손을 적셔 읽는다(선 셋이 물방울 하나로) → 카메라가 홈을 따라 마루 동쪽 끝으로 → 물소리 · 바람이 가지를 굴려 떨어뜨린다 → '우리 탓 아니지?'. 끝나면 돌에서 동쪽 끝까지 홈이 드러나고 물빛 점이 흘러간다. 기록: 표지 사건 끝(지도에 물가 숲이 보이고 언덕–물가 길). 라미는 마루를 떠나 길머리로 — 서쪽 끝으로 나가 지도에서 길머리로 가면 개발 줄 M4 원정대 귀환과 같은 자리.",
+        scenario: Scenario::Ch2Full(Some('N')),
+        prep: Some(prep_c2_hill_calm),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 원정대 귀환",
+        desc: "표지까지 읽은 기록, 길머리 오른쪽 끝에서(H-8). 보리가 문 밖까지 나와 있고(오른쪽 위), 모모·라미도 와 있다. 셋 중 누구에게 말을 걸어도 '원정대 귀환!' → 라미가 판자에 종이를 붙여 언덕을 그린다. 끝나면 보리·모모는 마을로 가고, 위쪽에 라미의 판자(언덕·점선·빈칸의 물방울)가 서고 라미는 그 곁에 남는다 — 다시 말을 걸면 짧은 한마디 둘(차례로).",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_hill_marked),
     },
     Entry {
         cat: Cat::Ch2,
@@ -1025,6 +1039,16 @@ fn prep_c2_hill_calm(p: &mut crate::profile::Profile) {
     let stork = crate::ventures::get("stork").unwrap();
     crate::ventures::start(p, stork);
     crate::ventures::finish(p, stork);
+}
+
+/// M4 원정대 귀환: 황새 일 + 표지까지(표지를 읽은 기록 · `mark` 끝 — 물가 숲 봄, 언덕–물가 길).
+fn prep_c2_hill_marked(p: &mut crate::profile::Profile) {
+    use crate::lore::{find_key, MARK, READS};
+    prep_c2_hill_calm(p);
+    p.set(&find_key(READS[MARK].id));
+    let mark = crate::ventures::get("mark").unwrap();
+    crate::ventures::start(p, mark);
+    crate::ventures::finish(p, mark);
 }
 
 /// T1 걷는 지도: 프롤로그를 본 기록 + 물가 숲의 소문(언덕의 쪽지).

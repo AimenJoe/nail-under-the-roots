@@ -15,9 +15,9 @@ mod beat;
 mod hill;
 mod prologue;
 pub use hill::{
-    herd_cheer, herd_end, herd_open, herd_teach, momo_first as hill_momo,
-    rami_chat as hill_rami_chat, rami_first as hill_rami, reading as hill_reading, stork_end,
-    stork_open,
+    herd_cheer, herd_end, herd_open, herd_teach, home as hill_home, momo_first as hill_momo,
+    rami_board as hill_rami_board, rami_chat as hill_rami_chat, rami_first as hill_rami,
+    reading as hill_reading, stork_end, stork_open,
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 
@@ -862,6 +862,11 @@ impl Cutscene {
                 Step::Cue {
                     cue: Cue::RootOpen, ..
                 } => w.open_root_door(),
+                // 판자(0351)는 마지막 값으로 — 건너뛰어도 판자는 선다.
+                Step::Cue {
+                    cue: Cue::Board(up),
+                    ..
+                } => w.board_down = !up,
                 _ => {}
             }
         }

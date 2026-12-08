@@ -10,6 +10,9 @@
 //! - `stork_open`·`stork_end`: H-5·H-6 — 외나무 마루의 황새(`stork`, 0349). 황새의 몸은 월드의 주인이다(장면 동안 둥지 앞에서
 //!   잔다 — 끝나면 싸움터 안의 플레이어를 보고 깬다). 라미는 기록이 `stork`를 시작한 순간 마루 서쪽 끝(`J`)에 선다.
 //!
+//! - `mark`·`home`·`rami_board`: H-7·H-8 — 바람 아래의 표지(`mark`, 0351)와 길머리의 원정대 귀환. 표지는 포포의 읽기라
+//!   `reading`이 표지 번호면 H-7을 낸다. 귀환은 길머리의 보리·모모·라미 중 누구에게 말을 걸어도.
+//!
 //! 라미·포포의 몸은 월드가 그린다(배우는 말만 한다). 모모만 장면 안에서 움직인다.
 
 use super::beat::{n, pan, s, scene, Beat};
@@ -58,6 +61,9 @@ pub fn rami_chat(w: &World, turn: usize) -> Cutscene {
 pub fn reading(w: &World, read: usize, seeds_done: bool) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Nail, Popo};
+    if read == lore::MARK {
+        return mark(w);
+    }
     let mut beats = match read {
         0 => vec![s(Popo, N, |s| s.hill2_mouth)],
         1 => vec![s(Popo, N, |s| s.hill2_grass)],
@@ -253,6 +259,117 @@ pub fn stork_end(w: &World) -> Cutscene {
     scene(w, beats)
 }
 
+/// H-7: 둥지가 있던 자리 밑의 표지(`mark`, 0351). 포포가 읽고 → 홈을 따라 마루 동쪽 끝(전망 자리 `5`)으로 카메라 →
+/// 물소리 → 바람이 풀려 나온 가지를 굴려 떨어뜨린다(멀리 아래 개울은 화면 밖 — 내레이션으로) → 다시 플레이어에게.
+pub fn mark(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Nail, Popo};
+    let at = |c: char| w.wild_marks.iter().find(|(m, _)| *m == c).map(|m| m.1);
+    let stone = at('N').unwrap_or(w.player.pos);
+    let edge = at('5').unwrap_or(stone + vec2(12.0 * TILE, 0.0));
+    let beats = vec![
+        s(Popo, N, |s| s.hill7_1),
+        s(Nail, N, |s| s.hill7_2),
+        s(Popo, N, |s| s.hill7_3),
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: edge - w.player.pos,
+        }),
+        pan(Some(edge), 1.6),
+        s(Nail, N, |s| s.hill7_4),
+        Beat::Do(Step::Cue {
+            cue: Cue::Gust,
+            at: stone,
+        }),
+        n(|s| s.hill7_n1),
+        s(Popo, N, |s| s.hill7_5),
+        s(Popo, Wo, |s| s.hill7_6),
+        s(Nail, N, |s| s.hill7_7),
+        s(Popo, N, |s| s.hill7_8),
+        n(|s| s.hill7_n2),
+        pan(None, 1.0),
+    ];
+    scene(w, beats)
+}
+
+/// H-8: 길머리의 원정대 귀환(0351). 보리가 맞고, 라미가 판자에 종이를 붙여 언덕을 그린다(판자는 기록이 귀환을 적은 뒤
+/// 월드가 세운다 — 장면 끝).
+pub fn home(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Bori, Momo, Rami};
+    let folk = w.folk_here();
+    let at = |who: Folk| folk.iter().find(|(f, _)| *f == who).map(|(_, q)| *q);
+    let board = w
+        .wild_marks
+        .iter()
+        .find(|(m, _)| *m == lore::BOARD_MARK)
+        .map_or(w.player.pos, |m| m.1);
+    let beats = vec![
+        Beat::Do(Step::Cue {
+            cue: Cue::Board(false),
+            at: board,
+        }),
+        s(Bori, H, |s| s.hill8_1),
+        s(Rami, Wo, |s| s.hill8_2),
+        s(Bori, N, |s| s.hill8_3),
+        Beat::Do(Step::Cue {
+            cue: Cue::Board(true),
+            at: board + vec2(0.0, 7.0),
+        }),
+        n(|s| s.hill8_n1),
+        s(Rami, N, |s| s.hill8_4),
+        s(Momo, H, |s| s.hill8_5),
+        s(Rami, N, |s| s.hill8_6),
+    ];
+    let mut c = scene(w, beats);
+    // 보리·모모는 장면 배우로 선다(월드의 자리는 기록이 귀환을 적으며 비운다) — 끝에 서쪽 길(마을 쪽)으로 걸어 나간다.
+    let gate = w
+        .wild_marks
+        .iter()
+        .find(|(m, _)| *m == '1')
+        .map_or(w.player.pos - vec2(10.0 * TILE, 0.0), |m| {
+            m.1 - vec2(2.0 * TILE, 0.0)
+        });
+    let mut leave = Vec::new();
+    // 보리는 걷고 모모는 뛴다(한 사람씩 — 걸음은 차례로 돈다).
+    for (who, name, sprite, speed) in [
+        (Folk::Bori, i18n::s().bori_name, Some(Sprite::Bori), 140.0),
+        (Folk::Momo, i18n::s().name_momo, None, 230.0),
+    ] {
+        let (Some(i), Some(q)) = (c.actors.iter().position(|a| a.name == name), at(who)) else {
+            continue;
+        };
+        let a = &mut c.actors[i];
+        if sprite.is_some() {
+            a.sprite = sprite;
+        }
+        a.pos = q;
+        a.facing = (w.player.pos - q).normalize_or(vec2(-1.0, 0.0));
+        a.visible = true;
+        leave.push(Step::Move {
+            actor: i,
+            to: gate,
+            speed,
+        });
+    }
+    let hide: Vec<Step> = leave
+        .iter()
+        .map(|m| match m {
+            Step::Move { actor, .. } => Step::Hide { actor: *actor },
+            _ => unreachable!(),
+        })
+        .collect();
+    c.push_steps(leave.into_iter().chain(hide));
+    c
+}
+
+/// 귀환 뒤 판자 곁의 라미: 말 걸 때마다 차례로.
+pub fn rami_board(w: &World, turn: usize) -> Cutscene {
+    const LINES: [(Tr, Face); 2] = [(|s| s.rami_b1, Face::Happy), (|s| s.rami_b2, Face::Normal)];
+    let (text, face) = LINES[turn % LINES.len()];
+    talk(w, &[(Speaker::Rami, text, face)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,6 +392,24 @@ mod tests {
         assert_eq!(w.adv.cam_hold, None, "카메라는 플레이어에게");
     }
 
+    /// 원정대 귀환(0351): 장면 동안 판자를 걷었다가 내레이션에서 세운다 — 건너뛰어도 판자는 선다.
+    #[test]
+    fn the_board_goes_up_even_when_skipped() {
+        let mut w = World::wild(crate::wild::TRAILHEAD, Some('2'));
+        let c = home(&w);
+        let mut c2 = home(&w);
+        play(&mut w, c);
+        assert!(!w.board_down);
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c2.update(&Actions::default(), 1.0 / 60.0, &mut w);
+        assert!(w.board_down, "장면 처음엔 걷혀 있다");
+        c2.update(&skip, 1.0 / 60.0, &mut w);
+        assert!(c2.is_done() && !w.board_down);
+    }
+
     /// 언덕의 장면은 다 끝까지 돈다(읽기 넷 × 씨앗을 다 읽었나).
     #[test]
     fn hill_scenes_play_through() {
@@ -283,6 +418,12 @@ mod tests {
         play(&mut w, c);
         for t in 0..3 {
             let c = rami_chat(&w, t);
+            play(&mut w, c);
+        }
+        let c = home(&w);
+        play(&mut w, c);
+        for t in 0..2 {
+            let c = rami_board(&w, t);
             play(&mut w, c);
         }
         for i in 0..lore::READS.len() {

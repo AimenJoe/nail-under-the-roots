@@ -280,6 +280,8 @@ pub struct World {
     pub yard: Option<crate::wild::Yard>,
     /// 2장 외나무 마루(0349): 이 지도의 주인 자리와 싸움터. 주인이 지금 어떤지는 `adv.lore`(`World::sync_keeper`).
     pub keeper: Option<crate::wild::Perch>,
+    /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
+    pub board_down: bool,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -389,6 +391,7 @@ impl World {
             guard: None,
             yard: None,
             keeper: None,
+            board_down: false,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,

@@ -184,6 +184,11 @@ impl App {
             }
             Meet::MomoFirst => cutscene::hill_momo(&self.world),
             Meet::MomoHerd => cutscene::herd_open(&self.world),
+            Meet::Home => cutscene::hill_home(&self.world),
+            Meet::RamiBoard => {
+                self.folk_n += 1;
+                cutscene::hill_rami_board(&self.world, self.folk_n - 1)
+            }
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();
@@ -203,7 +208,14 @@ impl App {
         };
         let seeds = |l: &Lore| SEEDS.iter().all(|&k| l.found(k));
         let before = seeds(&self.world.adv.lore);
-        let fresh = self.profile.set(&find_key(r.id));
+        let mut fresh = self.profile.set(&find_key(r.id));
+        // 바람 아래의 표지(H-7, 0351): 읽으면 `mark`가 시작되고 그 자리에서 끝난다(물가 숲이 보이고 언덕–물가 길이 열린다).
+        if read == crate::lore::MARK {
+            if let Some(v) = crate::ventures::get("mark") {
+                fresh |= crate::ventures::start(&mut self.profile, v);
+                fresh |= crate::ventures::finish(&mut self.profile, v);
+            }
+        }
         self.sync_lore();
         let seeds_done = !before && seeds(&self.world.adv.lore);
         if fresh && self.recording() {

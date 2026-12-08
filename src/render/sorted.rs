@@ -17,6 +17,8 @@ pub(super) enum Drawable {
     Companion,
     /// 2장 들판의 사람(0342, `World::folk_here`): 누구·자리.
     Folk(crate::lore::Folk, Vec2),
+    /// 라미의 판자(길머리, H-8 뒤, 0351).
+    Board(Vec2),
     Neighbor(usize),
     /// 마을(0045): 큰 나무(자리, 잎 단계), 꾸미기(번호, 자리).
     Tree(Vec2, u8),
@@ -226,6 +228,9 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         if ground {
             draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
+    }
+    if let Some(at) = w.board_here() {
+        list.push((at.y, Drawable::Board(at)));
     }
     for (who, at) in w.folk_here() {
         list.push((at.y + 6.0, Drawable::Folk(who, at)));
@@ -573,12 +578,17 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 crate::render::wild::draw_companion(art, w, c, alpha);
             }
         }
+        Drawable::Board(at) => crate::render::wild::draw_board(at),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
             let left = w.player.pos.x < at.x;
             let row = match who {
                 crate::lore::Folk::Rami => art::RAMI_ROW,
                 crate::lore::Folk::Momo => art::MOMO_BLOOM_ROW,
+                crate::lore::Folk::Bori => {
+                    draw_bori_at(art, at, left, false, w.time);
+                    return;
+                }
             };
             draw_critter_at(art, row, at, left, false, w.time);
         }
@@ -772,7 +782,10 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Trace(_, at)
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
-        Drawable::Lamp(at) | Drawable::Folk(_, at) | Drawable::EdgeTree(at, ..) => at.x,
+        Drawable::Lamp(at)
+        | Drawable::Folk(_, at)
+        | Drawable::Board(at)
+        | Drawable::EdgeTree(at, ..) => at.x,
         Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }
