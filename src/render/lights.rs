@@ -158,6 +158,29 @@ pub(super) fn draw_world_lights(
             Color::new(0.9, 0.2, 0.15, 0.12 * q * k),
         );
     }
+    // 호박벌의 꽃가루 구름(M4-3): 넓이는 여기서 더해서 — 풀밭 위에 보통 섞기로 칠하면 탁한 갈색 덩어리였다(KB "빛은 더해서").
+    // 바닥 패스(`draw_pollen_cloud`)는 불투명한 가루 점만. 한 겹 기준으로 은은하게(둘이 겹쳐도 하얗게 타지 않게).
+    for c in &w.hazards.pollen {
+        let grow = (c.time / 0.4).min(1.0);
+        let fade = 1.0 - ((c.time / t::POLLEN_TIME - 0.7) / 0.3).clamp(0.0, 1.0);
+        let r = t::POLLEN_R * (0.5 + 0.5 * grow);
+        for i in 0..5 {
+            let ang = i as f32 * std::f32::consts::TAU / 5.0 + t * 0.3;
+            let p = c.pos + vec2(ang.cos(), ang.sin() * 0.7) * r * 0.45;
+            draw_circle(
+                p.x.round(),
+                p.y.round(),
+                r * 0.55,
+                Color::new(1.0, 0.85, 0.35, 0.05 * fade * k),
+            );
+        }
+        draw_circle(
+            c.pos.x.round(),
+            c.pos.y.round(),
+            r,
+            Color::new(1.0, 0.88, 0.45, 0.07 * fade * k),
+        );
+    }
     // 포자 구름(0146)은 어둠 속에서도 옅게 빛난다(아플 때만 조금 더).
     for c in w.hazards.clouds.iter().filter(|c| c.time >= 0.0) {
         let fade = 1.0 - ((c.time / t::SPORE_CLOUD_TIME - 0.75) / 0.25).clamp(0.0, 1.0);

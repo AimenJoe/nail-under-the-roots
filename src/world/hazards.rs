@@ -35,6 +35,8 @@ pub struct Hazards {
     /// 뻗은 실 한 가닥(0165): 시작·끝·흐른 초. 잠깐 그린다.
     pub thread_lash: Option<(Vec2, Vec2, f32)>,
     pub(super) cocoon_bounce_id: u32,
+    /// 호박벌의 꽃가루 구름(M4-3): 아프지 않다 — 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 보인다. 시간은 `Cloud::time`.
+    pub pollen: Vec<Cloud>,
 }
 
 impl Default for Hazards {
@@ -48,8 +50,16 @@ impl Default for Hazards {
             waves: Vec::new(),
             thread_lash: None,
             cocoon_bounce_id: 0,
+            pollen: Vec::new(),
         }
     }
+}
+
+/// `at`이 꽃가루 구름 안인가(M4-3).
+pub fn in_pollen(pollen: &[Cloud], at: Vec2) -> bool {
+    pollen
+        .iter()
+        .any(|c| c.pos.distance_squared(at) <= t::POLLEN_R * t::POLLEN_R)
 }
 
 /// 위험물의 수명(0230 R13). 충돌 규칙은 종류마다 다르게 `World`의 틱에 있고, 언제 치우는지만 여기 한 곳.
@@ -62,6 +72,7 @@ impl Hazards {
         self.rocks.clear();
         self.waves.clear();
         self.thread_lash = None;
+        self.pollen.clear();
     }
 
     /// 장소가 바뀐다(어두운 한가운데, `swap_place`): 고치까지 전부.
@@ -83,6 +94,7 @@ impl Hazards {
             && self.cocoons.is_empty()
             && self.waves.is_empty()
             && self.thread_lash.is_none()
+            && self.pollen.is_empty()
     }
 }
 

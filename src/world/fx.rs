@@ -440,6 +440,10 @@ impl World {
             c.time += dt;
         }
         self.hazards.clouds.retain(|c| c.time < t::SPORE_CLOUD_TIME);
+        for c in self.hazards.pollen.iter_mut().filter(|_| !frozen) {
+            c.time += dt;
+        }
+        self.hazards.pollen.retain(|c| c.time < t::POLLEN_TIME);
         for wv in self.hazards.waves.iter_mut().filter(|_| !frozen) {
             wv.time += dt;
         }

@@ -133,6 +133,10 @@ pub fn parse(rows: &[&str]) -> Parsed {
                 'c' => enemies.push((Kind::FieldMouse, at)),
                 'm' => enemies.push((Kind::HouseMouse, at)),
                 'a' => enemies.push((Kind::Ant, at)),
+                // 2장 언덕 잡몹(M4-3): 풍뎅이 `e` · 작은 거미 `i`(곁에 줄 셋) · 호박벌 `l`(이 자리의 꽃 둘레를 돈다).
+                'e' => enemies.push((Kind::Beetle, at)),
+                'i' => enemies.push((Kind::Spider, at)),
+                'l' => enemies.push((Kind::Bumblebee, at)),
                 'r' => enemies.push((Kind::SewerRat, at)),
                 's' => enemies.push((Kind::Chipmunk, at)),
                 'q' => enemies.push((Kind::RedSquirrel, at)),

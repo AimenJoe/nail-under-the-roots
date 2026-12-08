@@ -1039,7 +1039,10 @@ impl World {
     /// 2. 적·이웃 한 틱(필살기 시동 중엔 멈춘다). 깨어 있는 적은 도감에 적는다.
     fn tick_enemies(&mut self, dt: f32) {
         // 2. 적·투사체
-        let targetable = self.player.is_alive() && !self.player.is_burrowed();
+        // 호박벌의 꽃가루 구름(M4-3) 안이면 적은 플레이어를 못 본다.
+        let targetable = self.player.is_alive()
+            && !self.player.is_burrowed()
+            && !hazards::in_pollen(&self.hazards.pollen, self.player.pos);
         self.enemy_events.clear();
         // 필살기 시동 중에는 적·투사체가 멈춘다(필살기 정지 연출).
         let frozen = self.player.drill_revving();
@@ -1242,6 +1245,13 @@ impl World {
                     self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
                 }
                 enemy::Event::Branches => drop_branches = true,
+                enemy::Event::Pollen(at) => {
+                    self.hazards.pollen.push(hazards::Cloud {
+                        pos: *at,
+                        time: 0.0,
+                    });
+                    self.juice.audio.play(sfx::Id::Burrow);
+                }
             }
         }
         if drop_branches {

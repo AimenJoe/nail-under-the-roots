@@ -55,6 +55,9 @@ impl Enemy {
         if sp.behavior == Behavior::Skater {
             return self.tick_skate(c);
         }
+        if sp.behavior == Behavior::Bumble {
+            return self.tick_bumble(c);
+        }
         if player_targetable {
             self.facing = dir_to_player;
             let (near, far) = sp.keep;
@@ -62,7 +65,10 @@ impl Enemy {
                 self.pos -= dir_to_player * self.speed() * dt;
             } else if dist > far {
                 self.pos += dir_to_player * self.speed() * dt;
-            } else if matches!(sp.behavior, Behavior::Leaper | Behavior::Swooper) {
+            } else if matches!(
+                sp.behavior,
+                Behavior::Leaper | Behavior::Lurker | Behavior::Swooper
+            ) {
                 // 청설모·박쥐: 거리 안에서는 옆으로 돈다(가만히 있지 않는다).
                 let side = vec2(-dir_to_player.y, dir_to_player.x);
                 self.pos += side * self.speed() * 0.6 * dt;
@@ -73,7 +79,7 @@ impl Enemy {
             }
             if self.fire_cd <= 0.0 {
                 self.state = match sp.behavior {
-                    Behavior::Leaper => State::Crouch {
+                    Behavior::Leaper | Behavior::Lurker => State::Crouch {
                         time: 0.0,
                         target: player_pos,
                     },
@@ -183,6 +189,11 @@ impl Enemy {
             events.push(Event::Ripple(self.pos, c.room.water_at(self.pos)));
             self.fire_cd = sp.fire_every;
             self.state = State::Rest { time: sp.rest };
+        } else if time >= self.windup() && sp.behavior == Behavior::Bumble {
+            // 호박벌(M4-3): 제자리에 꽃가루 구름(월드가 놓는다) — 그 안에서는 서로 안 보인다.
+            events.push(Event::Pollen(self.pos));
+            self.fire_cd = sp.fire_every;
+            self.state = State::Rest { time: sp.rest };
         } else if time >= self.windup() && sp.behavior == Behavior::Spore {
             // 포자버섯: 제자리에 포자 구름(월드가 놓는다).
             events.push(Event::Spore);
@@ -269,6 +280,33 @@ impl Enemy {
         }
         if self.fire_cd <= 0.0 {
             self.state = State::Aim { time: 0.0 };
+        }
+    }
+
+    /// 호박벌(M4-3): 제 꽃(`origin`) 둘레를 돈다. 플레이어가 `trigger` 안이면 때가 될 때마다 돌진(띠)과 꽃가루(원판)를 번갈아.
+    /// 꽃에서 너무 멀어지면(쫓다가) 돌아온다.
+    pub(super) fn tick_bumble(&mut self, c: &mut Ctx<'_>) {
+        let dt = c.dt;
+        let sp = self.sp();
+        self.orbit += t::BEE_ORBIT_SPEED * dt;
+        let ring = self.origin + Vec2::from_angle(self.orbit) * t::BEE_ORBIT_R;
+        let to = ring - self.pos;
+        if to.length() > 1.0 {
+            self.pos += to.normalize() * self.speed().min(to.length() / dt) * dt;
+        }
+        if !c.targetable || c.dist > sp.trigger {
+            self.facing = to.normalize_or(self.facing);
+            return;
+        }
+        self.facing = c.dir_to_player;
+        self.fire_cd -= dt;
+        if self.fire_cd <= 0.0 {
+            self.pattern += 1;
+            self.state = if self.pattern.is_multiple_of(2) {
+                State::Aim { time: 0.0 }
+            } else {
+                State::Windup { time: 0.0 }
+            };
         }
     }
 }

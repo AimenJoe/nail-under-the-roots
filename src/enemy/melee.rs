@@ -88,6 +88,13 @@ impl Enemy {
             self.facing = new_dir;
             events.push(Event::WallHit);
             self.state = State::Charge { time, dir: new_dir };
+        } else if hit_wall && matches!(sp.behavior, Behavior::Beetle | Behavior::Bumble) {
+            // 풍뎅이는 벽에 박으면 뒤집히고, 호박벌은 박힌다(M4-3).
+            self.state = State::Down {
+                time: self.down_time(),
+            };
+            self.flash = t::HIT_FLASH;
+            events.push(Event::WallHit);
         } else if hit_wall {
             self.state = State::Rest { time: sp.wall_rest };
             self.flash = t::HIT_FLASH;
@@ -111,6 +118,10 @@ impl Enemy {
             self.state = State::Windup {
                 time: self.windup() * (1.0 - skip),
             };
+        } else if time >= dur && sp.behavior == Behavior::Bumble {
+            // 호박벌(M4-3): 돌진 끝에 꽃줄기·풀에 박힌다 — 늘(`regions.md` "돌진 뒤 꽃줄기에 박혀 1.5초 어질").
+            self.state = State::Down { time: t::BEE_STUCK };
+            events.push(Event::WallHit);
         } else if time >= dur {
             self.chain = 0;
             self.state = State::Rest { time: sp.rest };
@@ -153,5 +164,17 @@ impl Enemy {
         } else {
             self.state = State::Flip { time, dir };
         }
+    }
+
+    /// 뒤집힘·박힘(M4-3): 버둥대다 일어난다. 호박벌은 다시 꽃 둘레로(다음 수까지 조금 쉰다).
+    pub(super) fn tick_down(&mut self, c: &mut Ctx<'_>, time: f32) {
+        let time = time - c.dt;
+        if time > 0.0 {
+            self.state = State::Down { time };
+            return;
+        }
+        let sp = self.sp();
+        self.fire_cd = sp.fire_every;
+        self.state = State::Rest { time: sp.rest };
     }
 }

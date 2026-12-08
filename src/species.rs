@@ -55,6 +55,16 @@ pub enum Behavior {
     /// 토끼풀(굴토끼 옛 굴의 보스, 0165): 늘 고치와 플레이어 사이에 선다. 발 구르기(둘레 충격파 + 실 그물) → 높이 뛰기 →
     /// 가까우면 두 번 차기(첫 발을 받아치면 끊긴다). 반 아래면 한 번 고치로 가 실을 감으며 실 한 가닥을 뻗는다(받아치면 끊김).
     Clover,
+    /// 풍뎅이(2장 언덕, M4-3): 짧은 돌진. 앞에서 친 발톱은 등껍질에 튕긴다. 받아치거나 벽에 박으면 `BEETLE_FLIP`초 뒤집힌다
+    /// (`State::Down` — 배가 약점, 피해 `BEETLE_BELLY_MUL`배). 솟구치기·강타도 뒤집는다(1장의 등딱지를 여는 손과 같게).
+    Beetle,
+    /// 작은 거미(2장 언덕, M4-3): 풀 사이 줄(`Room::webs`, 닿으면 느려진다) 곁에 숨어 있다(자는 동안 숨기 칸). 거리로는 깨지
+    /// 않고, 줄에 닿은 플레이어가 `SPIDER_SENSE_R` 안이거나 맞으면 깨어 곧바로 웅크려 뛴다(청설모의 웅크림·뛰기 — 원판).
+    Lurker,
+    /// 호박벌(2장 언덕의 정예, M4-3): 제 꽃(`Enemy::origin`) 둘레를 난다. 다가오면 돌진(띠)과 꽃가루 구름(원판 — 안에서는 서로
+    /// 안 보인다, `World::hazards.pollen`)을 번갈아 한다. 돌진 끝에 꽃줄기에 박혀 `BEE_STUCK`초 어질어질(`State::Down` — 그동안은
+    /// 땅에 있어 솟구치기도 닿는다).
+    Bumble,
 }
 
 pub struct Species {
@@ -601,6 +611,72 @@ pub static ANT: Species = Species {
     ..BASE
 };
 
+/// 2장 풍뎅이(M4-3, `regions.md` "풍뎅이 — 체력 4, 짧은 돌진"): 들쥐보다 느리게 걷고 짧게 돌진한다. 무거워 덜 밀린다.
+/// 2장 도감은 아직 없다 — 이름만(개미·황새처럼).
+pub static BEETLE: Species = Species {
+    name: |s| s.mob_beetle,
+    behavior: Behavior::Beetle,
+    hp: 4,
+    radius: 6.0,
+    speed: 30.0,
+    knock_mul: 0.6,
+    trigger: 64.0,
+    windup: 0.5,
+    dash_speed: 210.0,
+    dash_time: 0.28,
+    rest: 0.8,
+    wall_rest: 1.0,
+    glowbugs: (1, 2),
+    seed_chance: 0.06,
+    color: Color::new(0.30, 0.55, 0.40, 1.0),
+    sheet_row: crate::art::BEETLE_ROW,
+    ..BASE
+};
+
+/// 2장 작은 거미(M4-3, `regions.md` "작은 거미 — 체력 2"): 숨었다가 뛴다. 한 번 뛴 뒤에는 청설모처럼 거리를 두고 다시 뛴다.
+pub static SPIDER: Species = Species {
+    name: |s| s.mob_spider,
+    behavior: Behavior::Lurker,
+    hp: 2,
+    radius: 5.0,
+    speed: 46.0,
+    trigger: 90.0,
+    windup: 0.45,
+    dash_time: 0.4,
+    rest: 0.6,
+    keep: (36.0, 80.0),
+    fire_every: 1.8,
+    land_radius: 12.0,
+    glowbugs: (1, 1),
+    seed_chance: 0.04,
+    color: Color::new(0.45, 0.38, 0.30, 1.0),
+    sheet_row: crate::art::SPIDER_ROW,
+    ..BASE
+};
+
+/// 2장 호박벌(M4-3, `regions.md` "호박벌(정예) — 체력 12"): 꽃 둘레를 돌다 돌진·꽃가루를 번갈아. 돌진은 길고 빠르다.
+pub static BUMBLEBEE: Species = Species {
+    name: |s| s.mob_bumblebee,
+    behavior: Behavior::Bumble,
+    hp: 12,
+    radius: 7.0,
+    speed: 40.0,
+    damage: 1,
+    knock_mul: 0.5,
+    trigger: 96.0,
+    windup: 0.6,
+    dash_speed: 250.0,
+    dash_time: 0.4,
+    rest: 0.5,
+    wall_rest: 0.5,
+    fire_every: 1.4,
+    glowbugs: (4, 6),
+    seed_chance: 0.5,
+    color: Color::new(0.95, 0.78, 0.25, 1.0),
+    sheet_row: crate::art::BUMBLEBEE_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -646,6 +722,9 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Mumu => &MUMU,
         Kind::Stork => &STORK,
         Kind::Ant => &ANT,
+        Kind::Beetle => &BEETLE,
+        Kind::Spider => &SPIDER,
+        Kind::Bumblebee => &BUMBLEBEE,
     }
 }
 

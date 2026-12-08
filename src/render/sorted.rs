@@ -361,6 +361,9 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     for c in w.hazards.clouds.iter().filter(|_| ground) {
         draw_cloud(c, w.time);
     }
+    for c in w.hazards.pollen.iter().filter(|_| ground) {
+        draw_pollen_cloud(c, w.time);
+    }
     let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
     for c in w.room.thorns.iter().filter(|_| ground) {
         let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
@@ -519,6 +522,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             alpha,
             w.time,
             w.juice.feel.hitstop,
+            crate::world::in_pollen(&w.hazards.pollen, w.enemies[i].pos),
         ),
         Drawable::Projectile(i) => draw_projectile(&w.projectiles[i], alpha),
         Drawable::Shot(i) => draw_shot(&w.toss.shots[i], alpha),

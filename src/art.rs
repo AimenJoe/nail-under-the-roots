@@ -609,6 +609,10 @@ pub const POPO_PACK_ROW: u32 = BIG_ONLY + 5;
 pub const DUDU_ROW: u32 = BIG_ONLY + 6;
 /// 라미(2장 언덕의 원정대 들쥐, 0337·0342, `neighbors_ai.py` → `rami.png` 32칸 — 칸 4 길 가리키기·5 기쁨·6~9 걷기·10 지도 그리기·11 시무룩).
 pub const RAMI_ROW: u32 = BIG_ONLY + 7;
+/// 2장 언덕 잡몹(0337 시트, M4-3에서 게임에): 풍뎅이·작은 거미 24칸, 호박벌 32칸(박힘 칸의 꽃줄기·날개). 칸 8 = `frame::SPECIAL`.
+pub const BEETLE_ROW: u32 = BIG_ONLY + 8;
+pub const SPIDER_ROW: u32 = BIG_ONLY + 9;
+pub const BUMBLEBEE_ROW: u32 = BIG_ONLY + 10;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -958,7 +962,7 @@ pub mod frame {
     pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 24] = [
+pub const BIG_SHEETS: [BigSheet; 27] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1183,6 +1187,34 @@ pub const BIG_SHEETS: [BigSheet; 24] = [
         tainted: None,
         cell: 32.0,
         walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 2장 언덕 잡몹(0337 → M4-3): 개미와 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/beetle.png",
+        back: BEETLE_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/spider.png",
+        back: SPIDER_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/bumblebee.png",
+        back: BUMBLEBEE_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
         run4: 0,
         foot: 30.0,
     },

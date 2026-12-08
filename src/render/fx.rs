@@ -1184,6 +1184,8 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Pincer
                         | Behavior::Mumu
                         | Behavior::Stork
+                        | Behavior::Beetle
+                        | Behavior::Bumble
                 ) =>
             {
                 // 채움은 몸이 닿는 순간 다 찬다(`Enemy::lane_fill`, 2026-11-07) — 예고 끝(돌진 시작)이 아니라.
@@ -1210,6 +1212,8 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Pincer
                         | Behavior::Mumu
                         | Behavior::Stork
+                        | Behavior::Beetle
+                        | Behavior::Bumble
                 ) =>
             {
                 if let (Some(left), Some(fill)) = (e.lane_left(), e.lane_fill()) {
@@ -1223,6 +1227,10 @@ pub(super) fn draw_telegraphs(
             enemy::State::Aim { .. } if sp.behavior == Behavior::Skater => {
                 // 소금쟁이(0275 P4): 물결 고리가 다 퍼질 둘레(물 위면 크다) — 둘레 공격이라 원판(피함).
                 draw_tele_disk(pos, crate::enemy::ripple_radius(w.room.water_at(e.pos)), k);
+            }
+            enemy::State::Aim { .. } if sp.behavior == Behavior::Bumble => {
+                // 호박벌(M4-3): 꽃가루 구름이 덮을 자리 — 둘레(원판).
+                draw_tele_disk(pos, t::POLLEN_R, k);
             }
             enemy::State::Aim { .. } if sp.behavior == Behavior::Spore => {
                 // 포자버섯: 구름이 덮을 자리.
@@ -1399,6 +1407,29 @@ pub(super) fn draw_falling_rocks(w: &World) {
 }
 
 /// 포자 구름(0146): 처음 잠깐(아프지 않을 때)은 옅게 부풀고, 끝에 흐려진다. 안의 점들이 천천히 돈다.
+/// 호박벌의 꽃가루 구름(M4-3): 바닥 패스는 **불투명한 가루 점만** — 구름의 넓이(노란 빛)는 더하기 빛 패스(`lights.rs`)가 맡는다.
+/// 반투명 노랑을 풀밭에 보통 섞기로 칠하면 탁한 갈색 덩어리가 된다(KB "빛은 더해서"). 포자 구름(보라·테두리)과 색·모양으로 갈린다.
+pub(super) fn draw_pollen_cloud(c: &world::Cloud, time: f32) {
+    let grow = (c.time / 0.4).min(1.0);
+    let k = c.time / t::POLLEN_TIME;
+    // 끝으로 갈수록 가루 수가 준다(반투명으로 흐리지 않는다).
+    let left = 1.0 - ((k - 0.6) / 0.4).clamp(0.0, 1.0);
+    let r = t::POLLEN_R * (0.5 + 0.5 * grow);
+    let n = (28.0 * left) as usize;
+    for i in 0..n {
+        let ph = (time * 0.25 + i as f32 * 0.137).fract();
+        let ang = i as f32 * 2.399 + time * 0.5;
+        let d = (i as f32 * 0.61).fract().sqrt();
+        let p = c.pos + vec2(ang.cos(), ang.sin() * 0.7) * r * d;
+        let col = if i % 3 == 0 {
+            Color::new(1.0, 0.97, 0.72, 1.0)
+        } else {
+            Color::new(0.98, 0.82, 0.30, 1.0)
+        };
+        draw_rectangle(p.x.round(), (p.y - ph * 3.0).round(), 1.0, 1.0, col);
+    }
+}
+
 pub(super) fn draw_cloud(c: &world::Cloud, time: f32) {
     // 아직 예고 중(쓰러진 포자버섯, 0254): 그림은 `draw_telegraphs`의 원판.
     if c.time < 0.0 {

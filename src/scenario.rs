@@ -202,7 +202,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 100] = [
+pub const LIST: [Entry; 103] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -899,9 +899,30 @@ pub const LIST: [Entry; 100] = [
     Entry {
         cat: Cat::Ch2,
         name: "M4 갇힌 무리",
-        desc: "같은 언덕, 바람 고리 남서쪽 가에서(H-3까지 본 기록 — tracks 끝). 고리 안 한가운데의 잔잔한 자리에 갇힌 무리(초록 벌레 넷 — 임시 그림)와 모모가 있다. 꽃가루가 가라앉는 틈에 고리를 건너 모모에게 말을 걸면 H-4 처음(작은 들쥐 · 개미 떼 · '왼쪽은 내가 볼게') → 모모가 곁에서 같이 걷고 지키기가 시작된다. 둘째 물결에 모모가 '아래에서 띄워 봐, 내가 찰게' — 손 칸이 가득 찬다, 모모 곁에서 특기 버튼 = 차올려 받기 → 포포 '한 번 더 해 봐!'. 물결이 끝나면 작은 들쥐가 고개 위의 나뭇단 이야기(털렸으면 모모가 한 줄 먼저). 그 뒤로도 모모가 따라 걷는다.",
+        desc: "같은 언덕, 바람 고리 남서쪽 가에서(H-3까지 본 기록 — tracks 끝). 고리 안 한가운데의 잔잔한 자리에 갇힌 무리(초록 벌레 넷 — 임시 그림)와 모모가 있다. 바람이 잦아드는 틈에 고리를 건너 모모에게 말을 걸면 H-4 처음(작은 들쥐 · 개미 떼 · '왼쪽은 내가 볼게') → 모모가 곁에서 같이 걷고 지키기가 시작된다. 둘째 물결에 모모가 '아래에서 띄워 봐, 내가 찰게' — 손 칸이 가득 찬다, 모모 곁에서 특기 버튼 = 차올려 받기 → 포포 '한 번 더 해 봐!'. 물결이 끝나면 작은 들쥐가 고개 위의 나뭇단 이야기(털렸으면 모모가 한 줄 먼저). 그 뒤로도 모모가 따라 걷는다.",
         scenario: Scenario::Ch2Full(Some('2')),
         prep: Some(prep_c2_hill_herd),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 잡몹: 풍뎅이",
+        desc: "언덕 서쪽, 큰 풀밭 가에서. 풀밭 안에 풍뎅이 둘이 잔다(초록 등껍질). 앞에서 친 발톱은 튕긴다(옆·뒤로 돌아 치거나 강타·솟구치기). 돌진(띠)을 받아치거나 벽에 박게 하면 뒤집혀 2초 버둥댄다 — 그동안 배는 두 배로 아프다.",
+        scenario: Scenario::Ch2Full(Some('9')),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 잡몹: 작은 거미",
+        desc: "큰 풀밭 아래 가장자리에서. 바로 위 풀 사이에 작은 거미 둘이 숨어 있고, 곁에 흰 줄이 셋씩 걸려 있다. 곁을 지나가도 안 깬다 — 줄을 밟으면 느려지고 거미가 깨어 원판 예고 뒤 뛰어 덮친다. 발톱으로 줄을 끊을 수 있다.",
+        scenario: Scenario::Ch2Full(Some('7')),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M4 잡몹: 호박벌",
+        desc: "꽃 둔덕(위 단) 서쪽에서. 동쪽 꽃 자리 둘레를 호박벌(정예, 체력 12)이 돈다. 다가가면 돌진(띠 — 받아칠 수 있다)과 꽃가루 구름(원판 — 아프지 않다)을 번갈아 한다. 돌진이 끝나면 늘 꽃줄기에 1.5초 박힌다 = 칠 때. 꽃가루 안에서는 서로 안 보인다(벌이 흐려지고, 내가 들어가면 벌이 나를 놓친다).",
+        scenario: Scenario::Ch2Full(Some('8')),
+        prep: None,
     },
 ];
 
@@ -2404,11 +2425,17 @@ mod tests {
         w.adv.facts.push((hill, Fact::GuardEnded));
         w.wild_respawn();
         assert!(w.guard.is_none(), "끝낸 지키기는 다시 서지 않는다");
-        let e = w
-            .enemies
-            .iter()
-            .position(|e| e.max_hp <= t::WILD_SHY_HP)
-            .expect("약한 적");
+        // 언덕의 약한 적은 작은 거미뿐이고 거미는 거리로 깨지 않는다(M4-3) — 들판의 보이는 적처럼 개미 하나를 둔다.
+        let ant_at = w.player.pos + vec2(80.0, 0.0);
+        let put_ant = |w: &mut World| {
+            let mut a = crate::enemy::Enemy::new(crate::enemy::Kind::Ant, ant_at);
+            a.asleep = true;
+            a.leash = Some(crate::wild::Leash::new(ant_at, a.hp));
+            w.enemies.push(a);
+            w.enemies.len() - 1
+        };
+        let e = put_ant(&mut w);
+        assert!(w.enemies[e].max_hp <= t::WILD_SHY_HP);
         let near = |w: &mut World| {
             let at = w.enemies[e].pos + vec2(20.0, 0.0);
             w.player.pos = at;
@@ -2420,8 +2447,83 @@ mod tests {
         };
         assert!(near(&mut w), "풀리기 전엔 깬다");
         w.wild_respawn();
+        assert_eq!(put_ant(&mut w), e);
         w.adv.facts.push((hill, Fact::KeeperCalm));
         assert!(!near(&mut w), "주인이 주저앉은 지역에선 피해 간다");
+    }
+
+    /// 언덕 잡몹(M4-3): 작은 거미는 곁에 줄 셋을 걸고 숨어 있다 — 곁을 지나가도 깨지 않고, 줄에 닿으면 깨어 웅크린다.
+    /// 호박벌의 꽃가루 구름 안이면 적이 플레이어를 못 본다.
+    #[test]
+    fn ch2_spiders_wait_by_their_webs_and_pollen_hides_you() {
+        use crate::enemy::{Kind, State};
+        let mut w = build(Scenario::Ch2Full(None));
+        let kinds = |k: Kind| w.enemies.iter().filter(|e| e.kind == k).count();
+        assert_eq!(
+            (
+                kinds(Kind::Beetle),
+                kinds(Kind::Spider),
+                kinds(Kind::Bumblebee)
+            ),
+            (4, 2, 1)
+        );
+        assert_eq!(kinds(Kind::FieldMouse), 0, "들쥐 대역은 걷었다");
+        let i = w
+            .enemies
+            .iter()
+            .position(|e| e.kind == Kind::Spider)
+            .unwrap();
+        let sp = w.enemies[i].pos;
+        let webs = w
+            .room
+            .webs
+            .iter()
+            .filter(|c| c.distance(sp) < t::SPIDER_SENSE_R)
+            .count();
+        assert_eq!(webs, 3, "거미 곁에 줄 셋");
+        let stand = |w: &mut World, at: Vec2, n: usize| {
+            for _ in 0..n {
+                w.player.pos = at;
+                w.player.prev_pos = at;
+                w.tick(&Actions::default());
+            }
+        };
+        stand(&mut w, sp + vec2(0.0, -26.0), 30);
+        assert!(w.enemies[i].asleep, "곁을 지나가도 숨어 있다");
+        let web = sp + vec2(t::SPIDER_WEB_AT[0].0, t::SPIDER_WEB_AT[0].1);
+        stand(&mut w, web, 3);
+        assert!(w.player.slow, "줄에 닿으면 느려진다");
+        assert!(!w.enemies[i].asleep, "줄에 닿으면 깬다");
+        assert!(
+            matches!(
+                w.enemies[i].state,
+                State::Crouch { .. } | State::Leap { .. }
+            ),
+            "곧바로 덮친다: {:?}",
+            w.enemies[i].state
+        );
+        // 꽃가루: 깨어 있는 들쥐가 곁에 있어도 구름 안이면 덤비지 않는다.
+        let mut w = build(Scenario::Ch2Full(None));
+        let at = w.player.pos;
+        w.enemies.clear();
+        let mut m = crate::enemy::Enemy::new(Kind::FieldMouse, at + vec2(40.0, 0.0));
+        m.asleep = false;
+        w.enemies.push(m);
+        w.hazards
+            .pollen
+            .push(crate::world::Cloud { pos: at, time: 0.0 });
+        stand(&mut w, at, 30);
+        assert_eq!(w.enemies[0].state, State::Approach, "구름 안은 못 본다");
+        w.hazards.pollen.clear();
+        stand(&mut w, at, 10);
+        assert!(
+            matches!(
+                w.enemies[0].state,
+                State::Windup { .. } | State::Charge { .. }
+            ),
+            "{:?}",
+            w.enemies[0].state
+        );
     }
 
     /// 전망 자리(P5, 0332): 햇볕 언덕 북동 마루의 `5` 곁에 서면 한 번 — 물가 숲이 지도에 보이게 된다.

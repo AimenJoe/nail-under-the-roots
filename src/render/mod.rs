@@ -547,7 +547,7 @@ impl Renderer {
                 draw_projectile(p, alpha);
             }
             for e in &w.enemies {
-                draw_enemy(None, e, alpha, w.time, w.juice.feel.hitstop);
+                draw_enemy(None, e, alpha, w.time, w.juice.feel.hitstop, false);
             }
             draw_drill_trail(None, &w.player, alpha);
             draw_charge_under(&w.player, alpha);

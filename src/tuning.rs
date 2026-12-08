@@ -1341,3 +1341,22 @@ pub const ATLAS_POPO_GAP: f32 = 20.0;
 /// 떠내려가는 가지의 빠르기(px/s)와 한 번 흘러간 뒤 다음 가지까지 쉬는 시간(초).
 pub const ATLAS_DRIFT_SPEED: f32 = 14.0;
 pub const ATLAS_DRIFT_REST: f32 = 3.0;
+
+// ── 2장 언덕 잡몹(M4-3, `regions.md` 잡몹 표 · 0348) ──
+/// 풍뎅이의 앞(등껍질이 막는 쪽): 몸이 보는 쪽과 플레이어 쪽의 cos가 이보다 크면 앞 — 0.5 = 양옆 60°씩, 앞 120°.
+pub const BEETLE_FRONT_COS: f32 = 0.5;
+/// 받아치거나 벽에 박으면 뒤집혀 버둥대는 시간(초, 명세 2초)과 그동안 배에 받는 피해 배율.
+pub const BEETLE_FLIP: f32 = 2.0;
+pub const BEETLE_BELLY_MUL: i32 = 2;
+/// 작은 거미가 줄에 닿은 플레이어를 느끼는 거리(px). 줄 셋이 거미 둘레 이 안에 놓인다.
+pub const SPIDER_SENSE_R: f32 = 56.0;
+/// 거미 곁의 줄 자리(거미에서, px): 풀 사이에 걸린 세 매듭.
+pub const SPIDER_WEB_AT: [(f32, f32); 3] = [(-20.0, 2.0), (20.0, 2.0), (0.0, 18.0)];
+/// 호박벌이 꽃 둘레를 도는 반지름(px)·각속도(rad/s).
+pub const BEE_ORBIT_R: f32 = 18.0;
+pub const BEE_ORBIT_SPEED: f32 = 1.8;
+/// 돌진 끝에 꽃줄기에 박혀 어질어질한 시간(초, 명세 1.5초).
+pub const BEE_STUCK: f32 = 1.5;
+/// 꽃가루 구름: 반지름(px)·머무는 시간(초). 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 그린다.
+pub const POLLEN_R: f32 = 26.0;
+pub const POLLEN_TIME: f32 = 5.0;

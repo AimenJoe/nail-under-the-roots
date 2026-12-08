@@ -29,6 +29,21 @@ fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
         .collect()
 }
 
+/// 작은 거미 곁의 줄(M4-3): 거미마다 `SPIDER_WEB_AT`의 세 매듭 — 벽이나 바람 고리 칸에는 걸지 않는다.
+fn spider_webs(room: &Room, foes: &[Enemy]) -> Vec<Vec2> {
+    foes.iter()
+        .filter(|e| e.kind == Kind::Spider)
+        .flat_map(|e| {
+            t::SPIDER_WEB_AT
+                .iter()
+                .map(move |&(x, y)| e.pos + vec2(x, y))
+        })
+        .filter(|p| {
+            !room.is_solid(*p, t::WEB_R) && room.wind.as_ref().is_none_or(|w| w.at(*p).is_none())
+        })
+        .collect()
+}
+
 impl World {
     /// 지역 지도 한 장의 월드. `start`가 있으면 그 표시(`'1'`~`'9'`) 자리에서, 없으면 `P`에서 시작한다(개발 줄).
     /// 들쥐는 자는 채로 놓인다(보이는 적 — 가까이 가야 깬다). 포포가 곁에서 따라온다.
@@ -47,6 +62,7 @@ impl World {
         w.room.cliff = crate::terrain::Cliff::Sunny;
         w.room.grass = Grass::parse(r.rows);
         w.room.wind = Wind::parse(r.rows);
+        w.room.webs = spider_webs(&w.room, &foes);
         w.enemies = foes;
         w.guard = p
             .marks
@@ -163,6 +179,7 @@ impl World {
         };
         let p = crate::map::parse(REGIONS[region].rows);
         self.enemies = wild_foes(&p);
+        self.room.webs = spider_webs(&self.room, &self.enemies);
         self.guard = p
             .marks
             .iter()
@@ -365,12 +382,23 @@ impl World {
         };
         // 주인이 주저앉은 지역(0331·0334): 약한 적은 피해 간다 — 자는 채로 깨지 않는다(치면 깬다).
         let calm = self.has_fact(Fact::KeeperCalm);
+        // 작은 거미(M4-3)는 거리로 깨지 않는다 — 줄에 닿은 플레이어가 곁에 오면 깨어 곧바로 웅크린다.
+        let pp = self.player.pos;
+        let on_web = self.player.slow;
         for e in &mut self.enemies {
-            e.aggro = if calm && e.asleep && e.max_hp <= t::WILD_SHY_HP {
+            e.aggro = if e.kind == Kind::Spider || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
+            {
                 0.0
             } else {
                 wake
             };
+            if e.kind == Kind::Spider
+                && e.asleep
+                && on_web
+                && e.pos.distance(pp) < t::SPIDER_SENSE_R
+            {
+                e.wake_now();
+            }
         }
     }
 
@@ -638,12 +666,8 @@ impl World {
                     at,
                     turn + i as f32 * std::f32::consts::TAU / n as f32,
                 );
-                // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이 자리 — 풍뎅이(M4)가 올 때까지 들쥐가 대역.
-                let kind = if i < raid {
-                    Kind::Ant
-                } else {
-                    Kind::FieldMouse
-                };
+                // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이(M4-3 — `regions.md` herd "개미·풍뎅이 물결").
+                let kind = if i < raid { Kind::Ant } else { Kind::Beetle };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
                 e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);

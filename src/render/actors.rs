@@ -1303,7 +1303,15 @@ pub(super) fn draw_nail_at(art: &Art, pos: Vec2, face_left: bool, time: f32) {
 
 /// 적: 그림(critters.png)이 있으면 종류의 줄에서 상태에 맞는 칸, 없으면 색 원.
 /// 예고(떨림·웅크림·조준)는 칸 4 + 떨림/밝아짐, 공격은 칸 5, 맞음·경직은 칸 6. 번쩍일 때는 흰 실루엣 줄.
-pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, stop: f32) {
+/// `veiled`: 호박벌의 꽃가루 구름 안(M4-3) — 흐리게(안에서는 서로 안 보인다).
+pub(super) fn draw_enemy(
+    art: Option<&Art>,
+    e: &Enemy,
+    alpha: f32,
+    time: f32,
+    stop: f32,
+    veiled: bool,
+) {
     let sp = e.sp();
     let mut pos = lerp(e.prev_pos, e.pos, alpha);
     let r = e.radius();
@@ -1594,6 +1602,17 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         (_, enemy::State::Lash { .. } | enemy::State::Puff { .. }) => frame = F::STRIKE,
         _ => {}
     }
+    // 2장 잡몹만의 칸(M4-3): 풍뎅이 뒤집힘·호박벌 박힘(`State::Down`), 숨은 작은 거미(자는 동안).
+    let special = art.is_some_and(|a| a.has_special(sp.sheet_row));
+    if special && matches!(e.state, enemy::State::Down { .. }) {
+        frame = F::SPECIAL;
+        // 버둥댄다: 좌우로 1px.
+        pos.x += if ((time * 16.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+    }
     if e.flying() {
         // 박쥐: 예고·내리꽂기·맞음이 아니면 늘 날갯짓(칸 0·1). 높이만큼 떠서 살랑인다(그림자는 바닥에 남는다).
         if !matches!(
@@ -1606,7 +1625,10 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         pos.y -= (e.height() + (time * 5.0 + e.pos.x * 0.02).sin()).round();
     }
-    if e.asleep {
+    if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
+        // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
+        frame = F::SPECIAL;
+    } else if e.asleep {
         frame = F::IDLE + 1;
         // 자는 중: Z가 떠오른다.
         let ph = (time * 0.8 + e.pos.x * 0.013).fract();
@@ -1672,6 +1694,9 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
     if e.shade > 0.0 {
         let fade = (e.shade / 0.8).min(1.0);
         tint = Color::new(tint.r * 0.80, tint.g * 0.70, tint.b, 0.62 * fade);
+    }
+    if veiled {
+        tint.a *= 0.3;
     }
     let flash = e.flash > 0.0;
     let chief = e.kind == crate::enemy::Kind::Chief;
