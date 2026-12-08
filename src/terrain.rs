@@ -848,6 +848,8 @@ impl Baker {
         // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
         let sheet = sunny.filter(|_| *cliff != Cliff::Drawn);
         let raw = *cliff == Cliff::SunnyRaw;
+        // 2장 들판의 풀은 잔 점을 덜(0345 — 예제 화면의 풀밭은 거의 한 빛에 큰 얼룩만 있다).
+        let speck = if *cliff != Cliff::Drawn { 0.35 } else { 1.0 };
         let (w, h) = (*w, *h);
         let wu = w as usize;
         let is_water = |x: i32, y: i32| {
@@ -981,11 +983,12 @@ impl Baker {
                     pal.floor[0]
                 };
                 let r = rnd(x, y, 5);
-                if r < 0.055 {
+                if r < 0.055 * speck {
                     c = pal.floor[2];
-                } else if r < 0.075 {
+                } else if r < 0.075 * speck {
                     c = pal.floor[3];
-                } else if r > 0.94 && !is_solid(x, y - 1) && rnd(x, y + 1, 5) < 0.055 {
+                } else if r > 1.0 - 0.06 * speck && !is_solid(x, y - 1) && rnd(x, y + 1, 5) < 0.055
+                {
                     c = pal.floor[1];
                 }
                 // 반대 재질 얼룩.
@@ -1059,9 +1062,13 @@ impl Baker {
             img,
             fires,
             wild,
+            cliff,
             ..
         } = self;
         let (w, h, b) = (*w, *h, *b);
+        // 2장 들판(팩 벼랑을 쓰는 곳)은 바닥을 차분하게(0345 — Sunnyside 예제 화면의 풀밭은 넓게 비고, 풀포기·조약돌이
+        // 드문드문, 꽃은 가끔 한 무리다). 꽃은 셋에 하나만, 둘레 꽃은 하나까지, 바탕 들꽃은 반.
+        let calm = *cliff != Cliff::Drawn;
         let bright = b.darkness().0 <= 0.0;
         // 장식 그림자(0102·0103): 발 자리에서 방향을 정하고, 바닥에 붙은 것일수록(꽃 < 조약돌 < 풀포기) 짧게.
         let shadow_for = |foot: Vec2, lift: f32| -> Option<crate::sunny::StampShadow> {
@@ -1108,7 +1115,8 @@ impl Baker {
                 // 빈 풀밭 칸에 가끔 작은 들꽃 한 포기(0306): 팩 꽃 무리와 섞여 들판이 덜 한결같게.
                 if let (Some(sheet), Biome::Meadow) = (wild.as_ref(), b) {
                     let roll = hash(cx, cy, 71);
-                    if (roll % 1000) as f32 / 1000.0 < crate::tuning::WILD_PLANT_CHANCE {
+                    let chance = crate::tuning::WILD_PLANT_CHANCE * if calm { 0.5 } else { 1.0 };
+                    if (roll % 1000) as f32 / 1000.0 < chance {
                         let k = (hash(cx, cy, 72) % WILD_PLANTS) as u16;
                         let r = (k * WILD_W, WILD_Y, WILD_W, WILD_H);
                         let ox = (hash(cx, cy, 73) % 7) as i32 - 3;
@@ -1126,6 +1134,13 @@ impl Baker {
             // 팩이 있으면 꽃·풀·조약돌은 Sunnyside 그림으로(0066). 칸 가운데 아래에 발을 둔다.
             // 빛나는 버섯은 굽지 않는다: 어둠 뒤에 팩의 파란 버섯(움직임)으로 그린다.
             if sunny.is_some() && d == Decor::Mushroom {
+                continue;
+            }
+            let flower = matches!(
+                d,
+                Decor::FlowerWhite | Decor::FlowerYellow | Decor::FlowerPink
+            );
+            if calm && flower && !hash(cx, cy, 91).is_multiple_of(3) {
                 continue;
             }
             if let Some(sheet) = sunny {
@@ -1157,7 +1172,7 @@ impl Baker {
                         d,
                         Decor::FlowerWhite | Decor::FlowerYellow | Decor::FlowerPink
                     ) {
-                        for k in 0..(pick >> 3) % 3 {
+                        for k in 0..(pick >> 3) % if calm { 2 } else { 3 } {
                             let set = match d {
                                 Decor::FlowerWhite => crate::sunny::FLOWERS_WHITE,
                                 Decor::FlowerYellow => crate::sunny::FLOWERS_BLUE,

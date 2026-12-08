@@ -33,8 +33,8 @@ pub(super) enum Drawable {
     Lamp(Vec2),
     /// 2장 큰 풀의 풀 포기 한 줄(칸 x·y, 줄 0·1 — `render/wild.rs`). 발 줄로 정렬돼 풀 안에 선 것의 아래를 가린다.
     Grass(i32, i32, u8),
-    /// 2장 들판의 숲 가장자리 나무(0344 — 바깥 벽이 납작한 잎 무늬뿐이라 "디테일이 없다"): 밑동 자리.
-    EdgeTree(Vec2),
+    /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
+    EdgeTree(Vec2, bool, bool),
 }
 
 /// 그림자 하나: 눕는 벡터(`sun_shear`의 k)와, 굴의 빛 그림자면 도장 채널·진하기.
@@ -668,17 +668,23 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             );
         }
         Drawable::Grass(cx, cy, row) => super::wild::draw_grass_row(w, cx, cy, row),
-        Drawable::EdgeTree(foot) => {
+        Drawable::EdgeTree(foot, inner, flip) => {
             if let Some(sunny) = &art.sunny {
                 let (tw, th) = art::SUNNY_TREE;
-                let f = ((w.time * 3.0 + foot.x * 0.07) as u32 % 4) as f32;
+                let f = ((w.time * 3.0 + foot.x * 0.07 + foot.y * 0.05) as u32 % 4) as f32;
+                let tint = if inner {
+                    Color::new(0.86, 0.88, 0.86, 1.0)
+                } else {
+                    WHITE
+                };
                 draw_texture_ex(
                     &sunny.tree,
                     (foot.x - tw / 2.0).round(),
                     (foot.y - th + 3.0).round(),
-                    WHITE,
+                    tint,
                     DrawTextureParams {
                         source: Some(Rect::new(f * tw, 0.0, tw, th)),
+                        flip_x: flip,
                         ..Default::default()
                     },
                 );
@@ -762,7 +768,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Trace(_, at)
         | Drawable::Crop(_, at)
         | Drawable::Flower(_, _, at) => at.x,
-        Drawable::Lamp(at) | Drawable::Folk(_, at) | Drawable::EdgeTree(at) => at.x,
+        Drawable::Lamp(at) | Drawable::Folk(_, at) | Drawable::EdgeTree(at, ..) => at.x,
         Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }

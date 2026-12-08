@@ -95,29 +95,39 @@ pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
     let Some(g) = &w.room.grid else { return };
     let wall = |x: i32, y: i32| g.get_i(x, y) == crate::map::Cell::Wall;
     let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
-    for cy in y0..y1 + 2 {
-        for cx in x0 - 1..x1 + 1 {
-            if !wall(cx, cy) || !wall(cx, cy - 1) {
+    // 숲 = 겹겹이 선 나무(0345 — Sunnyside 예제 화면의 숲은 잎 무늬 바탕이 아니라 둥근 나무를 엇갈려 겹쳐 세운 것이다).
+    // 벽 칸마다 한 그루, 줄마다 반 칸 엇갈리게. 북쪽 가장자리 줄은 비운다(나무가 길 위로 솟아 걷는 몸을 가린다 —
+    // 아래 줄 나무의 잎이 그 칸을 덮는다).
+    for cy in y0..y1 + 3 {
+        for cx in x0 - 1..x1 + 2 {
+            if !wall(cx, cy) {
+                continue;
+            }
+            // 바로 아래가 바닥인 칸은 흙 앞면이다(3/4 벼랑) — 나무는 그 뒤 칸, 벼랑 위 풀밭에 선다(예제 화면의 섬 숲처럼
+            // 앞면은 트이고 앞줄 밑동은 풀 입술 위).
+            if !wall(cx, cy + 1) {
                 continue;
             }
             let h = hash(cx, cy, 300);
-            // 아래가 트였다(남쪽 가장자리): 셋에 하나. 옆이 트였다: 넷에 하나, 칸 가운데로 비켜 세운다.
-            let foot = if !wall(cx, cy + 1) && h.is_multiple_of(3) {
-                vec2(
-                    cx as f32 * 16.0 + 4.0 + (h >> 4 & 7) as f32,
-                    cy as f32 * 16.0 + 10.0,
-                )
-            } else if wall(cx, cy + 1)
-                && (!wall(cx - 1, cy) || !wall(cx + 1, cy))
-                && wall(cx, cy + 2)
-                && h.is_multiple_of(4)
-            {
-                let side = if wall(cx - 1, cy) { 4.0 } else { 12.0 };
-                vec2(cx as f32 * 16.0 + side, cy as f32 * 16.0 + 12.0)
-            } else {
+            let front = !wall(cx, cy + 2);
+            // 두 칸 두께 숲(윗줄 + 앞면)만 윗줄에도 세운다 — 그 밖의 북쪽 가장자리는 아래 줄 잎이 덮는다.
+            if !wall(cx, cy - 1) && !front {
                 continue;
-            };
-            list.push((foot.y, Drawable::EdgeTree(foot)));
+            }
+            // 안쪽은 열에 하나쯤 비워 어두운 숲바닥이 비친다. 앞줄은 다섯에 하나.
+            if h.is_multiple_of(if front { 5 } else { 10 }) {
+                continue;
+            }
+            let shift = if cy.rem_euclid(2) == 1 { 8.0 } else { 0.0 };
+            let jx = (h >> 4 & 7) as f32 - 3.5;
+            let jy = (h >> 8 & 3) as f32;
+            let foot = vec2(
+                cx as f32 * 16.0 + 4.0 + shift + jx,
+                cy as f32 * 16.0 + if front { 13.0 } else { 9.0 + jy },
+            );
+            // 앞줄은 밝게, 그 뒤는 조금 어둡게.
+            let inner = !front;
+            list.push((foot.y, Drawable::EdgeTree(foot, inner, h >> 12 & 1 == 1)));
         }
     }
 }
