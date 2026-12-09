@@ -65,6 +65,12 @@ CHARACTERS = {
     # 작은 들쥐(H-4의 말하는 이, 0357 뒤): 2×2 한 장(`sheets/pup_portraits_v1.png`)을 네 칸으로 잘랐다.
     # 칸 47~50 = 보통(궁금함)·기쁨·걱정·놀람(놀람은 `Face::Determined` 자리). 라미와 같은 틀.
     'pup': (47, ('normal', 'happy', 'worried', 'surprised'), 1.0, 16),
+    # 미루(2장 물가 숲의 나루지기 수달, M5): 2×2 한 장(`sheets/miru_portraits_v1.png`)을 네 칸으로 잘랐다(넷을 2배로 키운 1024칸).
+    # 칸 51~54 = 보통(조금 불안)·기쁨·걱정·뿌듯함(뿌듯함은 결의 자리). 넓은 밀짚모자가 칸을 채워 라미와 같은 틀.
+    'miru': (51, ('normal', 'happy', 'worried', 'proud'), 1.0, 16),
+    # 다루(물가 숲의 주인, 둑 목수 비버, M5): 같은 꼴(`sheets/daru_portraits_v1.png`). 칸 55~58 = 고집(보통 자리)·뿌듯한 웃음
+    # (기쁨 자리)·걱정·다정함(결의 자리 — 싸움이 끝난 뒤의 얼굴).
+    'daru': (55, ('stubborn', 'proud', 'worried', 'gentle'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}

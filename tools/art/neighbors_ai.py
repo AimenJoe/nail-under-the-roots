@@ -18,10 +18,12 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import walk_ai  # noqa: E402
-from sprite_ai import OUTLINE, Source, Spec, breathe, convert, seat, sheet4  # noqa: E402
+from sprite_ai import OUTLINE, Source, Spec, breathe, convert, seat, sheet4, thick_lines  # noqa: E402
 
 CELL, FOOT = 32, 30
 NAMES = ["idle_a", "idle_b", "walk_a", "walk_b", "act", "happy"]
+# 미루 장대의 나무 빛(원본 장대의 밝은 면).
+MIRU_POLE = (176, 106, 64)
 SHEETS = {
     # 포포: 4×2 여덟 칸으로 왔다(부탁은 3×2, 칸 사이 세로 경계선). 1줄 = 서기·숨·걷기(웃음)·걷기(같은 걸음, 기쁜 눈),
     # 2줄 = 걷기(다른 걸음)·턱 괴고 말하기·기쁨 둘. 걷기는 걸음이 다른 1줄 셋째·2줄 첫째.
@@ -62,6 +64,21 @@ SHEETS = {
         strip=8,
         eyes=True,
     ),
+    # 미루(2장 물가 숲의 나루지기 수달, M5): 3×2 여섯 칸이 프롬프트대로 왔다 — 서기·숨·빠른 말 / 기쁨·장대 밀기·걱정.
+    # 라미처럼 숨은 서기를 1px 내쉬고, 걷기 넷은 영상(`walk_ai.CLIPS`), 장대 밀기·걱정은 걷기 뒤 칸 10·11(`extra`).
+    "miru": dict(
+        frames={"idle": (16, 39, 320, 368), "breath": (359, 71, 665, 368), "talk": (695, 55, 1008, 368),
+                "happy": (16, 400, 329, 752), "pole": (352, 439, 665, 752), "worried": (696, 439, 985, 752)},
+        order=["idle", "~idle", "idle", "~idle", "talk", "happy"],
+        extra=["pole", "worried"],
+        # 장대: 원본에서 한 블록(약 10px) 굵기라 줄이면(약 1/13) 끊긴 점이 됐다 — 줄이기 전에 굵은 띠로(`thick_lines`).
+        prep=thick_lines([(310, 70, 262, 355), (655, 95, 618, 350), (995, 75, 947, 350),
+                          (237, 405, 320, 660), (655, 520, 450, 735), (795, 470, 972, 728)], MIRU_POLE, 16),
+        eye_min=120,    # 눈이 작다(빛점 빼고 약 250px) — 라미 기준(300)으로는 못 찾았다
+        body_h=26,      # 외곽선 안 키(모자·장대 끝까지) → 외곽선까지 28, 포포(26)보다 조금 큰 어른 수달
+        strip=8,
+        eyes=True,
+    ),
     # 등짐 진 포포(2장 마을 밖, 0338): 포포 원본(`popo_v1`)을 고쳐 그린 판이라 칸이 같다 — 상자·표지·눈은 포포 그대로.
     # 받은 두 안 가운데 A(나무 판 등짐이 32칸에서 또렷하다 — B는 붉은 천이 짙은 얼룩이 됐다)를 `popo_pack_v1.png`로,
     # B는 `popo_pack_v1b.png`(기록용). 받은 그림이 반 크기(512×190)라 두 배(nearest)로 키워 원본 상자에 꼭 맞춘다.
@@ -94,7 +111,7 @@ def spec(name):
     ref = s["order"][0]
     return Spec(
         sources=[Source(src, s["frames"], groups=dict.fromkeys(s["frames"], ref), tidy=0.15,
-                        strip=s["strip"], pink=s.get("pink", False))],
+                        strip=s["strip"], pink=s.get("pink", False), prep=s.get("prep"))],
         palette_ref=(0, ref),
         body_h=s["body_h"],
     )
@@ -140,7 +157,7 @@ def body_map(cell, src, box):
     return r, body, lambda y, x: (cys.min() + (y - rows.min()) * sy, cxs.min() + (x - cols.min()) * sx)
 
 
-def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55)):
+def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55), eye_min=300):
     """눈을 원본에서 다시 찍는다: 원본의 검은 눈(밝기 45 미만, 바탕에 닿지 않는 덩어리, 몸 위쪽 반, 꽉 찬 둥근 꼴)을 찾아
     (몸 키의 20~55% 줄 — 고글·앞발 테두리를 빼려고) 칸 자리로 옮기고, 그 둘레의 줄이며 남은 검은 점을 얼굴색으로 덮은 뒤 2×2 눈 + 오른쪽 위 흰 빛점(기쁨은 ^)을 찍는다.
     32칸으로 줄이면 원본의 둥근 눈 + 빛점이 십자 모양 검은 덩어리가 됐다. `ink`는 눈 색(잡몹은 물든 붉은 눈, 0221)."""
@@ -169,7 +186,7 @@ def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55)):
         rows = np.nonzero(body.any(1))[0]
         at = (np.mean(ys) - rows.min()) / (rows.max() - rows.min())
         face_band = band[0] < at < band[1]                # 고글(맨 위)·앞발(아래)의 검은 테두리는 빼고
-        eye_like = 300 < len(comp) < 4000 and fill > 0.5 and 0.4 < bh / bw < 2.5
+        eye_like = eye_min < len(comp) < 4000 and fill > 0.5 and 0.4 < bh / bw < 2.5
         arc_like = 200 < len(comp) < 2000 and bh >= 25 and 0.3 < bh / bw <= 1.05   # 기쁨 ^: 속이 빈 꺾쇠(입·이마 줄은 낮다)
         if not edge and face_band and (arc_like if happy else eye_like):
             found.append((np.mean(ys), np.mean(xs), comp))
@@ -251,7 +268,7 @@ def build(name):
         for pred, ink, hits, *outside in SHEETS[name].get("marks", []):
             cell = transfer(cell, src, box, pred, ink, hits, *outside)
         if SHEETS[name].get("eyes"):
-            cell = redraw_eyes(cell, src, box, k == "happy")
+            cell = redraw_eyes(cell, src, box, k == "happy", eye_min=SHEETS[name].get("eye_min", 300))
         if "sparkle" in SHEETS[name] and k != "happy":
             cell = sparkle(cell, SHEETS[name]["sparkle"])
         cols.append((cell, cell))

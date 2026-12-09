@@ -736,6 +736,8 @@ pub const RAMI_ROW: u32 = BIG_ONLY + 7;
 pub const BEETLE_ROW: u32 = BIG_ONLY + 8;
 pub const SPIDER_ROW: u32 = BIG_ONLY + 9;
 pub const BUMBLEBEE_ROW: u32 = BIG_ONLY + 10;
+/// 미루(2장 물가 숲의 나루지기 수달, M5, `neighbors_ai.py` → `miru.png` 32칸 — 칸 4 빠른 말·5 기쁨·6~9 걷기·10 장대 밀기·11 걱정).
+pub const MIRU_ROW: u32 = BIG_ONLY + 11;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1102,7 +1104,7 @@ pub mod frame {
     pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 27] = [
+pub const BIG_SHEETS: [BigSheet; 28] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1355,6 +1357,16 @@ pub const BIG_SHEETS: [BigSheet; 27] = [
         tainted: None,
         cell: 32.0,
         walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 미루(M5): 라미와 같은 이웃 칸, 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/miru.png",
+        back: MIRU_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
         run4: 0,
         foot: 30.0,
     },
@@ -1646,6 +1658,18 @@ impl Portrait {
     /// 작은 들쥐(H-4): 칸 47~50(궁금함·기쁨·걱정·놀람 — 놀람은 결의 자리).
     pub const PUP: Portrait = Portrait {
         first: 47,
+        faces: 4,
+    };
+    /// 미루(M5): 칸 51~54(조금 불안한 보통·기쁨·걱정·뿌듯함 — 뿌듯함은 결의 자리).
+    #[allow(dead_code)]
+    pub const MIRU: Portrait = Portrait {
+        first: 51,
+        faces: 4,
+    };
+    /// 다루(M5): 칸 55~58(고집·뿌듯한 웃음·걱정·다정함 — 고집이 보통 자리, 다정함은 결의 자리).
+    #[allow(dead_code)]
+    pub const DARU: Portrait = Portrait {
+        first: 55,
         faces: 4,
     };
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageSequence
 
-from sprite_ai import Source, Spec, convert, seat
+from sprite_ai import Source, Spec, convert, seat, thick_lines
 
 HERE = Path(__file__).resolve().parent
 NAMES = ["walk4_a", "walk4_b", "walk4_c", "walk4_d"]
@@ -43,6 +43,8 @@ CLIPS = {
     # 한 걸음 6칸(머리가 내려앉는 칸 9·15·21 ↔ 뜨는 칸 13·19) — 두 영상에서 같은 박자(발을 크게 벌린 디딤부터)를 고른다.
     "popo": ("popo_walk_v1.gif", (9, 12, 15, 18), (150, 40, 450, 335)),
     "popo_pack": ("popo_pack_walk_v1.gif", (16, 19, 22, 25), (150, 40, 450, 335)),
+    # 미루(2장 물가 숲의 나루지기 수달, M5): 30칸 영상에서 한 걸음 바퀴가 약 11칸 — 발·꼬리가 가장 벌어진 2·13, 모인 7·18.
+    "miru": ("miru_walk_v1.gif", (2, 7, 13, 18), (180, 55, 450, 300)),
 }
 
 # 포포·등짐 포포(0340): 영상에서 뽑은 띠(창 300×295 넷). 위 `WALK["popo"]` 상자는 옛 시트(0229)의 기록 — 여기서 바꾼다.
@@ -50,6 +52,10 @@ _POPO_STRIP = [(i * 300, 0, (i + 1) * 300, 295) for i in range(4)]
 WALK["popo"] = dict(boxes=_POPO_STRIP, ref=1, h=23, strip=8)
 WALK["popo_pack"] = dict(boxes=_POPO_STRIP, ref=1, h=23, strip=8)
 
+# 장대는 미루 시트처럼 줄이기 전에 굵은 띠로(띠 좌표, `sprite_ai.thick_lines`).
+WALK["miru"] = dict(boxes=[(i * 270, 0, (i + 1) * 270, 245) for i in range(4)], ref=0, h=26, strip=8,
+                    prep=thick_lines([(250, 45, 205, 240), (495, 25, 490, 220), (787, 47, 735, 225),
+                                      (1032, 25, 1025, 218)], (176, 106, 64), 16))
 WALK["rami"] = dict(boxes=[(0, 0, 320, 290), (320, 0, 640, 290), (640, 0, 960, 290), (960, 0, 1280, 290)],
                     ref=0, h=21, strip=8)
 
@@ -73,9 +79,10 @@ def spec(name, orig, stand="idle_a"):
     """`orig`: 그 이웃 원본 시트의 Source(서기 칸 `stand`의 색표를 쓴다)."""
     w = WALK[name]
     walk = Source(source(name), dict(zip(NAMES, w["boxes"])),
-                  groups=dict.fromkeys(NAMES, NAMES[w["ref"]]), tidy=0.15, strip=w["strip"], pink=w.get("pink", False))
+                  groups=dict.fromkeys(NAMES, NAMES[w["ref"]]), tidy=0.15, strip=w["strip"], pink=w.get("pink", False),
+                  prep=w.get("prep"))
     base = Source(orig.path, {stand: orig.frames[stand]}, groups={stand: stand}, tidy=orig.tidy, strip=orig.strip,
-                  pink=orig.pink)
+                  pink=orig.pink, prep=orig.prep)
     return Spec(sources=[base, walk], palette_ref=(0, stand), body_h=w["h"])
 
 

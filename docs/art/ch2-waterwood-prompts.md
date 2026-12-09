@@ -87,6 +87,16 @@ eyes, purple threads or anything scary. Never blue as the main color.
   적 `물방개`를 만들 때 쓴다(M5).
 - 2 미루 여섯 안 → `sprites/miru_concepts.png` · 다루 여섯 안 → `sprites/daru_concepts.png`(✦ 지움).
 - 3-1 미루 시트 → `sprites/miru_v1.png`(✦ 지움, 여섯 칸 다 맞음) — 걷기 영상 첫 칸 `sprites/ref/ref_miru_walk_first.png`를 만들어 둠.
+- 3-2~3-9 한꺼번에(2026-12-08, ✦ 지움): 미루 걷기 영상 `sprites/miru_walk_v1.gif`·캐릭터 시트 `sheets/miru.png`·초상화
+  `sheets/miru_portraits_v1.png`(→ `miru_<표정>.png` 넷) · 다루 시트 `sprites/daru_v1.png`·`daru_v1b.png`·캐릭터 시트
+  `sheets/daru.png`·초상화 `sheets/daru_portraits_v1.png`(→ `daru_<표정>.png` 넷) · 새끼 셋 `sprites/kits_v1.png`.
+  - 미루: 다 맞다 → `neighbors_ai.py` `miru`(32칸 — 가는 장대는 줄이기 전에 굵은 띠로 `sprite_ai.thick_lines`, 작은 눈은
+    `eye_min`), 걷기 넷은 영상 2·7·13·18칸(`walk_ai.CLIPS`), 초상화 칸 51~54.
+  - 다루: **캐릭터 시트·초상화(둥글고 복슬, 귀 뒤에 연필)와 스프라이트 시트 두 장(날씬한 몸, 머리에 잎 달린 가지)이 다른
+    비버다.** 까닭은 Claude의 프롬프트: 고른 안의 귀 뒤 물건을 연필이 아니라 "twig"로 잘못 적었고, 시트 프롬프트는
+    고른 안 한 장만 붙여 몸집이 빠졌다(nano-banana-prompts 0-2 "시트에서 몸집이 빠지기 쉽다"). 초상화·캐릭터 시트가 고른
+    안에 맞으니 그쪽이 기준 — 스프라이트 시트 두 장만 아래 3-10·3-11로 다시 받는다(받은 v1은 기록으로 둔다). 초상화는 칸 55~58.
+  - 새끼 셋: 날씬한 시트 쪽 그림체지만 새끼라 몸집이 달라도 읽힌다(둥근 머리·주황 앞니·격자 꼬리) — 그대로 쓴다.
 
 ### 고른 안(Claude 정함 2026-12-08 — 0331, 게임 크기 시안으로)
 미루를 28px·다루를 44px로 줄여 흙빛·물빛 바탕에 나란히 놓고 골랐다(시안은 대화로 보임).
@@ -250,4 +260,50 @@ Row 1: each kit standing.
 Row 2: the same kit happy, jumping a little, eyes closed in a smile.
 ```
 
-4(물가의 것)·5(일러스트 `water_gate`)는 미루·다루 시트를 받은 뒤 더한다.
+### 3-10. 다루 시트 첫 장 다시 → `sprites/daru_v2.png`
+새 대화. 첨부: ① `sheets/daru.png`(받은 다루 캐릭터 시트) ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Redraw the beaver from the first attached character sheet as a pixel art sprite sheet, in EXACTLY the pixel style of
+the second attached image (chunky pixels, dark plum outline, soft 3-4 tone shading, light from the top-left). The
+second image is only a style reference: do not draw those animals. Keep Daru's design exactly as in the first image:
+a BIG ROUND beaver whose body is almost as wide as it is tall, a big round fluffy head with no visible neck, thick
+fluffy warm-brown fur, a lighter tan belly and muzzle, small round ears, two big orange front teeth, a yellow pencil
+tucked behind one ear, a leather tool belt with a small silver hammer, and a BIG flat paddle tail with a crisscross
+pattern. Do not make Daru slim or otter-like, and do not put leaves or a twig on the head. Daru is a boss but not a
+villain: never red glowing eyes, purple threads or anything scary. The tail, the teeth and the pencil stay big and
+clear in every frame. Dark plum outline (#2B1D2A) of one color around the whole silhouette. Never blue as the main
+color.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no water, no effects, no motion lines. Every frame the same beaver size and the same pixel block size,
+side view facing RIGHT (the tail behind, on the left), feet on the same baseline.
+Row 1: (1) standing; (2) standing, breathing: body 1 pixel lower; (3) walking: a heavy waddling step forward.
+Row 2: (1) tail slap wind-up: the big tail raised high over its back; (2) tail slap: the tail smacked flat down
+       behind it, body bouncing; (3) log push: leaning forward with both paws on a short log lying in front of it,
+       about to roll it.
+```
+
+### 3-11. 다루 시트 둘째 장 다시 → `sprites/daru_v2b.png`
+새 대화. 첨부: ① 3-10에서 받은 `sprites/daru_v2.png` ② `sheets/daru.png`(받은 다루 캐릭터 시트).
+```
+Using the first attached sprite sheet of Daru the beaver (same beaver, same size, same pixel block size, same colors
+and outline), draw six more frames in the same pixel style. The second attached image is Daru's character sheet: keep
+the design exactly as in both images: a BIG ROUND beaver whose body is almost as wide as it is tall, a big round
+fluffy head with no visible neck, a lighter tan belly and muzzle, two big orange front teeth, a yellow pencil tucked
+behind one ear, a leather tool belt with a small silver hammer, and a BIG flat paddle tail with a crisscross pattern.
+Do not make Daru slim or otter-like, and do not put leaves or a twig on the head. Daru is a boss but not a villain:
+never red glowing eyes, purple threads or anything scary. The tail, the teeth and the pencil stay big and clear in
+every frame.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no water, no wood chips flying, no motion lines. Every frame the same beaver size and the same pixel
+block size, side view facing RIGHT (the tail behind, on the left), feet on the same baseline.
+Row 1: (1) gnawing: standing on its hind legs, front paws and teeth on a thin tree trunk in front of it (draw the
+       trunk only from its feet to its head); (2) gnaw dash wind-up: crouched low, teeth bared, eyes narrowed;
+       (3) gnaw dash: lunging forward low and fast, teeth first.
+Row 2: (1) arms crossed, stubborn, chin up (talking); (2) hurt: flinching back, fur ruffled, eyes squeezed shut;
+       (3) done: sitting down, the tail lowered flat on the ground, looking down gently (the fight is over, not
+       dead).
+```
+
+4(물가의 것)·5(일러스트 `water_gate`)는 다루 시트를 다시 받은 뒤 더한다.
