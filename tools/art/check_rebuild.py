@@ -36,6 +36,7 @@ SINGLE = [
     ("den_ai", None, "den.png", 24),
     ("camp_ai", None, "camp.png", 32),
     ("hill_ai", None, "hill.png", 32),
+    ("water_ai", None, "water.png", 48),
     ("dig_ai", "nail", "dig_nail.png", 73),
     ("dig_ai", "momo", "dig_momo.png", 73),
     ("dig_ai", "doto", "dig_doto.png", 73),

@@ -99,6 +99,39 @@ eyes, purple threads or anything scary. Never blue as the main color.
   - 3-10·3-11 다시 받음(2026-12-09) → `sprites/daru_v2.png`·`daru_v2b.png`(✦ 지움): 캐릭터 시트와 같은 둥근 비버·연필 —
     `mobs_ai.py` `daru`(48칸, 표의 `file`로 v2를 읽는다) → `assets/art/daru.png`. 서기 칸은 시트처럼 가지를 들고 있다.
   - 새끼 셋: 날씬한 시트 쪽 그림체지만 새끼라 몸집이 달라도 읽힌다(둥근 머리·주황 앞니·격자 꼬리) — 그대로 쓴다.
+- 4·5 받음(2026-12-09, ✦ 지움):
+  - 4-1 → `sprites/water_big_v1.png`: 다섯 다 맞다 → `water_ai.py`(48칸 0~4) → `assets/art/water.png`. 수달네 집·누운 배는
+    지도에 바로 쓴다(`render/wild.rs draw_otter_house`·`draw_dry_boat` — 그림이 없으면 옛 코드 그림). 배 안의 장대는 29px에서 거의
+    안 보이지만 배로 읽힌다.
+  - 4-2 → 두 판이 왔다. 첫 판 `sprites/water_weir_v0.png`는 열린 물목의 빗장이 기둥에서 떨어져 따로 섰다(기록으로 둔다).
+    둘째 판 `sprites/water_weir_v1.png`를 쓴다(칸 5~9): 물목 둘이 같은 기둥 · 말뚝 띠 1·2·3이 끈 끝까지 또렷하다.
+    말뚝은 16px에서 띠 수가 뭉개져 21px로 키웠다(띠 수가 색약에도 남는 신호다).
+  - 4-3 → `sprites/water_small_v1.png`: 조개 목걸이·수달의 조개는 맞다. **비버 이빨 조각은 다시**: 12px로 줄이면 주황
+    덩어리(봉지·하트)로 읽히고 이빨로 안 읽힌다 — 이빨은 길쭉한 끌 모양이어야 한다. 아래 4-4로 한 장 더. 셋 다 부탁 물건·장신구·
+    선물을 만들 때 `quests_ai.py`·`charms_ai.py`로 옮긴다.
+  - 5 → `illust/water_gate.png`: 맞다 → `ai_illust.py`(`FOCUS` 콩이·다루 얼굴) → `assets/art/illust/water_gate.png`,
+    `Illust::WaterGate`(W-7을 만들 때 튼다). 콩이가 화면 높이의 절반 아래까지 내려와 대화창에 반쯤 걸린다 — W-7은 이 그림
+    동안 내레이션 한 줄뿐이라 그대로 둔다(줄이 늘면 그때 판정).
+
+### 4-4. 비버 이빨 조각 다시 → `sprites/water_tooth_v2.png`
+새 대화. 첨부: ① `sprites/ref/ref_hub_style.png`(그림체만).
+```
+Draw ONE new small game object in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+This object is shown VERY SMALL in the game (as small as the red berry in the reference), as a charm lying on the ground,
+so keep it SIMPLE and BOLD: at most 4 colors, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Do NOT use blue, pink or purple.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One object in the middle, no text, no shadows, no glow, no sparkles.
+It must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the object. No ground, no characters.
+Beaver tooth chip: ONE single beaver front tooth standing upright, clearly a TOOTH: a tall narrow rectangle about twice as tall
+as it is wide, with a flat straight chisel edge at the bottom and one small corner chipped off. The front of the tooth is bright
+ORANGE, the back edge is cream white. A short loop of brown leather cord is tied through a small hole at the top of the tooth.
+```
 
 ### 고른 안(Claude 정함 2026-12-08 — 0331, 게임 크기 시안으로)
 미루를 28px·다루를 44px로 줄여 흙빛·물빛 바탕에 나란히 놓고 골랐다(시안은 대화로 보임).

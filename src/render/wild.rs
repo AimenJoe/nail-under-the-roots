@@ -1278,6 +1278,10 @@ const HUT_WINDOW: Color = Color::new(0.96, 0.82, 0.48, 1.0);
 
 /// 문 칸 가운데 `door`에서: 집 몸은 문 칸 위 두 칸(32px)에 3칸 너비, 지붕은 그 위로 5px 솟는다.
 fn draw_otter_house(door: Vec2) {
+    // 그림(`water.png`): 문 칸 아랫변에 발 — 집 몸이 문 칸과 그 위 두 칸을 덮는다.
+    if water_art(crate::art::WATER_HOUSE, door + vec2(0.0, 7.0)) {
+        return;
+    }
     let cx = door.x.round();
     let bottom = (door.y - 8.0).round(); // 문 칸 윗변 = 벽 칸 아랫변
     let (l, r) = (cx - 22.0, cx + 22.0);
@@ -1327,8 +1331,30 @@ fn draw_otter_house(door: Vec2) {
     draw_rectangle(l + 8.0, body_top + 5.0, 1.0, 4.0, HUT_EDGE);
 }
 
+/// 물가 숲의 것 그림(`water.png`, M5): 발밑 `feet`에 그림 + 젖은 흙 그림자 한 줄. 그림이 없으면 false(코드 그림으로).
+fn water_art(frame: u32, feet: Vec2) -> bool {
+    let (w, _) = crate::art::WATER_SIZE[frame as usize];
+    if !crate::art::draw_water_art(frame, feet, false, WHITE) {
+        return false;
+    }
+    let half = ((w - 2.0) / 2.0).floor();
+    draw_rectangle(
+        feet.x.round() - half,
+        feet.y.round() + 1.0,
+        half * 2.0 + 1.0,
+        1.0,
+        HUT_SHADOW,
+    );
+    true
+}
+
+const HUT_SHADOW: Color = Color::new(0.20, 0.16, 0.12, 0.55);
+
 /// 마른 개울 가에 얹힌 나룻배(`wild::BOAT_MARK`, 대역): 물이 없어 자갈에 비스듬히 박혔다 + 걸쳐 둔 장대.
 fn draw_dry_boat(at: Vec2) {
+    if water_art(crate::art::WATER_BOAT, at + vec2(0.0, 7.0)) {
+        return;
+    }
     let c = at.round() + vec2(0.0, 2.0);
     // 선체: 위가 넓은 배 단면(아래로 좁아진다).
     for (k, half) in [

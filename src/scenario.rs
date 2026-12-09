@@ -204,7 +204,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 113] = [
+pub const LIST: [Entry; 115] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -994,6 +994,20 @@ pub const LIST: [Entry; 113] = [
         name: "M5 물가 숲: 마른 개울",
         desc: "물가 숲 서쪽 어귀(언덕을 다 푼 기록). 수달 마을의 집 다섯과 모닥불, 가운데를 위에서 아래로 지나는 마른 개울 바닥(옅은 잿빛 자갈) — 군데군데 남은 웅덩이만 물빛. 개울 가에 미루(대역)와 바닥에 얹힌 나룻배. 왼쪽 끝은 걷는 지도. 확인: 개울 바닥이 길(갈색)과 갈려 읽히는지, 웅덩이가 바닥 안에 놓였는지.",
         scenario: Scenario::Ch2Water(Some('1')),
+        prep: Some(prep_c2_atlas_grown),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 아랫마을",
+        desc: "수달 마을 가운데 집 앞에서(언덕을 다 푼 기록). 위로 수달네 집(밀짚 지붕 오두막 그림). 확인: 집이 숲 나무와 갈려 읽히는지, 집 몸(3×2칸)에 부딪히고 문 칸 앞은 걸을 수 있는지.",
+        scenario: Scenario::Ch2Water(Some('2')),
+        prep: Some(prep_c2_atlas_grown),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 나루 기슭",
+        desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 곁에 나루지기 미루와 자갈에 얹힌 나룻배. 확인: 배가 마른 바닥 곁에 놓여 읽히는지.",
+        scenario: Scenario::Ch2Water(Some('3')),
         prep: Some(prep_c2_atlas_grown),
     },
 ];

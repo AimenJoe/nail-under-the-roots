@@ -53,6 +53,9 @@ pub enum Illust {
     RidgeTree,
     /// 2장 H-6: 제 둥지를 부리로 푸는 황새 두두(0339). 그리는 곳은 M4 `stork` 끝 — 지금은 `LOADED`에만.
     StorkNest,
+    /// 2장 W-7(물가 숲 `beaver` 끝): 물문 앞의 수달과 비버 — 다루가 둑에 문을 갉고, 콩이가 물목을 몸으로 막고,
+    /// 미루가 판자를 나르고, 새끼 셋이 본다. 그리는 곳은 M5 `beaver` 끝 — 지금은 `LOADED`에만.
+    WaterGate,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -96,7 +99,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 19] = [
+    pub const LOADED: [Illust; 20] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -116,6 +119,7 @@ impl Illust {
         Illust::MemDyedThread,
         Illust::RidgeTree,
         Illust::StorkNest,
+        Illust::WaterGate,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -163,6 +167,7 @@ impl Illust {
             Illust::MemDyedThread => ("mem_dyed_thread", still, 1.0, Fx::Leaves),
             Illust::RidgeTree => ("ridge_tree", still, 1.0, Fx::Leaves),
             Illust::StorkNest => ("stork_nest", still, 1.0, Fx::Leaves),
+            Illust::WaterGate => ("water_gate", still, 1.0, Fx::Leaves),
         };
         Spec {
             file,
