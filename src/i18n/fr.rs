@@ -827,7 +827,7 @@ pub static FR: Strings = Strings {
     doto_v3: "J'ai aussi enterré un gland sous les racines du Grand Arbre. Où ça ? ... L'arbre s'en souviendra, sûrement.",
     doto_after_v1: "On peut laisser une marque là où l'on a oublié quelque chose. Je n'ai pas à tout retenir tout seul.",
     doto_after_v2: "Une fois la graine enterrée, il faut attendre. C'est encore mieux si quelqu'un veille avec toi.",
-    doto_after_v3: "J'ai aussi laissé une marque sous le Grand Arbre. Cette fois, même moi, je devrais la retrouver.",
+    doto_after_v3: "Je marquerai le prochain endroit où j'enterrerai quelque chose. Comme ça, on pourra le retrouver ensemble plus tard.",
     bori_t_doto: "Doto est revenu? Ce chenapan a un jour enterré mes provisions d'hiver et oublié où. Hé hé.",
     momo_t_doto: "Doto m'a donné un gland. Il a dit de l'enterrer un jour. Si je l'oublie, il deviendra un arbre.",
     popo_doto: "Doto l'écureuil est arrivé au village! Il a déjà creusé des trous partout.",
