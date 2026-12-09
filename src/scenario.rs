@@ -1566,7 +1566,15 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
-        Scenario::Ch2Dam(start) => World::wild(crate::wild::DAM, start),
+        Scenario::Ch2Dam(start) => {
+            let mut w = World::wild(crate::wild::DAM, start);
+            // 콩이 디딤돌 줄: 말린 콩이(`g`)와 겹치지 않게 한 칸 서쪽에 선다.
+            if start == Some(crate::lore::KONGI_STEP) {
+                w.player.pos.x -= 24.0;
+                w.player.prev_pos = w.player.pos;
+            }
+            w
+        }
         Scenario::Ch2Ferry(start) => World::wild(crate::wild::FERRY, start),
         Scenario::Ch2Drift => World::wild(crate::wild::DRIFT, None),
         Scenario::Ch2Stork(half) => ch2_stork(half),
