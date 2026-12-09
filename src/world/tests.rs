@@ -1543,3 +1543,43 @@ fn dam_waist_latch_drains_and_refills_the_basin() {
     assert!(!w.room.is_solid(w.player.pos, 5.0), "밀려난 자리는 마른 칸");
     assert!(w.player.pos.distance(cell) < 48.0, "가까운 곳으로");
 }
+
+/// 둑 오르기(0371): 콩이를 디딤돌로 둑 위(`j`)에 오르면 `Fact::Climbed`가 한 번 나가고, 그 사실이 있으면
+/// 둑 허리의 물 묶음은 다 빠진 채로 짓는다 — 허리 서쪽(`5`)에서 둑 밑까지 걸어 내려간다.
+#[test]
+fn climbing_the_weir_reports_once_and_leaves_the_waist_dry() {
+    use crate::ventures::Fact;
+    let mut w = World::wild(crate::wild::DAM, Some('5'));
+    w.climb_weir();
+    let top = w.wild_mark(crate::lore::KONGI_TOP).unwrap();
+    assert_eq!(w.player.pos, top);
+    let climbed = |w: &World| {
+        w.adv
+            .events
+            .iter()
+            .filter(|e| matches!(e, crate::adventure::AdvEvent::Venture(Fact::Climbed)))
+            .count()
+    };
+    assert_eq!(climbed(&w), 1);
+    let mut w = World::wild(crate::wild::DAM, Some('5'));
+    let waist = w.player.pos;
+    let bottom = w.wild_mark('1').unwrap();
+    let to_bottom = crate::chase::Flow::build(&w.room, bottom).unwrap();
+    assert!(
+        !to_bottom.reaches(waist),
+        "물이 찬 동안 허리 서쪽은 막혀 있다"
+    );
+    w.adv.facts.push((crate::wild::DAM, Fact::Climbed));
+    w.apply_facts();
+    assert!(
+        w.sluices.as_ref().unwrap().full_cells().next().is_none(),
+        "다 빠졌다"
+    );
+    let to_bottom = crate::chase::Flow::build(&w.room, bottom).unwrap();
+    assert!(
+        to_bottom.reaches(waist),
+        "빠진 허리를 지나 턱으로 둑 밑까지"
+    );
+    w.climb_weir();
+    assert_eq!(climbed(&w), 0, "이미 오른 둑은 다시 알리지 않는다");
+}

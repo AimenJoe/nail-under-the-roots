@@ -395,6 +395,14 @@ impl World {
         if self.has_fact(Fact::Washed) {
             self.wild_walls();
         }
+        // 둑 허리를 지나 둑 위에 오른 뒤(`weir` 끝, 0371): 물목 셋은 빠진 그대로 — 둑 위에서 뛰어내려 허리 동쪽 끝에 서도
+        // 갇히지 않는다(물목은 묶음의 서쪽 곁이다).
+        if self.has_fact(Fact::Climbed) {
+            if let Some(s) = self.sluices.as_mut() {
+                s.set_all(false);
+            }
+            self.wild_walls();
+        }
         if self.has_fact(Fact::NestCleared) {
             if let Some(n) = self.nest.take() {
                 self.enemies
@@ -848,7 +856,7 @@ impl World {
             .collect()
     }
 
-    fn wild_mark(&self, c: char) -> Option<Vec2> {
+    pub(crate) fn wild_mark(&self, c: char) -> Option<Vec2> {
         self.wild_marks
             .iter()
             .find(|(m, _)| *m == c)
@@ -1242,6 +1250,29 @@ impl World {
             }));
         }
         self.room.set_blockers(v);
+    }
+
+    /// 콩이를 디딤돌로 둑 위에 오른다(0371, `Cue::Climb` — 장면 W-5b 끝): 둑 위의 `lore::KONGI_TOP`에 서고 포포·동행도 곁에.
+    /// 처음이면 `Fact::Climbed`(`weir` 끝).
+    pub fn climb_weir(&mut self) {
+        let Some(top) = self.wild_mark(crate::lore::KONGI_TOP) else {
+            return;
+        };
+        self.player.pos = top;
+        self.player.prev_pos = top;
+        if let Some(n) = self.npc.as_mut() {
+            n.pos = top + vec2(-20.0, 2.0);
+        }
+        if let Some(c) = self.companion.as_mut() {
+            c.pos = top + vec2(16.0, 2.0);
+        }
+        clods(&mut self.juice.fx, top + vec2(0.0, 6.0), 6, DIRT, 50.0);
+        self.juice.audio.play(sfx::Id::Step);
+        if !self.has_fact(Fact::Climbed) {
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::Venture(Fact::Climbed));
+        }
     }
 
     /// 수위(0370): 바뀌는 묶음의 물결(예고)과, 차오르기 시작한 묶음 위의 몸을 마른 칸으로 민다.

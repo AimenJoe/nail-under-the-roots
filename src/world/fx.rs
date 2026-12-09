@@ -182,6 +182,8 @@ pub enum Cue {
     /// 나룻배로 간다(0365): 밧줄이 풀린 배에 뛰어오른다(W-4 첫 토막 뒤) · 배가 섬에 얹힌다(둘째 토막 끝) —
     /// 갈 곳은 기록(`lore::boat_trip`, `World::take_boat`). 장면 앞에서 기록을 먼저 적는다.
     Boat,
+    /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 오른다(0371, `World::climb_weir`).
+    Climb,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -733,6 +735,7 @@ impl World {
                 self.start_fade(crate::adventure::Transition::Way);
             }
             Cue::Boat => self.take_boat(),
+            Cue::Climb => self.climb_weir(),
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 for k in 0..10 {

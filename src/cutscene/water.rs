@@ -269,6 +269,50 @@ pub fn dawn(w: &World) -> Cutscene {
     )
 }
 
+/// W-5 콩이가 온다(0371): 나루의 밤이 끝난 아침, 둑길에서 온 콩이. 물이 싫어 둘러 가겠다 — `weir`가 시작된다
+/// (앱이 기록을 먼저 적는다). 장면 뒤 콩이는 둑 허리 동쪽 끝의 턱에 가 있다(`lore::KONGI_STEP`).
+pub fn kongi(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Kongi, Nail, Popo};
+    scene(
+        w,
+        vec![
+            n(|s| s.water5_n1),
+            s(Kongi, H, |s| s.water5_1),
+            s(Nail, H, |s| s.water5_2),
+            s(Kongi, N, |s| s.water5_3),
+            s(Popo, N, |s| s.water5_4),
+            s(Kongi, D, |s| s.water5_5),
+            s(Kongi, Wo, |s| s.water5_6),
+            s(Nail, N, |s| s.water5_7),
+            s(Kongi, Wo, |s| s.water5_8),
+            s(Popo, H, |s| s.water5_9),
+            s(Kongi, N, |s| s.water5_10),
+        ],
+    )
+}
+
+/// W-5b 디딤돌(0371): 둑 허리의 마지막 턱에 몸을 말고 앉은 콩이 — 밟고 둑 위로(`Cue::Climb`). 처음(`first` — `weir`
+/// 하는 중)이면 내레이션과 두 마디, 그 뒤로는 "…밟아도 돼." 한 마디.
+pub fn step(w: &World, first: bool) -> Cutscene {
+    use Face::{Happy as H, Worried as Wo};
+    use Speaker::Kongi;
+    let mut beats = Vec::new();
+    if first {
+        beats.push(n(|s| s.water5_n2));
+        beats.push(s(Kongi, Wo, |s| s.water5_11));
+    }
+    beats.extend([
+        s(Kongi, H, |s| s.water5_12),
+        Beat::Do(Step::Cue {
+            cue: Cue::Climb,
+            at: w.player.pos,
+        }),
+        Beat::Do(Step::Wait(0.4)),
+    ]);
+    scene(w, beats)
+}
+
 /// 둑 위의 다루(닿지 않는다 — 오를 턱은 `weir`): 일하며 한마디.
 pub fn daru_chat(w: &World) -> Cutscene {
     talk(w, &[(Speaker::Daru, |s| s.water3_9, Face::Normal)])

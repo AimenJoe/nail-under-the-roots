@@ -209,7 +209,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 125] = [
+pub const LIST: [Entry; 127] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1073,10 +1073,24 @@ pub const LIST: [Entry; 125] = [
     },
     Entry {
         cat: Cat::Ch2,
-        name: "M5 물가 숲: 둑 허리 물목",
-        desc: "나루의 밤이 끝난 기록(`ferry` 끝)으로 둑 밑 지도의 둑 허리 서쪽 끝(`5`)에서 — 수위 놀이만(콩이·이야기는 `weir`에서). 허리를 가로막은 찬 물 묶음 셋(깊은 물빛, 막는다)과 그 서쪽 곁의 나무 빗장(물목) 셋, 묶음마다 같은 빛깔 말뚝(주황·노랑·흰 — 물속에 하나, 물목 곁에 하나). 물목을 치면 빗장이 떨리고 물결이 0.5초 인 뒤 1.5초에 걸쳐 물이 빠진다(자갈 바닥이 드러나면 걷는다). 빠진 묶음의 물목을 다시 치면 물결 뒤 곧바로 막히며 차오른다 — 그 위에 서 있으면 가장 가까운 마른 칸으로 밀려난다. 한 스윙은 한 물목을 한 번만. 확인: 물목이 \"칠 것\"으로 읽히는지, 어느 물목이 어느 묶음인지 말뚝 빛깔로 읽히는지, 물결(예고)이 보이는지, 빠지고 차는 2초가 답답하지 않은지, 밀려나는 게 어색하지 않은지.",
-        scenario: Scenario::Ch2Dam(Some('5')),
+        name: "M5 물가 숲: 콩이가 온다",
+        desc: "나루의 밤이 끝난 기록(`ferry` 끝)으로 나루 기슭(`4`)에서 — 아침. 모닥불 곁에 콩이가 와 있다. 말을 걸면 W-5: 콩이 \"찾았다. 둘 다 젖었네.\" … \"물은 싫어. 미끄러워.\" → 포포 \"돌아서 와. 둑 위에서 만나.\" — `weir` 시작, 콩이는 사라진다(둘러 간다). 나룻배로 동쪽 기슭의 말뚝에 내려 오른쪽 끝(둑길)으로 나가면 둑 허리 서쪽 끝. 안내 탭 끝 「물목」이 열린다. 확인: 콩이 말투(\"뛰지 마\"·물이 싫은 것), 동쪽 기슭에서 둑길이 보이는지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
         prep: Some(prep_c2_water_pond),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 둑 허리 물목",
+        desc: "콩이를 만난 기록(`weir` 하는 중)으로 둑 허리 서쪽 끝(`5`)에서. 허리를 가로막은 찬 물 묶음 셋(깊은 물빛, 막는다)과 그 서쪽 곁 윗벽 아래의 나무 빗장(물목) 셋, 묶음마다 같은 빛깔 말뚝(주황·노랑·흰 — 물속에 하나, 물목 곁에 하나). 물목을 치면 빗장이 떨리고 물결이 0.5초 인 뒤 1.5초에 걸쳐 물이 빠진다(자갈 바닥이 드러나면 걷는다). 빠진 묶음의 물목을 다시 치면 물결 뒤 곧바로 막히며 차오른다 — 그 위에 서 있으면 가장 가까운 마른 칸으로 밀려난다. 셋을 지나 동쪽 끝에 콩이가 몸을 말고 앉아 있다 — 말을 걸면 W-5b \"밟지 마!\" \"…밟아도 돼.\" → 둑 위로(`weir` 끝). 둑 위 동쪽 끝은 턱 — 허리로 뛰어내리고, 허리 동쪽 끝에서 둑 밑으로. 서쪽 끝 `<`는 나루 동쪽 기슭. 확인: 물목이 \"칠 것\"으로 읽히는지, 어느 물목이 어느 묶음인지 말뚝 빛깔로 읽히는지, 물결(예고)이 보이는지, 2초가 답답하지 않은지, 밀려나는 게 어색하지 않은지, 콩이 디딤돌.",
+        scenario: Scenario::Ch2Dam(Some('5')),
+        prep: Some(prep_c2_water_weir),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 콩이 디딤돌",
+        desc: "콩이를 만난 기록(`weir` 하는 중)으로 둑 허리 동쪽 끝, 말린 콩이 곁(`g`)에서. 말을 걸면 W-5b \"밟지 마!\" \"…밟아도 돼.\" → 흙이 튀며 둑 위로(`weir` 끝 — 둑 위 동쪽 턱으로 허리에, 허리 동쪽 턱으로 둑 밑에 뛰어내린다). 다시 말을 걸면 한 줄만. 확인: 말린 콩이가 디딤돌로 읽히는지, 오르는 순간이 갑작스럽지 않은지, 내려오는 턱이 보이는지.",
+        scenario: Scenario::Ch2Dam(Some('g')),
+        prep: Some(prep_c2_water_weir),
     },
     Entry {
         cat: Cat::Ch2,
@@ -1304,6 +1318,15 @@ fn prep_c2_water_pond(p: &mut crate::profile::Profile) {
     assert!(crate::ventures::finish(
         p,
         crate::ventures::get("ferry").unwrap()
+    ));
+}
+
+/// "M5 물가 숲: 둑 허리 물목": 나루의 밤 뒤 콩이를 만났다(`weir` 하는 중, 0371).
+fn prep_c2_water_weir(p: &mut crate::profile::Profile) {
+    prep_c2_water_pond(p);
+    assert!(crate::ventures::start(
+        p,
+        crate::ventures::get("weir").unwrap()
     ));
 }
 
@@ -4237,13 +4260,18 @@ mod tests {
             let rows = crate::wild::REGIONS[region].rows;
             let to_start = crate::chase::Flow::build(&w.room, w.player.pos).unwrap();
             for (m, at) in &crate::map::parse(rows).marks {
-                if *m == 'L' {
-                    assert!(!to_start.reaches(*at), "다루는 둑 위 — 아직 못 오른다");
+                // 둑 허리 서쪽(둑길 어귀 `<`·`5`)은 물이 찬 동안 첫 물목 묶음에 끊겨 있다 — 물목을 쳐서 뺀다(0370).
+                if region == crate::wild::DAM
+                    && *m != '}'
+                    && (9..=11).contains(&((at.y / 16.0) as i32))
+                    && at.x < 11.0 * 16.0
+                {
+                    assert!(!to_start.reaches(*at), "허리 서쪽은 찬 물 너머");
                     continue;
                 }
-                // 둑 허리(0370)는 둑 밑에서 오르지 못한다 — 나루 동쪽 기슭의 길로 든다(`weir`).
-                if region == crate::wild::DAM && *m == '5' {
-                    assert!(!to_start.reaches(*at), "둑 허리는 둑 밑에서 막혀 있다");
+                // 나루 동쪽 기슭(둑길로 돌아오면 서는 `5`)은 배로만.
+                if region == crate::wild::FERRY && *m == '5' {
+                    assert!(!to_start.reaches(*at), "동쪽 기슭은 배로만");
                     continue;
                 }
                 if region == crate::wild::FERRY && matches!(*m, '3' | '0') {
@@ -4254,6 +4282,33 @@ mod tests {
                     continue;
                 }
                 assert!(to_start.reaches(*at), "지도 {region}: {m}에서 든 자리로");
+            }
+            // 둑 위·허리(0370·0371): 턱으로 뛰어내려 둑 밑까지 걸어 내려오지만(위의 표시들이 든 자리에 닿는다), 거꾸로는 못 오른다 —
+            // 허리는 나루 동쪽 기슭의 둑길로 들고, 둑 위는 콩이를 디딤돌로.
+            if region == crate::wild::DAM {
+                let mark = |c: char| {
+                    crate::map::parse(rows)
+                        .marks
+                        .iter()
+                        .find(|(m, _)| *m == c)
+                        .unwrap()
+                        .1
+                };
+                let to_top = crate::chase::Flow::build(&w.room, mark('j')).unwrap();
+                assert!(!to_top.reaches(w.player.pos), "둑 밑에서 둑 위로 못 오른다");
+                assert!(
+                    !to_top.reaches(mark('g')),
+                    "둑 허리에서 둑 위로 못 오른다(콩이 없이)"
+                );
+                assert!(
+                    to_start.reaches(mark('g')),
+                    "허리 동쪽 끝은 턱으로 둑 밑에 내려선다"
+                );
+                let to_waist = crate::chase::Flow::build(&w.room, mark('5')).unwrap();
+                assert!(
+                    !to_waist.reaches(w.player.pos),
+                    "둑 밑에서 둑 허리로 못 오른다"
+                );
             }
             let deep = crate::wild::cells_of(rows, crate::wild::DEEP_MARK);
             assert!(!deep.is_empty());

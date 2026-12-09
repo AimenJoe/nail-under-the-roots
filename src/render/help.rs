@@ -166,6 +166,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Logs => pic_logs(c),
         Pic::Seeps => pic_seeps(c),
         Pic::Boat => pic_boat(c),
+        Pic::Sluice => pic_sluice(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1949,4 +1950,100 @@ fn pic_boat(c: PicCtx) {
         let at = vec2(shore + 8.0 + walk * 18.0, y - 6.0);
         nail(art, 0, 0, at, false);
     }
+}
+
+/// 물목(0370): 빗장을 치면 물결이 일고 물이 빠져 자갈 바닥이 드러난다 — 건넌다. 같은 빛깔 말뚝이 짝을 알린다.
+fn pic_sluice(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    let grass = Color::new(0.36, 0.52, 0.27, 1.0);
+    let gravel = Color::new(0.69, 0.65, 0.56, 1.0);
+    let water = Color::new(0.10, 0.25, 0.34, 1.0);
+    let lite = Color::new(0.30, 0.50, 0.60, 1.0);
+    let top = y - 22.0;
+    draw_rectangle(6.0, top, w - 12.0, 28.0, grass);
+    let (bx, bw) = ((w * 0.55).round(), 30.0);
+    draw_rectangle(bx, top + 1.0, bw, 26.0, gravel);
+    let ph = time % 6.0;
+    // 0..1.2 다가가 치기 · 1.2..1.7 물결 · 1.7..3.2 빠짐 · 3.2..5 건너기 · 5..6 다시 참.
+    let level = if ph < 1.7 {
+        1.0
+    } else if ph < 3.2 {
+        1.0 - (ph - 1.7) / 1.5
+    } else if ph < 5.0 {
+        0.0
+    } else {
+        (ph - 5.0).min(1.0)
+    };
+    if level > 0.0 {
+        draw_rectangle(
+            bx,
+            top + 1.0,
+            bw,
+            26.0,
+            Color::new(water.r, water.g, water.b, level),
+        );
+        if (1.2..1.7).contains(&ph) {
+            for k in 0..3 {
+                let r = 3.0 + ((ph - 1.2) * 14.0 + k as f32 * 4.0) % 9.0;
+                draw_circle_lines(
+                    bx + 8.0 + k as f32 * 7.0,
+                    top + 9.0 + (k % 2) as f32 * 9.0,
+                    r,
+                    1.0,
+                    lite,
+                );
+            }
+        }
+    }
+    // 같은 빛깔 말뚝 둘(물속 하나 · 빗장 곁 하나).
+    let latch = vec2(bx - 22.0, top + 14.0);
+    for at in [vec2(bx + 3.0, top + 12.0), latch + vec2(12.0, 2.0)] {
+        if !crate::art::draw_water_art(crate::art::WATER_STAKE[0], at, false, WHITE) {
+            draw_rectangle(
+                at.x - 1.0,
+                at.y - 14.0,
+                3.0,
+                14.0,
+                Color::new(0.38, 0.27, 0.17, 1.0),
+            );
+            draw_rectangle(
+                at.x - 1.0,
+                at.y - 12.0,
+                3.0,
+                2.0,
+                Color::new(0.89, 0.52, 0.20, 1.0),
+            );
+        }
+    }
+    let shut = !(1.2..5.0).contains(&ph);
+    let frame = if shut {
+        crate::art::WATER_LATCH
+    } else {
+        crate::art::WATER_LATCH_OPEN
+    };
+    if !crate::art::draw_water_art(frame, latch, false, WHITE) {
+        draw_rectangle(
+            latch.x - 8.0,
+            latch.y - 12.0,
+            16.0,
+            3.0,
+            Color::new(0.59, 0.43, 0.26, 1.0),
+        );
+    }
+    let at = if ph < 1.2 {
+        vec2(18.0 + (latch.x - 34.0) * (ph / 1.2).min(1.0), top + 16.0)
+    } else if ph < 3.2 {
+        vec2(latch.x - 16.0, top + 16.0)
+    } else if ph < 5.0 {
+        vec2(
+            latch.x - 16.0 + (bx + bw + 14.0 - latch.x) * ((ph - 3.2) / 1.8),
+            top + 16.0,
+        )
+    } else {
+        vec2(bx + bw - 2.0, top + 16.0)
+    };
+    let swing = (1.0..1.3).contains(&ph);
+    nail(art, if swing { 5 } else { 0 }, u32::from(swing), at, false);
 }

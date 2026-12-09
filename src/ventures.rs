@@ -18,6 +18,8 @@ pub enum Fact {
     Washed,
     /// 섬의 솟는 구멍을 다 막았다 — 날이 샌다(물가 숲 `ferry` 셋째 토막, W-4 끝, 0364).
     Dawn,
+    /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 올라 둑 위에 섰다(물가 숲 `weir` 끝, W-5b, 0371).
+    Climbed,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -38,7 +40,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 9] = [
+pub const VENTURES: [Venture; 10] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -125,6 +127,17 @@ pub const VENTURES: [Venture; 9] = [
         site: WATER,
         after: Some("jam"),
         ends: Some(Fact::Dawn),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 콩이가 온다(W-5) — 나루에서 콩이를 만나면 시작, 배로 동쪽 기슭 → 둑 허리의 물목 셋(수위, 0370) → 마지막 턱은 콩이가
+    // 디딤돌(W-5b). 둑 위에 서면 끝(0371).
+    Venture {
+        id: "weir",
+        site: WATER,
+        after: Some("ferry"),
+        ends: Some(Fact::Climbed),
         keeper: false,
         reveals: &[],
         opens: &[],

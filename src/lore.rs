@@ -23,6 +23,9 @@ pub enum Folk {
     Miru,
     /// 다루: 물가 숲 둑 목수 비버(M5-2). 둑 위에서 일한다 — 둑 밑에선 닿지 않는다(오르는 턱은 `weir`).
     Daru,
+    /// 콩이(0371, W-5): 나루의 밤이 끝나면 둑길로 나루에 온다. 물은 싫어 둘러 가서 둑 허리의 마지막 턱에 몸을 말고 앉는다
+    /// (디딤돌 — 말을 걸면 둑 위로 오른다).
+    Kongi,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -154,7 +157,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 12] = [
+pub const STANDS: [Stand; 14] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -237,7 +240,25 @@ pub const STANDS: [Stand; 12] = [
         mark: 'L',
         here: |l| l.stage("dry") == Stage::Done,
     },
+    // 콩이(0371): 나루의 밤이 끝나면(`ferry` 끝) 나루에 와 있다(W-5). 말을 걸면 `weir` 시작 — 물이 싫어 둘러 가서
+    // 둑 허리의 동쪽 끝, 둑 위로 오르는 마지막 턱에 앉는다(`KONGI_STEP` — 디딤돌, 그 뒤로도 오를 때마다).
+    Stand {
+        who: Folk::Kongi,
+        site: WATER,
+        mark: 'K',
+        here: |l| l.stage("ferry") == Stage::Done && l.stage("weir") == Stage::NotYet,
+    },
+    Stand {
+        who: Folk::Kongi,
+        site: WATER,
+        mark: KONGI_STEP,
+        here: |l| l.stage("weir") >= Stage::Doing,
+    },
 ];
+
+/// 둑 허리 동쪽 끝의 마지막 턱(0371): 콩이가 디딤돌로 앉는 자리(둑 밑 지도의 땅 층 글자). 오르면 둑 위의 `KONGI_TOP`.
+pub const KONGI_STEP: char = 'g';
+pub const KONGI_TOP: char = 'j';
 
 /// 라미의 판자(H-8 뒤): 길머리의 땅 층 글자 `E`에 선다.
 pub const BOARD_MARK: char = 'E';
@@ -475,6 +496,10 @@ pub enum Meet {
     MomoWait,
     /// 둑 위의 다루(M5-2): "바빠. 가." — 둑 위에 오를 수 있게 되면(`weir`) 바뀐다.
     DaruChat,
+    /// 나루에 온 콩이(W-5, 0371): `weir`가 시작된다.
+    KongiCome,
+    /// 둑 허리 마지막 턱의 콩이(W-5b): 디딤돌로 둑 위에 오른다(처음이면 `weir`가 끝난다 — 월드의 `Fact::Climbed`).
+    KongiStep,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -484,6 +509,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
             Folk::Miru if l.stage("dry") == Stage::NotYet => return Meet::MiruFirst,
             Folk::Miru => return Meet::MiruChat,
             Folk::Momo => return Meet::MomoWait,
+            Folk::Kongi if l.stage("weir") == Stage::NotYet => return Meet::KongiCome,
             _ => {}
         }
     }
@@ -494,6 +520,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     match who {
         Folk::Miru => Meet::MiruChat,
         Folk::Daru => Meet::DaruChat,
+        Folk::Kongi => Meet::KongiStep,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
         Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
@@ -516,8 +543,10 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::DuduChat
         | Meet::MiruChat
         | Meet::MomoWait
-        | Meet::DaruChat => return false,
+        | Meet::DaruChat
+        | Meet::KongiStep => return false,
         Meet::MiruFirst => ("dry", true),
+        Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),
         Meet::RamiPaths => return crate::errands::ask_paths(p),
         Meet::MomoFirst => ("tracks", false),
@@ -620,6 +649,39 @@ mod tests {
         let f = folk(&p);
         assert!(f.contains(&(Folk::Miru, 'N')) && f.contains(&(Folk::Momo, 'Q')));
         assert!(!f.contains(&(Folk::Miru, 'W')) && !f.contains(&(Folk::Momo, 'O')));
+    }
+
+    /// 둑 오르기(0371): 나루의 일(`ferry`)이 끝나면 콩이가 나루(`K`)에 와 있고, 말을 걸면 `weir`가 시작된다 —
+    /// 그 뒤로 콩이는 둑 허리 동쪽 끝(`g`)에서 몸을 말고 디딤돌이 된다(말 걸 때마다 오르기, 기록은 안 바뀐다).
+    #[test]
+    fn kongi_comes_after_the_ferry_and_waits_as_a_step() {
+        let mut p = Profile::default();
+        for id in ["dry", "jam", "ferry"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+        }
+        let kongi = |p: &Profile| -> Vec<char> {
+            stands_at(WATER, &Lore::of(p))
+                .filter(|(f, _)| *f == Folk::Kongi)
+                .map(|(_, c)| c)
+                .collect()
+        };
+        assert!(kongi(&p).is_empty(), "나루의 밤 동안엔 없다");
+        ventures::finish(&mut p, ventures::get("ferry").unwrap());
+        assert_eq!(kongi(&p), vec!['K']);
+        let m = meet(Folk::Kongi, Some(WATER), &Lore::of(&p));
+        assert_eq!(m, Meet::KongiCome);
+        assert!(record_meet(&mut p, m));
+        assert_eq!(Lore::of(&p).stage("weir"), ventures::Stage::Doing);
+        assert_eq!(kongi(&p), vec![KONGI_STEP]);
+        let m = meet(Folk::Kongi, Some(WATER), &Lore::of(&p));
+        assert_eq!(m, Meet::KongiStep);
+        assert!(!record_meet(&mut p, m), "디딤돌은 기록을 바꾸지 않는다");
+        assert_eq!(
+            ventures::finish_on(&mut p, WATER, ventures::Fact::Climbed).map(|v| v.id),
+            Some("weir")
+        );
+        assert_eq!(kongi(&p), vec![KONGI_STEP], "다 오른 뒤에도 디딤돌");
     }
 
     /// 나루의 밤(0364): 둑 밑의 일(`jam`) 뒤 나루에서 쉬면 `ferry`가 시작되고 물가 숲 세 장이 밤이 된다. 짐 지키기는 첫 토막에만

@@ -267,6 +267,11 @@ impl App {
                 cutscene::water_momo_chat(&self.world, self.folk_n - 1)
             }
             Meet::DaruChat => cutscene::water_daru_chat(&self.world),
+            Meet::KongiCome => cutscene::water_kongi(&self.world),
+            Meet::KongiStep => cutscene::water_step(
+                &self.world,
+                self.world.adv.lore.stage("weir") < crate::ventures::Stage::Done,
+            ),
             Meet::RamiBoard => {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)

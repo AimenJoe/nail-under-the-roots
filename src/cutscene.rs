@@ -25,9 +25,9 @@ pub use hill::{
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 pub use water::{
     ashore as water_ashore, daru_chat as water_daru_chat, dawn as water_dawn, jam as water_jam,
-    miru_chat as water_miru_chat, miru_first as water_miru, momo_chat as water_momo_chat,
-    night as water_night, reading as water_reading, rope as water_rope, seeps as water_seeps,
-    washed as water_washed,
+    kongi as water_kongi, miru_chat as water_miru_chat, miru_first as water_miru,
+    momo_chat as water_momo_chat, night as water_night, reading as water_reading,
+    rope as water_rope, seeps as water_seeps, step as water_step, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -895,6 +895,9 @@ impl Cutscene {
                 } => w.board_down = !up,
                 // 배에 오르기·내리기(0365·0366)도 건너뛰면 한다 — 안 그러면 장면 끝의 자리에 남아 버튼으로 다시 타야 했다.
                 Step::Cue { cue: Cue::Boat, .. } => w.take_boat(),
+                Step::Cue {
+                    cue: Cue::Climb, ..
+                } => w.climb_weir(),
                 _ => {}
             }
         }

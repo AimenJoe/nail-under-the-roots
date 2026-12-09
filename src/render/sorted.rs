@@ -644,6 +644,15 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     draw_daru_at(art, at, left, w.time, w.daru_slap);
                     return;
                 }
+                // 콩이(0371): 나루에선 서 있고, 둑 허리의 마지막 턱에선 몸을 말고 앉아 있다(디딤돌 — 공 칸).
+                crate::lore::Folk::Kongi if w.adv.region == Some(crate::wild::DAM) => {
+                    if let Some(c) = art.critter(art::frame::BALL, art::KONGI_BACK_ROW) {
+                        let feet = vec2(at.x, (at.y - 9.0).round() + art::CRITTER_FOOT);
+                        c.draw(feet, Vec2::ONE, left, WHITE);
+                    }
+                    return;
+                }
+                crate::lore::Folk::Kongi => art::KONGI_BACK_ROW,
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo

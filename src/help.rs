@@ -90,6 +90,11 @@ fn pond(p: &Profile) -> bool {
     crate::ventures::done(p, "ferry")
 }
 
+/// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
+fn weir(p: &Profile) -> bool {
+    crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -152,9 +157,10 @@ pub enum Pic {
     Seeps,
     /// 나룻배(0367): 물 위로 배를 몰아 기슭의 말뚝까지 → 내려선다.
     Boat,
+    Sluice,
 }
 
-pub const TOPICS: [Topic; 37] = [
+pub const TOPICS: [Topic; 38] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -429,6 +435,14 @@ pub const TOPICS: [Topic; 37] = [
         body: |s| s.h_boat_d,
         pic: Pic::Boat,
         gate: Some(pond),
+    },
+    // 수위(0370): 물목을 치면 같은 빛깔 말뚝의 물이 바뀐다 — 둑 허리(`weir`, 0371).
+    Topic {
+        id: "sluice",
+        title: |s| s.h_sluice,
+        body: |s| s.h_sluice_d,
+        pic: Pic::Sluice,
+        gate: Some(weir),
     },
 ];
 
