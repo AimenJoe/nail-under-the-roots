@@ -318,6 +318,9 @@ impl Renderer {
             Character::Doto => {
                 actors::draw_critter_at(art, art::DOTO_BACK_ROW, at, left, moving, v.time)
             }
+            Character::Kongi => {
+                actors::draw_critter_at(art, art::KONGI_BACK_ROW, at, left, moving, v.time)
+            }
         }
     }
 }

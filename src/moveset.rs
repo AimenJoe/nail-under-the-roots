@@ -38,6 +38,8 @@ pub struct Hit {
     pub thorns: bool,
     /// 등딱지에 튕기지 않고 연다(조약돌 덧신의 마무리 타, 0246).
     pub crush: bool,
+    /// 활성 구간 첫 틱에 머리 앞에서 땅을 울린다(콩이 고유 재주 "울리는 머리", 0372 — `with_signature`만 켠다).
+    pub quake: bool,
 }
 
 /// 던지는 탄(0195). 한 번에 `count`개를 `spread`(라디안) 간격의 부채꼴로. 탄은 `reach`(px)를 날면 떨어진다.
@@ -120,6 +122,7 @@ pub fn heavy_of(last: Hit) -> Hit {
         burr: last.burr,
         thorns: last.thorns,
         crush: last.crush,
+        quake: last.quake,
         // 던지는 무기의 강타는 큰 도토리 하나(0195): 느리고 크게 날아가 맞은 자리에서 튄다.
         throw: match last.throw {
             Throw::None => Throw::None,
@@ -165,6 +168,7 @@ const BASE: Hit = Hit {
     throw: Throw::None,
     thorns: false,
     crush: false,
+    quake: false,
 };
 
 const fn claw(i: usize) -> Hit {
@@ -1131,4 +1135,229 @@ pub static BURRS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+};
+
+/// 콩이 나무껍질 투구(0372, 시작 무기): 머리 방패로 들이받는 3타. 몸째 앞으로 나가고(긴 `lunge`), 마무리는 크게 들이받아
+/// 등딱지도 연다(`crush` — 단단한 머리, 보스 콩이를 연 것이 솟구치기·드릴이었듯 이제 콩이의 머리가 연다).
+pub static BASH: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 120.0,
+            stun: 0.2,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 15.6,
+            lunge: 58.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 130.0,
+            stun: 0.22,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 16.8,
+            lunge: 62.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.28,
+            active: (0.10, 0.18),
+            recovery: 0.14,
+            damage: 3,
+            knockback: 360.0,
+            stun: 0.55,
+            hitstop: 0.16,
+            shake: 0.6,
+            range: 19.2,
+            lunge: 90.0,
+            dodge_cancel_after: 0.18,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.45,
+    mark: Color::new(0.84, 0.70, 0.52, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+};
+
+/// 콩이 새싹 머리띠(수수, 0372): 가벼운 4연타 — 짧게 콕콕, 걸음이 빠르다. 한 번은 약하다.
+const BAND_BUTT: Hit = Hit {
+    swing: 0.11,
+    active: (0.03, 0.08),
+    knockback: 80.0,
+    stun: 0.14,
+    range: 15.0,
+    lunge: 40.0,
+    ..BASE
+};
+pub static BAND: Moveset = Moveset {
+    hits: &[
+        BAND_BUTT,
+        BAND_BUTT,
+        BAND_BUTT,
+        Hit {
+            swing: 0.20,
+            active: (0.06, 0.13),
+            recovery: 0.08,
+            damage: 2,
+            knockback: 260.0,
+            stun: 0.38,
+            hitstop: 0.11,
+            shake: 0.38,
+            range: 17.4,
+            lunge: 70.0,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.28,
+    move_factor: 0.8,
+    mark: Color::new(0.80, 0.98, 0.70, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_LIGHT,
+};
+
+/// 콩이 달팽이 투구(길에서, 0372): 모든 타가 멀리 밀어낸다 — 적을 벽까지 보내 떼어 놓는 투구. 조금 느리다.
+pub static SNAIL: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.19,
+            active: (0.07, 0.13),
+            knockback: 240.0,
+            stun: 0.26,
+            hitstop: 0.09,
+            shake: 0.22,
+            range: 17.4,
+            lunge: 52.0,
+            dodge_cancel_after: 0.08,
+            ..BASE
+        },
+        Hit {
+            swing: 0.19,
+            active: (0.07, 0.13),
+            knockback: 260.0,
+            stun: 0.28,
+            hitstop: 0.09,
+            shake: 0.22,
+            range: 18.0,
+            lunge: 56.0,
+            dodge_cancel_after: 0.08,
+            ..BASE
+        },
+        Hit {
+            swing: 0.32,
+            active: (0.12, 0.20),
+            recovery: 0.16,
+            damage: 3,
+            knockback: 460.0,
+            stun: 0.6,
+            hitstop: 0.16,
+            shake: 0.6,
+            range: 20.4,
+            lunge: 84.0,
+            dodge_cancel_after: 0.20,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.34,
+    move_factor: 0.4,
+    mark: Color::new(0.78, 0.70, 0.86, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+};
+
+/// 콩이 돌 투구(Naïl이 준다 — 바위 발톱의 답례, 0372): 느리고 무거운 2연타. 모든 타가 등딱지를 연다.
+pub static HELM: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.26,
+            active: (0.10, 0.17),
+            damage: 2,
+            knockback: 200.0,
+            stun: 0.34,
+            hitstop: 0.11,
+            shake: 0.34,
+            range: 18.0,
+            lunge: 48.0,
+            dodge_cancel_after: 0.17,
+            crush: true,
+            ..BASE
+        },
+        Hit {
+            swing: 0.38,
+            active: (0.16, 0.25),
+            recovery: 0.24,
+            damage: 4,
+            knockback: 420.0,
+            stun: 0.65,
+            hitstop: 0.19,
+            shake: 0.8,
+            range: 20.4,
+            lunge: 70.0,
+            dodge_cancel_after: 0.26,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.36,
+    move_factor: 0.25,
+    mark: Color::new(0.74, 0.72, 0.70, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_HEAVY,
+};
+
+/// 콩이 버섯갓 투구(저널, 0372): 말랑한 3연타. 박자 창이 넓고, 박자에 맞춘 박치기가 게이지를 두 배로(모모 꽃잎 발목끈과 같은 덤).
+pub static CAP: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.13,
+            active: (0.04, 0.09),
+            knockback: 100.0,
+            stun: 0.16,
+            range: 15.6,
+            lunge: 50.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.13,
+            active: (0.04, 0.09),
+            knockback: 110.0,
+            stun: 0.18,
+            range: 16.2,
+            lunge: 54.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.26,
+            active: (0.09, 0.17),
+            recovery: 0.12,
+            damage: 2,
+            knockback: 320.0,
+            stun: 0.45,
+            hitstop: 0.13,
+            shake: 0.5,
+            range: 18.6,
+            lunge: 80.0,
+            dodge_cancel_after: 0.16,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.5,
+    mark: Color::new(0.96, 0.62, 0.52, 1.0),
+    beat_window: t::PETAL_BEAT_WINDOW,
+    beat_sp: t::PETAL_BEAT_SP,
+    beat: t::BEAT_PERIOD,
 };

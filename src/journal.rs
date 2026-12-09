@@ -350,6 +350,27 @@ pub const GOALS: &[Goal] = &[
         Some("doto_deep"),
         Weapon(crate::equipment::CHESTNUT)
     ),
+    // 콩이와 가장 깊은 곳(0372): 콩이를 골라 끝까지 — 문지기가 처음으로 문 너머 끝까지 간다.
+    goal!(
+        "kongi_deep",
+        Story,
+        jg_kongi_deep,
+        jg_kongi_deep_d,
+        Flag(key::KONGI_DEEP),
+        1,
+        Some("kongi"),
+        Light(40)
+    ),
+    goal!(
+        "kongi2",
+        Story,
+        jg_kongi2,
+        jg_kongi2_d,
+        Count("clears.Kongi"),
+        2,
+        Some("kongi_deep"),
+        Weapon(crate::equipment::CAP)
+    ),
     // 실의 기억(0273 A): 여섯 조각을 다 봄. 보상은 C의 이야기 조각으로 바꿀 자리 — 지금은 같은 단계 이야기 목표의 씨앗.
     goal!(
         "memory",

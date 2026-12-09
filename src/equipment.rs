@@ -18,6 +18,8 @@ pub enum Character {
     Momo,
     /// 돌아온 도토(0052) → 플레이어블(0195): 도토리 던지기 3타, 회피 = 뒤로 뛰기(공중 무적), 특기 = 도토리 묻기.
     Doto,
+    /// 돌아온 콩이(0054) → 플레이어블(0372): 머리 방패 박치기 3타, 회피 = 웅크리기(말린 등딱지에 튕긴다), 특기 = 굴러 박기.
+    Kongi,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub enum WeaponKind {
     Kick,
     /// 도토의 던지는 도토리(0195).
     Acorn,
+    /// 콩이의 머리 방패 박치기(0372): 머리에 쓰는 것(투구·머리띠)이 무기다.
+    Bash,
 }
 
 impl Character {
@@ -55,6 +59,8 @@ pub enum Gauge {
     Ki,
     /// 도토(0195): 볼주머니에 모은 도토리.
     Acorn,
+    /// 콩이(0372): 버팀 — 맞히면, 그리고 말린 등딱지에 튕겨 내면 찬다.
+    Grit,
 }
 
 impl Gauge {
@@ -63,6 +69,7 @@ impl Gauge {
             Gauge::Rage => |s| s.gauge_rage,
             Gauge::Ki => |s| s.gauge_ki,
             Gauge::Acorn => |s| s.gauge_acorn,
+            Gauge::Grit => |s| s.gauge_grit,
         }
     }
 
@@ -71,6 +78,7 @@ impl Gauge {
             Gauge::Rage => Color::new(1.0, 0.55, 0.22, 1.0),
             Gauge::Ki => Color::new(0.45, 0.80, 1.0, 1.0),
             Gauge::Acorn => Color::new(0.90, 0.66, 0.30, 1.0),
+            Gauge::Grit => Color::new(0.62, 0.86, 0.78, 1.0),
         }
     }
 }
@@ -114,12 +122,22 @@ pub const BEETLE: usize = 12;
 /// 수수가 주는 가벼운 무기(0266): 모모 새싹 짚신·도토 해바라기씨. Naïl의 새싹 발톱과 같은 자리.
 pub const SANDALS: usize = 13;
 pub const SEEDS: usize = 14;
-/// 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 주는 곳은 `hill_weapon`.
-pub const TWIG: usize = 15;
-pub const FEATHER: usize = 16;
-pub const BURR: usize = 17;
+/// 콩이의 시작 무기(0372): 나무껍질 투구.
+pub const BARK: usize = 15;
+/// 콩이 무기(0372, 0266의 틀): 새싹 머리띠(수수)·달팽이 투구(길에서)·돌 투구(Naïl — 바위 발톱의 답례)·버섯갓 투구(저널).
+pub const BAND: usize = 16;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const SNAIL: usize = 17;
+pub const HELM: usize = 18;
+pub const CAP: usize = 19;
 
-pub static WEAPONS: [Weapon; 18] = [
+/// 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 주는 곳은 `hill_weapon`.
+/// 번호는 1.0.x로 먼저 나가는 콩이 무기(15~19) 뒤 — 2장은 아직 나가지 않아 옮겨도 기록이 깨지지 않는다(0372).
+pub const TWIG: usize = 20;
+pub const FEATHER: usize = 21;
+pub const BURR: usize = 22;
+
+pub static WEAPONS: [Weapon; 23] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -260,6 +278,51 @@ pub static WEAPONS: [Weapon; 18] = [
         key: Some("weapon.seeds"),
         found_on_road: false,
     },
+    Weapon {
+        name: |s| s.w_bark,
+        desc: |s| s.w_bark_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::BASH,
+        color: Color::new(0.72, 0.56, 0.40, 1.0),
+        key: None,
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_band,
+        desc: |s| s.w_band_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::BAND,
+        color: Color::new(0.62, 0.86, 0.48, 1.0),
+        key: Some("weapon.band"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_snail,
+        desc: |s| s.w_snail_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::SNAIL,
+        color: Color::new(0.74, 0.64, 0.82, 1.0),
+        key: Some("weapon.snail"),
+        found_on_road: true,
+    },
+    Weapon {
+        name: |s| s.w_helm,
+        desc: |s| s.w_helm_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::HELM,
+        color: Color::new(0.70, 0.68, 0.66, 1.0),
+        key: Some("weapon.helm"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_cap,
+        desc: |s| s.w_cap_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::CAP,
+        color: Color::new(0.92, 0.56, 0.46, 1.0),
+        key: Some("weapon.cap"),
+        found_on_road: false,
+    },
     // 언덕의 무기 셋(0358): 2장 풀뿌리 굴을 그 캐릭터로 처음 끝까지 — `hill_weapon`. 번호는 끝에 붙인다.
     Weapon {
         name: |s| s.w_twig,
@@ -291,12 +354,14 @@ pub static WEAPONS: [Weapon; 18] = [
 ];
 
 /// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
-/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄).
-pub fn hill_weapon(kind: WeaponKind) -> usize {
+/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄). 콩이(박치기, 0372)는 아직 없다 —
+/// 1.0.x에서 플레이어블이 됐고, 2장에서 콩이로 굴을 걷는 일·언덕 무기는 동행 콩이 설계(0373~)에서 정한다.
+pub fn hill_weapon(kind: WeaponKind) -> Option<usize> {
     match kind {
-        WeaponKind::Claw => TWIG,
-        WeaponKind::Kick => FEATHER,
-        WeaponKind::Acorn => BURR,
+        WeaponKind::Claw => Some(TWIG),
+        WeaponKind::Kick => Some(FEATHER),
+        WeaponKind::Acorn => Some(BURR),
+        WeaponKind::Bash => None,
     }
 }
 
@@ -833,7 +898,12 @@ mod tests {
     /// 캐릭터마다 길에서 찾는 무기가 하나씩(0251): Naïl 딱정벌레 발톱(모든 타가 등딱지를 연다)·모모 가시덩굴 각반·도토 솔방울.
     #[test]
     fn each_character_finds_one_weapon_on_the_road() {
-        for kind in [WeaponKind::Claw, WeaponKind::Kick, WeaponKind::Acorn] {
+        for kind in [
+            WeaponKind::Claw,
+            WeaponKind::Kick,
+            WeaponKind::Acorn,
+            WeaponKind::Bash,
+        ] {
             let road: Vec<usize> = (0..WEAPONS.len())
                 .filter(|&w| WEAPONS[w].found_on_road && WEAPONS[w].kind == kind)
                 .collect();
@@ -869,7 +939,15 @@ mod tests {
     #[test]
     fn hill_weapons_one_per_character() {
         for d in &crate::characters::ALL {
-            let w = &WEAPONS[hill_weapon(d.weapon_kind)];
+            let Some(w) = hill_weapon(d.weapon_kind) else {
+                assert_eq!(
+                    d.weapon_kind,
+                    WeaponKind::Bash,
+                    "언덕 무기가 없는 것은 콩이뿐(0372)"
+                );
+                continue;
+            };
+            let w = &WEAPONS[w];
             assert_eq!(w.kind, d.weapon_kind);
             assert!(w.key.is_some() && !w.found_on_road);
         }

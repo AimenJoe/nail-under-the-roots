@@ -2689,6 +2689,19 @@ pub(super) fn draw_pickup(p: &world::Pickup, time: f32) {
                 draw_rectangle(q.x - 2.0, q.y - 2.0, 4.0, 2.0, dark);
             }
         }
+        // 머리에 쓰는 것(콩이, 0372): 엎어 둔 둥근 투구.
+        crate::equipment::WeaponKind::Bash => {
+            draw_ellipse(base.x, base.y + 3.0, 6.0, 4.5, 0.0, OUTLINE);
+            draw_ellipse(base.x, base.y + 3.0, 5.0, 3.5, 0.0, c);
+            draw_rectangle(base.x - 5.0, base.y + 4.0, 10.0, 2.0, dark);
+            draw_rectangle(
+                base.x - 2.0,
+                base.y + 1.0,
+                2.0,
+                1.0,
+                Color::new(1.0, 1.0, 1.0, 0.5),
+            );
+        }
     }
     draw_pickup_mark(
         p.pos + vec2(0.0, 3.0),

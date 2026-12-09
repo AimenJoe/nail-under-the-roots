@@ -21,6 +21,7 @@ use crate::tuning as t;
 mod attack;
 mod burrow;
 mod doto;
+mod kongi;
 mod ledge;
 mod momo;
 mod run;
@@ -108,6 +109,16 @@ pub enum State {
         time: f32,
         dir: Vec2,
     },
+    /// 콩이의 웅크리기(회피, 0372): 말린 등딱지. 안 맞고, 닿은 공격은 튕긴다(월드). `time`은 말고 있던 시간.
+    Curl {
+        time: f32,
+    },
+    /// 콩이의 굴러 박기(특기, 0372): 공으로 `dir`로 구른다. `left`는 남은 벽 튕기기. 안 맞는다.
+    Roll {
+        time: f32,
+        dir: Vec2,
+        left: u32,
+    },
     /// 퀵 아이템을 먹는 중. 다 먹으면 `Event::Ate`(가방에서 꺼내 회복하는 건 월드). 맞으면 끊긴다.
     Eat {
         item: Consumable,
@@ -184,6 +195,12 @@ pub enum Event {
     Bury,
     /// 지렁이를 먹고 일어났다(0243): 월드가 둘레를 밀어내고 연출.
     Rose,
+    /// 콩이(0372): 몸을 말았다 / 폈다, 등딱지에 무언가 튕겼다, 굴러 박기 시작·벽에 튕김.
+    Curl,
+    Uncurl,
+    ShellBounce,
+    Roll,
+    RollWall,
 }
 
 pub struct Player {
@@ -259,6 +276,10 @@ pub struct Player {
     special_sp: f32,
     /// 흙 묻은 발톱(0267): 솟구친 뒤 발톱 피해 +1이 남은 시간.
     pub earth_claw: f32,
+    /// 콩이 등딱지 버티기(0372): 받아친 뒤 몸이 등딱지처럼 튕겨 내는 남은 시간.
+    pub guard: f32,
+    /// 콩이 든든한 배(0372): 다음 한 번의 피해를 등딱지가 막는다.
+    pub shield: bool,
     /// 다음 틱에 도토리를 던진다(도토 되던지기 0263 — 받아치기는 월드가 틱 뒤에 알려 준다).
     toss_next: bool,
     item_buf: f32,
@@ -339,6 +360,8 @@ impl Player {
             sp_key: u32::MAX,
             special_sp: 0.0,
             earth_claw: 0.0,
+            guard: 0.0,
+            shield: false,
             toss_next: false,
             item_buf: 0.0,
             parry_cd: 0.0,
@@ -426,6 +449,7 @@ impl Player {
             || self.invuln > 0.0
             || (self.talents.eat_hidden() && matches!(self.state, State::Eat { .. }))
             || self.is_burrowed()
+            || self.guard > 0.0
             || matches!(
                 self.state,
                 State::Drill { .. }
@@ -435,6 +459,8 @@ impl Player {
                     | State::Chain { .. }
                     | State::Jump { .. }
                     | State::Drop { .. }
+                    | State::Curl { .. }
+                    | State::Roll { .. }
             )
             || !self.is_alive()
     }
@@ -464,6 +490,7 @@ impl Player {
             crate::characters::Dodge::Hop => self.start_hop(move_dir),
             crate::characters::Dodge::Burrow => self.start_burrow(),
             crate::characters::Dodge::Leap => self.start_leap(move_dir),
+            crate::characters::Dodge::Curl => self.start_curl(),
         }
     }
 
@@ -475,6 +502,7 @@ impl Player {
             crate::characters::Special::Chain => self.start_chain(move_dir),
             crate::characters::Special::Drill => self.start_drill(move_dir),
             crate::characters::Special::Bury => self.start_bury(move_dir),
+            crate::characters::Special::Roll => self.start_roll(move_dir),
         }
     }
 
@@ -567,6 +595,8 @@ impl Player {
         if self.talents.parry_toss() {
             self.toss_next = true;
         }
+        // 콩이 등딱지 버티기(0372): 받아친 뒤 잠깐 몸이 등딱지처럼 튕겨 낸다.
+        self.guard = self.guard.max(self.talents.parry_guard());
         self.events.push(Event::Parry);
     }
 
@@ -869,7 +899,7 @@ impl Player {
         let dt = c.dt;
         let move_dir = c.move_dir;
         let time = time + dt;
-        self.pos += move_dir * self.speed() * t::EAT_MOVE_FACTOR * dt;
+        self.pos += move_dir * self.speed() * self.talents.eat_move() * dt;
         if self.dodge_buf > 0.0 && self.burrow_cd <= 0.0 {
             // 굴파기(깡충)로 끊는다: 먹지 않은 것으로. 대기는 이미 흐르고 있다.
             self.start_dodge(move_dir);
@@ -879,6 +909,9 @@ impl Player {
             // 캐릭터마다 다른 먹기(0263): 모모 먹고 깡충, 도토 까먹기·씨 뱉기.
             if self.talents.eat_rewinds_dodge() {
                 self.burrow_cd = 0.0;
+            }
+            if self.talents.eat_shield() {
+                self.shield = true;
             }
             self.sp = (self.sp + t::SP_MAX * self.talents.eat_ki()).min(t::SP_MAX);
             if self.talents.eat_spit() {
@@ -908,6 +941,7 @@ impl Player {
         self.parry_cd = (self.parry_cd - dt).max(0.0);
         self.no_attack = (self.no_attack - dt).max(0.0);
         self.earth_claw = (self.earth_claw - dt).max(0.0);
+        self.guard = (self.guard - dt).max(0.0);
         self.swing_age += dt;
         self.hold = if a.attack_held { self.hold + dt } else { 0.0 };
         // 박자를 지나는 틱인가(0180): 콤보 중일 때만. 타가 나가 시계가 되감기면 그 소리가 박자다.
@@ -975,6 +1009,8 @@ impl Player {
                 to,
                 slam,
             } => strike = self.tick_drop(&c, time, from, to, slam),
+            State::Curl { time } => strike = self.tick_curl(&c, time),
+            State::Roll { time, dir, left } => strike = self.tick_roll(&c, time, dir, left),
         }
 
         if beat_now && !self.events.iter().any(|e| matches!(e, Event::Swing(_))) {
@@ -990,8 +1026,12 @@ impl Player {
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
         // 뛰어내리는 동안은 옆면(벽)을 넘어간다 — 내려앉은 뒤에만 벽을 본다.
+        let before = self.pos;
         let bumped =
             !matches!(self.state, State::Drop { .. }) && room.resolve_circle(&mut self.pos, r);
+        if bumped {
+            self.roll_wall(self.pos - before);
+        }
         // 드릴이 벽(기둥)에 부딪히면 쿵: 충격파 + 경직. 시작하자마자 벽에 붙어 있던 건 치지 않는다.
         if let State::Drill { time, dir, .. } = self.state {
             if bumped && time > t::DRILL_REV + 0.06 {

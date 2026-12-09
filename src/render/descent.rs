@@ -277,13 +277,14 @@ pub(super) fn draw_descent(
     // 캐릭터마다 영상에서 뽑은 30칸(`art::DIG_SHEETS`, `tools/art/dig_ai.py`, 0327).
     // 순서(사장 제안): 파다가 → 고개를 들어 우리를 보고 윙크 → 드릴처럼 뱅글뱅글 돌며 내려간다.
     let which = w.player.kit.def().dig;
-    let pick = art.and_then(|a| a.digs.get(which)?.as_ref()).map(|tex| {
+    let pick = which.zip(art).and_then(|(which, a)| {
+        let tex = a.digs.get(which)?.as_ref()?;
         let (f, spin) = dig_frame(&DIG_CLIPS[which], clock, up, d.wink);
         let (cw, ch) = (art::DIG_W, art::DIG_H);
         let m = art::DIG_SHEETS[which].1;
         // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
         let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
-        (tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin)
+        Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin))
     });
     if let Some((tex, src, at, spinning)) = pick {
         if spinning {
@@ -401,8 +402,10 @@ mod tests {
         {
             use crate::equipment::Character;
             for c in [Character::Mole, Character::Momo, Character::Doto] {
-                assert!(c.def().dig < DIG_CLIPS.len(), "{c:?}");
+                assert!(c.def().dig.is_some_and(|d| d < DIG_CLIPS.len()), "{c:?}");
             }
+            // 콩이(0372)는 영상이 오기 전까지 흙만 튄다.
+            assert_eq!(Character::Kongi.def().dig, None);
         }
         let at = |i: usize| i as f32 / DIG_FPS + 0.001;
         for clip in &DIG_CLIPS {

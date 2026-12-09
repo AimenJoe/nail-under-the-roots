@@ -763,6 +763,13 @@ pub const CHATTER: &[Chatter] = &[
     },
     Chatter {
         who: Who::Susu,
+        to: Some(Character::Kongi),
+        lines: [|s| s.susu_v1_kongi, |s| s.susu_v2, |s| s.susu_v3],
+        face: Face::Happy,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
         to: Some(Character::Mole),
         lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3_open],
         face: Face::Happy,
@@ -779,6 +786,13 @@ pub const CHATTER: &[Chatter] = &[
         who: Who::Susu,
         to: Some(Character::Doto),
         lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Kongi),
+        lines: [|s| s.susu_v1_kongi, |s| s.susu_v2, |s| s.susu_v3_open],
         face: Face::Happy,
         need: Some(Flag(key::TRUE_ENDING)),
     },
@@ -847,6 +861,13 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Happy,
         need: None,
     },
+    Chatter {
+        who: Who::Nail,
+        to: Some(Character::Kongi),
+        lines: [|s| s.nail_v1, |s| s.nail_v_kongi, |s| s.nail_v2],
+        face: Face::Happy,
+        need: None,
+    },
     // 누룩 할매(0270): 한마디 뒤 실뜨기 고르기. 참 엔딩 전엔 실을 깊은 데 남긴 말투, 뒤엔 눈 뜬 말투.
     Chatter {
         who: Who::Halmae,
@@ -871,6 +892,13 @@ pub const CHATTER: &[Chatter] = &[
     },
     Chatter {
         who: Who::Halmae,
+        to: Some(Character::Kongi),
+        lines: [|s| s.hc_half_kongi, |s| s.hc_half_a, |s| s.hc_half_b],
+        face: Face::Normal,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Halmae,
         to: Some(Character::Mole),
         lines: [|s| s.hc_true_nail, |s| s.hc_true_a, |s| s.hc_true_b],
         face: Face::Happy,
@@ -887,6 +915,13 @@ pub const CHATTER: &[Chatter] = &[
         who: Who::Halmae,
         to: Some(Character::Doto),
         lines: [|s| s.hc_true_doto, |s| s.hc_true_a, |s| s.hc_true_b],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Halmae,
+        to: Some(Character::Kongi),
+        lines: [|s| s.hc_true_kongi, |s| s.hc_true_a, |s| s.hc_true_b],
         face: Face::Happy,
         need: Some(Flag(key::TRUE_ENDING)),
     },
@@ -943,6 +978,19 @@ pub const GIFTS: &[Gift] = &[
         to: Character::Mole,
         weapon: crate::equipment::STONE_CLAW,
         line: |s| s.kongi_stone,
+    },
+    // 콩이로 걸으면(0372): 수수는 가벼운 머리띠, 무거운 것은 콩이 자신 대신 Naïl이 — 바위 발톱의 답례.
+    Gift {
+        who: Who::Susu,
+        to: Character::Kongi,
+        weapon: crate::equipment::BAND,
+        line: |s| s.susu_band,
+    },
+    Gift {
+        who: Who::Nail,
+        to: Character::Kongi,
+        weapon: crate::equipment::HELM,
+        line: |s| s.nail_helm,
     },
 ];
 
@@ -1440,7 +1488,10 @@ mod tests {
         for who in neighbors {
             for d in &crate::characters::ALL {
                 let ch = d.id;
-                if who == Who::Nail && ch == Character::Mole {
+                // 걷는 캐릭터의 이웃 자리는 빈다(Naïl·콩이, 0249·0372).
+                if (who == Who::Nail && ch == Character::Mole)
+                    || (who == Who::Kongi && ch == Character::Kongi)
+                {
                     continue;
                 }
                 let c = chatter(who, ch, &Profile::default())
@@ -1465,11 +1516,17 @@ mod tests {
                 g.to
             );
         }
-        // 캐릭터마다 같은 틀(0266): 콩이는 셋 모두에게 무거운 무기, 수수는 가벼운 무기(Naïl은 첫 만남 장면이 따로).
+        // 캐릭터마다 같은 틀(0266): 콩이는 다른 셋에게 무거운 무기(콩이 자신에게는 Naïl이, 0372), 수수는 가벼운 무기
+        // (Naïl은 첫 만남 장면이 따로).
         use crate::equipment::{SPROUT_CLAW, WALNUT};
         let weight = |w: usize| WEAPONS[w].moveset.hits.len();
         for d in &crate::characters::ALL {
-            let heavy = gift(Who::Kongi, d.id).expect("콩이").weapon;
+            let giver = if d.id == Character::Kongi {
+                Who::Nail
+            } else {
+                Who::Kongi
+            };
+            let heavy = gift(giver, d.id).expect("무거운 것").weapon;
             let light = match gift(Who::Susu, d.id) {
                 Some(g) => g.weapon,
                 None => {

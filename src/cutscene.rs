@@ -993,6 +993,7 @@ fn nail_actor(w: &World) -> Actor {
             Character::Mole => crate::world::MOLE,
             Character::Momo => MOMO_PETAL,
             Character::Doto => DOTO_FUR,
+            Character::Kongi => KONGI_SHELL,
         },
         portrait: Some(w.character.def().portrait),
         pos: w.player.pos,
@@ -1363,6 +1364,8 @@ pub fn kongi_returns(w: &World, at: Vec2) -> Cutscene {
         Character::Mole => (|s| s.kongi_b4, crate::equipment::STONE_CLAW),
         Character::Momo => (|s| s.kongi_b4_momo, crate::equipment::PEBBLE),
         Character::Doto => (|s| s.kongi_b4_doto, crate::equipment::WALNUT),
+        // 콩이 런에는 콩이 싸움이 없다(0372, 같은 인물이 보스·플레이어로 동시에 나오지 않게) — 닿지 않는 줄.
+        Character::Kongi => (|s| s.kongi_b4, crate::equipment::STONE_CLAW),
     };
     let mut kongi = kongi_actor(at);
     kongi.visible = false;
@@ -1814,7 +1817,11 @@ mod keeper_tests {
         use crate::enemy::Kind;
         use crate::equipment::WEAPONS;
         use crate::world::BossBeaten;
-        for d in &crate::characters::ALL {
+        // 콩이 런에는 콩이와의 싸움이 없다(0372).
+        for d in crate::characters::ALL
+            .iter()
+            .filter(|d| d.id != crate::equipment::Character::Kongi)
+        {
             let mut w = World::new();
             w.character = d.id;
             w.player.kit = d.id;

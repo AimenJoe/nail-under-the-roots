@@ -47,6 +47,10 @@ fn doto(art: Option<&Art>, frame: u32, at: Vec2, lift: f32, left: bool) {
     kin(art, art::DOTO_BACK_ROW, frame, at, lift, left);
 }
 
+fn kongi(art: Option<&Art>, frame: u32, at: Vec2, lift: f32, left: bool) {
+    kin(art, art::KONGI_BACK_ROW, frame, at, lift, left);
+}
+
 fn momo(art: Option<&Art>, frame: u32, at: Vec2, lift: f32, left: bool) {
     kin(art, art::MOMO_BLOOM_ROW, frame, at, lift, left);
 }
@@ -145,6 +149,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Gear => pic_gear(c),
         Pic::Break => pic_break(c),
         Pic::Doto => pic_doto(c),
+        Pic::Kongi => pic_kongi(c),
         Pic::Run => pic_run(c),
         Pic::Rooms => pic_rooms(c),
         Pic::Signs => pic_signs(c),
@@ -871,6 +876,86 @@ fn pic_doto(c: PicCtx) {
             true,
             WHITE,
         );
+    }
+}
+
+fn pic_kongi(c: PicCtx) {
+    let PicCtx {
+        art,
+        w,
+        time,
+        mid,
+        y,
+        ..
+    } = c;
+    // 생쥐가 달려든다 → 콩이가 웅크려 받으면 생쥐가 튕겨 어질 → 콩이가 공이 되어 굴러 박는다(0372).
+    let ph = time % 3.2;
+    let me = vec2(mid - 14.0, y);
+    let foe_home = vec2(w - 16.0, y);
+    let ring = |at: Vec2, k: f32| {
+        draw_circle_lines(
+            at.x,
+            at.y,
+            3.0 + 8.0 * k,
+            1.0,
+            Color::new(1.0, 1.0, 1.0, 1.0 - k),
+        );
+    };
+    if ph < 1.0 {
+        // 달려든다 — 닿기 전에 웅크린다.
+        let k = ph / 1.0;
+        let foe = foe_home.lerp(me + vec2(10.0, 0.0), k);
+        critter(
+            art,
+            Kind::FieldMouse,
+            F::WALK + ((time * 10.0) as u32) % 2,
+            foe,
+            true,
+            WHITE,
+        );
+        kongi(
+            art,
+            if k > 0.55 { F::BALL } else { F::IDLE },
+            me,
+            0.0,
+            false,
+        );
+    } else if ph < 1.8 {
+        // 튕긴다: 흰 고리, 생쥐는 뒤로 밀려 어질.
+        let k = ((ph - 1.0) / 0.8).min(1.0);
+        kongi(art, F::BALL, me, 0.0, false);
+        ring(me + vec2(5.0, -3.0), (k * 2.0).min(1.0));
+        let back = 1.0 - (1.0 - k) * (1.0 - k);
+        critter(
+            art,
+            Kind::FieldMouse,
+            F::HURT,
+            me + vec2(10.0 + 18.0 * back, 0.0),
+            true,
+            WHITE,
+        );
+    } else {
+        // 굴러 박는다: 공 칸을 번갈아 앞으로, 맞은 생쥐는 날아간다.
+        let k = ((ph - 1.8) / 1.0).min(1.0);
+        let foe = me + vec2(28.0, 0.0);
+        let roll_to = foe - vec2(8.0, 0.0);
+        let at = me.lerp(roll_to, (k * 2.5).min(1.0));
+        let hit = k * 2.5 >= 1.0;
+        kongi(art, F::BALL + ((time * 16.0) as u32) % 2, at, 0.0, false);
+        if hit {
+            let fly = ((k * 2.5 - 1.0) / 1.5).min(1.0);
+            ring(foe, fly);
+            critter(
+                art,
+                Kind::FieldMouse,
+                F::HURT,
+                foe + vec2(16.0 * fly, -6.0 * (fly * std::f32::consts::PI).sin()),
+                true,
+                WHITE,
+            );
+        } else {
+            critter(art, Kind::FieldMouse, F::HURT, foe, true, WHITE);
+        }
     }
 }
 

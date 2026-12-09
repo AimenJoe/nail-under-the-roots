@@ -334,12 +334,13 @@ impl App {
         if self.recording() {
             self.save_profile();
         }
-        let w = crate::equipment::hill_weapon(self.world.character.weapon_kind());
-        let owned = crate::equipment::WEAPONS[w]
-            .key
-            .is_none_or(|k| self.profile.flag(k))
-            || self.inventory.has(w);
-        let gift = (!owned).then_some(w);
+        let gift = crate::equipment::hill_weapon(self.world.character.weapon_kind()).filter(|&w| {
+            let owned = crate::equipment::WEAPONS[w]
+                .key
+                .is_none_or(|k| self.profile.flag(k))
+                || self.inventory.has(w);
+            !owned
+        });
         if first || gift.is_some() {
             let c = cutscene::hill_cave_back(&self.world, first, gift);
             self.play(c);

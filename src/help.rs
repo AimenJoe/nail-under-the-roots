@@ -56,6 +56,10 @@ fn runner(p: &Profile) -> bool {
 fn doto(p: &Profile) -> bool {
     p.flag(key::DOTO_MEMORY)
 }
+/// 콩이를 고를 수 있다(0372).
+fn kongi(p: &Profile) -> bool {
+    p.flag(key::KONGI_BACK)
+}
 /// 할매가 마을에 왔다(실뜨기·실의 꿈을 고르는 곳, 0269 D10 — 그 전엔 숨긴다).
 fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
@@ -112,6 +116,8 @@ pub enum Pic {
     Break,
     /// 도토로 싸우기(0195): 던지기 셋·부채꼴, 뒤로 뛰기, 묻은 도토리.
     Doto,
+    /// 콩이로 싸우기(0372): 생쥐가 웅크린 콩이에 튕기고, 콩이가 굴러 박는다.
+    Kongi,
     /// 달리기·멀리뛰기(0209): 모모가 깡충 → 달리기 → 멀리뛰기 착지 밟기.
     Run,
     /// 굴의 방(0257): 땅이 부풀어 무리가 솟는다(물결·버티기).
@@ -160,7 +166,7 @@ pub enum Pic {
     Sluice,
 }
 
-pub const TOPICS: [Topic; 38] = [
+pub const TOPICS: [Topic; 39] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -232,6 +238,14 @@ pub const TOPICS: [Topic; 38] = [
         body: |s| s.h_doto_d,
         pic: Pic::Doto,
         gate: Some(doto),
+    },
+    // 콩이로 싸우기(0372): 박치기 · 웅크려 튕기기 · 굴러 박기.
+    Topic {
+        id: "kongi",
+        title: |s| s.h_kongi,
+        body: |s| s.h_kongi_d,
+        pic: Pic::Kongi,
+        gate: Some(kongi),
     },
     // 굴 안(0257 → 0269 2.6): 싸움방 넷 · 바닥 표지 · 길 위의 것 · 위험물 · 길 지도 칸. 같은 말을 두 주제에 쓰지 않는다.
     Topic {
@@ -517,7 +531,7 @@ mod tests {
         let mut p = Profile::default();
         let first = ids(&p);
         assert!(first.contains(&"move") && first.contains(&"combo"));
-        for hidden in ["rooms", "doto", "run", "tree", "knot"] {
+        for hidden in ["rooms", "doto", "kongi", "run", "tree", "knot"] {
             assert!(!first.contains(&hidden), "{hidden}는 처음엔 숨는다");
         }
         p.add(key::RUNS, 1);
