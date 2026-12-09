@@ -294,6 +294,16 @@ impl App {
         self.play(cutscene::hill_path_seen(&self.world, i, done));
     }
 
+    /// 나룻배로 못의 배 댈 곳에 내렸다(0369): 처음이면 기록에(발자국 "다섯 말뚝").
+    pub(super) fn docked(&mut self, i: usize) {
+        let Some(k) = crate::lore::DOCK_KEYS.get(i) else {
+            return;
+        };
+        if self.profile.set(k) && self.recording() {
+            self.save_profile();
+        }
+    }
+
     /// 꽃 둔덕의 호박벌을 이겼다 · 큰 풀 속의 방울을 주웠다(0354): 기록에 적고 포포의 한마디.
     pub(super) fn errand_found(&mut self, key: &str, bee: bool) {
         if !self.profile.set(key) {

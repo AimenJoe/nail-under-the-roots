@@ -1468,8 +1468,16 @@ fn ferry_pond_boat_boards_sails_and_lands() {
         Some(crate::adventure::Interact::Boat),
         "댈 곳에서 내린다"
     );
+    w.adv.events.clear();
     w.use_boat();
     assert!(!w.aboard);
+    let i = w.docks.iter().position(|d| d.at == home.at).unwrap();
+    assert!(
+        w.adv
+            .events
+            .contains(&crate::adventure::AdvEvent::Docked(i)),
+        "내린 댈 곳을 알린다(발자국 0369)"
+    );
     assert_eq!(w.player.pos, home.land);
     assert_eq!(w.pilot.unwrap().pos, home.at, "배는 댈 곳에 매인다");
     w.tick(&Actions::default());

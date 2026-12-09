@@ -82,6 +82,8 @@ pub enum Metric {
     Talents,
     /// 깃발 여럿 중 선 것 수(0273 C: 실에 감겼던 이웃 다섯이 다 돌아옴).
     Flags(&'static [&'static str]),
+    /// 2장 사건(`ventures` 아이디)이 끝났다(0369 — 하는 중을 반으로 세지 않게).
+    Done(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -785,6 +787,48 @@ pub const GOALS: &[Goal] = &[
         Some("c2_rami"),
         Light(60)
     ),
+    // 물가 숲(0369): 처음 만난 이 · 포포가 읽은 것 · 지켜 낸 밤 · 배로 다닌 못(언덕 넷과 같은 꼴 — 한 일을 적는다).
+    // 지역의 끝(둑·기둥)은 그 사건을 만들 때 하나 더.
+    goal!(
+        "c2_miru",
+        Wild,
+        jg_c2_miru,
+        jg_c2_miru_d,
+        Count(C2_DRY),
+        1,
+        Some("c2_hill"),
+        Light(30)
+    ),
+    goal!(
+        "c2_creek",
+        Wild,
+        jg_c2_creek,
+        jg_c2_creek_d,
+        Flags(&C2_CREEK),
+        3,
+        Some("c2_miru"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_dawn",
+        Wild,
+        jg_c2_dawn,
+        jg_c2_dawn_d,
+        Done("ferry"),
+        1,
+        Some("c2_miru"),
+        Light(60)
+    ),
+    goal!(
+        "c2_docks",
+        Wild,
+        jg_c2_docks,
+        jg_c2_docks_d,
+        Flags(&crate::lore::DOCK_KEYS),
+        5,
+        Some("c2_dawn"),
+        Light(40)
+    ),
 ];
 
 /// 언덕의 첫 사건(`c2.ev.tracks` — `atlas::ev_key("tracks")`와 같은 글, 시험이 본다).
@@ -794,6 +838,15 @@ const C2_SEEDS: [&str; 3] = [
     "c2.find.hill.seed.mouth",
     "c2.find.hill.seed.grass",
     "c2.find.hill.seed.edge",
+];
+
+/// 물가 숲의 첫 사건(`c2.ev.dry` — 미루를 만나면 시작, 시험이 본다).
+const C2_DRY: &str = "c2.ev.dry";
+/// 마른 개울의 읽을 것 셋(`lore::DRY` 차례, `find_key`와 같은 글 — 시험이 본다).
+const C2_CREEK: [&str; 3] = [
+    "c2.find.water.pool",
+    "c2.find.water.fish",
+    "c2.find.water.rock",
 ];
 
 /// 실뜨기가 열린 단계(2 = 1단계로 깼다). profile::key::knots_open(Mole)와 같은 문자열.
@@ -848,6 +901,7 @@ impl Goal {
                 .filter(|k| p.flag(k))
                 .count() as u32,
             Flags(ks) => ks.iter().filter(|k| p.flag(k)).count() as u32,
+            Done(id) => crate::ventures::done(p, id) as u32,
         };
         n.min(self.goal)
     }
@@ -1095,6 +1149,28 @@ mod tests {
         p.add(stat::TOGETHER, 1);
         p.set(crate::lore::HOME_KEY);
         assert!(by_id("c2_together").unwrap().done(&p) && by_id("c2_hill").unwrap().done(&p));
+        // 물가 숲(0369): 언덕이 끝나야 보이고, 나루의 밤이 끝나야 다섯 말뚝이 보인다.
+        assert_eq!(C2_DRY, crate::atlas::ev_key("dry"));
+        for (i, k) in crate::lore::DRY.iter().enumerate() {
+            assert_eq!(C2_CREEK[i], find_key(READS[*k].id));
+        }
+        assert!(seen(&p, "c2_miru") && !by_id("c2_miru").unwrap().done(&p));
+        assert!(!seen(&p, "c2_creek") && !seen(&p, "c2_docks"));
+        crate::ventures::start(&mut p, crate::ventures::get("dry").unwrap());
+        assert!(by_id("c2_miru").unwrap().done(&p));
+        assert!(seen(&p, "c2_creek") && seen(&p, "c2_dawn") && !seen(&p, "c2_docks"));
+        crate::ventures::start(&mut p, crate::ventures::get("ferry").unwrap());
+        assert_eq!(
+            by_id("c2_dawn").unwrap().progress(&p),
+            0,
+            "하는 중은 반으로 세지 않는다"
+        );
+        crate::ventures::finish(&mut p, crate::ventures::get("ferry").unwrap());
+        assert!(by_id("c2_dawn").unwrap().done(&p) && seen(&p, "c2_docks"));
+        for k in crate::lore::DOCK_KEYS {
+            p.set(k);
+        }
+        assert!(by_id("c2_docks").unwrap().done(&p));
     }
 
     /// 옆 굴 목표(0275 P7)는 엔딩 전에는 보이지 않는다 — 스포일러.

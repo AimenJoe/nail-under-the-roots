@@ -124,6 +124,15 @@ pub const CIRCLING: usize = 3;
 pub const MARK: usize = 4;
 /// 원정대 귀환(H-8)을 본 기록 — 보리·모모는 길머리를 떠나고 라미는 판자 곁에 남는다. 키는 바꾸지 않는다(0041).
 pub const HOME_KEY: &str = "c2.met.hill.home";
+/// 나룻배로 내려 본 못의 배 댈 곳(0369 발자국 "다섯 말뚝"): 나루 지도 `$` 글자 차례(위 → 아래, 왼 → 오, `wild::docks`).
+/// 키는 바꾸지 않는다(0041) — 지도의 댈 곳 차례를 바꾸면 이 표도 같이 본다(`wild::tests::ferry_pond_docks_are_reachable_by_boat`).
+pub const DOCK_KEYS: [&str; 5] = [
+    "c2.find.water.dock.0",
+    "c2.find.water.dock.1",
+    "c2.find.water.dock.2",
+    "c2.find.water.dock.3",
+    "c2.find.water.dock.4",
+];
 /// 언덕의 낯선 씨앗 셋(`READS` 번호): 셋을 다 읽은 그 읽기 끝에 포포가 한 줄 더(H-2).
 pub const SEEDS: [usize; 3] = [0, 1, 2];
 /// 씨앗 자리에 핀 언덕 꽃 셋(`READS` 번호, `SEEDS`와 같은 차례 — 고르는 일 0354).

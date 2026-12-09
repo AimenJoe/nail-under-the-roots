@@ -587,7 +587,7 @@ strings! {
     // 나루의 밤 둘째 토막(0365): 떠내려가는 배·섬에 닿음·통나무 안내
     water4_n3, ia_board, ia_land, h_logs, h_logs_d,
     // 나루의 밤 셋째 토막·날이 샘(0366): 섬의 솟는 구멍·W-4 끝·안내
-    water4_9, water4_10, water4_11, water4_n4, water4_12, water4_13, water4_14, water4_15, water4_16, water4_n5, h_seeps, h_seeps_d, h_boat, h_boat_d, ia_moor,
+    water4_9, water4_10, water4_11, water4_n4, water4_12, water4_13, water4_14, water4_15, water4_16, water4_n5, h_seeps, h_seeps_d, h_boat, h_boat_d, ia_moor, jg_c2_miru, jg_c2_miru_d, jg_c2_creek, jg_c2_creek_d, jg_c2_dawn, jg_c2_dawn_d, jg_c2_docks, jg_c2_docks_d, bt_water_arrive_1, bt_water_arrive_2, bt_water_bed_1, bt_water_jam_1, bt_water_jam_2, bt_water_jam_3, bt_water_won_1, bt_water_won_2, bt_water_hurt_1, bt_water_reeds_1, bt_water_pole_1, bt_water_pole_2, bt_water_pole_3, bt_camp_miru_1, bt_camp_miru_2, bt_camp_miru_3, bt_camp_miru_4, bt_camp_daru_1, bt_camp_daru_2, bt_camp_daru_3, bt_camp_daru_4, bt_camp_dawn_1, bt_camp_dawn_2, bt_camp_dawn_3,
     // 언덕의 무기 셋(0358)
     w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
 }

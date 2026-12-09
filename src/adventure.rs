@@ -179,6 +179,8 @@ pub enum AdvEvent {
     SeepOpen,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
+    /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
+    Docked(usize),
 }
 
 /// 지키기 한가운데의 한 순간(0347).

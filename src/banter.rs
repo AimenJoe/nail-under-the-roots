@@ -101,7 +101,7 @@ const fn l(who: Voice, text: Tr) -> Line {
     Line { who, text }
 }
 
-use crate::atlas::HILL;
+use crate::atlas::{HILL, WATER};
 use Voice::{Me, Momo, Popo};
 
 /// 수다 표. 새 지역 = 그 지역의 줄들. 아이디는 바꾸지 않는다(기록 키).
@@ -234,6 +234,119 @@ pub const BANTERS: &[Banter] = &[
             l(Popo, |s| s.bt_camp_board_3),
         ],
     },
+    // 물가 숲(0369) — 걷는 동안. 동행(콩이)은 둑 위로(`weir`)부터라 아직 포포와 둘.
+    Banter {
+        id: "water_arrive",
+        when: When::Arrive,
+        // 포포의 틀린 읽기(regions "되풀이": 물소리 → "비가 오려나 봐") — 미루가 "비는 왔어"라고 하기 전에만.
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::Before("dry", Stage::Doing),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_water_arrive_1),
+            l(Me, |s| s.bt_water_arrive_2),
+        ],
+    },
+    Banter {
+        id: "water_bed",
+        when: When::Idle,
+        need: &[Need::Site(WATER), Need::Before("jam", Stage::Done)],
+        lines: &[l(Popo, |s| s.bt_water_bed_1)],
+    },
+    Banter {
+        id: "water_jam",
+        when: When::Idle,
+        // "우리 탓 아니지?"(regions "되풀이" — 물가 숲은 가지 더미, 우리 탓).
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::AtLeast("jam", Stage::Done),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_water_jam_1),
+            l(Me, |s| s.bt_water_jam_2),
+            l(Popo, |s| s.bt_water_jam_3),
+        ],
+    },
+    Banter {
+        id: "water_pole",
+        when: When::Idle,
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::AtLeast("ferry", Stage::Done),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_water_pole_1),
+            l(Me, |s| s.bt_water_pole_2),
+            l(Popo, |s| s.bt_water_pole_3),
+        ],
+    },
+    Banter {
+        id: "water_reeds",
+        when: When::Near(crate::wild::REED_MARK),
+        need: &[Need::Site(WATER)],
+        lines: &[l(Popo, |s| s.bt_water_reeds_1)],
+    },
+    Banter {
+        id: "water_won",
+        when: When::Won,
+        need: &[Need::Site(WATER)],
+        lines: &[l(Popo, |s| s.bt_water_won_1), l(Popo, |s| s.bt_water_won_2)],
+    },
+    Banter {
+        id: "water_hurt",
+        when: When::Hurt,
+        need: &[Need::Site(WATER)],
+        lines: &[l(Popo, |s| s.bt_water_hurt_1)],
+    },
+    // 물가 숲 — 모닥불에서(나루의 첫 쉬기는 나루의 밤 장면이 먼저).
+    Banter {
+        id: "camp_water_miru",
+        when: When::Rest,
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::AtLeast("dry", Stage::Doing),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_camp_miru_1),
+            l(Me, |s| s.bt_camp_miru_2),
+            l(Popo, |s| s.bt_camp_miru_3),
+            l(Me, |s| s.bt_camp_miru_4),
+        ],
+    },
+    Banter {
+        id: "camp_water_daru",
+        when: When::Rest,
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::AtLeast("jam", Stage::Done),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_camp_daru_1),
+            l(Me, |s| s.bt_camp_daru_2),
+            l(Popo, |s| s.bt_camp_daru_3),
+            l(Me, |s| s.bt_camp_daru_4),
+        ],
+    },
+    Banter {
+        id: "camp_water_dawn",
+        when: When::Rest,
+        need: &[
+            Need::Site(WATER),
+            Need::Nail,
+            Need::AtLeast("ferry", Stage::Done),
+        ],
+        lines: &[
+            l(Popo, |s| s.bt_camp_dawn_1),
+            l(Me, |s| s.bt_camp_dawn_2),
+            l(Popo, |s| s.bt_camp_dawn_3),
+        ],
+    },
 ];
 
 /// 이 때에 나갈 수다: 아직 안 했고 조건이 다 참인 줄 가운데 조건이 가장 많은 것, 같으면 `roll`(0..1)로 고른다.
@@ -307,6 +420,66 @@ mod tests {
                 assert!(b.need.iter().any(|n| matches!(n, Need::Momo)), "{}", b.id);
             }
         }
+    }
+
+    /// 물가 숲(0369): 미루를 만나기 전의 첫 수다는 포포의 틀린 읽기, 가지 더미 뒤엔 "우리 탓", 나루의 밤 뒤엔 장대.
+    /// 갈대 수다는 나루 지도의 갈대 칸 곁에서 고른다.
+    #[test]
+    fn water_banter_follows_the_ventures() {
+        let mut p = crate::profile::Profile::default();
+        let none = |_: &str| false;
+        let at = |p: &crate::profile::Profile| Lore::of(p);
+        let lore = at(&p);
+        let c = Ctx {
+            site: Some(WATER),
+            ..ctx(&lore, false)
+        };
+        assert_eq!(
+            pick(When::Arrive, &c, &none, 0.0).unwrap().id,
+            "water_arrive"
+        );
+        assert_eq!(pick(When::Idle, &c, &none, 0.0).unwrap().id, "water_bed");
+        assert!(
+            pick(When::Rest, &c, &none, 0.0).is_none(),
+            "미루를 만나기 전엔 모닥불 이야기가 없다"
+        );
+        crate::ventures::start(&mut p, crate::ventures::get("dry").unwrap());
+        let lore = at(&p);
+        let c = Ctx {
+            site: Some(WATER),
+            ..ctx(&lore, false)
+        };
+        assert!(
+            pick(When::Arrive, &c, &none, 0.0).is_none(),
+            "미루가 '비는 왔어' 한 뒤엔 틀린 읽기가 없다"
+        );
+        assert_eq!(
+            pick(When::Rest, &c, &none, 0.0).unwrap().id,
+            "camp_water_miru"
+        );
+        for id in ["dry", "jam", "ferry"] {
+            crate::ventures::finish(&mut p, crate::ventures::get(id).unwrap());
+        }
+        let lore = at(&p);
+        let c = Ctx {
+            site: Some(WATER),
+            ..ctx(&lore, false)
+        };
+        let idle: Vec<&str> = (0..8)
+            .filter_map(|i| pick(When::Idle, &c, &none, i as f32 / 8.0))
+            .map(|b| b.id)
+            .collect();
+        assert!(idle.contains(&"water_jam") && idle.contains(&"water_pole"));
+        assert!(!idle.contains(&"water_bed"));
+        assert_eq!(
+            pick(When::Near(crate::wild::REED_MARK), &c, &none, 0.0)
+                .unwrap()
+                .id,
+            "water_reeds"
+        );
+        // 언덕에서는 물가 수다가 없다.
+        let hill = ctx(&lore, false);
+        assert!(pick(When::Near(crate::wild::REED_MARK), &hill, &none, 0.0).is_none());
     }
 
     /// 가장 구체적인 줄이 이기고, 한 번 한 것은 다시 안 나온다.

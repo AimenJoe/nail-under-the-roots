@@ -113,6 +113,12 @@ impl World {
         }
         w.nest = nest;
         w.wild_marks = p.marks.clone();
+        // 갈대 칸도 수다의 자리(0369 `water_reeds` — 갈대밭 곁에서 한 번). 지도 글자로는 셀 수 없이 많아 여기서만 붙인다.
+        w.wild_marks.extend(
+            wild::cells_of(r.rows, wild::REED_MARK)
+                .into_iter()
+                .map(|c| (wild::REED_MARK, c)),
+        );
         w.player.pos = at;
         w.player.prev_pos = at;
         w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
@@ -1165,6 +1171,9 @@ impl World {
             let Some(d) = p.dock(&self.docks).copied() else {
                 return;
             };
+            if let Some(i) = self.docks.iter().position(|q| q.at == d.at) {
+                self.adv.events.push(AdvEvent::Docked(i));
+            }
             p.moor(d.at);
             self.pilot = Some(p);
             self.aboard = false;
