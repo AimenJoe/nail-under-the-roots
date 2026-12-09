@@ -271,10 +271,17 @@ pub const VANTAGES: [(usize, char, usize); 2] =
 pub const VANTAGE_R: f32 = 24.0;
 
 /// 지역 지도(`wild::REGIONS` 번호)가 지도 위 어느 자리인가.
+/// 지역 지도(`wild::REGIONS` 번호)의 자리: 그 자리로 들어가는 지도, 아니면 그 자리의 다른 지도(`wild::PARTS` — 물가 숲 둑 밑·나루).
 pub fn site_of_region(region: usize) -> Option<usize> {
     SITES
         .iter()
         .position(|s| s.enter.is_some_and(|w| w.to == Spot::Region(region)))
+        .or_else(|| {
+            crate::wild::PARTS
+                .iter()
+                .find(|(r, _)| *r == region)
+                .map(|(_, s)| *s)
+        })
 }
 
 /// 쉰 적 있는 야영 자리(S9 `c2.camp.<자리>.<몇째>`, 몇째는 1부터).

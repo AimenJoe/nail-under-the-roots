@@ -14,6 +14,8 @@ pub enum Fact {
     NestCleared,
     /// 그 지역의 주인이 주저앉았다(체력이 다해도 쓰러지지 않는 주인, `Enemy::spent`).
     KeeperCalm,
+    /// 다루의 물벽에 떠밀려 나루에 닿았다(물가 숲 W-3 끝, M5-2) — 개울 아래의 통나무 더미도 쓸려 갔다.
+    Washed,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -104,12 +106,12 @@ pub const VENTURES: [Venture; 8] = [
         reveals: &[],
         opens: &[],
     },
-    // 걸린 가지(W-3): 개울을 거슬러 둑 밑으로 — 그 지도를 만들 때 끝낼 길을 더한다.
+    // 걸린 가지(W-3, M5-2): 개울을 거슬러 둑 밑 — 걸린 가지 더미를 읽으면 시작(다루가 나오고 물벽), 나루에 떠밀려 닿으면 끝.
     Venture {
         id: "jam",
         site: WATER,
         after: Some("dry"),
-        ends: None,
+        ends: Some(Fact::Washed),
         keeper: false,
         reveals: &[],
         opens: &[],

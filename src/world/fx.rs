@@ -174,6 +174,11 @@ pub enum Cue {
     Clack,
     /// 라미의 판자를 걷는다(false)·세운다(true, 흙먼지 조금) — H-8(0351). 기록이 정한 판자를 장면 동안만 가린다.
     Board(bool),
+    /// 철썩 — 둑 위의 다루가 납작한 꼬리로 물을 친다(W-3, M5-2): 물방울 한 줌·물 고리·짧은 흔들림, 다루는 꼬리 치기 칸.
+    TailSlap,
+    /// 물벽(W-3 끝): 둑 위에서 물이 쏟아져 둘을 덮치고 아래로 떠밀어 간다 — 큰 물 고리·물방울·흔들림, 그리고 어두워졌다가
+    /// 나루(②)의 떠밀려 닿는 자리 `1`로. 닿으면 `AdvEvent::Venture(Fact::Washed)`(앱이 `jam`을 끝낸다).
+    Wash,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -258,6 +263,14 @@ pub(crate) fn clods(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: 
         });
     }
 }
+
+/// 물 튀김(M5-2): 흙덩이처럼 튀어 올랐다 떨어지는 물방울 `n`개.
+pub(crate) fn splash(fx: &mut Vec<Fx>, pos: Vec2, n: usize, speed: f32) {
+    clods(fx, pos, n, SPLASH, speed);
+}
+
+/// 물 튀김·물 고리의 색: 밝은 물빛(불투명 — 바닥 위에서 탁해지지 않게).
+pub(crate) const SPLASH: Color = Color::new(0.80, 0.93, 1.0, 1.0);
 
 /// 맞은 쪽(`dir`)으로 퍼지는 불똥.
 pub(super) fn spray(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, color: Color, speed: f32) {
@@ -680,6 +693,37 @@ impl World {
                     self.juice.audio.play(sfx::Id::Step);
                     puff(&mut self.juice.fx, at, 4, DIRT, 6.0, 0.6);
                 }
+            }
+            Cue::TailSlap => {
+                self.daru_slap = Some(self.time);
+                self.juice.audio.play(sfx::Id::Splash);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                splash(&mut self.juice.fx, at + vec2(10.0, -2.0), 10, 60.0);
+                self.juice
+                    .fx
+                    .push(ring(at + vec2(10.0, 0.0), 4.0, 22.0, 0.4, SPLASH));
+            }
+            Cue::Wash => {
+                self.daru_slap = Some(self.time);
+                self.juice.audio.play(sfx::Id::Splash);
+                self.juice.feel.add_trauma(t::CUE_RISE_SHAKE);
+                // 둑 위에서 쏟아진 물이 둘 쪽으로 밀려든다: 위에서 아래로 쏟아지는 물방울 줄기 + 둘 둘레의 큰 고리.
+                let p = self.player.pos;
+                for k in 0..5 {
+                    let x = p.x + (k as f32 - 2.0) * 14.0;
+                    let mut f = ring(vec2(x, p.y - 6.0), 3.0, 18.0, 0.5, SPLASH);
+                    f.time = -0.06 * k as f32;
+                    self.juice.fx.push(f);
+                }
+                splash(&mut self.juice.fx, p, 24, 110.0);
+                splash(&mut self.juice.fx, at, 10, 70.0);
+                self.washing = true;
+                self.adv.way = Some(crate::wild::Way {
+                    mark: ' ',
+                    to: crate::wild::Spot::Region(crate::wild::FERRY),
+                    arrive: Some('1'),
+                });
+                self.start_fade(crate::adventure::Transition::Way);
             }
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);

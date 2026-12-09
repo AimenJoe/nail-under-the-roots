@@ -141,6 +141,9 @@ pub enum Scenario {
     Ch2Verge,
     /// 2장 M5: 물가 숲 마른 개울(`wild::WATERWOOD`). 글자가 있으면 그 표시 자리에서.
     Ch2Water(Option<char>),
+    /// 2장 M5-2: 물가 숲 ③ 둑 밑(`wild::DAM`) · ② 나루와 못(`wild::FERRY`). 글자가 있으면 그 표시 자리에서.
+    Ch2Dam(Option<char>),
+    Ch2Ferry(Option<char>),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -204,7 +207,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 116] = [
+pub const LIST: [Entry; 118] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1017,6 +1020,20 @@ pub const LIST: [Entry; 116] = [
         scenario: Scenario::Ch2Water(Some('6')),
         prep: Some(prep_c2_water_dry),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 둑 밑 걸린 가지",
+        desc: "마른 개울을 다 읽은 뒤(`dry` 끝)의 둑 밑 어귀에서. 위로 둑 허리·둑 위(두 단의 벼랑)와 그 너머 깊은 못, 둑 위에 일하는 다루(비버). 개울을 거슬러 올라 물목 밑의 가지 더미(반짝)를 읽으면 W-3: 포포 \"우리 탓이네\" → 다루의 꼬리 철썩·이름 카드 → 물벽 → 어두워졌다가 나루에 떠밀려 닿고 한마디, `jam` 끝. 확인: 둑이 두 단으로 읽히는지, 다루가 둑 위에서 일하는지(갉기), 철썩·물벽의 흔들림과 물방울, 나루에 닿은 뒤 아랫마을 개울 아래의 통나무 더미가 없어졌는지.",
+        scenario: Scenario::Ch2Dam(Some('1')),
+        prep: Some(prep_c2_water_jam),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 나루와 못",
+        desc: "떠밀려 닿은 뒤(`jam` 끝)의 나루 기슭에서. 서쪽 기슭에 모닥불(나루)·미루·선착 끝의 나룻배·못가에서 낚시하는 모모, 동쪽은 깊은 못(못 들어간다 — 얕은 가장자리만 걷는다)과 섬 둘. 위 개울을 오르면 아랫마을. 확인: 깊은 물과 얕은 가장자리가 갈려 읽히는지, 깊은 물에 막히는지, 미루·모모의 한마디.",
+        scenario: Scenario::Ch2Ferry(Some('1')),
+        prep: Some(prep_c2_water_washed),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1184,6 +1201,23 @@ fn prep_c2_atlas_grown(p: &mut crate::profile::Profile) {
 fn prep_c2_water_dry(p: &mut crate::profile::Profile) {
     prep_c2_atlas_grown(p);
     crate::ventures::start(p, crate::ventures::get("dry").unwrap());
+}
+
+/// 마른 개울을 다 읽은 기록(`dry` 끝 — 읽을 것 셋까지): 둑 밑의 걸린 가지가 열린다.
+fn prep_c2_water_jam(p: &mut crate::profile::Profile) {
+    prep_c2_water_dry(p);
+    for &i in &crate::lore::DRY {
+        p.set(&crate::lore::find_key(crate::lore::READS[i].id));
+    }
+    crate::ventures::finish(p, crate::ventures::get("dry").unwrap());
+}
+
+/// 떠밀려 나루에 닿은 기록(`jam` 끝): 미루·모모는 나루에, 아랫마을 개울 아래의 통나무 더미는 없다.
+fn prep_c2_water_washed(p: &mut crate::profile::Profile) {
+    prep_c2_water_jam(p);
+    let jam = crate::ventures::get("jam").unwrap();
+    crate::ventures::start(p, jam);
+    crate::ventures::finish(p, jam);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -1422,6 +1456,8 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
+        Scenario::Ch2Dam(start) => World::wild(crate::wild::DAM, start),
+        Scenario::Ch2Ferry(start) => World::wild(crate::wild::FERRY, start),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
@@ -3934,6 +3970,99 @@ mod tests {
                 "웅덩이 {p}가 바닥에서 떨어졌다"
             );
         }
+    }
+
+    /// M5-2: 둑 밑·나루도 표시 자리마다 든 자리에서 걸어 닿는다 — 둑 위의 다루(`L`)만 빼고(오르는 턱은 `weir`).
+    /// 깊은 물은 물로 굽고 막는다(못 들어간다), 얕은 가장자리는 걷는다.
+    #[test]
+    fn ch2_dam_and_ferry_are_walkable_but_deep_water_stops() {
+        for (sc, region, size) in [
+            (Scenario::Ch2Dam(None), crate::wild::DAM, (48, 32)),
+            (Scenario::Ch2Ferry(None), crate::wild::FERRY, (64, 48)),
+        ] {
+            let w = build(sc);
+            let g = w.room.grid.as_ref().unwrap();
+            assert_eq!((g.w, g.h), size);
+            let rows = crate::wild::REGIONS[region].rows;
+            let to_start = crate::chase::Flow::build(&w.room, w.player.pos).unwrap();
+            for (m, at) in &crate::map::parse(rows).marks {
+                if *m == 'L' {
+                    assert!(!to_start.reaches(*at), "다루는 둑 위 — 아직 못 오른다");
+                    continue;
+                }
+                assert!(to_start.reaches(*at), "지도 {region}: {m}에서 든 자리로");
+            }
+            let deep = crate::wild::cells_of(rows, crate::wild::DEEP_MARK);
+            assert!(!deep.is_empty());
+            for d in &deep {
+                assert!(w.room.is_solid(*d, 3.0), "깊은 물 {d}는 막는다");
+                assert!(w.room.pools.contains(d), "깊은 물 {d}도 물로 굽는다");
+            }
+            for q in crate::wild::cells_of(rows, crate::wild::POOL_MARK) {
+                assert!(!w.room.is_solid(q, 3.0), "얕은 물 {q}는 걷는다");
+            }
+            assert_eq!(w.camps().len(), 1, "야영 자리 하나");
+            assert_eq!(
+                crate::lore::site_of(Some(region)),
+                Some(crate::atlas::WATER)
+            );
+        }
+        // 물가 숲 세 장의 야영 자리 번호는 이어 센다(아랫마을 1 · 둑 밑 2 · 나루 3).
+        assert_eq!(crate::wild::camp_base(crate::wild::WATERWOOD), 0);
+        assert_eq!(crate::wild::camp_base(crate::wild::DAM), 1);
+        assert_eq!(crate::wild::camp_base(crate::wild::FERRY), 2);
+    }
+
+    /// W-3(M5-2): 물벽(`Cue::Wash`)이 둘을 나루(②)의 떠밀려 닿는 자리로 옮기고 `Fact::Washed`를 알린다.
+    /// 아랫마을 개울 아래의 통나무 더미는 그 일이 끝나기 전엔 막고, 끝난 뒤엔 걷힌다 — 나루까지 걸어 내려간다.
+    #[test]
+    fn ch2_the_water_wall_washes_you_to_the_ferry_and_clears_the_logs() {
+        use crate::adventure::AdvEvent;
+        use crate::ventures::Fact;
+        let mut w = build(Scenario::Ch2Dam(Some('1')));
+        w.adv.events.clear();
+        let at = w.player.pos;
+        w.cue(crate::world::Cue::Wash, at - vec2(0.0, 120.0));
+        assert!(w.washing && w.adv.fade.is_some());
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::FERRY));
+        let one = crate::map::parse(crate::wild::REGIONS[crate::wild::FERRY].rows)
+            .marks
+            .into_iter()
+            .find(|(m, _)| *m == '1')
+            .unwrap()
+            .1;
+        assert!(w.player.pos.distance(one) < 1.0, "떠밀려 닿는 자리");
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::Washed)));
+        assert!(!w.washing);
+
+        let rows = crate::wild::REGIONS[crate::wild::WATERWOOD].rows;
+        let logs = crate::wild::cells_of(rows, crate::wild::LOG_MARK);
+        let below = crate::map::parse(rows)
+            .marks
+            .into_iter()
+            .find(|(m, _)| *m == '8')
+            .unwrap()
+            .1;
+        let way = crate::wild::cells_of(rows, 'v')[0];
+        let mut v = build(Scenario::Ch2Water(None));
+        assert!(
+            logs.iter().all(|l| v.room.is_solid(*l, 3.0)),
+            "통나무 더미가 막는다"
+        );
+        let flow = crate::chase::Flow::build(&v.room, below).unwrap();
+        assert!(!flow.reaches(way), "나루로 가는 길이 막혔다");
+        v.adv.facts.push((crate::wild::WATERWOOD, Fact::Washed));
+        v.apply_facts();
+        assert!(logs.iter().all(|l| !v.room.is_solid(*l, 3.0)), "쓸려 갔다");
+        let flow = crate::chase::Flow::build(&v.room, below).unwrap();
+        assert!(flow.reaches(way), "나루로 걸어 내려간다");
+        assert!(
+            crate::wild::house_blockers(rows)
+                .iter()
+                .all(|h| v.room.is_solid(h.center(), 3.0)),
+            "집은 그대로"
+        );
     }
 
     #[test]

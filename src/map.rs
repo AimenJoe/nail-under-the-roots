@@ -190,6 +190,8 @@ pub fn parse(rows: &[&str]) -> Parsed {
                     | 't'
                     | 'x'
                     | 'y'
+                    // 물가 숲 둑 밑의 걸린 가지 더미(M5-2).
+                    | '?'
                     | '1'..='9'
             ) {
                 marks.push((ch, at));

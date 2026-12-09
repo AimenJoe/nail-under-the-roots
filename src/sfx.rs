@@ -80,6 +80,8 @@ pub enum Id {
     Glint,
     /// 큰 풀을 벴다(0344): 짧고 높은 '사각'(합성 — 높은 소음 두 겹).
     Snip,
+    /// 철썩(M5-2, W-3 다루의 꼬리·물벽): 낮게 떨어지는 '퉁' + 길게 흩어지는 물 소음(합성).
+    Splash,
 }
 
 /// 파일 소리 표: (이름, 변형 수, 크기). 크기는 MASTER_VOLUME·설정에 곱한다 — 귀로 맞춘다.
@@ -144,7 +146,8 @@ fn file_of(id: Id) -> Option<&'static str> {
         | Id::Break
         | Id::Pipe
         | Id::Glint
-        | Id::Snip => return None,
+        | Id::Snip
+        | Id::Splash => return None,
     })
 }
 
@@ -219,6 +222,7 @@ pub struct Sfx {
     pipe: Sound,
     glint: Sound,
     snip: Sound,
+    splash: Sound,
     drill: [Sound; 3],
     drill_wall: Sound,
     parry: Sound,
@@ -413,6 +417,11 @@ impl Sfx {
                 Layer::tone(0.03, 3400.0, 2400.0, Wave::Sine, 0.05, 3.0),
             ])
             .await,
+            splash: make(&[
+                Layer::tone(0.12, 190.0, 70.0, Wave::Sine, 0.5, 4.0),
+                Layer::noise(0.45, 0.22, 3.0),
+            ])
+            .await,
             drill: [
                 load_samples(&engine(tuning::DRILL_REV, tuning::DRILL_TIME)).await,
                 load_samples(&engine(
@@ -554,6 +563,7 @@ impl Sfx {
             Id::Pipe => &self.pipe,
             Id::Glint => &self.glint,
             Id::Snip => &self.snip,
+            Id::Splash => &self.splash,
             Id::Drill(i) => &self.drill[i.min(2)],
             Id::DrillWall => &self.drill_wall,
             Id::Parry => &self.parry,

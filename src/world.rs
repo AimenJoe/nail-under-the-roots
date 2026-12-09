@@ -296,6 +296,10 @@ pub struct World {
     pub keeper: Option<crate::wild::Perch>,
     /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
     pub board_down: bool,
+    /// 둑 위의 다루가 꼬리로 물을 친 때(`World::time`, W-3 `Cue::TailSlap`) — 그림이 꼬리 들기 → 치기 칸을 고른다.
+    pub daru_slap: Option<f32>,
+    /// 물벽에 떠밀리는 중(W-3 `Cue::Wash`): 나루에 닿으면 `AdvEvent::Venture(Fact::Washed)`.
+    pub washing: bool,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -410,6 +414,8 @@ impl World {
             yard: None,
             keeper: None,
             board_down: false,
+            daru_slap: None,
+            washing: false,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,

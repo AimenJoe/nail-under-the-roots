@@ -446,6 +446,9 @@ pub(super) fn draw_reads(w: &World) {
             }
         } else if crate::lore::BLOOMS.contains(&i) {
             // 언덕 꽃(0354): 그림은 씨앗 자리의 자람이 맡는다(아래) — 반짝만.
+        } else if i == crate::lore::JAM {
+            // 둑 밑의 걸린 가지 더미(W-3): 언덕에서 떠내려온 우리 가지 셋이 물목 밑에 엉겨 있다 — 늘(물목은 `weir`까지 막혀 있다).
+            draw_branch_pile(c);
         } else if crate::lore::DRY.contains(&i) {
             // 마른 개울(W-2): 웅덩이·바위는 지형이 그린다 — 반짝만. 물고기는 남쪽 웅덩이에 늘 몰려 있다.
             if i == crate::lore::DRY[1] {
@@ -1100,6 +1103,41 @@ fn draw_branch(at: Vec2, lift: f32, seed: f32) {
     }
 }
 
+/// 걸린 가지 더미(M5-2): 가지 셋을 엇갈려 겹친다(언덕 그림 `HILL_BRANCH` — H-7에 떠내려간 그 가지) + 밑에 엉긴 검불.
+fn draw_branch_pile(c: Vec2) {
+    for (k, (dx, dy)) in [(-6.0, 2.0), (5.0, 3.0), (0.0, -2.0)]
+        .into_iter()
+        .enumerate()
+    {
+        draw_branch(c + vec2(dx, dy), 0.0, k as f32 * 2.1 + 0.4);
+    }
+    for (dx, dy) in [(-9.0, 6.0), (-3.0, 7.0), (4.0, 7.0), (9.0, 6.0)] {
+        draw_rectangle(
+            (c.x + dx).round(),
+            (c.y + dy).round(),
+            3.0,
+            1.0,
+            BRANCH_DARK,
+        );
+    }
+}
+
+/// 개울 아래를 막은 통나무 더미(M5-2, `wild::LOG_MARK` 칸들): 칸 둘마다 통나무 하나(물가의 것 그림 `WATER_LOG`), 위아래로 엇갈려
+/// 쌓는다. 그림이 없으면 굵은 나무 막대(불투명 색).
+fn draw_log_jam(cells: &[Vec2]) {
+    for (k, pair) in cells.chunks(2).enumerate() {
+        let at = pair.iter().copied().sum::<Vec2>() / pair.len() as f32;
+        let feet = at + vec2(0.0, if k % 2 == 0 { 6.0 } else { 1.0 });
+        if crate::art::draw_water_art(crate::art::WATER_LOG, feet, k % 2 == 1, WHITE) {
+            continue;
+        }
+        let c = feet.round();
+        draw_rectangle(c.x - 15.0, c.y - 9.0, 30.0, 9.0, HUT_EDGE);
+        draw_rectangle(c.x - 14.0, c.y - 8.0, 28.0, 7.0, HUT_WOOD);
+        draw_rectangle(c.x - 14.0, c.y - 8.0, 28.0, 2.0, HUT_WOOD_DARK);
+    }
+}
+
 /// 외나무 꼭대기의 큰 둥지(0349, 임시 코드 그림): 나무는 지형 굽기가 2×2 벽 칸을 수풀 나무로 그린다 — 둥지만 그 우듬지
 /// 위에 얹는다(정렬 그리기 뒤, 배우 위). 불투명한 점만(KB "반투명 섞기는 바탕을 탁하게"). 둥지가 풀리면(`calm`) 왼쪽 반만
 /// 남고 뽑힌 가지가 밑동에 흩어진다.
@@ -1301,6 +1339,13 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
 pub(super) fn draw_otter_houses(w: &World) {
     for door in w.errand_marks(crate::wild::HOUSE_MARK) {
         draw_otter_house(door);
+    }
+    // 개울 아래를 막은 통나무 더미(`jam` 전): 물벽이 쓸어 가면 없다.
+    if !w.has_fact(crate::ventures::Fact::Washed) {
+        if let Some(r) = w.adv.region {
+            let cells = crate::wild::cells_of(crate::wild::REGIONS[r].rows, crate::wild::LOG_MARK);
+            draw_log_jam(&cells);
+        }
     }
     for at in w.errand_marks(crate::wild::BOAT_MARK) {
         draw_dry_boat(at);

@@ -18,8 +18,10 @@ pub enum Folk {
     /// 황새 두두(0352): 둥지를 푼 뒤 외나무 아래에서 둥지를 다시 짓는다. 말을 걸면 부리를 딱딱 — 포포가 옮긴다.
     /// 서 있는 자리는 표(`STANDS`)가 아니라 월드의 주인(`World::keeper_calm_at`).
     Dudu,
-    /// 미루: 물가 숲 아랫마을의 나루지기 수달(M5). 마른 개울 가 누운 배 곁에서 애를 태운다(W-1).
+    /// 미루: 물가 숲 아랫마을의 나루지기 수달(M5). 마른 개울 가 누운 배 곁에서 애를 태운다(W-1). `jam` 뒤엔 나루(②)에.
     Miru,
+    /// 다루: 물가 숲 둑 목수 비버(M5-2). 둑 위에서 일한다 — 둑 밑에선 닿지 않는다(오르는 턱은 `weir`).
+    Daru,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -34,7 +36,7 @@ pub struct Read {
     pub open: fn(&Lore) -> bool,
 }
 
-pub const READS: [Read; 11] = [
+pub const READS: [Read; 12] = [
     // 햇볕 언덕(`tracks`): 낯선 씨앗 셋(어귀·큰 풀밭·들판 가)과 맴도는 발자국.
     Read {
         id: "hill.seed.mouth",
@@ -105,6 +107,14 @@ pub const READS: [Read; 11] = [
         mark: 'z',
         open: |l| l.stage("dry") >= Stage::Doing,
     },
+    // 둑 밑의 걸린 가지 더미(`jam`, W-3): 읽으면 다루가 나오고 물벽에 떠밀려 나루로. 끝날 때까지 열려 있다 —
+    // 장면이나 떠내려가는 길에 꺼져도 다시 읽으면 처음부터(앱은 이것을 읽은 것으로 적지 않는다).
+    Read {
+        id: "water.jam",
+        site: WATER,
+        mark: '?',
+        open: |l| l.stage("dry") == Stage::Done && l.stage("jam") < Stage::Done,
+    },
 ];
 
 /// 맴도는 발자국(`READS` 번호): 읽으면 모모가 들판에 와 있다.
@@ -119,6 +129,8 @@ pub const SEEDS: [usize; 3] = [0, 1, 2];
 pub const BLOOMS: [usize; 3] = [5, 6, 7];
 /// 마른 개울의 읽을 것 셋(`READS` 번호): 웅덩이 · 물고기 · 바위 밑 소리. 셋을 다 읽으면 `dry`가 끝난다.
 pub const DRY: [usize; 3] = [8, 9, 10];
+/// 둑 밑의 걸린 가지 더미(`READS` 번호): 읽으면 W-3(`jam`).
+pub const JAM: usize = 11;
 
 pub fn find_key(id: &str) -> String {
     format!("c2.find.{id}")
@@ -132,7 +144,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 9] = [
+pub const STANDS: [Stand; 12] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -183,17 +195,37 @@ pub const STANDS: [Stand; 9] = [
         here: |l| l.stage("mark") == Stage::Done,
     },
     // 물가 숲(M5): 나루지기 미루는 누운 배 곁에(W-1). 모모는 물 없는 나룻가에 앉아 기다린다(먼저 와 있었다).
+    // 둘이 떠밀려 나루에 닿은 뒤(`jam` 끝)엔 둘 다 나루(②)에 — 미루는 나루를 지키고(W-4), 모모는 못가에서 낚시.
     Stand {
         who: Folk::Miru,
         site: WATER,
         mark: 'W',
-        here: |_| true,
+        here: |l| l.stage("jam") < Stage::Done,
     },
     Stand {
         who: Folk::Momo,
         site: WATER,
         mark: 'O',
         here: |l| l.stage("jam") < Stage::Done,
+    },
+    Stand {
+        who: Folk::Miru,
+        site: WATER,
+        mark: 'N',
+        here: |l| l.stage("jam") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Momo,
+        site: WATER,
+        mark: 'Q',
+        here: |l| l.stage("jam") == Stage::Done,
+    },
+    // 둑 위의 다루(M5-2): 마른 개울을 다 읽은 뒤부터 늘 일하고 있다.
+    Stand {
+        who: Folk::Daru,
+        site: WATER,
+        mark: 'L',
+        here: |l| l.stage("dry") == Stage::Done,
     },
 ];
 
@@ -367,6 +399,8 @@ pub enum Meet {
     MiruChat,
     /// 물가 숲 나룻가의 모모: 기다리는 중(차례로).
     MomoWait,
+    /// 둑 위의 다루(M5-2): "바빠. 가." — 둑 위에 오를 수 있게 되면(`weir`) 바뀐다.
+    DaruChat,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -379,9 +413,13 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
             _ => {}
         }
     }
+    if who == Folk::Daru {
+        return Meet::DaruChat;
+    }
     let back = l.stage("mark") == Stage::Done;
     match who {
         Folk::Miru => Meet::MiruChat,
+        Folk::Daru => Meet::DaruChat,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
         Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
@@ -399,9 +437,12 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
 pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
     let (id, start) = match m {
         Meet::RamiFirst => ("tracks", true),
-        Meet::RamiChat | Meet::RamiBoard | Meet::DuduChat | Meet::MiruChat | Meet::MomoWait => {
-            return false
-        }
+        Meet::RamiChat
+        | Meet::RamiBoard
+        | Meet::DuduChat
+        | Meet::MiruChat
+        | Meet::MomoWait
+        | Meet::DaruChat => return false,
         Meet::MiruFirst => ("dry", true),
         Meet::Home => return p.set(HOME_KEY),
         Meet::RamiPaths => return crate::errands::ask_paths(p),
@@ -450,7 +491,8 @@ mod tests {
         for (i, r) in READS.iter().enumerate() {
             assert!(READS[..i].iter().all(|q| q.id != r.id), "{} 두 번", r.id);
         }
-        // 읽을 것·사람의 글자는 그 자리의 지도마다 꼭 한 칸, 땅(벽이 아닌 칸)에 있다.
+        // 읽을 것·사람의 글자는 그 자리의 지도들 가운데 꼭 한 칸, 땅(벽이 아닌 칸)에 있다 — 한 자리의 지도가 여럿이면
+        // (물가 숲 아랫마을·둑 밑·나루) 셋이 글자를 나눠 쓴다. 개발 지도(자리 밖)는 세지 않는다.
         let marks: Vec<(usize, char)> = READS
             .iter()
             .map(|r| (r.site, r.mark))
@@ -461,12 +503,49 @@ mod tests {
                 .filter(|&r| site_of(Some(r)) == Some(site))
                 .collect();
             assert!(!maps.is_empty(), "{mark}의 자리에 지도가 있다");
-            for r in maps {
-                let p = crate::map::parse(crate::wild::REGIONS[r].rows);
-                let n = p.marks.iter().filter(|(c, _)| *c == mark).count();
-                assert_eq!(n, 1, "지도 {r}의 {mark}");
-            }
+            let n: usize = maps
+                .iter()
+                .map(|&r| {
+                    let p = crate::map::parse(crate::wild::REGIONS[r].rows);
+                    p.marks.iter().filter(|(c, _)| *c == mark).count()
+                })
+                .sum();
+            assert_eq!(n, 1, "자리 {site}의 {mark}");
         }
+    }
+
+    /// 걸린 가지(M5-2): 마른 개울을 다 읽어야 가지 더미가 읽을 것이 되고(다루도 그때부터 둑 위에), `jam`이 끝날 때까지
+    /// 열려 있다(하는 중에도 — 꺼졌다 켜도 다시 읽는다). 끝나면 미루·모모는 아랫마을에서 나루로 옮긴다.
+    #[test]
+    fn the_jam_opens_after_the_dry_creek_and_folk_move_to_the_ferry() {
+        let mut p = Profile::default();
+        for id in ["tracks", "herd", "stork", "mark"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        let unread = |p: &Profile| unread_at(WATER, &Lore::of(p)).any(|(i, _)| i == JAM);
+        let folk = |p: &Profile| stands_at(WATER, &Lore::of(p)).collect::<Vec<_>>();
+        let dry = ventures::get("dry").unwrap();
+        ventures::start(&mut p, dry);
+        assert!(!unread(&p), "마른 개울이 먼저");
+        assert!(folk(&p).iter().all(|(f, _)| *f != Folk::Daru));
+        ventures::finish(&mut p, dry);
+        assert!(unread(&p));
+        assert!(folk(&p).contains(&(Folk::Daru, 'L')));
+        assert_eq!(meet(Folk::Daru, Some(WATER), &Lore::of(&p)), Meet::DaruChat);
+        let jam = ventures::get("jam").unwrap();
+        ventures::start(&mut p, jam);
+        assert!(unread(&p), "하는 중에도 다시 읽는다");
+        assert!(folk(&p).contains(&(Folk::Miru, 'W')));
+        assert_eq!(
+            ventures::finish_on(&mut p, WATER, ventures::Fact::Washed).map(|v| v.id),
+            Some("jam")
+        );
+        assert!(!unread(&p));
+        let f = folk(&p);
+        assert!(f.contains(&(Folk::Miru, 'N')) && f.contains(&(Folk::Momo, 'Q')));
+        assert!(!f.contains(&(Folk::Miru, 'W')) && !f.contains(&(Folk::Momo, 'O')));
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.

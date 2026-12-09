@@ -5,7 +5,12 @@
 //! - `reading`: W-2 — 포포의 읽기(웅덩이 · 물고기 · 바위 밑 소리). 몸짓은 월드가 이미 했다(`World::reading`), 여기는 말만.
 //!   셋을 다 읽은 그 읽기 끝에 한마디 더(어느 것이 마지막이든) — 그때 `dry`가 끝난다(앱 `read_done`).
 //!
-//! 미루·모모·포포의 몸은 월드가 그린다(배우는 말만 한다).
+//! - `jam`: W-3 — 둑 밑의 걸린 가지 더미를 읽은 뒤(`jam` 시작). 둑 위의 다루가 꼬리로 물을 치고(`Cue::TailSlap`) 이름 카드,
+//!   말이 끝나면 물벽(`Cue::Wash`) — 장면이 끝나면 어두워졌다가 나루(②)로 떠밀려 간다.
+//! - `washed`: W-3 끝 — 나루에 닿은 뒤(앱이 `jam`을 끝낸다). 떠내려간 내레이션과 포포의 한마디.
+//! - `daru_chat`: 둑 위의 다루(닿지 않는 자리 — 오르는 턱이 열리면 `weir`에서 바뀐다).
+//!
+//! 미루·모모·다루·포포의 몸은 월드가 그린다(배우는 말만 한다).
 
 use super::beat::{n, pan, s, scene, Beat};
 use super::*;
@@ -99,4 +104,63 @@ pub fn reading(w: &World, read: usize, set_done: bool) -> Cutscene {
         beats.push(s(Popo, H, |s| s.water2_done2));
     }
     scene(w, beats)
+}
+
+/// W-3: 둑 밑. 포포가 걸린 가지를 보고, 둑 위의 다루가 꼬리로 물을 친다. 다루의 자리는 둑 위(`World::folk_here`) — 없으면
+/// (개발 판) 가지 더미 위쪽.
+pub fn jam(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Daru, Nail, Popo};
+    let daru = w
+        .folk_here()
+        .into_iter()
+        .find(|(f, _)| *f == Folk::Daru)
+        .map(|(_, q)| q)
+        .unwrap_or(w.player.pos - vec2(0.0, 120.0));
+    scene(
+        w,
+        vec![
+            s(Popo, H, |s| s.water3_1),
+            Beat::Do(Step::Wait(0.8)),
+            s(Popo, Wo, |s| s.water3_2),
+            s(Nail, N, |s| s.water3_3),
+            s(Popo, Wo, |s| s.water3_4),
+            // 둑 위에서 납작한 꼬리가 물을 친다 — 카메라가 둑 위로.
+            pan(Some(daru), 0.9),
+            Beat::Do(Step::Cue {
+                cue: Cue::TailSlap,
+                at: daru,
+            }),
+            Beat::Do(Step::Card {
+                name: i18n::s().name_daru,
+                sub: |s| s.card_daru,
+                secs: 2.2,
+            }),
+            s(Daru, N, |s| s.water3_5),
+            s(Nail, D, |s| s.water3_6),
+            s(Daru, N, |s| s.water3_7),
+            s(Popo, Wo, |s| s.water3_8),
+            s(Daru, N, |s| s.water3_9),
+            pan(None, 0.5),
+            Beat::Do(Step::Cue {
+                cue: Cue::Wash,
+                at: daru,
+            }),
+            Beat::Do(Step::Wait(0.6)),
+        ],
+    )
+}
+
+/// W-3 끝: 나루(②)에 떠밀려 닿았다. 젖은 채 기어 나와 — 포포의 한마디.
+pub fn washed(w: &World) -> Cutscene {
+    use Speaker::Popo;
+    scene(
+        w,
+        vec![n(|s| s.water3_n1), s(Popo, Face::Worried, |s| s.water3_10)],
+    )
+}
+
+/// 둑 위의 다루(닿지 않는다 — 오를 턱은 `weir`): 일하며 한마디.
+pub fn daru_chat(w: &World) -> Cutscene {
+    talk(w, &[(Speaker::Daru, |s| s.water3_9, Face::Normal)])
 }

@@ -604,6 +604,10 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 // 황새는 표에 서지 않는다 — 몸은 월드의 주인이 그린다(0352).
                 crate::lore::Folk::Dudu => return,
                 crate::lore::Folk::Miru => art::MIRU_ROW,
+                crate::lore::Folk::Daru => {
+                    draw_daru_at(art, at, left, w.time, w.daru_slap);
+                    return;
+                }
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo
@@ -1018,5 +1022,28 @@ pub(super) fn draw_quest_trace(hub: Option<&Texture2D>, i: usize, at: Vec2, time
                 px(dx, dy, 1.0, 1.0, scale);
             }
         }
+    }
+}
+
+/// 둑 위의 다루(M5-2): 늘 일한다 — 숨쉬기 두 칸 사이에 통나무 갉기(칸 9)를 끼운다. 꼬리로 물을 친 때(`World::daru_slap`)부터
+/// 잠깐은 꼬리 들기(칸 4) → 치기(칸 5).
+fn draw_daru_at(art: &Art, pos: Vec2, face_left: bool, time: f32, slap: Option<f32>) {
+    const GNAW: u32 = 9;
+    let since = slap.map(|t0| time - t0).filter(|d| (0.0..0.7).contains(d));
+    let frame = match since {
+        Some(d) if d < 0.22 => art::frame::CROUCH,
+        Some(_) => art::frame::STRIKE,
+        None => {
+            let k = time % 3.2;
+            if k > 1.8 && ((k * 5.0) as u32).is_multiple_of(2) {
+                GNAW
+            } else {
+                ((time * 2.0) as u32) % 2
+            }
+        }
+    };
+    if let Some(c) = art.critter(frame, art::DARU_ROW) {
+        let feet = vec2(pos.x, (pos.y - 9.0).round() + art::CRITTER_FOOT);
+        c.draw(feet, Vec2::ONE, face_left, WHITE);
     }
 }

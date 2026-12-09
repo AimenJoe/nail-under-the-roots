@@ -14,8 +14,8 @@ impl App {
         match thing {
             CampThing::Fire => {
                 self.world.rest_at(camp);
-                if let Some(id) = site.and_then(|s| SITES[s].id) {
-                    self.profile.set(&atlas::camp_key(id, camp));
+                if let Some(key) = self.camp_key(camp) {
+                    self.profile.set(&key);
                 }
                 // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
                 self.save_progress(true);
@@ -67,11 +67,18 @@ impl App {
         if !crate::errands::hops_here(site, &self.world.adv.lore) {
             return None;
         }
-        let id = SITES[site].id?;
         let n = self.world.camps().len();
         (1..n)
             .map(|k| (self.rest_camp + k) % n)
-            .find(|&c| self.profile.flag(&atlas::camp_key(id, c)))
+            .find(|&c| self.camp_key(c).is_some_and(|k| self.profile.flag(&k)))
+    }
+
+    /// 이 지역의 `camp`째 야영 자리의 기록 키(S9 `c2.camp.<자리>.<몇째>`) — 한 자리의 지도가 여럿이면 번호를 이어 센다
+    /// (`wild::camp_base`, 물가 숲 아랫마을·둑 밑·나루).
+    fn camp_key(&self, camp: usize) -> Option<String> {
+        let r = self.world.adv.region?;
+        let id = SITES[atlas::site_of_region(r)?].id?;
+        Some(atlas::camp_key(id, crate::wild::camp_base(r) + camp))
     }
 
     /// 야영 자리에 닿았다(S2 "감", 0333): 그 지역이 지도에 이름과 그림으로, 그 자리는 곧장 갈 수 있는 자리로 적는다.
@@ -88,7 +95,7 @@ impl App {
         let known = self
             .profile
             .raise(&atlas::place_key(id), atlas::Know::Known as u32);
-        let camp = self.profile.set(&atlas::camp_key(id, camp));
+        let camp = self.camp_key(camp).is_some_and(|k| self.profile.set(&k));
         if known || camp {
             self.save_profile();
         }
@@ -122,6 +129,11 @@ impl App {
         // 황새가 주저앉았다(H-6, 0349): 제 둥지를 푼다.
         if v.id == "stork" {
             self.play(cutscene::stork_end(&self.world));
+        }
+        // 다루의 물벽에 떠밀려 나루에 닿았다(W-3 끝, M5-2): 떠내려간 내레이션과 포포의 한마디. 여기가 이어하기 자리다.
+        if v.id == "jam" {
+            self.save_progress(true);
+            self.play(cutscene::water_washed(&self.world));
         }
     }
 
@@ -206,6 +218,7 @@ impl App {
                 self.folk_n += 1;
                 cutscene::water_momo_chat(&self.world, self.folk_n - 1)
             }
+            Meet::DaruChat => cutscene::water_daru_chat(&self.world),
             Meet::RamiBoard => {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)
@@ -277,6 +290,20 @@ impl App {
         let Some(r) = READS.get(read) else {
             return;
         };
+        // 둑 밑의 걸린 가지 더미(W-3, M5-2): `jam`을 시작하고 장면 — 끝은 나루에 떠밀려 닿을 때(`venture_fact`).
+        // 읽은 것으로 적지 않는다: 장면·떠내려가는 길에 꺼져도 다시 읽으면 처음부터(`lore::READS`의 `open`).
+        if read == crate::lore::JAM {
+            if let Some(v) = crate::ventures::get("jam") {
+                if crate::ventures::start(&mut self.profile, v) {
+                    self.sync_lore();
+                    if self.recording() {
+                        self.save_profile();
+                    }
+                }
+            }
+            self.play(cutscene::water_jam(&self.world));
+            return;
+        }
         // 이 읽기가 든 묶음(낯선 씨앗 셋 · 언덕 꽃 셋 0354 · 마른 개울 셋 M5)을 이것으로 다 읽었나.
         let set: &[usize] = if crate::lore::BLOOMS.contains(&read) {
             &crate::lore::BLOOMS

@@ -24,8 +24,9 @@ pub use hill::{
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 pub use water::{
-    miru_chat as water_miru_chat, miru_first as water_miru, momo_chat as water_momo_chat,
-    reading as water_reading,
+    daru_chat as water_daru_chat, jam as water_jam, miru_chat as water_miru_chat,
+    miru_first as water_miru, momo_chat as water_momo_chat, reading as water_reading,
+    washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -1029,6 +1030,8 @@ pub enum Speaker {
     Pup,
     /// 미루(2장 물가 숲의 나루지기 수달, M5). 몸은 월드가 그린다(`World::folk_here`), 초상화 칸 51~54.
     Miru,
+    /// 다루(2장 물가 숲의 둑 목수 비버, M5-2). 몸은 월드가 그린다(둑 위 — `World::folk_here`).
+    Daru,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1081,6 +1084,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Rami => hidden(i18n::s().name_rami, Portrait::RAMI, RAMI_FUR),
         Speaker::Pup => hidden(i18n::s().name_pup, Portrait::PUP, RAMI_FUR),
         Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
+        Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {
@@ -1096,6 +1100,9 @@ const RAMI_FUR: Color = Color::new(0.78, 0.58, 0.40, 1.0);
 
 /// 미루의 털빛(이름표·말풍선 테두리, M5): 윤기 나는 밤색 수달 털.
 const MIRU_FUR: Color = Color::new(0.60, 0.40, 0.26, 1.0);
+
+/// 다루의 털빛(이름표·말풍선 테두리, M5-2): 젖은 진갈색 비버 털.
+const DARU_FUR: Color = Color::new(0.50, 0.33, 0.20, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);

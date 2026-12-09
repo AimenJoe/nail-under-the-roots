@@ -30,6 +30,13 @@ fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
         .collect()
 }
 
+/// 지역 지도에서 막는 것: 수달네 집 · 깊은 물 · (`logs`면) 개울 아래의 통나무 더미.
+fn wild_blockers(rows: &[&str], logs: bool) -> Vec<Rect> {
+    let mut v = wild::house_blockers(rows);
+    v.extend(wild::water_blockers(rows, logs));
+    v
+}
+
 /// 작은 거미 곁의 줄(M4-3): 거미마다 `SPIDER_WEB_AT`의 세 매듭 — 벽이나 바람 고리 칸에는 걸지 않는다.
 fn spider_webs(room: &Room, foes: &[Enemy]) -> Vec<Vec2> {
     foes.iter()
@@ -66,10 +73,12 @@ impl World {
         w.room.webs = spider_webs(&w.room, &foes);
         w.room.thorns.extend(wild::thorn_cells(r.rows));
         // 웅덩이 칸 밑도 마른 바닥이다(물 가장자리와 자갈 사이에 풀이 비지 않게 — 물이 위에 그려진다).
+        // 깊은 물도 물로 굽는다 — 막는 것은 `wild_blockers`(통나무 더미까지, 쓸려 가기 전).
         w.room.pools = wild::cells_of(r.rows, wild::POOL_MARK);
+        w.room.pools.extend(wild::cells_of(r.rows, wild::DEEP_MARK));
         w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
         w.room.bed.extend(w.room.pools.iter().copied());
-        w.room.set_blockers(wild::house_blockers(r.rows));
+        w.room.set_blockers(wild_blockers(r.rows, true));
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
         w.guard = p
@@ -334,6 +343,13 @@ impl World {
         if self.has_fact(Fact::KeeperCalm) {
             self.room.wind = None;
         }
+        // 다루의 물벽에 둘이 떠내려가며(W-3) 개울 아래의 통나무 더미도 쓸려 갔다 — 아랫마을에서 나루로 걸어 내려간다.
+        if self.has_fact(Fact::Washed) {
+            if let Some(r) = self.adv.region {
+                self.room
+                    .set_blockers(wild_blockers(REGIONS[r].rows, false));
+            }
+        }
         if self.has_fact(Fact::NestCleared) {
             if let Some(n) = self.nest.take() {
                 self.enemies
@@ -446,6 +462,12 @@ impl World {
         next.adv.dig_winked = self.adv.dig_winked;
         next.adv.facts = std::mem::take(&mut self.adv.facts);
         next.adv.lore = self.adv.lore;
+        // 물벽에 떠밀려 왔다(W-3 `Cue::Wash`): 닿았다고 알린다 — 앱이 `jam`을 끝내고(통나무 더미도 걷힌다) 장면을 튼다.
+        if std::mem::take(&mut self.washing) {
+            next.adv
+                .events
+                .push(crate::adventure::AdvEvent::Venture(Fact::Washed));
+        }
         next.apply_facts();
         next.player.pos = at;
         next.player.prev_pos = at;

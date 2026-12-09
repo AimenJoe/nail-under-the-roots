@@ -375,8 +375,7 @@ pub const WATER_CELL: f32 = 48.0;
 pub const WATER_HOUSE: u32 = 0;
 /// 나룻배(장대가 안에 누워 있다).
 pub const WATER_BOAT: u32 = 1;
-/// 떠내려오는 통나무(`ferry` ②, 아직 쓰지 않는다).
-#[allow(dead_code)]
+/// 통나무: 아랫마을 개울 아래를 막은 더미(M5-2 `jam` 전) · 떠내려오는 통나무(`ferry` ②).
 pub const WATER_LOG: u32 = 2;
 /// 물문 닫힘·열림(`beaver` 끝, 아직 쓰지 않는다).
 #[allow(dead_code)]
