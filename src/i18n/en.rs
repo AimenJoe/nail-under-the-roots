@@ -827,7 +827,7 @@ pub static EN: Strings = Strings {
     doto_v3: "I buried an acorn under the great tree's roots too. Where exactly? ...The tree will remember, I'm sure.",
     doto_after_v1: "You can leave a mark where you forget something. I don't have to remember everything alone.",
     doto_after_v2: "Once a seed is buried, you wait. It's even better when someone waits and watches with you.",
-    doto_after_v3: "I left a mark under the Great Tree, too. This time, even I should be able to find it.",
+    doto_after_v3: "I'll mark the next place where I bury something. Then we can look for it together later.",
     bori_t_doto: "Doto's back? That rascal once buried my winter stores and forgot where. Heh.",
     momo_t_doto: "Doto gave me an acorn. Said to bury it someday. If I forget it, it becomes a tree.",
     popo_doto: "Doto the squirrel came to the village! He's already dug holes everywhere.",
