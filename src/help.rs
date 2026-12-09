@@ -80,6 +80,11 @@ fn drift(p: &Profile) -> bool {
     crate::ventures::part(p, "ferry") >= 1
 }
 
+/// 떠내려가는 배가 섬에 닿았다(나루의 밤 둘째 토막을 넘겼다 — 솟는 구멍을 처음 만날 곳, 0366).
+fn isle(p: &Profile) -> bool {
+    crate::ventures::part(p, "ferry") >= 2
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -139,9 +144,10 @@ pub enum Pic {
     Diver,
     /// 통나무(0365): 배 판자 위로 띠가 차고 → 굴러오는 통나무를 오는 쪽을 보고 쳐서 쪼갠다.
     Logs,
+    Seeps,
 }
 
-pub const TOPICS: [Topic; 35] = [
+pub const TOPICS: [Topic; 36] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -401,6 +407,14 @@ pub const TOPICS: [Topic; 35] = [
         pic: Pic::Logs,
         gate: Some(drift),
     },
+    // 섬의 솟는 구멍(0366): 쳐서 흙으로 메운다 — 물기둥은 원판 + X(피한다).
+    Topic {
+        id: "seeps",
+        title: |s| s.h_seeps,
+        body: |s| s.h_seeps_d,
+        pic: Pic::Seeps,
+        gate: Some(isle),
+    },
 ];
 
 #[cfg(test)]
@@ -445,6 +459,10 @@ mod tests {
         assert!(!open(&p, "logs"));
         crate::ventures::pass_part(&mut p, "ferry", 1);
         assert!(open(&p, "logs"));
+        // 솟는 구멍은 섬에 닿을 때(둘째 토막을 넘김, 0366).
+        assert!(!open(&p, "seeps"));
+        crate::ventures::pass_part(&mut p, "ferry", 2);
+        assert!(open(&p, "seeps"));
     }
 
     #[test]

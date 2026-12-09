@@ -164,6 +164,25 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::water_washed(&self.world));
         }
+        // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
+        if v.id == "ferry" {
+            self.save_progress(true);
+            self.play(cutscene::water_dawn(&self.world));
+        }
+    }
+
+    /// 섬의 솟는 구멍이 열렸다(0366): 셋째 토막을 처음 맞으면 포포가 구멍을 가리킨다(W-4 "바닥에서 물이 솟아") —
+    /// 토막을 적어 두어 쓰러져 다시 섰을 때는 말없이 다시 열린다.
+    pub(super) fn seep_open(&mut self) {
+        if crate::ventures::part(&self.profile, "ferry") != 2 {
+            return;
+        }
+        let c = cutscene::water_seeps(&self.world);
+        if crate::lore::record_ferry_part(&mut self.profile, 3) {
+            self.sync_lore();
+            self.save_progress(true);
+        }
+        self.play(c);
     }
 
     /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349): 장면을 짓고, `stork`를 시작한다 — 라미가 마루 밑에 서고,

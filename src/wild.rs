@@ -128,6 +128,8 @@ pub const BOAT_MARK: char = 'b';
 pub const DEEP_MARK: char = ':';
 /// 개울 아래를 막은 통나무 더미(땅 층, `jam` 전) — 막는다. 물벽이 쓸어 가면(`Fact::Washed`) 걷힌다.
 pub const LOG_MARK: char = '=';
+/// 섬의 솟는 구멍(땅 층, 나루의 밤 셋째 토막 — 0366): 나루의 밤에 둘째 토막을 넘긴 뒤 열린다(`Seeps`).
+pub const SEEP_MARK: char = '0';
 
 /// 물가 숲 ③ 둑 밑(`jam`, W-3 — `maps.md` "물가 숲 ③"): 개울을 거슬러 오른 끝. 위로 둑 허리(단 1)·둑 위(단 2)·그 너머 못.
 pub const DAM: usize = 6;
@@ -436,7 +438,8 @@ const DAM_LEVELS: [&str; 32] = [
 // 서쪽 기슭: 위 `^` 아랫마을의 개울 아래 끝에서 내려온 개울 바닥 `_` → 야영 자리 `F`(나루) · 나루지기 `N`(`jam` 뒤 미루) ·
 // 물로 뻗은 선착(두 줄 땅)과 그 끝의 나룻배 `b` · 물가에서 낚시하는 모모 `Q`(`jam` 뒤). 동쪽은 깊은 못 `:`(막는다)과 섬 둘,
 // 기슭을 따라 얕은 물 `~`(걸을 수 있다 — 북쪽 기슭에 물방개 `;`, M5-3). `1` W-3에서 떠밀려 닿는 자리, `2` 아랫마을에서 든 자리, `P` 개발 시작.
-// 선착의 짐 `4`(나루의 밤 첫 토막, 0364) · `3` 떠내려간 배가 얹히는 섬의 서쪽 기슭(둘째 토막 끝, 0365).
+// 선착의 짐 `4`(나루의 밤 첫 토막, 0364) · `3` 떠내려간 배가 얹히는 섬의 서쪽 기슭(둘째 토막 끝, 0365) ·
+// `0` 섬의 솟는 구멍 셋(셋째 토막, 0366).
 #[rustfmt::skip]
 const FERRY_ROWS: [&str; 48] = [
     "################################################################",
@@ -454,11 +457,11 @@ const FERRY_ROWS: [&str; 48] = [
     "##...........R...w.####:::::::::::::::::::::::::::::::::::######",
     "##..................###:::::::::::::::::::::::::::::::::::######",
     "##..T................#::::::::::::::::~~~~~~:::::::::::::::#####",
-    "##...................;:::::::::::::::~......~:::::::::::::::####",
+    "##...................;:::::::::::::::~.....0~:::::::::::::::####",
     "##...................~:::::::::::::::~..T...~:::::::::::::::####",
     "##..................~::::::::::::::::~.3....~::::::::::::::::###",
-    "##..................~::::::::::::::::~.w..w.~::::::::::::::::###",
-    "##.................~:::::::::::::::::~......~:::::::::::::::::##",
+    "##..................~::::::::::::::::~.w..w0~::::::::::::::::###",
+    "##.................~:::::::::::::::::~..0...~:::::::::::::::::##",
     "##......F..........~::::::::::::::::::~~~~~~::::::::::::::::::##",
     "##.............N...~~~~~~:::::::::::::::::::::::::::::::::::::##",
     "##...................4...b::::::::::::::::::::::::::::::::::::##",
@@ -1813,6 +1816,138 @@ impl Drift {
         }
         self.logs.retain(|l| l.x > left);
         rolled
+    }
+}
+
+/// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `regions.md` `ferry` ③ "물이 솟는 구멍 셋을 쳐서 막는다(버티기, 다 막으면
+/// 끝)"): 지도 글자 `SEEP_MARK` 자리마다 구멍 하나. 섬에 들어 가까워지면 열리고(`begin`), 열린 구멍은 물것을 솟게 하고
+/// (`SEEP_SPAWN_*` — 막을수록 덜 온다) 물기둥을 쏜다(`SEEP_GUSH_*` — 원판 + X = 피한다). 쳐서 흙을 `SEEP_FILL`만큼 메우면
+/// 막힌다. 셋 다 막으면 끝(`done`). 순수 규칙 — 월드는 `World::seep_tick`·`plug_seeps`가 얹는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Seeps {
+    pub holes: Vec<Hole>,
+    /// 열리고 지난 시간. `None`이면 아직.
+    pub clock: Option<f32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hole {
+    pub at: Vec2,
+    /// 메운 흙(0..`SEEP_FILL`). 다 차면 막혔다.
+    pub fill: u8,
+    /// 이 구멍을 마지막으로 친 스윙 번호(한 스윙은 한 번만 메운다).
+    pub last: u32,
+    /// 다음 물것이 솟을 때(열린 뒤 시간).
+    pub spawn_at: f32,
+    /// 다음 물기둥까지 남은 초. 0 아래로 가면 솟구친다.
+    pub gush_in: f32,
+    /// 물기둥이 서고 지난 초(그림). 서 있지 않으면 큰 값.
+    pub gushed: f32,
+}
+
+/// 이번 틱에 구멍에서 일어난 일.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct SeepStep {
+    /// 물것이 솟을 구멍 자리들.
+    pub spawn: Vec<Vec2>,
+    /// 물기둥이 솟구친 구멍 자리들.
+    pub gush: Vec<Vec2>,
+}
+
+impl Hole {
+    pub fn plugged(&self) -> bool {
+        self.fill >= t::SEEP_FILL
+    }
+
+    /// 물기둥 예고의 진행(0..1, 다 차면 솟는다). 예고 밖이면 `None`.
+    pub fn tele(&self) -> Option<f32> {
+        (!self.plugged() && self.gush_in < t::SEEP_GUSH_WARN)
+            .then(|| (1.0 - self.gush_in / t::SEEP_GUSH_WARN).clamp(0.0, 1.0))
+    }
+}
+
+impl Seeps {
+    pub fn new(at: &[Vec2]) -> Self {
+        let holes = at
+            .iter()
+            .enumerate()
+            .map(|(i, &at)| Hole {
+                at,
+                fill: 0,
+                last: 0,
+                spawn_at: t::SEEP_SPAWN_FIRST + i as f32 * t::SEEP_SPAWN_STAGGER,
+                gush_in: t::SEEP_GUSH_EVERY + i as f32 * t::SEEP_GUSH_STAGGER,
+                gushed: 99.0,
+            })
+            .collect();
+        Seeps { holes, clock: None }
+    }
+
+    pub fn live(&self) -> bool {
+        self.clock.is_some() && !self.done()
+    }
+
+    /// 셋 다 막혔다.
+    pub fn done(&self) -> bool {
+        self.holes.iter().all(Hole::plugged)
+    }
+
+    /// 플레이어가 다가오면 열린다. 이번에 열렸으면 참.
+    pub fn begin(&mut self, player: Vec2) -> bool {
+        if self.clock.is_some()
+            || self.done()
+            || !self
+                .holes
+                .iter()
+                .any(|h| h.at.distance(player) < t::SEEP_START_R)
+        {
+            return false;
+        }
+        self.clock = Some(0.0);
+        true
+    }
+
+    /// 한 틱. `foes`는 구멍에서 솟아 아직 살아 있는 것의 수(넘치면 더 솟지 않는다).
+    pub fn step(&mut self, dt: f32, foes: usize) -> SeepStep {
+        let mut out = SeepStep::default();
+        let Some(clock) = self.clock.as_mut() else {
+            return out;
+        };
+        *clock += dt;
+        let now = *clock;
+        let mut alive = foes;
+        for h in self.holes.iter_mut() {
+            h.gushed += dt;
+            if h.plugged() {
+                continue;
+            }
+            if now >= h.spawn_at {
+                h.spawn_at = now + t::SEEP_SPAWN_EVERY;
+                if alive < t::SEEP_MAX_FOES {
+                    alive += 1;
+                    out.spawn.push(h.at);
+                }
+            }
+            h.gush_in -= dt;
+            if h.gush_in <= 0.0 {
+                h.gush_in += t::SEEP_GUSH_EVERY;
+                h.gushed = 0.0;
+                out.gush.push(h.at);
+            }
+        }
+        out
+    }
+
+    /// 타 하나가 구멍에 닿았다(`id` = 스윙 번호, `heavy`면 흙 둘). 이번에 막혔으면 `Some(true)`, 메우기만 했으면 `Some(false)`.
+    /// 막힌 구멍·같은 스윙이 또 닿은 것은 `None`.
+    pub fn plug(&mut self, i: usize, id: u32, heavy: bool) -> Option<bool> {
+        let h = self.holes.get_mut(i)?;
+        if h.plugged() || (id != 0 && h.last == id) {
+            return None;
+        }
+        h.last = id;
+        h.fill = (h.fill + if heavy { 2 } else { 1 }).min(t::SEEP_FILL);
+        Some(h.plugged())
     }
 }
 

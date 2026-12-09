@@ -327,8 +327,16 @@ pub fn boat_trip(region: Option<usize>, l: &Lore) -> Option<(usize, char)> {
     match region {
         Some(wild::FERRY) if doing && l.ferry_part() == 1 => Some((wild::DRIFT, 'P')),
         Some(wild::DRIFT) if !(doing && l.ferry_part() == 1) => Some((wild::FERRY, '3')),
+        // 섬에 내린 뒤(셋째 토막) 기슭에 있으면(이어하기가 그 앞을 적었다) 선착에서 섬으로 건너간다 — 배는 섬에 있으니
+        // 미루가 태워 준 셈(그림은 없다, 0366 "다르게 한 것"). 섬에 갇혀 날이 새지 않는 일이 없게.
+        Some(wild::FERRY) if doing && l.ferry_part() >= 2 => Some((wild::FERRY, '3')),
         _ => None,
     }
+}
+
+/// 섬의 솟는 구멍이 열리는가(0366): 나루의 밤에 떠내려가는 배가 섬에 닿은 뒤(둘째 토막을 넘김)부터 날이 샐 때까지.
+pub fn seeps_open(region: Option<usize>, l: &Lore) -> bool {
+    region == Some(wild::FERRY) && l.stage("ferry") == Stage::Doing && l.ferry_part() >= 2
 }
 
 /// 이 자리가 밤인가(0364): 물가 숲은 나루에서 쉬고 나서(`ferry` 시작) 날이 샐 때(`ferry` 끝)까지 — 세 장 모두.
@@ -643,13 +651,19 @@ mod tests {
             Some((wild::FERRY, '3')),
             "섬에 내린다"
         );
-        assert_eq!(boat_trip(ferry, &l(&p)), None);
+        // 셋째 토막(0366): 섬의 구멍이 열린다 — 기슭에 있으면 선착에서 섬으로(갇히지 않게).
+        assert!(seeps_open(ferry, &l(&p)) && !seeps_open(drift, &l(&p)));
+        assert_eq!(boat_trip(ferry, &l(&p)), Some((wild::FERRY, '3')));
+        assert!(record_ferry_part(&mut p, 3));
+        assert!(seeps_open(ferry, &l(&p)), "구멍을 본 뒤에도");
         assert_eq!(
             ventures::finish_on(&mut p, WATER, ventures::Fact::Dawn).map(|v| v.id),
             Some("ferry")
         );
         assert!(!night_at(Some(WATER), &l(&p)) && guard_gone(ferry, &l(&p)));
         assert!(guard_gone(drift, &l(&p)));
+        assert!(!seeps_open(ferry, &l(&p)), "날이 새면 닫힌다");
+        assert_eq!(boat_trip(ferry, &l(&p)), None);
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.

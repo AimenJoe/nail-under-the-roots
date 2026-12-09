@@ -194,7 +194,8 @@ pub fn parse(rows: &[&str]) -> Parsed {
                     | 'y'
                     // 물가 숲 둑 밑의 걸린 가지 더미(M5-2).
                     | '?'
-                    | '1'..='9'
+                    // 섬의 솟는 구멍(0366, `wild::SEEP_MARK`).
+                    | '0'..='9'
             ) {
                 marks.push((ch, at));
             }

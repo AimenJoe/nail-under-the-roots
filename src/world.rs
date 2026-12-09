@@ -286,6 +286,11 @@ pub struct World {
     pub guard: Option<crate::wild::Guard>,
     /// 떠내려가는 배(T4, 0365): 배 바닥과 흐르는 쪽에서 오는 통나무(`wild::Drift`). 그 지역에서만.
     pub drift: Option<crate::wild::Drift>,
+    /// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `wild::Seeps`). 나루 지도에서만, 열리는 때는 `lore::seeps_open`.
+    pub seeps: Option<crate::wild::Seeps>,
+    /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
+    /// 기록(날이 샘)만 보면 배가 선착으로 튄다. 월드를 새로 지으면(돌아가면) 없다.
+    pub boat_isle: bool,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
@@ -445,6 +450,8 @@ impl World {
             reading: None,
             guard: None,
             drift: None,
+            seeps: None,
+            boat_isle: false,
             yard: None,
             keeper: None,
             board_down: false,
@@ -558,6 +565,7 @@ impl World {
         if self.adv.place == Place::Wild {
             self.guard_tick(dt);
             self.drift_tick(dt, &mut deaths);
+            self.seep_tick(dt, &mut deaths);
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);

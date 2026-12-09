@@ -586,6 +586,8 @@ strings! {
     water4_1, water4_2, water4_3, water4_n1, water4_4, water4_5, water4_6, water4_n2, water4_7, water4_8,
     // 나루의 밤 둘째 토막(0365): 떠내려가는 배·섬에 닿음·통나무 안내
     water4_n3, ia_board, ia_land, h_logs, h_logs_d,
+    // 나루의 밤 셋째 토막·날이 샘(0366): 섬의 솟는 구멍·W-4 끝·안내
+    water4_9, water4_10, water4_11, water4_n4, water4_12, water4_13, water4_14, water4_15, water4_16, water4_n5, h_seeps, h_seeps_d,
     // 언덕의 무기 셋(0358)
     w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
 }

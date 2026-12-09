@@ -1380,6 +1380,17 @@ const HULL: Color = Color::new(0.42, 0.28, 0.17, 1.0);
 const DECK: Color = Color::new(0.60, 0.43, 0.27, 1.0);
 const DECK_LIT: Color = Color::new(0.70, 0.52, 0.33, 1.0);
 const DECK_SEAM: Color = Color::new(0.36, 0.24, 0.15, 1.0);
+/// 떠내려가는 배의 몸 치수(px, 0366): 뱃전 윗면 두께·뱃전 높이(북쪽 안벽)·남쪽 바깥 뱃몸·뱃머리·고물 길이.
+const HULL_GW: f32 = 3.0;
+const HULL_WALL: f32 = 6.0;
+const HULL_SIDE: f32 = 9.0;
+const HULL_BOW: f32 = 32.0;
+const HULL_STERN: f32 = 9.0;
+const GUNWALE: Color = Color::new(0.72, 0.53, 0.32, 1.0);
+const GUNWALE_LIT: Color = Color::new(0.86, 0.68, 0.43, 1.0);
+const HULL_INNER: Color = Color::new(0.48, 0.33, 0.20, 1.0);
+const HULL_WET: Color = Color::new(0.28, 0.19, 0.13, 1.0);
+const FOAM: Color = Color::new(0.80, 0.90, 0.91, 1.0);
 const BANK: Color = Color::new(0.27, 0.45, 0.25, 1.0);
 const BANK_DARK: Color = Color::new(0.19, 0.33, 0.20, 1.0);
 const BANK_LIP: Color = Color::new(0.42, 0.32, 0.22, 1.0);
@@ -1390,9 +1401,18 @@ pub(super) const LOG_BARK_DARK: Color = Color::new(0.30, 0.20, 0.12, 1.0);
 pub(super) const LOG_END: Color = Color::new(0.80, 0.66, 0.44, 1.0);
 pub(super) const LOG_RING: Color = Color::new(0.58, 0.44, 0.28, 1.0);
 
+/// 떠내려가는 배의 바닥 층(0366): 강가·배·판자 → 짐. 물살 뒤에 그린다(`sorted::draw_ground_hazards`) —
+/// 배의 몸이 흐르는 물 아래로 비치지 않게.
+pub(super) fn draw_drift_deck(w: &World) {
+    if w.drift.is_some() {
+        draw_drift(w);
+        draw_guard(w);
+    }
+}
+
 /// 떠내려가는 배(T4, 0365): 위아래 강가가 흐르고(배가 동쪽으로 가니 서쪽으로 미끄러진다 — 물살 `draw_stream`과 같은 빠르기),
 /// 배 바닥은 판자 + 둘레의 뱃전·동쪽 뱃머리. 불투명 색만(KB — 반투명 섞기는 바닥 위에서 얼룩이 된다).
-pub(super) fn draw_drift(w: &World) {
+fn draw_drift(w: &World) {
     let Some(d) = w.drift.as_ref() else { return };
     let speed = t::STREAM_PUSH * 0.9;
     let shift = w.time * speed;
@@ -1434,24 +1454,11 @@ pub(super) fn draw_drift(w: &World) {
             }
         }
     }
-    // 배: 뱃전(바닥보다 한 칸 넓게) → 동쪽 뱃머리(세모) → 판자.
+    // 배(0366에서 다시): 3/4로 본 거룻배. 걷는 바닥 `deck`는 판자 그대로 두고, 그 둘레를 높이로 세운다 —
+    // 북쪽 뱃전은 윗면 + 보는 쪽을 향한 안벽, 남쪽 뱃전은 윗면 + 물에 잠기는 데까지의 바깥 뱃몸,
+    // 동쪽 뱃머리는 둘이 한 점으로 모이고(덮인 이물 갑판) 서쪽 고물은 둥글게 닫힌다. 북쪽 물선은 배 뒤라 안 보인다.
     let (lo, hi) = (d.deck.0.round(), d.deck.1.round());
-    let (x0, y0, x1, y1) = (lo.x - 3.0, lo.y - 3.0, hi.x + 3.0, hi.y + 3.0);
-    draw_rectangle(x0 - 1.0, y0 - 1.0, x1 - x0 + 2.0, y1 - y0 + 2.0, HULL_EDGE);
-    draw_rectangle(x0, y0, x1 - x0, y1 - y0, HULL);
-    let mid = (y0 + y1) * 0.5;
-    let half = (y1 - y0) * 0.5;
-    for i in 0..14 {
-        let k = i as f32;
-        let hh = (half * (1.0 - k / 14.0)).round();
-        draw_rectangle(x1 + k, mid - hh - 1.0, 1.0, hh * 2.0 + 2.0, HULL_EDGE);
-        if hh > 1.0 {
-            draw_rectangle(x1 + k, mid - hh, 1.0, hh * 2.0, HULL);
-        }
-    }
-    // 서쪽 고물: 낮은 턱 한 줄.
-    draw_rectangle(x0 - 4.0, y0 + 2.0, 4.0, y1 - y0 - 4.0, HULL_EDGE);
-    draw_rectangle(x0 - 3.0, y0 + 3.0, 3.0, y1 - y0 - 6.0, HULL);
+    draw_hull(lo, hi, shift, w.time);
     // 판자: 가로로 긴 판, 6px마다 이음, 줄마다 이음 자리를 엇갈린다.
     let rows = ((hi.y - lo.y) / 6.0) as i32;
     for r in 0..rows {
@@ -1467,6 +1474,119 @@ pub(super) fn draw_drift(w: &World) {
         }
     }
     // 배의 흔들림은 그리지 않는다: 싸움터는 멎어 있다(T4).
+}
+
+/// 떠내려가는 배가 덮는 네모(뱃머리·고물·뱃전·바깥 뱃몸까지)에 `c` 둘레 `r`가 닿는가(0366 — 더하기 빛을 거른다).
+pub(super) fn under_boat(w: &World, c: Vec2, r: f32) -> bool {
+    let Some(d) = w.drift.as_ref() else {
+        return false;
+    };
+    let (lo, hi) = (d.deck.0, d.deck.1);
+    let (x0, y0) = (lo.x - HULL_STERN - 2.0, lo.y - HULL_WALL - HULL_GW - 2.0);
+    let (x1, y1) = (hi.x + HULL_BOW + 1.0, hi.y + HULL_GW + HULL_SIDE + 2.0);
+    c.x + r > x0 && c.x - r < x1 && c.y + r > y0 && c.y - r < y1
+}
+
+/// 떠내려가는 배의 몸(0366): 기둥(열)마다 뱃전 윗면·안벽·안·남쪽 윗면·바깥 뱃몸의 높이를 재고,
+/// 테두리를 먼저(곁 기둥과 이어지게) 깐 뒤 칠한다. `t`는 그 열의 너비(몸통 1, 뱃머리·고물에서 0으로).
+fn draw_hull(lo: Vec2, hi: Vec2, shift: f32, time: f32) {
+    const GW: f32 = HULL_GW;
+    const WALL: f32 = HULL_WALL;
+    const SIDE: f32 = HULL_SIDE;
+    const BOW: f32 = HULL_BOW;
+    const STERN: f32 = HULL_STERN;
+    let n_top = lo.y - WALL - GW;
+    let tip = ((n_top + hi.y) * 0.5).round();
+    let (x0, x1) = ((lo.x - STERN) as i32, (hi.x + BOW) as i32);
+    // 열마다: (윗선, 북 윗면 끝, 안벽 끝 = 안 시작, 남 윗면 시작, 물선, 덮인 곳인가)
+    let cols: Vec<(f32, f32, f32, f32, f32, bool)> = (x0..x1)
+        .map(|xi| {
+            let x = xi as f32;
+            let (t, lift, covered) = if x < lo.x {
+                let u = (lo.x - x) / STERN;
+                ((1.0 - u * u).max(0.0).sqrt(), u * 2.0, true)
+            } else if x >= hi.x {
+                let u = (x - hi.x + 1.0) / BOW;
+                (1.0 - u.powf(1.6), u * 4.0, true)
+            } else {
+                (1.0, 0.0, false)
+            };
+            let nt = (tip - (tip - n_top) * t).round();
+            let sg = (tip + (hi.y - tip) * t).round();
+            let gw = GW.min(((sg - nt) * 0.5).floor()).max(0.0);
+            let ng = nt + gw;
+            let nw = (ng + WALL * t).round().min(sg);
+            let hb = (sg + gw + SIDE - lift).round();
+            (nt, ng, nw, sg, hb, covered)
+        })
+        .collect();
+    // 테두리: 곁 열의 윗선·물선까지 덮어 비탈에서도 끊기지 않게.
+    for (i, c) in cols.iter().enumerate() {
+        let x = (x0 + i as i32) as f32;
+        let prev = if i > 0 { cols[i - 1] } else { *c };
+        let next = cols.get(i + 1).copied().unwrap_or(*c);
+        let top = c.0.min(prev.0).min(next.0) - 1.0;
+        let bot = c.4.max(prev.4).max(next.4);
+        draw_rectangle(x - 1.0, top, 3.0, bot - top + 1.0, HULL_EDGE);
+    }
+    for (i, &(nt, ng, nw, sg, hb, covered)) in cols.iter().enumerate() {
+        let x = (x0 + i as i32) as f32;
+        let edge = i == 0 || i + 1 == cols.len();
+        if edge || sg - nt < 2.0 {
+            continue;
+        }
+        // 북쪽 뱃전 윗면: 첫 줄은 햇빛.
+        draw_rectangle(x, nt, 1.0, ng - nt, GUNWALE);
+        draw_rectangle(x, nt, 1.0, 1.0, GUNWALE_LIT);
+        // 북쪽 안벽: 뱃전 턱 밑 그늘 한 줄 + 가운데 판자 이음.
+        if nw > ng {
+            draw_rectangle(x, ng, 1.0, nw - ng, HULL_INNER);
+            draw_rectangle(x, ng, 1.0, 1.0, HULL_EDGE);
+            if nw - ng > 4.0 {
+                draw_rectangle(x, ng + 3.0, 1.0, 1.0, DECK_SEAM);
+            }
+        }
+        // 안: 몸통은 판자가 따로 덮고, 뱃머리·고물은 덮인 갑판(배를 따라 결 하나).
+        if covered && sg > nw {
+            draw_rectangle(x, nw, 1.0, sg - nw, DECK_LIT);
+            let mid = ((nw + sg) * 0.5).floor();
+            draw_rectangle(x, mid, 1.0, 1.0, DECK_SEAM);
+        }
+        // 남쪽 뱃전 윗면.
+        let sb = sg + (ng - nt);
+        draw_rectangle(x, sg, 1.0, sb - sg, GUNWALE);
+        draw_rectangle(x, sg, 1.0, 1.0, GUNWALE_LIT);
+        // 바깥 뱃몸: 판자 이음 한 줄, 물에 닿는 두 줄은 젖어 짙다.
+        if hb > sb {
+            draw_rectangle(x, sb, 1.0, hb - sb, HULL);
+            draw_rectangle(x, sb, 1.0, 1.0, HULL_EDGE);
+            if hb - sb > 5.0 {
+                draw_rectangle(x, sb + 4.0, 1.0, 1.0, DECK_SEAM);
+            }
+            draw_rectangle(x, (hb - 2.0).max(sb + 1.0), 1.0, 2.0, HULL_WET);
+        }
+        // 물선의 거품: 물이 서쪽으로 흘러가는 만큼 밀린다.
+        if (x + shift).rem_euclid(9.0) < 4.0 {
+            draw_rectangle(x, hb + 1.0, 1.0, 1.0, FOAM);
+        }
+    }
+    // 몸통과 덮인 갑판 사이 턱(뱃머리·고물 쪽 가로대).
+    for bx in [lo.x - 1.0, hi.x] {
+        draw_rectangle(bx, lo.y, 1.0, hi.y - lo.y, DECK_SEAM);
+    }
+    // 뱃머리 물보라와 고물 뒤 물결: 이음매 없이 짧은 줄만.
+    let stem = x1 as f32 - 2.0;
+    let splash = ((time * 6.0) as i32 % 2) as f32;
+    let bow_y = cols.last().map_or(tip, |c| c.4) + 1.0;
+    draw_rectangle(stem - 3.0, bow_y - 1.0 - splash, 3.0, 1.0, FOAM);
+    draw_rectangle(stem - 7.0, bow_y + 1.0, 4.0, 1.0, FOAM);
+    let stern_y = cols.first().map_or(tip, |c| c.4);
+    for k in 0..3 {
+        let run = (shift * 0.6 + k as f32 * 7.0).rem_euclid(21.0);
+        let len = (4.0 - run / 6.0).round().max(1.0);
+        let y = stern_y - 4.0 + k as f32 * 4.0;
+        draw_rectangle(x0 as f32 - 3.0 - run - len, y, len, 1.0, FOAM);
+    }
 }
 
 /// 통나무 하나(0365): 가로로 누운 둥근 몸 + 양 끝 나이테, 굴러가는 껍질 결은 `spin`(px)만큼 돈다. `c`는 몸 가운데.
@@ -1536,18 +1656,88 @@ pub(super) fn draw_otter_houses(w: &World) {
     // 날이 새면(나루의 밤 끝) 다시 선착에.
     let l = &w.adv.lore;
     let night = l.stage("ferry") == crate::ventures::Stage::Doing;
+    // 구멍을 다 막아 날이 샌 뒤(0366)에도 이 월드에서는 섬에 있다 — 장면 끝에 미루가 장대로 나루에 민다(`World::boat_isle`).
     let gone = w.adv.region == Some(crate::wild::FERRY) && night && l.ferry_part() >= 1;
-    if !gone {
-        for at in w.errand_marks(crate::wild::BOAT_MARK) {
+    if w.boat_isle || (gone && l.ferry_part() >= 2) {
+        if let Some(at) = w.isle_boat_at() {
             draw_dry_boat(at);
         }
-    } else if l.ferry_part() >= 2 {
-        for at in w.errand_marks('3') {
-            draw_dry_boat(at + vec2(-20.0, 4.0));
+    } else if !gone {
+        for at in w.errand_marks(crate::wild::BOAT_MARK) {
+            draw_dry_boat(at);
         }
     }
 }
 
+const SEEP_MUD: Color = Color::new(0.24, 0.17, 0.13, 1.0);
+const SEEP_WET: Color = Color::new(0.33, 0.25, 0.19, 1.0);
+const SEEP_POOL: Color = Color::new(0.16, 0.30, 0.40, 1.0);
+const SEEP_POOL_LIT: Color = Color::new(0.45, 0.70, 0.82, 1.0);
+const SEEP_FOAM: Color = Color::new(0.86, 0.95, 0.98, 1.0);
+const SEEP_DIRT: Color = Color::new(0.52, 0.37, 0.24, 1.0);
+const SEEP_DIRT_LIT: Color = Color::new(0.66, 0.50, 0.33, 1.0);
+
+/// 섬의 솟는 구멍(0366, 임시 코드 그림 — 불투명 점만, KB "반투명 섞기는 바탕을 탁하게"): 젖은 흙 테 안에 물이 끓는
+/// 구멍. 흙을 메울수록 둔덕이 물을 덮고, 다 막히면 둔덕만. 물기둥이 서는 동안은 위로 솟는 물줄기.
+/// 열리는 때(`lore::seeps_open`)나 이 월드에서 다 막은 뒤에만 보인다 — 그 전엔 그냥 섬.
+pub(super) fn draw_seeps(w: &World) {
+    let Some(sp) = w.seeps.as_ref() else { return };
+    if !(crate::lore::seeps_open(w.adv.region, &w.adv.lore) || sp.done()) {
+        return;
+    }
+    for (i, h) in sp.holes.iter().enumerate() {
+        let k = h.fill as f32 / t::SEEP_FILL as f32;
+        draw_seep_hole(h.at, k, h.gushed, w.time + i as f32 * 0.23);
+    }
+}
+
+/// 구멍 하나(안내 그림도 같이): `fill` 메운 몫(0..1, 1 = 막힘), `gushed` 물기둥이 서고 지난 초, `time` 거품 시계.
+pub(super) fn draw_seep_hole(at: Vec2, fill: f32, gushed: f32, time: f32) {
+    let c = at.round();
+    let k = fill.clamp(0.0, 1.0);
+    if k >= 1.0 {
+        draw_ellipse(c.x, c.y + 1.0, 8.0, 5.0, 0.0, SEEP_MUD);
+        draw_ellipse(c.x, c.y, 7.0, 4.0, 0.0, SEEP_DIRT);
+        draw_rectangle(c.x - 3.0, c.y - 3.0, 5.0, 1.0, SEEP_DIRT_LIT);
+        return;
+    }
+    draw_ellipse(c.x, c.y + 1.0, 10.0, 6.0, 0.0, SEEP_WET);
+    draw_ellipse(c.x, c.y, 8.0, 5.0, 0.0, SEEP_MUD);
+    // 메운 만큼 물이 줄어든다.
+    let r = 6.0 * (1.0 - k * 0.6);
+    draw_ellipse(c.x, c.y, r, r * 0.6, 0.0, SEEP_POOL);
+    // 끓는 물: 거품 둘이 번갈아 오른다.
+    let ph = (time * 3.0).fract();
+    let bx = c.x + if ph < 0.5 { -2.0 } else { 2.0 };
+    draw_rectangle(
+        bx.round(),
+        (c.y - 1.0 - ph * 2.0).round(),
+        1.0,
+        1.0,
+        SEEP_POOL_LIT,
+    );
+    draw_rectangle(c.x - 3.0, c.y - 2.0, 2.0, 1.0, SEEP_POOL_LIT);
+    if k > 0.0 {
+        // 흙 둔덕: 구멍의 아래쪽부터 덮는다.
+        let dw = 4.0 + 5.0 * k;
+        draw_ellipse(c.x, c.y + 2.0, dw, 2.0 + 2.0 * k, 0.0, SEEP_DIRT);
+        draw_rectangle(
+            (c.x - dw * 0.5).round(),
+            c.y + 1.0,
+            (dw * 0.6).round(),
+            1.0,
+            SEEP_DIRT_LIT,
+        );
+    }
+    if gushed < t::SEEP_GUSH_SHOW {
+        // 물기둥: 단숨에 솟았다가 가라앉는다.
+        let p = gushed / t::SEEP_GUSH_SHOW;
+        let tall = (26.0 * (1.0 - p * p)).round();
+        draw_rectangle(c.x - 3.0, c.y - tall, 6.0, tall, SEEP_POOL_LIT);
+        draw_rectangle(c.x - 1.0, c.y - tall, 2.0, tall, SEEP_FOAM);
+        draw_ellipse(c.x, c.y - tall, 5.0, 3.0, 0.0, SEEP_FOAM);
+    }
+}
 const HUT_EDGE: Color = Color::new(0.17, 0.11, 0.16, 1.0);
 const HUT_WOOD: Color = Color::new(0.55, 0.38, 0.24, 1.0);
 const HUT_WOOD_DARK: Color = Color::new(0.43, 0.29, 0.18, 1.0);

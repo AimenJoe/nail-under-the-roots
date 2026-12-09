@@ -175,6 +175,8 @@ pub enum AdvEvent {
     CaveCleared,
     /// 동행 수다 하나를 다 했다(0357) — 앱이 기록 `c2.banter.<id>`에.
     Banter(&'static str),
+    /// 섬의 솟는 구멍이 열렸다(나루의 밤 셋째 토막, 0366): 앱이 처음이면 포포의 장면을 틀고 토막을 적는다.
+    SeepOpen,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
 }

@@ -209,7 +209,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 122] = [
+pub const LIST: [Entry; 123] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1059,6 +1059,13 @@ pub const LIST: [Entry; 122] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 섬의 솟는 구멍",
+        desc: "떠내려가는 배가 섬에 닿은 뒤(`ferry` 둘째 토막을 넘김) 나루 지도 섬의 서쪽 기슭(`3`)에서 — 밤. 들어서면 구멍 셋이 열리고 포포가 가리킨다(처음 한 번). 열린 구멍마다 3초 뒤부터 7초마다 가재·소금쟁이가 솟고(한꺼번에 넷까지), 4.8초마다 둘레가 차오르다(원판 + X) 물기둥이 선다(피해 1·밀림). 구멍을 치면 흙이 메워진다 — 평타 셋, 강타·솟구침은 둘 몫. 셋 다 막으면 솟은 것은 흩어지고 날이 샌다 → 미루가 섬 기슭의 배에 걸터앉아 둑 얘기 → 배로 나루의 선착에. 안내 탭 끝 「솟는 구멍」. 확인: 구멍이 \"쳐야 할 것\"으로 읽히는지, 물기둥 예고가 피할 만한지, 막는 손맛, 날이 새는 장면.",
+        scenario: Scenario::Ch2Ferry(Some('3')),
+        prep: Some(prep_c2_water_isle),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1269,6 +1276,12 @@ fn prep_c2_water_night(p: &mut crate::profile::Profile) {
 fn prep_c2_water_drift(p: &mut crate::profile::Profile) {
     prep_c2_water_night(p);
     assert!(crate::lore::record_ferry_part(p, 1));
+}
+
+/// 섬의 솟는 구멍(0366): 떠내려가는 배가 섬에 닿았다 — `ferry` 둘째 토막을 넘김, 구멍은 아직 안 봄.
+fn prep_c2_water_isle(p: &mut crate::profile::Profile) {
+    prep_c2_water_drift(p);
+    assert!(crate::lore::record_ferry_part(p, 2));
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -4205,8 +4218,11 @@ mod tests {
                     assert!(!to_start.reaches(*at), "다루는 둑 위 — 아직 못 오른다");
                     continue;
                 }
-                if region == crate::wild::FERRY && *m == '3' {
-                    assert!(!to_start.reaches(*at), "섬은 배로만(0365)");
+                if region == crate::wild::FERRY && matches!(*m, '3' | '0') {
+                    assert!(
+                        !to_start.reaches(*at),
+                        "섬은 배로만(0365) — 섬의 구멍도(0366)"
+                    );
                     continue;
                 }
                 assert!(to_start.reaches(*at), "지도 {region}: {m}에서 든 자리로");

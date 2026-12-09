@@ -1142,6 +1142,14 @@ pub(super) fn draw_telegraphs(
         );
         draw_tele_disk(r.pos, rad, k);
     }
+    // 섬의 솟는 구멍의 물기둥(0366): 둘레가 차오르면 솟는다 — 원판 + X(피한다, 0187).
+    if let Some(sp) = w.seeps.as_ref() {
+        for h in &sp.holes {
+            if let Some(k) = h.tele() {
+                draw_tele_disk(h.at, t::SEEP_GUSH_R, k);
+            }
+        }
+    }
     // 떠내려가는 배의 통나무(T4, 0365): 흐르는 쪽(동) 뱃전에서 서쪽 끝까지 띠가 차고(띠 = 받아침, 0187), 굴러오는 동안은
     // 남은 길만 다 찬 띠로 — 몸은 그 위에(배우보다 먼저 그려진다, 낮은 것).
     if let Some(d) = w.drift.as_ref() {

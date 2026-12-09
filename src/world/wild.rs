@@ -85,6 +85,7 @@ impl World {
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
         w.guard = guard_of(region, &p.marks);
+        w.seeps = seeps_of(&p.marks);
         w.drift = (region == wild::DRIFT)
             .then(|| wild::Drift::parse(r.rows))
             .flatten();
@@ -314,6 +315,8 @@ impl World {
         self.enemies = wild_foes(&p);
         self.room.webs = spider_webs(&self.room, &self.enemies);
         self.guard = guard_of(region, &p.marks);
+        // 섬의 구멍은 쓰러지면 처음부터(지키기처럼, S1 "쓰러짐의 값") — 메운 흙도 씻겨 나갔다.
+        self.seeps = seeps_of(&p.marks);
         if let Some(d) = self.drift.as_mut() {
             d.logs.clear();
             d.clock = 0.0;
@@ -749,8 +752,17 @@ impl World {
         let Some(site) = crate::lore::site_of(self.adv.region) else {
             return Vec::new();
         };
+        let isle = self.boat_isle.then(|| self.isle_boat_at()).flatten();
         crate::lore::stands_at(site, &self.adv.lore)
-            .filter_map(|(who, c)| self.wild_mark(c).map(|q| (who, q)))
+            .filter_map(|(who, c)| {
+                // 날이 샌 섬(0366): 나루지기는 젖은 채 섬 기슭의 배에 걸터앉아 있다(W-4 끝) — 나루로 돌아가면 선착 곁 그대로.
+                if who == crate::lore::Folk::Miru {
+                    if let Some(b) = isle {
+                        return Some((who, b + vec2(14.0, -2.0)));
+                    }
+                }
+                self.wild_mark(c).map(|q| (who, q))
+            })
             .collect()
     }
 
@@ -988,15 +1000,40 @@ impl World {
     /// 나룻배 곁이면 그 자리(말풍선·버튼, `Interact::Boat`, 0365): 탈 곳이 있을 때만(`lore::boat_trip`) —
     /// 나루는 선착 끝의 배(`BOAT_MARK`), 떠내려가는 배는 뱃머리. 싸움 한가운데에는 없다.
     pub fn boat_near(&self) -> Option<Vec2> {
-        crate::lore::boat_trip(self.adv.region, &self.adv.lore)?;
+        self.boat_dest()?;
         if self.fighting() {
             return None;
         }
-        let at = match self.drift.as_ref() {
-            Some(d) => d.bow(),
-            None => self.errand_marks(wild::BOAT_MARK).into_iter().next()?,
-        };
+        let at = self.boat_at()?;
         (at.distance(self.player.pos) < t::INTERACT_RADIUS + 8.0).then_some(at)
+    }
+
+    /// 배에 오르는 자리: 떠내려가는 배의 뱃머리 · 섬 기슭에 얹힌 배(날이 샌 뒤, 0366) · 선착 끝의 배.
+    fn boat_at(&self) -> Option<Vec2> {
+        if let Some(d) = self.drift.as_ref() {
+            return Some(d.bow());
+        }
+        if self.boat_isle {
+            return self.isle_boat_at();
+        }
+        self.errand_marks(wild::BOAT_MARK).into_iter().next()
+    }
+
+    /// 섬 기슭에 얹힌 나룻배의 자리(나루 지도의 `3` 서쪽, 0365) — 그림·말 걸기·배에 오르기가 같이 쓴다.
+    pub fn isle_boat_at(&self) -> Option<Vec2> {
+        (self.adv.region == Some(wild::FERRY))
+            .then(|| self.wild_mark('3'))
+            .flatten()
+            .map(|q| q + vec2(-20.0, 4.0))
+    }
+
+    /// 배를 타고 갈 곳: 기록이 정한 길(`lore::boat_trip`), 아니면 구멍을 다 막아 날이 샌 섬에서 나루의 선착으로(0366 —
+    /// 미루가 장대로 민다. 기록은 이미 "날이 샘"이라 기록만으로는 배가 섬에 있는 줄 모른다).
+    fn boat_dest(&self) -> Option<(usize, char)> {
+        if self.boat_isle && self.adv.lore.stage("ferry") == crate::ventures::Stage::Done {
+            return Some((wild::FERRY, '4'));
+        }
+        crate::lore::boat_trip(self.adv.region, &self.adv.lore)
     }
 
     /// 앱이 부른다: 배 곁에서 버튼 → 탄다·내린다.
@@ -1008,7 +1045,7 @@ impl World {
 
     /// 배로 간다(0365): 기록이 정한 곳(`lore::boat_trip`)으로 어두워졌다가 — 장면(`Cue::Boat`)과 버튼이 같은 길.
     pub(crate) fn take_boat(&mut self) {
-        let Some((region, arrive)) = crate::lore::boat_trip(self.adv.region, &self.adv.lore) else {
+        let Some((region, arrive)) = self.boat_dest() else {
             return;
         };
         self.juice.audio.play(sfx::Id::Splash);
@@ -1019,6 +1056,127 @@ impl World {
             arrive: Some(arrive),
         });
         self.start_fade(crate::adventure::Transition::Way);
+    }
+
+    /// 섬의 솟는 구멍(0366): 나루의 밤 셋째 토막(`lore::seeps_open`)에 섬에 들면 열리고(`AdvEvent::SeepOpen` — 앱이 장면),
+    /// 열린 구멍마다 물것이 솟고(땅에서 솟기 — 나타나는 동안 안 맞는다) 물기둥이 선다(플레이어는 `hit_player`).
+    /// 셋 다 막으면 남은 물것은 물속으로 흩어지고(아무것도 떨어뜨리지 않는다) `Fact::Dawn` — 날이 샌다.
+    pub(super) fn seep_tick(&mut self, dt: f32, _deaths: &mut Vec<(Vec2, Kind)>) {
+        if !crate::lore::seeps_open(self.adv.region, &self.adv.lore) {
+            return;
+        }
+        let Some(sp) = self.seeps.as_mut() else {
+            return;
+        };
+        if sp.done() {
+            return;
+        }
+        if sp.clock.is_none() {
+            if self.adv.fade.is_none() && sp.begin(self.player.pos) {
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
+                self.adv.events.push(crate::adventure::AdvEvent::SeepOpen);
+            }
+            return;
+        }
+        let holes: Vec<Vec2> = sp.holes.iter().map(|h| h.at).collect();
+        let foes = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && holes.contains(&e.origin))
+            .count();
+        let Some(sp) = self.seeps.as_mut() else {
+            return;
+        };
+        let step = sp.step(dt, foes);
+        for (k, at) in step.spawn.into_iter().enumerate() {
+            // 물가의 것(나루의 밤 물결과 같은 둘): 가재·소금쟁이를 번갈아.
+            let kind = if (self.stats.kills as usize + k).is_multiple_of(2) {
+                Kind::Crayfish
+            } else {
+                Kind::Strider
+            };
+            let mut e = Enemy::new(kind, at);
+            e.origin = at;
+            e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+            splash(&mut self.juice.fx, at, 6, 50.0);
+            self.enemies.push(e);
+        }
+        for at in step.gush {
+            splash(&mut self.juice.fx, at, 12, 90.0);
+            self.juice
+                .fx
+                .push(ring(at, 4.0, t::SEEP_GUSH_R, 0.3, SPLASH));
+            self.juice.audio.play(sfx::Id::Splash);
+        }
+    }
+
+    /// 타 하나가 섬의 구멍에 닿으면 흙을 메운다(0366): 한 스윙은 한 구멍을 한 번. 센 타(강타·솟구치기·드릴·발 구르기·
+    /// 여는 타)는 흙 둘. 도토의 탄도 메운다(던진 씨앗이 흙을 친다). 셋 다 막히면 끝.
+    pub(crate) fn plug_seeps(&mut self, s: &crate::combat::Strike) {
+        if !crate::lore::seeps_open(self.adv.region, &self.adv.lore) {
+            return;
+        }
+        let Some(sp) = self.seeps.as_mut() else {
+            return;
+        };
+        if !sp.live() {
+            return;
+        }
+        use crate::combat::StrikeKind as K;
+        let heavy = s.crush
+            || matches!(
+                s.kind,
+                K::Heavy | K::Emerge | K::Drill | K::DrillWall | K::Stomp | K::Burst
+            );
+        let mut filled = Vec::new();
+        for i in 0..sp.holes.len() {
+            let at = sp.holes[i].at;
+            if !s.shape.overlaps_circle(at, t::SEEP_HOLE_R) {
+                continue;
+            }
+            if let Some(shut) = sp.plug(i, s.sp_key(), heavy) {
+                filled.push((at, shut));
+            }
+        }
+        let done = sp.done();
+        for (at, shut) in filled {
+            clods(
+                &mut self.juice.fx,
+                at,
+                if shut { 12 } else { 6 },
+                DIRT,
+                80.0,
+            );
+            if shut {
+                self.juice.fx.push(ring(at, 3.0, 18.0, 0.3, DIRT));
+                self.juice.audio.play(sfx::Id::DrillWall);
+                self.juice.feel.add_trauma(t::GUARD_BREAK_SHAKE);
+            } else {
+                self.juice.audio.play(sfx::Id::Claw(0));
+            }
+        }
+        if !done {
+            return;
+        }
+        // 다 막았다: 솟은 물것은 물속으로 흩어진다(아무것도 떨어뜨리지 않는다 — KB room-variety "정리된 적").
+        let holes: Vec<Vec2> = self
+            .seeps
+            .as_ref()
+            .map(|sp| sp.holes.iter().map(|h| h.at).collect())
+            .unwrap_or_default();
+        let (gone, stay): (Vec<Enemy>, Vec<Enemy>) = std::mem::take(&mut self.enemies)
+            .into_iter()
+            .partition(|e| e.alive && holes.contains(&e.origin));
+        self.enemies = stay;
+        for e in gone {
+            splash(&mut self.juice.fx, e.pos, 6, 50.0);
+        }
+        self.boat_isle = true;
+        self.juice.audio.play(sfx::Id::Unbind);
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::Venture(Fact::Dawn));
     }
 
     /// 떠내려가는 배의 통나무(T4, 0365): 짐을 지키는 동안만 흐르는 쪽에서 오고, 배를 가로지르며 걸린 적을 친다 —
@@ -1288,6 +1446,16 @@ const GUARD_GRASS: Color = Color::new(0.74, 0.86, 0.48, 1.0);
 
 /// 물결이 솟는 자리: 지킬 것에서 `GUARD_SPAWN_R`, 각도 `a`부터 돌려 가며 걸을 수 있고 바람이 없고 같은 단인 첫 자리.
 /// 지도의 지킬 것(`GUARD_MARK`): 떠내려가는 배 위면 배의 짐(0365), 그 밖엔 땅 위의 것.
+/// 섬의 솟는 구멍(0366): 지도의 `SEEP_MARK` 자리들. 없으면 `None`.
+fn seeps_of(marks: &[(char, Vec2)]) -> Option<wild::Seeps> {
+    let at: Vec<Vec2> = marks
+        .iter()
+        .filter(|(m, _)| *m == wild::SEEP_MARK)
+        .map(|(_, p)| *p)
+        .collect();
+    (!at.is_empty()).then(|| wild::Seeps::new(&at))
+}
+
 fn guard_of(region: usize, marks: &[(char, Vec2)]) -> Option<Guard> {
     let at = marks.iter().find(|(m, _)| *m == GUARD_MARK)?.1;
     Some(if region == wild::DRIFT {

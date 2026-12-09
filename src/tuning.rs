@@ -1471,3 +1471,26 @@ pub const LOG_ENEMY_STUN: f32 = 0.6;
 pub const LOG_CARGO_CLEAR: f32 = 12.0;
 /// 섬에 닿기 이만큼 전부터는 새 통나무가 오지 않는다(닿는 장면이 깨끗하게).
 pub const LOG_QUIET_END: f32 = 4.0;
+
+// 나루의 밤 셋째 토막 — 섬의 솟는 구멍(0366, `regions.md` `ferry` ③ "물이 솟는 구멍 셋을 쳐서 막는다(버티기, 다 막으면 끝)").
+/// 구멍 하나를 막는 데 드는 흙(타 하나 = 1, 강타·솟구치기·드릴·여는 타 = 2). 평타 이음 셋이면 한 구멍 — 한 번 다가가 다 메운다.
+pub const SEEP_FILL: u8 = 3;
+/// 구멍의 맞는 둘레(타의 모양이 이 원에 닿으면 메운다).
+pub const SEEP_HOLE_R: f32 = 7.0;
+/// 섬에 들어 이만큼 가까워지면 구멍이 열린다(섬에 내린 자리에서 다 닿는다).
+pub const SEEP_START_R: f32 = 96.0;
+/// 구멍마다 물것이 솟는 첫 때와 사이(구멍 차례마다 `SEEP_SPAWN_STAGGER`씩 늦게) — 막을수록 덜 온다(끝이 있는 솟음, KB room-variety).
+pub const SEEP_SPAWN_FIRST: f32 = 3.0;
+pub const SEEP_SPAWN_EVERY: f32 = 7.0;
+pub const SEEP_SPAWN_STAGGER: f32 = 2.3;
+/// 구멍에서 솟은 것이 한꺼번에 이만큼 넘게 살아 있으면 더 솟지 않는다.
+pub const SEEP_MAX_FOES: usize = 4;
+/// 물기둥: 열린 구멍은 이만큼마다 솟구친다 — `SEEP_GUSH_WARN` 동안 둘레가 차오르고(원판 + X = 피한다, 0187), 다 차면
+/// `SEEP_GUSH_R` 안을 친다(피해 1, 밀림). 구멍마다 `SEEP_GUSH_STAGGER`씩 어긋나 셋이 한꺼번에 솟지 않는다.
+pub const SEEP_GUSH_EVERY: f32 = 4.8;
+pub const SEEP_GUSH_WARN: f32 = 1.1;
+pub const SEEP_GUSH_STAGGER: f32 = 1.6;
+pub const SEEP_GUSH_R: f32 = 20.0;
+pub const SEEP_GUSH_KNOCK: f32 = 150.0;
+/// 물기둥이 서 있는 시간(그림).
+pub const SEEP_GUSH_SHOW: f32 = 0.45;

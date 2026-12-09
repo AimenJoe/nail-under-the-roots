@@ -164,6 +164,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Guard => pic_guard(c),
         Pic::Diver => pic_diver(c),
         Pic::Logs => pic_logs(c),
+        Pic::Seeps => pic_seeps(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1821,5 +1822,70 @@ fn pic_guard(c: PicCtx) {
         draw_rectangle(top.x, top.y, 1.0, 3.0, WHITE);
         draw_rectangle(top.x, top.y + 4.0, 1.0, 1.0, WHITE);
         nail(art, 0, 0, vec2(nx, y), true);
+    }
+}
+
+/// 섬의 솟는 구멍(0366): 둘레가 차오르는 동안(원판 + X) 비켜 서 있다가, 물기둥이 가라앉으면 다가가 세 번 친다 —
+/// 칠 때마다 흙 둔덕이 자라고 셋째에 막힌다. 막힌 둔덕을 잠깐 보이고 처음부터.
+fn pic_seeps(c: PicCtx) {
+    let PicCtx {
+        art,
+        w,
+        time,
+        y,
+        mark,
+        ..
+    } = c;
+    // 섬 바닥.
+    draw_rectangle(
+        6.0,
+        y - 18.0,
+        w - 12.0,
+        24.0,
+        Color::new(0.36, 0.48, 0.26, 1.0),
+    );
+    draw_rectangle(
+        6.0,
+        y + 4.0,
+        w - 12.0,
+        2.0,
+        Color::new(0.27, 0.37, 0.20, 1.0),
+    );
+    let hole = vec2(w * 0.5 + 14.0, y - 6.0);
+    let far = vec2(w * 0.5 - 30.0, y);
+    let near = vec2(hole.x - 14.0, y);
+    let ph = time % 5.0;
+    let (warn, gush) = (1.2, 1.2 + t::SEEP_GUSH_SHOW);
+    if ph < gush {
+        // 둘레가 차오른다 → 솟구친다. 나일은 비켜 서서 본다.
+        if ph < warn {
+            let k = (ph / (warn - t::TELE_FULL_HOLD)).min(1.0);
+            fx::draw_tele_disk(hole, t::SEEP_GUSH_R, k);
+            super::wild::draw_seep_hole(hole, 0.0, 99.0, time);
+        } else {
+            super::wild::draw_seep_hole(hole, 0.0, ph - warn, time);
+        }
+        nail(art, 0, 0, far, false);
+        return;
+    }
+    // 다가가 세 번 친다(0.55초마다), 그 뒤 막힌 둔덕.
+    let q = ph - gush;
+    let hits = ((q - 0.35) / 0.55).floor().clamp(-1.0, 3.0) as i32 + 1;
+    let fill = (hits as f32 / 3.0).min(1.0);
+    super::wild::draw_seep_hole(hole, fill, 99.0, time);
+    let walk = (q / 0.35).min(1.0);
+    let at = far.lerp(near, walk);
+    let striking = walk >= 1.0 && hits < 3 && ((q - 0.35) % 0.55) < 0.2;
+    nail(art, 0, if striking { 1 } else { 0 }, at, false);
+    if striking {
+        actors::draw_claw_marks(
+            at + vec2(4.0, -4.0),
+            vec2(1.0, 0.0),
+            14.0,
+            ((q - 0.35) % 0.55) / 0.2,
+            false,
+            mark,
+            1.0,
+        );
     }
 }

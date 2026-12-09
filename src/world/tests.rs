@@ -1249,3 +1249,148 @@ fn companion_follows_up_and_together_needs_the_button_beside() {
     assert!(w.hand.full());
     assert!(w.enemies.iter().all(|e| e.hp == hp0));
 }
+
+/// 나루의 밤 셋째 토막(0366): 섬에 들면 구멍이 열리고(장면 알림), 열린 구멍은 물것을 솟게 하고 물기둥을 쏘며,
+/// 한 스윙은 한 구멍을 한 번 메운다. 셋 다 막으면 솟은 것은 흩어지고 날이 샌다 — 그 뒤 섬 기슭의 배는 나루의 선착으로.
+/// 기슭(나루 쪽)에 남았으면 밤 동안 선착에서 섬으로 건너간다(갇히지 않게).
+#[test]
+fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
+    use crate::adventure::AdvEvent;
+    use crate::combat::{Shape, Strike, StrikeKind};
+    use crate::lore::Lore;
+    use crate::ventures::{self, Fact};
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam"] {
+        ventures::start(&mut p, ventures::get(id).unwrap());
+    }
+    ventures::finish(&mut p, ventures::get("jam").unwrap());
+    assert!(crate::lore::record_ferry_night(&mut p));
+    assert!(crate::lore::record_ferry_part(&mut p, 1));
+    assert!(crate::lore::record_ferry_part(&mut p, 2));
+    let mut w = World::wild(crate::wild::FERRY, Some('3'));
+    w.adv.lore = Lore::of(&p);
+    w.player.hp = 999;
+    let holes: Vec<Vec2> = w
+        .seeps
+        .as_ref()
+        .expect("섬의 구멍")
+        .holes
+        .iter()
+        .map(|h| h.at)
+        .collect();
+    assert_eq!(holes.len(), 3);
+    assert!(w.boat_near().is_none(), "밤엔 섬의 배로 못 간다");
+    w.adv.events.clear();
+    w.tick(&Actions::default());
+    assert!(
+        w.adv.events.contains(&AdvEvent::SeepOpen),
+        "섬에 들면 열린다"
+    );
+    assert!(w.seeps.as_ref().unwrap().live());
+    // 물것이 구멍에서 솟는다(땅에서 솟기 — 나타나는 동안 안 맞는다).
+    for _ in 0..((t::SEEP_SPAWN_FIRST + 0.1) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    let born: Vec<&Enemy> = w
+        .enemies
+        .iter()
+        .filter(|e| holes.contains(&e.origin))
+        .collect();
+    assert!(!born.is_empty(), "구멍에서 솟았다");
+    assert!(born
+        .iter()
+        .all(|e| matches!(e.kind, Kind::Crayfish | Kind::Strider)));
+    // 물기둥: 구멍 곁에 서 있으면 솟구칠 때 맞는다.
+    let h0 = holes[0];
+    let mut hit = false;
+    for _ in 0..((t::SEEP_GUSH_EVERY + 1.0) / t::TICK_DT) as usize {
+        w.enemies.retain(|e| !holes.contains(&e.origin));
+        w.player.pos = h0 + vec2(8.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.tick(&Actions::default());
+        if w.player.hp < 999 {
+            hit = true;
+            break;
+        }
+    }
+    assert!(hit, "물기둥에 맞는다");
+    // 메우기: 한 스윙은 한 번만, 센 타는 둘.
+    let strike = |id: u32, kind: StrikeKind, at: Vec2| Strike {
+        id,
+        kind,
+        shape: Shape::Circle { center: at, r: 4.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        burr: 0.0,
+        crush: false,
+        src: 0,
+    };
+    let fill = |w: &World, i: usize| w.seeps.as_ref().unwrap().holes[i].fill;
+    w.plug_seeps(&strike(
+        100,
+        StrikeKind::Claw(0),
+        holes[0] + vec2(40.0, 0.0),
+    ));
+    assert_eq!(fill(&w, 0), 0, "안 닿으면 그대로");
+    w.plug_seeps(&strike(101, StrikeKind::Claw(0), holes[0]));
+    w.plug_seeps(&strike(101, StrikeKind::Claw(0), holes[0]));
+    assert_eq!(fill(&w, 0), 1, "한 스윙은 한 번");
+    w.plug_seeps(&strike(102, StrikeKind::Heavy, holes[0]));
+    assert!(w.seeps.as_ref().unwrap().holes[0].plugged(), "강타는 흙 둘");
+    w.plug_seeps(&strike(103, StrikeKind::Heavy, holes[1]));
+    w.plug_seeps(&strike(104, StrikeKind::Claw(1), holes[1]));
+    assert!(!w.seeps.as_ref().unwrap().done());
+    w.adv.events.clear();
+    for id in 105..108 {
+        w.plug_seeps(&strike(id, StrikeKind::Claw(0), holes[2]));
+    }
+    assert!(w.seeps.as_ref().unwrap().done(), "셋 다 막혔다");
+    assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::Dawn)));
+    assert!(w.boat_isle);
+    assert!(
+        w.enemies.iter().all(|e| !holes.contains(&e.origin)),
+        "솟은 것은 흩어진다"
+    );
+    // 날이 샌다(앱이 `ferry`를 끝냄): 섬 기슭의 배로 나루의 선착에.
+    assert_eq!(
+        ventures::finish_on(&mut p, crate::atlas::WATER, Fact::Dawn).map(|v| v.id),
+        Some("ferry")
+    );
+    w.adv.lore = Lore::of(&p);
+    w.enemies.clear();
+    let boat = w.isle_boat_at().unwrap();
+    w.player.pos = boat + vec2(6.0, 0.0);
+    assert!(w.boat_near().is_some(), "날이 새면 섬의 배에 오른다");
+    w.take_boat();
+    let way = w.adv.way.expect("나루로");
+    assert_eq!(
+        (way.to, way.arrive),
+        (crate::wild::Spot::Region(crate::wild::FERRY), Some('4'))
+    );
+    assert!(
+        w.folk_here()
+            .iter()
+            .any(|(f, q)| *f == crate::lore::Folk::Miru && q.distance(boat) < 24.0),
+        "미루가 섬의 배에 걸터앉아 있다"
+    );
+    // 밤 동안 나루 쪽 기슭에 남았으면(이어하기가 그 앞을 적었다) 선착에서 섬으로 건너간다.
+    let mut q = crate::profile::Profile::default();
+    for id in ["dry", "jam"] {
+        ventures::start(&mut q, ventures::get(id).unwrap());
+    }
+    ventures::finish(&mut q, ventures::get("jam").unwrap());
+    crate::lore::record_ferry_night(&mut q);
+    crate::lore::record_ferry_part(&mut q, 2);
+    let mut m = World::wild(crate::wild::FERRY, Some('2'));
+    m.adv.lore = Lore::of(&q);
+    let pier = m.errand_marks(crate::wild::BOAT_MARK)[0];
+    m.player.pos = pier + vec2(-6.0, 0.0);
+    assert!(m.boat_near().is_some());
+    m.take_boat();
+    assert_eq!(m.adv.way.and_then(|w| w.arrive), Some('3'));
+}

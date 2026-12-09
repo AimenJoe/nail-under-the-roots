@@ -12,6 +12,8 @@
 //!   물이 밑에서 차오른다. 카메라가 선착의 짐으로 갔다 온다 — 장면이 끝나면 짐 지키기(첫 토막).
 //! - `rope`: W-4b — 짐을 지킨 뒤(첫 토막을 넘겼다, 0364). 밧줄이 풀려 배가 떠내려간다 — 끝에 배에 오른다(`Cue::Boat`, 0365).
 //! - `ashore`: 떠내려가는 배의 짐을 지킨 뒤(둘째 토막, 0365). 배가 섬에 얹혀 — 끝에 섬으로 내린다(`Cue::Boat`).
+//! - `seeps`: 섬에 내려 구멍이 열렸다(셋째 토막, 0366) — 포포가 솟는 물을 가리킨다.
+//! - `dawn`: 구멍을 다 막았다(W-4 끝, 0366) — 날이 새고 미루가 배에 걸터앉는다, 끝에 배로 나루에 돌아간다.
 //! - `daru_chat`: 둑 위의 다루(닿지 않는 자리 — 오르는 턱이 열리면 `weir`에서 바뀐다).
 //!
 //! 미루·모모·다루·포포의 몸은 월드가 그린다(배우는 말만 한다).
@@ -216,6 +218,48 @@ pub fn ashore(w: &World) -> Cutscene {
         vec![
             Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
             n(|s| s.water4_n3),
+            Beat::Do(Step::Cue {
+                cue: Cue::Boat,
+                at: w.player.pos,
+            }),
+            Beat::Do(Step::Wait(0.6)),
+        ],
+    )
+}
+
+/// W-4 셋째 토막(0366): 섬에 내려 구멍이 열렸다 — 포포가 솟는 물을 가리킨다. 카메라가 구멍 하나로 갔다 온다.
+pub fn seeps(w: &World) -> Cutscene {
+    use Face::{Determined as D, Normal as N, Worried as Wo};
+    use Speaker::{Nail, Popo};
+    let mut beats = Vec::new();
+    let hole = w.seeps.as_ref().and_then(|s| s.holes.first()).map(|h| h.at);
+    if let Some(at) = hole {
+        beats.push(pan(Some(at), 0.8));
+    }
+    beats.push(s(Popo, Wo, |s| s.water4_9));
+    if hole.is_some() {
+        beats.push(pan(None, 0.6));
+    }
+    beats.extend([s(Nail, N, |s| s.water4_10), s(Popo, D, |s| s.water4_11)]);
+    scene(w, beats)
+}
+
+/// W-4 끝 — 날이 샌다(0366): 구멍을 다 막았다(앱이 `ferry`를 끝냈다 — 밤이 걷힌다). 물이 가라앉고 미루가 젖은 채 섬 기슭의
+/// 배에 걸터앉아 있다(`World::folk_here`). 둑 얘기 뒤 끝에 배로 나루의 선착에 돌아간다(`Cue::Boat` → `World::boat_dest`).
+pub fn dawn(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Miru, Nail, Popo};
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Night { to: 0.0, secs: 2.4 }),
+            n(|s| s.water4_n4),
+            s(Miru, H, |s| s.water4_12),
+            s(Miru, Wo, |s| s.water4_13),
+            s(Popo, N, |s| s.water4_14),
+            s(Nail, Wo, |s| s.water4_15),
+            s(Miru, D, |s| s.water4_16),
+            n(|s| s.water4_n5),
             Beat::Do(Step::Cue {
                 cue: Cue::Boat,
                 at: w.player.pos,

@@ -364,32 +364,7 @@ fn collect_enemies(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Dra
 
 /// 바닥에 바로 그리는 것(세워 그리는 것들보다 먼저): 묻힌 도토리·덤불·구름·가시·그물·물살·웅덩이. 그림자 패스에는 없다.
 fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
-    // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
-    for m in w.hazards.mines.iter().filter(|_| ground) {
-        draw_mine(m, w.time);
-    }
-    for b in w.toss.buried.iter().filter(|_| ground) {
-        draw_buried(b, w.time);
-    }
-    for p in w.toss.patches.iter().filter(|_| ground) {
-        draw_thorn_patch(p, w.time);
-    }
-    for c in w.hazards.clouds.iter().filter(|_| ground) {
-        draw_cloud(c, w.time);
-    }
-    for c in w.hazards.pollen.iter().filter(|_| ground) {
-        draw_pollen_cloud(c, w.time);
-    }
-    let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
-    for c in w.room.thorns.iter().filter(|_| ground) {
-        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
-        draw_thorn(*c, w.time, near);
-    }
-    for c in w.room.webs.iter().filter(|_| ground) {
-        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
-        draw_web(*c, w.time, near);
-    }
-    // 물살(0275): 물 바닥은 지형에 구워 있고, 여기서는 움직이는 물결·반짝임과 물줄기 끝만.
+    // 물살·웅덩이가 먼저 — 그 위에 떠내려가는 배(0366: 배의 몸이 흐르는 물 아래로 비치지 않게), 그 위에 바닥의 것들.
     let baked = w.room.grid.is_some();
     for (c, d) in w.room.streams.iter().filter(|_| ground) {
         let has = |p: Vec2| {
@@ -422,6 +397,35 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     for c in w.room.pools.iter().filter(|_| ground) {
         draw_pool_glint(*c, w.time, baked);
     }
+    if ground && w.adv.place == crate::adventure::Place::Wild {
+        super::wild::draw_drift_deck(w);
+    }
+    // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
+    for m in w.hazards.mines.iter().filter(|_| ground) {
+        draw_mine(m, w.time);
+    }
+    for b in w.toss.buried.iter().filter(|_| ground) {
+        draw_buried(b, w.time);
+    }
+    for p in w.toss.patches.iter().filter(|_| ground) {
+        draw_thorn_patch(p, w.time);
+    }
+    for c in w.hazards.clouds.iter().filter(|_| ground) {
+        draw_cloud(c, w.time);
+    }
+    for c in w.hazards.pollen.iter().filter(|_| ground) {
+        draw_pollen_cloud(c, w.time);
+    }
+    let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
+    for c in w.room.thorns.iter().filter(|_| ground) {
+        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
+        draw_thorn(*c, w.time, near);
+    }
+    for c in w.room.webs.iter().filter(|_| ground) {
+        let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
+        draw_web(*c, w.time, near);
+    }
+    // 물살(0275): 물 바닥은 지형에 구워 있고, 여기서는 움직이는 물결·반짝임과 물줄기 끝만.
 }
 
 /// 날아가는 것: 적의 탄·던진 도토리(바닥 패스만).

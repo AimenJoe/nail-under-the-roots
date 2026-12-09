@@ -407,6 +407,8 @@ impl World {
                 self.strike_projectiles(&s);
                 self.dig_mines(&s);
             }
+            // 섬의 솟는 구멍은 탄으로도 메운다(도토, 0366).
+            self.plug_seeps(&s);
         }
     }
 
@@ -611,6 +613,18 @@ impl World {
                     self.juice.audio.play(sfx::Id::Break);
                     parried = true;
                     self.parry_feedback();
+                }
+            }
+            // 섬의 솟는 구멍의 물기둥(0366): 원판 + X로 예고(피한다, 0187) — 솟구친 그 틱에 둘레 안이면 맞고 구멍에서 밀려난다.
+            // 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                if let Some(h) = self.seeps.as_ref().and_then(|sp| {
+                    sp.holes.iter().find(|h| {
+                        h.gushed < t::TICK_DT * 1.5 && h.at.distance(ppos) <= t::SEEP_GUSH_R + pr
+                    })
+                }) {
+                    hurt_from = Some((h.at, 1, crate::combat::HurtTier::Hazard));
+                    pull = Some((ppos - h.at).normalize_or(vec2(0.0, 1.0)) * t::SEEP_GUSH_KNOCK);
                 }
             }
             // 황새(2장 P4)의 날개 쓸기는 둘레 원판으로 밀어내고, 떨어진 가지는 닿은 자리에서 한 번. 땅속·뛰기는 안 맞는다.

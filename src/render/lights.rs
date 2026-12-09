@@ -132,7 +132,13 @@ pub(super) fn draw_world_lights(
         );
     }
     // 물살(0275): 어둠 속에서도 물빛이 일렁인다.
-    for (c, _) in &w.room.streams {
+    // 떠내려가는 배(0366) 밑의 물은 빛나지 않는다 — 더하기 빛은 배의 몸 위로 비친다.
+    for (c, _) in w
+        .room
+        .streams
+        .iter()
+        .filter(|(c, _)| !super::wild::under_boat(w, *c, 9.0))
+    {
         let pulse = 0.5 + 0.5 * (t * 2.0 + c.x * 0.13 + c.y * 0.07).sin();
         draw_circle(
             c.x.round(),
