@@ -743,33 +743,21 @@ pub const CHATTER: &[Chatter] = &[
         to: Some(Character::Mole),
         lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: Some(NotFlag(key::TRUE_ENDING)),
+        need: None,
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Momo),
         lines: [|s| s.susu_v1_momo, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: Some(NotFlag(key::TRUE_ENDING)),
+        need: None,
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Doto),
         lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: Some(NotFlag(key::TRUE_ENDING)),
-    },
-    // 참 엔딩 뒤에는 뿌리의 영향이 풀린 마을의 일상과 장인의 새로운 활기를 반영한다.
-    Chatter {
-        who: Who::Susu,
-        to: None,
-        lines: [
-            |s| s.susu_after_v1,
-            |s| s.susu_after_v2,
-            |s| s.susu_after_v3,
-        ],
-        face: Face::Happy,
-        need: Some(Flag(key::TRUE_ENDING)),
+        need: None,
     },
     Chatter {
         who: Who::Kongi,
@@ -799,43 +787,19 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Happy,
         need: None,
     },
-    // 도토가 씨앗을 기억해 낸 뒤에는 건망증을 장점처럼 반복하지 않고, 표시와 나눠 맡기는 법을 말한다.
     Chatter {
         who: Who::Doto,
         to: None,
         lines: [|s| s.doto_v1, |s| s.doto_v2, |s| s.doto_v3],
         face: Face::Happy,
-        need: Some(NotFlag(key::DOTO_MEMORY)),
+        need: None,
     },
-    Chatter {
-        who: Who::Doto,
-        to: None,
-        lines: [
-            |s| s.doto_after_v1,
-            |s| s.doto_after_v2,
-            |s| s.doto_after_v3,
-        ],
-        face: Face::Happy,
-        need: Some(Flag(key::DOTO_MEMORY)),
-    },
-    // 모모의 가족이 돌아오기 전에는 아래에서 가족을 찾자는 말, 돌아온 뒤에는 함께 사는 일상으로.
     Chatter {
         who: Who::Momo,
         to: None,
         lines: [|s| s.momo_v1, |s| s.momo_v2, |s| s.momo_v3],
         face: Face::Happy,
-        need: Some(NotFlag(key::CLOVER_BACK)),
-    },
-    Chatter {
-        who: Who::Momo,
-        to: None,
-        lines: [
-            |s| s.momo_after_v1,
-            |s| s.momo_after_v2,
-            |s| s.momo_after_v3,
-        ],
-        face: Face::Happy,
-        need: Some(Flag(key::CLOVER_BACK)),
+        need: None,
     },
     // 마을에 남은 Naïl(0249): 다른 캐릭터로 걸을 때만 서 있다. 가운데 줄은 지금 걷는 이에게.
     Chatter {
@@ -1490,111 +1454,6 @@ mod tests {
             assert!(WEAPONS[heavy].key.is_some() && WEAPONS[light].key.is_some());
         }
         assert_eq!(gift(Who::Kongi, Character::Doto).unwrap().weapon, WALNUT);
-    }
-
-    /// 모모의 가족 귀환 전·후에 반복 대사가 현재 관계를 반영한다.
-    #[test]
-    fn momo_chatter_reflects_clover_family_return() {
-        let ko = &crate::i18n::KO;
-        let mut p = Profile::default();
-        let before = chatter(Who::Momo, Character::Mole, &p).expect("귀환 전 모모 대사");
-        assert_eq!(before.lines[1](ko), ko.momo_v2);
-        assert!(before.lines[1](ko).contains("찾으러"));
-
-        p.set(key::CLOVER_BACK);
-        let after = chatter(Who::Momo, Character::Mole, &p).expect("귀환 후 모모 대사");
-        for lang in crate::i18n::Lang::ALL {
-            let strings = lang.strings();
-            assert_eq!(after.lines[0](strings), strings.momo_after_v1, "{lang:?}");
-            assert_eq!(after.lines[1](strings), strings.momo_after_v2, "{lang:?}");
-            assert_eq!(after.lines[2](strings), strings.momo_after_v3, "{lang:?}");
-            assert_ne!(
-                after.lines[1](strings),
-                strings.momo_v2,
-                "{lang:?}: 가족 귀환 전 대사가 다시 선택되면 안 된다"
-            );
-        }
-        assert!(
-            after.lines.iter().all(|line| !line(ko).contains("찾으러")),
-            "가족이 돌아온 뒤에는 가족을 찾으러 가자는 이전 상태의 말이 반복되지 않아야 한다"
-        );
-        assert!(
-            after.lines[2](ko).contains("조용"),
-            "모모의 퉁명스러운 애정 표현을 유지한다"
-        );
-    }
-
-    /// 도토와 수수의 반복 대사는 각자의 성장 이후 상태를 반영한다.
-    #[test]
-    fn doto_and_susu_chatter_reflect_growth_state() {
-        let ko = &crate::i18n::KO;
-        let mut before = Profile::default();
-        let doto_before = chatter(Who::Doto, Character::Mole, &before).unwrap();
-        assert_eq!(doto_before.lines[0](ko), ko.doto_v1);
-        assert!(doto_before.lines[0](ko).contains("잊어버리는 것도"));
-
-        for ch in [Character::Mole, Character::Momo, Character::Doto] {
-            let susu_before = chatter(Who::Susu, ch, &before).unwrap();
-            let expected = match ch {
-                Character::Mole => ko.susu_v1,
-                Character::Momo => ko.susu_v1_momo,
-                Character::Doto => ko.susu_v1_doto,
-            };
-            assert_eq!(susu_before.lines[0](ko), expected);
-            assert_eq!(susu_before.lines[2](ko), ko.susu_v3);
-        }
-
-        before.set(key::DOTO_MEMORY);
-        before.set(key::TRUE_ENDING);
-        let doto_after = chatter(Who::Doto, Character::Mole, &before).unwrap();
-        let susu_after = chatter(Who::Susu, Character::Mole, &before).unwrap();
-        for lang in crate::i18n::Lang::ALL {
-            let strings = lang.strings();
-            assert_eq!(
-                doto_after.lines[0](strings),
-                strings.doto_after_v1,
-                "{lang:?}"
-            );
-            assert_eq!(
-                doto_after.lines[1](strings),
-                strings.doto_after_v2,
-                "{lang:?}"
-            );
-            assert_eq!(
-                doto_after.lines[2](strings),
-                strings.doto_after_v3,
-                "{lang:?}"
-            );
-            assert_eq!(
-                susu_after.lines[0](strings),
-                strings.susu_after_v1,
-                "{lang:?}"
-            );
-            assert_eq!(
-                susu_after.lines[1](strings),
-                strings.susu_after_v2,
-                "{lang:?}"
-            );
-            assert_eq!(
-                susu_after.lines[2](strings),
-                strings.susu_after_v3,
-                "{lang:?}"
-            );
-        }
-        assert!(!doto_after
-            .lines
-            .iter()
-            .any(|line| line(ko).contains("잊어버리는 것도")));
-        for ch in [Character::Mole, Character::Momo, Character::Doto] {
-            let after = chatter(Who::Susu, ch, &before).unwrap();
-            assert_eq!(after.lines[0](ko), ko.susu_after_v1);
-            assert_eq!(after.lines[1](ko), ko.susu_after_v2);
-            assert_eq!(after.lines[2](ko), ko.susu_after_v3);
-        }
-        assert!(!susu_after
-            .lines
-            .iter()
-            .any(|line| line(ko).contains("뿌리가 이웃들을 물들인 뒤")));
     }
 
     /// 캐릭터로 가른 줄은 나일이 듣는 차례를 바꾸지 않는다: 캐릭터 조건은 구체성에 세지 않는다.
