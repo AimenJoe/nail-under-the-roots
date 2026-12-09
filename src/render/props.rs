@@ -69,11 +69,8 @@ pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
     let den = super::den_floor(w);
     let (cx0, cy0, cx1, cy1) = match &w.room.grid {
         Some(_) => {
-            let (x0, y0) = (
-                (cam.x / 16.0).floor() as i32 - 1,
-                (cam.y / 16.0).floor() as i32 - 1,
-            );
-            (x0, y0, x0 + 23, y0 + 14)
+            let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
+            (x0, y0, x1, y1)
         }
         None => {
             let r = w.room.inner;
@@ -308,11 +305,7 @@ pub(super) fn draw_grid_art(
         super::wild::draw_camp_things(w);
         super::wild::draw_otter_houses(w);
     }
-    let (x0, y0) = (
-        (cam.x / 16.0).floor() as i32 - 1,
-        (cam.y / 16.0).floor() as i32 - 1,
-    );
-    let (x1, y1) = (x0 + 23, y0 + 14);
+    let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
     // 특별한 칸
     for cy in y0..y1 {
         for cx in x0..x1 {

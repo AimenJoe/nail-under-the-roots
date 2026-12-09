@@ -1071,6 +1071,7 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         // 멀리뛰기(0209): 도토가 공중에서 던졌으면 던지기 칸.
         player::State::Jump { thrown: true, .. } => F::STRIKE,
         // 턱에서 뛰어내리기(2장 T2): 찍기면 치는 칸, 아니면 공중 칸.
+        player::State::Drop { time: dt, .. } if dt < t::LEDGE_CROUCH => F::CROUCH,
         player::State::Drop { slam: true, .. } => F::STRIKE,
         player::State::Drop { .. } if big => F::AIR,
         player::State::Drop { .. } => F::STRIKE,
@@ -1111,6 +1112,7 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         player::State::Charging { .. } if p.kit == crate::equipment::Character::Momo => F::CROUCH,
         player::State::Charging { .. } => F::STRIKE,
         player::State::Recover { .. } => F::CROUCH,
+        player::State::Free if p.land_squash > 0.0 => F::CROUCH,
         _ if p.knocked && p.invuln > crate::lab::tun(crate::lab::K::PLAYER_HURT_INVULN) - 0.25 => {
             F::HURT
         }
@@ -1236,6 +1238,8 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
             let k = (et / t::EMERGE_TIME).clamp(0.0, 1.0);
             (t::EMERGE_POP_HEIGHT * (k * std::f32::consts::PI).sin()).round()
         }
+        // 턱에서 뛰어내리기(2장 T2): 몸만 뜨고 그림자는 땅에(0350 뒤 — 전엔 Naïl만 걷는 칸으로 미끄러졌다).
+        player::State::Drop { .. } => p.height().round(),
         _ => 0.0,
     };
     let (col, row) = match p.state {
@@ -1245,6 +1249,18 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
             (((bt * (12.0 + 16.0 * p.burrow_charge())) as u32) % 2, 2)
         }
         player::State::Emerge { .. } => (art::NAIL_BURST, 0),
+        // 뛰어내리기: 웅크렸다(숙임) → 두 발을 들고 뛴다 → 찍기면 떨어지며 치는 칸.
+        player::State::Drop { time: dt, slam, .. } => {
+            if dt < t::LEDGE_CROUCH {
+                (art::NAIL_DIVE, 0)
+            } else if slam && dt > t::LEDGE_CROUCH + t::LEDGE_DROP_TIME * t::LEDGE_PEAK {
+                (2, 1)
+            } else {
+                (art::NAIL_BURST, 0)
+            }
+        }
+        // 내려앉은 직후 한 번 숙인다(몸이 눌린다).
+        player::State::Free if p.land_squash > 0.0 => (art::NAIL_DIVE, 0),
         player::State::Drill { .. } => (2, 1),
         player::State::Recover { .. } => (3, 1),
         // 한 타 = 들기 → 치기 → (마지막 타) 거두기. 1·2타는 가까운 발·먼 발을 번갈아, 마지막 타는 두 발(0082).
@@ -1301,8 +1317,8 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
         }
         _ => 0.0,
     };
-    // 모으는 동안 한 줄 웅크린다(0168).
-    let crouch = if matches!(p.state, player::State::Charging { .. }) {
+    // 모으는 동안·턱에서 내려앉은 직후 한 줄 웅크린다(0168).
+    let crouch = if matches!(p.state, player::State::Charging { .. }) || p.land_squash > 0.0 {
         1.0
     } else {
         0.0

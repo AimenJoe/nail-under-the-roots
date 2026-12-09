@@ -39,6 +39,7 @@ pub static RU: Strings = Strings {
     set_minimap: "Мини-карта",
     map_layer_here: "Здесь",
     map_layer_road: "Эта тропа",
+    map_layer_atlas: "Поля",
     map_here: "Ты здесь",
     map_unseen: "Не пройдена",
     map_reward: "Награда",

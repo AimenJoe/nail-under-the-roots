@@ -102,18 +102,33 @@ impl World {
         w
     }
 
-    /// 길목을 밟았나(M2 이음): 마을이면 열린 뿌리 문 칸, 들판이면 지역 표의 길목 글자 칸. 밟으면 어두워졌다가 건너간다.
+    /// 마을의 열린 뿌리 문 곁이면 문 앞 자리(말풍선·버튼, `Interact::RootDoor`).
+    pub fn root_door_near(&self) -> Option<Vec2> {
+        if self.adv.place != Place::Village || !self.adv.village.is_some_and(|v| v.root_door) {
+            return None;
+        }
+        let (x, y) = wild::ROOT_DOOR;
+        let at = crate::map::cell_center(x, y) + vec2(0.0, 8.0);
+        (at.distance(self.player.pos) < t::INTERACT_RADIUS + 6.0).then_some(at)
+    }
+
+    /// 앱이 부른다: 뿌리 문 앞에서 버튼 → 어두워졌다가 길머리로(`Transition::Way`).
+    pub fn use_root_door(&mut self) {
+        if self.adv.fade.is_some() || self.root_door_near().is_none() {
+            return;
+        }
+        self.adv.way = Some(wild::ROOT_DOOR_WAY);
+        self.start_fade(crate::adventure::Transition::Way);
+    }
+
+    /// 길목을 밟았나(M2 이음): 들판의 지역 표 길목 글자 칸. 밟으면 어두워졌다가 건너간다(마을 뿌리 문은 버튼 — `use_root_door`).
     pub(crate) fn way_trigger(&mut self) {
         if self.adv.fade.is_some() || !self.player.is_alive() || self.fighting() {
             return;
         }
         let p = self.player.pos;
+        // 마을의 뿌리 문은 밟지 않고 버튼으로(`use_root_door`).
         let way = match self.adv.place {
-            Place::Village if self.adv.village.is_some_and(|v| v.root_door) => {
-                let (x, y) = wild::ROOT_DOOR;
-                let cell = ((p.x / 16.0).floor() as usize, (p.y / 16.0).floor() as usize);
-                (cell == (x, y)).then_some(wild::ROOT_DOOR_WAY)
-            }
             Place::Wild => self.adv.region.and_then(|r| REGIONS[r].way_at(p)),
             _ => None,
         };

@@ -60,9 +60,10 @@ impl Player {
         slam: bool,
     ) -> Option<Strike> {
         let time = time + c.dt;
-        let k = (time / t::LEDGE_DROP_TIME).min(1.0);
-        self.pos = from.lerp(to, k);
-        if time < t::LEDGE_DROP_TIME {
+        // 웅크림 동안은 제자리, 그 뒤 땅 위의 자리는 처음에 빠르게(턱을 박차고 나간다) — 높이는 `Player::height`.
+        let k = drop_k(time);
+        self.pos = from.lerp(to, k * (2.0 - k));
+        if time < t::LEDGE_CROUCH + t::LEDGE_DROP_TIME {
             self.state = State::Drop {
                 time,
                 from,
@@ -72,7 +73,9 @@ impl Player {
             return None;
         }
         self.state = State::Free;
+        self.land_squash = t::LEDGE_LAND_SQUASH;
         self.events.push(Event::JumpLand { stomp: slam });
+        self.events.push(Event::LedgeLand);
         slam.then(|| self.plunge_strike())
     }
 
@@ -98,4 +101,24 @@ impl Player {
             src: 0,
         }
     }
+}
+
+/// 뛰어내리기의 공중 진행 0..1(웅크림 동안 0).
+pub(super) fn drop_k(time: f32) -> f32 {
+    ((time - t::LEDGE_CROUCH) / t::LEDGE_DROP_TIME).clamp(0.0, 1.0)
+}
+
+/// 뛰어내리기의 높이(그리기 px): `LEDGE_PEAK`에서 꼭대기, 그 앞은 빨리 솟고 뒤는 떨어지며 빨라진다.
+pub(super) fn drop_height(time: f32) -> f32 {
+    let k = drop_k(time);
+    if time < t::LEDGE_CROUCH {
+        return 0.0;
+    }
+    let p = t::LEDGE_PEAK;
+    let u = if k < p {
+        (p - k) / p
+    } else {
+        (k - p) / (1.0 - p)
+    };
+    t::LEDGE_DROP_HEIGHT * (1.0 - u * u)
 }

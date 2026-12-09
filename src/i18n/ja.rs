@@ -39,6 +39,7 @@ pub static JA: Strings = Strings {
     set_minimap: "ミニマップ",
     map_layer_here: "ここ",
     map_layer_road: "この道",
+    map_layer_atlas: "野原の地図",
     map_here: "今いるへや",
     map_unseen: "まだのへや",
     map_reward: "へやのごほうび",

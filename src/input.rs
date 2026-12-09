@@ -847,6 +847,9 @@ pub struct Actions {
     pub drag: f32,
     /// 마우스 휠 칸(아래로 굴리면 +).
     pub wheel: i32,
+    /// 메뉴에서 손가락·마우스로 끈 거리(화면 논리 px, 두 축 — 끈 쪽의 반대로 보던 것이 밀려난다: 지도 굴리기).
+    /// `drag`와 같은 손짓의 두 축 판(걷는 지도, 사장 2026-12-09 "지도 화면에서 스크롤 되지 않는것도 불편해").
+    pub pan: Vec2,
 }
 
 impl Actions {
@@ -875,6 +878,7 @@ impl Actions {
         }
         self.drag += o.drag;
         self.wheel += o.wheel;
+        self.pan += o.pan;
     }
 }
 
@@ -1292,9 +1296,11 @@ impl Input {
                     if !m.dragging && (t.position - m.start).length() > screen_height() * 0.03 {
                         m.dragging = true;
                         a.drag += m.start.y - t.position.y;
+                        a.pan += m.start - t.position;
                         m.last = t.position;
                     } else if m.dragging {
                         a.drag += m.last.y - t.position.y;
+                        a.pan += m.last - t.position;
                         m.last = t.position;
                     }
                     if ended {
@@ -1617,6 +1623,18 @@ fn read_mouse() -> Actions {
     if wy != 0.0 {
         a.wheel = if wy < 0.0 { 1 } else { -1 };
     }
+    // 왼쪽 단추를 쥐고 끌기(지도 굴리기): 지난 프레임 자리에서 움직인 만큼.
+    thread_local! {
+        static HELD_AT: std::cell::Cell<Option<Vec2>> = const { std::cell::Cell::new(None) };
+    }
+    let now = vec2(mouse_position().0, mouse_position().1);
+    let held = is_mouse_button_down(MouseButton::Left);
+    HELD_AT.with(|c| {
+        if let (true, Some(last)) = (held, c.get()) {
+            a.pan += last - now;
+        }
+        c.set(held.then_some(now));
+    });
     a
 }
 

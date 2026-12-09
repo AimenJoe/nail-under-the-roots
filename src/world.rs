@@ -884,6 +884,18 @@ impl World {
                         0.4,
                     );
                 }
+                player::Event::LedgeLand => {
+                    self.juice.audio.play(sfx::Id::Step);
+                    self.juice.feel.add_trauma(t::LEDGE_LAND_SHAKE);
+                    puff(
+                        &mut self.juice.fx,
+                        self.player.pos + vec2(0.0, 5.0),
+                        3,
+                        self.biome.dust(),
+                        7.0,
+                        0.45,
+                    );
+                }
                 player::Event::Bury => {
                     // 도토리 묻기(0195): 흙이 튀고 묻는 소리.
                     self.juice.audio.play(sfx::Id::Burrow);

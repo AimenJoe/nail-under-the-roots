@@ -39,6 +39,7 @@ pub static EN: Strings = Strings {
     set_minimap: "Minimap",
     map_layer_here: "Here",
     map_layer_road: "This path",
+    map_layer_atlas: "Field map",
     map_here: "You are here",
     map_unseen: "Not visited",
     map_reward: "Room reward",

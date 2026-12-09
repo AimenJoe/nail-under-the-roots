@@ -1206,7 +1206,14 @@ pub const HUD_FADE_REACH: f32 = 14.0;
 pub const LEDGE_HOLD: f32 = 0.3;
 /// 뛰어내리는 시간(공중 무적)과 높이(그리기 px — 몸만 뜨고 그림자는 땅에).
 pub const LEDGE_DROP_TIME: f32 = 0.34;
-pub const LEDGE_DROP_HEIGHT: f32 = 14.0;
+pub const LEDGE_DROP_HEIGHT: f32 = 16.0;
+/// 뛰기 전 웅크림(제자리, 공중 무적 시간에 더한다)과 꼭대기의 자리(0..1 — 짧게 솟고 길게 떨어진다: 아래 단으로 내려가는 무게).
+/// 사장 2026-12-09 "난간에서 내려오는것도 그냥 '이동'의 느낌이지, 점프의 느낌이 아냐".
+pub const LEDGE_CROUCH: f32 = 0.07;
+pub const LEDGE_PEAK: f32 = 0.32;
+/// 내려앉은 뒤 몸이 눌리는 시간(그림 한 줄 웅크림)과 흔들림.
+pub const LEDGE_LAND_SQUASH: f32 = 0.10;
+pub const LEDGE_LAND_SHAKE: f32 = 0.10;
 /// 뛰어내려 찍기(턱 끝에서 턱 쪽으로 누른 채 공격): 내려앉는 자리 둘레의 강타.
 pub const PLUNGE_RADIUS: f32 = 26.0;
 pub const PLUNGE_DAMAGE: i32 = 3;
@@ -1382,6 +1389,11 @@ pub const ATLAS_BAND: f32 = 6.0;
 pub const ATLAS_SITE_R: f32 = 13.0;
 /// 걷는 지도에서 손가락으로 자리를 짚었다고 볼 거리(px, 0343) — 손가락은 커서보다 굵다.
 pub const ATLAS_TAP_R: f32 = 28.0;
+/// 걷는 지도 둘러보기(사장 2026-12-09 "지도 화면에서 스크롤 되지 않는것도 불편해"): 오른쪽 스틱으로 미는 빠르기(px/초)·
+/// 휠 한 칸·다시 걸으면 걷는 이에게 돌아오는 빠르기(1/초).
+pub const ATLAS_LOOK_SPEED: f32 = 180.0;
+pub const ATLAS_LOOK_WHEEL: f32 = 24.0;
+pub const ATLAS_LOOK_RETURN: f32 = 6.0;
 /// 포포가 지나온 길을 따라 뒤에 서는 거리(px).
 pub const ATLAS_POPO_GAP: f32 = 20.0;
 /// 떠내려가는 가지의 빠르기(px/s)와 한 번 흘러간 뒤 다음 가지까지 쉬는 시간(초).

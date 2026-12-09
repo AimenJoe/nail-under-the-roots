@@ -498,8 +498,12 @@ impl Renderer {
             self.draw_sun_shadows(art, w, alpha);
             draw_drill_trail(Some(art), &w.player, alpha);
             draw_charge_under(&w.player, alpha);
-            draw_jump_aim(w, alpha);
-            draw_ledge_aim(w);
+            // 큰 풀이 있는 곳(2장)에서는 내려앉을 자리도 풀 **위**에(사장 2026-12-09 "착지위치 표시가 풀숲위에서는 가려짐").
+            let over_grass = w.room.grass.is_some();
+            if !over_grass {
+                draw_jump_aim(w, alpha);
+                draw_ledge_aim(w);
+            }
             draw_chain_aim(w, alpha);
             if self.cut.is_some() {
                 draw_mushrooms(art, w, cam);
@@ -514,7 +518,6 @@ impl Renderer {
                 .and(self.terrain.first())
                 .map(|t| t.2.clone());
             // 큰 풀이 있는 곳(2장)에서는 예고를 풀 **위**에 그린다(S5) — 풀 포기는 정렬 그리기라 그 뒤로 미룬다.
-            let over_grass = w.room.grass.is_some();
             if !over_grass {
                 draw_telegraphs(w, alpha, floor.clone());
             }
@@ -523,6 +526,8 @@ impl Renderer {
             draw_nest(w);
             if over_grass {
                 draw_telegraphs(w, alpha, floor);
+                draw_jump_aim(w, alpha);
+                draw_ledge_aim(w);
             }
             draw_player_fx(&w.player, alpha);
             draw_fx(w);

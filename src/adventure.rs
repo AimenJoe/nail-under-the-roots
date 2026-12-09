@@ -213,6 +213,9 @@ pub enum Interact {
     Read(usize),
     /// 2장 들판의 굴 어귀(0355): 들어가기.
     Cave,
+    /// 마을 뒤편 열린 뿌리 문(2장, `wild::ROOT_DOOR`): 버튼으로 나간다 — 밟으면 나가던 것을 바꿈(사장 2026-12-09
+    /// "마을 떠날때도 상호작용 버튼이 없네" — 굴 출구·상자처럼 버튼과 말풍선).
+    RootDoor,
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -722,6 +725,9 @@ impl World {
         if gates.iter().any(|g| near(*g)) {
             return Some(Interact::Gate);
         }
+        if self.root_door_near().is_some() {
+            return Some(Interact::RootDoor);
+        }
         None
     }
 
@@ -828,6 +834,16 @@ impl World {
         }
         if let Some(q) = self.exit_near() {
             consider(q, 14.0);
+        }
+        // 굴 어귀·뿌리 문은 닿는 거리가 조금 넉넉하다(`cave_near`·`root_door_near`) — 그 거리 안이면 늘 그 위에.
+        // 전엔 여기서 빠져 말풍선이 안 떴다(사장 2026-12-09 "굴에 내려갈때도 상호작용 버튼이 없네").
+        if self.cave_near() {
+            if let Some(q) = self.cave_mouth() {
+                best = Some((0.0, q - vec2(0.0, 18.0)));
+            }
+        }
+        if let Some(q) = self.root_door_near() {
+            best = Some((0.0, q - vec2(0.0, 26.0)));
         }
         self.interactable().and(best.map(|b| b.1))
     }

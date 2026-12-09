@@ -39,6 +39,7 @@ pub static PL: Strings = Strings {
     set_minimap: "Minimapa",
     map_layer_here: "Tutaj",
     map_layer_road: "Ta ścieżka",
+    map_layer_atlas: "Pola",
     map_here: "Jesteś tutaj",
     map_unseen: "Nieodwiedzona",
     map_reward: "Nagroda",

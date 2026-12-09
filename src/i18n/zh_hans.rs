@@ -39,6 +39,7 @@ pub static ZH_HANS: Strings = Strings {
     set_minimap: "小地图",
     map_layer_here: "这里",
     map_layer_road: "这条路",
+    map_layer_atlas: "原野地图",
     map_here: "现在的房间",
     map_unseen: "没去过的房间",
     map_reward: "房间的收获",

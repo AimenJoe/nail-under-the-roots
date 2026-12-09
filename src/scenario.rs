@@ -2425,14 +2425,31 @@ mod tests {
                 w.adv.place, w.player.pos
             );
         };
+        // 뿌리 문은 밟지 않고 버튼으로: 문 아래에 서서 위로 걸어도 나가지 않고, 말풍선이 뜨고, 누르면 나간다.
         let (dx, dy) = ROOT_DOOR;
-        walk(
-            &mut w,
-            cell_center(dx, dy + 1),
-            vec2(0.0, -1.0),
-            Place::Wild,
-            Some(TRAILHEAD),
-        );
+        let below = cell_center(dx, dy + 1);
+        w.player.pos = below;
+        w.player.prev_pos = below;
+        let up = Actions {
+            move_dir: vec2(0.0, -1.0),
+            ..Default::default()
+        };
+        for _ in 0..60 {
+            w.tick(&up);
+        }
+        assert_eq!(w.adv.place, Place::Village, "밟아도 안 나간다");
+        assert!(w.adv.fade.is_none());
+        assert_eq!(w.interactable(), Some(crate::adventure::Interact::RootDoor));
+        assert!(w.interact_anchor().is_some(), "말풍선 자리");
+        w.use_root_door();
+        let still = Actions::default();
+        for _ in 0..240 {
+            if w.adv.place == Place::Wild && w.adv.fade.is_none() {
+                break;
+            }
+            w.tick(&still);
+        }
+        assert_eq!((w.adv.place, w.adv.region), (Place::Wild, Some(TRAILHEAD)));
         assert_eq!(w.player.hp, 2, "체력은 그대로");
         let th = crate::map::parse(crate::wild::REGIONS[TRAILHEAD].rows);
         let one = th.marks.iter().find(|(c, _)| *c == '1').unwrap().1;

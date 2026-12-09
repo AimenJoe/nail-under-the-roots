@@ -12,6 +12,10 @@ pub struct AtlasView<'a> {
     pub lore: &'a Lore,
     pub time: f32,
     pub who: Character,
+    /// 그릴 자리(틱 사이를 이은 것): 걷는 이·포포, 카메라 왼쪽 위(반올림하지 않는다).
+    pub at: Vec2,
+    pub popo: Vec2,
+    pub cam: Vec2,
 }
 
 mod paper;
@@ -75,11 +79,33 @@ fn site_life(look: Look, at: Vec2, a: f32, t: f32) {
 }
 
 impl Renderer {
-    /// 걷는 지도 한 화면. `ui`의 논리 좌표가 아니라 시야 전체(`view::size`)를 칠한다.
-    pub fn draw_atlas(&self, ui: &Ui, v: &AtlasView) {
-        let view = crate::view::size();
-        let cam = v.walk.cam(view).round();
-        let o = ui.px(-crate::view::margin());
+    /// 구운 종이(기록이 바뀔 때만 다시 굽는다).
+    fn atlas_paper_for(&self, lore: &Lore) -> std::cell::Ref<'_, Option<(Lore, Texture2D)>> {
+        {
+            let mut cache = self.atlas_paper.borrow_mut();
+            if cache.as_ref().is_none_or(|(l, _)| l != lore) {
+                let tex = Texture2D::from_image(&paper::bake(lore));
+                tex.set_filter(FilterMode::Nearest);
+                *cache = Some((*lore, tex));
+            }
+        }
+        self.atlas_paper.borrow()
+    }
+
+    /// 일시정지 지도 탭의 들판 지도(읽기만): 종이를 제 크기로 칸 `r`(UI 논리 좌표 = 게임 px)에 오려 붙이고, 자리 `here`를
+    /// 가운데에 + 그 자리에 붉은 핀. 돌려주는 값은 종이의 왼쪽 위(칸 왼쪽 위가 종이의 어디인가) — 이름은 앱이 적는다.
+    pub fn draw_atlas_inset(&self, ui: &Ui, lore: &Lore, r: Rect, here: usize, time: f32) -> Vec2 {
+        let size = vec2(r.w, r.h).min(vec2(atlas::W, atlas::H));
+        let focus = SITES[here].at;
+        let cam = (focus - size / 2.0)
+            .clamp(Vec2::ZERO, vec2(atlas::W, atlas::H) - size)
+            .round();
+        let at = vec2(r.x, r.y);
+        let paper = self.atlas_paper_for(lore);
+        let Some((_, tex)) = paper.as_ref() else {
+            return cam;
+        };
+        let o = ui.px(at);
         let gl = unsafe { get_internal_gl() };
         gl.quad_gl
             .push_model_matrix(Mat4::from_scale_rotation_translation(
@@ -91,6 +117,63 @@ impl Renderer {
                     0.0,
                 ),
             ));
+        draw_texture_ex(
+            tex,
+            cam.x,
+            cam.y,
+            WHITE,
+            DrawTextureParams {
+                source: Some(Rect::new(cam.x, cam.y, size.x, size.y)),
+                dest_size: Some(size),
+                ..Default::default()
+            },
+        );
+        let inside = |p: Vec2, m: f32| {
+            p.x > cam.x + m
+                && p.y > cam.y + m
+                && p.x < cam.x + size.x - m
+                && p.y < cam.y + size.y - m
+        };
+        for (i, s) in SITES.iter().enumerate() {
+            let a = match lore.know[i] {
+                Know::Seen => 0.45,
+                Know::Known | Know::Done => 1.0,
+                _ => continue,
+            };
+            if inside(s.at, 16.0) {
+                site_life(s.look, s.at, a, time);
+            }
+        }
+        // 여기: 붉은 핀이 숨 쉰다(걷는 지도의 짚은 자리 X와 같은 빨강).
+        let pin = focus + vec2(0.0, -paper::ICON_FOOT - 6.0);
+        let bob = ((time * 3.0).sin() * 1.5).round();
+        let red = Color::new(0.82, 0.24, 0.20, 1.0);
+        dot(pin + vec2(0.0, bob), 4.0, red);
+        dot(
+            pin + vec2(-1.0, bob - 1.0),
+            1.0,
+            Color::new(1.0, 0.75, 0.70, 1.0),
+        );
+        draw_line(pin.x, pin.y + bob + 2.0, pin.x, pin.y + bob + 5.0, 1.0, INK);
+        drop(paper);
+        gl.quad_gl.pop_model_matrix();
+        cam
+    }
+
+    /// 걷는 지도 한 화면. `ui`의 논리 좌표가 아니라 시야 전체(`view::size`)를 칠한다.
+    pub fn draw_atlas(&self, ui: &Ui, v: &AtlasView) {
+        let view = crate::view::size();
+        // 카메라는 화면 px 단위로(게임 px로 반올림하면 걸을 때 종이 전체가 한 게임 px씩 툭툭 걷는다).
+        let shift = (v.cam * ui.scale).round();
+        let cam = shift / ui.scale;
+        let o = ui.px(-crate::view::margin());
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl
+            .push_model_matrix(Mat4::from_scale_rotation_translation(
+                vec3(ui.scale, ui.scale, 1.0),
+                Quat::IDENTITY,
+                vec3(o.x.round() - shift.x, o.y.round() - shift.y, 0.0),
+            ));
         // 책상(지도 밖) + 구운 종이(기록이 바뀔 때만 다시 굽는다).
         draw_rectangle(
             cam.x - 2.0,
@@ -101,12 +184,7 @@ impl Renderer {
         );
         let lore = v.lore;
         {
-            let mut cache = self.atlas_paper.borrow_mut();
-            if cache.as_ref().is_none_or(|(l, _)| l != lore) {
-                let tex = Texture2D::from_image(&paper::bake(lore));
-                tex.set_filter(FilterMode::Nearest);
-                *cache = Some((*lore, tex));
-            }
+            let cache = self.atlas_paper_for(lore);
             if let Some((_, tex)) = cache.as_ref() {
                 // 종이 그늘(책상 위에 놓인 한 장).
                 draw_rectangle(
@@ -183,53 +261,63 @@ impl Renderer {
         }
         // 걷는 둘: 아래에 있는 쪽을 나중에.
         let w = v.walk;
-        let mut folk = [(w.popo.y, true), (w.pos.y, false)];
+        let mut folk = [(v.popo.y, true), (v.at.y, false)];
         folk.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, popo) in folk {
-            let (at, left, moving) = if popo {
-                (w.popo, w.popo_left, w.popo.distance(w.popo_prev) > 0.05)
+            let (exact, left, moving) = if popo {
+                (v.popo, w.popo_left, w.popo.distance(w.popo_prev) > 0.05)
             } else {
-                (w.pos, w.face_left, w.moving)
+                (v.at, w.face_left, w.moving)
             };
-            let at = at.round();
-            draw_ellipse(at.x, at.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
-            let Some(art) = self.art.as_ref() else {
-                draw_circle(at.x, at.y, 4.0, if popo { PENCIL } else { INK });
-                continue;
-            };
-            if popo {
-                actors::draw_critter_at(art, art::POPO_PACK_ROW, at, left, moving, v.time);
-                continue;
-            }
-            match v.who {
-                Character::Mole => {
-                    let col = if moving {
-                        2 + ((v.time * 10.0) as u32) % 4
-                    } else {
-                        ((v.time * 2.0) as u32) % 2
-                    };
-                    let o = art::nail_origin(at);
-                    draw_texture_ex(
-                        &art.nail,
-                        o.x.round(),
-                        o.y.round(),
-                        WHITE,
-                        DrawTextureParams {
-                            source: Some(art::nail_cell(col, 0)),
-                            dest_size: Some(vec2(art::NAIL_CELL, art::NAIL_CELL)),
-                            flip_x: left,
-                            ..Default::default()
-                        },
-                    );
-                }
-                Character::Momo => {
-                    actors::draw_critter_at(art, art::MOMO_BLOOM_ROW, at, left, moving, v.time)
-                }
-                Character::Doto => {
-                    actors::draw_critter_at(art, art::DOTO_BACK_ROW, at, left, moving, v.time)
-                }
-            }
+            // 몸은 게임 px 격자에 그리고, 남는 소수점은 화면 px로 민다 — 카메라와 같이 미끄러져 몸이 떨지 않는다.
+            let at = exact.floor();
+            let sub = ((exact - at) * ui.scale).round() / ui.scale;
+            gl.quad_gl
+                .push_model_matrix(Mat4::from_translation(vec3(sub.x, sub.y, 0.0)));
+            self.draw_atlas_walker(v, at, left, moving, popo);
+            gl.quad_gl.pop_model_matrix();
         }
         gl.quad_gl.pop_model_matrix();
+    }
+
+    /// 걷는 둘 중 하나(발밑 `at`, 게임 px 정수).
+    fn draw_atlas_walker(&self, v: &AtlasView, at: Vec2, left: bool, moving: bool, popo: bool) {
+        draw_ellipse(at.x, at.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+        let Some(art) = self.art.as_ref() else {
+            draw_circle(at.x, at.y, 4.0, if popo { PENCIL } else { INK });
+            return;
+        };
+        if popo {
+            actors::draw_critter_at(art, art::POPO_PACK_ROW, at, left, moving, v.time);
+            return;
+        }
+        match v.who {
+            Character::Mole => {
+                let col = if moving {
+                    2 + ((v.time * 10.0) as u32) % 4
+                } else {
+                    ((v.time * 2.0) as u32) % 2
+                };
+                let o = art::nail_origin(at);
+                draw_texture_ex(
+                    &art.nail,
+                    o.x.round(),
+                    o.y.round(),
+                    WHITE,
+                    DrawTextureParams {
+                        source: Some(art::nail_cell(col, 0)),
+                        dest_size: Some(vec2(art::NAIL_CELL, art::NAIL_CELL)),
+                        flip_x: left,
+                        ..Default::default()
+                    },
+                );
+            }
+            Character::Momo => {
+                actors::draw_critter_at(art, art::MOMO_BLOOM_ROW, at, left, moving, v.time)
+            }
+            Character::Doto => {
+                actors::draw_critter_at(art, art::DOTO_BACK_ROW, at, left, moving, v.time)
+            }
+        }
     }
 }

@@ -39,6 +39,7 @@ pub static ZH_HANT: Strings = Strings {
     set_minimap: "小地圖",
     map_layer_here: "這裡",
     map_layer_road: "這條路",
+    map_layer_atlas: "原野地圖",
     map_here: "現在的房間",
     map_unseen: "沒去過的房間",
     map_reward: "房間的收穫",

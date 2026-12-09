@@ -13,6 +13,18 @@ pub(super) struct AtlasUi {
     time: f32,
     /// 아직 들어갈 수 없는 자리에서 확인을 눌렀다: 남은 초.
     later: f32,
+    /// 둘러본 만큼 카메라가 걷는 이에게서 비킨 거리(게임 px). 끌기·휠·오른쪽 스틱, 다시 걸으면 0으로 돌아온다.
+    look: Vec2,
+}
+
+impl AtlasUi {
+    /// 그릴 때의 걷는 이 자리(틱 사이를 이어 — 틱마다 끊겨 보이지 않게)와 카메라.
+    fn view(&self) -> (Vec2, Vec2, Vec2) {
+        let a = (self.acc / t::TICK_DT).clamp(0.0, 1.0);
+        let at = self.walk.prev.lerp(self.walk.pos, a);
+        let popo = self.walk.popo_prev.lerp(self.walk.popo, a);
+        (at, popo, atlas::cam_at(at, self.look, crate::view::size()))
+    }
 }
 
 impl App {
@@ -24,6 +36,7 @@ impl App {
             acc: 0.0,
             time: 0.0,
             later: 0.0,
+            look: Vec2::ZERO,
         });
         self.world.freeze();
         self.scene = Scene::Atlas;
@@ -61,6 +74,18 @@ impl App {
             ui.acc -= t::TICK_DT;
             ui.walk.step(a.move_dir, t::TICK_DT, &ui.lore);
         }
+        // 둘러보기: 끈 만큼(화면 논리 px → 게임 px) · 휠 · 오른쪽 스틱. 걷기 시작하면 걷는 이에게로 돌아온다.
+        let scale = self.last_ui.0.max(0.01);
+        ui.look += a.pan / scale
+            + vec2(0.0, a.wheel as f32 * t::ATLAS_LOOK_WHEEL)
+            + a.aim * t::ATLAS_LOOK_SPEED * dt;
+        if a.move_dir.length_squared() > 0.0 || !ui.walk.route.is_empty() {
+            ui.look *= (-t::ATLAS_LOOK_RETURN * dt).exp();
+        }
+        // 종이 끝에 닿은 만큼은 버린다(반대로 밀면 바로 돌아오게).
+        let view = crate::view::size();
+        let pos = ui.walk.pos;
+        ui.look = atlas::cam_at(pos, ui.look, view) - (pos - view / 2.0);
         if a.cancel || a.menu || tapped == Some(Hit::Close) {
             self.atlas = None;
             self.sfx.play(crate::sfx::Id::UiBack);
@@ -73,7 +98,7 @@ impl App {
         if let (Some(tap), None) = (a.tap, tapped) {
             let (scale, ox, oy) = self.last_ui;
             let ui_p = vec2((tap.x - ox) / scale, (tap.y - oy) / scale);
-            let m = ui_p + ui.walk.cam(crate::view::size()).round() + crate::view::margin();
+            let m = ui_p + ui.view().2 + crate::view::margin();
             let pick = (0..SITES.len())
                 .filter(|&i| ui.lore.drawn(i) && ui.lore.reachable(i))
                 .filter(|&i| SITES[i].at.distance(m) <= t::ATLAS_TAP_R)
@@ -103,6 +128,7 @@ impl App {
             return;
         };
         let who = self.world.character;
+        let (at, popo, cam) = st.view();
         self.renderer.draw_atlas(
             ui,
             &crate::render::atlas::AtlasView {
@@ -110,6 +136,9 @@ impl App {
                 lore: &st.lore,
                 time: st.time,
                 who,
+                at,
+                popo,
+                cam,
             },
         );
         let s = i18n::s();
@@ -145,7 +174,7 @@ impl App {
             );
         }
         // 닿은 자리: 이름 + 들어가기(또는 아직).
-        let cam = st.walk.cam(crate::view::size()).round();
+        let cam = (cam * ui.scale).round() / ui.scale;
         let margin = crate::view::margin();
         for (i, site) in SITES.iter().enumerate() {
             if !st.lore.drawn(i) {

@@ -265,12 +265,9 @@ pub(super) fn draw_world_lights(
     // 잠긴 문의 실과 빛(0094): 어둠 마스크 위에 더해 그려 어두운 심층에서도 막힌 문이 보인다.
     if w.room.door_anim > 0.0 {
         if let Some(g) = &w.room.grid {
-            let (x0, y0) = (
-                (cam.x / 16.0).floor() as i32 - 1,
-                (cam.y / 16.0).floor() as i32 - 1,
-            );
-            for cy in y0..y0 + 14 {
-                for cx in x0..x0 + 23 {
+            let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
+            for cy in y0..y1 {
+                for cx in x0..x1 {
                     if g.get_i(cx, cy) == Cell::Door {
                         draw_root_gate(g, cx, cy, w.room.door_anim, t, true, sheet);
                     }

@@ -175,6 +175,8 @@ pub enum Event {
     /// 회피의 밀치기(0214): 모모 깡충 착지·도토 뒤로 뛰기 도약.
     Shove,
     /// 멀리뛰기 착지(0209). `stomp` = 모모의 밟기(둘레 `jump_stomp_radius`).
+    /// 턱에서 뛰어내려 내려앉았다(쿵 소리·작은 흔들림 — 착지 흙먼지는 `JumpLand`가 같이).
+    LedgeLand,
     JumpLand {
         stomp: bool,
     },
@@ -198,6 +200,8 @@ pub struct Player {
     pub sp: f32,
     pub invuln: f32,
     pub flash: f32,
+    /// 턱에서 내려앉은 뒤 몸이 눌리는 남은 시간(그리기만, `LEDGE_LAND_SQUASH`).
+    pub land_squash: f32,
     /// 마지막 피해가 몸을 밀친 피해였나(맞은 자세는 그때만). 독구름처럼 스며드는 피해는 false(0264).
     pub knocked: bool,
     pub state: State,
@@ -303,6 +307,7 @@ impl Player {
             sp: 0.0,
             invuln: 0.0,
             flash: 0.0,
+            land_squash: 0.0,
             knocked: false,
             state: State::Free,
             burrow_cd: 0.0,
@@ -441,7 +446,7 @@ impl Player {
             State::Leap { time, .. } => (time, t::BACKLEAP_TIME, t::BACKLEAP_HEIGHT),
             State::Chain { time, .. } => (time, t::CHAIN_HOP_TIME, t::CHAIN_HOP_HEIGHT),
             State::Jump { time, .. } => (time, t::JUMP_TIME, t::JUMP_HEIGHT),
-            State::Drop { time, .. } => (time, t::LEDGE_DROP_TIME, t::LEDGE_DROP_HEIGHT),
+            State::Drop { time, .. } => return ledge::drop_height(time),
             _ => return 0.0,
         };
         let k = (time / dur).clamp(0.0, 1.0);
@@ -896,6 +901,7 @@ impl Player {
 
         self.invuln = (self.invuln - dt).max(0.0);
         self.flash = (self.flash - dt).max(0.0);
+        self.land_squash = (self.land_squash - dt).max(0.0);
         self.combo_timer = (self.combo_timer - dt).max(0.0);
         self.burrow_cd = (self.burrow_cd - dt).max(0.0);
         self.item_cd = (self.item_cd - dt).max(0.0);

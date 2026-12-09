@@ -541,6 +541,13 @@ pub struct Walk {
     pub heading: Option<usize>,
 }
 
+/// 지도 카메라 왼쪽 위: 걷는 이(`at`)를 가운데에 두고 둘러본 만큼(`look`) 비킨 자리, 종이 밖으로는 안 나간다.
+/// 반올림하지 않는다 — 그림이 화면 px 단위로 미끄러진다(0034와 같은 까닭, 사장 2026-12-09 "움직일때 화면이 떨리는 느낌").
+pub fn cam_at(at: Vec2, look: Vec2, view: Vec2) -> Vec2 {
+    let hi = (vec2(W, H) - view).max(Vec2::ZERO);
+    (at - view / 2.0 + look).clamp(Vec2::ZERO, hi)
+}
+
 impl Walk {
     /// 자리 `site`에 선다(지역의 나가는 길로 나오면 그 자리, S11 T1).
     pub fn at(site: usize) -> Walk {
@@ -639,11 +646,6 @@ impl Walk {
         self.route = r.into();
         self.heading = Some(site);
         true
-    }
-
-    /// 화면(320×180)의 왼쪽 위: 걷는 이를 가운데에, 지도 밖은 보이지 않게.
-    pub fn cam(&self, view: Vec2) -> Vec2 {
-        (self.pos - view / 2.0).clamp(Vec2::ZERO, vec2(W, H) - view)
     }
 }
 

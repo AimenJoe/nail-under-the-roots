@@ -26,6 +26,13 @@ pub(super) const MAP_LAYERS: &[MapLayer] = &[
         open: |w| w.adv.route.is_some(),
         draw: |app, ui, r| app.draw_map_road(ui, r),
     },
+    // 들판 지도(포포가 그린 손 지도, 0332): 2장 들판·들판의 굴, 그리고 뿌리 문이 열린 마을에서 — 읽기만, 걷기는 지도 돌에서
+    // (사장 2026-12-09 "일시정지 메뉴의 지도에서는 포포의 지도를 볼수없는게 이상함").
+    MapLayer {
+        name: |s| s.map_layer_atlas,
+        open: |w| w.adv.region.is_some() || w.adv.village.as_ref().is_some_and(|v| v.root_door),
+        draw: |app, ui, r| app.draw_map_atlas(ui, r),
+    },
 ];
 
 /// 지금 열린 층의 번호(표 순서).
@@ -250,6 +257,37 @@ impl App {
         }
     }
 
+    /// 층 "들판 지도": 걷는 지도의 종이를 제 크기로, 지금 있는 자리(마을이면 길머리)를 가운데에 + 가 본 자리 이름.
+    fn draw_map_atlas(&mut self, ui: &Ui, c: Rect) {
+        let s = i18n::s();
+        ui.text(
+            &ui.fit(s.atlas_title, c.w, FONT_PX),
+            c.x,
+            c.y,
+            FONT_PX,
+            ui::ACCENT,
+        );
+        let lore = crate::atlas::Lore::of(&self.profile);
+        let here = crate::lore::site_of(self.world.adv.region).unwrap_or(crate::atlas::HEAD);
+        let area = Rect::new(c.x, c.y + 14.0, c.w, c.h - 14.0);
+        let cam = self
+            .renderer
+            .draw_atlas_inset(ui, &lore, area, here, get_time() as f32);
+        for (i, site) in crate::atlas::SITES.iter().enumerate() {
+            if lore.know[i] < crate::atlas::Know::Known {
+                continue;
+            }
+            let p = vec2(area.x, area.y) + site.at - cam;
+            let y = p.y + crate::render::atlas::NAME_BELOW;
+            let name = (site.name)(s);
+            let half = ui.text_w(name, FONT_PX) / 2.0;
+            if p.x - half < area.x || p.x + half > area.right() || y + FONT_PX > area.bottom() {
+                continue;
+            }
+            ui.text_center(name, p.x, y, FONT_PX, Color::new(0.30, 0.22, 0.15, 0.9));
+        }
+    }
+
     /// 아레나·필드: 지금 지도 전체를 칸에 맞게 줄여서. 벽·소품·특별한 칸·적·나.
     pub(super) fn draw_room_map(&self, ui: &Ui, area: Rect) {
         use crate::map::Cell;
@@ -325,6 +363,8 @@ mod tests {
         assert_eq!(step_layer(&[0, 2, 3], 2, 1), 3, "2장: 층이 늘어도 같은 틀");
         // 첫 층("이곳")은 어디서든 열려 있다.
         assert!((MAP_LAYERS[0].open)(&World::field()));
+        // 들판 지도는 1장 필드에서는 닫혀 있다.
+        assert!(!(MAP_LAYERS[2].open)(&World::field()));
     }
 
     /// 범례: 지금 방·안 가 본 방은 늘, 나머지는 지도에 나온 것만. 폭이 모자라면 줄을 바꾼다.

@@ -39,6 +39,7 @@ pub static KO: Strings = Strings {
     set_minimap: "작은 지도",
     map_layer_here: "이곳",
     map_layer_road: "이번 길",
+    map_layer_atlas: "들판 지도",
     map_here: "지금 방",
     map_unseen: "안 가 본 방",
     map_reward: "방 보상",
