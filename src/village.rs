@@ -300,7 +300,7 @@ impl State {
             halmae_awake: p.flag(key::TRUE_ENDING),
             momo: p.flag(key::MOMO_BACK) && walking != Character::Momo,
             doto: p.flag(key::DOTO_MEMORY) && walking != Character::Doto,
-            kongi: p.flag(key::KONGI_BACK),
+            kongi: p.flag(key::KONGI_BACK) && walking != Character::Kongi,
             clover: p.flag(key::CLOVER_BACK),
             spring: p.flag(key::MUMU_FREED),
             traces: std::array::from_fn(|i| crate::quests::done(p, i)),

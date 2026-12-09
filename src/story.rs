@@ -521,6 +521,19 @@ pub const LINES: &[Line] = &[
         ],
         once: false,
     },
+    // 콩이와 내려갈 때(0372): 포포가 콩이를 배웅한다.
+    Line {
+        id: "again_kongi",
+        when: When::RunStart,
+        who: Speaker::Popo,
+        text: |s| s.run_kongi,
+        needs: &[
+            Flag(key::TUTORIAL),
+            Flag(key::KONGI_BACK),
+            As(Character::Kongi),
+        ],
+        once: false,
+    },
     Line {
         id: "again_bori",
         when: When::RunStart,
@@ -1205,6 +1218,8 @@ pub fn seat_line(ch: Character, momo_wins: u32) -> (Tr, Face) {
         _ if ch == Character::Momo => (|s| s.seat_momo, Face::Happy),
         // 도토(0201): 남의 자리 곁에 도토리 하나 — 잊지 않게 묻는 버릇.
         _ if ch == Character::Doto => (|s| s.seat_doto, Face::Normal),
+        // 콩이(0372): 기다리는 자리인 줄 안다 — 문 앞에서 오래 기다려 봤으니까.
+        _ if ch == Character::Kongi => (|s| s.seat_kongi, Face::Normal),
         0 => (|s| s.seat_1, Face::Worried),
         1 => (|s| s.seat_p1, Face::Worried),
         2 => (|s| s.seat_p2, Face::Worried),
