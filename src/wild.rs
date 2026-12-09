@@ -143,6 +143,19 @@ pub fn is_deep(c: char) -> bool {
     matches!(c, DEEP_MARK | DOCK_MARK | REED_MARK | FLOW_EAST | FLOW_WEST)
 }
 
+/// 깊은 물 칸 전부(칸 가운데, `is_deep` — 0368 굽기가 더 어둡게 그린다).
+pub fn deep_cells(rows: &[&str]) -> Vec<Vec2> {
+    rows.iter()
+        .enumerate()
+        .flat_map(|(y, r)| {
+            r.chars()
+                .enumerate()
+                .filter(|(_, c)| is_deep(*c))
+                .map(move |(x, _)| crate::map::cell_center(x, y))
+        })
+        .collect()
+}
+
 /// 배가 지나는 물 칸인가: 갈대를 뺀 깊은 물(얕은 물·땅·갈대는 못 간다 — T5).
 pub fn is_sailable(c: char) -> bool {
     is_deep(c) && c != REED_MARK

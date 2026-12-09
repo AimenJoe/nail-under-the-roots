@@ -89,6 +89,8 @@ impl World {
                     .map(|c| (c, vec2(dir, 0.0))),
             );
         }
+        // 깊은 물은 물 가운데 더 어둡게 굽는다(0368 — 걷는 웅덩이와 막는 물을 밝기로 가른다).
+        w.room.deep = wild::deep_cells(r.rows);
         w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
         w.room.bed.extend(w.room.pools.iter().copied());
         w.room.bed.extend(w.room.streams.iter().map(|(c, _)| *c));

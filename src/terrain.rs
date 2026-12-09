@@ -655,6 +655,9 @@ pub struct Baker {
     /// 마른 개울 바닥 칸(2장 물가 숲, `Room::bed`)과 1px마다 바닥인가. 물이 빠진 자갈 바닥 — 둘레 땅보다 낮다.
     bed_cells: Vec<(i32, i32)>,
     bed: Vec<bool>,
+    /// 깊은 물 칸(2장 물가 숲, `Room::deep` — 막는 물, 0368)과 1px마다 깊은가. 물 칸 가운데 더 어둡게 굽는다.
+    deep_cells: Vec<(i32, i32)>,
+    deep: Vec<bool>,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
     /// 벼랑 앞면 그림(2장 높낮이 시안).
@@ -715,6 +718,8 @@ impl Baker {
             water: Vec::new(),
             bed_cells: Vec::new(),
             bed: Vec::new(),
+            deep_cells: Vec::new(),
+            deep: Vec::new(),
             wild: None,
             cliff: Cliff::Drawn,
             side: Vec::new(),
@@ -764,6 +769,13 @@ impl Baker {
     /// 마른 개울 바닥 칸(`Room::bed`)을 자갈 바닥으로 굽는다. 열쇠는 `water_key(bed)`를 비틀어 섞는다.
     pub fn with_bed(mut self, cells: &[Vec2]) -> Self {
         self.bed_cells = cell_coords(cells);
+        self
+    }
+
+    /// 깊은 물 칸(`Room::deep`, 0368)을 물 가운데 더 어둡게 굽는다 — 걷는 웅덩이와 막는 물이 색으로 갈린다.
+    /// 물 칸(`with_water`)에도 들어 있어야 한다. 열쇠는 `water_key(deep)`를 비틀어 섞는다.
+    pub fn with_deep(mut self, cells: &[Vec2]) -> Self {
+        self.deep_cells = cell_coords(cells);
         self
     }
 
@@ -874,6 +886,7 @@ impl Baker {
     fn water_mask(&mut self) {
         self.water = self.blob_mask(&self.water_cells, 61);
         self.bed = self.blob_mask(&self.bed_cells, 67);
+        self.deep = self.blob_mask(&self.deep_cells, 71);
     }
 
     /// 칸 목록을 1px 덩어리로: 칸 가운데를 이은 쌍선형 보간 + 잔 잡음이 반을 넘는 점(모서리가 둥글고 가장자리가 들쭉날쭉).
@@ -942,6 +955,7 @@ impl Baker {
             patch_n,
             water,
             bed,
+            deep,
             img,
             cliff,
             side,
@@ -968,6 +982,10 @@ impl Baker {
                 && y < h
                 && water[y as usize * wu + x as usize]
         };
+        // 깊은 물(0368): 물이면서 깊은 칸 덩어리 안.
+        let is_deep = |x: i32, y: i32| {
+            !deep.is_empty() && is_water(x, y) && deep[y as usize * wu + x as usize]
+        };
         let hw = wu.div_ceil(2);
         let idx = |x: i32, y: i32| y as usize * wu + x as usize;
         let is_solid = |x: i32, y: i32| {
@@ -989,7 +1007,7 @@ impl Baker {
                 continue;
             }
             if is_water(x, y) {
-                let px = water_px(pal, x, y, &is_water);
+                let px = water_px(pal, x, y, &is_water, &is_deep);
                 let i = idx(x, y) * 4;
                 img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
                 continue;
@@ -1410,11 +1428,26 @@ impl Baker {
 
 /// 물 한 px(0275, Sunnyside 물을 굴 빛으로): 물은 바닥보다 낮다. 위 물가는 땅이 물로 떨어지는 짧은 면(벼랑 면 색 2px) +
 /// 그 아래 그늘 3px, 아래 물가는 밝은 물결 1px, 옆 물가는 어두운 테. 가운데는 거의 한 색에 옅은 빛 그물(두 겹 잡음).
-fn water_px(p: &Palette, x: i32, y: i32, is_water: &impl Fn(i32, i32) -> bool) -> Rgb {
+/// 깊은 물(`is_deep`, 0368 — 2장의 막는 물)은 같은 꼴을 한 단 어두운 색으로, 얕은 물에서 깊은 물로 내려가는 자리는
+/// 바닥이 꺼지는 그늘 띠(위)·어두운 테(옆)·밝은 턱 1px(아래)로 — 걷는 웅덩이와 막는 물이 밝기로 갈린다.
+fn water_px(
+    p: &Palette,
+    x: i32,
+    y: i32,
+    is_water: &impl Fn(i32, i32) -> bool,
+    is_deep: &impl Fn(i32, i32) -> bool,
+) -> Rgb {
     const DEEP: Rgb = (30, 70, 88);
     const MID: Rgb = (46, 100, 118);
     const LITE: Rgb = (66, 128, 144);
     const FOAM: Rgb = (150, 196, 206);
+    const RIM: Rgb = (24, 44, 56);
+    // 깊은 물: 한 단 아래(밝기 ~0.6, 색조는 조금 더 파랑 — 어두운 단은 파랑 쪽으로, KB 코드 그림 v2).
+    const D_SHADE: Rgb = (12, 32, 48);
+    const D_DEEP: Rgb = (18, 44, 62);
+    const D_MID: Rgb = (26, 62, 82);
+    const D_LITE: Rgb = (42, 88, 110);
+    const D_RIM: Rgb = (14, 30, 42);
     let up = (1..=5).find(|d| !is_water(x, y - d)).unwrap_or(9);
     if up == 1 {
         return p.face[0];
@@ -1422,25 +1455,44 @@ fn water_px(p: &Palette, x: i32, y: i32, is_water: &impl Fn(i32, i32) -> bool) -
     if up == 2 {
         return p.face[3];
     }
+    let deep = is_deep(x, y);
     if !is_water(x - 1, y) || !is_water(x + 1, y) {
-        return (24, 44, 56);
+        return if deep { D_RIM } else { RIM };
     }
     if !is_water(x, y + 1) {
         return FOAM;
     }
+    let (dark, mid, lite) = if deep {
+        (D_DEEP, D_MID, D_LITE)
+    } else {
+        (DEEP, MID, LITE)
+    };
     if up <= 5 {
-        return DEEP;
+        return dark;
+    }
+    if deep {
+        // 얕은 물 → 깊은 물: 위로 얕은 물이 가까우면 꺼지는 그늘, 옆이 얕으면 테, 아래가 얕으면 밝은 턱.
+        let shelf = (1..=4).find(|d| !is_deep(x, y - d)).unwrap_or(9);
+        if shelf <= 3 {
+            return D_SHADE;
+        }
+        if !is_deep(x - 1, y) || !is_deep(x + 1, y) {
+            return D_RIM;
+        }
+        if !is_deep(x, y + 1) {
+            return LITE;
+        }
     }
     // 빛 그물: 잡음 두 겹의 등고선이 가늘게 겹치는 곳만 밝다(Sunnyside 물 무늬의 꼴).
     let (xf, yf) = (x as f32, y as f32);
     let a = (vnoise(xf, yf, 9.0, 71) - 0.5).abs();
     let b = (vnoise(xf + 3.0, yf, 5.0, 72) - 0.5).abs();
     if a < 0.03 || (b < 0.02 && rnd(x, y, 73) < 0.6) {
-        LITE
+        lite
     } else if !is_water(x, y + 2) {
-        DEEP
+        dark
     } else {
-        MID
+        mid
     }
 }
 
@@ -1696,6 +1748,66 @@ mod tests {
         assert_eq!(k.finish().bytes, one.bytes);
         let dry = bake(&g, Biome::Water, &paths, Some(&tiles), None);
         assert_ne!(dry.bytes, one.bytes);
+    }
+
+    /// 깊은 물(0368): 같은 물 덩어리 안에서 깊은 칸 가운데가 얕은 칸 가운데보다 어둡고, 깊은 칸이 없으면
+    /// 굽기가 그대로다(1장 물길 굴·마을 물길은 점 하나 안 바뀐다). 나눠 구워도 같다.
+    #[test]
+    fn deep_water_bakes_darker_than_pools() {
+        let g = room();
+        let tiles = Image::gen_image_color(512, 512, Color::new(0.5, 0.6, 0.4, 1.0));
+        let cell = |x: i32, y: i32| crate::map::cell_center(x as usize, y as usize);
+        let mut water = Vec::new();
+        let mut deep = Vec::new();
+        for y in 3..10 {
+            for x in 2..18 {
+                water.push(cell(x, y));
+                if x >= 10 {
+                    deep.push(cell(x, y));
+                }
+            }
+        }
+        let plain = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_water(&water);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        let none = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+                .with_water(&water)
+                .with_deep(&[]);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        assert_eq!(plain.bytes, none.bytes);
+        let one = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+                .with_water(&water)
+                .with_deep(&deep);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+            .with_water(&water)
+            .with_deep(&deep);
+        while !k.step(Some(&tiles), None, &mut || true) {}
+        assert_eq!(k.finish().bytes, one.bytes);
+        // 칸 한가운데 둘레 8×8 px의 평균 밝기.
+        let lum = |img: &Image, cx: i32, cy: i32| {
+            let mut sum = 0u32;
+            for y in cy * T + 4..cy * T + 12 {
+                for x in cx * T + 4..cx * T + 12 {
+                    let i = (y as usize * img.width as usize + x as usize) * 4;
+                    sum += u32::from(img.bytes[i])
+                        + u32::from(img.bytes[i + 1])
+                        + u32::from(img.bytes[i + 2]);
+                }
+            }
+            sum / 64
+        };
+        let (shallow, deep_c) = (lum(&one, 5, 6), lum(&one, 14, 6));
+        assert!(deep_c * 10 < shallow * 8, "깊은 {deep_c} · 얕은 {shallow}");
+        assert_eq!(lum(&one, 5, 6), lum(&plain, 5, 6), "얕은 물은 그대로");
     }
 
     /// 팩 무늬 벼랑(2장 높낮이 시안): 한 칸 두께 벽만 단의 옆면이고, 팩이 없으면 코드 그림과 점 하나까지 같고,
