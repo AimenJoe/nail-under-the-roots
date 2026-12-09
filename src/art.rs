@@ -738,6 +738,9 @@ pub const SPIDER_ROW: u32 = BIG_ONLY + 9;
 pub const BUMBLEBEE_ROW: u32 = BIG_ONLY + 10;
 /// 미루(2장 물가 숲의 나루지기 수달, M5, `neighbors_ai.py` → `miru.png` 32칸 — 칸 4 빠른 말·5 기쁨·6~9 걷기·10 장대 밀기·11 걱정).
 pub const MIRU_ROW: u32 = BIG_ONLY + 11;
+/// 다루(2장 물가 숲의 주인, 둑 목수 비버, M5, `mobs_ai.py` → `daru.png` 48칸 — 칸 4 꼬리 들기·5 꼬리 치기·6 맞음·7 주저앉음,
+/// 칸 8~12 통나무 밀기·갉기·돌진 준비·돌진·팔짱). 싸움은 M5 뒤 — 지금은 그림만.
+pub const DARU_ROW: u32 = BIG_ONLY + 12;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1104,7 +1107,7 @@ pub mod frame {
     pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 28] = [
+pub const BIG_SHEETS: [BigSheet; 29] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1359,6 +1362,16 @@ pub const BIG_SHEETS: [BigSheet; 28] = [
         walk4: 0,
         run4: 0,
         foot: 30.0,
+    },
+    // 다루(M5): 외곽선까지 키 46.
+    BigSheet {
+        file: "art/daru.png",
+        back: DARU_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
     },
     // 미루(M5): 라미와 같은 이웃 칸, 걷기 넷은 영상에서.
     BigSheet {

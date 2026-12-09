@@ -12,8 +12,8 @@
 | 2 | 다루(비버 둑 목수, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/daru_concepts.png` | 같음 |
 | 3 | 고른 안으로 미루 시트·걷기 영상·캐릭터 시트·초상화 넷 | 고른 안 | `sprites/miru_v1.png`·`miru_walk_v1.gif`·`sheets/miru.png`·`sheets/miru_portraits_v1.png` | 언덕의 라미와 같은 길(`neighbors_ai.py`·`ai_portraits.py`) |
 | 3 | 고른 안으로 다루 시트 두 장(3×2씩)·캐릭터 시트·초상화 넷·새끼 셋 | 고른 안 | `sprites/daru_v1.png`·`daru_v1b.png`·`sheets/daru.png`·`sheets/daru_portraits_v1.png`·`sprites/kits_v1.png` | 두두와 같은 길(`mobs_ai.py` 48칸) |
-| 4 | 물가의 것(나룻배·장대·떠내려오는 통나무·물목 말뚝 셋 빛깔·물문·수달네 집 문·조개 목걸이·비버 이빨 조각) | `sprites/ref/ref_hub_style.png` | `sprites/water_props_v1.png` | 언덕 10-2·10-3과 같은 틀 |
-| 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | 고른 안 둘 | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
+| 4 | 물가의 것 세 장(큰 것 다섯 · 물목과 말뚝 다섯 · 작은 것 셋) | `sprites/ref/ref_hub_style.png` | `sprites/water_big_v1.png`·`water_weir_v1.png`·`water_small_v1.png` | 언덕 10-2·10-3과 같은 틀(`hill_ai.py`처럼) |
+| 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | `sheets/daru.png`·`sheets/miru.png`·`sheets/kongi.png`·`sprites/kits_v1.png` | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
 
 타일(둑·선착·물목·수위 두 장)은 먼저 팩(Sunnyside 물가)과 코드로 짜 보고, 모자라면 그때 목록을 낸다.
@@ -96,6 +96,8 @@ eyes, purple threads or anything scary. Never blue as the main color.
     비버다.** 까닭은 Claude의 프롬프트: 고른 안의 귀 뒤 물건을 연필이 아니라 "twig"로 잘못 적었고, 시트 프롬프트는
     고른 안 한 장만 붙여 몸집이 빠졌다(nano-banana-prompts 0-2 "시트에서 몸집이 빠지기 쉽다"). 초상화·캐릭터 시트가 고른
     안에 맞으니 그쪽이 기준 — 스프라이트 시트 두 장만 아래 3-10·3-11로 다시 받는다(받은 v1은 기록으로 둔다). 초상화는 칸 55~58.
+  - 3-10·3-11 다시 받음(2026-12-09) → `sprites/daru_v2.png`·`daru_v2b.png`(✦ 지움): 캐릭터 시트와 같은 둥근 비버·연필 —
+    `mobs_ai.py` `daru`(48칸, 표의 `file`로 v2를 읽는다) → `assets/art/daru.png`. 서기 칸은 시트처럼 가지를 들고 있다.
   - 새끼 셋: 날씬한 시트 쪽 그림체지만 새끼라 몸집이 달라도 읽힌다(둥근 머리·주황 앞니·격자 꼬리) — 그대로 쓴다.
 
 ### 고른 안(Claude 정함 2026-12-08 — 0331, 게임 크기 시안으로)
@@ -306,4 +308,97 @@ Row 2: (1) arms crossed, stubborn, chin up (talking); (2) hurt: flinching back, 
        dead).
 ```
 
-4(물가의 것)·5(일러스트 `water_gate`)는 다루 시트를 다시 받은 뒤 더한다.
+## 4. 물가의 것 — 세 장(언덕 10-2·10-3과 같은 틀)
+여덟 가지를 한 장에 넣으면 크기가 너무 달라(집 ↔ 이빨 조각) 작은 것이 뭉개진다 — 크기끼리 세 장으로 나눴다. 셋 다 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+물 칸 위에 놓이는 것(배·통나무·말뚝)은 **파랑과 짙은 갈색을 피한다** — 바닥이 물(파랑)·젖은 흙(짙은 갈색)이다.
+
+| 받는 것 | 받은 원본 이름 | 쓰는 곳 |
+|---|---|---|
+| 4-1 물가의 큰 것 다섯 | `sprites/water_big_v1.png` | 수달네 집(`draw_otter_house` 바꿈)·나룻배(`draw_dry_boat`·T5)·떠내려오는 통나무(`ferry` ②)·물문 닫힘·열림(`beaver` 끝) |
+| 4-2 물목과 말뚝 다섯 | `sprites/water_weir_v1.png` | 물목 닫힘·열림(수위 S6)·같은 빛깔 말뚝 셋 |
+| 4-3 물가의 작은 것 셋 | `sprites/water_small_v1.png` | 조개 목걸이(부탁 → `quests.png`)·비버 이빨 조각(주인의 것 → `charms.png`)·수달의 조개(선물) |
+
+### 4-1. 물가의 큰 것 다섯 → `sprites/water_big_v1.png`
+```
+Draw five new game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: big chunky shapes, at most 5 colors each, one bright highlight, a thick clear silhouette,
+NO thin lines, NO tiny details. Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 is two moles wide and two moles tall, 2 is one and a half moles wide and
+one mole tall, 3 is two moles long and two thirds of a mole thick, 4 and 5 are two moles wide and one and a half moles tall.
+Do NOT use blue, pink or purple in any of the objects. These objects sit on blue water and dark wet mud, so use LIGHT warm
+wood and straw colors, never very dark brown as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no water, no grass, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Otter cottage: a small round cottage of light wooden planks with a thick golden straw roof, one round dark doorway at the
+   front, one small warm-lit window, and a little fishing net hanging beside the door.
+2. Ferry boat: a small empty flat-bottomed wooden boat seen from above at an angle, light planks, two seat boards across it,
+   and one long wooden pushing pole lying inside the boat along its length.
+3. Drifting log: one round log lying sideways, light warm bark, a pale cut end with rings, and one short broken branch stub
+   with two green leaves on top.
+4. Water gate, closed: a short straight section of a beaver dam built of stacked light logs and sticks, with a square wooden
+   plank door set in the middle, shut.
+5. The same water gate, open: the same dam section, the plank door slid up and resting on top, a dark empty opening below it.
+```
+
+### 4-2. 물목과 말뚝 다섯 → `sprites/water_weir_v1.png`
+```
+Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown VERY SMALL in the game, next to blue water, so keep them SIMPLE and BOLD: big chunky shapes,
+at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 and 2 are one mole wide and two thirds of a mole tall, 3 to 5 are a quarter
+of a mole wide and two thirds of a mole tall.
+Do NOT use blue, pink or purple in any of the objects. Use LIGHT warm wood, never very dark brown as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no water, no grass, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Wooden latch gate, closed: two short thick wooden posts with one thick wooden bar lying straight across between them, low down.
+2. The same latch gate, open: the same two posts, the bar swung up and standing upright against the right post.
+3. Marker stake with ONE band: a short pointed wooden stake with one wide bright ORANGE cloth band tied around its top.
+4. Marker stake with TWO bands: the same stake with two wide bright YELLOW cloth bands tied around it, one above the other.
+5. Marker stake with THREE bands: the same stake with three wide CREAM WHITE cloth bands tied around it, one above the other.
+```
+
+### 4-3. 물가의 작은 것 셋 → `sprites/water_small_v1.png`
+```
+Draw three new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown VERY SMALL in the game, as treasures lying on the ground, so keep them SIMPLE and BOLD: big chunky
+shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 is half a mole wide, 2 is a third of a mole wide, 3 is half a mole wide.
+Do NOT use blue, pink or purple in any of the objects.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, three objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no water, no characters.
+1. Shell necklace: a round loop of thick brown string with four small cream and peach-orange seashells threaded on it.
+2. Beaver tooth chip: one big flat ORANGE beaver front tooth with a chipped corner, hanging from a short loop of brown leather cord.
+3. Otter's clam: one big closed clam shell with wide ridges, cream with three warm golden stripes and one bright highlight.
+```
+
+## 5. 일러스트 `water_gate` — 물문 앞의 수달과 비버(W-7) → `illust/water_gate.png`
+게임 640×360. 장면 글은 `docs/chapter-2/script.md` W-7("둑은 그대로 있었다. 문이 하나 생겼을 뿐이었다."). 새 대화. 첨부(생김새만, 그림은 일러스트로): ① `sheets/daru.png` ② `sheets/miru.png` ③ `sheets/kongi.png` ④ `sprites/kits_v1.png`.
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This scene is from chapter 2: the friends have followed a dried-up stream into a riverside wood and found a beaver's dam holding back all the water. Nobody was wrong: the dam is the beaver family's home. The mood is warm and hopeful, everyone working together, with a little gentle humor; never scary, and there are no villains.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Characters are outlined in dark plum (#2B1D2A), about two pixels thick. Soft light comes from the upper left. A warm, muted, earthy limited palette of browns, moss greens, soft river blues and morning gold. Cute, round animal characters with big gentle eyes.
+Layout: a landscape game screen. Faces and important things sit in the upper two-thirds; the bottom third is calm, simple ground, because a dialogue box covers it. The picture is a clean, wordless illustration that fills the frame edge to edge.
+There are no violet threads anywhere in this scene.
+Daru (first attached image): a big round beaver with thick fluffy warm-brown fur, a lighter tan belly and muzzle, two big orange front teeth, a yellow pencil tucked behind one ear, a leather tool belt with a small silver hammer, and a big flat paddle tail with a crisscross pattern.
+Miru (second attached image): a slim river otter with glossy chestnut-brown fur, a cream throat and belly, a wide pale muzzle with whiskers, a long thick tail, and a wide woven straw hat with a brown band.
+Kongi (third attached image): a three-banded armadillo with pale beige skin, rosy cheeks, long upright rabbit-like ears with pink insides, and a round olive-grey banded shell.
+The kits (fourth attached image): Daru's three small round beaver kits; one has a wood chip on its head, one is a little bigger, one holds a small leafy twig.
+Match the attached references for the designs only; draw everyone as part of the full illustration, not as sprites.
+Scene: A clear, fresh early morning in a riverside wood. Across the middle of the image runs a big beaver dam of stacked logs and sticks packed with mud; behind it, in the upper part of the image, a wide still pond reflects the morning sky and tall trees. In the middle of the dam, Daru stands on the logs and gnaws a neat square doorway into the dam with those big orange teeth, wood chips falling, looking focused and a little proud. Just to the left of Daru, Kongi is curled up tight into a round olive-grey armored ball, wedged into a narrow gap in the dam, holding back the water so Daru can work; only the tips of Kongi's long ears and one squeezed-shut eye peek out, brave but not happy about the water. From the right, Miru walks along the top of the dam carrying a long flat wooden plank on one shoulder for the new gate door, straw hat tilted, chattering. The three kits sit together on top of the dam beside Daru, watching; one waves its little paws. The feeling: the dam stays; it only gets a door. Daru, Kongi, Miru and the kits all sit in the upper two-thirds of the image; the bottom third is the dry pebbly stream bed below the dam with a thin first trickle of water starting to run through it, calm and simple, because a text box covers it. No other animals in this image. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
+```

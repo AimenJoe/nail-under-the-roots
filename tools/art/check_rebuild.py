@@ -50,7 +50,8 @@ def targets():
     for mod, table in (("neighbors_ai", "SHEETS"), ("mobs_ai", "MOBS")):
         m = importlib.import_module(mod)
         for name in getattr(m, table):
-            if (HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").exists():
+            src = getattr(m, "src_path", lambda n: HERE / "sources" / "ai" / "sprites" / f"{n}_v1.png")(name)
+            if src.exists():
                 yield mod, name, f"{name}.png", None
 
 

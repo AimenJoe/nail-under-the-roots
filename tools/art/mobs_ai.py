@@ -241,6 +241,24 @@ MOBS = {
         marks=[],
         cell=(64, 62),
     ),
+    # 다루(2장 물가 숲의 주인, 둑 목수 비버, M5): 두 장(3×2씩) — `daru_v2.png` 서기·숨·걷기 / 꼬리 들기·꼬리 치기·통나무
+    # 밀기, 아래 `daru_v2b.png` 갉기·갉아 돌진 준비·돌진 / 팔짱·맞음·주저앉음. 첫 판(v1)은 캐릭터 시트와 다른 날씬한 비버라
+    # 다시 받았다(`docs/art/ch2-waterwood-prompts.md` 3-10·3-11). 게임 칸 8 = 서기·숨·걷기·서기·꼬리 들기·꼬리 치기·맞음·
+    # 주저앉음, 뒤 칸 = 통나무·갉기·돌진 준비·돌진·팔짱.
+    "daru": dict(
+        frames={"stand": (30, 66, 363, 384), "breath": (452, 72, 780, 384), "walk": (865, 63, 1204, 382),
+                "raise": (27, 482, 387, 783), "slap": (437, 490, 794, 783), "log": (848, 501, 1224, 786),
+                "gnaw": (29, 886, 389, 1218), "ready": (446, 945, 800, 1216), "dash": (846, 962, 1233, 1207),
+                "arms": (34, 1305, 332, 1616), "hurt": (445, 1320, 794, 1617), "done": (855, 1336, 1194, 1617)},
+        file="daru_v2.png",
+        below="daru_v2b.png",
+        order=["stand", "~stand", "walk", "stand", "raise", "slap", "hurt", "done"],
+        extra=["log", "gnaw", "ready", "dash", "arms"],
+        body_h=44,   # 외곽선까지 46(`regions.md` 주인 48칸)
+        strip=6,
+        marks=[],
+        cell=(48, 46),
+    ),
 }
 
 
@@ -292,9 +310,14 @@ def bridge(cell, ink):
     return out
 
 
+def src_path(name):
+    """원본 파일: 표의 `file`(다시 받은 판), 없으면 `<이름>_v1.png`."""
+    return HERE / "sources" / "ai" / "sprites" / MOBS[name].get("file", f"{name}_v1.png")
+
+
 def source_img(name):
     """원본(`below`가 있으면 그 장을 아래에 이어 붙인 한 장)."""
-    img = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").convert("RGB")).astype(int)
+    img = np.asarray(Image.open(src_path(name)).convert("RGB")).astype(int)
     if MOBS[name].get("below"):
         low = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / MOBS[name]["below"]).convert("RGB")).astype(int)
         assert low.shape == img.shape, (name, low.shape, img.shape)
@@ -307,7 +330,7 @@ def spec(name):
     ref = m["order"][0].lstrip("~")
     prep = (lambda img, frames: (source_img(name), frames)) if m.get("below") else None
     return Spec(
-        sources=[Source(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png", m["frames"],
+        sources=[Source(src_path(name), m["frames"],
                         groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"], prep=prep)],
         palette_ref=(0, ref),
         body_h=m["body_h"],
@@ -341,6 +364,6 @@ def build(name):
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or [n for n in MOBS if (HERE / "sources" / "ai" / "sprites" / f"{n}_v1.png").exists()]:
+    for name in sys.argv[1:] or [n for n in MOBS if src_path(n).exists()]:
         Image.fromarray(build(name), "RGBA").save(f"assets/art/{name}.png")
         print(name)
