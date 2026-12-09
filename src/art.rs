@@ -550,6 +550,33 @@ pub fn draw_water_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
     })
 }
 
+/// 물가 숲의 것 그림의 아래쪽(칸의 `row0`줄부터 끝까지)만 — 탄 이의 다리를 배의 앞 뱃전이 가리게(0367).
+pub fn draw_water_art_rows(frame: u32, feet: Vec2, flip: bool, row0: f32) -> bool {
+    WATER.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - WATER_CELL / 2.0).round(),
+            (feet.y - (WATER_CELL - 1.0)).round() + row0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * WATER_CELL,
+                    row0,
+                    WATER_CELL,
+                    WATER_CELL - row0,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
 /// 햇볕 언덕의 것 그림(`hill.png`)을 읽었나.
 pub fn has_hill_art() -> bool {
     HILL.with(|t| t.borrow().is_some())

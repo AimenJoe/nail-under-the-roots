@@ -68,6 +68,7 @@ pub(super) fn draw_grass_bed(w: &World, cam: Vec2) {
 /// 풀 포기 줄을 정렬 목록에 넣는다: 칸마다 두 줄(칸 가운데 줄·칸 아래 줄). 줄의 발 줄보다 위에 선 배우는 그 줄에 아래가 가려진다
 /// — 풀밭 안에서는 어디에 서도 한두 줄이 몸 아래쪽을 덮는다(S5 "몸 아래 60%").
 pub(super) fn collect_grass(w: &World, list: &mut Vec<(f32, Drawable)>) {
+    collect_reeds(w, list);
     let Some(g) = &w.room.grass else { return };
     let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
     for cy in y0..y1 {
@@ -79,6 +80,77 @@ pub(super) fn collect_grass(w: &World, list: &mut Vec<(f32, Drawable)>) {
                 let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0);
                 list.push((base, Drawable::Grass(cx, cy, row)));
             }
+        }
+    }
+}
+
+/// 못의 갈대(T5, 0367 — 지도 글자 `wild::REED_MARK`): 칸마다 두 줄. 자리는 지역 지도에서 바로 읽는다.
+fn collect_reeds(w: &World, list: &mut Vec<(f32, Drawable)>) {
+    if w.pond.is_none() || w.adv.place != crate::adventure::Place::Wild {
+        return;
+    }
+    let Some(r) = w.adv.region else { return };
+    let rows = crate::wild::REGIONS[r].rows;
+    let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
+    for cy in y0.max(0)..y1 + 1 {
+        let Some(row) = rows.get(cy as usize) else {
+            continue;
+        };
+        for cx in x0.max(0)..x1 {
+            if row.as_bytes().get(cx as usize) != Some(&(crate::wild::REED_MARK as u8)) {
+                continue;
+            }
+            for k in 0..2u8 {
+                let base = cy as f32 * 16.0 + 8.0 * (k as f32 + 1.0) - 1.0;
+                list.push((base, Drawable::Reed(cx, cy, k)));
+            }
+        }
+    }
+}
+
+const REED_DARK: Color = Color::new(0.24, 0.40, 0.26, 1.0);
+const REED_MID: Color = Color::new(0.36, 0.55, 0.30, 1.0);
+const REED_LIT: Color = Color::new(0.56, 0.70, 0.36, 1.0);
+const REED_HEAD: Color = Color::new(0.47, 0.30, 0.17, 1.0);
+const REED_HEAD_LIT: Color = Color::new(0.62, 0.42, 0.24, 1.0);
+
+/// 갈대 한 줄: 큰 풀보다 높고 곧은 줄기 다섯, 몇은 부들 이삭. 늘 살랑이고, 배가 곁을 지나면 비켜 눕는다.
+pub(super) fn draw_reed_row(w: &World, cx: i32, cy: i32, row: u8) {
+    let x0 = cx as f32 * 16.0;
+    let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0) - 1.0;
+    let boat = w.pilot.map(|p| p.pos);
+    for i in 0..5 {
+        let h = hash(cx, cy, 400 + row as i32 * 8 + i);
+        let x = x0 + 1.0 + i as f32 * 3.0 + (h & 1) as f32;
+        let tall = 14.0 + ((h >> 3) % 7) as f32 + row as f32 * 2.0;
+        let mut lean = (w.time * 1.2 + x * 0.3 + cy as f32).sin() * 0.8;
+        if let Some(b) = boat {
+            let d = vec2(x - b.x, (base - b.y) * 1.5);
+            let r = d.length();
+            if r < 22.0 {
+                lean += d.x.signum() * 4.0 * (1.0 - r / 22.0);
+            }
+        }
+        // 줄기: 밑에서 위로 한 점씩, 위로 갈수록 기운다(불투명 색만).
+        let steps = tall as i32;
+        for k in 0..steps {
+            let f = k as f32 / tall;
+            let px = (x + lean * f * f).round();
+            let col = if k < 3 {
+                REED_DARK
+            } else if (i + k) % 5 == 0 {
+                REED_LIT
+            } else {
+                REED_MID
+            };
+            draw_rectangle(px, base - k as f32, 1.0, 1.0, col);
+        }
+        // 부들 이삭(셋에 하나 꼴): 꼭대기 아래 세 점.
+        if h.is_multiple_of(3) {
+            let px = (x + lean).round();
+            let top = base - tall;
+            draw_rectangle(px - 1.0, top + 2.0, 2.0, 4.0, REED_HEAD);
+            draw_rectangle(px - 1.0, top + 2.0, 1.0, 2.0, REED_HEAD_LIT);
         }
     }
 }
@@ -1410,6 +1482,74 @@ pub(super) fn draw_drift_deck(w: &World) {
     }
 }
 
+/// 배 그림의 발밑: 멎으면 살짝 일렁인다.
+fn boat_feet(w: &World, p: crate::wild::Pilot, at: Vec2) -> Vec2 {
+    let bob = if p.vel.length() > 8.0 {
+        0.0
+    } else {
+        ((w.time * 2.2).sin() * 0.8).round()
+    };
+    at + vec2(0.0, 7.0 + bob)
+}
+
+/// 나룻배의 앞쪽(T5, 0367): 그림의 아래 열 줄을 탄 이·포포 위에 한 번 더 — 3/4에서 가까운 뱃몸이 다리를 가린다.
+pub(super) fn draw_boat_front(w: &World, at: Vec2) {
+    let Some(p) = w.pilot else { return };
+    crate::art::draw_water_art_rows(
+        crate::art::WATER_BOAT,
+        boat_feet(w, p, at),
+        p.face_left,
+        38.0,
+    );
+}
+
+/// 못을 다니는 나룻배(T5, 0367): 물 위의 배 그림(`art::WATER_BOAT`) — 뱃머리가 가는 쪽, 물에 살짝 일렁인다.
+/// 물살 뒤·탄 이 앞에 그린다(`sorted::draw_ground_hazards`): 탄 이는 배 바닥에 서서 장대를 쥔다.
+pub(super) fn draw_pilot_boat(w: &World, alpha: f32) {
+    let Some(p) = w.pilot else { return };
+    let at = lerp(p.prev, p.pos, alpha);
+    let feet = boat_feet(w, p, at);
+    // 물에 잠긴 테: 배 밑의 짙은 물그림자 한 줄 + 옆 물결 점.
+    draw_rectangle(
+        (at.x - 14.0).round(),
+        (feet.y - 1.0).round(),
+        28.0,
+        2.0,
+        HULL_WET,
+    );
+    let moving = p.vel.length() > 12.0;
+    if moving {
+        let back = if p.face_left { 1.0 } else { -1.0 };
+        for k in 0..3 {
+            let ph = (w.time * 6.0 + k as f32).rem_euclid(3.0);
+            let x = at.x + back * (16.0 + ph * 3.0 + k as f32 * 3.0);
+            draw_rectangle(x.round(), (feet.y - 2.0 + k as f32).round(), 2.0, 1.0, FOAM);
+        }
+    }
+    if !crate::art::draw_water_art(crate::art::WATER_BOAT, feet, p.face_left, WHITE) {
+        draw_dry_boat(at);
+    }
+    // 장대(타고 있을 때): 탄 이 손에서 고물 쪽 물로 비스듬히.
+    if w.aboard {
+        let (stand, _) = crate::wild::Pilot::seat(at, p.face_left);
+        let back = if p.face_left { 1.0 } else { -1.0 };
+        let sway = (w.time * 3.0).sin() * 1.5 * (p.vel.length() / t::BOAT_SPEED).min(1.0);
+        let top = stand + vec2(-back * 2.0, -17.0);
+        let foot = stand + vec2(back * (12.0 + sway), 6.0);
+        let n = (foot - top).length().ceil() as i32;
+        for k in 0..=n {
+            let q = top.lerp(foot, k as f32 / n as f32).round();
+            draw_rectangle(
+                q.x,
+                q.y,
+                1.0,
+                1.0,
+                if k < 3 { GUNWALE_LIT } else { GUNWALE },
+            );
+        }
+    }
+}
+
 /// 떠내려가는 배(T4, 0365): 위아래 강가가 흐르고(배가 동쪽으로 가니 서쪽으로 미끄러진다 — 물살 `draw_stream`과 같은 빠르기),
 /// 배 바닥은 판자 + 둘레의 뱃전·동쪽 뱃머리. 불투명 색만(KB — 반투명 섞기는 바닥 위에서 얼룩이 된다).
 fn draw_drift(w: &World) {
@@ -1478,6 +1618,11 @@ fn draw_drift(w: &World) {
 
 /// 떠내려가는 배가 덮는 네모(뱃머리·고물·뱃전·바깥 뱃몸까지)에 `c` 둘레 `r`가 닿는가(0366 — 더하기 빛을 거른다).
 pub(super) fn under_boat(w: &World, c: Vec2, r: f32) -> bool {
+    if let Some(p) = w.pilot {
+        if (c.x - p.pos.x).abs() < 17.0 + r && c.y + r > p.pos.y - 12.0 && c.y - r < p.pos.y + 8.0 {
+            return true;
+        }
+    }
     let Some(d) = w.drift.as_ref() else {
         return false;
     };
@@ -1645,6 +1790,14 @@ pub(super) fn draw_otter_houses(w: &World) {
     for door in w.errand_marks(crate::wild::HOUSE_MARK) {
         draw_otter_house(door);
     }
+    // 배 댈 곳의 말뚝(T5, 0367): 물가 쪽 가장자리에 하나 — 배를 몰다 내릴 곳을 멀리서 알아본다.
+    for d in &w.docks {
+        let side = (d.land - d.at).normalize_or_zero();
+        draw_mooring_post(
+            d.at + side * 21.0 + vec2(side.y, -side.x).abs() * 5.0,
+            w.time,
+        );
+    }
     // 개울 아래를 막은 통나무 더미(`jam` 전): 물벽이 쓸어 가면 없다.
     if !w.has_fact(crate::ventures::Fact::Washed) {
         if let Some(r) = w.adv.region {
@@ -1662,7 +1815,8 @@ pub(super) fn draw_otter_houses(w: &World) {
         if let Some(at) = w.isle_boat_at() {
             draw_dry_boat(at);
         }
-    } else if !gone {
+    } else if !gone && w.pilot.is_none() {
+        // 나루의 밤이 끝난 뒤엔 못을 다니는 배(`draw_pilot_boat`)가 대신한다.
         for at in w.errand_marks(crate::wild::BOAT_MARK) {
             draw_dry_boat(at);
         }
@@ -1857,4 +2011,18 @@ fn draw_dry_boat(at: Vec2) {
         draw_rectangle(x.round(), y.round(), 2.0, 2.0, BOARD_EDGE);
         draw_rectangle(x.round(), y.round(), 1.0, 1.0, BOARD_LIT);
     }
+}
+
+/// 배 댈 곳의 말뚝(T5, 0367): 물에 박힌 나무 기둥 + 감긴 밧줄 + 밑동의 물결 고리. 불투명 색만.
+fn draw_mooring_post(at: Vec2, time: f32) {
+    let b = at.round();
+    let ring = ((time * 1.5).sin() * 0.5 + 0.5) * 1.0;
+    draw_rectangle(b.x - 3.0 - ring, b.y + 1.0, 8.0 + ring * 2.0, 1.0, FOAM);
+    draw_rectangle(b.x - 2.0, b.y - 12.0, 5.0, 14.0, HUT_EDGE);
+    draw_rectangle(b.x - 1.0, b.y - 11.0, 3.0, 12.0, BOARD_WOOD);
+    draw_rectangle(b.x - 1.0, b.y - 11.0, 1.0, 12.0, BOARD_LIT);
+    draw_rectangle(b.x - 1.0, b.y - 11.0, 3.0, 1.0, BOARD_LIT);
+    // 밧줄 두 바퀴.
+    draw_rectangle(b.x - 2.0, b.y - 7.0, 5.0, 1.0, ROPE);
+    draw_rectangle(b.x - 2.0, b.y - 5.0, 5.0, 1.0, ROPE);
 }

@@ -665,6 +665,10 @@ impl World {
         if !self.player.is_alive() || self.adv.fade.is_some() {
             return None;
         }
+        // 나룻배 위(T5, 0367)에서는 내리기만.
+        if self.aboard {
+            return self.boat_near().map(|_| Interact::Boat);
+        }
         if let Some(i) = self.chest_near() {
             return Some(Interact::Chest(i));
         }
@@ -851,6 +855,12 @@ impl World {
         }
         if let Some(q) = self.root_door_near() {
             best = Some((0.0, q - vec2(0.0, 26.0)));
+        }
+        // 나룻배(0365·0367): 타는 곳은 배 위, 내리는 곳은 내려설 땅 위. 전엔 여기서 빠져 말풍선이 안 떴다.
+        if let Some(q) = self.boat_near() {
+            if self.aboard || best.is_none() {
+                best = Some((0.0, q - vec2(0.0, 16.0)));
+            }
         }
         self.interactable().and(best.map(|b| b.1))
     }

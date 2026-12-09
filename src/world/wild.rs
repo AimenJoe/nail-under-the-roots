@@ -79,8 +79,21 @@ impl World {
         w.room
             .pools
             .extend(wild::cells_of(r.rows, wild::DIVER_MARK));
+        // 못(T5, 0367): 배 댈 곳·갈대 칸은 고인 물, 물살 칸은 흐르는 물로 굽는다.
+        w.room.pools.extend(wild::cells_of(r.rows, wild::DOCK_MARK));
+        w.room.pools.extend(wild::cells_of(r.rows, wild::REED_MARK));
+        for (mark, dir) in [(wild::FLOW_EAST, 1.0), (wild::FLOW_WEST, -1.0)] {
+            w.room.streams.extend(
+                wild::cells_of(r.rows, mark)
+                    .into_iter()
+                    .map(|c| (c, vec2(dir, 0.0))),
+            );
+        }
         w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
         w.room.bed.extend(w.room.pools.iter().copied());
+        w.room.bed.extend(w.room.streams.iter().map(|(c, _)| *c));
+        w.docks = wild::docks(r.rows);
+        w.pond = (!w.docks.is_empty()).then(|| wild::Pond::parse(r.rows));
         w.room.set_blockers(wild_blockers(r.rows, true));
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
@@ -637,6 +650,23 @@ impl World {
         let pp = self.player.pos;
         let sights = self.sights();
         let Some(n) = self.npc.as_mut() else { return };
+        // 나룻배(T5, 0367): 포포는 뱃머리 쪽에 앉아 함께 간다.
+        if self.aboard {
+            if let Some(p) = self.pilot {
+                // 배가 돌면 뱃머리 쪽으로 옮겨 앉는다 — 배에 붙은 자리(배 기준)를 서서히 옮긴다(튀지 않게).
+                let want = wild::Pilot::seat(Vec2::ZERO, p.face_left).1;
+                let off = n.pos - p.prev;
+                let off = if off.length() > 24.0 {
+                    want
+                } else {
+                    off + (want - off) * (8.0 * dt).min(1.0)
+                };
+                n.prev_pos = n.pos;
+                n.pos = p.pos + off;
+                n.face_left = p.face_left;
+            }
+            return;
+        }
         if self.player.on_foot() {
             self.trail.leave(pp);
         }
@@ -1000,6 +1030,16 @@ impl World {
     /// 나룻배 곁이면 그 자리(말풍선·버튼, `Interact::Boat`, 0365): 탈 곳이 있을 때만(`lore::boat_trip`) —
     /// 나루는 선착 끝의 배(`BOAT_MARK`), 떠내려가는 배는 뱃머리. 싸움 한가운데에는 없다.
     pub fn boat_near(&self) -> Option<Vec2> {
+        // 장대로 모는 배(T5, 0367): 타고 있으면 댈 곳에 닿았을 때 내려설 땅, 아니면 배 곁에서 배.
+        if let Some(p) = self.pilot {
+            if self.aboard {
+                return p.dock(&self.docks).map(|d| d.land);
+            }
+            if self.fighting() {
+                return None;
+            }
+            return (p.pos.distance(self.player.pos) < t::BOARD_REACH).then_some(p.pos);
+        }
         self.boat_dest()?;
         if self.fighting() {
             return None;
@@ -1038,8 +1078,118 @@ impl World {
 
     /// 앱이 부른다: 배 곁에서 버튼 → 탄다·내린다.
     pub fn use_boat(&mut self) {
-        if self.adv.fade.is_none() && self.boat_near().is_some() {
+        if self.adv.fade.is_some() || self.boat_near().is_none() {
+            return;
+        }
+        if self.pilot.is_some() {
+            self.board_or_land();
+        } else {
             self.take_boat();
+        }
+    }
+
+    /// 못의 나룻배가 있어야 하는가(T5, 0367): 배 댈 곳이 있는 지도 · 나루의 밤이 끝남 · 배가 섬 기슭에 얹혀 있지 않음.
+    /// 처음 있어야 할 때 플레이어에게 가장 가까운 댈 곳에 매어 둔다 — 자리는 기록에 적지 않는다.
+    fn sync_pilot(&mut self) {
+        let want = self.adv.place == Place::Wild
+            && self.pond.is_some()
+            && !self.boat_isle
+            && self.adv.lore.stage("ferry") == crate::ventures::Stage::Done;
+        if !want {
+            self.pilot = None;
+            self.aboard = false;
+            return;
+        }
+        if self.pilot.is_none() {
+            let pp = self.player.pos;
+            self.pilot = self
+                .docks
+                .iter()
+                .min_by(|a, b| a.land.distance(pp).total_cmp(&b.land.distance(pp)))
+                .map(|d| wild::Pilot::at(d.at));
+        }
+    }
+
+    /// 한 틱(`step`이 플레이어보다 먼저): 타고 있으면 걷는 입력으로 배를 몰고 true — 그 틱의 플레이어 입력은 멈춘다.
+    pub(super) fn pilot_tick(&mut self, a: &crate::input::Actions, dt: f32) -> bool {
+        self.sync_pilot();
+        if !self.aboard {
+            return false;
+        }
+        let (Some(p), Some(pond)) = (self.pilot.as_mut(), self.pond.as_ref()) else {
+            self.aboard = false;
+            return false;
+        };
+        let bumped = p.steer(a.move_dir, pond, dt);
+        let (at, vel) = (p.pos, p.vel);
+        if bumped {
+            self.juice.audio.play(sfx::Id::WallHit);
+            splash(
+                &mut self.juice.fx,
+                at + vec2(vel.x.signum() * 14.0, 2.0),
+                4,
+                30.0,
+            );
+        }
+        // 고물 뒤로 이는 물거품(움직일 때만, 빠를수록 자주).
+        let speed = vel.length();
+        if speed > 12.0 {
+            let every = (0.5 - speed / t::BOAT_SPEED * 0.35).max(0.12);
+            if (self.time / every).floor() != ((self.time - dt) / every).floor() {
+                let back = at - vel.normalize_or_zero() * 15.0 + vec2(0.0, 4.0);
+                splash(&mut self.juice.fx, back, 2, 14.0);
+            }
+        }
+        true
+    }
+
+    /// 탄 이를 배에 붙인다(`tick_player`가 플레이어를 움직인 뒤): 장대를 쥐고 선 자리, 틱 사이는 배와 함께 잇는다.
+    pub(super) fn pin_aboard(&mut self) {
+        if !self.aboard {
+            return;
+        }
+        let Some(p) = self.pilot else { return };
+        let (stand, _) = wild::Pilot::seat(p.pos, p.face_left);
+        let (was, _) = wild::Pilot::seat(p.prev, p.face_left);
+        self.player.pos = stand;
+        self.player.prev_pos = was;
+        self.player.face_left = p.face_left;
+    }
+
+    /// 배에 오르기 · 댈 곳에서 내리기(T5, 0367 — 버튼 `Interact::Boat`).
+    fn board_or_land(&mut self) {
+        let Some(mut p) = self.pilot else { return };
+        if self.aboard {
+            let Some(d) = p.dock(&self.docks).copied() else {
+                return;
+            };
+            p.moor(d.at);
+            self.pilot = Some(p);
+            self.aboard = false;
+            self.player.pos = d.land;
+            self.player.prev_pos = d.land;
+            if let Some(n) = self.npc.as_mut() {
+                let side = (d.land - d.at).normalize_or_zero();
+                let q = d.land + side * 10.0 + vec2(-side.y, side.x) * 12.0;
+                let q = if self.room.is_solid(q, 4.0) {
+                    d.land
+                } else {
+                    q
+                };
+                n.pos = q;
+                n.prev_pos = q;
+                self.trail.rejoin(q);
+            }
+            self.juice.audio.play(sfx::Id::Splash);
+            splash(&mut self.juice.fx, d.land, 6, 34.0);
+        } else {
+            p.vel = Vec2::ZERO;
+            self.pilot = Some(p);
+            self.aboard = true;
+            self.pin_aboard();
+            self.player.prev_pos = self.player.pos;
+            self.juice.audio.play(sfx::Id::Splash);
+            splash(&mut self.juice.fx, p.pos, 6, 34.0);
         }
     }
 

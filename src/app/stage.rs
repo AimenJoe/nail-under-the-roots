@@ -1248,6 +1248,7 @@ impl App {
             Interact::Cave => s.ia_cave,
             Interact::RootDoor => s.ia_out,
             Interact::Boat if self.world.drift.is_some() => s.ia_land,
+            Interact::Boat if self.world.aboard => s.ia_moor,
             Interact::Boat => s.ia_board,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,

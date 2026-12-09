@@ -475,7 +475,10 @@ impl World {
 
     /// 4. 적·투사체·위험물(구름·돌·충격파·덤불·지뢰) → 플레이어. 받아치기 판정도 여기.
     pub(super) fn hit_player(&mut self, landed: &[Vec2], popped: &[Vec2]) {
-        // 4. 적·투사체 → 플레이어
+        // 4. 적·투사체 → 플레이어. 나룻배 위(T5, 0367)에는 닿지 않는다 — 배는 물 위로만 다닌다.
+        if self.aboard {
+            return;
+        }
         if self.player.is_alive() && !self.player.is_invulnerable() {
             let pr = self.player.radius();
             let ppos = self.player.pos;

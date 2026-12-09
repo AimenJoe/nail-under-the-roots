@@ -37,6 +37,10 @@ pub(super) enum Drawable {
     Lamp(Vec2),
     /// 2장 큰 풀의 풀 포기 한 줄(칸 x·y, 줄 0·1 — `render/wild.rs`). 발 줄로 정렬돼 풀 안에 선 것의 아래를 가린다.
     Grass(i32, i32, u8),
+    /// 못의 갈대 한 줄(T5, 0367 — 칸 x·y, 줄 0·1): 풀처럼 발 줄로 정렬돼 뒤로 지나는 배를 가린다.
+    Reed(i32, i32, u8),
+    /// 나룻배의 앞쪽(T5, 0367 — 배 한가운데 자리): 탄 이·포포 뒤에 한 번 더 그려 다리를 가린다.
+    BoatFront(Vec2),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -62,6 +66,11 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
     if ground {
         // 풀은 그림자를 드리우지 않는다(낮은 것 — 그림자 패스에는 넣지 않는다).
         super::wild::collect_grass(w, &mut list);
+        // 나룻배(0367): 탄 이 뒤에 배의 앞쪽을 한 번 더.
+        if let Some(p) = w.pilot.filter(|_| w.aboard) {
+            let at = lerp(p.prev, p.pos, alpha);
+            list.push((at.y + 8.0, Drawable::BoatFront(at)));
+        }
     }
     if art.sunny.is_some() {
         super::wild::collect_edge_trees(w, &mut list);
@@ -376,7 +385,12 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         // 굽은 곳(다음 칸이 옆으로 한 칸 비껴 이어짐)도 이어진 것으로 — 끝이 아니다.
         let perp = vec2(d.y.abs(), d.x.abs()) * 16.0;
         let end = |p: Vec2| {
-            if has(p) || has(p + perp) || has(p - perp) {
+            // 못(0367)의 물살은 둘레의 깊은 물로 이어진다 — 벽 거품을 두르지 않는다.
+            if has(p)
+                || has(p + perp)
+                || has(p - perp)
+                || w.pond.as_ref().is_some_and(|pd| pd.sails(p))
+            {
                 StreamEnd::Open
             } else if w.room.is_solid(p, 1.0) {
                 StreamEnd::Wall
@@ -399,6 +413,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
         super::wild::draw_drift_deck(w);
+        super::wild::draw_pilot_boat(w, alpha);
     }
     // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
     for m in w.hazards.mines.iter().filter(|_| ground) {
@@ -711,6 +726,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             );
         }
         Drawable::Grass(cx, cy, row) => super::wild::draw_grass_row(w, cx, cy, row),
+        Drawable::Reed(cx, cy, row) => super::wild::draw_reed_row(w, cx, cy, row),
+        Drawable::BoatFront(at) => super::wild::draw_boat_front(w, at),
         Drawable::EdgeTree(foot, inner, flip) => {
             if let Some(sunny) = &art.sunny {
                 let (tw, th) = art::SUNNY_TREE;
@@ -818,8 +835,9 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
         | Drawable::Chime(at)
-        | Drawable::EdgeTree(at, ..) => at.x,
-        Drawable::Grass(cx, _, _) => cx as f32 * 16.0 + 8.0,
+        | Drawable::EdgeTree(at, ..)
+        | Drawable::BoatFront(at) => at.x,
+        Drawable::Grass(cx, _, _) | Drawable::Reed(cx, _, _) => cx as f32 * 16.0 + 8.0,
     }
 }
 

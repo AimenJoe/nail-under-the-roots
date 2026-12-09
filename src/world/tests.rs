@@ -1394,3 +1394,84 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
     m.take_boat();
     assert_eq!(m.adv.way.and_then(|w| w.arrive), Some('3'));
 }
+
+/// 장대로 모는 나룻배(T5, 0367): 나루의 밤이 끝나면 못의 선착 곁에 배 — 타고 몰고(포포는 뱃머리에), 댈 곳에서 내린다.
+/// 타고 있는 동안은 물결도 적도 닿지 않는다.
+#[test]
+fn ferry_pond_boat_boards_sails_and_lands() {
+    use crate::{lore::Lore, ventures};
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam", "ferry"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+    }
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
+    w.adv.lore = Lore::of(&p);
+    w.enemies.clear();
+    w.tick(&Actions::default());
+    let boat = w.pilot.expect("날이 샌 뒤 못에 배");
+    assert!(!w.aboard);
+    let home = *w
+        .docks
+        .iter()
+        .find(|d| d.at == boat.pos)
+        .expect("댈 곳에 매여 있다");
+    assert!(
+        home.land.distance(w.player.pos) <= 5.0 * crate::map::TILE,
+        "든 자리 곁"
+    );
+    // 오르기.
+    w.player.pos = home.land;
+    assert_eq!(w.interactable(), Some(crate::adventure::Interact::Boat));
+    w.use_boat();
+    assert!(w.aboard);
+    // 동쪽으로 몬다: 플레이어는 배와 함께, 포포는 배 위.
+    let right = Actions {
+        move_dir: vec2(1.0, 0.0),
+        ..Default::default()
+    };
+    for _ in 0..90 {
+        w.tick(&right);
+    }
+    let p1 = w.pilot.unwrap();
+    assert!(p1.pos.x > home.at.x + 60.0, "배가 간다 {}", p1.pos);
+    assert!(w.player.pos.distance(p1.pos) < 6.0, "탄 이는 배 위");
+    assert!(
+        w.npc.as_ref().unwrap().pos.distance(p1.pos) < 14.0,
+        "포포도 배 위"
+    );
+    // 물결이 와도 닿지 않는다.
+    let hp0 = w.player.hp;
+    w.hazards
+        .waves
+        .push(Wave::ripple(w.player.pos + vec2(20.0, 0.0), true));
+    for _ in 0..60 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(w.player.hp, hp0, "배 위엔 닿지 않는다");
+    // 댈 곳이 아니면 내릴 수 없다.
+    assert!(w.boat_near().is_none());
+    // 서쪽으로 돌아와 선착에 댄다.
+    let left = Actions {
+        move_dir: vec2(-1.0, 0.0),
+        ..Default::default()
+    };
+    for _ in 0..600 {
+        if w.boat_near().is_some() {
+            break;
+        }
+        w.tick(&left);
+    }
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Boat),
+        "댈 곳에서 내린다"
+    );
+    w.use_boat();
+    assert!(!w.aboard);
+    assert_eq!(w.player.pos, home.land);
+    assert_eq!(w.pilot.unwrap().pos, home.at, "배는 댈 곳에 매인다");
+    w.tick(&Actions::default());
+    assert!(w.player.pos.distance(home.land) < 2.0, "걷는 땅에 선다");
+}

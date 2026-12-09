@@ -291,6 +291,14 @@ pub struct World {
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
     /// 기록(날이 샘)만 보면 배가 선착으로 튄다. 월드를 새로 지으면(돌아가면) 없다.
     pub boat_isle: bool,
+    /// 못의 물 지도(T5, 0367): 배 댈 곳(`wild::DOCK_MARK`)이 있는 지도에서만.
+    pub pond: Option<crate::wild::Pond>,
+    pub docks: Vec<crate::wild::Dock>,
+    /// 장대로 모는 나룻배(T5): 나루의 밤이 끝난 뒤 못에 떠 있다(`World::pilot_tick`). 월드를 새로 지으면
+    /// 플레이어에게 가장 가까운 댈 곳에서 다시 시작한다 — 기록에 자리를 적지 않는다.
+    pub pilot: Option<crate::wild::Pilot>,
+    /// 배에 타고 있다: 걷기·공격 입력이 배를 몰고, 적은 닿지 않는다.
+    pub aboard: bool,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
@@ -452,6 +460,10 @@ impl World {
             drift: None,
             seeps: None,
             boat_isle: false,
+            pond: None,
+            docks: Vec::new(),
+            pilot: None,
+            aboard: false,
             yard: None,
             keeper: None,
             board_down: false,
@@ -548,6 +560,8 @@ impl World {
         } else {
             a
         };
+        // 나룻배(T5, 0367): 타고 있으면 걷는 입력이 배를 몬다 — 플레이어는 가만히 서서 배와 함께 간다(`pin_aboard`).
+        let a = if self.pilot_tick(a, dt) { &still } else { a };
         // 2장 T3: 함께 치기가 특기 입력을 먹었으면 그 뒤 모두(플레이어·거절 표시)가 먹은 입력을 본다.
         let together = self.together_press(a);
         let a = together.as_ref().unwrap_or(a);
@@ -633,6 +647,7 @@ impl World {
         self.player.threat = self.parry_threat();
         let strike = self.player.update(a, &self.room, dt);
         self.stream_push_player(dt);
+        self.pin_aboard();
         self.wild_post(strike.as_ref(), dt);
         self.last_strike = strike;
         self.deep_tick(dt);
@@ -1130,8 +1145,10 @@ impl World {
     fn tick_enemies(&mut self, dt: f32) {
         // 2. 적·투사체
         // 호박벌의 꽃가루 구름(M4-3) 안이면 적은 플레이어를 못 본다.
+        // 나룻배에 탄 동안(T5, 0367)도 — 물 위라 걷는 것도 헤엄치는 것도 닿지 않는다.
         let targetable = self.player.is_alive()
             && !self.player.is_burrowed()
+            && !self.aboard
             && !hazards::in_pollen(&self.hazards.pollen, self.player.pos);
         self.enemy_events.clear();
         // 필살기 시동 중에는 적·투사체가 멈춘다(필살기 정지 연출).

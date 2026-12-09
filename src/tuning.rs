@@ -1494,3 +1494,20 @@ pub const SEEP_GUSH_R: f32 = 20.0;
 pub const SEEP_GUSH_KNOCK: f32 = 150.0;
 /// 물기둥이 서 있는 시간(그림).
 pub const SEEP_GUSH_SHOW: f32 = 0.45;
+
+// ── 장대로 모는 나룻배(T5, 0367) ──
+/// 배의 빠르기: 걷기의 0.8배(명세 T5).
+pub const BOAT_SPEED: f32 = PLAYER_SPEED * 0.8;
+/// 누른 쪽으로 붙는 빠르기(1/초): 작을수록 미끄러진다. 4면 ¼초쯤에 거의 붙는다 — "조금 미끄러진다".
+pub const BOAT_GRIP: f32 = 4.0;
+/// 물살이 배를 미는 빠르기(px/초): 걷는 이를 미는 물살(`STREAM_PUSH`)의 0.7 — 거슬러 오를 수는 있되 느리게.
+pub const BOAT_CURRENT: f32 = STREAM_PUSH * 0.7;
+/// 배 몸의 반 너비·반 높이(px): 그림(2칸 너비)보다 조금 좁게 — 2칸 물길을 지난다.
+pub const BOAT_HALF: (f32, f32) = (13.0, 6.0);
+/// 기슭에 부딪으면 되튀는 몫·부딪힘으로 치는 빠르기.
+pub const BOAT_BOUNCE: f32 = 0.25;
+pub const BOAT_BUMP: f32 = 30.0;
+/// 배 댈 곳에 이만큼 다가가면 내릴 수 있다(px).
+pub const DOCK_REACH: f32 = 26.0;
+/// 배 곁 이만큼이면 탈 수 있다(px) — 내린 땅에서 배까지(두 칸)보다 넉넉히.
+pub const BOARD_REACH: f32 = 40.0;

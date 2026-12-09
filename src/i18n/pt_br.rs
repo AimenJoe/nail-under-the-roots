@@ -1732,4 +1732,7 @@ pub static PT_BR: Strings = Strings {
     water4_n5: "Miru finca a vara e empurra o barco de volta para o cais.",
     h_seeps: "Buracos que jorram",
     h_seeps_d: "Dos buracos da ilha brota água, e bichos da beira d'água saem rastejando. Bata num buraco para tapá-lo com terra — três golpes o fecham (golpe pesado ou irromper contam como dois). Quando a água sobe em volta, um jato jorra: saia de perto. Tape os três e o dia amanhece.",
+    h_boat: "Barco a vara",
+    h_boat_d: "Depois da noite no porto, há um barco amarrado no cais do lago. Aperte o botão ao lado para subir e conduza-o como se andasse — a correnteza empurra o barco, e juncos e partes rasas o param. Chegue a um poste de amarração para descer. No barco, nada te alcança.",
+    ia_moor: "{0} Descer do barco",
 };

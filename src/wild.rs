@@ -130,6 +130,23 @@ pub const DEEP_MARK: char = ':';
 pub const LOG_MARK: char = '=';
 /// 섬의 솟는 구멍(땅 층, 나루의 밤 셋째 토막 — 0366): 나루의 밤에 둘째 토막을 넘긴 뒤 열린다(`Seeps`).
 pub const SEEP_MARK: char = '0';
+/// 나룻배를 대는 자리(땅 층, T5 — 0367): 깊은 물 칸이고 배 한가운데가 여기 선다. 내리는 곳은 곁의 가장 가까운 땅(`docks`).
+pub const DOCK_MARK: char = '$';
+/// 못의 갈대(땅 층, T5): 깊은 물 칸 — 걷지도 배로 지나지도 못한다(갈대밭 미로).
+pub const REED_MARK: char = '|';
+/// 못의 물살(땅 층, T5): 깊은 물 칸 — 동쪽으로 흐른다(`)`)·서쪽으로 흐른다(`(`). 배를 민다(`Pilot::steer`).
+pub const FLOW_EAST: char = ')';
+pub const FLOW_WEST: char = '(';
+
+/// 깊은 물 칸인가(걷기를 막는 물): 깊은 물 · 배 댈 곳 · 갈대 · 물살(T5).
+pub fn is_deep(c: char) -> bool {
+    matches!(c, DEEP_MARK | DOCK_MARK | REED_MARK | FLOW_EAST | FLOW_WEST)
+}
+
+/// 배가 지나는 물 칸인가: 갈대를 뺀 깊은 물(얕은 물·땅·갈대는 못 간다 — T5).
+pub fn is_sailable(c: char) -> bool {
+    is_deep(c) && c != REED_MARK
+}
 
 /// 물가 숲 ③ 둑 밑(`jam`, W-3 — `maps.md` "물가 숲 ③"): 개울을 거슬러 오른 끝. 위로 둑 허리(단 1)·둑 위(단 2)·그 너머 못.
 pub const DAM: usize = 6;
@@ -439,7 +456,9 @@ const DAM_LEVELS: [&str; 32] = [
 // 물로 뻗은 선착(두 줄 땅)과 그 끝의 나룻배 `b` · 물가에서 낚시하는 모모 `Q`(`jam` 뒤). 동쪽은 깊은 못 `:`(막는다)과 섬 둘,
 // 기슭을 따라 얕은 물 `~`(걸을 수 있다 — 북쪽 기슭에 물방개 `;`, M5-3). `1` W-3에서 떠밀려 닿는 자리, `2` 아랫마을에서 든 자리, `P` 개발 시작.
 // 선착의 짐 `4`(나루의 밤 첫 토막, 0364) · `3` 떠내려간 배가 얹히는 섬의 서쪽 기슭(둘째 토막 끝, 0365) ·
-// `0` 섬의 솟는 구멍 셋(셋째 토막, 0366).
+// `0` 섬의 솟는 구멍 셋(셋째 토막, 0366). 못을 배로 다니기(T5, 0367 — 나루의 밤 뒤): 배 댈 곳 `$` 다섯(선착 끝 · 큰 섬 서쪽 ·
+// 동쪽 기슭 · 남쪽 작은 섬 · 갈대밭 한가운데 모래톱) · 물살 `)` 동쪽(북쪽 줄)·`(` 서쪽(가운데 줄) · 남동쪽의 갈대밭 미로 `|`.
+// 동쪽 기슭은 배로만 닿는 땅(뒤에 보 `weir`로 가는 길이 이어진다).
 #[rustfmt::skip]
 const FERRY_ROWS: [&str; 48] = [
     "################################################################",
@@ -453,35 +472,35 @@ const FERRY_ROWS: [&str; 48] = [
     "####..T..____.......#########:::::::::::::::::::::::############",
     "####.....____......########:::::::::::::::::::::::::::##########",
     "####.............w.#######:::::::::::::::::::::::::::::#########",
-    "##..........2.....w#####:::::::::::::::::::::::::::::::::#######",
-    "##...........R...w.####:::::::::::::::::::::::::::::::::::######",
+    "##..........2.....w#####::::)))))))))))))))))))))))))::::#######",
+    "##...........R...w.####:::::))))))))))))))))))))))))):::::######",
     "##..................###:::::::::::::::::::::::::::::::::::######",
     "##..T................#::::::::::::::::~~~~~~:::::::::::::::#####",
     "##...................;:::::::::::::::~.....0~:::::::::::::::####",
     "##...................~:::::::::::::::~..T...~:::::::::::::::####",
-    "##..................~::::::::::::::::~.3....~::::::::::::::::###",
+    "##..................~::::::::::::::$:~.3....~::::::::::::::::###",
     "##..................~::::::::::::::::~.w..w0~::::::::::::::::###",
-    "##.................~:::::::::::::::::~..0...~:::::::::::::::::##",
-    "##......F..........~::::::::::::::::::~~~~~~::::::::::::::::::##",
-    "##.............N...~~~~~~:::::::::::::::::::::::::::::::::::::##",
-    "##...................4...b::::::::::::::::::::::::::::::::::::##",
-    "##.......................~::::::::::::::::::::::::::::::::::::##",
-    "##.................~~~~~~:::::::::::::::::::::::::::::::::::::##",
-    "##.....R...........~::::::::::::::::::::::::::::::::::::::::::##",
-    "##..........P......~::::::::::::::::::::::::::::::::::::::::::##",
-    "##.................~::::::::::::::::::::::::::::::::::::::::::##",
-    "##.................Q::::::::::::::::::::::::::::::::::::::::::##",
-    "##.................~::::::::::::::::::::::::::::::::::::::::::##",
-    "##...T..............~::::::::::::::::::::::::::::::::::::::::###",
-    "##............1.....~:::::::::~~~~~::::::::::::::::::::::::::###",
-    "##...................~:::::::~.....~::::::::::::::::::::::::####",
-    "##...................~:::::::~.w...~::::::::::::::::::::::::####",
-    "##..............w.....~::::::~...R.~:::::::::::::::::::::::#####",
-    "##........T......w...##::::::~.....~::::::::::::::::::::::######",
-    "##................w.###:::::::~~~~~:::::::::::::::::::::::######",
-    "##.................#####:::::::::::::::::::::::::::::::::#######",
-    "##..............T..#######:::::::::::::::::::::::::::::#########",
-    "##.................########:::::::::::::::::::::::::::##########",
+    "##.................~:::::::::::::::::~..0...~::::::::::::::~..##",
+    "##......F..........~::::::::::::::::::~~~~~~::::::::::::::~...##",
+    "##.............N...~~~~~~::::::::::::::::::::::::::::::::~.T..##",
+    "##...................4...b:$::::(((((((((((((((((((:::::~.....##",
+    "##.......................~::::::(((((((((((((((((((:::$:~.....##",
+    "##.................~~~~~~:::::::::::::::::::::::::::::::~..w..##",
+    "##.....R...........~:::::::::::::::::::::::::::::::::::::~..w.##",
+    "##..........P......~::::::::::::::::::::::::::::::::::::::~...##",
+    "##.................~::::::::::::::::::::::::::::::::::::::::~.##",
+    "##.................Q::::::::::::::::::::|||||||||||||||:::::::##",
+    "##.................~::::::::::::::::::::::::::::::::|||:::::::##",
+    "##...T..............~:::::::::::::::::::::::::::::::|||::::::###",
+    "##............1.....~:::::::::~~~~~:::::||||::||||::|||::::::###",
+    "##...................~:::::::~.....~::::||||::||||::|||:::::####",
+    "##...................~:::::$:~.w...~::::||||::||||::|||:::::####",
+    "##..............w.....~::::::~...R.~::::||||||||||::|||::::#####",
+    "##........T......w...##::::::~.....~::::|||::::$:::::||:::######",
+    "##................w.###:::::::~~~~~:::::|||::::::::::||:::######",
+    "##.................#####::::::::::::::::||||||...||||||::#######",
+    "##..............T..#######::::::::::::::||||||...||||||#########",
+    "##.................########:::::::::::::||||||||||||||##########",
     "########...........##########:::::::::::::::::::::::############",
     "########............###########:::::::::::::::::::##############",
     "########.............############:::::::::::::::################",
@@ -1064,7 +1083,7 @@ pub fn house_blockers(rows: &[&str]) -> Vec<Rect> {
         .collect()
 }
 
-/// 깊은 물 칸(`DEEP_MARK`)과 통나무 더미 칸(`LOG_MARK`, `logs`가 참일 때)을 막는 네모들 — 줄마다 이어진 칸을 하나로 묶는다
+/// 깊은 물 칸(`is_deep` — 갈대·물살·배 댈 곳도)과 통나무 더미 칸(`LOG_MARK`, `logs`가 참일 때)을 막는 네모들 — 줄마다 이어진 칸을 하나로 묶는다
 /// (막는 네모는 하나하나 훑으므로 칸마다 두지 않는다).
 pub fn water_blockers(rows: &[&str], logs: bool) -> Vec<Rect> {
     let mut out = Vec::new();
@@ -1072,7 +1091,7 @@ pub fn water_blockers(rows: &[&str], logs: bool) -> Vec<Rect> {
         let cs: Vec<char> = r.chars().collect();
         let mut x = 0;
         while x < cs.len() {
-            let stops = |c: char| c == DEEP_MARK || (logs && c == LOG_MARK);
+            let stops = |c: char| is_deep(c) || (logs && c == LOG_MARK);
             if !stops(cs[x]) {
                 x += 1;
                 continue;
@@ -1743,6 +1762,190 @@ impl Log {
     }
 }
 
+/// 배를 대는 자리 하나(T5 — 0367): 배 한가운데가 서는 물 위 자리와 내리는 땅.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dock {
+    pub at: Vec2,
+    pub land: Vec2,
+}
+
+/// 지도의 배 댈 곳(`DOCK_MARK`)마다 내리는 땅: 둘레 세 칸 안에서 가장 가까운 걷는 칸(벽·깊은 물이 아닌 칸) 한가운데.
+pub fn docks(rows: &[&str]) -> Vec<Dock> {
+    let grid: Vec<Vec<char>> = rows.iter().map(|r| r.chars().collect()).collect();
+    let walk = |x: i32, y: i32| {
+        y >= 0
+            && x >= 0
+            && grid
+                .get(y as usize)
+                .and_then(|r| r.get(x as usize))
+                .is_some_and(|&c| c != '#' && !is_deep(c))
+    };
+    let mut out = Vec::new();
+    for (y, r) in grid.iter().enumerate() {
+        for (x, &c) in r.iter().enumerate() {
+            if c != DOCK_MARK {
+                continue;
+            }
+            let mut best: Option<(i32, (i32, i32))> = None;
+            for dy in -3i32..=3 {
+                for dx in -3i32..=3 {
+                    let (cx, cy) = (x as i32 + dx, y as i32 + dy);
+                    let d = dx * dx + dy * dy;
+                    if walk(cx, cy) && best.is_none_or(|(b, _)| d < b) {
+                        best = Some((d, (cx, cy)));
+                    }
+                }
+            }
+            if let Some((_, (lx, ly))) = best {
+                out.push(Dock {
+                    at: cell_center(x, y),
+                    land: cell_center(lx as usize, ly as usize),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// 못의 물 지도(T5): 칸마다 배가 지나는지·물살의 쪽. 배의 몸(`BOAT_HALF`)이 닿는 칸이 다 물이어야 간다.
+#[derive(Clone, Debug, Default)]
+pub struct Pond {
+    w: usize,
+    h: usize,
+    sail: Vec<bool>,
+    flow: Vec<f32>,
+}
+
+impl Pond {
+    pub fn parse(rows: &[&str]) -> Pond {
+        let h = rows.len();
+        let w = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0);
+        let mut p = Pond {
+            w,
+            h,
+            sail: vec![false; w * h],
+            flow: vec![0.0; w * h],
+        };
+        for (y, r) in rows.iter().enumerate() {
+            for (x, c) in r.chars().enumerate() {
+                p.sail[y * w + x] = is_sailable(c);
+                p.flow[y * w + x] = match c {
+                    FLOW_EAST => 1.0,
+                    FLOW_WEST => -1.0,
+                    _ => 0.0,
+                };
+            }
+        }
+        p
+    }
+
+    fn cell(&self, at: Vec2) -> Option<usize> {
+        let (x, y) = ((at.x / TILE).floor(), (at.y / TILE).floor());
+        (x >= 0.0 && y >= 0.0 && (x as usize) < self.w && (y as usize) < self.h)
+            .then(|| y as usize * self.w + x as usize)
+    }
+
+    /// 배 몸이 `at`에 들어가는가: 몸 네모가 닿는 칸이 다 물이다.
+    pub fn fits(&self, at: Vec2) -> bool {
+        let (hx, hy) = t::BOAT_HALF;
+        let lo = at - vec2(hx, hy);
+        let hi = at + vec2(hx, hy) - vec2(0.01, 0.01);
+        let (x0, y0) = ((lo.x / TILE).floor() as i32, (lo.y / TILE).floor() as i32);
+        let (x1, y1) = ((hi.x / TILE).floor() as i32, (hi.y / TILE).floor() as i32);
+        (y0..=y1).all(|y| {
+            (x0..=x1).all(|x| {
+                x >= 0
+                    && y >= 0
+                    && (x as usize) < self.w
+                    && (y as usize) < self.h
+                    && self.sail[y as usize * self.w + x as usize]
+            })
+        })
+    }
+
+    /// 그 자리 칸이 배가 지나는 물인가.
+    pub fn sails(&self, at: Vec2) -> bool {
+        self.cell(at).is_some_and(|i| self.sail[i])
+    }
+
+    /// 그 자리의 물살(동 +1·서 -1·없으면 0) × 쪽.
+    pub fn flow_at(&self, at: Vec2) -> Vec2 {
+        self.cell(at)
+            .map_or(Vec2::ZERO, |i| vec2(self.flow[i], 0.0))
+    }
+}
+
+/// 장대로 모는 나룻배(T5 — 0367): 자리·빠르기·뱃머리 쪽. 누른 쪽으로 서서히 붙고(방향을 바꾸면 조금 미끄러진다),
+/// 물살이 민다, 배 몸이 물 밖(땅·얕은 물·갈대)에 걸리면 그 축은 멈춘다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pilot {
+    pub pos: Vec2,
+    /// 지난 틱의 자리(그릴 때 틱 사이를 잇는다).
+    pub prev: Vec2,
+    pub vel: Vec2,
+    pub face_left: bool,
+}
+
+impl Pilot {
+    pub fn at(pos: Vec2) -> Pilot {
+        Pilot {
+            pos,
+            prev: pos,
+            vel: Vec2::ZERO,
+            face_left: false,
+        }
+    }
+
+    /// 한 틱: `dir`(길이 0..1)로 몬다. 돌려주는 값은 이번 틱에 몸이 걸렸는가(소리·물보라용).
+    pub fn steer(&mut self, dir: Vec2, pond: &Pond, dt: f32) -> bool {
+        self.prev = self.pos;
+        let want = dir.clamp_length_max(1.0) * t::BOAT_SPEED;
+        let k = (t::BOAT_GRIP * dt).min(1.0);
+        self.vel += (want - self.vel) * k;
+        if self.vel.x.abs() > 4.0 {
+            self.face_left = self.vel.x < 0.0;
+        }
+        let step = (self.vel + pond.flow_at(self.pos) * t::BOAT_CURRENT) * dt;
+        let mut bumped = false;
+        let nx = self.pos + vec2(step.x, 0.0);
+        if pond.fits(nx) {
+            self.pos = nx;
+        } else {
+            bumped |= self.vel.x.abs() > t::BOAT_BUMP;
+            self.vel.x *= -t::BOAT_BOUNCE;
+        }
+        let ny = self.pos + vec2(0.0, step.y);
+        if pond.fits(ny) {
+            self.pos = ny;
+        } else {
+            bumped |= self.vel.y.abs() > t::BOAT_BUMP;
+            self.vel.y *= -t::BOAT_BOUNCE;
+        }
+        bumped
+    }
+
+    /// 대어 멈춘다: 그 자리 한가운데로, 빠르기 0.
+    pub fn moor(&mut self, at: Vec2) {
+        self.pos = at;
+        self.prev = at;
+        self.vel = Vec2::ZERO;
+    }
+
+    /// 탄 이가 서는 자리(배 바닥 한가운데 — 돌아도 자리가 튀지 않게)·곁에 앉는 이(뱃머리 쪽).
+    pub fn seat(at: Vec2, face_left: bool) -> (Vec2, Vec2) {
+        let s = if face_left { -1.0 } else { 1.0 };
+        (at + vec2(-s * 2.0, 1.0), at + vec2(s * 9.0, 0.0))
+    }
+
+    /// 댈 곳에 닿았나: 배 한가운데가 그 자리 `DOCK_REACH` 안.
+    pub fn dock<'a>(&self, docks: &'a [Dock]) -> Option<&'a Dock> {
+        docks
+            .iter()
+            .filter(|d| d.at.distance(self.pos) < t::DOCK_REACH)
+            .min_by(|a, b| a.at.distance(self.pos).total_cmp(&b.at.distance(self.pos)))
+    }
+}
+
 impl Drift {
     /// 지도에서 배 바닥(`#`·`:` 아닌 칸)과 짐(`GUARD_MARK`)을 읽는다. 바닥이 없으면 `None`.
     pub fn parse(rows: &[&str]) -> Option<Drift> {
@@ -2055,6 +2258,114 @@ impl Raider {
 mod tests {
     use super::*;
     use crate::heights::Heights;
+
+    /// 나룻배(T5, 0367): 누른 쪽으로 붙되 걷기의 0.8배를 넘지 않고, 손을 떼면 미끄러지다 선다.
+    #[test]
+    fn pilot_speeds_up_slides_and_stops() {
+        let rows = ["########", "#::::::#", "#::::::#", "#::::::#", "########"];
+        let pond = Pond::parse(&rows);
+        let mut p = Pilot::at(crate::map::cell_center(1, 2) + vec2(8.0, 0.0));
+        let dt = 1.0 / 60.0;
+        let mut top = 0.0f32;
+        for _ in 0..30 {
+            p.steer(vec2(1.0, 0.0), &pond, dt);
+            top = top.max(p.vel.length());
+        }
+        assert!(
+            top <= t::BOAT_SPEED + 0.01 && top > t::BOAT_SPEED * 0.8,
+            "{top}"
+        );
+        let at = p.pos;
+        p.steer(Vec2::ZERO, &pond, dt);
+        assert!(p.pos.x > at.x, "손을 떼도 조금 미끄러진다");
+        for _ in 0..120 {
+            p.steer(Vec2::ZERO, &pond, dt);
+        }
+        assert!(p.vel.length() < 1.0, "곧 선다");
+    }
+
+    /// 배는 물 칸으로만: 땅·얕은 물·갈대에 몸이 걸리면 그 축은 멈춘다(되튄다), 물살은 민다.
+    #[test]
+    fn pilot_stays_on_water_and_rides_the_current() {
+        let rows = [
+            "##########",
+            "#::::|:..#",
+            "#::::|:~.#",
+            "#))))))))#",
+            "##########",
+        ];
+        let pond = Pond::parse(&rows);
+        let dt = 1.0 / 60.0;
+        // 갈대(`|`)는 막는다.
+        let mut p = Pilot::at(vec2(48.0, 24.0));
+        for _ in 0..240 {
+            p.steer(vec2(1.0, 0.0), &pond, dt);
+        }
+        assert!(
+            p.pos.x + t::BOAT_HALF.0 <= 5.0 * TILE + 0.01,
+            "갈대 앞에서 멈춘다 {}",
+            p.pos
+        );
+        // 물살 칸 위에서 손을 놓으면 동쪽으로 흘러간다.
+        let mut q = Pilot::at(vec2(48.0, 56.0));
+        for _ in 0..60 {
+            q.steer(Vec2::ZERO, &pond, dt);
+        }
+        assert!(
+            q.pos.x > 48.0 + t::BOAT_CURRENT * 0.8,
+            "물살이 민다 {}",
+            q.pos
+        );
+        assert!(pond.fits(q.pos));
+        // 얕은 물(`~`)·땅은 배가 못 간다.
+        assert!(!pond.fits(vec2(7.0 * TILE + 8.0, 2.0 * TILE + 8.0)));
+        assert!(!pond.fits(vec2(8.0 * TILE + 8.0, 1.0 * TILE + 8.0)));
+    }
+
+    /// 나루의 못(T5): 배 댈 곳 다섯 · 내려서는 땅은 걷는 칸 · 선착(`b` 곁)에서 배로 모든 댈 곳에 간다 · 갈대밭 미로 한가운데의 모래톱도.
+    #[test]
+    fn ferry_pond_docks_are_reachable_by_boat() {
+        let rows = REGIONS[FERRY].rows;
+        let ds = docks(rows);
+        assert_eq!(ds.len(), 5, "배 댈 곳 다섯");
+        let grid: Vec<Vec<char>> = rows.iter().map(|r| r.chars().collect()).collect();
+        let at = |q: Vec2| grid[(q.y / TILE) as usize][(q.x / TILE) as usize];
+        for d in &ds {
+            assert_eq!(at(d.at), DOCK_MARK);
+            let c = at(d.land);
+            assert!(c != '#' && !is_deep(c), "{c}는 걷는 땅");
+            assert!(d.land.distance(d.at) <= 3.0 * TILE);
+        }
+        // 배로 다니는 너비 우선 탐색(4px 걸음, 배 몸이 들어가는 자리만).
+        let pond = Pond::parse(rows);
+        let home = ds
+            .iter()
+            .min_by(|a, b| a.at.x.total_cmp(&b.at.x).then(b.at.y.total_cmp(&a.at.y)))
+            .unwrap()
+            .at;
+        let step = 4.0;
+        let key = |q: Vec2| ((q.x / step).round() as i32, (q.y / step).round() as i32);
+        let mut seen = std::collections::HashSet::new();
+        let mut todo = std::collections::VecDeque::new();
+        seen.insert(key(home));
+        todo.push_back(home);
+        while let Some(q) = todo.pop_front() {
+            for d in [
+                vec2(step, 0.0),
+                vec2(-step, 0.0),
+                vec2(0.0, step),
+                vec2(0.0, -step),
+            ] {
+                let n = q + d;
+                if pond.fits(n) && seen.insert(key(n)) {
+                    todo.push_back(n);
+                }
+            }
+        }
+        for d in &ds {
+            assert!(seen.contains(&key(d.at)), "선착에서 배로 {}에 닿는다", d.at);
+        }
+    }
 
     /// 읽기(0342): 곁으로 걸어가 서고 → 적시고 → 만지고, 다 만졌다는 알림은 한 번뿐. 막혀도 `READ_WALK_MAX` 뒤엔 그 자리에 선다.
     #[test]

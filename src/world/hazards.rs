@@ -421,6 +421,7 @@ impl World {
     pub(super) fn stream_push_player(&mut self, dt: f32) {
         // 마을의 물길(0275, 우물 곁)은 그림만 — 쉬는 곳이라 밀지 않는다.
         if self.room.streams.is_empty()
+            || self.aboard
             || !self.player.on_foot()
             || !self.player.is_alive()
             || self.adv.place == crate::adventure::Place::Village

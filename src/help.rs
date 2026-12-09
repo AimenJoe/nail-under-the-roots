@@ -85,6 +85,11 @@ fn isle(p: &Profile) -> bool {
     crate::ventures::part(p, "ferry") >= 2
 }
 
+/// 나루의 밤이 끝났다(0367): 못의 선착에 배가 매여 있다.
+fn pond(p: &Profile) -> bool {
+    crate::ventures::done(p, "ferry")
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -145,9 +150,11 @@ pub enum Pic {
     /// 통나무(0365): 배 판자 위로 띠가 차고 → 굴러오는 통나무를 오는 쪽을 보고 쳐서 쪼갠다.
     Logs,
     Seeps,
+    /// 나룻배(0367): 물 위로 배를 몰아 기슭의 말뚝까지 → 내려선다.
+    Boat,
 }
 
-pub const TOPICS: [Topic; 36] = [
+pub const TOPICS: [Topic; 37] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -415,6 +422,14 @@ pub const TOPICS: [Topic; 36] = [
         pic: Pic::Seeps,
         gate: Some(isle),
     },
+    // 장대로 모는 나룻배(0367): 나루의 밤이 끝나면 못을 배로 다닌다.
+    Topic {
+        id: "boat",
+        title: |s| s.h_boat,
+        body: |s| s.h_boat_d,
+        pic: Pic::Boat,
+        gate: Some(pond),
+    },
 ];
 
 #[cfg(test)]
@@ -463,6 +478,14 @@ mod tests {
         assert!(!open(&p, "seeps"));
         crate::ventures::pass_part(&mut p, "ferry", 2);
         assert!(open(&p, "seeps"));
+        // 나룻배는 나루의 밤이 끝난 뒤(0367).
+        assert!(!open(&p, "boat"));
+        for id in ["dry", "jam", "ferry"] {
+            let v = crate::ventures::get(id).unwrap();
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+        }
+        assert!(open(&p, "boat"));
     }
 
     #[test]

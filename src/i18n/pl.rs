@@ -1732,4 +1732,7 @@ pub static PL: Strings = Strings {
     water4_n5: "Miru zapiera się drągiem i odpycha łódkę z powrotem do przystani.",
     h_seeps: "Tryskające dziury",
     h_seeps_d: "Z dziur na wyspie tryska woda i wyłażą z nich nadwodne stworzenia. Uderz w dziurę, by zasypać ją ziemią — trzy ciosy ją zatykają (ciężki cios albo wyskok liczą się podwójnie). Gdy woda wokół wzbiera, tryska słup wody — odsuń się. Zatkaj wszystkie trzy, a nastanie świt.",
+    h_boat: "Łódka",
+    h_boat_d: "Po nocy przy przeprawie przy pomoście na stawie przywiązana jest łódka. Wciśnij przycisk obok, by wsiąść, i steruj nią jak przy chodzeniu — nurt znosi łódkę, a trzciny i płycizny ją zatrzymują. Przy palu cumowniczym możesz wysiąść. W łódce nic cię nie dosięgnie.",
+    ia_moor: "{0} Wysiądź z łódki",
 };

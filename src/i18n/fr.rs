@@ -1732,4 +1732,7 @@ pub static FR: Strings = Strings {
     water4_n5: "Miru plante sa perche et repousse le bateau vers l'embarcadère.",
     h_seeps: "Trous jaillissants",
     h_seeps_d: "De l'eau jaillit des trous de l'île, et des bestioles du bord de l'eau en sortent. Frappe un trou pour le remplir de terre — trois coups le bouchent (un coup lourd ou un jaillissement compte double). Quand l'eau monte autour, un jet s'élève : écarte-toi. Bouche les trois et le jour se lève.",
+    h_boat: "La barque",
+    h_boat_d: "Après la nuit au bac, une barque est amarrée à l'embarcadère de l'étang. Appuie sur le bouton à côté pour monter, puis dirige-la comme en marchant — le courant pousse la barque, les roseaux et les hauts-fonds l'arrêtent. Arrive à un poteau d'amarrage pour descendre. Sur la barque, rien ne t'atteint.",
+    ia_moor: "{0} Descendre de la barque",
 };

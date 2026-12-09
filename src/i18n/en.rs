@@ -1732,4 +1732,7 @@ pub static EN: Strings = Strings {
     water4_n5: "Miru plants the pole and pushes the boat back toward the ferry landing.",
     h_seeps: "Welling holes",
     h_seeps_d: "Water wells up from holes on the island, and waterside critters crawl out. Hit a hole to pack it with dirt — three hits plug it (a heavy strike or an emerge counts as two). When the ground around it fills, a water spout shoots up, so step away. Plug all three and dawn breaks.",
+    h_boat: "Ferry boat",
+    h_boat_d: "After the night at the ferry, a boat is tied at the pond's pier. Press the button beside it to board, then steer it like walking — currents push the boat, and reeds and shallows stop it. Reach a mooring post to get off. Nothing can reach you on the boat.",
+    ia_moor: "{0} Get off the boat",
 };

@@ -209,7 +209,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 123] = [
+pub const LIST: [Entry; 124] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1066,6 +1066,13 @@ pub const LIST: [Entry; 123] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 나룻배 몰기",
+        desc: "나루의 밤이 끝난 뒤(`ferry` 끝) 나루 기슭(`4`)에서 — 낮. 선착 끝에 나룻배가 매여 있다(말뚝). 곁에서 버튼 「배에 오르기」 → 걷기 입력이 배를 몬다(걷기의 0.8배, 손을 떼면 조금 미끄러진다), 포포는 뱃머리에. 못 위쪽 물살은 동쪽, 가운데 물살은 서쪽으로 배를 민다. 남동쪽은 갈대밭 미로 — 한가운데 모래톱에 말뚝(댈 곳). 섬 서쪽·동쪽 기슭에도 말뚝. 말뚝 곁에서 「배에서 내리기」. 타고 있는 동안은 적이 닿지 않는다. 안내 탭 끝 「나룻배」. 확인: 몰기가 손에 붙는지(미끄러짐·빠르기), 물살이 읽히는지, 갈대에 걸리는 게 답답하지 않은지, 말뚝이 멀리서 보이는지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_water_pond),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1282,6 +1289,15 @@ fn prep_c2_water_drift(p: &mut crate::profile::Profile) {
 fn prep_c2_water_isle(p: &mut crate::profile::Profile) {
     prep_c2_water_drift(p);
     assert!(crate::lore::record_ferry_part(p, 2));
+}
+
+/// "M5 물가 숲: 나룻배 몰기": 섬에 닿은 뒤 구멍을 다 막아 나루의 밤이 끝났다(`ferry` 끝, 0367).
+fn prep_c2_water_pond(p: &mut crate::profile::Profile) {
+    prep_c2_water_isle(p);
+    assert!(crate::ventures::finish(
+        p,
+        crate::ventures::get("ferry").unwrap()
+    ));
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -4229,9 +4245,19 @@ mod tests {
             }
             let deep = crate::wild::cells_of(rows, crate::wild::DEEP_MARK);
             assert!(!deep.is_empty());
-            for d in &deep {
-                assert!(w.room.is_solid(*d, 3.0), "깊은 물 {d}는 막는다");
-                assert!(w.room.pools.contains(d), "깊은 물 {d}도 물로 굽는다");
+            // 깊은 물의 모든 글자(T5 — 배 댈 곳·갈대·물살도)는 막고 물로 굽는다.
+            for (y, r) in rows.iter().enumerate() {
+                for (x, c) in r.chars().enumerate() {
+                    if !crate::wild::is_deep(c) {
+                        continue;
+                    }
+                    let d = crate::map::cell_center(x, y);
+                    assert!(w.room.is_solid(d, 3.0), "깊은 물 {c} {d}는 막는다");
+                    assert!(
+                        w.room.pools.contains(&d) || w.room.stream_at(d).is_some(),
+                        "깊은 물 {c} {d}도 물로 굽는다"
+                    );
+                }
             }
             for q in crate::wild::cells_of(rows, crate::wild::POOL_MARK) {
                 assert!(!w.room.is_solid(q, 3.0), "얕은 물 {q}는 걷는다");

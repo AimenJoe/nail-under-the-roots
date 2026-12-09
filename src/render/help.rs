@@ -165,6 +165,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Diver => pic_diver(c),
         Pic::Logs => pic_logs(c),
         Pic::Seeps => pic_seeps(c),
+        Pic::Boat => pic_boat(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1887,5 +1888,65 @@ fn pic_seeps(c: PicCtx) {
             mark,
             1.0,
         );
+    }
+}
+
+/// 나룻배(0367): 물 위로 배를 몰아 오른쪽 기슭의 말뚝까지 → 내려서서 걷는다 → 처음부터.
+fn pic_boat(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    let water = Color::new(0.30, 0.50, 0.60, 1.0);
+    let ripple = Color::new(0.55, 0.74, 0.80, 1.0);
+    let bank = Color::new(0.36, 0.48, 0.26, 1.0);
+    let lip = Color::new(0.27, 0.37, 0.20, 1.0);
+    let shore = (w - 44.0).round();
+    draw_rectangle(6.0, y - 20.0, shore - 6.0, 26.0, water);
+    draw_rectangle(shore, y - 20.0, w - 6.0 - shore, 26.0, bank);
+    draw_rectangle(shore, y - 20.0, 2.0, 26.0, lip);
+    for k in 0..6 {
+        let x = (k as f32 * 23.0 + time * 8.0) % (shore - 18.0) + 8.0;
+        let yy = y - 15.0 + (k % 3) as f32 * 7.0;
+        draw_rectangle(x.round(), yy, 3.0, 1.0, ripple);
+    }
+    // 말뚝.
+    let post = vec2(shore - 3.0, y - 14.0);
+    draw_rectangle(
+        post.x - 1.0,
+        post.y - 1.0,
+        4.0,
+        12.0,
+        Color::new(0.24, 0.16, 0.10, 1.0),
+    );
+    draw_rectangle(post.x, post.y, 2.0, 10.0, Color::new(0.62, 0.45, 0.27, 1.0));
+    let ph = time % 4.2;
+    let (from, dock) = (26.0, shore - 20.0);
+    let go = 2.6;
+    let k = (ph / go).min(1.0);
+    let k = 1.0 - (1.0 - k) * (1.0 - k);
+    let x = from + (dock - from) * k;
+    let boat = vec2(x.round(), y - 4.0);
+    if ph < go {
+        // 물거품이 고물 뒤로.
+        for i in 0..3 {
+            let bx = boat.x - 18.0 - ((time * 6.0 + i as f32) % 3.0) * 3.0 - i as f32 * 3.0;
+            draw_rectangle(bx.round(), boat.y + 5.0 + i as f32, 2.0, 1.0, ripple);
+        }
+    }
+    if !crate::art::draw_water_art(crate::art::WATER_BOAT, boat + vec2(0.0, 7.0), false, WHITE) {
+        draw_rectangle(
+            boat.x - 14.0,
+            boat.y - 2.0,
+            28.0,
+            7.0,
+            Color::new(0.62, 0.45, 0.27, 1.0),
+        );
+    }
+    if ph < go + 0.3 {
+        nail(art, 0, 0, boat + vec2(-2.0, 1.0), false);
+    } else {
+        let walk = ((ph - go - 0.3) / 0.8).min(1.0);
+        let at = vec2(shore + 8.0 + walk * 18.0, y - 6.0);
+        nail(art, 0, 0, at, false);
     }
 }

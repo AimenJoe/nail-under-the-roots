@@ -1732,4 +1732,7 @@ pub static DE: Strings = Strings {
     water4_n5: "Miru stemmt die Stange ein und schiebt das Boot zurück zum Anleger.",
     h_seeps: "Quellende Löcher",
     h_seeps_d: "Aus den Löchern auf der Insel quillt Wasser, und Uferkrabbler kriechen heraus. Schlag auf ein Loch, um es mit Erde zu füllen — drei Treffer stopfen es (ein schwerer Hieb oder Auftauchen zählt doppelt). Steigt das Wasser rundherum, schießt eine Fontäne hoch: weich aus. Stopf alle drei, und der Tag bricht an.",
+    h_boat: "Das Stakboot",
+    h_boat_d: "Nach der Nacht an der Fähre liegt am Steg des Teichs ein Boot vertäut. Drück daneben die Taste, um einzusteigen, und steuere es wie beim Gehen — die Strömung treibt das Boot, Schilf und seichtes Wasser halten es auf. An einem Anlegepfahl kannst du aussteigen. Im Boot erreicht dich nichts.",
+    ia_moor: "{0} Aussteigen",
 };

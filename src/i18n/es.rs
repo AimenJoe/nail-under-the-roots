@@ -1732,4 +1732,7 @@ pub static ES: Strings = Strings {
     water4_n5: "Miru clava la pértiga y empuja la barca de vuelta al embarcadero.",
     h_seeps: "Agujeros que brotan",
     h_seeps_d: "De los agujeros de la isla brota agua y salen bichos de la orilla. Golpea un agujero para rellenarlo de tierra: tres golpes lo tapan (un golpe fuerte o emerger cuentan como dos). Cuando el agua sube alrededor, sale un chorro: apártate. Tapa los tres y amanece.",
+    h_boat: "La barca",
+    h_boat_d: "Tras la noche en el embarcadero, hay una barca amarrada en el muelle del estanque. Pulsa el botón a su lado para subir y guíala como si caminaras: la corriente empuja la barca, y los juncos y las zonas poco profundas la frenan. Llega a un poste de amarre para bajar. En la barca nada te alcanza.",
+    ia_moor: "{0} Bajar de la barca",
 };
