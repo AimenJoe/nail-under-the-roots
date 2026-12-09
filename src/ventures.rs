@@ -34,7 +34,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 6] = [
+pub const VENTURES: [Venture; 8] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -92,6 +92,27 @@ pub const VENTURES: [Venture; 6] = [
         keeper: false,
         reveals: &[(WATER, Know::Seen)],
         opens: &["hill-water"],
+    },
+    // 2. 물가 숲(M5, `regions.md` "물가 숲"): 마른 개울의 물소리 — 나루지기 미루와 말하면 시작, 읽을 것 셋을 다 읽으면 끝
+    // (앱이 `read_done`에서 끝낸다 — 월드가 알리는 일이 아니다).
+    Venture {
+        id: "dry",
+        site: WATER,
+        after: Some("mark"),
+        ends: None,
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 걸린 가지(W-3): 개울을 거슬러 둑 밑으로 — 그 지도를 만들 때 끝낼 길을 더한다.
+    Venture {
+        id: "jam",
+        site: WATER,
+        after: Some("dry"),
+        ends: None,
+        keeper: false,
+        reveals: &[],
+        opens: &[],
     },
 ];
 
@@ -267,7 +288,13 @@ mod tests {
         assert_eq!(p.count(&atlas::place_key("hill")), Know::Done as u32);
         assert_eq!(p.count(&atlas::place_key("water")), Know::Seen as u32);
         assert!(p.flag(&atlas::path_key("hill-water")));
-        assert!(current(&p).is_none());
+        assert_eq!(current(&p).map(|v| v.id), Some("dry"), "다음은 물가 숲");
+        assert!(finish(&mut p, get("dry").unwrap()));
+        assert!(
+            p.count(&atlas::place_key("water")) < Know::Done as u32,
+            "물가 숲은 마른 개울 하나로 다 보지 않는다"
+        );
+        assert_eq!(current(&p).map(|v| v.id), Some("jam"));
     }
 
     #[test]

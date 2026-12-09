@@ -178,7 +178,11 @@ impl App {
     /// 모모는 `tracks`가 끝나면 월드의 자리를 비우므로, 그 전의 자리에서 장면 배우로 선다.
     pub(super) fn meet_folk(&mut self, who: crate::lore::Folk) {
         use crate::lore::Meet;
-        let m = crate::lore::meet(who, &self.world.adv.lore);
+        let m = crate::lore::meet(
+            who,
+            crate::lore::site_of(self.world.adv.region),
+            &self.world.adv.lore,
+        );
         let c = match m {
             Meet::RamiFirst => cutscene::hill_rami(&self.world),
             Meet::RamiChat => {
@@ -193,6 +197,15 @@ impl App {
                 cutscene::hill_dudu_chat(&self.world, self.folk_n - 1)
             }
             Meet::RamiPaths => cutscene::hill_paths_ask(&self.world),
+            Meet::MiruFirst => cutscene::water_miru(&self.world),
+            Meet::MiruChat => {
+                self.folk_n += 1;
+                cutscene::water_miru_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::MomoWait => {
+                self.folk_n += 1;
+                cutscene::water_momo_chat(&self.world, self.folk_n - 1)
+            }
             Meet::RamiBoard => {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)
@@ -264,9 +277,11 @@ impl App {
         let Some(r) = READS.get(read) else {
             return;
         };
-        // 이 읽기가 든 묶음(낯선 씨앗 셋 · 언덕 꽃 셋, 0354)을 이것으로 다 읽었나.
+        // 이 읽기가 든 묶음(낯선 씨앗 셋 · 언덕 꽃 셋 0354 · 마른 개울 셋 M5)을 이것으로 다 읽었나.
         let set: &[usize] = if crate::lore::BLOOMS.contains(&read) {
             &crate::lore::BLOOMS
+        } else if crate::lore::DRY.contains(&read) {
+            &crate::lore::DRY
         } else {
             &SEEDS
         };
@@ -280,10 +295,25 @@ impl App {
                 fresh |= crate::ventures::finish(&mut self.profile, v);
             }
         }
+        // 마른 개울의 셋을 다 읽으면 `dry`가 끝난다(W-2 — 물은 사라진 게 아니라 딴 데로 간다).
+        let dry = crate::lore::DRY.contains(&read);
+        if dry
+            && crate::lore::DRY
+                .iter()
+                .all(|&k| k == read || self.world.adv.lore.found(k))
+        {
+            if let Some(v) = crate::ventures::get("dry") {
+                fresh |= crate::ventures::finish(&mut self.profile, v);
+            }
+        }
         self.sync_lore();
         let seeds_done = !before && seeds(&self.world.adv.lore);
         if fresh && self.recording() {
             self.save_profile();
+        }
+        if dry {
+            self.play(cutscene::water_reading(&self.world, read, seeds_done));
+            return;
         }
         self.play(cutscene::hill_reading(&self.world, read, seeds_done));
     }

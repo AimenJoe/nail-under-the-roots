@@ -1747,7 +1747,6 @@ impl Portrait {
         faces: 4,
     };
     /// 미루(M5): 칸 51~54(조금 불안한 보통·기쁨·걱정·뿌듯함 — 뿌듯함은 결의 자리).
-    #[allow(dead_code)]
     pub const MIRU: Portrait = Portrait {
         first: 51,
         faces: 4,

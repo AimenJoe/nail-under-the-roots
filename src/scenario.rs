@@ -204,7 +204,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 115] = [
+pub const LIST: [Entry; 116] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1006,9 +1006,16 @@ pub const LIST: [Entry; 115] = [
     Entry {
         cat: Cat::Ch2,
         name: "M5 물가 숲: 나루 기슭",
-        desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 곁에 나루지기 미루와 자갈에 얹힌 나룻배. 확인: 배가 마른 바닥 곁에 놓여 읽히는지.",
+        desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 곁에 나루지기 미루와 자갈에 얹힌 나룻배, 아래 나룻가에 낚싯대를 드리운 모모. 미루에게 말을 걸면 W-1(이름 카드 · 바위 밑 물소리 · 카메라가 모모에게 갔다 온다) — 그 뒤 읽을 것 셋이 열린다. 확인: 배가 마른 바닥 곁에 놓여 읽히는지, W-1의 말 차례와 카메라.",
         scenario: Scenario::Ch2Water(Some('3')),
         prep: Some(prep_c2_atlas_grown),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 마른 개울 읽기",
+        desc: "미루를 만난 뒤(`dry` 하는 중)의 남쪽 물고기 웅덩이 곁에서. 읽을 것 셋(북쪽 넘치는 웅덩이 · 여기 물고기 · 동쪽 바위 밑 소리)이 반짝이고, 웅덩이엔 같은 쪽으로 머리를 둔 물고기 셋. 셋을 다 읽으면 마지막 읽기 끝에 한마디 더 — `dry` 끝. 확인: 물고기가 마른 쪽(위)을 보는지, 바위 밑 소리에서 포포가 틀렸다 고치는 차례.",
+        scenario: Scenario::Ch2Water(Some('6')),
+        prep: Some(prep_c2_water_dry),
     },
 ];
 
@@ -1171,6 +1178,12 @@ fn prep_c2_atlas_grown(p: &mut crate::profile::Profile) {
     p.set_count(&ev_key("stork"), 2);
     p.set_count(&ev_key("mark"), 2);
     p.set(&path_key("hill-water"));
+}
+
+/// M5 마른 개울 읽기: 언덕을 다 푼 기록 + 미루를 만났다(`dry` 하는 중 — 읽을 것 셋이 열린다).
+fn prep_c2_water_dry(p: &mut crate::profile::Profile) {
+    prep_c2_atlas_grown(p);
+    crate::ventures::start(p, crate::ventures::get("dry").unwrap());
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -3545,7 +3558,11 @@ mod tests {
             Some(crate::adventure::Interact::Meet(crate::lore::Folk::Dudu))
         );
         assert_eq!(
-            crate::lore::meet(crate::lore::Folk::Dudu, &w.adv.lore),
+            crate::lore::meet(
+                crate::lore::Folk::Dudu,
+                crate::lore::site_of(w.adv.region),
+                &w.adv.lore
+            ),
             crate::lore::Meet::DuduChat
         );
         assert!(
@@ -3593,7 +3610,7 @@ mod tests {
         );
         assert!(w.companion.is_none());
         // 말을 걸었다: 기록이 herd를 시작하고 앱이 Lore를 넣는다(`App::sync_lore`).
-        let m = crate::lore::meet(Folk::Momo, &w.adv.lore);
+        let m = crate::lore::meet(Folk::Momo, crate::lore::site_of(w.adv.region), &w.adv.lore);
         assert!(crate::lore::record_meet(&mut p, m));
         w.adv.lore = Lore::of(&p);
         w.sync_companion();

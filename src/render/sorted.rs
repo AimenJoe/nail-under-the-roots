@@ -603,8 +603,15 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 }
                 // 황새는 표에 서지 않는다 — 몸은 월드의 주인이 그린다(0352).
                 crate::lore::Folk::Dudu => return,
+                crate::lore::Folk::Miru => art::MIRU_ROW,
             };
-            draw_critter_at(art, row, at, left, false, w.time);
+            // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
+            let fishing = who == crate::lore::Folk::Momo
+                && crate::lore::site_of(w.adv.region) == Some(crate::atlas::WATER);
+            draw_critter_at(art, row, at, left && !fishing, false, w.time);
+            if fishing && !shadow_pass() {
+                crate::render::wild::draw_fishing_rod(at, w.time);
+            }
         }
         Drawable::Neighbor(i) => {
             let n = &w.neighbors[i];

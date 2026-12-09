@@ -2,7 +2,7 @@
 //! 누가 어디에 서 있고 어느 읽을 것이 아직 남았는지는 **기록의 함수** `Lore::of` — 월드는 기록을 모르고 이 값만 든다
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
-use crate::atlas::{self, HEAD, HILL};
+use crate::atlas::{self, HEAD, HILL, WATER};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 
@@ -18,6 +18,8 @@ pub enum Folk {
     /// 황새 두두(0352): 둥지를 푼 뒤 외나무 아래에서 둥지를 다시 짓는다. 말을 걸면 부리를 딱딱 — 포포가 옮긴다.
     /// 서 있는 자리는 표(`STANDS`)가 아니라 월드의 주인(`World::keeper_calm_at`).
     Dudu,
+    /// 미루: 물가 숲 아랫마을의 나루지기 수달(M5). 마른 개울 가 누운 배 곁에서 애를 태운다(W-1).
+    Miru,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -32,7 +34,7 @@ pub struct Read {
     pub open: fn(&Lore) -> bool,
 }
 
-pub const READS: [Read; 8] = [
+pub const READS: [Read; 11] = [
     // 햇볕 언덕(`tracks`): 낯선 씨앗 셋(어귀·큰 풀밭·들판 가)과 맴도는 발자국.
     Read {
         id: "hill.seed.mouth",
@@ -84,6 +86,25 @@ pub const READS: [Read; 8] = [
         mark: 'z',
         open: |l| l.grown(2) >= crate::errands::GROW_FULL,
     },
+    // 물가 숲 마른 개울(`dry`, W-2): 넘치는 웅덩이 · 물 없는 쪽으로 몰린 물고기 · 바위 밑 물소리. 미루와 말한 뒤에야 읽힌다.
+    Read {
+        id: "water.pool",
+        site: WATER,
+        mark: 'x',
+        open: |l| l.stage("dry") >= Stage::Doing,
+    },
+    Read {
+        id: "water.fish",
+        site: WATER,
+        mark: 'y',
+        open: |l| l.stage("dry") >= Stage::Doing,
+    },
+    Read {
+        id: "water.rock",
+        site: WATER,
+        mark: 'z',
+        open: |l| l.stage("dry") >= Stage::Doing,
+    },
 ];
 
 /// 맴도는 발자국(`READS` 번호): 읽으면 모모가 들판에 와 있다.
@@ -96,6 +117,8 @@ pub const HOME_KEY: &str = "c2.met.hill.home";
 pub const SEEDS: [usize; 3] = [0, 1, 2];
 /// 씨앗 자리에 핀 언덕 꽃 셋(`READS` 번호, `SEEDS`와 같은 차례 — 고르는 일 0354).
 pub const BLOOMS: [usize; 3] = [5, 6, 7];
+/// 마른 개울의 읽을 것 셋(`READS` 번호): 웅덩이 · 물고기 · 바위 밑 소리. 셋을 다 읽으면 `dry`가 끝난다.
+pub const DRY: [usize; 3] = [8, 9, 10];
 
 pub fn find_key(id: &str) -> String {
     format!("c2.find.{id}")
@@ -109,7 +132,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 7] = [
+pub const STANDS: [Stand; 9] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -158,6 +181,19 @@ pub const STANDS: [Stand; 7] = [
         site: HEAD,
         mark: 'Z',
         here: |l| l.stage("mark") == Stage::Done,
+    },
+    // 물가 숲(M5): 나루지기 미루는 누운 배 곁에(W-1). 모모는 물 없는 나룻가에 앉아 기다린다(먼저 와 있었다).
+    Stand {
+        who: Folk::Miru,
+        site: WATER,
+        mark: 'W',
+        here: |_| true,
+    },
+    Stand {
+        who: Folk::Momo,
+        site: WATER,
+        mark: 'O',
+        here: |l| l.stage("jam") < Stage::Done,
     },
 ];
 
@@ -325,11 +361,27 @@ pub enum Meet {
     RamiBoard,
     /// 풀린 뒤의 황새(0352): 딱딱(차례로).
     DuduChat,
+    /// 나루지기 미루와 처음(W-1): `dry`가 시작된다 — 읽을 것 셋이 열린다.
+    MiruFirst,
+    /// 그 뒤의 미루: 짧은 한마디(차례로).
+    MiruChat,
+    /// 물가 숲 나룻가의 모모: 기다리는 중(차례로).
+    MomoWait,
 }
 
-pub fn meet(who: Folk, l: &Lore) -> Meet {
+/// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
+pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
+    if site == Some(WATER) {
+        match who {
+            Folk::Miru if l.stage("dry") == Stage::NotYet => return Meet::MiruFirst,
+            Folk::Miru => return Meet::MiruChat,
+            Folk::Momo => return Meet::MomoWait,
+            _ => {}
+        }
+    }
     let back = l.stage("mark") == Stage::Done;
     match who {
+        Folk::Miru => Meet::MiruChat,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
         Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
@@ -347,7 +399,10 @@ pub fn meet(who: Folk, l: &Lore) -> Meet {
 pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
     let (id, start) = match m {
         Meet::RamiFirst => ("tracks", true),
-        Meet::RamiChat | Meet::RamiBoard | Meet::DuduChat => return false,
+        Meet::RamiChat | Meet::RamiBoard | Meet::DuduChat | Meet::MiruChat | Meet::MomoWait => {
+            return false
+        }
+        Meet::MiruFirst => ("dry", true),
         Meet::Home => return p.set(HOME_KEY),
         Meet::RamiPaths => return crate::errands::ask_paths(p),
         Meet::MomoFirst => ("tracks", false),
@@ -484,7 +539,7 @@ mod tests {
         );
         let l = Lore::of(&p);
         for who in [Folk::Bori, Folk::Momo, Folk::Rami] {
-            assert_eq!(meet(who, &l), Meet::Home, "{who:?}");
+            assert_eq!(meet(who, None, &l), Meet::Home, "{who:?}");
         }
         assert!(!board_at(HEAD, &l));
         assert!(record_meet(&mut p, Meet::Home));
@@ -492,13 +547,16 @@ mod tests {
         let l = Lore::of(&p);
         assert_eq!(at(&p, HEAD), vec![(Folk::Rami, 'Z')]);
         assert_eq!(
-            meet(Folk::Rami, &l),
+            meet(Folk::Rami, None, &l),
             Meet::RamiPaths,
             "귀환 뒤 처음엔 샛길 부탁"
         );
         assert!(record_meet(&mut p, Meet::RamiPaths));
         let l = Lore::of(&p);
-        assert_eq!((meet(Folk::Rami, &l), l.paths()), (Meet::RamiBoard, 1));
+        assert_eq!(
+            (meet(Folk::Rami, None, &l), l.paths()),
+            (Meet::RamiBoard, 1)
+        );
         assert!(board_at(HEAD, &l) && !board_at(HILL, &l));
     }
 
@@ -507,7 +565,7 @@ mod tests {
     fn tracks_runs_through_rami_the_reads_and_momo() {
         let mut p = Profile::default();
         let l = Lore::of(&p);
-        assert_eq!(meet(Folk::Rami, &l), Meet::RamiFirst);
+        assert_eq!(meet(Folk::Rami, None, &l), Meet::RamiFirst);
         let here = |p: &Profile| {
             stands_at(HILL, &Lore::of(p))
                 .map(|s| s.0)
@@ -517,19 +575,19 @@ mod tests {
         assert!(record_meet(&mut p, Meet::RamiFirst));
         assert_eq!(ventures::stage(&p, "tracks"), Stage::Doing);
         assert!(!record_meet(&mut p, Meet::RamiFirst), "한 번");
-        assert_eq!(meet(Folk::Rami, &Lore::of(&p)), Meet::RamiChat);
+        assert_eq!(meet(Folk::Rami, None, &Lore::of(&p)), Meet::RamiChat);
         assert_eq!(unread_at(HILL, &Lore::of(&p)).count(), 4);
         p.set(&find_key(READS[CIRCLING].id));
         assert_eq!(unread_at(HILL, &Lore::of(&p)).count(), 3);
         assert_eq!(here(&p), vec![Folk::Rami, Folk::Momo]);
-        let m = meet(Folk::Momo, &Lore::of(&p));
+        let m = meet(Folk::Momo, None, &Lore::of(&p));
         assert!(record_meet(&mut p, m));
         assert!(ventures::done(&p, "tracks"));
         // 둥지 어귀의 모모(H-4): 말을 걸면 `herd`가 시작되고, 자리를 떠나 동행이 된다. 지키기는 그때부터 열린다.
         assert_eq!(here(&p), vec![Folk::Rami, Folk::Momo]);
         assert!(!guard_open(Some(HILL), &Lore::of(&p)));
         assert_eq!(companion_at(HILL, &Lore::of(&p)), None);
-        let m = meet(Folk::Momo, &Lore::of(&p));
+        let m = meet(Folk::Momo, None, &Lore::of(&p));
         assert_eq!(m, Meet::MomoHerd);
         assert!(record_meet(&mut p, m));
         assert_eq!(ventures::stage(&p, "herd"), Stage::Doing);
@@ -545,5 +603,35 @@ mod tests {
         assert!(companion_at(HILL, &Lore::of(&p)).is_some());
         assert!(ventures::finish(&mut p, ventures::get("stork").unwrap()));
         assert_eq!(companion_at(HILL, &Lore::of(&p)), None);
+    }
+
+    /// 물가 숲 W-1·W-2(M5): 미루와 처음 말하면 `dry`가 시작되고 읽을 것 셋이 열린다.
+    /// 모모는 언덕과 달리 물가에선 기다리기만 한다 — 같은 사람, 자리마다 다른 일.
+    #[test]
+    fn dry_opens_with_miru_and_momo_waits() {
+        let mut p = Profile::default();
+        for v in VENTURES.iter().take_while(|v| v.id != "dry") {
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        let l = Lore::of(&p);
+        assert_eq!(ventures::current(&p).map(|v| v.id), Some("dry"));
+        assert_eq!(
+            unread_at(WATER, &l).count(),
+            0,
+            "미루를 만나기 전엔 닫혀 있다"
+        );
+        let folk: Vec<_> = stands_at(WATER, &l).map(|(f, _)| f).collect();
+        assert_eq!(folk, vec![Folk::Miru, Folk::Momo]);
+        assert_eq!(meet(Folk::Momo, Some(WATER), &l), Meet::MomoWait);
+        assert!(!record_meet(&mut p, Meet::MomoWait));
+        let m = meet(Folk::Miru, Some(WATER), &l);
+        assert_eq!(m, Meet::MiruFirst);
+        assert!(record_meet(&mut p, m));
+        assert_eq!(ventures::stage(&p, "dry"), Stage::Doing);
+        let l = Lore::of(&p);
+        assert_eq!(meet(Folk::Miru, Some(WATER), &l), Meet::MiruChat);
+        let open: Vec<usize> = unread_at(WATER, &l).map(|(i, _)| i).collect();
+        assert_eq!(open, DRY.to_vec());
     }
 }

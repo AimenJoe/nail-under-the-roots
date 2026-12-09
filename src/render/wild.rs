@@ -448,6 +448,11 @@ pub(super) fn draw_reads(w: &World) {
             }
         } else if crate::lore::BLOOMS.contains(&i) {
             // 언덕 꽃(0354): 그림은 씨앗 자리의 자람이 맡는다(아래) — 반짝만.
+        } else if crate::lore::DRY.contains(&i) {
+            // 마른 개울(W-2): 웅덩이·바위는 지형이 그린다 — 반짝만. 물고기는 남쪽 웅덩이에 늘 몰려 있다.
+            if i == crate::lore::DRY[1] {
+                draw_crowded_fish(c, w.time);
+            }
         } else if open || reading {
             draw_read_seed(c);
         } else if crate::lore::SEEDS.contains(&i) {
@@ -461,6 +466,43 @@ pub(super) fn draw_reads(w: &World) {
         if open {
             draw_read_glint(c - vec2(-3.0, 5.0), w.time + i as f32 * 0.53);
         }
+    }
+}
+
+const FISH: Color = Color::new(0.86, 0.58, 0.30, 1.0);
+const FISH_LIT: Color = Color::new(0.99, 0.86, 0.58, 1.0);
+
+/// 마른 나룻가의 낚싯대(W-1): 손에서 동쪽 위로 뻗은 대 + 끝에서 바닥까지 늘어진 줄(느리게 흔들린다).
+/// 모두 불투명한 점(KB 픽셀 노트 — 반투명 선은 바닥과 섞여 흐려진다).
+pub fn draw_fishing_rod(at: Vec2, t: f32) {
+    const ROD: Color = Color::new(0.46, 0.31, 0.18, 1.0);
+    const LINE: Color = Color::new(0.82, 0.80, 0.72, 1.0);
+    let hand = (at + vec2(4.0, -5.0)).round();
+    let tip = (at + vec2(15.0, -13.0)).round();
+    draw_line(hand.x, hand.y, tip.x, tip.y, 1.0, ROD);
+    let sway = ((t * 1.3).sin() * 1.0).round();
+    let end = vec2(tip.x + 1.0 + sway, at.y + 4.0);
+    draw_line(tip.x + 0.5, tip.y, end.x + 0.5, end.y, 1.0, LINE);
+}
+
+/// 물 없는 쪽(북쪽, 개울 위)으로 머리를 둔 물고기 셋(W-2 "몰려 있는 물고기"): 읽을 것 `y` 곁 웅덩이(두 칸 오른쪽·한 칸 아래)의
+/// 물속 그림자. 몸 2×5 + 위쪽 머리의 밝은 점 + 꼬리 지느러미가 느리게 흔들린다. 불투명 색만(KB).
+fn draw_crowded_fish(read: Vec2, t: f32) {
+    // 위에서 본 물고기 셋, 모두 머리를 북쪽(물이 오던 마른 쪽)으로: 따뜻한 몸 + 밝은 등줄 + 갈라진 꼬리.
+    // 물빛 위에서 몸이 밝아야 "물고기"로 읽힌다 — 어두운 점은 가지·돌로 읽혔다(스크린숏).
+    let pool = read + vec2(32.0, 14.0);
+    for (k, off) in [vec2(-7.0, 1.0), vec2(0.0, -3.0), vec2(7.0, 2.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let p = (pool + off).round();
+        let sway = ((t * 2.2 + k as f32 * 1.9).sin() * 1.2).round();
+        draw_rectangle(p.x, p.y - 4.0, 1.0, 1.0, FISH_LIT);
+        draw_rectangle(p.x - 1.0, p.y - 3.0, 3.0, 3.0, FISH);
+        draw_rectangle(p.x, p.y - 3.0, 1.0, 3.0, FISH_LIT);
+        draw_rectangle(p.x, p.y, 1.0, 1.0, FISH);
+        draw_rectangle(p.x - 1.0 + sway, p.y + 1.0, 1.0, 1.0, FISH);
+        draw_rectangle(p.x + 1.0 + sway, p.y + 1.0, 1.0, 1.0, FISH);
     }
 }
 
@@ -1256,8 +1298,8 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
     }
 }
 
-/// 물가 숲 수달 마을의 집(`wild::HOUSE_MARK` = 문 칸, 그 위 3×2 벽 칸이 집, M5). 물가의 것 그림(프롬프트 4)이 오기 전의
-/// 코드 대역: 짚 지붕을 얹은 나무 오두막 + 둥근 문 + 작은 창. 불투명 색만(KB — 보통 섞기의 반투명은 바닥 위에서 얼룩이 된다).
+/// 물가 숲 수달 마을의 집(`wild::HOUSE_MARK` = 문 칸, 그 위 3×2 벽 칸이 집, M5): 물가의 것 그림(`water.png`). 그림이 없으면
+/// 코드 그림: 짚 지붕을 얹은 나무 오두막 + 둥근 문 + 작은 창. 불투명 색만(KB — 보통 섞기의 반투명은 바닥 위에서 얼룩이 된다).
 pub(super) fn draw_otter_houses(w: &World) {
     for door in w.errand_marks(crate::wild::HOUSE_MARK) {
         draw_otter_house(door);
