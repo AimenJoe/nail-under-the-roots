@@ -827,7 +827,7 @@ pub static PL: Strings = Strings {
     doto_v3: "Pod korzeniami Wielkiego Drzewa też zakopałem żołądź. Gdzie dokładnie? ...Drzewo na pewno zapamięta.",
     doto_after_v1: "Tam, gdzie coś mi umknęło, mogę zostawić znak. Nie muszę wszystkiego pamiętać sam.",
     doto_after_v2: "Gdy zakopiesz nasiono, trzeba poczekać. Jeszcze lepiej, jeśli ktoś czuwa razem z tobą.",
-    doto_after_v3: "Pod Wielkim Drzewem też zostawiłem znak. Tym razem nawet ja powinienem je znaleźć.",
+    doto_after_v3: "Oznaczę miejsce, w którym następnym razem coś zakopię. Później poszukamy tego razem.",
     bori_t_doto: "Doto wrócił? Ten urwis zakopał kiedyś moje zimowe zapasy i zapomniał gdzie. Hehe.",
     momo_t_doto: "Doto dał mi żołądź. Kazał go kiedyś zakopać. Jak o nim zapomnę, wyrośnie drzewo.",
     popo_doto: "Doto przyszedł do wioski! Już wszędzie wykopał dołki.",
