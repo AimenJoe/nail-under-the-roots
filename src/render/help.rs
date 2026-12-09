@@ -163,6 +163,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Together => pic_together(c),
         Pic::Guard => pic_guard(c),
         Pic::Diver => pic_diver(c),
+        Pic::Logs => pic_logs(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1147,6 +1148,80 @@ fn pic_water(c: PicCtx) {
         );
     }
     critter(art, Kind::Strider, F::STRIKE, strider, true, WHITE);
+}
+
+/// 통나무(0365): 배 판자 위로 띠가 오른쪽(흐르는 쪽)에서 차고 → 통나무가 굴러오고 → Naïl이 오는 쪽을 보고 닿기 직전에
+/// 쳐서 쪼갠다(나뭇조각이 튄다). 판자·통나무는 게임과 같은 색·꼴(`render/wild.rs`).
+fn pic_logs(c: PicCtx) {
+    let PicCtx {
+        art,
+        w,
+        time,
+        y,
+        mark,
+        ..
+    } = c;
+    let (x0, x1) = (6.0, w - 6.0);
+    // 판자 셋.
+    for r in 0..3 {
+        let yy = y - 14.0 + r as f32 * 6.0;
+        draw_rectangle(x0, yy, x1 - x0, 6.0, Color::new(0.36, 0.24, 0.15, 1.0));
+        draw_rectangle(x0, yy, x1 - x0, 5.0, Color::new(0.60, 0.43, 0.27, 1.0));
+        draw_rectangle(x0, yy, x1 - x0, 1.0, Color::new(0.70, 0.52, 0.33, 1.0));
+    }
+    let at = vec2(x0 + 20.0, y);
+    let lane = y - 7.0;
+    let ph = time % 3.4;
+    let warn = 1.2;
+    let hit_x = at.x + 16.0 + t::LOG_HALF_LEN;
+    if ph < warn {
+        let k = (ph / (warn - t::TELE_FULL_HOLD)).min(1.0);
+        fx::draw_tele_lane(vec2(x1 - 2.0, lane), vec2(x0 + 2.0, lane), 5.0, k);
+        nail(art, 0, 0, at, false);
+        return;
+    }
+    let roll = ph - warn;
+    let lx = x1 - 2.0 - roll * 110.0;
+    if lx > hit_x {
+        fx::draw_tele_lane(
+            vec2(lx - t::LOG_HALF_LEN, lane),
+            vec2(x0 + 2.0, lane),
+            5.0,
+            1.0,
+        );
+        super::wild::draw_log(vec2(lx, lane), roll * 40.0);
+        nail(art, 0, 0, at, false);
+        return;
+    }
+    // 쪼갠다: 치는 칸 → 조각 둘이 위아래로 갈라져 튀고 나뭇조각이 흩어진다.
+    let k = ((hit_x - lx) / 60.0).min(1.0);
+    let striking = k < 0.3;
+    nail(art, if striking { 0 } else { 5 }, 1, at, false);
+    if striking {
+        actors::draw_claw_marks(
+            at + vec2(2.0, 0.0),
+            vec2(1.0, 0.0),
+            16.0,
+            k / 0.3,
+            false,
+            mark,
+            1.0,
+        );
+    }
+    let fade = 1.0 - k;
+    if fade > 0.05 {
+        let half = |dy: f32, col: Color| {
+            let q = vec2(hit_x + 4.0 + k * 10.0, lane + dy * (1.0 + k * 10.0));
+            draw_rectangle(q.x.round() - 6.0, q.y.round() - 2.0, 12.0, 4.0, col);
+        };
+        half(-1.0, super::wild::LOG_BARK);
+        half(1.0, super::wild::LOG_BARK_DARK);
+        for i in 0..6 {
+            let a = i as f32 / 6.0 * std::f32::consts::TAU;
+            let q = vec2(hit_x, lane) + vec2(a.cos(), a.sin() * 0.7) * (4.0 + k * 22.0);
+            draw_rectangle(q.x.round(), q.y.round(), 2.0, 1.0, super::wild::LOG_END);
+        }
+    }
 }
 
 /// 물방개(0363): 웅덩이 곁의 Naïl이 그냥 두 번 치면 물만 튀고(등과 눈만 보인 채 그대로) → 모아서 강타로

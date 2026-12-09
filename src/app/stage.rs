@@ -610,6 +610,8 @@ impl App {
             // 들판의 굴 어귀(0355).
             Interact::Cave => self.world.enter_cave(),
             Interact::RootDoor => self.world.use_root_door(),
+            // 나룻배(0365).
+            Interact::Boat => self.world.use_boat(),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
@@ -1244,6 +1246,8 @@ impl App {
             Interact::Camp(_, CampThing::Hop) => s.ia_look,
             Interact::Cave => s.ia_cave,
             Interact::RootDoor => s.ia_out,
+            Interact::Boat if self.world.drift.is_some() => s.ia_land,
+            Interact::Boat => s.ia_board,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

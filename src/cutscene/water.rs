@@ -10,7 +10,8 @@
 //! - `washed`: W-3 끝 — 나루에 닿은 뒤(앱이 `jam`을 끝낸다). 떠내려간 내레이션과 포포의 한마디.
 //! - `night`: W-4 — 나루의 야영 자리에서 쉰 뒤(앱이 `ferry`를 시작한다). 미루가 둑 얘기에 펄쩍 뛰고, 밤이 내리며(`Step::Night`)
 //!   물이 밑에서 차오른다. 카메라가 선착의 짐으로 갔다 온다 — 장면이 끝나면 짐 지키기(첫 토막).
-//! - `rope`: W-4b — 짐을 지킨 뒤(첫 토막을 넘겼다, 0364). 밧줄이 풀려 배가 떠내려간다.
+//! - `rope`: W-4b — 짐을 지킨 뒤(첫 토막을 넘겼다, 0364). 밧줄이 풀려 배가 떠내려간다 — 끝에 배에 오른다(`Cue::Boat`, 0365).
+//! - `ashore`: 떠내려가는 배의 짐을 지킨 뒤(둘째 토막, 0365). 배가 섬에 얹혀 — 끝에 섬으로 내린다(`Cue::Boat`).
 //! - `daru_chat`: 둑 위의 다루(닿지 않는 자리 — 오르는 턱이 열리면 `weir`에서 바뀐다).
 //!
 //! 미루·모모·다루·포포의 몸은 월드가 그린다(배우는 말만 한다).
@@ -198,6 +199,28 @@ pub fn rope(w: &World) -> Cutscene {
             n(|s| s.water4_n2),
             s(Popo, Wo, |s| s.water4_7),
             s(Miru, D, |s| s.water4_8),
+            // 배에 오른다(0365): 어두워졌다가 떠내려가는 배 위 — 둘째 토막.
+            Beat::Do(Step::Cue {
+                cue: Cue::Boat,
+                at: w.player.pos,
+            }),
+            Beat::Do(Step::Wait(0.6)),
+        ],
+    )
+}
+
+/// W-4 둘째 토막 끝(0365): 배가 섬 기슭에 얹힌다 — 어두워졌다가 섬의 서쪽 기슭(나루 지도의 `3`).
+pub fn ashore(w: &World) -> Cutscene {
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+            n(|s| s.water4_n3),
+            Beat::Do(Step::Cue {
+                cue: Cue::Boat,
+                at: w.player.pos,
+            }),
+            Beat::Do(Step::Wait(0.6)),
         ],
     )
 }

@@ -144,6 +144,8 @@ pub enum Scenario {
     /// 2장 M5-2: 물가 숲 ③ 둑 밑(`wild::DAM`) · ② 나루와 못(`wild::FERRY`). 글자가 있으면 그 표시 자리에서.
     Ch2Dam(Option<char>),
     Ch2Ferry(Option<char>),
+    /// 2장 M5-4: 떠내려가는 배(`wild::DRIFT`, 나루의 밤 둘째 토막 — 0365).
+    Ch2Drift,
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -207,7 +209,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 121] = [
+pub const LIST: [Entry; 122] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1050,6 +1052,13 @@ pub const LIST: [Entry; 121] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 떠내려가는 배",
+        desc: "밧줄이 풀린 뒤(`ferry` 첫 토막을 넘김)의 나룻배 위에서 — 나루의 선착 끝 배에 오르면 오는 곳. 한 화면에 배(12×6칸)가 멎어 있고 위아래 강가·물이 흐른다(서쪽으로). 짐 곁이라 바로 지키기(버팀 5, 90초 — 무리를 다 잡아도 섬에 닿아야 끝): 가재·소금쟁이가 배 가장자리로 뛰어오르고, 7초 뒤부터 6.5초마다 흐르는 쪽(동) 뱃전에서 띠가 차고 통나무가 굴러온다 — 비키거나, 동쪽을 보고 닿기 직전에 치면 쪼개진다. 통나무는 줄에 선 적도 친다. 끝나면 \"배가 섬 기슭에 얹힌다\" → 나루 지도 섬의 서쪽 기슭(`3`)으로. 안내 탭 끝 「떠내려오는 통나무」. 확인: 흐르는 둘레에 눈이 어지럽지 않은지, 통나무 예고가 읽히는지, 쪼개기가 손에 붙는지, 90초가 길지 않은지.",
+        scenario: Scenario::Ch2Drift,
+        prep: Some(prep_c2_water_drift),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1254,6 +1263,12 @@ fn prep_c2_water_washed(p: &mut crate::profile::Profile) {
 fn prep_c2_water_night(p: &mut crate::profile::Profile) {
     prep_c2_water_washed(p);
     assert!(crate::lore::record_ferry_night(p));
+}
+
+/// 떠내려가는 배(0365): 나루의 짐을 지켜 밧줄이 풀렸다 — `ferry` 첫 토막을 넘김, 배 위의 짐 지키기 전.
+fn prep_c2_water_drift(p: &mut crate::profile::Profile) {
+    prep_c2_water_night(p);
+    assert!(crate::lore::record_ferry_part(p, 1));
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -1494,6 +1509,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
         Scenario::Ch2Dam(start) => World::wild(crate::wild::DAM, start),
         Scenario::Ch2Ferry(start) => World::wild(crate::wild::FERRY, start),
+        Scenario::Ch2Drift => World::wild(crate::wild::DRIFT, None),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
@@ -3716,6 +3732,113 @@ mod tests {
         assert!(w.guard.is_none());
     }
 
+    /// 떠내려가는 배(0365): 첫 토막을 넘긴 기록이면 배 위의 짐 곁에서 바로 지키기 — 버팀 5·90초, 무리를 다 잡아도
+    /// 섬에 닿아야 끝난다. 뛰어오르는 것은 물가 것이고 배 바닥 안에 선다. 통나무는 짐 줄을 비켜 오고, 맞으면 서쪽으로
+    /// 밀리며, 동쪽을 보고 받아치면 쪼개진다(피해 없음). 끝나면 `GuardEnded`, 기록이 둘째 토막을 넘기면 뱃머리에서 섬으로.
+    #[test]
+    fn ch2_drift_boat_holds_until_the_island() {
+        use crate::adventure::{AdvEvent, Interact};
+        use crate::enemy::Kind;
+        use crate::lore::Lore;
+        use crate::ventures::Fact;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_water_night(&mut p);
+        let mut w = build(Scenario::Ch2Drift);
+        w.adv.lore = Lore::of(&p);
+        w.enemies.clear();
+        w.player.hp = 999;
+        let d = w.drift.clone().expect("배 바닥");
+        let cargo = w.guard.as_ref().expect("배의 짐").at;
+        assert!(!w.room.streams.is_empty(), "둘레의 물은 흐른다");
+        assert!(d
+            .lanes
+            .iter()
+            .all(|y| (y - cargo.y).abs() > t::LOG_CARGO_CLEAR));
+        assert!(d.lanes.len() >= 3);
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        assert!(
+            w.guard.as_ref().unwrap().clock.is_none(),
+            "밧줄이 풀리기 전엔 아니다"
+        );
+        assert!(crate::lore::record_ferry_part(&mut p, 1));
+        w.adv.lore = Lore::of(&p);
+        w.tick(&Actions::default());
+        let g = w.guard.as_ref().unwrap();
+        assert!(g.live() && g.time == t::BOAT_TIME && g.max == t::BOAT_STURDY);
+        let (lo, hi) = d.deck;
+        for e in w.enemies.iter().filter(|e| e.raid.is_some()) {
+            assert!(matches!(e.kind, Kind::Crayfish | Kind::Strider));
+            assert!(
+                e.pos.cmpge(lo).all() && e.pos.cmple(hi).all(),
+                "배 위에 선다"
+            );
+        }
+        // 통나무 줄에 서 있으면 맞고 서쪽으로 밀린다 — 오는 통나무마다 그 줄 한가운데에 선다.
+        let mid = (lo.x + hi.x) * 0.5;
+        let (mut hurt, mut split) = (false, false);
+        for _ in 0..((t::LOG_FIRST + t::LOG_EVERY * 3.0) / t::TICK_DT) as usize {
+            w.enemies.retain(|e| e.raid.is_none());
+            let next = w
+                .drift
+                .as_ref()
+                .unwrap()
+                .logs
+                .iter()
+                .filter(|l| l.x > mid)
+                .min_by(|a, b| a.x.total_cmp(&b.x))
+                .copied();
+            if let Some(l) = next {
+                w.player.pos = vec2(mid, l.y);
+                w.player.prev_pos = w.player.pos;
+                w.player.vel = Vec2::ZERO;
+            }
+            let near = next.is_some_and(|l| l.rolling() && l.x - mid < 26.0);
+            if hurt && near && !split {
+                w.player.open_parry_for_test(vec2(1.0, 0.0));
+            }
+            let (hp, n) = (w.player.hp, w.drift.as_ref().unwrap().logs.len());
+            w.tick(&Actions::default());
+            if w.player.hp < hp {
+                assert!(w.player.vel.x < 0.0, "서쪽으로 밀린다");
+                hurt = true;
+            } else if hurt && near && w.drift.as_ref().unwrap().logs.len() < n {
+                split = true;
+            }
+        }
+        assert!(hurt, "통나무에 맞았다");
+        assert!(split, "받아쳐 쪼갰다");
+        // 무리를 다 잡아도 시간이 남으면 끝나지 않는다.
+        w.adv.events.clear();
+        let left = w.guard.as_ref().unwrap().left();
+        assert!(left > 1.0);
+        for _ in 0..((left - 0.5) / t::TICK_DT) as usize {
+            w.enemies.retain(|e| e.raid.is_none());
+            w.tick(&Actions::default());
+        }
+        assert!(w.guard.as_ref().unwrap().live(), "섬에 닿기 전");
+        for _ in 0..(1.0 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::GuardEnded)));
+        assert!(w.boat_near().is_none(), "섬에 닿을 차례 전엔 내리지 않는다");
+        // 앱: 둘째 토막을 넘긴다 → 짐은 장면 동안 배에 남고, 뱃머리에서 섬으로 내린다.
+        assert!(crate::lore::record_ferry_part(&mut p, 2));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        assert!(w.guard.is_some(), "닿는 장면 동안 짐은 그대로");
+        w.player.pos = d.bow();
+        assert!(w.boat_near().is_some());
+        assert_eq!(w.interactable(), Some(Interact::Boat));
+        w.use_boat();
+        assert!(w.adv.fade.is_some());
+        assert_eq!(
+            w.adv.way.map(|wy| (wy.to, wy.arrive)),
+            Some((crate::wild::Spot::Region(crate::wild::FERRY), Some('3')))
+        );
+    }
+
     /// 둥지 어귀(H-4, 0347): 무리는 바람 고리 한가운데. `herd` 전에는 곁에 서도 지키기가 시작되지 않고, 모모는 `Q`에 선다.
     /// 기록이 `herd`를 시작하면 모모가 그 자리에서 동행이 되고, 지키기가 시작된다. 둘째 물결에 손 칸이 가득 차며
     /// `GuardBeat::Teach`, 처음 함께 치기 뒤 `GuardBeat::Together`(한 번), 물결이 다 끝나면 `Venture(GuardEnded)`.
@@ -4080,6 +4203,10 @@ mod tests {
             for (m, at) in &crate::map::parse(rows).marks {
                 if *m == 'L' {
                     assert!(!to_start.reaches(*at), "다루는 둑 위 — 아직 못 오른다");
+                    continue;
+                }
+                if region == crate::wild::FERRY && *m == '3' {
+                    assert!(!to_start.reaches(*at), "섬은 배로만(0365)");
                     continue;
                 }
                 assert!(to_start.reaches(*at), "지도 {region}: {m}에서 든 자리로");

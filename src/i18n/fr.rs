@@ -1715,4 +1715,9 @@ pub static FR: Strings = Strings {
     water4_n2: "Naïl saute dans le bateau. Popo se cache entre les sacs.",
     water4_7: "Je suis pas là ! Je suis un sac !",
     water4_8: "Gardez les sacs ! C'est nos provisions d'hiver !",
+    water4_n3: "Le bateau s'échoue sur la rive de l'île.",
+    ia_board: "{0} Monter à bord",
+    ia_land: "{0} Descendre sur l'île",
+    h_logs: "Rondins à la dérive",
+    h_logs_d: "Sur le bateau à la dérive, des rondins arrivent en roulant par l'avant. Une bande apparaît d'abord : écarte-toi, ou fais-lui face et attaque juste avant l'impact pour le fendre. Les rondins frappent aussi les ennemis dans la bande.",
 };

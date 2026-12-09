@@ -499,8 +499,14 @@ fn shape_row(g: &Grid, uniform: &[Option<bool>], side: &[bool], y: i32, solid: &
         let i = (y * w + x) as usize;
         // 단의 옆면(팩 무늬 벼랑): 옆면 칸은 칸 그대로 벽, 옆면 칸만 곁에 둔 바닥 칸은 칸 그대로 바닥 — 곧은 띠.
         if !side.is_empty() {
-            let at = |cx: i32, cy: i32| cy as usize * g.w + cx as usize;
-            if side[at(cx, cy)] {
+            // 지도 밖은 옆면이 아니다(막힌 칸) — 가장자리 칸이 바닥·물이어도 밖을 읽지 않는다(0365: 배 지도는 좌우 끝이 물 칸이라
+            // 여기서 지도 밖 번호를 읽어 웹 빌드가 멈췄다. 전에는 "지역 지도의 맨 아래 줄은 벽"으로 피해 갔다).
+            let is_side = |cx: i32, cy: i32| {
+                (0..g.w as i32).contains(&cx)
+                    && (0..g.h as i32).contains(&cy)
+                    && side[cy as usize * g.w + cx as usize]
+            };
+            if is_side(cx, cy) {
                 solid[i] = true;
                 continue;
             }
@@ -508,7 +514,7 @@ fn shape_row(g: &Grid, uniform: &[Option<bool>], side: &[bool], y: i32, solid: &
                 && (-1..=1).all(|dy| {
                     (-1..=1).all(|dx| {
                         let (nx, ny) = (cx + dx, cy + dy);
-                        !solid_cell(g, nx, ny) || side[at(nx, ny)]
+                        !solid_cell(g, nx, ny) || is_side(nx, ny)
                     })
                 });
             if only_sides {
@@ -1734,6 +1740,25 @@ mod tests {
             assert!(!soil(px(x, 3 * 16 - 4)), "위 칸은 바닥 ({x})");
             assert!(!soil(px(x, 4 * 16 + 1)), "아래 칸은 바닥 ({x})");
         }
+    }
+
+    /// 지도 가장자리가 바닥·물이어도(벽으로 두르지 않은 지도 — 떠내려가는 배, 0365) 팩 무늬 벼랑 굽기가 지도 밖을 읽지 않는다.
+    /// 전에는 옆면 칸 곁을 살피다 지도 밖 번호를 읽어 웹 빌드가 멈췄다("지역 지도의 맨 아래 줄은 벽"으로 피해 가던 것).
+    #[test]
+    fn sunny_cliffs_bake_maps_with_open_edges() {
+        #[rustfmt::skip]
+        let g = crate::map::parse(&[
+            "..........",
+            "..######..",
+            "..........",
+            "..........",
+        ])
+        .grid;
+        let sheet = Image::gen_image_color(1024, 1024, Color::from_rgba(183, 97, 69, 255));
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, Some(&sheet), &mut || false);
+        let img = k.finish();
+        assert_eq!(img.width as usize, g.w * 16);
     }
 
     /// 물길 굴(0275) 굽기 미리 보기: `NAIL_WATER_PREVIEW=<경로>`면 물살 있는 첫 방을 RGBA 날것(폭·높이 머리 8바이트)으로 쓴다.

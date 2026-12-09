@@ -284,6 +284,8 @@ pub struct World {
     pub chatter: chatter::Chatter,
     /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
     pub guard: Option<crate::wild::Guard>,
+    /// 떠내려가는 배(T4, 0365): 배 바닥과 흐르는 쪽에서 오는 통나무(`wild::Drift`). 그 지역에서만.
+    pub drift: Option<crate::wild::Drift>,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
@@ -442,6 +444,7 @@ impl World {
             wild_marks: Vec::new(),
             reading: None,
             guard: None,
+            drift: None,
             yard: None,
             keeper: None,
             board_down: false,
@@ -554,6 +557,7 @@ impl World {
         // 들판의 것은 들판에서만 — 굴(0355)에 들어간 동안 들판의 지키기·굴 터·마루는 그대로 멈춰 있다.
         if self.adv.place == Place::Wild {
             self.guard_tick(dt);
+            self.drift_tick(dt, &mut deaths);
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);

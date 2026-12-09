@@ -1715,4 +1715,9 @@ pub static EN: Strings = Strings {
     water4_n2: "Naïl leaps onto the boat. Popo hides among the cargo.",
     water4_7: "I'm not here! I'm cargo!",
     water4_8: "Guard the cargo! That's our winter food!",
+    water4_n3: "The boat runs aground on the island's shore.",
+    ia_board: "{0} Board the boat",
+    ia_land: "{0} Step onto the island",
+    h_logs: "Drifting logs",
+    h_logs_d: "On the drifting boat, logs roll in from ahead. A lane appears first: step aside, or face it and attack just before it lands to split it. Logs hit enemies in the lane, too.",
 };

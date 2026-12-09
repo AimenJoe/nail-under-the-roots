@@ -1715,4 +1715,9 @@ pub static PL: Strings = Strings {
     water4_n2: "Naïl wskakuje do łódki. Popo chowa się między workami.",
     water4_7: "Nie ma mnie tu! Jestem workiem!",
     water4_8: "Pilnujcie worków! To nasze zapasy na zimę!",
+    water4_n3: "Łódka osiada na brzegu wyspy.",
+    ia_board: "{0} Wsiądź do łódki",
+    ia_land: "{0} Zejdź na wyspę",
+    h_logs: "Spływające kłody",
+    h_logs_d: "Na dryfującej łódce kłody toczą się od przodu. Najpierw pojawia się pas: zejdź z niego albo stań przodem i zaatakuj tuż przed zderzeniem, by ją rozłupać. Kłody trafiają też wrogów w pasie.",
 };

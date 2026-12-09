@@ -75,6 +75,11 @@ fn waterside(p: &Profile) -> bool {
         >= crate::atlas::Know::Known
 }
 
+/// 떠내려가는 배에 올랐다(나루의 밤 첫 토막을 넘겼다 — 통나무를 처음 만날 곳, 0365).
+fn drift(p: &Profile) -> bool {
+    crate::ventures::part(p, "ferry") >= 1
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -132,9 +137,11 @@ pub enum Pic {
     Guard,
     /// 물방개(0363): 그냥 치면 물만 튀고, 강타로 내리치면 끌려 나와 뒤집혀 버둥댄다.
     Diver,
+    /// 통나무(0365): 배 판자 위로 띠가 차고 → 굴러오는 통나무를 오는 쪽을 보고 쳐서 쪼갠다.
+    Logs,
 }
 
-pub const TOPICS: [Topic; 34] = [
+pub const TOPICS: [Topic; 35] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -386,6 +393,14 @@ pub const TOPICS: [Topic; 34] = [
         pic: Pic::Diver,
         gate: Some(waterside),
     },
+    // 떠내려가는 배(0365): 통나무 — 띠를 보고 비키거나 받아친다.
+    Topic {
+        id: "logs",
+        title: |s| s.h_logs,
+        body: |s| s.h_logs_d,
+        pic: Pic::Logs,
+        gate: Some(drift),
+    },
 ];
 
 #[cfg(test)]
@@ -426,6 +441,10 @@ mod tests {
         assert!(!open(&p, "diver"));
         p.add(&crate::atlas::place_key("water"), 1);
         assert!(open(&p, "diver"));
+        // 통나무는 떠내려가는 배에 오를 때(나루의 밤 첫 토막을 넘김, 0365).
+        assert!(!open(&p, "logs"));
+        crate::ventures::pass_part(&mut p, "ferry", 1);
+        assert!(open(&p, "logs"));
     }
 
     #[test]

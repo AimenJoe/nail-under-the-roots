@@ -24,9 +24,9 @@ pub use hill::{
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 pub use water::{
-    daru_chat as water_daru_chat, jam as water_jam, miru_chat as water_miru_chat,
-    miru_first as water_miru, momo_chat as water_momo_chat, night as water_night,
-    reading as water_reading, rope as water_rope, washed as water_washed,
+    ashore as water_ashore, daru_chat as water_daru_chat, jam as water_jam,
+    miru_chat as water_miru_chat, miru_first as water_miru, momo_chat as water_momo_chat,
+    night as water_night, reading as water_reading, rope as water_rope, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).

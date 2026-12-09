@@ -5,6 +5,7 @@
 use crate::atlas::{self, HEAD, HILL, WATER};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
+use crate::wild;
 
 /// 2장 바깥의 사람(이웃이 아니다 — 마을에 살지 않는다, S10 9). 그림·이름·말은 앱과 렌더가 고른다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,21 +293,42 @@ pub fn record_ferry_part(p: &mut Profile, n: u8) -> bool {
     ventures::stage(p, "ferry") == Stage::Doing && ventures::pass_part(p, "ferry", n)
 }
 
-/// 이 자리의 지키기를 시작해도 되나(0347): 언덕의 갇힌 무리는 모모와 함께(`herd` 시작) 들어섰을 때부터.
+/// 이 지역의 지키기를 시작해도 되나(0347): 언덕의 갇힌 무리는 모모와 함께(`herd` 시작) 들어섰을 때부터.
 /// 사건이 없는 개발 지도는 늘 된다.
-/// 물가 숲은 나루의 밤(`ferry` 하는 중)의 첫 토막 — 선착의 짐(0364).
-pub fn guard_open(site: Option<usize>, l: &Lore) -> bool {
-    match site {
-        Some(HILL) => l.stage("herd") >= Stage::Doing,
-        Some(WATER) => l.stage("ferry") == Stage::Doing && l.ferry_part() == 0,
+/// 물가 숲은 나루의 밤(`ferry` 하는 중)의 토막마다 — 나루는 첫 토막(선착의 짐, 0364), 떠내려가는 배는 둘째(0365).
+pub fn guard_open(region: Option<usize>, l: &Lore) -> bool {
+    let night = l.stage("ferry") == Stage::Doing;
+    match (region, site_of(region)) {
+        (Some(wild::DRIFT), _) => night && l.ferry_part() == 1,
+        (_, Some(HILL)) => l.stage("herd") >= Stage::Doing,
+        (_, Some(WATER)) => night && l.ferry_part() == 0,
         _ => true,
     }
 }
 
-/// 이 자리의 지킬 것이 이미 떠났나(0364): 나루의 짐은 첫 토막을 지나면 배에 실려 떠내려갔다 — 날이 샌 뒤에도 선착에 없다.
+/// 이 지역의 지킬 것이 이미 떠났나(0364): 나루의 짐은 첫 토막을 지나면 배에 실려 떠내려갔다 — 날이 샌 뒤에도 선착에 없다.
+/// 떠내려가는 배의 짐은 섬에 닿으면(둘째 토막을 넘기면) 내렸다(0365).
 /// (언덕의 무리는 사건의 끝 `Fact::GuardEnded`가 걷는다.)
-pub fn guard_gone(site: Option<usize>, l: &Lore) -> bool {
-    site == Some(WATER) && (l.ferry_part() >= 1 || l.stage("ferry") == Stage::Done)
+pub fn guard_gone(region: Option<usize>, l: &Lore) -> bool {
+    let done = l.stage("ferry") == Stage::Done;
+    match (region, site_of(region)) {
+        (Some(wild::DRIFT), _) => done || l.ferry_part() >= 2,
+        (_, Some(WATER)) => done || l.ferry_part() >= 1,
+        _ => false,
+    }
+}
+
+/// 나룻배를 타고 갈 곳(0365): 지금 지역에서 배(나루의 `BOAT_MARK`·떠내려가는 배의 뱃머리)에 오르면 어느 지역의 어느 글자로.
+/// 나루 — 밧줄이 풀린 뒤(첫 토막을 넘김) 아직 배에 안 올랐으면 떠내려가는 배로. 떠내려가는 배 — 섬에 닿을 차례가
+/// 아니면(둘째 토막을 넘겼거나 나루의 밤이 아니면) 섬의 서쪽 기슭(`3`)으로 내린다. 그 밖엔 `None`(배는 그림만).
+/// 장면이 배에 태울 때(`Cue::Boat`)와 쓰러진 뒤·이어하기의 길이 같다.
+pub fn boat_trip(region: Option<usize>, l: &Lore) -> Option<(usize, char)> {
+    let doing = l.stage("ferry") == Stage::Doing;
+    match region {
+        Some(wild::FERRY) if doing && l.ferry_part() == 1 => Some((wild::DRIFT, 'P')),
+        Some(wild::DRIFT) if !(doing && l.ferry_part() == 1) => Some((wild::FERRY, '3')),
+        _ => None,
+    }
 }
 
 /// 이 자리가 밤인가(0364): 물가 숲은 나루에서 쉬고 나서(`ferry` 시작) 날이 샐 때(`ferry` 끝)까지 — 세 장 모두.
@@ -593,24 +615,41 @@ mod tests {
             ventures::start(&mut p, v);
         }
         let l = |p: &Profile| Lore::of(p);
+        let (ferry, drift) = (Some(wild::FERRY), Some(wild::DRIFT));
         assert!(!record_ferry_night(&mut p), "둑 밑의 일이 먼저");
         ventures::finish(&mut p, ventures::get("jam").unwrap());
-        assert!(!night_at(Some(WATER), &l(&p)) && !guard_open(Some(WATER), &l(&p)));
+        assert!(!night_at(Some(WATER), &l(&p)) && !guard_open(ferry, &l(&p)));
         assert!(!record_ferry_part(&mut p, 1), "밤 전엔 토막도 없다");
+        assert_eq!(boat_trip(ferry, &l(&p)), None, "배는 그림만");
         assert!(record_ferry_night(&mut p));
         assert!(!record_ferry_night(&mut p), "한 번");
         assert!(night_at(Some(WATER), &l(&p)) && !night_at(Some(HILL), &l(&p)));
-        assert!(guard_open(Some(WATER), &l(&p)) && !guard_gone(Some(WATER), &l(&p)));
+        assert!(guard_open(ferry, &l(&p)) && !guard_gone(ferry, &l(&p)));
+        assert!(!guard_open(drift, &l(&p)), "배의 짐은 둘째 토막");
+        assert_eq!(boat_trip(ferry, &l(&p)), None, "밧줄이 풀리기 전");
         assert!(record_ferry_part(&mut p, 1));
         assert!(!record_ferry_part(&mut p, 1), "한 번");
         assert_eq!(l(&p).ferry_part(), 1);
-        assert!(!guard_open(Some(WATER), &l(&p)) && guard_gone(Some(WATER), &l(&p)));
+        assert!(!guard_open(ferry, &l(&p)) && guard_gone(ferry, &l(&p)));
+        // 둘째 토막(0365): 나루의 배에 오르면 떠내려가는 배 — 거기서는 짐을 지킨다, 내릴 곳은 아직 없다.
+        assert_eq!(boat_trip(ferry, &l(&p)), Some((wild::DRIFT, 'P')));
+        assert!(guard_open(drift, &l(&p)) && !guard_gone(drift, &l(&p)));
+        assert_eq!(boat_trip(drift, &l(&p)), None);
         assert!(night_at(Some(WATER), &l(&p)), "날이 새기 전까지 밤");
+        assert!(record_ferry_part(&mut p, 2));
+        assert!(!guard_open(drift, &l(&p)) && guard_gone(drift, &l(&p)));
+        assert_eq!(
+            boat_trip(drift, &l(&p)),
+            Some((wild::FERRY, '3')),
+            "섬에 내린다"
+        );
+        assert_eq!(boat_trip(ferry, &l(&p)), None);
         assert_eq!(
             ventures::finish_on(&mut p, WATER, ventures::Fact::Dawn).map(|v| v.id),
             Some("ferry")
         );
-        assert!(!night_at(Some(WATER), &l(&p)) && guard_gone(Some(WATER), &l(&p)));
+        assert!(!night_at(Some(WATER), &l(&p)) && guard_gone(ferry, &l(&p)));
+        assert!(guard_gone(drift, &l(&p)));
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.
@@ -729,14 +768,14 @@ mod tests {
         assert!(ventures::done(&p, "tracks"));
         // 둥지 어귀의 모모(H-4): 말을 걸면 `herd`가 시작되고, 자리를 떠나 동행이 된다. 지키기는 그때부터 열린다.
         assert_eq!(here(&p), vec![Folk::Rami, Folk::Momo]);
-        assert!(!guard_open(Some(HILL), &Lore::of(&p)));
+        assert!(!guard_open(Some(wild::HILL_FULL), &Lore::of(&p)));
         assert_eq!(companion_at(HILL, &Lore::of(&p)), None);
         let m = meet(Folk::Momo, None, &Lore::of(&p));
         assert_eq!(m, Meet::MomoHerd);
         assert!(record_meet(&mut p, m));
         assert_eq!(ventures::stage(&p, "herd"), Stage::Doing);
         assert_eq!(here(&p), vec![Folk::Rami]);
-        assert!(guard_open(Some(HILL), &Lore::of(&p)));
+        assert!(guard_open(Some(wild::HILL_FULL), &Lore::of(&p)));
         assert!(guard_open(None, &Lore::default()), "사건 없는 개발 지도");
         assert_eq!(
             companion_at(HILL, &Lore::of(&p)),

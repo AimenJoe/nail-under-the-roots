@@ -296,6 +296,7 @@ pub(super) fn draw_grid_art(
     // 들판의 것(굴 안 — 들판에서 들어온 굴(0355)에서는 그리지 않는다).
     if w.adv.place == crate::adventure::Place::Wild {
         draw_grass_bed(w, cam);
+        super::wild::draw_drift(w);
         draw_guard(w);
         draw_herd_home(w);
         draw_yard(w);

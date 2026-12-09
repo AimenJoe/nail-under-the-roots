@@ -1375,6 +1375,150 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
     }
 }
 
+const HULL_EDGE: Color = Color::new(0.20, 0.13, 0.09, 1.0);
+const HULL: Color = Color::new(0.42, 0.28, 0.17, 1.0);
+const DECK: Color = Color::new(0.60, 0.43, 0.27, 1.0);
+const DECK_LIT: Color = Color::new(0.70, 0.52, 0.33, 1.0);
+const DECK_SEAM: Color = Color::new(0.36, 0.24, 0.15, 1.0);
+const BANK: Color = Color::new(0.27, 0.45, 0.25, 1.0);
+const BANK_DARK: Color = Color::new(0.19, 0.33, 0.20, 1.0);
+const BANK_LIP: Color = Color::new(0.42, 0.32, 0.22, 1.0);
+const REED: Color = Color::new(0.52, 0.66, 0.30, 1.0);
+const REED_TIP: Color = Color::new(0.70, 0.58, 0.34, 1.0);
+pub(super) const LOG_BARK: Color = Color::new(0.45, 0.31, 0.19, 1.0);
+pub(super) const LOG_BARK_DARK: Color = Color::new(0.30, 0.20, 0.12, 1.0);
+pub(super) const LOG_END: Color = Color::new(0.80, 0.66, 0.44, 1.0);
+pub(super) const LOG_RING: Color = Color::new(0.58, 0.44, 0.28, 1.0);
+
+/// 떠내려가는 배(T4, 0365): 위아래 강가가 흐르고(배가 동쪽으로 가니 서쪽으로 미끄러진다 — 물살 `draw_stream`과 같은 빠르기),
+/// 배 바닥은 판자 + 둘레의 뱃전·동쪽 뱃머리. 불투명 색만(KB — 반투명 섞기는 바닥 위에서 얼룩이 된다).
+pub(super) fn draw_drift(w: &World) {
+    let Some(d) = w.drift.as_ref() else { return };
+    let speed = t::STREAM_PUSH * 0.9;
+    let shift = w.time * speed;
+    let width = w.room.grid.as_ref().map_or(320.0, |g| g.w as f32 * 16.0);
+    let height = w.room.grid.as_ref().map_or(192.0, |g| g.h as f32 * 16.0);
+    // 강가 둘: 위는 아래로 물가(흙 턱이 물 쪽), 아래는 위로 물가.
+    for (y0, lip) in [(0.0, 16.0), (height - 16.0, height - 18.0)] {
+        draw_rectangle(0.0, y0, width, 16.0, BANK);
+        draw_rectangle(0.0, lip, width, 2.0, BANK_LIP);
+        // 흐르는 것: 짙은 풀 얼룩 · 갈대 · 돌 — 월드 x에 묶인 격자를 `shift`만큼 서쪽으로 민다.
+        let top = y0 < 1.0;
+        for k in -1..((width / 12.0) as i32 + 2) {
+            let base = k as f32 * 12.0;
+            let x = (base - shift.rem_euclid(12.0)).round();
+            let n = (k as f32 + (shift / 12.0).floor()) as i32;
+            let h = (n.wrapping_mul(2654435761u32 as i32) as u32 >> 7) % 97;
+            let yy = if top {
+                y0 + 3.0 + (h % 7) as f32
+            } else {
+                y0 + 4.0 + (h % 7) as f32
+            };
+            if h.is_multiple_of(3) {
+                draw_rectangle(x, yy, 5.0, 2.0, BANK_DARK);
+            }
+            if h % 5 == 1 {
+                // 갈대 셋: 물가 쪽으로 기운다.
+                let foot = if top { y0 + 14.0 } else { y0 + 2.0 };
+                for (dx, len) in [(0.0, 6.0), (2.0, 8.0), (4.0, 5.0)] {
+                    let ty = if top { foot - len } else { foot };
+                    draw_rectangle(x + dx, ty, 1.0, len, REED);
+                    let tip = if top { ty } else { ty + len - 2.0 };
+                    draw_rectangle(x + dx, tip, 1.0, 2.0, REED_TIP);
+                }
+            } else if h % 7 == 2 {
+                let sy = if top { y0 + 11.0 } else { y0 + 2.0 };
+                draw_rectangle(x, sy, 5.0, 3.0, HULL_EDGE);
+                draw_rectangle(x + 1.0, sy, 3.0, 2.0, STONE);
+                draw_rectangle(x + 1.0, sy, 2.0, 1.0, STONE_LIT);
+            }
+        }
+    }
+    // 배: 뱃전(바닥보다 한 칸 넓게) → 동쪽 뱃머리(세모) → 판자.
+    let (lo, hi) = (d.deck.0.round(), d.deck.1.round());
+    let (x0, y0, x1, y1) = (lo.x - 3.0, lo.y - 3.0, hi.x + 3.0, hi.y + 3.0);
+    draw_rectangle(x0 - 1.0, y0 - 1.0, x1 - x0 + 2.0, y1 - y0 + 2.0, HULL_EDGE);
+    draw_rectangle(x0, y0, x1 - x0, y1 - y0, HULL);
+    let mid = (y0 + y1) * 0.5;
+    let half = (y1 - y0) * 0.5;
+    for i in 0..14 {
+        let k = i as f32;
+        let hh = (half * (1.0 - k / 14.0)).round();
+        draw_rectangle(x1 + k, mid - hh - 1.0, 1.0, hh * 2.0 + 2.0, HULL_EDGE);
+        if hh > 1.0 {
+            draw_rectangle(x1 + k, mid - hh, 1.0, hh * 2.0, HULL);
+        }
+    }
+    // 서쪽 고물: 낮은 턱 한 줄.
+    draw_rectangle(x0 - 4.0, y0 + 2.0, 4.0, y1 - y0 - 4.0, HULL_EDGE);
+    draw_rectangle(x0 - 3.0, y0 + 3.0, 3.0, y1 - y0 - 6.0, HULL);
+    // 판자: 가로로 긴 판, 6px마다 이음, 줄마다 이음 자리를 엇갈린다.
+    let rows = ((hi.y - lo.y) / 6.0) as i32;
+    for r in 0..rows {
+        let y = lo.y + r as f32 * 6.0;
+        draw_rectangle(lo.x, y, hi.x - lo.x, 6.0, DECK_SEAM);
+        draw_rectangle(lo.x, y, hi.x - lo.x, 5.0, DECK);
+        draw_rectangle(lo.x, y, hi.x - lo.x, 1.0, DECK_LIT);
+        let off = if r % 2 == 0 { 0.0 } else { 23.0 };
+        let mut x = lo.x + 17.0 + off;
+        while x < hi.x - 2.0 {
+            draw_rectangle(x, y, 1.0, 5.0, DECK_SEAM);
+            x += 46.0;
+        }
+    }
+    // 배의 흔들림은 그리지 않는다: 싸움터는 멎어 있다(T4).
+}
+
+/// 통나무 하나(0365): 가로로 누운 둥근 몸 + 양 끝 나이테, 굴러가는 껍질 결은 `spin`(px)만큼 돈다. `c`는 몸 가운데.
+pub(super) fn draw_log(c: Vec2, spin: f32) {
+    let c = c.round();
+    let (hl, ht) = (t::LOG_HALF_LEN, t::LOG_HALF_THICK);
+    // 그림(물가의 것 `WATER_LOG` — 둑 밑 더미와 같은 통나무): 갑판 널과 같은 갈색이라 밑에 짙은 그림자 띠를 깔아 떼어 낸다
+    // (스크린숏 — 그림자 없이는 널에 묻혔다). 굴러가는 것은 1px 들썩임으로.
+    if crate::art::has_water_art() {
+        draw_rectangle(
+            c.x - hl - 2.0,
+            c.y + 2.0,
+            hl * 2.0 + 4.0,
+            ht + 2.0,
+            LOG_BARK_DARK,
+        );
+        let bob = if spin.rem_euclid(4.0) < 2.0 {
+            0.0
+        } else {
+            -1.0
+        };
+        crate::art::draw_water_art(
+            crate::art::WATER_LOG,
+            c + vec2(0.0, 7.0 + bob),
+            false,
+            WHITE,
+        );
+        return;
+    }
+    draw_rectangle(
+        c.x - hl,
+        c.y - ht - 1.0,
+        hl * 2.0,
+        ht * 2.0 + 2.0,
+        LOG_BARK_DARK,
+    );
+    draw_rectangle(c.x - hl, c.y - ht, hl * 2.0, ht * 2.0, LOG_BARK);
+    // 껍질 결: 굴러가는 쪽으로 돈다(세로 줄이 아래로 넘어간다).
+    let ph = spin.rem_euclid(4.0);
+    for k in 0..3 {
+        let y = c.y - ht + ((k as f32 * 4.0 + ph) % (ht * 2.0)).floor();
+        draw_rectangle(c.x - hl + 3.0, y, hl * 2.0 - 6.0, 1.0, LOG_BARK_DARK);
+    }
+    draw_rectangle(c.x - hl + 2.0, c.y - ht, hl * 2.0 - 4.0, 1.0, LOG_END);
+    // 양 끝(나이테): 밝은 단면 + 가운데 고리.
+    for x in [c.x - hl - 2.0, c.x + hl - 2.0] {
+        draw_rectangle(x, c.y - ht, 4.0, ht * 2.0, LOG_BARK_DARK);
+        draw_rectangle(x + 1.0, c.y - ht + 1.0, 2.0, ht * 2.0 - 2.0, LOG_END);
+        draw_rectangle(x + 1.0, c.y - 1.0, 2.0, 2.0, LOG_RING);
+    }
+}
+
 /// 물가 숲 수달 마을의 집(`wild::HOUSE_MARK` = 문 칸, 그 위 3×2 벽 칸이 집, M5): 물가의 것 그림(`water.png`). 그림이 없으면
 /// 코드 그림: 짚 지붕을 얹은 나무 오두막 + 둥근 문 + 작은 창. 불투명 색만(KB — 보통 섞기의 반투명은 바닥 위에서 얼룩이 된다).
 pub(super) fn draw_otter_houses(w: &World) {
@@ -1388,8 +1532,19 @@ pub(super) fn draw_otter_houses(w: &World) {
             draw_log_jam(&cells);
         }
     }
-    for at in w.errand_marks(crate::wild::BOAT_MARK) {
-        draw_dry_boat(at);
+    // 나룻배(0365): 나루의 밤에 밧줄이 풀리면(첫 토막을 넘김) 선착에서 떠나고, 섬에 닿은 뒤엔 섬의 서쪽 기슭(`3`)에 얹혀 있다.
+    // 날이 새면(나루의 밤 끝) 다시 선착에.
+    let l = &w.adv.lore;
+    let night = l.stage("ferry") == crate::ventures::Stage::Doing;
+    let gone = w.adv.region == Some(crate::wild::FERRY) && night && l.ferry_part() >= 1;
+    if !gone {
+        for at in w.errand_marks(crate::wild::BOAT_MARK) {
+            draw_dry_boat(at);
+        }
+    } else if l.ferry_part() >= 2 {
+        for at in w.errand_marks('3') {
+            draw_dry_boat(at + vec2(-20.0, 4.0));
+        }
     }
 }
 

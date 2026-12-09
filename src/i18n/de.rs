@@ -1715,4 +1715,9 @@ pub static DE: Strings = Strings {
     water4_n2: "Naïl springt ins Boot. Popo versteckt sich zwischen den Säcken.",
     water4_7: "Ich bin nicht da! Ich bin ein Sack!",
     water4_8: "Passt auf die Säcke auf! Das ist unser Wintervorrat!",
+    water4_n3: "Das Boot läuft am Ufer der Insel auf.",
+    ia_board: "{0} Ins Boot steigen",
+    ia_land: "{0} Auf die Insel steigen",
+    h_logs: "Treibende Stämme",
+    h_logs_d: "Auf dem treibenden Boot rollen Stämme von vorn heran. Zuerst erscheint eine Bahn: weich aus, oder dreh dich hin und greif kurz vor dem Aufprall an, um den Stamm zu spalten. Die Stämme treffen auch Gegner in der Bahn.",
 };

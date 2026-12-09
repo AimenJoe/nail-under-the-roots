@@ -555,6 +555,11 @@ pub fn has_hill_art() -> bool {
     HILL.with(|t| t.borrow().is_some())
 }
 
+/// 물가 숲의 것 그림(`water.png`)을 읽었나.
+pub fn has_water_art() -> bool {
+    WATER.with(|t| t.borrow().is_some())
+}
+
 /// 굴의 것 그림(`den.png`)을 읽었나.
 pub fn has_den_art() -> bool {
     DEN.with(|t| t.borrow().is_some())

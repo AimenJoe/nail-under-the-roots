@@ -216,6 +216,8 @@ pub enum Interact {
     /// 마을 뒤편 열린 뿌리 문(2장, `wild::ROOT_DOOR`): 버튼으로 나간다 — 밟으면 나가던 것을 바꿈(사장 2026-12-09
     /// "마을 떠날때도 상호작용 버튼이 없네" — 굴 출구·상자처럼 버튼과 말풍선).
     RootDoor,
+    /// 나룻배(0365, `lore::boat_trip`): 나루의 배에 오르기 · 떠내려가는 배에서 섬으로 내리기.
+    Boat,
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -687,6 +689,9 @@ impl World {
             }
             if self.cave_near() {
                 return Some(Interact::Cave);
+            }
+            if self.boat_near().is_some() {
+                return Some(Interact::Boat);
             }
             return None;
         }

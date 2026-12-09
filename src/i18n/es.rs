@@ -1715,4 +1715,9 @@ pub static ES: Strings = Strings {
     water4_n2: "Naïl salta a la barca. Popo se esconde entre la carga.",
     water4_7: "¡No estoy aquí! ¡Soy carga!",
     water4_8: "¡Cuiden la carga! ¡Es nuestra comida del invierno!",
+    water4_n3: "La barca encalla en la orilla de la isla.",
+    ia_board: "{0} Subir a la barca",
+    ia_land: "{0} Bajar a la isla",
+    h_logs: "Troncos a la deriva",
+    h_logs_d: "En la barca a la deriva, llegan troncos rodando por delante. Primero aparece una franja: apártate, o ponte de cara y ataca justo antes del impacto para partirlo. Los troncos también golpean a los enemigos en la franja.",
 };

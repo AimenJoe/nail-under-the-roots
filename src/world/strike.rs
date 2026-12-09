@@ -577,6 +577,42 @@ impl World {
                     hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
                 }
             }
+            // 떠내려가는 배의 통나무(T4, 0365): 띠로 예고하고 곧게 오는 것 — 흐르는 쪽(동)을 보고 받아치면 쪼개지고
+            // (띠 = 받아침, 0187), 아니면 맞고 굴러가는 쪽(서)으로 밀린다. 통나무 하나는 한 번. 땅속·뛰기는 밑·위로 지나간다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut smashed = None;
+                if let Some(d) = self.drift.as_mut() {
+                    let east = vec2(1.0, 0.0);
+                    for l in d.logs.iter_mut().filter(|l| l.rolling() && !l.hit) {
+                        let lane = (ppos.y - l.y).abs() <= t::LOG_HALF_THICK + pr;
+                        if lane
+                            && l.x > ppos.x
+                            && l.touches(ppos, pr + t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(east) > t::PARRY_FRONT)
+                        {
+                            l.hit = true;
+                            smashed = Some(vec2(l.x, l.y));
+                            break;
+                        }
+                        if l.touches(ppos, pr) {
+                            l.hit = true;
+                            hurt_from = Some((vec2(l.x, l.y), 1, crate::combat::HurtTier::Hazard));
+                            pull = Some(vec2(-t::LOG_KNOCK, 0.0));
+                            break;
+                        }
+                    }
+                    if let Some(p) = smashed {
+                        d.logs.retain(|l| vec2(l.x, l.y) != p);
+                    }
+                }
+                if let Some(p) = smashed {
+                    clods(&mut self.juice.fx, p, 10, BARK, 110.0);
+                    splash(&mut self.juice.fx, p, 6, 50.0);
+                    self.juice.audio.play(sfx::Id::Break);
+                    parried = true;
+                    self.parry_feedback();
+                }
+            }
             // 황새(2장 P4)의 날개 쓸기는 둘레 원판으로 밀어내고, 떨어진 가지는 닿은 자리에서 한 번. 땅속·뛰기는 안 맞는다.
             if hurt_from.is_none() && !parried && self.player.on_foot() {
                 if let Some(y) = self.yard.as_ref() {

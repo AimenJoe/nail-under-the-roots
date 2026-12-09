@@ -1435,3 +1435,39 @@ pub const NIGHT_R: f32 = 120.0;
 pub const NIGHT_SHADE: (f32, f32, f32) = (0.012, 0.022, 0.075);
 /// 들판에서 밤이 오고 가는 데 걸리는 시간(초). 장면 속 밤은 `Step::Night`가 따로.
 pub const NIGHT_FADE: f32 = 2.5;
+
+// ── 나루의 밤 둘째 토막: 떠내려가는 배(T4 — `docs/chapter-2/systems.md` T4 "12×6칸, 90초" · `regions.md` ferry "버팀 5", 0365) ──
+/// 배 위 짐의 버팀 칸(`regions.md` ferry ② "버팀 5").
+pub const BOAT_STURDY: u8 = 5;
+/// 섬에 닿기까지(T4 "90초"). 무리를 다 잡아도 배는 이 시간을 다 간다.
+pub const BOAT_TIME: f32 = 90.0;
+/// 물결: (몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 땅 위 지키기(45초에 셋)와 같은 숨 — 15~18초마다 하나, 통나무가 사이를 메운다.
+pub const BOAT_WAVES: [(f32, usize, usize); 5] = [
+    (0.0, 3, 1),
+    (16.0, 3, 1),
+    (34.0, 4, 2),
+    (52.0, 3, 1),
+    (70.0, 4, 2),
+];
+/// 첫 통나무는 싸움이 시작되고 이만큼 뒤(첫 물결을 먼저 보게).
+pub const LOG_FIRST: f32 = 7.0;
+/// 통나무 사이(초). 땅 위 위험물(돌·덤불)처럼 "늘 하나는 눈에" — 예고 + 지나가기 ≈ 3초, 그 두 배 남짓.
+pub const LOG_EVERY: f32 = 6.5;
+/// 예고 띠(흐르는 쪽 가장자리에서 배를 가로질러): 이 시간 동안 차고 `TELE_FULL_HOLD` 남긴 채 다 찬다(0327).
+pub const LOG_WARN: f32 = 1.4;
+/// 통나무가 배를 가로지르는 빠르기(px/s): 배 너비 192px을 1.3초 남짓.
+pub const LOG_SPEED: f32 = 150.0;
+/// 통나무 몸의 반 길이(가로)·반 두께(세로). 맞기 판정은 몸 네모 + 몸 반지름.
+pub const LOG_HALF_LEN: f32 = 14.0;
+pub const LOG_HALF_THICK: f32 = 5.0;
+/// 통나무에 맞으면 흐르는 쪽(서쪽)으로 밀린다.
+pub const LOG_KNOCK: f32 = 170.0;
+/// 통나무가 적을 치는 피해·밀림·멈칫(돌과 같은 꼴 — 무리를 통나무 줄로 끄는 수).
+pub const LOG_ENEMY_DAMAGE: i32 = 2;
+pub const LOG_ENEMY_KNOCK: f32 = 160.0;
+pub const LOG_ENEMY_STUN: f32 = 0.6;
+/// 통나무 줄은 짐 가운데에서 이만큼 넘게 떨어진 가로줄만(짐을 치지 않는다 — 짐 바로 위아래 줄은 들어간다:
+/// 짐을 파헤치는 털기가 통나무에 쓸리는 수, 0365).
+pub const LOG_CARGO_CLEAR: f32 = 12.0;
+/// 섬에 닿기 이만큼 전부터는 새 통나무가 오지 않는다(닿는 장면이 깨끗하게).
+pub const LOG_QUIET_END: f32 = 4.0;

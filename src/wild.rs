@@ -135,7 +135,14 @@ pub const DAM: usize = 6;
 pub const FERRY: usize = 7;
 /// 걷는 지도의 자리로 들어가는 지도가 아닌, 그 자리의 다른 지도(지역 번호, `atlas::SITES` 번호).
 /// 사람·읽을 것·사건·야영 자리는 자리마다 세므로 그 자리의 지도 여럿이 함께 쓴다(`atlas::site_of_region`).
-pub const PARTS: [(usize, usize); 2] = [(DAM, crate::atlas::WATER), (FERRY, crate::atlas::WATER)];
+pub const PARTS: [(usize, usize); 3] = [
+    (DAM, crate::atlas::WATER),
+    (FERRY, crate::atlas::WATER),
+    (DRIFT, crate::atlas::WATER),
+];
+/// 떠내려가는 배(나루의 밤 둘째 토막, T4 — 0365): 밧줄이 풀린 나룻배 위. 배 바닥은 멎어 있고 둘레(강물·강가)가 흐른다.
+/// 걷는 지도로는 오지 않는다 — 나루의 배(`BOAT_MARK`)에서 타고(`lore::boat_trip`), 섬에 닿으면 나루의 `3`으로.
+pub const DRIFT: usize = 8;
 
 /// 개미 굴 터 한가운데(초록 가장자리의 땅 층). 다가가면 굴 터의 개미가 다 깬다(0335).
 pub const NEST_SITE_MARK: char = '9';
@@ -154,7 +161,7 @@ impl Nest {
     }
 }
 
-pub const REGIONS: [Region; 8] = [
+pub const REGIONS: [Region; 9] = [
     Region {
         rows: &HILL_ROWS,
         levels: &HILL_LEVELS,
@@ -260,6 +267,32 @@ pub const REGIONS: [Region; 8] = [
             arrive: Some('8'),
         }],
     },
+    Region {
+        rows: &DRIFT_ROWS,
+        levels: &[],
+        biome: Biome::Meadow,
+        // 나가는 길 없음: 섬에 닿으면(또는 뱃머리에서 내리면) 나루의 `3`으로(`lore::boat_trip`).
+        ways: &[],
+    },
+];
+
+// 떠내려가는 배 20×12(T4 "배 12×6칸" — 한 화면에 다 든다, 0365): 위아래 맨 줄 `#`은 흘러가는 강가(그림은
+// `render/wild.rs draw_drift`가 흐르게), 그 안은 깊은 물 `:`(물살 — 서쪽으로 흐르는 것처럼 보인다, 배가 동쪽으로 가니까),
+// 가운데 배 바닥 12×6. 짐 `4`, 들어선 자리 `P`.
+#[rustfmt::skip]
+const DRIFT_ROWS: [&str; 12] = [
+    "####################",
+    "::::::::::::::::::::",
+    "::::::::::::::::::::",
+    "::::............::::",
+    "::::............::::",
+    "::::......4.....::::",
+    "::::...P........::::",
+    "::::............::::",
+    "::::............::::",
+    "::::::::::::::::::::",
+    "::::::::::::::::::::",
+    "####################",
 ];
 
 // 물가 숲 ① 마른 개울과 아랫마을 72×48(`maps.md` "물가 숲 ①" — 글자 하나 = 4칸을 스크립트로 키웠다, M5-1).
@@ -403,6 +436,7 @@ const DAM_LEVELS: [&str; 32] = [
 // 서쪽 기슭: 위 `^` 아랫마을의 개울 아래 끝에서 내려온 개울 바닥 `_` → 야영 자리 `F`(나루) · 나루지기 `N`(`jam` 뒤 미루) ·
 // 물로 뻗은 선착(두 줄 땅)과 그 끝의 나룻배 `b` · 물가에서 낚시하는 모모 `Q`(`jam` 뒤). 동쪽은 깊은 못 `:`(막는다)과 섬 둘,
 // 기슭을 따라 얕은 물 `~`(걸을 수 있다 — 북쪽 기슭에 물방개 `;`, M5-3). `1` W-3에서 떠밀려 닿는 자리, `2` 아랫마을에서 든 자리, `P` 개발 시작.
+// 선착의 짐 `4`(나루의 밤 첫 토막, 0364) · `3` 떠내려간 배가 얹히는 섬의 서쪽 기슭(둘째 토막 끝, 0365).
 #[rustfmt::skip]
 const FERRY_ROWS: [&str; 48] = [
     "################################################################",
@@ -422,7 +456,7 @@ const FERRY_ROWS: [&str; 48] = [
     "##..T................#::::::::::::::::~~~~~~:::::::::::::::#####",
     "##...................;:::::::::::::::~......~:::::::::::::::####",
     "##...................~:::::::::::::::~..T...~:::::::::::::::####",
-    "##..................~::::::::::::::::~......~::::::::::::::::###",
+    "##..................~::::::::::::::::~.3....~::::::::::::::::###",
     "##..................~::::::::::::::::~.w..w.~::::::::::::::::###",
     "##.................~:::::::::::::::::~......~:::::::::::::::::##",
     "##......F..........~::::::::::::::::::~~~~~~::::::::::::::::::##",
@@ -1555,13 +1589,19 @@ pub struct Guard {
     pub max: u8,
     /// 싸움이 시작되고 지난 시간. `None`이면 아직 시작 전.
     pub clock: Option<f32>,
-    /// 다음에 솟을 물결(`GUARD_WAVES`의 번호).
+    /// 다음에 솟을 물결(`waves`의 번호).
     pub next_wave: usize,
     pub end: Option<GuardEnd>,
     /// 마지막으로 버팀이 깎이고 지난 시간(그림의 흔들림).
     pub shaken: f32,
     /// 이 지키기에서 함께 치기를 한 번 했다(포포의 한마디는 한 번, 0347).
     pub cheered: bool,
+    /// 버틸 시간(땅 위 `GUARD_TIME`, 떠내려가는 배 `BOAT_TIME`).
+    pub time: f32,
+    /// 물결 표(`GUARD_WAVES`·`BOAT_WAVES`).
+    pub waves: &'static [(f32, usize, usize)],
+    /// 시간을 다 가야 끝난다(배는 섬에 닿아야 — 무리를 다 잡아도 끝나지 않는다, 0365).
+    pub whole: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1583,6 +1623,21 @@ impl Guard {
             end: None,
             shaken: 99.0,
             cheered: false,
+            time: t::GUARD_TIME,
+            waves: &t::GUARD_WAVES,
+            whole: false,
+        }
+    }
+
+    /// 떠내려가는 배 위의 짐(T4, 0365): 버팀 5, 90초 — 섬에 닿아야 끝난다.
+    pub fn boat(at: Vec2) -> Self {
+        Guard {
+            sturdy: t::BOAT_STURDY,
+            max: t::BOAT_STURDY,
+            time: t::BOAT_TIME,
+            waves: &t::BOAT_WAVES,
+            whole: true,
+            ..Guard::new(at)
         }
     }
 
@@ -1591,9 +1646,9 @@ impl Guard {
         self.clock.is_some() && self.end.is_none()
     }
 
-    /// 남은 시간(0..`GUARD_TIME`).
+    /// 남은 시간(0..`time`).
     pub fn left(&self) -> f32 {
-        (t::GUARD_TIME - self.clock.unwrap_or(0.0)).max(0.0)
+        (self.time - self.clock.unwrap_or(0.0)).max(0.0)
     }
 
     /// 플레이어가 다가오면 시작한다. 이번에 시작했으면 참.
@@ -1607,7 +1662,7 @@ impl Guard {
 
     /// 지금 솟을 물결: (몇 마리, 그 가운데 털기 몇).
     pub fn due_wave(&mut self) -> Option<(usize, usize)> {
-        let (at, n, raid) = *t::GUARD_WAVES.get(self.next_wave)?;
+        let (at, n, raid) = *self.waves.get(self.next_wave)?;
         if !self.live() || self.clock.unwrap_or(0.0) < at {
             return None;
         }
@@ -1628,7 +1683,8 @@ impl Guard {
         *clock += dt;
         let end = if self.sturdy == 0 {
             GuardEnd::Lost
-        } else if *clock >= t::GUARD_TIME || (self.next_wave >= t::GUARD_WAVES.len() && alive == 0)
+        } else if *clock >= self.time
+            || (!self.whole && self.next_wave >= self.waves.len() && alive == 0)
         {
             GuardEnd::Held
         } else {
@@ -1636,6 +1692,127 @@ impl Guard {
         };
         self.end = Some(end);
         Some(end)
+    }
+}
+
+/// 떠내려가는 배(T4 — `systems.md` "싸움터는 화면에 멎어 있고 둘레가 흐른다", 0365): 배 바닥(지도의 마른 칸)은
+/// 멎어 있고, 흐르는 쪽(동쪽 — 배가 물을 따라 내려가니 걸린 통나무는 앞에서 온다)에서 통나무가 배를 가로질러 온다.
+/// 통나무 줄은 짐 가운데에서 `LOG_CARGO_CLEAR` 넘게 떨어진 가로줄만. 순수 규칙 — 월드는 `World::drift_tick`이 얹는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drift {
+    /// 배 바닥(px): 왼쪽 위·오른쪽 아래 끝.
+    pub deck: (Vec2, Vec2),
+    /// 통나무가 오는 가로줄(칸 가운데 y).
+    pub lanes: Vec<f32>,
+    pub logs: Vec<Log>,
+    /// 지난 시간(싸우는 동안만 간다).
+    pub clock: f32,
+    /// 지금까지 띄운 통나무 수(줄 고르기).
+    pub sent: usize,
+}
+
+/// 통나무 하나. `warn`이 남은 동안은 예고 띠만, 다 되면 `x`가 흐르는 쪽에서 배를 가로질러 간다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Log {
+    pub y: f32,
+    pub x: f32,
+    pub warn: f32,
+    /// 플레이어를 이미 쳤다(통나무 하나는 한 번).
+    pub hit: bool,
+}
+
+impl Log {
+    /// 예고가 찬 정도(0..1): `TELE_FULL_HOLD`를 남기고 다 찬다(0327 — 사람 반응 시간).
+    pub fn tele(&self) -> f32 {
+        let span = (t::LOG_WARN - t::TELE_FULL_HOLD).max(0.01);
+        ((t::LOG_WARN - self.warn) / span).clamp(0.0, 1.0)
+    }
+
+    pub fn rolling(&self) -> bool {
+        self.warn <= 0.0
+    }
+
+    /// 몸이 `p`(반지름 `r`)에 닿았나 — 몸 네모를 `r`만큼 부풀려서.
+    pub fn touches(&self, p: Vec2, r: f32) -> bool {
+        self.rolling()
+            && (p.x - self.x).abs() <= t::LOG_HALF_LEN + r
+            && (p.y - self.y).abs() <= t::LOG_HALF_THICK + r
+    }
+}
+
+impl Drift {
+    /// 지도에서 배 바닥(`#`·`:` 아닌 칸)과 짐(`GUARD_MARK`)을 읽는다. 바닥이 없으면 `None`.
+    pub fn parse(rows: &[&str]) -> Option<Drift> {
+        let mut lo = vec2(f32::MAX, f32::MAX);
+        let mut hi = vec2(f32::MIN, f32::MIN);
+        let mut cargo = None;
+        let mut ys = Vec::new();
+        for (y, r) in rows.iter().enumerate() {
+            for (x, c) in r.chars().enumerate() {
+                if c == '#' || c == DEEP_MARK {
+                    continue;
+                }
+                let at = cell_center(x, y);
+                lo = lo.min(at - vec2(8.0, 8.0));
+                hi = hi.max(at + vec2(8.0, 8.0));
+                if c == GUARD_MARK {
+                    cargo = Some(at);
+                }
+                if !ys.contains(&at.y) {
+                    ys.push(at.y);
+                }
+            }
+        }
+        if ys.is_empty() {
+            return None;
+        }
+        let cy = cargo.map_or((lo.y + hi.y) * 0.5, |c| c.y);
+        ys.retain(|y| (y - cy).abs() > t::LOG_CARGO_CLEAR);
+        Some(Drift {
+            deck: (lo, hi),
+            lanes: ys,
+            logs: Vec::new(),
+            clock: 0.0,
+            sent: 0,
+        })
+    }
+
+    /// 뱃머리(흐르는 쪽 가장자리 한가운데) — 배에서 내리는 자리(`Interact::Boat`).
+    pub fn bow(&self) -> Vec2 {
+        let (lo, hi) = self.deck;
+        vec2(hi.x - 12.0, (lo.y + hi.y) * 0.5)
+    }
+
+    /// 시계를 돌린다. `end`초에 섬에 닿는다(그 `LOG_QUIET_END` 전부터는 새 통나무 없음). 이번에 굴러 들어오기 시작한 통나무 수.
+    pub fn step(&mut self, dt: f32, end: f32) -> usize {
+        self.clock += dt;
+        let due = t::LOG_FIRST + self.sent as f32 * t::LOG_EVERY;
+        if self.clock >= due && self.clock + t::LOG_QUIET_END < end && !self.lanes.is_empty() {
+            // 줄은 차례를 건너뛰며(같은 줄 두 번 잇따라 오지 않게) — 1, 3, 0, 2 … 꼴.
+            let n = self.lanes.len();
+            let i = (self.sent * 3 + 1) % n;
+            self.sent += 1;
+            self.logs.push(Log {
+                y: self.lanes[i],
+                x: self.deck.1.x + t::LOG_HALF_LEN + 8.0,
+                warn: t::LOG_WARN,
+                hit: false,
+            });
+        }
+        let mut rolled = 0;
+        let left = self.deck.0.x - t::LOG_HALF_LEN - 8.0;
+        for l in &mut self.logs {
+            if l.warn > 0.0 {
+                l.warn -= dt;
+                if l.warn <= 0.0 {
+                    rolled += 1;
+                }
+            } else {
+                l.x -= t::LOG_SPEED * dt;
+            }
+        }
+        self.logs.retain(|l| l.x > left);
+        rolled
     }
 }
 

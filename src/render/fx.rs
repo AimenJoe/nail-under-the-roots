@@ -1142,6 +1142,31 @@ pub(super) fn draw_telegraphs(
         );
         draw_tele_disk(r.pos, rad, k);
     }
+    // 떠내려가는 배의 통나무(T4, 0365): 흐르는 쪽(동) 뱃전에서 서쪽 끝까지 띠가 차고(띠 = 받아침, 0187), 굴러오는 동안은
+    // 남은 길만 다 찬 띠로 — 몸은 그 위에(배우보다 먼저 그려진다, 낮은 것).
+    if let Some(d) = w.drift.as_ref() {
+        let (left, right) = (d.deck.0.x + 2.0, d.deck.1.x - 2.0);
+        for l in &d.logs {
+            if l.rolling() {
+                if l.x - t::LOG_HALF_LEN > left + 8.0 {
+                    draw_tele_lane(
+                        vec2(l.x - t::LOG_HALF_LEN, l.y),
+                        vec2(left, l.y),
+                        t::LOG_HALF_THICK + 1.0,
+                        1.0,
+                    );
+                }
+                super::wild::draw_log(vec2(l.x, l.y), w.time * t::LOG_SPEED / 3.0);
+            } else {
+                draw_tele_lane(
+                    vec2(right, l.y),
+                    vec2(left, l.y),
+                    t::LOG_HALF_THICK + 1.0,
+                    l.tele(),
+                );
+            }
+        }
+    }
     // 쓰러진 포자버섯의 구름(0254): 퍼지기 전까지 그 자리에 둘레 예고.
     for c in w.hazards.clouds.iter().filter(|c| c.time < 0.0) {
         let k = crate::enemy::tele_progress(c.time + t::SPORE_DEATH_DELAY, t::SPORE_DEATH_DELAY);

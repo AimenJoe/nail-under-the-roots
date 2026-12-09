@@ -284,7 +284,7 @@ pub(super) fn draw_guard_bar(ui: &Ui, w: &World, left_end: f32) {
             ui.rect_lines(Rect::new(c.x - 3.0, c.y - 3.0, 6.0, 6.0), OUTLINE);
         }
     }
-    let k = g.left() / t::GUARD_TIME;
+    let k = g.left() / g.time;
     let bar = Rect::new(x0 + 4.0, dy + 15.0, nw - 8.0, 2.0);
     ui.rect(bar, Color::new(0.16, 0.12, 0.10, 1.0));
     ui.rect(

@@ -116,16 +116,22 @@ impl App {
         let Some(site) = self.world.adv.region.and_then(atlas::site_of_region) else {
             return;
         };
-        // 나루의 밤 첫 토막(W-4 → W-4b, 0364): 선착의 짐을 지켜 냈다(털렸어도) — 밧줄이 풀린다. 사건은 아직 하는 중.
+        // 나루의 밤 토막(0364·0365): 지켜 냈다(털렸어도) — 사건은 아직 하는 중. 선착의 짐(첫 토막)이면 밧줄이 풀리고
+        // (W-4b, 장면 끝에 배에 뛰어오른다 `Cue::Boat`), 떠내려가는 배(둘째)면 섬에 닿는다(장면 끝에 섬으로 내린다).
+        let drift = self.world.adv.region == Some(crate::wild::DRIFT);
         if f == crate::ventures::Fact::GuardEnded
             && site == atlas::WATER
-            && crate::lore::record_ferry_part(&mut self.profile, 1)
+            && crate::lore::record_ferry_part(&mut self.profile, if drift { 2 } else { 1 })
         {
             self.sync_lore();
-            // 짐은 배에 실려 떠났다(`lore::guard_gone`).
+            // 짐은 배에 실려 떠났다·섬에 내렸다(`lore::guard_gone`).
             self.world.apply_facts();
             self.save_progress(true);
-            let c = cutscene::water_rope(&self.world);
+            let c = if drift {
+                cutscene::water_ashore(&self.world)
+            } else {
+                cutscene::water_rope(&self.world)
+            };
             self.play(c);
             return;
         }

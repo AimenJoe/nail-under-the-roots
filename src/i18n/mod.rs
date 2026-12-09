@@ -584,6 +584,8 @@ strings! {
     // 2장 물가 숲 W-3(M5-2, `jam`): 둑 목수 다루 name_daru·card_daru, 걸린 가지·물벽 water3_*
     name_daru, card_daru, water3_1, water3_2, water3_3, water3_4, water3_5, water3_6, water3_7, water3_8, water3_9, water3_n1, water3_10,
     water4_1, water4_2, water4_3, water4_n1, water4_4, water4_5, water4_6, water4_n2, water4_7, water4_8,
+    // 나루의 밤 둘째 토막(0365): 떠내려가는 배·섬에 닿음·통나무 안내
+    water4_n3, ia_board, ia_land, h_logs, h_logs_d,
     // 언덕의 무기 셋(0358)
     w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
 }

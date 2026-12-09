@@ -84,11 +84,17 @@ impl World {
         w.room.set_blockers(wild_blockers(r.rows, true));
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
-        w.guard = p
-            .marks
-            .iter()
-            .find(|(m, _)| *m == GUARD_MARK)
-            .map(|(_, at)| Guard::new(*at));
+        w.guard = guard_of(region, &p.marks);
+        w.drift = (region == wild::DRIFT)
+            .then(|| wild::Drift::parse(r.rows))
+            .flatten();
+        // 떠내려가는 배(0365): 둘레의 깊은 물은 흐른다 — 배가 동쪽으로 가니 물은 서쪽으로(물살 그림 `draw_stream`).
+        // 배 밖이라 밀 것은 없다(막힌 칸).
+        if w.drift.is_some() {
+            let deep = wild::cells_of(r.rows, wild::DEEP_MARK);
+            w.room.pools.retain(|c| !deep.contains(c));
+            w.room.streams = deep.into_iter().map(|c| (c, vec2(-1.0, 0.0))).collect();
+        }
         w.nest = nest;
         w.wild_marks = p.marks.clone();
         w.player.pos = at;
@@ -307,11 +313,12 @@ impl World {
         let p = crate::map::parse(REGIONS[region].rows);
         self.enemies = wild_foes(&p);
         self.room.webs = spider_webs(&self.room, &self.enemies);
-        self.guard = p
-            .marks
-            .iter()
-            .find(|(m, _)| *m == GUARD_MARK)
-            .map(|(_, at)| Guard::new(*at));
+        self.guard = guard_of(region, &p.marks);
+        if let Some(d) = self.drift.as_mut() {
+            d.logs.clear();
+            d.clock = 0.0;
+            d.sent = 0;
+        }
         self.nest = nest_of(&p);
         // 주인은 기록대로 다시 선다(`sync_keeper` — 깎인 체력도 처음부터).
         if let Some(k) = self.keeper.as_mut() {
@@ -339,8 +346,11 @@ impl World {
     /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
     pub fn apply_facts(&mut self) {
         self.apply_errands();
-        if self.has_fact(Fact::GuardEnded)
-            || crate::lore::guard_gone(crate::lore::site_of(self.adv.region), &self.adv.lore)
+        // 떠내려가는 배의 짐은 다 지킨 그대로 섬에 닿는 장면까지 배에 남는다(0365 — 끝난 지키기는 그림만).
+        let landing = self.drift.is_some() && self.guard.as_ref().is_some_and(|g| g.end.is_some());
+        if !landing
+            && (self.has_fact(Fact::GuardEnded)
+                || crate::lore::guard_gone(self.adv.region, &self.adv.lore))
         {
             self.guard = None;
         }
@@ -842,7 +852,7 @@ impl World {
     /// 끝나면 남은 무리는 흩어진다 — 지켜 냈으면 무리가 씨앗을 내놓고, 털렸으면 빈 자리만 남는다(진행은 된다, 다시 하기 없음).
     pub(super) fn guard_tick(&mut self, dt: f32) {
         // 사건이 있는 지도면 그 사건이 시작된 뒤에만(언덕: 모모와 함께 들어선 뒤, 0347).
-        let open = crate::lore::guard_open(crate::lore::site_of(self.adv.region), &self.adv.lore);
+        let open = crate::lore::guard_open(self.adv.region, &self.adv.lore);
         let Some(g) = self.guard.as_mut() else { return };
         if g.end.is_some() {
             g.advance(dt, 0);
@@ -861,14 +871,18 @@ impl World {
         while let Some(w) = g.due_wave() {
             waves.push(w);
         }
+        let deck = self.drift.as_ref().map(|d| d.deck);
         for (n, raid) in waves {
             let turn = self.time * 1.7;
             for i in 0..n {
-                let pos = guard_spawn(
-                    &self.room,
-                    at,
-                    turn + i as f32 * std::f32::consts::TAU / n as f32,
-                );
+                let pos = match deck {
+                    Some(deck) => boat_spawn(deck, at, i, n, turn.fract()),
+                    None => guard_spawn(
+                        &self.room,
+                        at,
+                        turn + i as f32 * std::f32::consts::TAU / n as f32,
+                    ),
+                };
                 // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이(M4-3 — `regions.md` herd "개미·풍뎅이 물결").
                 // 나루의 밤(0364): 물가 숲의 잡몹(`chapter-2.md` 물가 숲 "가재·소금쟁이를 다시 쓰되 땅 위 물가의 것으로") — 가재가 털고 소금쟁이가 막아선다.
                 let (raider, fighter) = if water {
@@ -879,7 +893,14 @@ impl World {
                 let kind = if i < raid { raider } else { fighter };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
-                e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+                if deck.is_some() {
+                    // 물에서 배 위로 뛰어오른다(T4 "물가 것들이 뛰어오른다"): 떨어지며 내려앉고, 배 밖 물에 물보라.
+                    e.arrive(crate::enemy::Entry::Drop, t::BURROW_ARRIVE);
+                    let side = if pos.y < at.y { -1.0 } else { 1.0 };
+                    splash(&mut self.juice.fx, pos + vec2(0.0, side * 18.0), 6, 50.0);
+                } else {
+                    e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+                }
                 self.enemies.push(e);
             }
             let next = self.guard.as_ref().map_or(0, |g| g.next_wave);
@@ -943,14 +964,115 @@ impl World {
         }
         match end {
             GuardEnd::Held => {
-                for _ in 0..t::GUARD_REWARD_SEEDS {
-                    self.push_loot(Loot::spawn(LootKind::Seed, at));
+                if self.drift.is_some() {
+                    // 배는 곧 섬에 얹히고 장면이 넘어간다(0365): 바닥에 흩지 않고 바로 손에 — 짐 위로 반짝임만.
+                    self.inv.seeds += t::GUARD_REWARD_SEEDS as u32;
+                    self.juice.fx.push(ring(at, 2.0, 16.0, 0.3, SEED));
+                    self.juice.audio.play(sfx::Id::Glowbug);
+                } else {
+                    for _ in 0..t::GUARD_REWARD_SEEDS {
+                        self.push_loot(Loot::spawn(LootKind::Seed, at));
+                    }
                 }
                 self.juice.audio.play(sfx::Id::Unbind);
             }
             GuardEnd::Lost => {
                 puff(&mut self.juice.fx, at, 6, GUARD_GRASS, 7.0, 0.6);
                 self.juice.audio.play(sfx::Id::WallHit);
+            }
+        }
+    }
+}
+
+impl World {
+    /// 나룻배 곁이면 그 자리(말풍선·버튼, `Interact::Boat`, 0365): 탈 곳이 있을 때만(`lore::boat_trip`) —
+    /// 나루는 선착 끝의 배(`BOAT_MARK`), 떠내려가는 배는 뱃머리. 싸움 한가운데에는 없다.
+    pub fn boat_near(&self) -> Option<Vec2> {
+        crate::lore::boat_trip(self.adv.region, &self.adv.lore)?;
+        if self.fighting() {
+            return None;
+        }
+        let at = match self.drift.as_ref() {
+            Some(d) => d.bow(),
+            None => self.errand_marks(wild::BOAT_MARK).into_iter().next()?,
+        };
+        (at.distance(self.player.pos) < t::INTERACT_RADIUS + 8.0).then_some(at)
+    }
+
+    /// 앱이 부른다: 배 곁에서 버튼 → 탄다·내린다.
+    pub fn use_boat(&mut self) {
+        if self.adv.fade.is_none() && self.boat_near().is_some() {
+            self.take_boat();
+        }
+    }
+
+    /// 배로 간다(0365): 기록이 정한 곳(`lore::boat_trip`)으로 어두워졌다가 — 장면(`Cue::Boat`)과 버튼이 같은 길.
+    pub(crate) fn take_boat(&mut self) {
+        let Some((region, arrive)) = crate::lore::boat_trip(self.adv.region, &self.adv.lore) else {
+            return;
+        };
+        self.juice.audio.play(sfx::Id::Splash);
+        splash(&mut self.juice.fx, self.player.pos, 8, 50.0);
+        self.adv.way = Some(wild::Way {
+            mark: ' ',
+            to: wild::Spot::Region(region),
+            arrive: Some(arrive),
+        });
+        self.start_fade(crate::adventure::Transition::Way);
+    }
+
+    /// 떠내려가는 배의 통나무(T4, 0365): 짐을 지키는 동안만 흐르는 쪽에서 오고, 배를 가로지르며 걸린 적을 친다 —
+    /// 무리를 통나무 줄로 끄는 수. 플레이어에 닿는 것·받아치기는 `hit_player`.
+    pub(super) fn drift_tick(&mut self, dt: f32, deaths: &mut Vec<(Vec2, Kind)>) {
+        let Some(end) = self.guard.as_ref().filter(|g| g.live()).map(|g| g.time) else {
+            return;
+        };
+        let Some(d) = self.drift.as_mut() else { return };
+        if d.step(dt, end) > 0 {
+            // 굴러 들어오는 순간: 뱃전에 부딪는 소리·물보라(흐르는 쪽 가장자리).
+            if let Some(l) = d
+                .logs
+                .iter()
+                .filter(|l| l.rolling())
+                .max_by(|a, b| a.x.total_cmp(&b.x))
+            {
+                splash(&mut self.juice.fx, vec2(d.deck.1.x, l.y), 8, 60.0);
+            }
+            self.juice.audio.play(sfx::Id::Splash);
+            self.juice.feel.add_trauma(t::GUARD_BREAK_SHAKE * 0.5);
+        }
+        for l in d.logs.iter().filter(|l| l.rolling()) {
+            for e in self.enemies.iter_mut() {
+                if !e.alive
+                    || !e.hittable()
+                    || e.flying()
+                    || e.flash > 0.0
+                    || !l.touches(e.pos, e.radius())
+                {
+                    continue;
+                }
+                // 굴러가는 쪽(서)으로, 줄 밖으로 비켜 밀린다.
+                let side = if e.pos.y < l.y { -1.0 } else { 1.0 };
+                let away = vec2(-1.0, side).normalize();
+                e.hurt(
+                    t::LOG_ENEMY_DAMAGE,
+                    away,
+                    t::LOG_ENEMY_KNOCK,
+                    t::LOG_ENEMY_STUN,
+                );
+                clods(&mut self.juice.fx, e.pos, 4, BARK, 60.0);
+                self.juice.audio.play(sfx::Id::WallHit);
+                if !e.alive {
+                    enemy_down(
+                        &mut self.juice.fx,
+                        &mut self.juice.audio,
+                        &mut self.juice.feel,
+                        &mut self.stats.kills,
+                        deaths,
+                        e,
+                        enemy_color(e.kind),
+                    );
+                }
             }
         }
     }
@@ -1165,6 +1287,33 @@ pub(super) const SNEAK_SPARK: Color = Color::new(1.0, 0.93, 0.55, 1.0);
 const GUARD_GRASS: Color = Color::new(0.74, 0.86, 0.48, 1.0);
 
 /// 물결이 솟는 자리: 지킬 것에서 `GUARD_SPAWN_R`, 각도 `a`부터 돌려 가며 걸을 수 있고 바람이 없고 같은 단인 첫 자리.
+/// 지도의 지킬 것(`GUARD_MARK`): 떠내려가는 배 위면 배의 짐(0365), 그 밖엔 땅 위의 것.
+fn guard_of(region: usize, marks: &[(char, Vec2)]) -> Option<Guard> {
+    let at = marks.iter().find(|(m, _)| *m == GUARD_MARK)?.1;
+    Some(if region == wild::DRIFT {
+        Guard::boat(at)
+    } else {
+        Guard::new(at)
+    })
+}
+
+/// 배 위로 뛰어오르는 자리(0365): 배 바닥의 위·아래 가장자리를 번갈아, 가로로 고루 — 짐 바로 곁은 빼고.
+fn boat_spawn(deck: (Vec2, Vec2), cargo: Vec2, i: usize, n: usize, turn: f32) -> Vec2 {
+    let (lo, hi) = deck;
+    let y = if i.is_multiple_of(2) {
+        lo.y + 10.0
+    } else {
+        hi.y - 10.0
+    };
+    let span = hi.x - lo.x - 32.0;
+    let k = ((i as f32 + 0.5) / n as f32 + turn).fract();
+    let mut x = lo.x + 16.0 + span * k;
+    if (x - cargo.x).abs() < 24.0 {
+        x = cargo.x + if x < cargo.x { -24.0 } else { 24.0 };
+    }
+    vec2(x, y)
+}
+
 fn guard_spawn(room: &Room, at: Vec2, a: f32) -> Vec2 {
     for k in 0..24 {
         // 바람 고리 한가운데의 무리(0347)는 고리 안쪽에서 솟는다 — 바람 칸에는 솟지 않는다.

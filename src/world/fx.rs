@@ -179,6 +179,9 @@ pub enum Cue {
     /// 물벽(W-3 끝): 둑 위에서 물이 쏟아져 둘을 덮치고 아래로 떠밀어 간다 — 큰 물 고리·물방울·흔들림, 그리고 어두워졌다가
     /// 나루(②)의 떠밀려 닿는 자리 `1`로. 닿으면 `AdvEvent::Venture(Fact::Washed)`(앱이 `jam`을 끝낸다).
     Wash,
+    /// 나룻배로 간다(0365): 밧줄이 풀린 배에 뛰어오른다(W-4 첫 토막 뒤) · 배가 섬에 얹힌다(둘째 토막 끝) —
+    /// 갈 곳은 기록(`lore::boat_trip`, `World::take_boat`). 장면 앞에서 기록을 먼저 적는다.
+    Boat,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -729,6 +732,7 @@ impl World {
                 });
                 self.start_fade(crate::adventure::Transition::Way);
             }
+            Cue::Boat => self.take_boat(),
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 for k in 0..10 {
