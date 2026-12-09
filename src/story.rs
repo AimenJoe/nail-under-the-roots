@@ -738,26 +738,49 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Normal,
         need: None,
     },
+    // 수수의 셋째 줄 "다들 굴 밖에 안 나와"는 참 엔딩 전의 마을이다 — 반쪽 엔딩에도 실은 놓아주지 않았다(half_5).
+    // 뒤에는 같은 자리에 손님이 끊이지 않는 말. 첫 줄(캐릭터마다의 무기 요령)과 둘째 줄은 그대로.
     Chatter {
         who: Who::Susu,
         to: Some(Character::Mole),
         lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Momo),
         lines: [|s| s.susu_v1_momo, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Doto),
         lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Mole),
+        lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Momo),
+        lines: [|s| s.susu_v1_momo, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Doto),
+        lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Kongi,
@@ -794,12 +817,20 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Happy,
         need: None,
     },
+    // 모모의 가운데 줄 "가족 냄새가 나, 찾으러 가자"는 토끼풀 가족이 돌아오기 전까지만. 뒤에는 같이 사는 아침.
     Chatter {
         who: Who::Momo,
         to: None,
         lines: [|s| s.momo_v1, |s| s.momo_v2, |s| s.momo_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::CLOVER_BACK)),
+    },
+    Chatter {
+        who: Who::Momo,
+        to: None,
+        lines: [|s| s.momo_v1, |s| s.momo_v2_home, |s| s.momo_v3],
+        face: Face::Happy,
+        need: Some(Flag(key::CLOVER_BACK)),
     },
     // 마을에 남은 Naïl(0249): 다른 캐릭터로 걸을 때만 서 있다. 가운데 줄은 지금 걷는 이에게.
     Chatter {
@@ -1454,6 +1485,39 @@ mod tests {
             assert!(WEAPONS[heavy].key.is_some() && WEAPONS[light].key.is_some());
         }
         assert_eq!(gift(Who::Kongi, Character::Doto).unwrap().weapon, WALNUT);
+    }
+
+    /// 늘 하는 말은 지난 일을 지금처럼 말하지 않는다: 바뀐 칸만 바뀌고, 나머지 줄(요령·성격)은 그대로.
+    #[test]
+    fn chatter_follows_story_state() {
+        let s = &crate::i18n::KO;
+        let mut p = Profile::default();
+        let momo = |p: &Profile| chatter(Who::Momo, Character::Mole, p).unwrap();
+        assert_eq!(momo(&p).lines[1](s), s.momo_v2);
+        p.set(key::CLOVER_BACK);
+        let home = momo(&p);
+        assert_eq!(home.lines[1](s), s.momo_v2_home);
+        assert_eq!(home.lines[0](s), s.momo_v1);
+        assert_eq!(home.lines[2](s), s.momo_v3);
+
+        let tips = [
+            (Character::Mole, s.susu_v1),
+            (Character::Momo, s.susu_v1_momo),
+            (Character::Doto, s.susu_v1_doto),
+        ];
+        let mut p = Profile::default();
+        p.set(key::HALF_ENDING);
+        for (ch, tip) in tips {
+            let c = chatter(Who::Susu, ch, &p).unwrap();
+            assert_eq!((c.lines[0](s), c.lines[2](s)), (tip, s.susu_v3), "{ch:?}");
+        }
+        p.set(key::TRUE_ENDING);
+        for (ch, tip) in tips {
+            let c = chatter(Who::Susu, ch, &p).unwrap();
+            assert_eq!(c.lines[0](s), tip, "{ch:?}: 무기 요령은 참 엔딩 뒤에도");
+            assert_eq!(c.lines[1](s), s.susu_v2);
+            assert_eq!(c.lines[2](s), s.susu_v3_open, "{ch:?}");
+        }
     }
 
     /// 캐릭터로 가른 줄은 나일이 듣는 차례를 바꾸지 않는다: 캐릭터 조건은 구체성에 세지 않는다.
