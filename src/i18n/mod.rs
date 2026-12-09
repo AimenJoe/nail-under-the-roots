@@ -398,7 +398,7 @@ strings! {
     // 마을(docs/decisions/0045)
     village_name, village_seeds, decor_owned, decor_hi, decor_poor, decor_thanks, decor_hint, decor_tab, pack_tab, pack_pouch, pack_berry_d, pack_worm_d, pack_pouch_d, pack_full, pack_thanks, toast_pack, toast_node_bank, decor_1, decor_2, decor_3, decor_4, decor_5, decor_6, decor_1_d, decor_2_d, decor_3_d, decor_4_d, decor_5_d, decor_6_d, decor_8_d, decor_9_d, decor_10, decor_10_d, decor_11, decor_11_d, decor_12, decor_12_d, decor_journal, decor_journal_d, pack_hint, pack_back, tap_again, pack_now, village_intro, halmae_arrive, ia_decor, ia_descend, ia_knots,
     // 모모(docs/decisions/0046)
-    mob_momo, mob_momo_lore, mob_momo_atk, mob_momo_tip, momo_meet_1, momo_meet_1b, momo_meet_2, momo_meet_2b, momo_meet_3, momo_meet_3b, momo_flee_1, momo_flee_2, momo_flee_wait, momo_petal, momo_r6, momo_r7, seat_p1, seat_p2, seat_p3, momo_v1, momo_v2, momo_v3, bori_momo, popo_momo, momo_v4, bori_clover, halmae_clover,
+    mob_momo, mob_momo_lore, mob_momo_atk, mob_momo_tip, momo_meet_1, momo_meet_1b, momo_meet_2, momo_meet_2b, momo_meet_3, momo_meet_3b, momo_flee_1, momo_flee_2, momo_flee_wait, momo_petal, momo_r6, momo_r7, seat_p1, seat_p2, seat_p3, momo_v1, momo_v2, momo_v3, bori_momo, popo_momo, momo_v4, momo_v2_home, bori_clover, halmae_clover,
     // 큰 나무의 재주(docs/decisions/0047)
     tal_burrow, tal_burrow_a, tal_burrow_a_desc, tal_burrow_b, tal_burrow_b_desc, tal_parry, tal_parry_a, tal_parry_a_desc, tal_parry_b, tal_parry_b_desc, tal_drill, tal_drill_a, tal_drill_a_desc, tal_drill_b, tal_drill_b_desc, tal_eat, tal_eat_a, tal_eat_a_desc, tal_eat_b, tal_eat_b_desc, tal_parry_momo, tal_parry_momo_a, tal_parry_momo_a_desc, tal_parry_momo_b, tal_parry_momo_b_desc, tal_eat_momo, tal_eat_momo_a, tal_eat_momo_a_desc, tal_eat_momo_b, tal_eat_momo_b_desc, tal_parry_doto, tal_parry_doto_a, tal_parry_doto_a_desc, tal_parry_doto_b, tal_parry_doto_b_desc, tal_eat_doto, tal_eat_doto_a, tal_eat_doto_a_desc, tal_eat_doto_b, tal_eat_doto_b_desc, tal_hop, tal_hop_a, tal_hop_a_desc, tal_hop_b, tal_hop_b_desc, tal_chain, tal_chain_a, tal_chain_a_desc, tal_chain_b, tal_chain_b_desc, c_clover, c_clover_desc, c_cotton, c_cotton_desc, c_crown, c_crown_desc, c_knot, c_knot_desc, tree_title, tree_light, tree_awake, tree_equip, tree_unequip, tree_on, tree_off, tree_hint, ia_tree, toast_camp_bank, tree_intro,
     // 저널(docs/decisions/0048)
@@ -414,7 +414,7 @@ strings! {
     // 도토(docs/decisions/0052)
     mob_doto, mob_doto_lore, mob_doto_atk, mob_doto_tip, name_doto, doto_meet_1, doto_meet_1b, doto_b1, doto_b2, doto_b3, doto_b4, doto_b5, doto_b6, doto_memory, doto_v1, doto_v2, doto_v3, bori_t_doto, momo_t_doto, popo_doto, sig_venom_d, sig_venom, sig_thorns, sig_thorns_d, sig_split, sig_split_d, tree_path, tree_short, tree_pick_other, tree_always, tree_on_far, tree_off_far, jg_doto, jg_doto_d, jg_true, jg_true_d,
     // 수수(docs/decisions/0053)
-    name_susu, susu_1, susu_2, susu_3, susu_4, susu_5, susu_v1, susu_v2, susu_v3, jg_susu, jg_susu_d,
+    name_susu, susu_1, susu_2, susu_3, susu_4, susu_5, susu_v1, susu_v2, susu_v3, susu_v3_open, jg_susu, jg_susu_d,
     // 진행을 따르는 이웃 말 더(docs/decisions/0053)
     bori_t_susu, bori_t_true, momo_t_knot, momo_t_true, doto_t_venom, doto_t_true, popo_true,
     // 콩이(docs/decisions/0054)
