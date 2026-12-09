@@ -409,6 +409,7 @@ impl World {
             }
             // 섬의 솟는 구멍은 탄으로도 메운다(도토, 0366).
             self.plug_seeps(&s);
+            self.hit_latches(&s);
         }
     }
 

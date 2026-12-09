@@ -41,6 +41,9 @@ pub(super) enum Drawable {
     Reed(i32, i32, u8),
     /// 나룻배의 앞쪽(T5, 0367 — 배 한가운데 자리): 탄 이·포포 뒤에 한 번 더 그려 다리를 가린다.
     BoatFront(Vec2),
+    /// 수위(0370): 물목(번호) · 같은 빛깔 말뚝(자리, 빛깔 0..3).
+    Latch(usize),
+    Stake(Vec2, u8),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -243,6 +246,14 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     if let Some(at) = w.board_here() {
         list.push((at.y, Drawable::Board(at)));
     }
+    if let Some(s) = &w.sluices {
+        for (i, l) in s.latches.iter().enumerate() {
+            list.push((l.at.y + 4.0, Drawable::Latch(i)));
+        }
+        for (at, k) in super::wild::stakes(s) {
+            list.push((at.y, Drawable::Stake(at, k)));
+        }
+    }
     for (who, at) in w.folk_here() {
         list.push((at.y + 6.0, Drawable::Folk(who, at)));
         if ground {
@@ -410,6 +421,10 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     // 고인 웅덩이(0275): 물결 없이 반짝임만.
     for c in w.room.pools.iter().filter(|_| ground) {
         draw_pool_glint(*c, w.time, baked);
+    }
+    // 수위(0370): 찬 물 묶음은 굽기의 자갈 위에 물 양만큼 겹쳐 그린다.
+    if ground {
+        super::wild::draw_basins(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
         super::wild::draw_drift_deck(w);
@@ -609,6 +624,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             }
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at),
+        Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
+        Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
@@ -834,10 +851,12 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Lamp(at)
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
+        | Drawable::Stake(at, _)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
         | Drawable::BoatFront(at) => at.x,
         Drawable::Grass(cx, _, _) | Drawable::Reed(cx, _, _) => cx as f32 * 16.0 + 8.0,
+        Drawable::Latch(i) => w.sluices.as_ref().map_or(0.0, |s| s.latches[i].at.x),
     }
 }
 

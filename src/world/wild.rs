@@ -93,6 +93,13 @@ impl World {
         w.room.deep = wild::deep_cells(r.rows);
         w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
         w.room.bed.extend(w.room.pools.iter().copied());
+        // 수위(0370): 물 묶음 칸 밑은 자갈 바닥(빠지면 드러난다) — 물은 그 위에 묶음마다 겹쳐 그린다.
+        w.sluices = wild::Sluices::parse(r.rows);
+        if let Some(s) = w.sluices.as_ref() {
+            w.room
+                .bed
+                .extend(s.basins.iter().flat_map(|b| b.cells.iter().copied()));
+        }
         w.room.bed.extend(w.room.streams.iter().map(|(c, _)| *c));
         w.docks = wild::docks(r.rows);
         w.pond = (!w.docks.is_empty()).then(|| wild::Pond::parse(r.rows));
@@ -128,6 +135,8 @@ impl World {
         w.adv.entrance_pos = at;
         w.adv.shown_biome = Some(r.biome);
         w.adv.region = Some(region);
+        // 찬 물 묶음(0370)까지 막는 자리에 — 지역 번호가 있어야 지도를 읽는다.
+        w.wild_walls();
         w.vantage = crate::atlas::VANTAGES
             .iter()
             .find(|(reg, _, _)| *reg == region)
@@ -384,10 +393,7 @@ impl World {
         }
         // 다루의 물벽에 둘이 떠내려가며(W-3) 개울 아래의 통나무 더미도 쓸려 갔다 — 아랫마을에서 나루로 걸어 내려간다.
         if self.has_fact(Fact::Washed) {
-            if let Some(r) = self.adv.region {
-                self.room
-                    .set_blockers(wild_blockers(REGIONS[r].rows, false));
-            }
+            self.wild_walls();
         }
         if self.has_fact(Fact::NestCleared) {
             if let Some(n) = self.nest.take() {
@@ -1217,6 +1223,140 @@ impl World {
             arrive: Some(arrive),
         });
         self.start_fade(crate::adventure::Transition::Way);
+    }
+
+    /// 지역의 막는 자리를 다시 짓는다: 집·깊은 물·(쓸려 가기 전) 통나무 더미 + 찬 물 묶음 칸(0370).
+    pub(crate) fn wild_walls(&mut self) {
+        let Some(r) = self.adv.region else {
+            return;
+        };
+        let mut v = wild_blockers(REGIONS[r].rows, !self.has_fact(Fact::Washed));
+        if let Some(s) = self.sluices.as_ref() {
+            v.extend(
+                s.full_cells()
+                    .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+            );
+            v.extend(s.latches.iter().map(|l| {
+                let (hx, hy) = t::LATCH_HALF;
+                Rect::new(l.at.x - hx, l.at.y - hy, hx * 2.0, hy * 2.0)
+            }));
+        }
+        self.room.set_blockers(v);
+    }
+
+    /// 수위(0370): 바뀌는 묶음의 물결(예고)과, 차오르기 시작한 묶음 위의 몸을 마른 칸으로 민다.
+    pub(super) fn sluice_tick(&mut self, dt: f32) {
+        let Some(s) = self.sluices.as_mut() else {
+            return;
+        };
+        let step = s.tick(dt);
+        // 물결이 이는 묶음: 칸 몇에서 잔물결(소리는 친 때 한 번 — `hit_latches`).
+        let ripples: Vec<Vec2> = s
+            .basins
+            .iter()
+            .filter(|b| b.rippling())
+            .flat_map(|b| b.cells.iter().copied())
+            .collect();
+        if !step.filled.is_empty() || !step.drained.is_empty() {
+            self.wild_walls();
+        }
+        let tick = (self.time * 60.0) as u32;
+        for (k, c) in ripples.into_iter().enumerate() {
+            if (tick + k as u32 * 7).is_multiple_of(19) {
+                self.juice.fx.push(ring(c, 2.0, 8.0, 0.35, SPLASH));
+            }
+        }
+        for i in step.filled {
+            let cells = self
+                .sluices
+                .as_ref()
+                .map(|s| s.basins[i].cells.clone())
+                .unwrap_or_default();
+            let mid = cells.iter().copied().sum::<Vec2>() / cells.len().max(1) as f32;
+            self.juice.audio.play(sfx::Id::Splash);
+            splash(&mut self.juice.fx, mid, 10, 70.0);
+            let wet = |p: Vec2| cells.iter().any(|c| (p - *c).abs().max_element() < 8.0);
+            if wet(self.player.pos) {
+                if let Some(to) = self.dry_near(self.player.pos) {
+                    self.player.pos = to;
+                    self.player.prev_pos = to;
+                }
+            }
+            let outs: Vec<(usize, Vec2)> = self
+                .enemies
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.alive && wet(e.pos))
+                .filter_map(|(k, e)| self.dry_near(e.pos).map(|to| (k, to)))
+                .collect();
+            for (k, to) in outs {
+                self.enemies[k].pos = to;
+            }
+            if let Some(c) = self.companion.as_ref().map(|c| c.pos).filter(|p| wet(*p)) {
+                if let Some(to) = self.dry_near(c) {
+                    if let Some(c) = self.companion.as_mut() {
+                        c.pos = to;
+                    }
+                }
+            }
+        }
+        for i in step.drained {
+            let mid = self
+                .sluices
+                .as_ref()
+                .map(|s| {
+                    let b = &s.basins[i];
+                    b.cells.iter().copied().sum::<Vec2>() / b.cells.len().max(1) as f32
+                })
+                .unwrap_or_default();
+            self.juice.audio.play(sfx::Id::Splash);
+            splash(&mut self.juice.fx, mid, 6, 40.0);
+        }
+    }
+
+    /// `p`에서 가장 가까운 걸을 수 있는 칸 가운데(`SLUICE_PUSH_CELLS` 안, 같은 단 먼저). 없으면 `None`.
+    fn dry_near(&self, p: Vec2) -> Option<Vec2> {
+        let (cx, cy) = ((p.x / 16.0).floor() as i32, (p.y / 16.0).floor() as i32);
+        let n = t::SLUICE_PUSH_CELLS;
+        let mut best: Option<(f32, Vec2)> = None;
+        for dy in -n..=n {
+            for dx in -n..=n {
+                let (x, y) = (cx + dx, cy + dy);
+                if x < 0 || y < 0 {
+                    continue;
+                }
+                let c = crate::map::cell_center(x as usize, y as usize);
+                if self.room.is_solid(c, 5.0) {
+                    continue;
+                }
+                let same = self.room.same_level(p, c);
+                let d = c.distance(p) + if same { 0.0 } else { 1000.0 };
+                if best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, c));
+                }
+            }
+        }
+        best.map(|(_, c)| c)
+    }
+
+    /// 타 하나가 물목에 닿으면(0370): 그 묶음이 바뀌기 시작한다 — 한 스윙은 한 물목을 한 번. 탄(도토의 씨앗)도 친다.
+    pub(crate) fn hit_latches(&mut self, s: &crate::combat::Strike) {
+        let Some(sl) = self.sluices.as_mut() else {
+            return;
+        };
+        let mut hit = Vec::new();
+        for i in 0..sl.latches.len() {
+            let at = sl.latches[i].at;
+            if s.shape.overlaps_circle(at, t::LATCH_R) && sl.hit(i, s.sp_key()) {
+                hit.push(at);
+            }
+        }
+        for at in hit {
+            self.juice.audio.play(sfx::Id::DrillWall);
+            self.juice.feel.add_trauma(t::GUARD_BREAK_SHAKE);
+            clods(&mut self.juice.fx, at, 6, DIRT, 60.0);
+            self.juice.fx.push(ring(at, 3.0, 14.0, 0.25, SPLASH));
+        }
     }
 
     /// 섬의 솟는 구멍(0366): 나루의 밤 셋째 토막(`lore::seeps_open`)에 섬에 들면 열리고(`AdvEvent::SeepOpen` — 앱이 장면),

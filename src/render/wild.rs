@@ -2026,3 +2026,114 @@ fn draw_mooring_post(at: Vec2, time: f32) {
     draw_rectangle(b.x - 2.0, b.y - 7.0, 5.0, 1.0, ROPE);
     draw_rectangle(b.x - 2.0, b.y - 5.0, 5.0, 1.0, ROPE);
 }
+
+thread_local! {
+    /// 수위 물 묶음 그림(0370): (묶음 칸의 열쇠, 그림, 왼쪽 위 월드 좌표). 들판을 오가도 몇 장뿐이라 모아 둔다.
+    static BASINS: std::cell::RefCell<Vec<(u64, Texture2D, Vec2)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// 수위(0370): 묶음마다 깊은 물 한 장을 물 양(`Basin::level`)만큼 겹쳐 그린다 — 빠진 묶음은 굽기의 자갈이 보인다.
+/// 물결이 이는 동안(예고)은 테두리가 깜박인다: 물이 차오를 묶음은 옅게 비치고, 빠질 묶음은 숨 쉬듯 옅어졌다 돌아온다.
+pub(super) fn draw_basins(w: &World) {
+    let Some(s) = &w.sluices else {
+        return;
+    };
+    for b in &s.basins {
+        let mut a = b.level();
+        if let Some((t, up)) = b.turn.filter(|_| b.rippling()) {
+            let blink = (t * 18.0).sin() * 0.5 + 0.5;
+            a = if up { 0.18 * blink } else { 1.0 - 0.18 * blink };
+        }
+        if a <= 0.01 {
+            continue;
+        }
+        let key = crate::terrain::water_key(&b.cells);
+        BASINS.with(|c| {
+            let mut c = c.borrow_mut();
+            if !c.iter().any(|(k, ..)| *k == key) {
+                let (img, at) = crate::terrain::basin_image(&b.cells);
+                let tex = Texture2D::from_image(&img);
+                tex.set_filter(FilterMode::Nearest);
+                c.push((key, tex, at));
+                if c.len() > 12 {
+                    c.remove(0);
+                }
+            }
+            if let Some((_, tex, at)) = c.iter().find(|(k, ..)| *k == key) {
+                draw_texture(tex, at.x, at.y, Color::new(1.0, 1.0, 1.0, a));
+            }
+        });
+    }
+}
+
+/// 묶음마다 같은 빛깔 말뚝 둘의 자리: 묶음 맨 윗줄 왼쪽 칸(물속에 선다) · 맡은 물목 곁(빛깔 = 묶음 번호 % 3).
+pub(super) fn stakes(s: &crate::wild::Sluices) -> Vec<(Vec2, u8)> {
+    let mut v = Vec::new();
+    for (i, b) in s.basins.iter().enumerate() {
+        if let Some(c) = b.cells.first() {
+            v.push((*c + vec2(-3.0, 6.0), (i % 3) as u8));
+        }
+    }
+    for l in &s.latches {
+        v.push((l.at + vec2(13.0, 5.0), (l.basin % 3) as u8));
+    }
+    v
+}
+
+/// 물목 하나(0370): 묶음이 차 있으면 내린 빗장(`WATER_LATCH`), 빠졌으면 올린 빗장. 바뀌는 동안 흔들린다.
+pub(super) fn draw_latch(w: &World, i: usize) {
+    let Some(s) = &w.sluices else {
+        return;
+    };
+    let l = s.latches[i];
+    let b = &s.basins[l.basin];
+    let shut = match b.turn {
+        Some((_, up)) => up,
+        None => b.full,
+    };
+    let shake = b
+        .turn
+        .filter(|(t, _)| *t < crate::tuning::SLUICE_WARN)
+        .map_or(0.0, |(t, _)| ((t * 40.0).sin() * 1.0).round());
+    let feet = l.at + vec2(shake, 5.0);
+    let frame = if shut {
+        crate::art::WATER_LATCH
+    } else {
+        crate::art::WATER_LATCH_OPEN
+    };
+    if !water_art(frame, feet) {
+        // 그림이 없으면 코드 그림: 기둥 둘 + 빗장.
+        let c = Color::from_rgba(110, 78, 48, 255);
+        draw_rectangle(feet.x - 9.0, feet.y - 14.0, 3.0, 14.0, c);
+        draw_rectangle(feet.x + 6.0, feet.y - 14.0, 3.0, 14.0, c);
+        let y = if shut { feet.y - 6.0 } else { feet.y - 14.0 };
+        draw_rectangle(
+            feet.x - 9.0,
+            y,
+            18.0,
+            3.0,
+            Color::from_rgba(150, 110, 66, 255),
+        );
+    }
+}
+
+/// 같은 빛깔 말뚝(0370): 띠 1·2·3(주황·노랑·흰).
+pub(super) fn draw_stake(at: Vec2, k: u8) {
+    if !crate::art::draw_water_art(crate::art::WATER_STAKE[k as usize % 3], at, false, WHITE) {
+        let band = [
+            Color::from_rgba(226, 132, 52, 255),
+            Color::from_rgba(236, 206, 72, 255),
+            Color::from_rgba(236, 236, 226, 255),
+        ][k as usize % 3];
+        draw_rectangle(
+            at.x - 1.0,
+            at.y - 16.0,
+            3.0,
+            16.0,
+            Color::from_rgba(96, 70, 44, 255),
+        );
+        for j in 0..=k {
+            draw_rectangle(at.x - 1.0, at.y - 14.0 + j as f32 * 3.0, 3.0, 2.0, band);
+        }
+    }
+}

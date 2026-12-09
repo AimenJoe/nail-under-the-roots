@@ -382,12 +382,9 @@ pub const WATER_LOG: u32 = 2;
 pub const WATER_GATE: u32 = 3;
 #[allow(dead_code)]
 pub const WATER_GATE_OPEN: u32 = 4;
-/// 물목 닫힘·열림과 같은 빛깔 말뚝 셋(띠 1·2·3 — 수위, `weir`. 아직 쓰지 않는다).
-#[allow(dead_code)]
+/// 물목 닫힘·열림과 같은 빛깔 말뚝 셋(띠 1·2·3 — 수위, 0370).
 pub const WATER_LATCH: u32 = 5;
-#[allow(dead_code)]
 pub const WATER_LATCH_OPEN: u32 = 6;
-#[allow(dead_code)]
 pub const WATER_STAKE: [u32; 3] = [7, 8, 9];
 /// 칸마다 그림의 너비·키(외곽선 포함). `water_cells_match_the_sheet`가 시트와 견준다.
 pub const WATER_SIZE: [(f32, f32); 10] = [

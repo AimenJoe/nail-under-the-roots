@@ -288,6 +288,8 @@ pub struct World {
     pub drift: Option<crate::wild::Drift>,
     /// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `wild::Seeps`). 나루 지도에서만, 열리는 때는 `lore::seeps_open`.
     pub seeps: Option<crate::wild::Seeps>,
+    /// 수위(0370 — `wild::Sluices`): 물 칸 묶음과 물목. 찬 묶음의 칸은 막는 자리(`World::wild_walls`).
+    pub sluices: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
     /// 기록(날이 샘)만 보면 배가 선착으로 튄다. 월드를 새로 지으면(돌아가면) 없다.
     pub boat_isle: bool,
@@ -459,6 +461,7 @@ impl World {
             guard: None,
             drift: None,
             seeps: None,
+            sluices: None,
             boat_isle: false,
             pond: None,
             docks: Vec::new(),
@@ -580,6 +583,7 @@ impl World {
             self.guard_tick(dt);
             self.drift_tick(dt, &mut deaths);
             self.seep_tick(dt, &mut deaths);
+            self.sluice_tick(dt);
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);

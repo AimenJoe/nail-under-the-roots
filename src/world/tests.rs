@@ -1483,3 +1483,63 @@ fn ferry_pond_boat_boards_sails_and_lands() {
     w.tick(&Actions::default());
     assert!(w.player.pos.distance(home.land) < 2.0, "걷는 땅에 선다");
 }
+
+/// 수위(0370): 둑 허리의 찬 물 묶음은 막고, 물목을 치면 물결 뒤 빠져 걷게 된다. 다시 치면 차오르며
+/// 그 위에 선 플레이어를 가장 가까운 마른 칸으로 민다.
+#[test]
+fn dam_waist_latch_drains_and_refills_the_basin() {
+    use crate::combat::{Shape, Strike, StrikeKind};
+    let mut w = World::wild(crate::wild::DAM, Some('5'));
+    w.player.hp = 999;
+    let s = w.sluices.clone().expect("둑 허리에 물 묶음");
+    let cell = s.basins[0].cells[4];
+    assert!(w.room.is_solid(cell, 2.0), "찬 물은 막는다");
+    let strike = |id: u32, at: Vec2| Strike {
+        id,
+        kind: StrikeKind::Claw(0),
+        shape: Shape::Circle { center: at, r: 6.0 },
+        damage: 1,
+        knockback: 0.0,
+        stun: 0.0,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        burr: 0.0,
+        crush: false,
+        src: 0,
+    };
+    let latch = s.latches[0].at;
+    w.hit_latches(&strike(1, latch));
+    let ticks = |w: &mut World, secs: f32| {
+        for _ in 0..(secs / t::TICK_DT) as usize {
+            w.player.pos = latch + vec2(-20.0, 0.0);
+            w.player.prev_pos = w.player.pos;
+            w.tick(&Actions::default());
+        }
+    };
+    ticks(&mut w, t::SLUICE_TURN - 0.2);
+    assert!(w.room.is_solid(cell, 2.0), "다 빠지기 전엔 막는다");
+    ticks(&mut w, 0.4);
+    assert!(!w.room.is_solid(cell, 2.0), "빠진 바닥은 걷는다");
+    // 다시 친다(새 스윙) — 빠진 묶음 한가운데 서 있으면 물결 뒤 마른 칸으로 밀려난다.
+    w.hit_latches(&strike(2, latch));
+    for _ in 0..((t::SLUICE_WARN + 0.1) / t::TICK_DT) as usize {
+        if w.room.is_solid(cell, 2.0) {
+            break;
+        }
+        w.player.pos = cell;
+        w.player.prev_pos = cell;
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.room.is_solid(cell, 2.0),
+        "차는 묶음은 물결이 끝나면 막는다"
+    );
+    assert!(!s.basins[0]
+        .cells
+        .iter()
+        .any(|c| (w.player.pos - *c).abs().max_element() < 8.0));
+    assert!(!w.room.is_solid(w.player.pos, 5.0), "밀려난 자리는 마른 칸");
+    assert!(w.player.pos.distance(cell) < 48.0, "가까운 곳으로");
+}

@@ -209,7 +209,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 124] = [
+pub const LIST: [Entry; 125] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1069,6 +1069,13 @@ pub const LIST: [Entry; 124] = [
         name: "M5 물가 숲: 나룻배 몰기",
         desc: "나루의 밤이 끝난 뒤(`ferry` 끝) 나루 기슭(`4`)에서 — 낮. 선착 끝에 나룻배가 매여 있다(말뚝). 곁에서 버튼 「배에 오르기」 → 걷기 입력이 배를 몬다(걷기의 0.8배, 손을 떼면 조금 미끄러진다), 포포는 뱃머리에. 못 위쪽 물살은 동쪽, 가운데 물살은 서쪽으로 배를 민다. 남동쪽은 갈대밭 미로 — 한가운데 모래톱에 말뚝(댈 곳). 섬 서쪽·동쪽 기슭에도 말뚝. 말뚝 곁에서 「배에서 내리기」. 타고 있는 동안은 적이 닿지 않는다. 안내 탭 끝 「나룻배」. 확인: 몰기가 손에 붙는지(미끄러짐·빠르기), 물살이 읽히는지, 갈대에 걸리는 게 답답하지 않은지, 말뚝이 멀리서 보이는지.",
         scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_water_pond),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 둑 허리 물목",
+        desc: "나루의 밤이 끝난 기록(`ferry` 끝)으로 둑 밑 지도의 둑 허리 서쪽 끝(`5`)에서 — 수위 놀이만(콩이·이야기는 `weir`에서). 허리를 가로막은 찬 물 묶음 셋(깊은 물빛, 막는다)과 그 서쪽 곁의 나무 빗장(물목) 셋, 묶음마다 같은 빛깔 말뚝(주황·노랑·흰 — 물속에 하나, 물목 곁에 하나). 물목을 치면 빗장이 떨리고 물결이 0.5초 인 뒤 1.5초에 걸쳐 물이 빠진다(자갈 바닥이 드러나면 걷는다). 빠진 묶음의 물목을 다시 치면 물결 뒤 곧바로 막히며 차오른다 — 그 위에 서 있으면 가장 가까운 마른 칸으로 밀려난다. 한 스윙은 한 물목을 한 번만. 확인: 물목이 \"칠 것\"으로 읽히는지, 어느 물목이 어느 묶음인지 말뚝 빛깔로 읽히는지, 물결(예고)이 보이는지, 빠지고 차는 2초가 답답하지 않은지, 밀려나는 게 어색하지 않은지.",
+        scenario: Scenario::Ch2Dam(Some('5')),
         prep: Some(prep_c2_water_pond),
     },
     Entry {
@@ -4232,6 +4239,11 @@ mod tests {
             for (m, at) in &crate::map::parse(rows).marks {
                 if *m == 'L' {
                     assert!(!to_start.reaches(*at), "다루는 둑 위 — 아직 못 오른다");
+                    continue;
+                }
+                // 둑 허리(0370)는 둑 밑에서 오르지 못한다 — 나루 동쪽 기슭의 길로 든다(`weir`).
+                if region == crate::wild::DAM && *m == '5' {
+                    assert!(!to_start.reaches(*at), "둑 허리는 둑 밑에서 막혀 있다");
                     continue;
                 }
                 if region == crate::wild::FERRY && matches!(*m, '3' | '0') {

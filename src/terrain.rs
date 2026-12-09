@@ -1522,6 +1522,51 @@ fn cell_coords(cells: &[Vec2]) -> Vec<(i32, i32)> {
         .collect()
 }
 
+/// 수위의 물 묶음 한 장(0370): 찬 물일 때 칸들 위에 겹쳐 그리는 깊은 물(막는 물이라 `water_px`의 깊은 색).
+/// 굽기의 물가와 같은 법(칸 가운데 쌍선형 + 잔 잡음)으로 모서리가 둥글다. 반환: (그림, 그림 왼쪽 위 월드 좌표).
+/// 그림 밖은 투명 — 빠진 바닥(굽기의 자갈)이 그 밑에 있다. 앱은 물 양(`Basin::level`)을 투명도로 곱한다.
+pub fn basin_image(cells: &[Vec2]) -> (Image, Vec2) {
+    let cs = cell_coords(cells);
+    let x0 = cs.iter().map(|c| c.0).min().unwrap_or(0) - 1;
+    let y0 = cs.iter().map(|c| c.1).min().unwrap_or(0) - 1;
+    let x1 = cs.iter().map(|c| c.0).max().unwrap_or(0) + 2;
+    let y1 = cs.iter().map(|c| c.1).max().unwrap_or(0) + 2;
+    let (w, h) = ((x1 - x0) * T, (y1 - y0) * T);
+    let m = |cx: i32, cy: i32| f32::from(u8::from(cs.contains(&(cx, cy))));
+    let mut mask = vec![false; (w * h) as usize];
+    for py in 0..h {
+        for px in 0..w {
+            let (x, y) = (px + x0 * T, py + y0 * T);
+            let u = (x as f32 + 0.5) / T as f32 - 0.5;
+            let v = (y as f32 + 0.5) / T as f32 - 0.5;
+            let (ci, cj) = (u.floor() as i32, v.floor() as i32);
+            let (fu, fv) = (u - ci as f32, v - cj as f32);
+            let top = m(ci, cj) + (m(ci + 1, cj) - m(ci, cj)) * fu;
+            let bot = m(ci, cj + 1) + (m(ci + 1, cj + 1) - m(ci, cj + 1)) * fu;
+            let f = top + (bot - top) * fv;
+            let n = (vnoise(x as f32, y as f32, 7.0, 79) - 0.5) * 0.26;
+            mask[(py * w + px) as usize] = f + n > 0.5;
+        }
+    }
+    let is_water = |x: i32, y: i32| {
+        let (px, py) = (x - x0 * T, y - y0 * T);
+        px >= 0 && py >= 0 && px < w && py < h && mask[(py * w + px) as usize]
+    };
+    let pal = palette(Biome::Meadow);
+    let mut img = Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 0.0));
+    for py in 0..h {
+        for px in 0..w {
+            if !mask[(py * w + px) as usize] {
+                continue;
+            }
+            let (x, y) = (px + x0 * T, py + y0 * T);
+            let c = water_px(&pal, x, y, &is_water, &is_water);
+            img.set_pixel(px as u32, py as u32, Color::from_rgba(c.0, c.1, c.2, 255));
+        }
+    }
+    (img, vec2((x0 * T) as f32, (y0 * T) as f32))
+}
+
 /// 물살 칸의 굽기 열쇠(0275): `key`와 XOR한다.
 pub fn water_key(cells: &[Vec2]) -> u64 {
     cells.iter().fold(0x0057_4311_u64, |h, c| {

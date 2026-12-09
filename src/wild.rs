@@ -130,6 +130,11 @@ pub const DEEP_MARK: char = ':';
 pub const LOG_MARK: char = '=';
 /// 섬의 솟는 구멍(땅 층, 나루의 밤 셋째 토막 — 0366): 나루의 밤에 둘째 토막을 넘긴 뒤 열린다(`Seeps`).
 pub const SEEP_MARK: char = '0';
+/// 수위(0370, systems S5): 물 묶음 칸 — 처음에 찬 물(`,`, 막는다) · 빠진 바닥(`'`, 걷는다). 이어진 칸(넷 이웃)이 한 묶음(`Sluices`).
+pub const BASIN_FULL: char = ',';
+pub const BASIN_DRY: char = '\'';
+/// 물목(나무 빗장, 0370): 치면 가장 가까운 물 묶음이 바뀐다. 칸은 걷는 땅(빗장은 칸 가운데에 선다 — 몸으로 막는다).
+pub const LATCH_MARK: char = '}';
 /// 나룻배를 대는 자리(땅 층, T5 — 0367): 깊은 물 칸이고 배 한가운데가 여기 선다. 내리는 곳은 곁의 가장 가까운 땅(`docks`).
 pub const DOCK_MARK: char = '$';
 /// 못의 갈대(땅 층, T5): 깊은 물 칸 — 걷지도 배로 지나지도 못한다(갈대밭 미로).
@@ -391,7 +396,8 @@ const WATER_ROWS: [&str; 48] = [
 // 위에서부터: 깊은 못 `:`(단 2, 막는다) → 둑 위(단 2 — 비버 다루 `L`이 일한다) → 옆면 한 줄(벽 칸 한 줄 = 3/4 벼랑, `heights`) → 둑 허리(단 1)
 // → 옆면 한 줄 → 둑 밑(단 0). 옆면을 두 줄로 쌓으면 옆면이 아니라 숲 벽으로 굽는다(`terrain::side_cells`). 물목 바로 아래에 걸린 가지 더미 `?`(읽을 것 — 우리 가지, W-3), 곁에 새어 나온 물 `~`.
 // 마른 개울 바닥 `_`이 아래 `v`(아랫마을의 개울 위 끝)로 이어진다. `F` 둑 밑 야영 자리, `1` 아랫마을에서 든 자리, `P` 개발 시작.
-// 둑 위·허리로 오르는 비탈은 아직 없다(`weir`에서 콩이가 턱을 연다).
+// 둑 위·허리로 오르는 비탈은 아직 없다(`weir`에서 콩이가 턱을 연다). 둑 허리에는 수위(0370)의 물 묶음 셋 `,`(찬 물)과
+// 그 서쪽 곁, 윗벽 아래의 물목 `}` 셋(가운데 길을 막지 않게) — `5`는 허리 서쪽 끝(개발 줄; `weir`에서 나루 동쪽 기슭의 길이 닿는 자리).
 #[rustfmt::skip]
 const DAM_ROWS: [&str; 32] = [
     "################################################",
@@ -403,9 +409,9 @@ const DAM_ROWS: [&str; 32] = [
     "###.......................L..................###",
     "###..........................................###",
     "################################################",
-    "#####......................................#####",
-    "#####......................................#####",
-    "#####......................................#####",
+    "#####....}.,,,.....}.,,,.....}.,,,.........#####",
+    "#####.5....,,,.......,,,.......,,,.........#####",
+    "#####......,,,.......,,,.......,,,.........#####",
     "################################################",
     "####..................____..................####",
     "####..................__?_..................####",
@@ -2035,6 +2041,178 @@ impl Drift {
     }
 }
 
+/// 수위(0370, `systems.md` S5 "수위"): 물 칸 묶음마다 찬 물·빠진 바닥 둘. 물목(`LATCH_MARK`)을 치면 그 묶음이
+/// `SLUICE_TURN`에 걸쳐 바뀐다 — 처음 `SLUICE_WARN`은 물결만(예고), 그 뒤 물이 오르내린다. 찬 물은 벽, 빠진 바닥은 길:
+/// 차오르는 묶음은 물결이 끝나자마자 막고(위의 것은 월드가 마른 칸으로 민다), 빠지는 묶음은 다 빠진 뒤에 열린다.
+/// 순수 규칙 — 월드는 `World::sluice_tick`·`hit_latches`가 얹는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sluices {
+    pub basins: Vec<Basin>,
+    pub latches: Vec<Latch>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Basin {
+    /// 칸 가운데들(지도 글자 차례).
+    pub cells: Vec<Vec2>,
+    /// 지금 막는가(찬 물).
+    pub full: bool,
+    /// 바뀌는 중: (친 뒤 지난 초, 차오르는가).
+    pub turn: Option<(f32, bool)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Latch {
+    pub at: Vec2,
+    /// 맡은 묶음(`Sluices::basins` 번호) — 같은 빛깔 말뚝(`art::WATER_STAKE[basin % 3]`).
+    pub basin: usize,
+    /// 마지막으로 친 스윙 번호(한 스윙은 한 번만).
+    pub last: u32,
+}
+
+/// 이번 틱에 묶음에서 일어난 일(묶음 번호).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct SluiceStep {
+    /// 물결이 다 일고 차올라 막기 시작했다.
+    pub filled: Vec<usize>,
+    /// 다 빠져 걷게 되었다.
+    pub drained: Vec<usize>,
+}
+
+impl Basin {
+    /// 그림의 물 양(0 빠짐 .. 1 참): 물결 동안은 그대로, 그 뒤 고르게 오르내린다.
+    pub fn level(&self) -> f32 {
+        match self.turn {
+            None => f32::from(u8::from(self.full)),
+            Some((t, up)) => {
+                let k = ((t - t::SLUICE_WARN) / (t::SLUICE_TURN - t::SLUICE_WARN)).clamp(0.0, 1.0);
+                if up {
+                    k
+                } else {
+                    1.0 - k
+                }
+            }
+        }
+    }
+
+    /// 물결이 이는 중(예고).
+    pub fn rippling(&self) -> bool {
+        self.turn.is_some_and(|(t, _)| t < t::SLUICE_WARN)
+    }
+}
+
+impl Sluices {
+    /// 지도에서: `,`·`'` 칸을 넷 이웃으로 묶고, 물목마다 가장 가까운 묶음을 맡긴다. 묶음이 없으면 `None`.
+    pub fn parse(rows: &[&str]) -> Option<Sluices> {
+        let at = |x: usize, y: usize| rows.get(y).and_then(|r| r.chars().nth(x));
+        let is_basin = |c: Option<char>| matches!(c, Some(BASIN_FULL) | Some(BASIN_DRY));
+        let mut seen = std::collections::HashSet::new();
+        let mut basins = Vec::new();
+        for (y, r) in rows.iter().enumerate() {
+            for (x, c) in r.chars().enumerate() {
+                if !is_basin(Some(c)) || seen.contains(&(x, y)) {
+                    continue;
+                }
+                let mut cells = Vec::new();
+                let mut q = VecDeque::from([(x, y)]);
+                seen.insert((x, y));
+                while let Some((cx, cy)) = q.pop_front() {
+                    cells.push((cx, cy));
+                    let near = [
+                        (cx.wrapping_sub(1), cy),
+                        (cx + 1, cy),
+                        (cx, cy.wrapping_sub(1)),
+                        (cx, cy + 1),
+                    ];
+                    for (nx, ny) in near {
+                        if is_basin(at(nx, ny)) && seen.insert((nx, ny)) {
+                            q.push_back((nx, ny));
+                        }
+                    }
+                }
+                cells.sort_by_key(|&(cx, cy)| (cy, cx));
+                basins.push(Basin {
+                    full: c == BASIN_FULL,
+                    cells: cells
+                        .into_iter()
+                        .map(|(cx, cy)| cell_center(cx, cy))
+                        .collect(),
+                    turn: None,
+                });
+            }
+        }
+        if basins.is_empty() {
+            return None;
+        }
+        let latches = cells_of(rows, LATCH_MARK)
+            .into_iter()
+            .map(|at| {
+                let basin = (0..basins.len())
+                    .min_by(|&a, &b| {
+                        let d = |i: usize| {
+                            basins[i]
+                                .cells
+                                .iter()
+                                .map(|c| c.distance(at))
+                                .fold(f32::MAX, f32::min)
+                        };
+                        d(a).total_cmp(&d(b))
+                    })
+                    .unwrap_or(0);
+                Latch { at, basin, last: 0 }
+            })
+            .collect();
+        Some(Sluices { basins, latches })
+    }
+
+    /// 물목 `i`를 스윙 `key`가 쳤다: 그 묶음이 멎어 있으면 바뀌기 시작한다(참이면 시작했다).
+    pub fn hit(&mut self, i: usize, key: u32) -> bool {
+        let Some(l) = self.latches.get_mut(i) else {
+            return false;
+        };
+        if l.last == key {
+            return false;
+        }
+        l.last = key;
+        let b = &mut self.basins[l.basin];
+        if b.turn.is_some() {
+            return false;
+        }
+        b.turn = Some((0.0, !b.full));
+        true
+    }
+
+    pub fn tick(&mut self, dt: f32) -> SluiceStep {
+        let mut out = SluiceStep::default();
+        for (i, b) in self.basins.iter_mut().enumerate() {
+            let Some((t0, up)) = b.turn else { continue };
+            let t1 = t0 + dt;
+            if up && t0 < t::SLUICE_WARN && t1 >= t::SLUICE_WARN {
+                b.full = true;
+                out.filled.push(i);
+            }
+            if t1 >= t::SLUICE_TURN {
+                b.turn = None;
+                if !up {
+                    b.full = false;
+                    out.drained.push(i);
+                }
+            } else {
+                b.turn = Some((t1, up));
+            }
+        }
+        out
+    }
+
+    /// 찬 물 칸(막는 칸)들.
+    pub fn full_cells(&self) -> impl Iterator<Item = Vec2> + '_ {
+        self.basins
+            .iter()
+            .filter(|b| b.full)
+            .flat_map(|b| b.cells.iter().copied())
+    }
+}
+
 /// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `regions.md` `ferry` ③ "물이 솟는 구멍 셋을 쳐서 막는다(버티기, 다 막으면
 /// 끝)"): 지도 글자 `SEEP_MARK` 자리마다 구멍 하나. 섬에 들어 가까워지면 열리고(`begin`), 열린 구멍은 물것을 솟게 하고
 /// (`SEEP_SPAWN_*` — 막을수록 덜 온다) 물기둥을 쏜다(`SEEP_GUSH_*` — 원판 + X = 피한다). 쳐서 흙을 `SEEP_FILL`만큼 메우면
@@ -2271,6 +2449,70 @@ impl Raider {
 mod tests {
     use super::*;
     use crate::heights::Heights;
+
+    /// 수위(0370): 이어진 칸이 한 묶음, 물목은 가장 가까운 묶음 — 둑 허리는 묶음 셋·물목 셋이 서쪽부터 짝.
+    #[test]
+    fn sluices_group_cells_and_pair_latches() {
+        let s = Sluices::parse(&["########", "#},.}'.#", "#.,..'.#", "########"]).unwrap();
+        assert_eq!(s.basins.len(), 2);
+        assert!(s.basins[0].full && !s.basins[1].full);
+        assert_eq!(s.basins[0].cells.len(), 2);
+        assert_eq!(s.latches[0].basin, 0);
+        assert_eq!(s.latches[1].basin, 1);
+        assert_eq!(s.full_cells().count(), 2);
+        let dam = Sluices::parse(&DAM_ROWS).unwrap();
+        assert_eq!(dam.basins.len(), 3);
+        assert!(dam.basins.iter().all(|b| b.full && b.cells.len() == 9));
+        let pairs: Vec<usize> = dam.latches.iter().map(|l| l.basin).collect();
+        assert_eq!(pairs, [0, 1, 2]);
+        // 물목은 제 묶음의 서쪽 곁 — 묶음을 건너지 않고 닿는다.
+        for l in &dam.latches {
+            let b = &dam.basins[l.basin];
+            assert!(b.cells.iter().all(|c| c.x > l.at.x));
+        }
+    }
+
+    /// 친 묶음은 물결(예고) 뒤 바뀐다: 빠지는 것은 다 빠져야 열리고, 차는 것은 물결이 끝나자마자 막는다.
+    /// 바뀌는 동안·같은 스윙은 다시 치지 못한다.
+    #[test]
+    fn sluice_turns_after_a_warning() {
+        let mut s = Sluices::parse(&["#},#", "####"]).unwrap();
+        assert!(s.hit(0, 7));
+        assert!(!s.hit(0, 8), "바뀌는 동안은 못 친다");
+        let mut drained = false;
+        let mut t = 0.0;
+        while t < t::SLUICE_TURN + 0.1 {
+            let step = s.tick(1.0 / 60.0);
+            t += 1.0 / 60.0;
+            assert!(step.filled.is_empty());
+            if !step.drained.is_empty() {
+                drained = true;
+                assert!(t >= t::SLUICE_TURN - 0.02);
+            } else if !drained {
+                assert!(s.basins[0].full, "다 빠지기 전엔 막는다");
+            }
+        }
+        assert!(drained && !s.basins[0].full);
+        assert_eq!(s.basins[0].level(), 0.0);
+        assert!(!s.hit(0, 8), "같은 스윙은 한 번만");
+        let mut s2 = s.clone();
+        assert!(s2.hit(0, 9));
+        assert!(s2.basins[0].rippling());
+        let mut filled_at = None;
+        let mut t = 0.0;
+        for _ in 0..200 {
+            t += 1.0 / 60.0;
+            if !s2.tick(1.0 / 60.0).filled.is_empty() {
+                filled_at = Some(t);
+            }
+        }
+        let f = filled_at.unwrap();
+        assert!(
+            (f - t::SLUICE_WARN).abs() < 0.03,
+            "차는 묶음은 물결이 끝나면 막는다: {f}"
+        );
+        assert!(s2.basins[0].full && s2.basins[0].level() == 1.0);
+    }
 
     /// 나룻배(T5, 0367): 누른 쪽으로 붙되 걷기의 0.8배를 넘지 않고, 손을 떼면 미끄러지다 선다.
     #[test]
