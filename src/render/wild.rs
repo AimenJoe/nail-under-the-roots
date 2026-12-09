@@ -300,6 +300,10 @@ pub(super) fn guard_dig(w: &World) -> Option<f32> {
 /// 털리면 빈 자리만, 지켜 내면 통통 뛴다. 바닥 다음, 배우 앞(작고 낮아서 정렬하지 않는다).
 pub(super) fn draw_guard(w: &World) {
     let Some(g) = w.guard.as_ref() else { return };
+    if crate::lore::site_of(w.adv.region) == Some(crate::atlas::WATER) {
+        draw_cargo(w, g);
+        return;
+    }
     let c = g.at.round();
     // 밟힌 풀 자리 — 들쥐 그림이면 넓게(무리가 그 안에 앉는다).
     let k = if crate::art::has_hill_art() { 1.5 } else { 1.0 };
@@ -338,6 +342,43 @@ pub(super) fn draw_guard(w: &World) {
             crate::art::HILL_PUP_SIT
         };
         draw_herd(p, if i % 2 == 0 { 1.0 } else { -2.0 }, pose);
+    }
+}
+
+const SACK: Color = Color::new(0.74, 0.60, 0.40, 1.0);
+const SACK_LIT: Color = Color::new(0.88, 0.78, 0.56, 1.0);
+const SACK_EDGE: Color = Color::new(0.32, 0.22, 0.13, 1.0);
+const PLANK: Color = Color::new(0.50, 0.34, 0.20, 1.0);
+const ROPE: Color = Color::new(0.86, 0.74, 0.46, 1.0);
+
+/// 나루의 짐(0364, W-4 "그게 겨울 양식이야"): 판자 깔개 위 자루 넷 — 버팀 하나에 자루 하나, 털리면 하나씩 준다.
+/// 그림 원본이 오기 전의 코드 그림(사장 설문 — 나루 그림). 자루 위로 도토리 둘이 비죽 나와 있다.
+fn draw_cargo(w: &World, g: &crate::wild::Guard) {
+    const SACKS: [(f32, f32); 4] = [(-6.0, -3.0), (5.0, -4.0), (-1.0, 1.0), (8.0, 2.0)];
+    let c = g.at.round();
+    // 판자 깔개(가로 판 셋, 틈은 어둡게).
+    draw_rectangle(c.x - 14.0, c.y - 2.0, 28.0, 9.0, SACK_EDGE);
+    for i in 0..3 {
+        draw_rectangle(c.x - 13.0, c.y - 1.0 + i as f32 * 3.0, 26.0, 2.0, PLANK);
+    }
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.5).round()
+    } else {
+        0.0
+    };
+    let mut spots: Vec<&(f32, f32)> = SACKS.iter().take(g.sturdy as usize).collect();
+    spots.sort_by(|a, b| a.1.total_cmp(&b.1));
+    for (dx, dy) in spots {
+        let p = vec2((c.x + dx + shake).round(), (c.y + dy).round());
+        // 자루: 테두리 → 몸 → 밝은 어깨 → 묶은 끈 → 끈 위로 비죽 나온 도토리.
+        draw_rectangle(p.x - 4.0, p.y - 4.0, 8.0, 8.0, SACK_EDGE);
+        draw_rectangle(p.x - 5.0, p.y - 2.0, 10.0, 5.0, SACK_EDGE);
+        draw_rectangle(p.x - 3.0, p.y - 3.0, 6.0, 6.0, SACK);
+        draw_rectangle(p.x - 4.0, p.y - 1.0, 8.0, 3.0, SACK);
+        draw_rectangle(p.x - 3.0, p.y - 3.0, 3.0, 1.0, SACK_LIT);
+        draw_rectangle(p.x - 2.0, p.y - 5.0, 4.0, 1.0, ROPE);
+        draw_rectangle(p.x - 1.0, p.y - 7.0, 2.0, 2.0, SEED_EDGE);
+        draw_rectangle(p.x - 1.0, p.y - 7.0, 1.0, 1.0, SEED);
     }
 }
 

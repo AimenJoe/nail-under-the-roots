@@ -339,7 +339,9 @@ impl World {
     /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
     pub fn apply_facts(&mut self) {
         self.apply_errands();
-        if self.has_fact(Fact::GuardEnded) {
+        if self.has_fact(Fact::GuardEnded)
+            || crate::lore::guard_gone(crate::lore::site_of(self.adv.region), &self.adv.lore)
+        {
             self.guard = None;
         }
         // 주인이 주저앉은 지역(0349 · `regions.md` 풀린 뒤): 맴돌던 바람 고리가 사라진다.
@@ -490,6 +492,22 @@ impl World {
     }
 
     /// 플레이어 틱 전: 큰 풀 안이면 느리게, 풀은 일어서고, 보이는 적이 깨는 거리를 정한다(풀 안에 숨으면 절반).
+    /// 밤은 기록의 함수(`lore::night_at`, 0364) — 들어선 첫 틱엔 바로, 그 뒤로는 `NIGHT_FADE`초에 걸쳐 옮긴다.
+    /// 장면 안에서는 `Step::Night`가 직접 옮긴다(장면이 도는 동안 월드 틱은 멈춘다).
+    fn ease_night(&mut self, dt: f32) {
+        let goal = if crate::lore::night_at(crate::lore::site_of(self.adv.region), &self.adv.lore) {
+            1.0
+        } else {
+            0.0
+        };
+        if self.time <= dt * 2.0 {
+            self.night = goal;
+        } else {
+            let step = dt / t::NIGHT_FADE;
+            self.night += (goal - self.night).clamp(-step, step);
+        }
+    }
+
     pub(super) fn wild_pre(&mut self, dt: f32) {
         self.player.wade = false;
         if self.adv.place != Place::Wild {
@@ -497,6 +515,7 @@ impl World {
         }
         self.sync_companion();
         self.sync_keeper();
+        self.ease_night(dt);
         let hidden = self
             .room
             .grass
@@ -837,6 +856,7 @@ impl World {
             return;
         }
         let at = g.at;
+        let water = crate::lore::site_of(self.adv.region) == Some(crate::atlas::WATER);
         let mut waves = Vec::new();
         while let Some(w) = g.due_wave() {
             waves.push(w);
@@ -850,7 +870,13 @@ impl World {
                     turn + i as f32 * std::f32::consts::TAU / n as f32,
                 );
                 // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이(M4-3 — `regions.md` herd "개미·풍뎅이 물결").
-                let kind = if i < raid { Kind::Ant } else { Kind::Beetle };
+                // 나루의 밤(0364): 물가 숲의 잡몹(`chapter-2.md` 물가 숲 "가재·소금쟁이를 다시 쓰되 땅 위 물가의 것으로") — 가재가 털고 소금쟁이가 막아선다.
+                let (raider, fighter) = if water {
+                    (Kind::Crayfish, Kind::Strider)
+                } else {
+                    (Kind::Ant, Kind::Beetle)
+                };
+                let kind = if i < raid { raider } else { fighter };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
                 e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);

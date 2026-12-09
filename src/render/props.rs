@@ -2712,7 +2712,7 @@ fn draw_charm_drop(at: Vec2, c: Color) {
 
 /// 환경 어둠: 플레이어 주변만 밝고 바깥은 어둡다. 빛나는 버섯은 어둠 위에 다시.
 pub(super) fn draw_darkness(art: &Art, w: &World, alpha: f32, cam: Vec2) {
-    let (dark, radius) = w.biome.darkness();
+    let (dark, radius) = w.darkness();
     if dark <= 0.0 {
         return;
     }

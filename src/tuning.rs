@@ -1426,3 +1426,12 @@ pub const BEE_STUCK: f32 = 1.5;
 /// 꽃가루 구름: 반지름(px)·머무는 시간(초). 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 그린다.
 pub const POLLEN_R: f32 = 26.0;
 pub const POLLEN_TIME: f32 = 5.0;
+
+// --- 나루의 밤(0364) ---
+/// 밤의 어둠 짙기·플레이어 둘레 빛 반지름(px): 물길 굴(0.56·114)보다 조금 옅게 — 밤이지 굴이 아니다, 모닥불과 달빛.
+pub const NIGHT_DARK: f32 = 0.5;
+pub const NIGHT_R: f32 = 120.0;
+/// 밤의 그늘빛(어둠 지도를 채우는 색): 검정이 아니라 푸른 밤.
+pub const NIGHT_SHADE: (f32, f32, f32) = (0.012, 0.022, 0.075);
+/// 들판에서 밤이 오고 가는 데 걸리는 시간(초). 장면 속 밤은 `Step::Night`가 따로.
+pub const NIGHT_FADE: f32 = 2.5;

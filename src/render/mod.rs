@@ -200,7 +200,7 @@ impl Renderer {
     /// 밝은 곳: 해(오른쪽 아래), 모닥불 곁은 모닥불 바깥쪽. 어두운 곳: 모닥불 빛이 닿는 데만, 멀수록 옅게.
     fn draw_sun_shadows(&self, art: &Art, w: &World, alpha: f32) {
         let Some(m) = &self.silhouette else { return };
-        let bright = w.biome.darkness().0 <= 0.0;
+        let bright = w.darkness().0 <= 0.0;
         let center = self.cam.target;
         let fire = campfires(w)
             .into_iter()
@@ -283,7 +283,7 @@ impl Renderer {
             lights: &lights,
             fires: &fires,
             sky,
-            sunlit: w.biome.sunlit(),
+            sunlit: w.sunlit(),
             stamps,
         };
         let dc = Camera2D {
@@ -317,7 +317,7 @@ impl Renderer {
     /// 어둠 지도(0095): 어둠으로 채운 렌더 타깃에 빛 자리(플레이어·야광버섯·모닥불·반딧불·저장 지점·문·출구)마다
     /// 어둠을 빼고, 월드 위에 덮는다. 예전엔 플레이어 둘레 하나만 뚫려 버섯 곁 바닥도 깜깜했다.
     fn draw_light_map(&self, art: &Art, w: &World, alpha: f32, cam: Vec2) {
-        let (dark, radius) = w.biome.darkness();
+        let (dark, radius) = w.darkness();
         if dark <= 0.0 {
             return;
         }
@@ -330,7 +330,7 @@ impl Renderer {
             viewport: None,
         };
         set_camera(&dc);
-        let (sr, sg, sb) = w.biome.shade();
+        let (sr, sg, sb) = w.shade();
         clear_background(Color::new(sr, sg, sb, dark));
         if let Some(m) = &self.cut {
             gl_use_material(m);

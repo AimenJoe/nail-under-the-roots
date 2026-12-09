@@ -296,6 +296,9 @@ pub struct World {
     pub keeper: Option<crate::wild::Perch>,
     /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
     pub board_down: bool,
+    /// 밤의 짙기(0..1, 0364): 들판은 기록의 함수 `lore::night_at`을 향해 `wild_pre`가 `NIGHT_FADE`초에 걸쳐 옮기고,
+    /// 장면은 `Step::Night`로 내린다. 어둠 지도는 지대의 어둠에 이것을 섞는다(`World::darkness`).
+    pub night: f32,
     /// 둑 위의 다루가 꼬리로 물을 친 때(`World::time`, W-3 `Cue::TailSlap`) — 그림이 꼬리 들기 → 치기 칸을 고른다.
     pub daru_slap: Option<f32>,
     /// 물벽에 떠밀리는 중(W-3 `Cue::Wash`): 나루에 닿으면 `AdvEvent::Venture(Fact::Washed)`.
@@ -333,6 +336,34 @@ pub struct World {
 }
 
 impl World {
+    /// 지금의 어둠(짙기, 플레이어 둘레 빛 반지름): 지대의 어둠에 밤(0364)을 섞는다. 렌더는 `biome.darkness()` 대신 이것을.
+    pub fn darkness(&self) -> (f32, f32) {
+        let (d, r) = self.biome.darkness();
+        let n = self.night.clamp(0.0, 1.0);
+        if n <= 0.0 {
+            return (d, r);
+        }
+        let (nd, nr) = if d > 0.0 {
+            (d.max(t::NIGHT_DARK), r.min(t::NIGHT_R))
+        } else {
+            (t::NIGHT_DARK, t::NIGHT_R)
+        };
+        (d + (nd - d) * n, r + (nr - r) * n)
+    }
+
+    /// 어둠의 색(`Biome::shade`에 밤의 푸른 그늘을 섞는다).
+    pub fn shade(&self) -> (f32, f32, f32) {
+        let (r, g, b) = self.biome.shade();
+        let n = self.night.clamp(0.0, 1.0);
+        let (nr, ng, nb) = t::NIGHT_SHADE;
+        (r + (nr - r) * n, g + (ng - g) * n, b + (nb - b) * n)
+    }
+
+    /// 해가 드는 몫(`Biome::sunlit`): 밤이면 해 그림자가 없다.
+    pub fn sunlit(&self) -> f32 {
+        self.biome.sunlit() * (1.0 - self.night.clamp(0.0, 1.0))
+    }
+
     /// 싸움이 남긴 것을 치운다(0230 R13 → 0248): 위험물 + 플레이어가 던지고 묻고 깐 것(`toss` — 도토리 탄·묻은 도토리·가시 덤불).
     /// 방에 들어갈 때·쓰러져 일어날 때·꿈의 다음 보스 앞에서. 둘을 따로 부르면 한쪽을 빠뜨린다(쓰러진 자리에 덤불이 남았다).
     pub fn clear_fight(&mut self) {
@@ -414,6 +445,7 @@ impl World {
             yard: None,
             keeper: None,
             board_down: false,
+            night: 0.0,
             daru_slap: None,
             washing: false,
             debug: Debug {

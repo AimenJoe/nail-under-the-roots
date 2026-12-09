@@ -583,6 +583,7 @@ strings! {
     name_miru, card_miru, water1_1, water1_2, water1_3, water1_4, water1_5, water1_n1, water1_6, water1_7, water1_n2, water1_8, water1_9, water1_10, miru_c1, miru_c2, miru_u1, miru_u2, momo_w1, momo_w2, water2_pool, water2_fish, water2_r1, water2_r2, water2_r3, water2_r4, water2_done1, water2_done2,
     // 2장 물가 숲 W-3(M5-2, `jam`): 둑 목수 다루 name_daru·card_daru, 걸린 가지·물벽 water3_*
     name_daru, card_daru, water3_1, water3_2, water3_3, water3_4, water3_5, water3_6, water3_7, water3_8, water3_9, water3_n1, water3_10,
+    water4_1, water4_2, water4_3, water4_n1, water4_4, water4_5, water4_6, water4_n2, water4_7, water4_8,
     // 언덕의 무기 셋(0358)
     w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
 }

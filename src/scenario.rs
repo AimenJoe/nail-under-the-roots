@@ -207,7 +207,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 119] = [
+pub const LIST: [Entry; 121] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1036,6 +1036,20 @@ pub const LIST: [Entry; 119] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 나루의 밤",
+        desc: "떠밀려 닿은 뒤(`jam` 끝)의 나루 기슭에서. 위쪽 모닥불에서 쉬면 W-4: 미루 \"둑이라고? 그럼 헐어야지!\" → 밤이 내린다(2초에 걸쳐 어두워지고 빛 둘레만 보인다) → 물이 밑에서 스민다 → 카메라가 선착 끝 배 곁의 짐(자루 넷)을 비춘다. 짐 곁으로 가면 지키기: 가재가 자루를 털러 오고 소금쟁이가 막아선다(세 물결, 45초). 끝나면 W-4b — 밧줄이 풀리고, 짐은 배와 함께 떠난다(`ferry` 첫 토막). 확인: 밤이 어둡되 싸울 만큼 보이는지, 짐이 어디 있는지 장면이 알려 주는지, 털기가 읽히는지(자루가 하나씩 준다).",
+        scenario: Scenario::Ch2Ferry(Some('P')),
+        prep: Some(prep_c2_water_washed),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 나루의 짐 지키기",
+        desc: "나루의 밤이 이미 내린 뒤(`ferry` 하는 중, 첫 토막 전)의 짐 곁에서 — 장면 없이 바로 지키기. 확인: 밤의 밝기, 가재·소금쟁이 물결, 끝난 뒤 W-4b와 짐이 사라지는지, 다시 들어와도(개발 줄을 다시) 밤인지.",
+        scenario: Scenario::Ch2Ferry(Some('N')),
+        prep: Some(prep_c2_water_night),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1234,6 +1248,12 @@ fn prep_c2_water_washed(p: &mut crate::profile::Profile) {
     let jam = crate::ventures::get("jam").unwrap();
     crate::ventures::start(p, jam);
     crate::ventures::finish(p, jam);
+}
+
+/// 나루의 밤(0364): 떠밀려 닿은 뒤 나루에서 쉬었다 — `ferry` 하는 중, 첫 토막 전.
+fn prep_c2_water_night(p: &mut crate::profile::Profile) {
+    prep_c2_water_washed(p);
+    assert!(crate::lore::record_ferry_night(p));
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
@@ -3638,6 +3658,62 @@ mod tests {
             w.herd_home().is_some(),
             "지키기도 주인도 끝난 언덕엔 무리가 다닌다"
         );
+    }
+
+    /// 나루의 밤(0364): `ferry` 전엔 짐이 있어도 지키기가 열리지 않고 낮이다. 밤이 되면(기록) 들판 틱이 `NIGHT_FADE`에 걸쳐
+    /// 어두워지고, 짐 곁에 서면 가재(털기)·소금쟁이 물결이 솟는다. 다 끝나면 `GuardEnded` — 첫 토막을 넘긴 기록이면 짐은 걷힌다.
+    #[test]
+    fn ch2_ferry_night_guards_the_cargo_with_water_kinds() {
+        use crate::adventure::AdvEvent;
+        use crate::enemy::Kind;
+        use crate::lore::Lore;
+        use crate::ventures::Fact;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_water_washed(&mut p);
+        let mut w = build(Scenario::Ch2Ferry(Some('N')));
+        w.adv.lore = Lore::of(&p);
+        w.enemies.clear();
+        w.player.hp = 999;
+        let cargo = w.guard.as_ref().expect("선착의 짐").at;
+        w.player.pos = cargo + vec2(-12.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+        }
+        assert!(
+            w.guard.as_ref().unwrap().clock.is_none(),
+            "밤 전에는 시작하지 않는다"
+        );
+        assert_eq!(w.night, 0.0);
+        assert_eq!(w.darkness(), w.biome.darkness());
+        assert!(crate::lore::record_ferry_night(&mut p));
+        w.adv.lore = Lore::of(&p);
+        w.tick(&Actions::default());
+        assert!(w.guard.as_ref().unwrap().live(), "곁에 있으니 바로 시작");
+        assert!(w.night > 0.0 && w.night < 0.1, "밤은 천천히 내린다");
+        assert!(w
+            .enemies
+            .iter()
+            .filter(|e| e.raid.is_some())
+            .all(|e| matches!(e.kind, Kind::Crayfish | Kind::Strider)));
+        assert!(w.enemies.iter().any(|e| e.kind == Kind::Crayfish));
+        w.adv.events.clear();
+        for _ in 0..((t::GUARD_TIME + 1.0) / t::TICK_DT) as usize {
+            for e in w.enemies.iter_mut().filter(|e| e.raid.is_some()) {
+                e.alive = false;
+            }
+            w.tick(&Actions::default());
+        }
+        assert!((w.night - 1.0).abs() < 1e-4, "다 내렸다");
+        assert!(w.darkness().0 >= t::NIGHT_DARK && w.sunlit() == 0.0);
+        assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::GuardEnded)));
+        // 앱: 첫 토막을 넘긴다 → 짐은 배에 실려 떠났다(다시 지어도 없다).
+        assert!(crate::lore::record_ferry_part(&mut p, 1));
+        w.adv.lore = Lore::of(&p);
+        w.adv.facts.clear();
+        w.guard = Some(crate::wild::Guard::new(cargo));
+        w.apply_facts();
+        assert!(w.guard.is_none());
     }
 
     /// 둥지 어귀(H-4, 0347): 무리는 바람 고리 한가운데. `herd` 전에는 곁에 서도 지키기가 시작되지 않고, 모모는 `Q`에 선다.

@@ -25,8 +25,8 @@ pub use hill::{
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 pub use water::{
     daru_chat as water_daru_chat, jam as water_jam, miru_chat as water_miru_chat,
-    miru_first as water_miru, momo_chat as water_momo_chat, reading as water_reading,
-    washed as water_washed,
+    miru_first as water_miru, momo_chat as water_momo_chat, night as water_night,
+    reading as water_reading, rope as water_rope, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -476,6 +476,11 @@ pub enum Step {
         radius: f32,
         secs: f32,
     },
+    /// 밤(0364): `secs` 동안 `World::night`를 `to`(0 = 낮, 1 = 밤)까지. 장면이 끝나면 들판 틱이 기록의 밤(`lore::night_at`)으로 이어 옮긴다.
+    Night {
+        to: f32,
+        secs: f32,
+    },
     /// 음악을 내린다/올린다(0159). 내린 동안은 보스 곡도 아직.
     Hush(bool),
     /// 월드 이펙트 묶음(0159)을 `at`에.
@@ -521,6 +526,8 @@ pub struct Cutscene {
     /// 팬·어둠의 출발값.
     pan_from: Vec2,
     gloom_from: f32,
+    /// 밤의 출발값(0364).
+    night_from: f32,
     /// 빛이 떠나는 자리·반지름(0190): 새 자리로 미끄러지듯 옮긴다(한 번에 뛰면 어색했다, 사장).
     gloom_at0: Vec2,
     gloom_r0: f32,
@@ -566,6 +573,7 @@ impl Cutscene {
             fresh: true,
             pan_from: Vec2::ZERO,
             gloom_from: 0.0,
+            night_from: 0.0,
             gloom_at0: Vec2::ZERO,
             gloom_r0: 0.0,
         }
@@ -751,6 +759,14 @@ impl Cutscene {
                 };
                 p >= 1.0
             }
+            Step::Night { to, secs } => {
+                if fresh {
+                    self.night_from = w.night;
+                }
+                let p = (self.t / secs.max(0.01)).min(1.0);
+                w.night = self.night_from + (to - self.night_from) * p;
+                p >= 1.0
+            }
             Step::Hush(on) => {
                 w.juice.hush = on;
                 true
@@ -860,6 +876,7 @@ impl Cutscene {
                         radius,
                     };
                 }
+                Step::Night { to, .. } => w.night = to,
                 Step::Hush(on) => w.juice.hush = on,
                 // 남는 것(0164): 건너뛰어도 길의 시든 꽃잎은 둔다(이펙트는 없이). 선 자리(`Leave`)는 흩날리기뿐이라 없다(0194).
                 Step::Cue {

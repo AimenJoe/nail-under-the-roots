@@ -8,6 +8,9 @@
 //! - `jam`: W-3 — 둑 밑의 걸린 가지 더미를 읽은 뒤(`jam` 시작). 둑 위의 다루가 꼬리로 물을 치고(`Cue::TailSlap`) 이름 카드,
 //!   말이 끝나면 물벽(`Cue::Wash`) — 장면이 끝나면 어두워졌다가 나루(②)로 떠밀려 간다.
 //! - `washed`: W-3 끝 — 나루에 닿은 뒤(앱이 `jam`을 끝낸다). 떠내려간 내레이션과 포포의 한마디.
+//! - `night`: W-4 — 나루의 야영 자리에서 쉰 뒤(앱이 `ferry`를 시작한다). 미루가 둑 얘기에 펄쩍 뛰고, 밤이 내리며(`Step::Night`)
+//!   물이 밑에서 차오른다. 카메라가 선착의 짐으로 갔다 온다 — 장면이 끝나면 짐 지키기(첫 토막).
+//! - `rope`: W-4b — 짐을 지킨 뒤(첫 토막을 넘겼다, 0364). 밧줄이 풀려 배가 떠내려간다.
 //! - `daru_chat`: 둑 위의 다루(닿지 않는 자리 — 오르는 턱이 열리면 `weir`에서 바뀐다).
 //!
 //! 미루·모모·다루·포포의 몸은 월드가 그린다(배우는 말만 한다).
@@ -157,6 +160,45 @@ pub fn washed(w: &World) -> Cutscene {
     scene(
         w,
         vec![n(|s| s.water3_n1), s(Popo, Face::Worried, |s| s.water3_10)],
+    )
+}
+
+/// W-4: 나루의 밤 앞. 쉬고 난 모닥불 곁에서 미루가 둑 얘기를 듣고 — 밤이 내리고 물이 밑에서 스민다.
+/// 끝에 카메라가 선착의 짐(지킬 것)을 비추고 돌아온다. 짐이 없는 지도면(개발 판) 말만.
+pub fn night(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Miru, Nail, Popo};
+    let cargo = w.guard.as_ref().map(|g| g.at);
+    let mut beats = vec![
+        s(Miru, D, |s| s.water4_1),
+        s(Nail, N, |s| s.water4_2),
+        s(Miru, Wo, |s| s.water4_3),
+        Beat::Do(Step::Night { to: 1.0, secs: 2.0 }),
+        n(|s| s.water4_n1),
+        s(Popo, H, |s| s.water4_4),
+        s(Miru, D, |s| s.water4_5),
+    ];
+    if let Some(at) = cargo {
+        beats.push(pan(Some(at), 1.0));
+        beats.push(Beat::Do(Step::Wait(0.6)));
+        beats.push(pan(None, 0.8));
+    }
+    scene(w, beats)
+}
+
+/// W-4b: 짐을 지켰다(첫 토막 끝, 0364). 밧줄이 풀려 배가 간다 — 나일이 뛰어오르고 포포는 짐 사이로.
+pub fn rope(w: &World) -> Cutscene {
+    use Face::{Determined as D, Worried as Wo};
+    use Speaker::{Miru, Popo};
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+            s(Miru, Wo, |s| s.water4_6),
+            n(|s| s.water4_n2),
+            s(Popo, Wo, |s| s.water4_7),
+            s(Miru, D, |s| s.water4_8),
+        ],
     )
 }
 

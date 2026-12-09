@@ -445,7 +445,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
     // 어둠 속의 배우(사장 2026-12-02 "어두운 스테이지는 캐릭터들이 잘 보이지 않는다"): 적·길동무·이웃의 몸 둘레는 어둠을 걷는다.
     // 빛을 켜는 것이 아니라 어둠이 배우를 덮지 않게 하는 것 — 바닥은 어두운 채로 두고, 봐야 할 것만 읽히게 한다.
     // 세기는 그 지대 어둠의 몫: 옅은 어둠(뿌리 지대)에서 다 걷으면 적이 등불을 든 것처럼 바닥에 밝은 원이 생긴다.
-    let dark = w.biome.darkness().0;
+    let dark = w.darkness().0;
     let aid = |pos: Vec2, body: f32| LightSrc {
         pos,
         radius: body * 1.3 + t::ACTOR_AID_R,

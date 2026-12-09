@@ -17,13 +17,23 @@ impl App {
                 if let Some(key) = self.camp_key(camp) {
                     self.profile.set(&key);
                 }
+                // 나루에서 쉬면 밤이 온다(W-4, 0364): `ferry`를 시작하고 — 쉰 자리가 밤의 이어하기 자리다.
+                let night = self.world.adv.region == Some(crate::wild::FERRY)
+                    && crate::lore::record_ferry_night(&mut self.profile);
+                if night {
+                    self.sync_lore();
+                }
                 // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
                 self.save_progress(true);
                 self.world.juice.toast = Some((|s| s.toast_rested, 3.0));
                 self.sfx.play(crate::sfx::Id::Heal);
                 // 쉬고 나면 모닥불 곁의 긴 이야기 한 토막(0357, BG3의 야영 대화) — 걷는 동안의 수다를 끊고 이것만.
                 self.world.chatter.now = None;
-                if let Some(b) = self.world.banter_pick(crate::banter::When::Rest) {
+                if night {
+                    self.world.juice.toast = None;
+                    let c = cutscene::water_night(&self.world);
+                    self.play(c);
+                } else if let Some(b) = self.world.banter_pick(crate::banter::When::Rest) {
                     self.world.chatter.said.push(b.id);
                     let c = cutscene::hill_camp_talk(&self.world, b);
                     self.play(c);
@@ -106,6 +116,19 @@ impl App {
         let Some(site) = self.world.adv.region.and_then(atlas::site_of_region) else {
             return;
         };
+        // 나루의 밤 첫 토막(W-4 → W-4b, 0364): 선착의 짐을 지켜 냈다(털렸어도) — 밧줄이 풀린다. 사건은 아직 하는 중.
+        if f == crate::ventures::Fact::GuardEnded
+            && site == atlas::WATER
+            && crate::lore::record_ferry_part(&mut self.profile, 1)
+        {
+            self.sync_lore();
+            // 짐은 배에 실려 떠났다(`lore::guard_gone`).
+            self.world.apply_facts();
+            self.save_progress(true);
+            let c = cutscene::water_rope(&self.world);
+            self.play(c);
+            return;
+        }
         let Some(v) = crate::ventures::finish_on(&mut self.profile, site, f) else {
             return;
         };

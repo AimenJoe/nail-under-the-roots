@@ -16,6 +16,8 @@ pub enum Fact {
     KeeperCalm,
     /// 다루의 물벽에 떠밀려 나루에 닿았다(물가 숲 W-3 끝, M5-2) — 개울 아래의 통나무 더미도 쓸려 갔다.
     Washed,
+    /// 섬의 솟는 구멍을 다 막았다 — 날이 샌다(물가 숲 `ferry` 셋째 토막, W-4 끝, 0364).
+    Dawn,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -36,7 +38,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 8] = [
+pub const VENTURES: [Venture; 9] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -116,7 +118,34 @@ pub const VENTURES: [Venture; 8] = [
         reveals: &[],
         opens: &[],
     },
+    // 나루 지키기(W-4, 0364): 나루의 모닥불에서 쉬면 밤이 되며 시작(앱 `use_camp`) — 토막 셋(`part`): ① 선착의 짐 지키기
+    // ② 떠내려가는 배 ③ 섬의 솟는 구멍. 셋째를 다 막으면 날이 샌다.
+    Venture {
+        id: "ferry",
+        site: WATER,
+        after: Some("jam"),
+        ends: Some(Fact::Dawn),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
 ];
+
+/// 토막이 여럿인 사건(나루 지키기 0364)에서 몇째 토막까지 넘겼나의 기록 키(`c2.ev.<사건>.part`) — 쓰러지거나 나갔다 와도
+/// 넘긴 토막은 다시 하지 않는다.
+pub fn part_key(id: &str) -> String {
+    format!("{}.part", atlas::ev_key(id))
+}
+
+/// 넘긴 토막 수.
+pub fn part(p: &Profile, id: &str) -> u8 {
+    p.count(&part_key(id)).min(u8::MAX as u32) as u8
+}
+
+/// 토막 하나를 넘겼다(`n`째까지). 바뀌었으면 true.
+pub fn pass_part(p: &mut Profile, id: &str, n: u8) -> bool {
+    p.raise(&part_key(id), n as u32)
+}
 
 /// 사건의 단계(S9 `c2.ev.<사건>` 0·1·2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]

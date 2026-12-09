@@ -278,13 +278,40 @@ pub fn record_keeper_near(p: &mut Profile) -> bool {
     ventures::get("stork").is_some_and(|v| ventures::start(p, v))
 }
 
+/// 나루의 야영 자리에서 쉬었다(W-4 밤 앞, 0364): 둑 밑의 일(`jam`)이 끝났으면 `ferry`를 시작한다 — 밤이 된다.
+/// 기록이 바뀌었으면 true(한 번).
+pub fn record_ferry_night(p: &mut Profile) -> bool {
+    if ventures::stage(p, "jam") != Stage::Done {
+        return false;
+    }
+    ventures::get("ferry").is_some_and(|v| ventures::start(p, v))
+}
+
+/// 나루의 밤 한 토막을 넘겼다(0364): `n`째까지(1 = 선착의 짐을 지켰다 — 밧줄이 풀린다). `ferry`를 하는 중일 때만.
+pub fn record_ferry_part(p: &mut Profile, n: u8) -> bool {
+    ventures::stage(p, "ferry") == Stage::Doing && ventures::pass_part(p, "ferry", n)
+}
+
 /// 이 자리의 지키기를 시작해도 되나(0347): 언덕의 갇힌 무리는 모모와 함께(`herd` 시작) 들어섰을 때부터.
 /// 사건이 없는 개발 지도는 늘 된다.
+/// 물가 숲은 나루의 밤(`ferry` 하는 중)의 첫 토막 — 선착의 짐(0364).
 pub fn guard_open(site: Option<usize>, l: &Lore) -> bool {
     match site {
         Some(HILL) => l.stage("herd") >= Stage::Doing,
+        Some(WATER) => l.stage("ferry") == Stage::Doing && l.ferry_part() == 0,
         _ => true,
     }
+}
+
+/// 이 자리의 지킬 것이 이미 떠났나(0364): 나루의 짐은 첫 토막을 지나면 배에 실려 떠내려갔다 — 날이 샌 뒤에도 선착에 없다.
+/// (언덕의 무리는 사건의 끝 `Fact::GuardEnded`가 걷는다.)
+pub fn guard_gone(site: Option<usize>, l: &Lore) -> bool {
+    site == Some(WATER) && (l.ferry_part() >= 1 || l.stage("ferry") == Stage::Done)
+}
+
+/// 이 자리가 밤인가(0364): 물가 숲은 나루에서 쉬고 나서(`ferry` 시작) 날이 샐 때(`ferry` 끝)까지 — 세 장 모두.
+pub fn night_at(site: Option<usize>, l: &Lore) -> bool {
+    site == Some(WATER) && l.stage("ferry") == Stage::Doing
 }
 
 /// 기록이 정하는 2장 들판의 모습: 사건 단계와 읽은 것. 월드가 들고 다닌다(지역을 건너도 그대로).
@@ -299,6 +326,8 @@ pub struct Lore {
     grow: [u8; 3],
     bee: bool,
     charm: u8,
+    /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
+    ferry: u8,
 }
 
 impl Lore {
@@ -324,7 +353,13 @@ impl Lore {
         }
         l.bee = p.flag(crate::errands::BEE_KEY);
         l.charm = crate::errands::charm_stage(p);
+        l.ferry = ventures::part(p, "ferry");
         l
+    }
+
+    /// 나루 지키기에서 넘긴 토막 수(0 = 선착의 짐부터, 1 = 떠내려가는 배부터, 2 = 섬의 구멍부터).
+    pub fn ferry_part(&self) -> u8 {
+        self.ferry
     }
 
     /// 라미의 샛길: 0 아직 · 1 하는 중 · 2 끝(야영 자리 사이를 건너다닌다).
@@ -546,6 +581,36 @@ mod tests {
         let f = folk(&p);
         assert!(f.contains(&(Folk::Miru, 'N')) && f.contains(&(Folk::Momo, 'Q')));
         assert!(!f.contains(&(Folk::Miru, 'W')) && !f.contains(&(Folk::Momo, 'O')));
+    }
+
+    /// 나루의 밤(0364): 둑 밑의 일(`jam`) 뒤 나루에서 쉬면 `ferry`가 시작되고 물가 숲 세 장이 밤이 된다. 짐 지키기는 첫 토막에만
+    /// 열리고, 첫 토막을 넘기면 짐은 떠났다(다시 들어와도 없다). 언덕엔 밤이 없다.
+    #[test]
+    fn the_ferry_night_follows_the_record() {
+        let mut p = Profile::default();
+        for id in ["dry", "jam"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+        }
+        let l = |p: &Profile| Lore::of(p);
+        assert!(!record_ferry_night(&mut p), "둑 밑의 일이 먼저");
+        ventures::finish(&mut p, ventures::get("jam").unwrap());
+        assert!(!night_at(Some(WATER), &l(&p)) && !guard_open(Some(WATER), &l(&p)));
+        assert!(!record_ferry_part(&mut p, 1), "밤 전엔 토막도 없다");
+        assert!(record_ferry_night(&mut p));
+        assert!(!record_ferry_night(&mut p), "한 번");
+        assert!(night_at(Some(WATER), &l(&p)) && !night_at(Some(HILL), &l(&p)));
+        assert!(guard_open(Some(WATER), &l(&p)) && !guard_gone(Some(WATER), &l(&p)));
+        assert!(record_ferry_part(&mut p, 1));
+        assert!(!record_ferry_part(&mut p, 1), "한 번");
+        assert_eq!(l(&p).ferry_part(), 1);
+        assert!(!guard_open(Some(WATER), &l(&p)) && guard_gone(Some(WATER), &l(&p)));
+        assert!(night_at(Some(WATER), &l(&p)), "날이 새기 전까지 밤");
+        assert_eq!(
+            ventures::finish_on(&mut p, WATER, ventures::Fact::Dawn).map(|v| v.id),
+            Some("ferry")
+        );
+        assert!(!night_at(Some(WATER), &l(&p)) && guard_gone(Some(WATER), &l(&p)));
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.
