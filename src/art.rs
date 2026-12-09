@@ -806,6 +806,8 @@ pub const MIRU_ROW: u32 = BIG_ONLY + 11;
 /// 다루(2장 물가 숲의 주인, 둑 목수 비버, M5, `mobs_ai.py` → `daru.png` 48칸 — 칸 4 꼬리 들기·5 꼬리 치기·6 맞음·7 주저앉음,
 /// 칸 8~12 통나무 밀기·갉기·돌진 준비·돌진·팔짱). 싸움은 M5 뒤 — 지금은 그림만.
 pub const DARU_ROW: u32 = BIG_ONLY + 12;
+/// 물방개(2장 물가 숲 잡몹, M5-3, `mobs_ai.py` → `diving_beetle.png` 24칸 — 칸 8 = `frame::SPECIAL` 잠김: 등과 눈만).
+pub const DIVING_BEETLE_ROW: u32 = BIG_ONLY + 13;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1179,7 +1181,7 @@ pub mod frame {
     pub const POPO_PEEK: u32 = 13;
 }
 
-pub const BIG_SHEETS: [BigSheet; 29] = [
+pub const BIG_SHEETS: [BigSheet; 30] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1434,6 +1436,15 @@ pub const BIG_SHEETS: [BigSheet; 29] = [
         walk4: 0,
         run4: 0,
         foot: 30.0,
+    },
+    BigSheet {
+        file: "art/diving_beetle.png",
+        back: DIVING_BEETLE_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
     },
     // 다루(M5): 외곽선까지 키 46.
     BigSheet {

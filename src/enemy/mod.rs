@@ -10,6 +10,7 @@ use crate::tuning as t;
 
 // 0169 R5: 상태 함수를 셋으로 나눴다 — 잡몹의 돌격(melee), 거리 두는 적(ranged), 보스의 수(boss). 본문은 그대로.
 mod boss;
+mod diver;
 mod melee;
 mod ranged;
 pub use ranged::{ripple_radius, tongue_out};
@@ -59,6 +60,8 @@ pub enum Kind {
     Beetle,
     Spider,
     Bumblebee,
+    /// 2장 물가 숲 잡몹(M5-3): 물방개 — 얕은 물에 잠겼다 곁의 땅으로 솟는다(`Behavior::Diver`).
+    DivingBeetle,
 }
 
 impl Kind {
@@ -120,6 +123,8 @@ pub enum Struck {
     Hit { dir: Vec2, broke_guard: bool },
     /// 밀치기만 닿았다(0214): 피해·경직 없이 `dir`로 밀렸다.
     Shoved { dir: Vec2 },
+    /// 물속의 물방개 위를 쳤다(M5-3): 피해 없이 물만 튄다. `flushed`면 놀라 튀어나와 뒤집혔다(강타·솟구치기·여는 타).
+    Splashed { flushed: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -159,6 +164,8 @@ pub enum Event {
     Glint,
     /// 호박벌이 꽃가루 구름을 터뜨렸다(그 자리, M4-3) — 월드가 `hazards.pollen`에 놓는다.
     Pollen(Vec2),
+    /// 물방개가 물에 잠겼다 / 물에서 솟았다(그 자리, M5-3): 물보라·고리·'철썩'은 월드가.
+    Dive(Vec2),
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -391,7 +398,12 @@ impl Enemy {
     pub fn new(kind: Kind, pos: Vec2) -> Self {
         let sp = kind.species();
         let hp = sp.hp;
-        let state = idle_of(sp.behavior);
+        // 물방개는 잠긴 채 시작한다(물 칸 위에 놓인다). 깨어도 `DIVER_UNDER_MIN`이 지나야 솟는다 — 처음 만날 때 덮치지 않는다.
+        let state = if sp.behavior == Behavior::Diver {
+            State::Under { time: 0.0 }
+        } else {
+            idle_of(sp.behavior)
+        };
         Self {
             kind,
             pos,
@@ -606,9 +618,55 @@ impl Enemy {
         }
     }
 
-    /// 맞을 수 있나(땅속의 모모는 안 맞는다).
+    /// 맞을 수 있나(땅속의 모모는 안 맞는다). 물방개는 잠긴 동안·물속 웅크림·솟는 동안도 안 맞는다(M5-3).
     pub fn hittable(&self) -> bool {
-        !self.spent && !matches!(self.state, State::Under { .. }) && self.arriving().is_none()
+        !self.spent
+            && !matches!(self.state, State::Under { .. })
+            && !self.submerged()
+            && self.arriving().is_none()
+    }
+
+    /// 물속(잠김·물속 웅크림·자는 동안)의 물방개 위를 친 타(M5-3): 피해는 없고 물만 튄다 — 헛친 게 아니라 "지금은 물속"이 보이게.
+    /// 강타·솟구치기·등딱지를 여는 타는 물을 크게 쳐 놀라 튀어나와 `DIVER_FLUSHED`초 뒤집힌다(기다리지 않고 끌어내는 길).
+    /// 솟는 중(`Leap`)은 물 밖이라 여기 없다 — 그냥 안 맞는다. 닿지 않았으면 None.
+    fn splash_by(&mut self, s: &Strike) -> Option<bool> {
+        let in_water =
+            self.asleep || matches!(self.state, State::Under { .. } | State::Crouch { .. });
+        if self.sp().behavior != Behavior::Diver
+            || !in_water
+            || !self.alive
+            || self.arriving().is_some()
+            || self.last_hit_by == s.id
+            || matches!(
+                s.kind,
+                StrikeKind::Toss | StrikeKind::Shove | StrikeKind::Prick | StrikeKind::Burst
+            )
+            || !s
+                .shape
+                .overlaps_circle(self.pos, self.radius() + t::DIVER_SPLASH_R)
+        {
+            return None;
+        }
+        self.last_hit_by = s.id;
+        self.asleep = false;
+        let flushed = s.crush || matches!(s.kind, StrikeKind::Heavy | StrikeKind::Emerge);
+        if flushed {
+            self.flash = t::HIT_FLASH * 0.5;
+            self.state = State::Down {
+                time: t::DIVER_FLUSHED,
+            };
+        }
+        Some(flushed)
+    }
+
+    /// 물방개가 물속이거나 솟는 중이다(M5-3): 맞지 않고, 그림은 잠긴 칸, 그림자도 없다.
+    pub fn submerged(&self) -> bool {
+        self.sp().behavior == Behavior::Diver
+            && (self.asleep
+                || matches!(
+                    self.state,
+                    State::Under { .. } | State::Crouch { .. } | State::Leap { .. }
+                ))
     }
 
     /// 방에 나타난다(0257): `time`초 동안 솟거나 떨어지고, 끝나면 `Event::Arrived` 뒤 바로 움직인다.
@@ -776,6 +834,7 @@ impl Enemy {
             State::Keep => self.tick_keep(&mut c),
             State::Crouch { time, target } => self.tick_crouch(&mut c, time, target),
             State::Leap { time, from, to } => self.tick_leap(&mut c, time, from, to),
+            State::Under { time } if sp.behavior == Behavior::Diver => self.tick_dive(&mut c, time),
             State::Under { time } => self.tick_under(&mut c, time),
             State::Guard { time } => self.tick_guard(&mut c, time),
             State::Pop { time } => self.tick_pop(&mut c, time),
@@ -960,6 +1019,9 @@ impl Enemy {
     /// 플레이어의 타격 `s`를 받는다(0170 R10): 닿나, 튕기나, 맞으면 어느 쪽으로 밀리고 멈추나, 독·벽 쿵까지 — 종 규칙은 여기 한 곳.
     /// `origin`·`facing`은 플레이어 자리·방향(밀 방향을 정한다).
     pub fn receive(&mut self, s: &Strike, origin: Vec2, facing: Vec2) -> Struck {
+        if let Some(flushed) = self.splash_by(s) {
+            return Struck::Splashed { flushed };
+        }
         if self.last_hit_by == s.id
             || !self.hittable()
             || !s.shape.overlaps_circle(self.pos, self.radius())
@@ -1185,7 +1247,8 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Tongue
         | Behavior::Swooper
         | Behavior::Spore
-        | Behavior::Skater => State::Keep,
+        | Behavior::Skater
+        | Behavior::Diver => State::Keep,
         Behavior::Dummy => State::Rest { time: f32::MAX },
     }
 }
@@ -1248,6 +1311,94 @@ mod tests {
         }
         let secs = left as f32 * t::TICK_DT;
         assert!((secs - t::STORK_GRAB_TIME).abs() < 0.05, "{secs}");
+    }
+
+    /// 웅덩이 네 칸(왼쪽)과 그 곁의 마른 땅 — 물방개 시험의 방.
+    fn diver_room() -> Room {
+        let mut room = Room::new();
+        room.pools = vec![
+            vec2(40.0, 100.0),
+            vec2(56.0, 100.0),
+            vec2(40.0, 116.0),
+            vec2(56.0, 116.0),
+        ];
+        room
+    }
+
+    /// 물방개(M5-3): 잠긴 채 시작해 안 맞고, `DIVER_UNDER_MIN` 전에는 솟지 않는다(처음 만날 때 덮치지 않는다).
+    /// 솟을 때는 물속 웅크림(원판 예고) → 땅으로 뛰기 — 그동안도 안 맞고, 내려앉아 버둥대는 동안(`Rest`)부터 맞는다.
+    /// 그 뒤 가장 가까운 물로 걸어가 다시 잠긴다.
+    #[test]
+    fn diving_beetle_surfaces_onto_land_and_goes_back() {
+        let room = diver_room();
+        let mut e = Enemy::new(Kind::DivingBeetle, vec2(48.0, 108.0));
+        let player = vec2(100.0, 108.0);
+        let (mut shots, mut ev) = (Vec::new(), Vec::new());
+        assert!(matches!(e.state, State::Under { .. }) && !e.hittable());
+        let mut tick =
+            |e: &mut Enemy| e.update(player, true, &room, t::TICK_DT, &mut shots, &mut ev);
+        let mut n = 0;
+        while matches!(e.state, State::Under { .. }) && n < 600 {
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            n as f32 * t::TICK_DT >= t::DIVER_UNDER_MIN - 0.05,
+            "일찍 솟았다: {n}틱"
+        );
+        assert!(matches!(e.state, State::Crouch { .. }), "{:?}", e.state);
+        assert!(
+            !e.hittable() && e.telegraph().is_some(),
+            "물속 웅크림은 예고만, 안 맞는다"
+        );
+        while !matches!(e.state, State::Rest { .. }) && n < 1200 {
+            assert!(!e.hittable(), "솟는 동안 안 맞는다: {:?}", e.state);
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            e.hittable() && !diver::swims_at(&room, e.pos),
+            "땅에서 버둥 — 맞는다"
+        );
+        while !matches!(e.state, State::Under { .. }) && n < 2400 {
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            matches!(e.state, State::Under { .. }),
+            "물로 돌아가 잠긴다: {:?}",
+            e.state
+        );
+        assert!(diver::swims_at(&room, e.pos));
+    }
+
+    /// 물방개(M5-3): 물속을 친 발톱은 물만 튄다(피해 없음). 강타·솟구치기는 물을 쳐 끌어내 뒤집는다 — 그때부터 맞는다.
+    #[test]
+    fn diving_beetle_splash_and_flush() {
+        let mut e = Enemy::new(Kind::DivingBeetle, vec2(48.0, 108.0));
+        let hp = e.hp;
+        let claw = strike(StrikeKind::Claw(0), e.pos, 1);
+        assert_eq!(
+            e.receive(&claw, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Splashed { flushed: false }
+        );
+        assert_eq!(e.hp, hp);
+        assert!(matches!(e.state, State::Under { .. }));
+        let mut heavy = strike(StrikeKind::Heavy, e.pos, 2);
+        heavy.id = 8;
+        assert_eq!(
+            e.receive(&heavy, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Splashed { flushed: true }
+        );
+        assert_eq!(e.hp, hp, "끌어내는 타는 피해 없이 뒤집기만");
+        assert!(matches!(e.state, State::Down { .. }) && e.hittable());
+        let mut next = strike(StrikeKind::Claw(0), e.pos, 1);
+        next.id = 9;
+        assert!(matches!(
+            e.receive(&next, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Hit { .. }
+        ));
+        assert_eq!(e.hp, hp - 1);
     }
 
     /// 황새는 체력이 다해도 쓰러지지 않고 주저앉는다(살아 있되 맞지 않고 움직이지 않는다).

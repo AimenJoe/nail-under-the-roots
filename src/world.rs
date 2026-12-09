@@ -1277,6 +1277,11 @@ impl World {
                 enemy::Event::Summon => summon = true,
                 enemy::Event::Bury(n) => bury = *n,
                 enemy::Event::Dig => self.juice.audio.play(sfx::Id::Burrow),
+                enemy::Event::Dive(at) => {
+                    self.juice.audio.play(sfx::Id::Splash);
+                    splash(&mut self.juice.fx, *at, 8, 55.0);
+                    self.juice.fx.push(ring(*at, 3.0, 12.0, 0.35, SPLASH));
+                }
                 enemy::Event::Pop => {
                     self.juice.audio.play(sfx::Id::Emerge);
                     self.juice.feel.add_trauma(t::ENEMY_POP_SHAKE);

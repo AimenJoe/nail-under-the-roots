@@ -1408,6 +1408,14 @@ pub const BEETLE_FLIP: f32 = 2.0;
 pub const BEETLE_BELLY_MUL: i32 = 2;
 /// 작은 거미가 줄에 닿은 플레이어를 느끼는 거리(px). 줄 셋이 거미 둘레 이 안에 놓인다.
 pub const SPIDER_SENSE_R: f32 = 56.0;
+/// 물방개(M5-3): 잠겨 헤엄치는 빠르기(px/s — 땅의 걸음 `DIVING_BEETLE.speed`보다 훨씬 빠르다)와
+/// 잠긴 뒤 다시 솟을 수 있기까지(초 — 물에 들자마자 또 솟지 않게, 땅에서 물로 돌아가는 동안과 합쳐 한 번의 틈).
+pub const DIVER_SWIM_SPEED: f32 = 58.0;
+pub const DIVER_UNDER_MIN: f32 = 1.2;
+/// 물속의 물방개 위를 친 타가 닿는 덤 둘레(px, 물 위로 보이는 등보다 조금 넓게)와,
+/// 강타·솟구치기로 물을 쳐 끌어냈을 때 뒤집혀 버둥대는 시간(초 — 그 뒤 `rest`만큼 더 쉬고 물로 간다).
+pub const DIVER_SPLASH_R: f32 = 4.0;
+pub const DIVER_FLUSHED: f32 = 1.6;
 /// 거미 곁의 줄 자리(거미에서, px): 풀 사이에 걸린 세 매듭.
 pub const SPIDER_WEB_AT: [(f32, f32); 3] = [(-20.0, 2.0), (20.0, 2.0), (0.0, 18.0)];
 /// 호박벌이 꽃 둘레를 도는 반지름(px)·각속도(rad/s).

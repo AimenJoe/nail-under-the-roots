@@ -210,6 +210,7 @@ pub static RU: Strings = Strings {
     mob_beetle: "Жук",
     mob_spider: "Паучок",
     mob_bumblebee: "Шмель",
+    mob_diving_beetle: "Плавунец",
     name_mumu: "Муму",
     mumu_meet_1: "…Кто здесь? Шум воды сбился. В этот ручей никто не входит.",
     mumu_meet_1b: "Я распутаю шёлк. Вода должна дойти до деревни.",

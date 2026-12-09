@@ -210,6 +210,7 @@ pub static ES: Strings = Strings {
     mob_beetle: "Escarabajo",
     mob_spider: "Arañita",
     mob_bumblebee: "Abejorro",
+    mob_diving_beetle: "Escarabajo buceador",
     name_mumu: "Mumu",
     mumu_meet_1: "…¿Quién anda ahí? El sonido del agua se ha desordenado. Nadie entra en este cauce.",
     mumu_meet_1b: "Voy a deshacer la seda. El agua tiene que llegar a la aldea.",

@@ -207,7 +207,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 118] = [
+pub const LIST: [Entry; 119] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1033,6 +1033,12 @@ pub const LIST: [Entry; 118] = [
         desc: "떠밀려 닿은 뒤(`jam` 끝)의 나루 기슭에서. 서쪽 기슭에 모닥불(나루)·미루·선착 끝의 나룻배·못가에서 낚시하는 모모, 동쪽은 깊은 못(못 들어간다 — 얕은 가장자리만 걷는다)과 섬 둘. 위 개울을 오르면 아랫마을. 확인: 깊은 물과 얕은 가장자리가 갈려 읽히는지, 깊은 물에 막히는지, 미루·모모의 한마디.",
         scenario: Scenario::Ch2Ferry(Some('1')),
         prep: Some(prep_c2_water_washed),
+    },    Entry {
+        cat: Cat::Ch2,
+        name: "M5 잡몹: 물방개",
+        desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지.",
+        scenario: Scenario::Ch2Water(Some('3')),
+        prep: Some(prep_c2_atlas_grown),
     },
 ];
 
@@ -4000,6 +4006,17 @@ mod tests {
             }
             for q in crate::wild::cells_of(rows, crate::wild::POOL_MARK) {
                 assert!(!w.room.is_solid(q, 3.0), "얕은 물 {q}는 걷는다");
+            }
+            // 물방개(M5-3)는 얕은 물 칸에 잠겨 있다 — 그 칸도 물이고 막지 않는다.
+            for q in crate::wild::cells_of(rows, crate::wild::DIVER_MARK) {
+                assert!(
+                    w.room.water_at(q) && !w.room.is_solid(q, 1.0),
+                    "물방개 {q}는 얕은 물에"
+                );
+                assert!(w
+                    .enemies
+                    .iter()
+                    .any(|e| e.kind == crate::enemy::Kind::DivingBeetle && e.pos == q));
             }
             assert_eq!(w.camps().len(), 1, "야영 자리 하나");
             assert_eq!(

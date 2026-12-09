@@ -210,6 +210,7 @@ pub static ZH_HANT: Strings = Strings {
     mob_beetle: "金龜子",
     mob_spider: "小蜘蛛",
     mob_bumblebee: "熊蜂",
+    mob_diving_beetle: "龍蝨",
     name_mumu: "沐沐",
     mumu_meet_1: "…是誰？水聲亂了。這條水道，誰也不許進來。",
     mumu_meet_1b: "我來幫你解開絲線。水得流到村子裡才行。",

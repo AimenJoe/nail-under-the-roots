@@ -137,6 +137,8 @@ pub fn parse(rows: &[&str]) -> Parsed {
                 'e' => enemies.push((Kind::Beetle, at)),
                 'i' => enemies.push((Kind::Spider, at)),
                 'l' => enemies.push((Kind::Bumblebee, at)),
+                // 2장 물가 숲 잡몹(M5-3): 물방개 `;` — 그 칸은 얕은 물이다(`wild::DIVER_MARK`).
+                ';' => enemies.push((Kind::DivingBeetle, at)),
                 'r' => enemies.push((Kind::SewerRat, at)),
                 's' => enemies.push((Kind::Chipmunk, at)),
                 'q' => enemies.push((Kind::RedSquirrel, at)),

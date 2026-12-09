@@ -210,6 +210,7 @@ pub static EN: Strings = Strings {
     mob_beetle: "Chafer",
     mob_spider: "Little Spider",
     mob_bumblebee: "Bumblebee",
+    mob_diving_beetle: "Diving Beetle",
     name_mumu: "Mumu",
     mumu_meet_1: "…Who's there? The water's sound has gone ragged. No one comes into this waterway.",
     mumu_meet_1b: "I'll undo the silk for you. The water has to reach the village.",

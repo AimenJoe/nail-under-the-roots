@@ -210,6 +210,7 @@ pub static PL: Strings = Strings {
     mob_beetle: "Chrząszcz",
     mob_spider: "Pajączek",
     mob_bumblebee: "Trzmiel",
+    mob_diving_beetle: "Pływak",
     name_mumu: "Mumu",
     mumu_meet_1: "…Kto tam? Szum wody się poplątał. Do tego cieku nikt nie wchodzi.",
     mumu_meet_1b: "Rozplączę jedwab. Woda musi dopłynąć do wioski.",

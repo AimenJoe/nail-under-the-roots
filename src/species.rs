@@ -65,6 +65,11 @@ pub enum Behavior {
     /// 안 보인다, `World::hazards.pollen`)을 번갈아 한다. 돌진 끝에 꽃줄기에 박혀 `BEE_STUCK`초 어질어질(`State::Down` — 그동안은
     /// 땅에 있어 솟구치기도 닿는다).
     Bumble,
+    /// 물방개(2장 물가 숲, M5-3 — `regions.md` "물방개"): 얕은 물 칸(`~`)에 잠겨 있다가(`State::Under` — 등과 눈만, 안 맞는다)
+    /// 물을 따라 다가와, 가까우면 웅크려(물속 — 원판 예고) 곁의 땅으로 솟아 덮친다(`Leap` — 솟는 동안도 안 맞는다).
+    /// 내려앉으면 버둥대다(`Rest`) 느리게 물로 돌아간다(`Keep` → 가장 가까운 물 칸) — 그동안이 틈. 실제 물방개도 숨을 쉬러 솟고 땅에선 서툴다.
+    /// 물속을 치면 물만 튀고, 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(`Enemy::splash_by`).
+    Diver,
 }
 
 pub struct Species {
@@ -677,6 +682,27 @@ pub static BUMBLEBEE: Species = Species {
     ..BASE
 };
 
+/// 2장 물방개(M5-3, `regions.md` "물방개 — 체력 3"): 물에서는 `DIVER_SWIM_SPEED`로 헤엄치고 땅에서는 느리다(`speed`).
+/// 솟아 덮치는 거리는 거미보다 조금 짧고(`trigger`) 내려앉는 둘레는 같다. 내려앉으면 어디든(물 위여도) `rest`만큼
+/// 버둥댄다(땅에선 서툴다 — 그림은 맞음 칸) — 그 뒤 물로 기어간다. 물가에 선 플레이어에게도 틈이 남는다.
+pub static DIVING_BEETLE: Species = Species {
+    name: |s| s.mob_diving_beetle,
+    behavior: Behavior::Diver,
+    hp: 3,
+    radius: 6.0,
+    speed: 22.0,
+    trigger: 64.0,
+    windup: 0.55,
+    dash_time: 0.42,
+    rest: 1.5,
+    land_radius: 12.0,
+    glowbugs: (1, 2),
+    seed_chance: 0.05,
+    color: Color::new(0.22, 0.30, 0.22, 1.0),
+    sheet_row: crate::art::DIVING_BEETLE_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -725,6 +751,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Beetle => &BEETLE,
         Kind::Spider => &SPIDER,
         Kind::Bumblebee => &BUMBLEBEE,
+        Kind::DivingBeetle => &DIVING_BEETLE,
     }
 }
 

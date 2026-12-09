@@ -210,6 +210,7 @@ pub static ZH_HANS: Strings = Strings {
     mob_beetle: "金龟子",
     mob_spider: "小蜘蛛",
     mob_bumblebee: "熊蜂",
+    mob_diving_beetle: "龙虱",
     name_mumu: "沐沐",
     mumu_meet_1: "…是谁？水声乱了。这条水道，谁也不许进来。",
     mumu_meet_1b: "我来帮你解开丝线。水得流到村子里才行。",

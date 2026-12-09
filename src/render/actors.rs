@@ -1374,6 +1374,40 @@ pub(super) fn draw_nail_at(art: &Art, pos: Vec2, face_left: bool, time: f32) {
 /// 적: 그림(critters.png)이 있으면 종류의 줄에서 상태에 맞는 칸, 없으면 색 원.
 /// 예고(떨림·웅크림·조준)는 칸 4 + 떨림/밝아짐, 공격은 칸 5, 맞음·경직은 칸 6. 번쩍일 때는 흰 실루엣 줄.
 /// `veiled`: 호박벌의 꽃가루 구름 안(M4-3) — 흐리게(안에서는 서로 안 보인다).
+/// 물속 물방개(M5-3) 둘레의 물결: 고리 둘이 천천히 퍼진다. 물속에서 웅크리면(솟기 전) 빨리, 거품이 오른다.
+fn draw_diver_ripples(e: &Enemy, pos: Vec2, time: f32) {
+    let crouch = matches!(e.state, enemy::State::Crouch { .. });
+    let rate = if crouch { 2.6 } else { 0.7 };
+    let c = crate::world::SPLASH;
+    for k in 0..2 {
+        let ph = (time * rate + k as f32 * 0.5 + e.pos.x * 0.011).fract();
+        let w = 5.0 + ph * 7.0;
+        draw_ellipse_lines(
+            pos.x.round(),
+            (pos.y + 2.0).round(),
+            w,
+            w * 0.45,
+            0.0,
+            1.0,
+            Color::new(c.r, c.g, c.b, 0.55 * (1.0 - ph)),
+        );
+    }
+    if crouch {
+        for k in 0..3 {
+            let ph = (time * 3.0 + k as f32 * 0.33).fract();
+            let x = pos.x + (k as f32 - 1.0) * 3.0 + (ph * 7.0 + k as f32).sin();
+            let y = pos.y - 2.0 - ph * 7.0;
+            draw_rectangle(
+                x.round(),
+                y.round(),
+                1.0,
+                1.0,
+                Color::new(c.r, c.g, c.b, 1.0 - ph),
+            );
+        }
+    }
+}
+
 pub(super) fn draw_enemy(
     art: Option<&Art>,
     e: &Enemy,
@@ -1405,7 +1439,21 @@ pub(super) fn draw_enemy(
             };
         }
     }
-    if let enemy::State::Under { time: ut } = e.state {
+    // 물방개(M5-3): 물속(잠김·물속 웅크림·자는 동안)이면 등과 눈만(칸 `SPECIAL`) + 물결 — 그림자는 없다.
+    let diver = sp.behavior == crate::species::Behavior::Diver;
+    let in_water = diver
+        && (e.asleep
+            || matches!(
+                e.state,
+                enemy::State::Under { .. } | enemy::State::Crouch { .. }
+            ));
+    if in_water && shadow_pass() {
+        return;
+    }
+    if in_water {
+        draw_diver_ripples(e, pos, time);
+    }
+    if let (enemy::State::Under { time: ut }, false) = (e.state, diver) {
         draw_dig_mound(pos, ut, e.windup(), time);
         return;
     }
@@ -1734,7 +1782,36 @@ pub(super) fn draw_enemy(
         }
         pos.y -= (e.height() + (time * 5.0 + e.pos.x * 0.02).sin()).round();
     }
-    if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
+    if diver {
+        // 물방개(M5-3): 물속이면 잠긴 칸(살랑 떠 있다, 웅크리면 떤다). 내려앉아 쉬는 동안은 버둥(맞음 칸),
+        // 끌어내져 뒤집힌 동안은 뒤집힘 칸 — 둘 다 좌우로 1px.
+        let flail = if ((time * 14.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+        if in_water {
+            frame = if special { F::SPECIAL } else { F::IDLE };
+            pos.y += ((time * 2.2 + e.pos.x * 0.07).sin() * 0.7).round();
+            if matches!(e.state, enemy::State::Crouch { .. }) {
+                pos.x += if ((time * 30.0) as i32) % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                };
+            }
+        } else if matches!(e.state, enemy::State::Rest { .. }) {
+            frame = F::HURT;
+            pos.x += flail;
+            tint = WHITE;
+        } else if matches!(e.state, enemy::State::Down { .. }) {
+            frame = F::DOWN;
+            pos.x += flail;
+        }
+    }
+    if diver && e.asleep {
+        // 잠긴 물방개는 자는 Z 없이 기다린다(물 위의 등만).
+    } else if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
         // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
         frame = F::SPECIAL;
     } else if e.asleep && e.kind == crate::enemy::Kind::Stork {

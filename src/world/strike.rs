@@ -241,6 +241,19 @@ impl World {
                         shell_from = Some((e.pos, e.kind));
                         continue;
                     }
+                    // 물속의 물방개(M5-3): 물만 튄다 — 맞힘 연출·게이지·통계는 없다. 끌어냈으면 물보라가 크다.
+                    enemy::Struck::Splashed { flushed } => {
+                        let (n, sp) = if flushed { (12, 80.0) } else { (5, 40.0) };
+                        splash(&mut self.juice.fx, e.pos, n, sp);
+                        self.juice
+                            .fx
+                            .push(ring(e.pos, 3.0, 9.0 + n as f32, 0.3, SPLASH));
+                        self.juice.audio.play(sfx::Id::Splash);
+                        if flushed {
+                            self.juice.feel.add_hitstop(t::BOWL_HITSTOP);
+                        }
+                        continue;
+                    }
                     enemy::Struck::Hit { dir, broke_guard } => {
                         if broke_guard {
                             broke_at = Some(e.pos);

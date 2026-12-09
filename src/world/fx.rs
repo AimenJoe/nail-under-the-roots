@@ -459,6 +459,10 @@ impl World {
     pub(super) fn enemy_dirt(&mut self, dt: f32, frozen: bool) {
         // 모모가 숨는·튀어나오는 자리에 흙.
         for e in &self.enemies {
+            // 물방개(M5-3)는 흙을 내지 않는다 — 물보라는 `enemy::Event::Dive`가.
+            if e.sp().behavior == crate::species::Behavior::Diver {
+                continue;
+            }
             match e.state {
                 enemy::State::Under { time } if time <= dt => {
                     burst(&mut self.juice.fx, e.pos, 10, DIRT, 70.0);

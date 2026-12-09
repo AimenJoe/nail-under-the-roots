@@ -58,6 +58,9 @@ impl Enemy {
         if sp.behavior == Behavior::Bumble {
             return self.tick_bumble(c);
         }
+        if sp.behavior == Behavior::Diver {
+            return self.tick_wade(c);
+        }
         if player_targetable {
             self.facing = dir_to_player;
             let (near, far) = sp.keep;
@@ -106,6 +109,9 @@ impl Enemy {
                 to: self.pos + reach,
             };
             events.push(Event::Leap);
+            if sp.behavior == Behavior::Diver {
+                events.push(Event::Dive(self.pos));
+            }
         } else {
             self.state = State::Crouch { time, target };
         }

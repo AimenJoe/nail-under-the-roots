@@ -210,6 +210,7 @@ pub static KO: Strings = Strings {
     mob_beetle: "풍뎅이",
     mob_spider: "작은 거미",
     mob_bumblebee: "호박벌",
+    mob_diving_beetle: "물방개",
     name_mumu: "무무",
     mumu_meet_1: "…누구냐. 물소리가 흐트러졌구나. 이 물길엔 아무도 들이지 않는다.",
     mumu_meet_1b: "실을 풀어 드릴게요. 물이 마을까지 흘러가야 해요.",

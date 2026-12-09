@@ -210,6 +210,7 @@ pub static JA: Strings = Strings {
     mob_beetle: "コガネムシ",
     mob_spider: "コグモ",
     mob_bumblebee: "マルハナバチ",
+    mob_diving_beetle: "ゲンゴロウ",
     name_mumu: "ムム",
     mumu_meet_1: "…だれだ。水の音がみだれた。この水みちには、だれも入れぬ。",
     mumu_meet_1b: "糸をほどいてあげます。水が村までとどかなきゃ。",

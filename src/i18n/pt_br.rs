@@ -210,6 +210,7 @@ pub static PT_BR: Strings = Strings {
     mob_beetle: "Besouro",
     mob_spider: "Aranhinha",
     mob_bumblebee: "Mamangava",
+    mob_diving_beetle: "Besouro-d'água",
     name_mumu: "Mumu",
     mumu_meet_1: "…Quem está aí? O som da água ficou bagunçado. Ninguém entra neste curso d'água.",
     mumu_meet_1b: "Vou desfazer a seda pra você. A água precisa chegar até a vila.",

@@ -76,6 +76,9 @@ impl World {
         // 깊은 물도 물로 굽는다 — 막는 것은 `wild_blockers`(통나무 더미까지, 쓸려 가기 전).
         w.room.pools = wild::cells_of(r.rows, wild::POOL_MARK);
         w.room.pools.extend(wild::cells_of(r.rows, wild::DEEP_MARK));
+        w.room
+            .pools
+            .extend(wild::cells_of(r.rows, wild::DIVER_MARK));
         w.room.bed = wild::cells_of(r.rows, wild::BED_MARK);
         w.room.bed.extend(w.room.pools.iter().copied());
         w.room.set_blockers(wild_blockers(r.rows, true));
