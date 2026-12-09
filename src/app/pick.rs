@@ -85,6 +85,10 @@ impl App {
         );
         let hang = if n > 2 && cjk { FONT_PX } else { 0.0 };
         let dream = self.pick_for.is_some();
+        if n >= 4 {
+            self.draw_char_roster(ui, &list, dream, hang);
+            return;
+        }
         ui.panel(
             panel,
             Some(if dream {
@@ -141,6 +145,84 @@ impl App {
                 r.bottom() - clears_up,
                 FONT_PX,
                 ui::TEXT_DIM,
+            );
+        }
+        let hint = super::vfill(
+            if dream { s.dream_hint } else { s.pick_hint },
+            &[Verb::Confirm, Verb::Back],
+        );
+        ui.hint_strip(&hint, panel, 300.0);
+    }
+
+    /// 넷부터(콩이, 0372): 칸이 좁아 소개가 들어가지 않는다 — 칸에는 초상화·이름·끝까지 횟수만, 고른 캐릭터의 소개는 아래
+    /// 넓은 상자 하나에(칸 폭과 상관없이 글이 들어가고, 캐릭터가 더 늘어도 같은 꼴).
+    fn draw_char_roster(
+        &mut self,
+        ui: &Ui,
+        list: &[&'static CharacterDef],
+        dream: bool,
+        hang: f32,
+    ) {
+        let s = i18n::s();
+        let n = list.len();
+        let panel = Rect::new(2.0, 2.0, 316.0, 162.0);
+        ui.panel(
+            panel,
+            Some(if dream {
+                s.pick_title_dream
+            } else {
+                s.pick_title
+            }),
+        );
+        self.close_button(ui, panel);
+        let cw = (panel.w - 6.0 * (n as f32 + 1.0)) / n as f32;
+        for (i, d) in list.iter().enumerate() {
+            let r = Rect::new(
+                panel.x + 6.0 + i as f32 * (cw + 6.0),
+                panel.y + 20.0,
+                cw,
+                62.0,
+            );
+            self.hits.push((r, Hit::CharCard(i)));
+            let on = self.char_cursor == i;
+            ui.rect(r, if on { ui::PANEL_LIGHT } else { ui::PANEL });
+            ui.rect_lines(r, if on { ui::ACCENT } else { ui::BORDER });
+            let face = if on { Face::Happy } else { Face::Normal };
+            let pr = Rect::new(r.center().x - 22.0, r.y + 3.0, 44.0, 44.0);
+            self.renderer.draw_portrait(ui, pr, d.portrait.frame(face));
+            ui.text_center(
+                d.id.name(),
+                r.center().x,
+                r.y + 48.0,
+                FONT_PX,
+                if on { ui::ACCENT } else { ui::TEXT },
+            );
+        }
+        // 고른 캐릭터의 끝까지 간 수와 소개 — 카드 넷은 좁아 수를 소개 칸 첫 줄로(0372).
+        let d = list[self.char_cursor.min(n - 1)];
+        let box_r = Rect::new(
+            panel.x + 6.0,
+            panel.y + 86.0,
+            panel.w - 12.0,
+            panel.h - 92.0,
+        );
+        ui.rect(box_r, ui::PANEL_LIGHT);
+        ui.rect_lines(box_r, ui::BORDER);
+        let clears = self.profile.count(&crate::profile::key::clears(d.id));
+        let c = fill(s.pick_clears, &[&clears]);
+        ui.text(&c, box_r.x + 4.0, box_r.y + 3.0, FONT_PX, ui::TEXT_DIM);
+        let desc = (d.pick_text)(s);
+        for (k, l) in ui::wrap(ui, desc, box_r.w - 8.0 - hang, FONT_PX)
+            .iter()
+            .take(4)
+            .enumerate()
+        {
+            ui.text(
+                l,
+                box_r.x + 4.0,
+                box_r.y + 16.0 + k as f32 * 12.0,
+                FONT_PX,
+                ui::TEXT,
             );
         }
         let hint = super::vfill(

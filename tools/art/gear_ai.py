@@ -6,7 +6,7 @@
 `gear_g3_v1.png`(도토가 던지는 것 다섯), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
 (`docs/art/hub-sprite-prompts.md` 시트 G).
 **칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
-(`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
+(`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄)·콩이 투구 다섯(0372 — 그림은 사장 설문으로).
 
 전에는 종류마다 한 꼴(막대 셋·띠·열매)에 색만 달랐다. 줍는 것(`loot_ai.py`)과 같은 길: 원본 외곽선(한 블록)을 벗기고
 줄인 뒤 한 겹을 다시 두른다. `H`는 외곽선 안 키 — 가방 칸(22px) 안에 들어가게 너비·키 어느 쪽도 12를 넘지 않게 잡는다.
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 15                      # `equipment::WEAPONS`의 줄 수
+COUNT = 20                      # `equipment::WEAPONS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
 ITEMS = [

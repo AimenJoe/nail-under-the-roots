@@ -1,0 +1,290 @@
+//! 콩이의 몸(0372): 웅크리기(회피) — 말린 등딱지에 닿은 공격이 튕긴다, 굴러 박기(특기) — 공으로 굴러 가며 벽에 튕긴다.
+//! 보스 콩이(0054)의 두 수(버티기·구르기)를 플레이어 손에 돌려준 것. 튕겨 내는 판정은 월드(`World::shell_bounce`)가
+//! `Player::shell_up`을 보고 한다 — 여기는 몸의 상태와 굴러 박기의 타격만.
+
+use super::*;
+
+impl Player {
+    /// 웅크리기 시작: 제자리에서 몸을 만다. 미끄러지던 것은 멈춘다.
+    pub(super) fn start_curl(&mut self) {
+        self.dodge_buf = 0.0;
+        self.attack_buf = 0.0;
+        self.combo_timer = 0.0;
+        self.vel = Vec2::ZERO;
+        self.state = State::Curl { time: 0.0 };
+        self.events.push(Event::Curl);
+    }
+
+    /// 웅크리기: 톡이면 `CURL_TIME`, 쥐고 있으면 `curl_hold`까지 말린 채 천천히 구른다. 떼거나 다 되면 편다.
+    /// 공격을 누르면 바로 펴고 그 자리에서 친다(굴파기의 일찍 솟구치기와 같은 꼴).
+    pub(super) fn tick_curl(&mut self, c: &Ctx<'_>, was: f32) -> Option<Strike> {
+        let time = was + c.dt;
+        self.pos += c.move_dir * self.speed() * t::CURL_MOVE * c.dt;
+        let limit = if c.a.dodge_held {
+            self.talents.curl_hold().max(t::CURL_TIME)
+        } else {
+            t::CURL_TIME
+        };
+        let early = self.attack_buf > 0.0 && time > 0.1;
+        if time >= limit || early {
+            return self.uncurl((time - t::CURL_TIME).max(0.0));
+        }
+        self.state = State::Curl { time };
+        None
+    }
+
+    /// 몸을 편다. `held`: 정한 시간보다 더 말고 있던 초 — 그만큼 대기가 는다(등딱지 속에 숨어 지내지는 못한다).
+    /// 재주 펴며 밀기면 둘레를 민다.
+    fn uncurl(&mut self, held: f32) -> Option<Strike> {
+        self.burrow_cd = self.burrow_cd_full() + held * t::CURL_HOLD_CD;
+        self.no_attack = self.no_attack.max(t::CURL_UNCURL);
+        self.state = State::Free;
+        self.events.push(Event::Uncurl);
+        if !self.talents.curl_push() {
+            return None;
+        }
+        self.swing_id += 1;
+        Some(Strike {
+            id: self.swing_id,
+            kind: StrikeKind::Stomp,
+            shape: Shape::Circle {
+                center: self.pos,
+                r: t::TAL_PUSH_RADIUS,
+            },
+            damage: t::TAL_PUSH_DAMAGE,
+            knockback: t::CURL_BOUNCE_KNOCK,
+            stun: t::CURL_BOUNCE_STUN * 0.5,
+            hitstop: 0.04,
+            shake: 0.2,
+            finisher: false,
+            poison: 0.0,
+            crush: false,
+            src: 0,
+        })
+    }
+
+    /// 말린 등딱지가 닿은 것을 튕겨 내는 중인가(0372): 웅크린 동안, 받아친 뒤 버티는 동안(재주 등딱지 버티기).
+    pub fn shell_up(&self) -> bool {
+        self.is_alive() && (matches!(self.state, State::Curl { .. }) || self.guard > 0.0)
+    }
+
+    /// 등딱지에 튕겨 냈다(월드가 알린다): 게이지가 찬다. 같은 틱에 여럿이면 하나만 센다 — 처음이면 참.
+    /// 맞기 판정은 플레이어 틱 뒤라 소리·효과는 월드가 바로 낸다(`World::shell_bounce`).
+    pub fn on_shell_bounce(&mut self) -> bool {
+        if self.events.contains(&Event::ShellBounce) {
+            return false;
+        }
+        self.sp = (self.sp + self.talents.curl_bounce_sp() * self.stats.sp_gain).min(t::SP_MAX);
+        self.events.push(Event::ShellBounce);
+        true
+    }
+
+    /// 울리는 머리(고유 재주, 0372): 머리 앞(`range`만큼)에서 조금 뒤 땅이 울린다 — 둘레 피해, 등딱지도 연다(솟구침과 같은 타).
+    pub(super) fn ring_quake(&mut self, dir: Vec2, range: f32) {
+        self.spawns.push(super::doto::Spawn::Bury {
+            at: self.pos + dir * range,
+            fuse: t::SIG_QUAKE_DELAY,
+            radius: t::SIG_QUAKE_RADIUS,
+            damage: t::SIG_QUAKE_DAMAGE,
+            kind: StrikeKind::Emerge,
+        });
+    }
+
+    /// 굴러 박기 시작: 겨눈 쪽(없으면 바라보는 쪽, 그 둘레의 적이 있으면 그쪽)으로 공이 되어 굴러 간다.
+    pub(super) fn start_roll(&mut self, move_dir: Vec2) {
+        let dir = move_dir.normalize_or(self.facing);
+        let dir = drill_assist(self.pos, dir, &self.targets)
+            .and_then(|q| (q - self.pos).try_normalize())
+            .unwrap_or(dir);
+        self.sp = 0.0;
+        self.attack_buf = 0.0;
+        self.dodge_buf = 0.0;
+        self.combo_timer = 0.0;
+        self.vel = Vec2::ZERO;
+        self.facing = dir;
+        self.swing_id += 1;
+        self.state = State::Roll {
+            time: 0.0,
+            dir,
+            left: self.talents.roll_bounces(),
+        };
+        self.events.push(Event::Roll);
+    }
+
+    /// 굴러 박기: 곧게 구르며 입력 쪽으로 조금만 튼다. 몸에 닿는 적을 친다 — 같은 적은 벽에 튕기기 전까지 한 번(스윙 번호가
+    /// 튕길 때마다 바뀐다). 벽 튕기기는 `update`의 충돌 뒤(`roll_wall`).
+    pub(super) fn tick_roll(
+        &mut self,
+        c: &Ctx<'_>,
+        time: f32,
+        dir: Vec2,
+        left: u32,
+    ) -> Option<Strike> {
+        let time = time + c.dt;
+        let mut dir = dir;
+        if c.move_dir != Vec2::ZERO {
+            let want = c.move_dir.normalize();
+            let ang = dir.angle_between(want);
+            let step = ang.clamp(-t::ROLL_TURN * c.dt, t::ROLL_TURN * c.dt);
+            dir = Vec2::from_angle(step).rotate(dir).normalize();
+        }
+        self.pos += dir * t::ROLL_SPEED * c.dt;
+        self.facing = dir;
+        if time >= self.talents.roll_time() * self.stats.drill {
+            self.state = State::Recover {
+                time: t::ROLL_RECOVER,
+            };
+            self.events.push(Event::Uncurl);
+            return None;
+        }
+        self.state = State::Roll { time, dir, left };
+        Some(Strike {
+            id: self.swing_id,
+            kind: StrikeKind::Roll,
+            shape: Shape::Circle {
+                center: self.pos + dir * 3.0,
+                r: t::ROLL_RADIUS,
+            },
+            damage: t::ROLL_DAMAGE + self.stats.damage + self.talents.roll_damage_add(),
+            knockback: t::ROLL_KNOCKBACK,
+            stun: self.talents.roll_stun(),
+            hitstop: t::ROLL_HITSTOP,
+            shake: t::ROLL_SHAKE,
+            finisher: false,
+            poison: 0.0,
+            crush: true,
+            src: 0,
+        })
+    }
+
+    /// 굴러 박기가 벽에 닿았다(`push`: 충돌이 몸을 밀어낸 만큼 — 벽의 바깥쪽). 남은 튕기기가 있으면 되비쳐 계속 구르고
+    /// 같은 적을 다시 칠 수 있다, 없으면 멈춰 어질어질.
+    pub(super) fn roll_wall(&mut self, push: Vec2) {
+        let State::Roll { time, dir, left } = self.state else {
+            return;
+        };
+        let Some(n) = push.try_normalize() else {
+            return;
+        };
+        if dir.dot(n) >= 0.0 {
+            return;
+        }
+        self.events.push(Event::RollWall);
+        if left == 0 {
+            self.vel = n * 60.0;
+            self.state = State::Recover {
+                time: t::ROLL_RECOVER,
+            };
+            self.events.push(Event::Uncurl);
+            return;
+        }
+        let out = (dir - 2.0 * dir.dot(n) * n).normalize_or(n);
+        self.swing_id += 1;
+        self.facing = out;
+        self.state = State::Roll {
+            time,
+            dir: out,
+            left: left - 1,
+        };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::equipment::Character;
+
+    fn kongi() -> Player {
+        let mut p = Player::new(vec2(160.0, 90.0));
+        p.kit = Character::Kongi;
+        p.moveset = &moveset::BASH;
+        p.talents.who = Character::Kongi;
+        p
+    }
+
+    fn room() -> Room {
+        Room::new()
+    }
+
+    fn press_dodge() -> Actions {
+        Actions {
+            dodge: true,
+            dodge_held: true,
+            ..Default::default()
+        }
+    }
+
+    /// 톡 누르면 잠깐 말렸다 편다. 말린 동안은 안 맞고 등딱지가 튕겨 낸다. 쥐고 있으면 더 오래, 대기는 그만큼 길다.
+    #[test]
+    fn tap_curls_briefly_and_hold_curls_longer() {
+        let r = room();
+        let mut p = kongi();
+        p.update(&press_dodge(), &r, t::TICK_DT);
+        assert!(matches!(p.state, State::Curl { .. }));
+        assert!(p.is_invulnerable() && p.shell_up());
+        let mut n = 0;
+        while matches!(p.state, State::Curl { .. }) {
+            p.update(&Actions::default(), &r, t::TICK_DT);
+            n += 1;
+        }
+        let tap = n as f32 * t::TICK_DT;
+        assert!((tap - t::CURL_TIME).abs() < 0.05, "톡 {tap}");
+        assert!(!p.shell_up());
+        let cd_tap = p.burrow_cd;
+
+        let mut q = kongi();
+        let held = Actions {
+            dodge_held: true,
+            ..Default::default()
+        };
+        q.update(&press_dodge(), &r, t::TICK_DT);
+        let mut m = 0;
+        while matches!(q.state, State::Curl { .. }) {
+            q.update(&held, &r, t::TICK_DT);
+            m += 1;
+        }
+        let long = m as f32 * t::TICK_DT;
+        assert!(long > tap + 0.5, "쥐면 더 오래 {long}");
+        assert!(q.burrow_cd > cd_tap, "오래 말면 대기도 길다");
+    }
+
+    /// 굴러 박기: 게이지가 차면 공으로 굴러 가며 타격을 낸다. 벽에 닿으면 되비쳐 계속 구르고(스윙 번호가 바뀌어 같은 적을 다시
+    /// 친다), 튕기기를 다 쓰면 멈춘다. 구르는 동안은 안 맞는다.
+    #[test]
+    fn roll_bounces_off_walls_then_stops() {
+        let r = room();
+        let mut p = kongi();
+        p.sp = t::SP_MAX;
+        let go = Actions {
+            special: true,
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        };
+        let s = p.update(&go, &r, t::TICK_DT);
+        assert!(matches!(p.state, State::Roll { .. }), "{:?}", p.state);
+        assert!(p.is_invulnerable());
+        let _ = s;
+        let first = p.swing_id;
+        let mut walls = 0;
+        let mut ids = vec![first];
+        for _ in 0..400 {
+            let s = p.update(&Actions::default(), &r, t::TICK_DT);
+            if p.events.contains(&Event::RollWall) {
+                walls += 1;
+            }
+            if let Some(s) = s {
+                assert_eq!(s.kind, StrikeKind::Roll);
+                if !ids.contains(&s.id) {
+                    ids.push(s.id);
+                }
+            }
+            if !matches!(p.state, State::Roll { .. }) {
+                break;
+            }
+        }
+        assert!(!matches!(p.state, State::Roll { .. }), "멈춘다");
+        assert!(walls >= 1, "벽에 닿았다");
+        assert!(ids.len() >= 2, "튕긴 뒤엔 새 스윙 {ids:?}");
+        assert!(walls as u32 <= t::ROLL_BOUNCES + 1);
+    }
+}

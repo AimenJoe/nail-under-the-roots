@@ -244,6 +244,7 @@ impl World {
                     s.kind,
                     crate::combat::StrikeKind::Drill
                         | crate::combat::StrikeKind::DrillWall
+                        | crate::combat::StrikeKind::Roll
                         | crate::combat::StrikeKind::Stomp
                         | crate::combat::StrikeKind::Burst
                 ) {
@@ -430,6 +431,7 @@ impl World {
 
     /// 4. 적·투사체·위험물(구름·돌·충격파·덤불·지뢰) → 플레이어. 받아치기 판정도 여기.
     pub(super) fn hit_player(&mut self, landed: &[Vec2], popped: &[Vec2]) {
+        self.shell_bounce();
         // 4. 적·투사체 → 플레이어
         if self.player.is_alive() && !self.player.is_invulnerable() {
             let pr = self.player.radius();
@@ -454,6 +456,7 @@ impl World {
                         let trip = self.player.talents.parry_stun_mul();
                         e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
                         e.on_parried();
+                        launch_parried(e, self.player.talents);
                         parried = true;
                         break;
                     }
@@ -473,6 +476,7 @@ impl World {
                             let trip = self.player.talents.parry_stun_mul();
                             e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
                             e.on_parried();
+                            launch_parried(e, self.player.talents);
                             parried = true;
                             break;
                         }
@@ -501,6 +505,7 @@ impl World {
                         let counter = self.player.talents.parry_counter();
                         let trip = self.player.talents.parry_stun_mul();
                         e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        launch_parried(e, self.player.talents);
                         parried = true;
                         break;
                     }
@@ -585,6 +590,17 @@ impl World {
                     }
                 }
             }
+            // 콩이의 든든한 배(0372, 개미 핥기 A): 다 먹은 뒤 한 번은 등딱지가 막는다 — 스며드는 구름은 못 막는다.
+            if hurt_from.is_some() && !seep && self.player.shield {
+                self.player.shield = false;
+                self.player.guard = self.player.guard.max(t::TAL_SHIELD_GUARD);
+                let p = self.player.pos;
+                self.juice.audio.play(sfx::Id::Parry);
+                self.juice.fx.push(ring(p, 4.0, 18.0, 0.22, WHITE));
+                burst(&mut self.juice.fx, p, 8, WHITE, 100.0);
+                hurt_from = None;
+                pull = None;
+            }
             if let Some((from, dmg, tier)) = hurt_from {
                 let dmg = if self.no_damage { 0 } else { dmg };
                 let took = if seep {
@@ -634,6 +650,54 @@ impl World {
                     }
                 }
             }
+        }
+    }
+
+    /// 콩이의 등딱지(0372): 말린 동안(또는 받아친 뒤 버티는 동안) 몸에 닿는 공격을 튕겨 낸다 — 피해 없이 밀고 멈칫,
+    /// 날아온 탄은 부서지고, 게이지가 찬다. 콩이 보스가 말린 채 발톱을 튕기던 것(0054)을 플레이어 쪽으로 뒤집었다.
+    /// 둘레 공격(내려앉기·튀어나오기)도 몸에 닿으면 튕긴다 — 웅크림은 피하기가 아니라 버티기다.
+    fn shell_bounce(&mut self) {
+        if !self.player.shell_up() {
+            return;
+        }
+        let pr = self.player.radius();
+        let ppos = self.player.pos;
+        let stun = self.player.talents.curl_bounce_stun();
+        let mut hits: Vec<Vec2> = Vec::new();
+        for e in &mut self.enemies {
+            if !e.alive {
+                continue;
+            }
+            let touching = e.contact_damage().is_some() && {
+                let rr = pr + e.contact_radius() + 2.0;
+                (e.pos - ppos).length_squared() <= rr * rr
+            };
+            if !touching && !e.tongue_reaches(&self.room, ppos, pr) {
+                continue;
+            }
+            let from = (e.pos - ppos).normalize_or(vec2(0.0, 1.0));
+            e.hurt(0, from, t::CURL_BOUNCE_KNOCK, stun);
+            e.on_parried();
+            hits.push((e.pos + ppos) * 0.5);
+        }
+        for b in &mut self.projectiles {
+            let rr = pr + b.radius();
+            if b.alive && !b.friendly && (b.pos - ppos).length_squared() <= rr * rr {
+                b.alive = false;
+                hits.push(b.pos);
+            }
+        }
+        if hits.is_empty() {
+            return;
+        }
+        if self.player.on_shell_bounce() {
+            self.stats.parries += 1;
+            self.juice.audio.play(sfx::Id::Parry);
+            self.juice.feel.raise_trauma(t::CURL_BOUNCE_SHAKE);
+            self.juice.fx.push(ring(ppos, 4.0, 16.0, 0.18, WHITE));
+        }
+        for h in hits {
+            burst(&mut self.juice.fx, h, 6, WHITE, 90.0);
         }
     }
 
@@ -707,5 +771,12 @@ impl World {
         } else if missing && kind != Kind::Dummy {
             self.inv.kills_since_berry += 1;
         }
+    }
+}
+
+/// 콩이의 되받아 굴리기(0372, 등딱지 받기 B): 받아친 적이 날아가 곁의 적을 친다(모모의 볼링 0267과 같은 길). 보스는 안 날아간다.
+fn launch_parried(e: &mut crate::enemy::Enemy, tal: crate::talents::Talents) {
+    if tal.parry_launch() && !e.is_boss() {
+        e.launched = t::LAUNCH_TIME * tal.launch_mul();
     }
 }

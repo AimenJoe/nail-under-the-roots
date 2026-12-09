@@ -952,6 +952,13 @@ fn boon_pic(b: crate::talents::Boon) -> Pic {
         Boon::Bound => (t(Icon::Leap), Far),
         Boon::Nimble => (t(Icon::Leap), Fast),
         Boon::Scamper => (Sub::Walk, Fast),
+        // 콩이(0372)
+        Boon::Shell => (t(Icon::Curl), Long),
+        Boon::Rebound => (t(Icon::Curl), Stun),
+        Boon::Grit => (t(Icon::Curl), Gauge),
+        Boon::Tuck => (t(Icon::Curl), Fast),
+        Boon::Carom => (t(Icon::Roll), More),
+        Boon::Ram => (t(Icon::Butt), Hard),
     };
     Pic::Glyph(sub, ch)
 }
@@ -983,6 +990,11 @@ fn pick_pic(ch: Character, slot: crate::talents::Slot, side: usize) -> Pic {
         (Character::Doto, Slot::Parry) => [More, Wide],
         (Character::Doto, Slot::Drill) => [More, Fast],
         (Character::Doto, Slot::Eat) => [Gauge, More],
+        // 콩이(0372): 단단한 등딱지·펴며 밀기 / 등딱지 버티기·되받아 굴리기 / 오래 구르기·세게 박기 / 든든한 배·걸으며 먹기
+        (Character::Kongi, Slot::Burrow) => [Long, Wide],
+        (Character::Kongi, Slot::Parry) => [Guard, Far],
+        (Character::Kongi, Slot::Drill) => [More, Hard],
+        (Character::Kongi, Slot::Eat) => [Guard, Far],
     };
     Pic::Glyph(sub, pair[side.min(1)])
 }
@@ -1008,6 +1020,13 @@ fn sig_pattern(sig: crate::talents::Signature) -> ([&'static str; 7], Color) {
                 "...#...", "...#...", "..###..", ".#####.", ".##.##.", ".#####.", "..###..",
             ],
             Color::new(0.52, 0.86, 0.36, 1.0),
+        ),
+        // 울리는 머리(0372): 머리 방패 아래로 퍼지는 땅울림.
+        Signature::Quake => (
+            [
+                "..###..", ".#####.", ".#####.", "...#...", "#.....#", ".#...#.", "#.###.#",
+            ],
+            Color::new(0.84, 0.70, 0.52, 1.0),
         ),
     }
 }
@@ -1100,6 +1119,7 @@ fn draw_cell(ui: &Ui, cell: Rect, pic: Pic, l: Look) {
                 Signature::Venom => 0,
                 Signature::Thorns => 1,
                 Signature::Split => 2,
+                Signature::Quake => 3,
             };
             let mid = ui.px(vec2(cell.x + cell.w / 2.0, cell.y + cell.h / 2.0));
             // 색이 있는 그림은 같은 투명도에서 한 색 기호보다 어둡게 가라앉는다 — 잠긴 칸도 무엇인지 보이게 조금 덜 흐리게.

@@ -8,20 +8,24 @@ use crate::i18n::Tr;
 use crate::profile::{key, Profile};
 use crate::talents::Talent;
 
-/// 회피 종류: 굴파기(땅속으로, 떼면 솟구친다) / 깡충(공중 무적) / 뒤로 뛰기(공중 무적, 서 있으면 겨눈 쪽 반대로, 0195).
+/// 회피 종류: 굴파기(땅속으로, 떼면 솟구친다) / 깡충(공중 무적) / 뒤로 뛰기(공중 무적, 서 있으면 겨눈 쪽 반대로, 0195) /
+/// 웅크리기(제자리에 말려 버틴다 — 닿은 공격이 등딱지에 튕긴다, 0372).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Dodge {
     Burrow,
     Hop,
     Leap,
+    Curl,
 }
 
-/// 특기 종류: 드릴(화면 길이 돌진) / 이어 뛰기(세 번 찍기) / 도토리 묻기(앞쪽에 셋, 잠시 뒤 터진다, 0195).
+/// 특기 종류: 드릴(화면 길이 돌진) / 이어 뛰기(세 번 찍기) / 도토리 묻기(앞쪽에 셋, 잠시 뒤 터진다, 0195) /
+/// 굴러 박기(공으로 굴러 가며 벽에 튕긴다, 0372).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Special {
     Drill,
     Chain,
     Bury,
+    Roll,
 }
 
 /// 터치 버튼의 픽토그램(0172). 렌더(`render/hud.rs`)가 선으로 그린다.
@@ -45,6 +49,12 @@ pub enum Icon {
     Leap,
     /// 흙 위 도토리 셋(도토리 묻기).
     Bury,
+    /// 머리 방패와 앞으로 화살표(콩이의 박치기, 0372).
+    Butt,
+    /// 반원 등딱지(웅크리기).
+    Curl,
+    /// 구르는 공과 튕기는 길(굴러 박기).
+    Roll,
     /// 산딸기(아이템).
     Berry,
     /// 쥬시 지렁이(아이템 칸에 지렁이를 골랐을 때, 2026-10-29).
@@ -97,14 +107,15 @@ pub struct CharacterDef {
     /// 가장 굵은 실을 받아쳤을 때 할매의 한마디(0264): 무엇이 따뜻한지(발톱·발·앞발).
     pub deep_warm: Tr,
     /// 파 내려가는 전환(`draw_descent`)의 영상 그림 번호: `art::DIG_SHEETS`·`render/descent.rs DIG_CLIPS`(0327).
-    pub dig: usize,
+    /// `None`이면 영상이 아직 없다 — 흙만 튄다(콩이, 0372: 영상은 사장 설문으로).
+    pub dig: Option<usize>,
     /// 터치 버튼 그림: 공격·회피·특기(0172).
     pub touch: [Icon; 3],
     /// 볼링(0267): 마무리 타·강타에 맞은 적이 날아가 다른 적을 치고 벽에 박힌다(모모의 차기).
     pub launch: bool,
 }
 
-pub static ALL: [CharacterDef; 3] = [
+pub static ALL: [CharacterDef; 4] = [
     CharacterDef {
         id: Character::Mole,
         code: 0,
@@ -131,7 +142,7 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.special_name,
         special_desc: |s| s.special_desc,
         deep_warm: |s| s.deep_k3,
-        dig: 0,
+        dig: Some(0),
         touch: [Icon::Claw, Icon::Mound, Icon::Drill],
         launch: false,
     },
@@ -162,7 +173,7 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.tal_chain,
         special_desc: |s| s.special_desc_momo,
         deep_warm: |s| s.deep_k3_momo,
-        dig: 1,
+        dig: Some(1),
         touch: [Icon::Paw, Icon::Hop, Icon::Chain],
         launch: true,
     },
@@ -193,8 +204,40 @@ pub static ALL: [CharacterDef; 3] = [
         special_name: |s| s.tal_bury,
         special_desc: |s| s.special_desc_doto,
         deep_warm: |s| s.deep_k3_doto,
-        dig: 2,
+        dig: Some(2),
         touch: [Icon::Acorn, Icon::Leap, Icon::Bury],
+        launch: false,
+    },
+    // 돌아온 콩이(0054) → 플레이어블(0372): 머리 방패 박치기 3타, 웅크리기(말린 등딱지에 닿은 공격이 튕긴다), 굴러 박기.
+    // 막고 버티는 동사 — 보스 콩이의 버티기를 플레이어 손에 돌려준 것.
+    CharacterDef {
+        id: Character::Kongi,
+        code: 3,
+        name: |s| s.name_kongi,
+        unlock: Some(key::KONGI_BACK),
+        deep_flag: Some(key::KONGI_DEEP),
+        weapon_kind: WeaponKind::Bash,
+        gauge: Gauge::Grit,
+        starting_weapon: crate::equipment::BARK,
+        dodge: Dodge::Curl,
+        special: Special::Roll,
+        talents: &crate::talents::KONGI_TABLE,
+        signature: crate::talents::Signature::Quake,
+        talent_keys: ["curl", "kongi_parry", "roll", "kongi_eat"],
+        portrait: Portrait::KONGI,
+        pick_text: |s| s.pick_kongi,
+        act_dodge: |s| s.act_dodge_kongi,
+        stat_dodge_cd: |s| s.stat_curl_cd,
+        toast_shell: |s| s.toast_shell_kongi,
+        toast_thorn: |s| s.toast_thorn_kongi,
+        toast_web: |s| s.toast_web_kongi,
+        toast_stream: |s| s.toast_stream_kongi,
+        toast_wrap: |s| s.deep_wrap_kongi,
+        special_name: |s| s.tal_roll,
+        special_desc: |s| s.special_desc_kongi,
+        deep_warm: |s| s.deep_k3_kongi,
+        dig: None,
+        touch: [Icon::Butt, Icon::Curl, Icon::Roll],
         launch: false,
     },
 ];

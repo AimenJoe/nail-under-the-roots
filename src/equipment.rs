@@ -18,6 +18,8 @@ pub enum Character {
     Momo,
     /// 돌아온 도토(0052) → 플레이어블(0195): 도토리 던지기 3타, 회피 = 뒤로 뛰기(공중 무적), 특기 = 도토리 묻기.
     Doto,
+    /// 돌아온 콩이(0054) → 플레이어블(0372): 머리 방패 박치기 3타, 회피 = 웅크리기(말린 등딱지에 튕긴다), 특기 = 굴러 박기.
+    Kongi,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub enum WeaponKind {
     Kick,
     /// 도토의 던지는 도토리(0195).
     Acorn,
+    /// 콩이의 머리 방패 박치기(0372): 머리에 쓰는 것(투구·머리띠)이 무기다.
+    Bash,
 }
 
 impl Character {
@@ -55,6 +59,8 @@ pub enum Gauge {
     Ki,
     /// 도토(0195): 볼주머니에 모은 도토리.
     Acorn,
+    /// 콩이(0372): 버팀 — 맞히면, 그리고 말린 등딱지에 튕겨 내면 찬다.
+    Grit,
 }
 
 impl Gauge {
@@ -63,6 +69,7 @@ impl Gauge {
             Gauge::Rage => |s| s.gauge_rage,
             Gauge::Ki => |s| s.gauge_ki,
             Gauge::Acorn => |s| s.gauge_acorn,
+            Gauge::Grit => |s| s.gauge_grit,
         }
     }
 
@@ -71,6 +78,7 @@ impl Gauge {
             Gauge::Rage => Color::new(1.0, 0.55, 0.22, 1.0),
             Gauge::Ki => Color::new(0.45, 0.80, 1.0, 1.0),
             Gauge::Acorn => Color::new(0.90, 0.66, 0.30, 1.0),
+            Gauge::Grit => Color::new(0.62, 0.86, 0.78, 1.0),
         }
     }
 }
@@ -114,8 +122,16 @@ pub const BEETLE: usize = 12;
 /// 수수가 주는 가벼운 무기(0266): 모모 새싹 짚신·도토 해바라기씨. Naïl의 새싹 발톱과 같은 자리.
 pub const SANDALS: usize = 13;
 pub const SEEDS: usize = 14;
+/// 콩이의 시작 무기(0372): 나무껍질 투구.
+pub const BARK: usize = 15;
+/// 콩이 무기(0372, 0266의 틀): 새싹 머리띠(수수)·달팽이 투구(길에서)·돌 투구(Naïl — 바위 발톱의 답례)·버섯갓 투구(저널).
+pub const BAND: usize = 16;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const SNAIL: usize = 17;
+pub const HELM: usize = 18;
+pub const CAP: usize = 19;
 
-pub static WEAPONS: [Weapon; 15] = [
+pub static WEAPONS: [Weapon; 20] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -254,6 +270,51 @@ pub static WEAPONS: [Weapon; 15] = [
         moveset: &moveset::SEEDS,
         color: Color::new(0.90, 0.84, 0.52, 1.0),
         key: Some("weapon.seeds"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_bark,
+        desc: |s| s.w_bark_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::BASH,
+        color: Color::new(0.72, 0.56, 0.40, 1.0),
+        key: None,
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_band,
+        desc: |s| s.w_band_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::BAND,
+        color: Color::new(0.62, 0.86, 0.48, 1.0),
+        key: Some("weapon.band"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_snail,
+        desc: |s| s.w_snail_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::SNAIL,
+        color: Color::new(0.74, 0.64, 0.82, 1.0),
+        key: Some("weapon.snail"),
+        found_on_road: true,
+    },
+    Weapon {
+        name: |s| s.w_helm,
+        desc: |s| s.w_helm_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::HELM,
+        color: Color::new(0.70, 0.68, 0.66, 1.0),
+        key: Some("weapon.helm"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_cap,
+        desc: |s| s.w_cap_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::CAP,
+        color: Color::new(0.92, 0.56, 0.46, 1.0),
+        key: Some("weapon.cap"),
         found_on_road: false,
     },
 ];
@@ -791,7 +852,12 @@ mod tests {
     /// 캐릭터마다 길에서 찾는 무기가 하나씩(0251): Naïl 딱정벌레 발톱(모든 타가 등딱지를 연다)·모모 가시덩굴 각반·도토 솔방울.
     #[test]
     fn each_character_finds_one_weapon_on_the_road() {
-        for kind in [WeaponKind::Claw, WeaponKind::Kick, WeaponKind::Acorn] {
+        for kind in [
+            WeaponKind::Claw,
+            WeaponKind::Kick,
+            WeaponKind::Acorn,
+            WeaponKind::Bash,
+        ] {
             let road: Vec<usize> = (0..WEAPONS.len())
                 .filter(|&w| WEAPONS[w].found_on_road && WEAPONS[w].kind == kind)
                 .collect();

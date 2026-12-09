@@ -1007,6 +1007,19 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
                 F::STRIKE
             }
         }
+        // 콩이(0372): 말린 공은 공 칸 — 웅크리면 가만히(걸으면 천천히), 굴러 박기는 빠르게 두 칸을 번갈아.
+        player::State::Curl { .. } if moving => F::BALL + ((time * 6.0) as u32) % 2,
+        player::State::Curl { .. } => F::BALL,
+        player::State::Roll { .. } => F::BALL + ((time * 16.0) as u32) % 2,
+        // 박치기는 아직 따로 그린 칸이 없어 앞으로 내민 걷기 칸(대역, 0372 — 그림은 사장 판정).
+        player::State::Attack { .. }
+        | player::State::Heavy { .. }
+        | player::State::Charging { .. }
+            if p.kit == crate::equipment::Character::Kongi =>
+        {
+            F::AIR
+        }
+        player::State::Recover { .. } if p.kit == crate::equipment::Character::Kongi => F::HURT,
         player::State::Chain { time: ht, .. } => {
             if ht < 0.05 {
                 F::CROUCH
@@ -1110,6 +1123,9 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
         }
         crate::equipment::Character::Doto => {
             return draw_kin_player(art, p, art::DOTO_BACK_ROW, alpha, time)
+        }
+        crate::equipment::Character::Kongi => {
+            return draw_kin_player(art, p, art::KONGI_BACK_ROW, alpha, time)
         }
         crate::equipment::Character::Mole => {}
     }

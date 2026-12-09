@@ -17,6 +17,7 @@ pub fn character(s: Scenario, picked: Character) -> Character {
         // 개발: 도토로 싸워 보기(0195).
         Scenario::DotoArena | Scenario::DotoMobs => Character::Doto,
         Scenario::MomoArena => Character::Momo,
+        Scenario::KongiArena => Character::Kongi,
         Scenario::Hall(c) | Scenario::Exit(c) => c,
         // 개발 "무기 비교"(0246): 고른 캐릭터의 무기를 다 들고.
         Scenario::AllClaws => picked,

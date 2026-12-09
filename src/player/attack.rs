@@ -33,6 +33,10 @@ impl Player {
         if hit.thorns && time >= a0 && time - sdt < a0.max(1e-6) {
             self.leave_thorns(dir, hit.range);
         }
+        // 울리는 머리(콩이 고유 재주, 0372): 활성 구간 첫 틱에 머리 앞의 땅이 울린다.
+        if hit.quake && time >= a0 && time - sdt < a0.max(1e-6) {
+            self.ring_quake(dir, hit.range);
+        }
         self.pos += move_dir * self.speed() * ms.move_factor * dt;
         self.state = State::Attack { idx, time, dir };
 
@@ -146,6 +150,9 @@ impl Player {
             && time - sdt < a0.max(1e-6)
         {
             self.leave_thorns(dir, hit.range);
+        }
+        if hit.quake && time >= a0 && time - sdt < a0.max(1e-6) {
+            self.ring_quake(dir, hit.range);
         }
         self.pos += move_dir * self.speed() * ms.move_factor * dt;
         self.state = State::Heavy {

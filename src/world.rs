@@ -809,7 +809,43 @@ impl World {
                     clods(&mut self.juice.fx, p, 8, DIRT, 70.0);
                 }
                 player::Event::Rose => rose = true,
-                player::Event::Hurt | player::Event::Die | player::Event::Parry => {}
+                // 콩이(0372): 웅크리면 흙먼지, 풀면 작은 고리, 껍데기에 튕기면 딱 + 흰 고리.
+                player::Event::Curl => {
+                    self.stats.burrows += 1;
+                    self.juice.audio.play(sfx::Id::Dodge);
+                    burst(&mut self.juice.fx, self.player.pos, 5, DIRT, 45.0);
+                }
+                player::Event::Uncurl => {
+                    let p = self.player.pos;
+                    let r = if self.player.talents.curl_push() {
+                        t::TAL_PUSH_RADIUS
+                    } else {
+                        9.0
+                    };
+                    self.juice.fx.push(ring(p, 2.0, r, 0.16, DIRT));
+                }
+                player::Event::Roll => {
+                    self.stats.drills += 1;
+                    let p = self.player.pos;
+                    self.juice.audio.play(sfx::Id::Dodge);
+                    self.juice.fx.push(ring(p, 4.0, 20.0, 0.22, WHITE));
+                    burst(&mut self.juice.fx, p, 10, DIRT, 110.0);
+                    self.juice.feel.add_trauma(t::ROLL_SHAKE);
+                }
+                player::Event::RollWall => {
+                    self.stats.slams += 1;
+                    let p = self.player.pos;
+                    self.juice.audio.play(sfx::Id::WallHit);
+                    self.juice.feel.add_trauma(t::ROLL_WALL_SHAKE);
+                    self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, DIRT));
+                    burst(&mut self.juice.fx, p, 12, DIRT, 120.0);
+                    clods(&mut self.juice.fx, p, 4, DIRT, 90.0);
+                }
+                // 등딱지 튕김은 맞기 판정(플레이어 틱 뒤)에서 월드가 바로 소리·효과를 낸다(`shell_bounce`).
+                player::Event::Hurt
+                | player::Event::Die
+                | player::Event::Parry
+                | player::Event::ShellBounce => {}
             }
         }
         if let Some(c) = ate {

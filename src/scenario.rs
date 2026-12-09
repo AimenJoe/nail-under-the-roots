@@ -83,6 +83,8 @@ pub enum Scenario {
     DotoMobs,
     /// 모모로 싸우기(0208): 아레나 웨이브, 플레이어는 모모. 보통 런은 모모가 돌아온 기록이 있어야 고를 수 있다.
     MomoArena,
+    /// 콩이로 싸우기(0372): 아레나 웨이브, 플레이어는 콩이(나무껍질 투구).
+    KongiArena,
     /// 실타래 칸 굴(0147): 방 셋, 끝방에 엘리트. 지대가 장애물을 정한다(뿌리 = 가시 덤불, 심층 = 무너지는 천장).
     Tangle(Biome),
     /// 튜토리얼 보스: 필드 공터 앞에서, 문은 열려 있다(docs/decisions/0032).
@@ -182,7 +184,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 80] = [
+pub const LIST: [Entry; 81] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -710,6 +712,13 @@ pub const LIST: [Entry; 80] = [
     },
     Entry {
         cat: Cat::Combat,
+        name: "콩이: 아레나",
+        desc: "콩이로 웨이브(0372). 박치기 3타(셋째는 등딱지를 연다)·웅크리기(누르면 짧게, 쥐면 길게 — 닿는 공격이 튕긴다)·굴러 박기(게이지 가득, 벽에 튕겨 다시 친다).",
+        scenario: Scenario::KongiArena,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Combat,
         name: "도토: 새 졸개",
         desc: "도토로 새 졸개 다섯(어두운 심층). 박쥐도 도토리는 닿는다. 고슴도치 가시는 큰 도토리·묻은 도토리로.",
         scenario: Scenario::DotoMobs,
@@ -985,7 +994,9 @@ pub fn build(s: Scenario) -> World {
             }
             w
         }
-        Scenario::Arena | Scenario::DotoArena | Scenario::MomoArena => World::new(),
+        Scenario::Arena | Scenario::DotoArena | Scenario::MomoArena | Scenario::KongiArena => {
+            World::new()
+        }
         Scenario::Empty
         | Scenario::CutsceneOnly
         | Scenario::StoryPreview
