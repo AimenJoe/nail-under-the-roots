@@ -1219,6 +1219,8 @@ pub fn clover_returns(w: &World, at: Vec2) -> Cutscene {
             say(1, Face::Happy, |s| s.clover_b3_momo)
         } else if w.character == crate::equipment::Character::Doto {
             say(1, Face::Happy, |s| s.clover_b3_doto)
+        } else if w.character == crate::equipment::Character::Kongi {
+            say(1, Face::Happy, |s| s.clover_b3_kongi)
         } else {
             say(1, Face::Happy, |s| s.clover_b3)
         },
@@ -1676,15 +1678,23 @@ mod keeper_tests {
                     v.push(("doto_end".into(), ending_doto(w, false)));
                     v.push(("doto_end_done".into(), ending_doto(w, true)));
                 }
+                Character::Kongi => {
+                    v.push(("kongi_end".into(), ending_kongi(w, false)));
+                    v.push(("kongi_end_done".into(), ending_kongi(w, true)));
+                }
                 _ => {}
             }
             v
         };
-        for ch in [Character::Momo, Character::Doto] {
+        for ch in [Character::Momo, Character::Doto, Character::Kongi] {
             let mut w = World::new();
             w.character = ch;
             w.player.kit = ch;
             for (name, c) in scenes(&w, ch) {
+                // 콩이 런에는 콩이와의 싸움이 없다(0372).
+                if ch == Character::Kongi && name.starts_with("kongi_") && !name.contains("end") {
+                    continue;
+                }
                 for (actor, text) in lines_of(&c) {
                     assert!(!text.contains("두더지"), "{ch:?} {name}: {text}");
                     if actor == 0 {
@@ -1851,19 +1861,23 @@ pub fn momo_meet(w: &World, level: u8, at: Vec2) -> Cutscene {
     // 도토로 내려가도 모모가 아직 안 돌아왔으면 첫 길 끝에서 만난다(모모 런만 모모 보스가 없다, 0056). 답은 도토의 말로,
     // 첫 만남의 "또 너야. 돌아가라고 했잖아."는 오프닝에서 그 말을 들은 나일에게만(0264). 이긴 수는 기록 하나라 둘째·셋째
     // 만남의 모모 말(아래엔 아무도 없어·그 목소리가 데려갈 거야)은 누구에게나 그대로.
-    let doto = w.character == crate::equipment::Character::Doto;
-    let lines: [(Tr, Tr); 3] = if doto {
-        [
+    // 콩이(0372)도 도토처럼 첫 만남은 제 말로 — 모모는 깊은 문의 문지기를 알아본다.
+    let lines: [(Tr, Tr); 3] = match w.character {
+        crate::equipment::Character::Doto => [
             (|s| s.momo_meet_1_doto, |s| s.momo_meet_1b_doto),
             (|s| s.momo_meet_2, |s| s.momo_meet_2b_doto),
             (|s| s.momo_meet_3, |s| s.momo_meet_3b_doto),
-        ]
-    } else {
-        [
+        ],
+        crate::equipment::Character::Kongi => [
+            (|s| s.momo_meet_1_kongi, |s| s.momo_meet_1b_kongi),
+            (|s| s.momo_meet_2, |s| s.momo_meet_2b_kongi),
+            (|s| s.momo_meet_3, |s| s.momo_meet_3b_kongi),
+        ],
+        _ => [
             (|s| s.momo_meet_1, |s| s.momo_meet_1b),
             (|s| s.momo_meet_2, |s| s.momo_meet_2b),
             (|s| s.momo_meet_3, |s| s.momo_meet_3b),
-        ]
+        ],
     };
     let (momo, nail) = lines[(level.max(1) as usize - 1).min(2)];
     let face = if level >= 3 {
@@ -2302,6 +2316,7 @@ fn story_actors(w: &World) -> Vec<Actor> {
 fn momo_steps(ch: crate::equipment::Character) -> Vec<Step> {
     let me: Tr = match ch {
         crate::equipment::Character::Doto => |s| s.momo_r3_doto,
+        crate::equipment::Character::Kongi => |s| s.momo_r3_kongi,
         _ => |s| s.momo_r3,
     };
     let mut v = vec![
@@ -2349,6 +2364,7 @@ pub fn halmae_meet(w: &World, released: bool) -> Cutscene {
             match w.character {
                 Character::Momo => |s| s.deep_1_again_momo,
                 Character::Doto => |s| s.deep_1_again_doto,
+                Character::Kongi => |s| s.deep_1_again_kongi,
                 _ => |s| s.deep_1_again,
             },
         )
@@ -2554,6 +2570,32 @@ pub fn ending_doto(w: &World, done: bool) -> Cutscene {
     Cutscene::new(vec![nail_actor(w)], steps)
 }
 
+/// 콩이의 끝(0372): 오래 등지고 앉아 있던 문의 너머가 가장 깊은 곳이었다 — 붙잡는 마음을 알아보고 문을 열어 둔다.
+/// 다 푸는 것은 도토처럼 나일의 참 엔딩에 남긴다. 그림은 깊은 문(`KongiDoor`) — 문 너머의 그림을 받으면 바꾼다.
+pub fn ending_kongi(w: &World, done: bool) -> Cutscene {
+    let (say3, end): (Tr, Tr) = if done {
+        (|s| s.kend_3_done, |s| s.kend_4_done)
+    } else {
+        (|s| s.kend_3, |s| s.kend_4)
+    };
+    let steps = vec![
+        Step::Illust(Some(Illust::KongiDoor)),
+        Step::Fade {
+            to_clear: true,
+            secs: 1.0,
+        },
+        Step::Narrate(|s| s.kend_1),
+        say(0, Face::Worried, |s| s.kend_2),
+        say(0, Face::Normal, say3),
+        Step::Narrate(end),
+        Step::Fade {
+            to_clear: false,
+            secs: 1.0,
+        },
+    ];
+    Cutscene::new(vec![nail_actor(w)], steps)
+}
+
 /// 실의 기억(0273 A): 주운 조각 하나 — 검게 → 그 조각의 그림 → 내레이션 → 굴로 돌아온다. 글·그림은 `memories` 표.
 pub fn memory(w: &World, n: u8) -> Cutscene {
     let m = crate::memories::get(n);
@@ -2580,6 +2622,7 @@ pub fn release_preview(w: &World) -> Cutscene {
         say(0, Face::Determined, |s| s.deep_1_again),
         say(0, Face::Determined, |s| s.deep_1_again_momo),
         say(0, Face::Determined, |s| s.deep_1_again_doto),
+        say(0, Face::Determined, |s| s.deep_1_again_kongi),
         Step::Fade {
             to_clear: false,
             secs: 1.0,
@@ -2597,6 +2640,7 @@ pub fn release_preview(w: &World) -> Cutscene {
             (|s| s.mend_4_done) as Tr,
         ),
         (Illust::DotoMemory, |s| s.dend_3_done, |s| s.dend_4_done),
+        (Illust::KongiDoor, |s| s.kend_3_done, |s| s.kend_4_done),
     ] {
         steps.extend([
             Step::Illust(Some(il)),

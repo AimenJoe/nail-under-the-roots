@@ -206,7 +206,7 @@ pub const ALL: [Lamp; 6] = [
                     (|s| s.lamp_doto_2_4, Face::Happy),
                     (|s| s.lamp_doto_2_5, Face::Happy),
                 ],
-                about: None,
+                about: Some(Character::Kongi),
                 gate: Some(|p| p.flag(key::KONGI_BACK)),
             },
             Scene {
@@ -227,7 +227,7 @@ pub const ALL: [Lamp; 6] = [
         who: Who::Kongi,
         name: |s| s.name_kongi,
         key: "lamp.kongi",
-        present: |p, _| p.flag(key::KONGI_BACK),
+        present: |p, ch| p.flag(key::KONGI_BACK) && ch != Character::Kongi,
         scenes: [
             Scene {
                 title: |s| s.lamp_kongi_1_t,

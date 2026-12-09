@@ -629,6 +629,22 @@ strings! {
     // 콩이 저널(0372)
     jg_kongi_deep,
     jg_kongi_deep_d,
+    // 콩이 이야기(0372)
+    run_kongi,
+    seat_kongi,
+    momo_meet_1_kongi,
+    momo_meet_1b_kongi,
+    momo_meet_2b_kongi,
+    momo_meet_3b_kongi,
+    momo_r3_kongi,
+    clover_b3_kongi,
+    deep_1_again_kongi,
+    kend_1,
+    kend_2,
+    kend_3,
+    kend_4,
+    kend_3_done,
+    kend_4_done,
 }
 
 #[cfg(test)]
