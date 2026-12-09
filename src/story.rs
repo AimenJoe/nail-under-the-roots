@@ -1533,9 +1533,16 @@ mod tests {
         assert_eq!(doto_before.lines[0](ko), ko.doto_v1);
         assert!(doto_before.lines[0](ko).contains("잊어버리는 것도"));
 
-        let susu_before = chatter(Who::Susu, Character::Mole, &before).unwrap();
-        assert_eq!(susu_before.lines[2](ko), ko.susu_v3);
-        assert!(susu_before.lines[2](ko).contains("뿌리가 이웃들을 물들인 뒤"));
+        for ch in [Character::Mole, Character::Momo, Character::Doto] {
+            let susu_before = chatter(Who::Susu, ch, &before).unwrap();
+            let expected = match ch {
+                Character::Mole => ko.susu_v1,
+                Character::Momo => ko.susu_v1_momo,
+                Character::Doto => ko.susu_v1_doto,
+            };
+            assert_eq!(susu_before.lines[0](ko), expected);
+            assert_eq!(susu_before.lines[2](ko), ko.susu_v3);
+        }
 
         before.set(key::DOTO_MEMORY);
         before.set(key::TRUE_ENDING);
@@ -1577,7 +1584,13 @@ mod tests {
         assert!(!doto_after
             .lines
             .iter()
-            .any(|line| line(ko).contains("잊는 것도")));
+            .any(|line| line(ko).contains("잊어버리는 것도")));
+        for ch in [Character::Mole, Character::Momo, Character::Doto] {
+            let after = chatter(Who::Susu, ch, &before).unwrap();
+            assert_eq!(after.lines[0](ko), ko.susu_after_v1);
+            assert_eq!(after.lines[1](ko), ko.susu_after_v2);
+            assert_eq!(after.lines[2](ko), ko.susu_after_v3);
+        }
         assert!(!susu_after
             .lines
             .iter()
