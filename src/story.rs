@@ -1479,9 +1479,17 @@ mod tests {
 
         p.set(key::CLOVER_BACK);
         let after = chatter(Who::Momo, Character::Mole, &p).expect("귀환 후 모모 대사");
-        assert_eq!(after.lines[0](ko), ko.momo_after_v1);
-        assert_eq!(after.lines[1](ko), ko.momo_after_v2);
-        assert_eq!(after.lines[2](ko), ko.momo_after_v3);
+        for lang in crate::i18n::Lang::ALL {
+            let strings = lang.strings();
+            assert_eq!(after.lines[0](strings), strings.momo_after_v1, "{lang:?}");
+            assert_eq!(after.lines[1](strings), strings.momo_after_v2, "{lang:?}");
+            assert_eq!(after.lines[2](strings), strings.momo_after_v3, "{lang:?}");
+            assert_ne!(
+                after.lines[1](strings),
+                strings.momo_v2,
+                "{lang:?}: 가족 귀환 전 대사가 다시 선택되면 안 된다"
+            );
+        }
         assert!(
             after.lines.iter().all(|line| !line(ko).contains("찾으러")),
             "가족이 돌아온 뒤에는 가족을 찾으러 가자는 이전 상태의 말이 반복되지 않아야 한다"
