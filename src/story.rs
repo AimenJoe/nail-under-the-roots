@@ -1531,7 +1531,7 @@ mod tests {
         let mut before = Profile::default();
         let doto_before = chatter(Who::Doto, Character::Mole, &before).unwrap();
         assert_eq!(doto_before.lines[0](ko), ko.doto_v1);
-        assert!(doto_before.lines[0](ko).contains("잊는 것도"));
+        assert!(doto_before.lines[0](ko).contains("잊어버리는 것도"));
 
         let susu_before = chatter(Who::Susu, Character::Mole, &before).unwrap();
         assert_eq!(susu_before.lines[2](ko), ko.susu_v3);
