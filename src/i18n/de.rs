@@ -827,7 +827,7 @@ pub static DE: Strings = Strings {
     doto_v3: "Unter den Wurzeln des Großen Baums hab ich auch eine Eichel vergraben. Wo genau? ... Der Baum wird sich schon erinnern.",
     doto_after_v1: "Für Vergessenes kann man eine Markierung hinterlassen. Ich muss mir nicht alles allein merken.",
     doto_after_v2: "Wenn ein Samen vergraben ist, wartet man. Noch besser, wenn jemand mit darauf aufpasst.",
-    doto_after_v3: "Auch unter dem Großen Baum habe ich eine Markierung hinterlassen. Diesmal finde sogar ich es wieder.",
+    doto_after_v3: "Den nächsten Platz, an dem ich etwas vergrabe, markiere ich. Dann können wir später zusammen danach suchen.",
     bori_t_doto: "Doto ist zurück? Der Schlingel hat mal meine Wintervorräte vergraben und vergessen, wo. Hehe.",
     momo_t_doto: "Doto hat mir eine Eichel geschenkt. Ich soll sie irgendwann vergraben. Wenn ich sie vergesse, wird ein Baum draus.",
     popo_doto: "Doto, das Eichhörnchen, ist ins Dorf gekommen! Er hat schon überall Löcher gegraben.",
