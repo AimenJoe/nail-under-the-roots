@@ -74,6 +74,10 @@ OGA_SFX = [
     ("dodge", "swishes-sound-pack", ["x/swishes/swish-12.wav"], 0.20),
     ("burrow", "shovel-sound", ["shovel_0.ogg"], 0.90),
     ("emerge", "jump-landing-sound", ["jumpland.wav"], 0.45),
+    # 물가 숲(M5-2, 0362): 다루의 꼬리 치기 = 빠르게 치고 짧게 흩어지는 첨벙 둘(변형), 물벽 = 묵직하고 긴 첨벙.
+    # Claude가 숫자로 고름(활성 0.5초 안팎·봉우리 30ms 안·무게중심 3~4kHz / 1.4초·1.6kHz·300Hz 위 72%) — 귀 판정은 사장.
+    ("splash", "40-cc0-water-splash-slime-sfx", ["x/splash_02.ogg", "x/splash_12.ogg"], 0.60),
+    ("wash", "ocean-splash", ["cannon_miss_0.ogg"], 1.50),
 ]
 # 음악: (게임 이름, slug, 파일). 모두 어쿠스틱 곡처럼 스테레오·−19dB RMS·리미터. 옛 곡은 지우지 않고 같이 쓴다(music.rs).
 OGA_MUSIC = [

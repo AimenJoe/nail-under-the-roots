@@ -80,14 +80,16 @@ pub enum Id {
     Glint,
     /// 큰 풀을 벴다(0344): 짧고 높은 '사각'(합성 — 높은 소음 두 겹).
     Snip,
-    /// 철썩(M5-2, W-3 다루의 꼬리·물벽): 낮게 떨어지는 '퉁' + 길게 흩어지는 물 소음(합성).
+    /// 철썩(M5-2, W-3 다루의 꼬리): 짧은 첨벙(파일 둘, 0362). 파일이 없으면 합성.
     Splash,
+    /// 물벽(M5-2, W-3 다루의 둑에서 쏟아진 물): 묵직하고 긴 첨벙(파일, 0362). 파일이 없으면 합성.
+    Wash,
 }
 
 /// 파일 소리 표: (이름, 변형 수, 크기). 크기는 MASTER_VOLUME·설정에 곱한다 — 귀로 맞춘다.
 /// 봉우리는 만들 때 모두 −1dBFS로 맞췄다. 자주 나는 메뉴 소리는 작게.
 /// 메뉴 이동·확인·적 맞음·상자·휘두르기·발소리·줍기·회피·파고들기·솟구치기는 사장이 듣고 고른 소리(0234).
-const FILES: [(&str, usize, f32); 15] = [
+const FILES: [(&str, usize, f32); 17] = [
     ("ui_move", 1, 0.35),
     ("ui_confirm", 1, 0.45),
     ("ui_back", 1, 0.5),
@@ -103,6 +105,8 @@ const FILES: [(&str, usize, f32); 15] = [
     ("dodge", 1, 0.5),
     ("burrow", 1, 0.6),
     ("emerge", 1, 0.7),
+    ("splash", 2, 0.75),
+    ("wash", 1, 0.85),
 ];
 
 /// 이 소리의 파일 이름(`FILES`의 이름, 없으면 합성음만). `_` 없이 모두 적는다 — 새 소리를 더하면 컴파일러가 여기를 묻는다(0235 R19).
@@ -124,6 +128,8 @@ fn file_of(id: Id) -> Option<&'static str> {
         Id::Dodge => "dodge",
         Id::Burrow => "burrow",
         Id::Emerge => "emerge",
+        Id::Splash => "splash",
+        Id::Wash => "wash",
         Id::Claw(_)
         | Id::EmergeBig
         | Id::Rumble
@@ -146,8 +152,7 @@ fn file_of(id: Id) -> Option<&'static str> {
         | Id::Break
         | Id::Pipe
         | Id::Glint
-        | Id::Snip
-        | Id::Splash => return None,
+        | Id::Snip => return None,
     })
 }
 
@@ -223,6 +228,7 @@ pub struct Sfx {
     glint: Sound,
     snip: Sound,
     splash: Sound,
+    wash: Sound,
     drill: [Sound; 3],
     drill_wall: Sound,
     parry: Sound,
@@ -422,6 +428,11 @@ impl Sfx {
                 Layer::noise(0.45, 0.22, 3.0),
             ])
             .await,
+            wash: make(&[
+                Layer::tone(0.3, 150.0, 50.0, Wave::Sine, 0.6, 2.0),
+                Layer::noise(1.1, 0.35, 1.2),
+            ])
+            .await,
             drill: [
                 load_samples(&engine(tuning::DRILL_REV, tuning::DRILL_TIME)).await,
                 load_samples(&engine(
@@ -564,6 +575,7 @@ impl Sfx {
             Id::Glint => &self.glint,
             Id::Snip => &self.snip,
             Id::Splash => &self.splash,
+            Id::Wash => &self.wash,
             Id::Drill(i) => &self.drill[i.min(2)],
             Id::DrillWall => &self.drill_wall,
             Id::Parry => &self.parry,
@@ -832,6 +844,8 @@ mod tests {
             Id::Step,
             Id::Dodge,
             Id::Pickup,
+            Id::Splash,
+            Id::Wash,
         ];
         let used: Vec<&str> = ids.iter().filter_map(|i| file_of(*i)).collect();
         for n in &used {

@@ -13,7 +13,7 @@
     **찾은 표시를 하지 않는다** — 장면이 끊겨도(앱 종료) 다시 읽으면 W-3이 처음부터.
   - 장면 `cutscene/water.rs`: `jam`(포포 넷 · 나일 · 다루가 둑 위에서 꼬리로 물을 친다 `Cue::TailSlap` · 이름 카드 · 다루 셋 · 물벽 `Cue::Wash`) → 물벽이 `Transition::Way`로 ②의 `1`로 옮기며 `World::washing` → 도착한 월드에 `AdvEvent::Venture(Fact::Washed)` → 앱이 `jam`을 끝내고 `water_washed`(내레이션 · 포포 한 줄).
   - 사람 `Folk::Daru`(③의 `L`, `dry` 뒤 늘 둑 위 — 말을 걸면 `Meet::DaruChat`, 한마디 하나). 미루·모모는 `jam` 뒤 ②의 나루(`N`·`Q`)로 옮긴다.
-  - 몸 `render/sorted.rs draw_daru_at`(꼬리 치기 `World::daru_slap` 동안 웅크림 → 치기, 쉬는 동안 갉기 칸), 물튀김 `world::fx::splash`·`SPLASH`, 소리 `sfx::Id::Splash`(합성 — 낮은 사인 + 물소리 잡음, 파일 소리 표에 맞는 것이 없다).
+  - 몸 `render/sorted.rs draw_daru_at`(꼬리 치기 `World::daru_slap` 동안 웅크림 → 치기, 쉬는 동안 갉기 칸), 물튀김 `world::fx::splash`·`SPLASH`, 소리 `sfx::Id::Splash`(꼬리)·`Id::Wash`(물벽) — OpenGameArt CC0 파일(아래 "물소리"), 못 읽으면 합성.
   - 걸린 가지 더미 `render/wild.rs draw_branch_pile`(언덕 H-7의 가지 그림 셋 + 부스러기).
   - 글: `name_daru`·`card_daru`·`water3_1`~`water3_10`·`water3_n1`(열한 언어, 일본어·간체·번체 폰트를 다시 만들었다 — `堤` 등).
 - 시험: `lore::tests::the_jam_opens_after_the_dry_creek_and_folk_move_to_the_ferry`, `scenario::tests::ch2_dam_and_ferry_are_walkable_but_deep_water_stops`(모든 표시에 걸어 닿는다 — 둑 위 `L`만 빼고, 깊은 물은 막고 웅덩이는 걷는다, 야영 하나씩, 번호 0·1·2), `…ch2_the_water_wall_washes_you_to_the_ferry_and_clears_the_logs`.
@@ -32,7 +32,7 @@ A4(실마리는 풀린 뒤 눈으로 드러난다): `dry`의 맺음 "물고기�
 | 끊겨도 다시 | 가지 더미는 찾은 표시를 하지 않고 `jam` 끝까지 열려 있다 | 장면 한가운데에서 꺼지면 다시 읽어 처음부터 — 반쯤 본 장면을 잃지 않는다 | `App::read_done` |
 | 다루의 꼬리 치기 | 장면에서 둑 위로 카메라가 가면 꼬리로 물을 친다(물튀김·흔들림·소리) → 이름 카드 | 비버의 경고 신호(꼬리로 수면을 친다)는 실제 비버의 행동이라 "건드리지 마"보다 먼저 몸으로 말한다 | `Cue::TailSlap` |
 | 물벽 | 둑 위에서 다루가 한 번 더 크게 치면 화면이 흔들리고 어두워져 ②로 | 대본 "물벽" — 새 그림 없이 효과·소리·전환으로 | `Cue::Wash` |
-| 물소리 | 합성(`Splash`) | `make_audio.py` 표의 CC0 묶음에 맞는 첨벙 소리가 없다. 나중에 CC0 파일을 찾으면 표에 한 줄 | `sfx.rs` |
+| 물소리 | 꼬리 = rubberduck "40 CC0 water / splash / slime SFX"의 `splash_02`·`splash_12`(변형 둘), 물벽 = Thimras "Ocean splash"(`cannon_miss`). 두 페이지 모두 라이선스 칸이 CC0 하나뿐 | 처음엔 합성했는데 낮은 사인(70~190Hz)이 몸통이라 폰 스피커에서 거의 안 들린다(KB 소리 노트 "신호 소리를 300Hz 아래에 두지 않는다"). 사장 "필요하면 라이선스 없는 효과음 중에 찾아서 써"(2026-12-09). 후보 열여덟을 숫자로 걸렀다: 꼬리는 봉우리가 30ms 안에 오고 0.5초쯤에 흩어지며 무게중심 3~4kHz(날카롭지 않게 10kHz 아래), 물벽은 1.4초로 길고 무게중심 1.6kHz·300Hz 위 72%(묵직하되 폰에서도 들린다). Claude는 듣지 못한다 — 귀 판정은 사장 | `make_audio.py` `OGA_SFX`의 `splash`·`wash` 줄, `sfx.rs` `FILES` 크기 |
 
 ## 다르게 한 것
 - `maps.md`는 ③이 ② 나루를 지나서 닿는 것처럼 읽힌다 — ①에서 바로 오르게 했다(위 "지도 이음" — 물을 거슬러 오르는 쪽이 둑).

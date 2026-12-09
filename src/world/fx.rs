@@ -705,7 +705,7 @@ impl World {
             }
             Cue::Wash => {
                 self.daru_slap = Some(self.time);
-                self.juice.audio.play(sfx::Id::Splash);
+                self.juice.audio.play(sfx::Id::Wash);
                 self.juice.feel.add_trauma(t::CUE_RISE_SHAKE);
                 // 둑 위에서 쏟아진 물이 둘 쪽으로 밀려든다: 위에서 아래로 쏟아지는 물방울 줄기 + 둘 둘레의 큰 고리.
                 let p = self.player.pos;
