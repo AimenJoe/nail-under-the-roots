@@ -763,7 +763,11 @@ pub const CHATTER: &[Chatter] = &[
     Chatter {
         who: Who::Susu,
         to: None,
-        lines: [|s| s.susu_after_v1, |s| s.susu_after_v2, |s| s.susu_after_v3],
+        lines: [
+            |s| s.susu_after_v1,
+            |s| s.susu_after_v2,
+            |s| s.susu_after_v3,
+        ],
         face: Face::Happy,
         need: Some(Flag(key::TRUE_ENDING)),
     },
@@ -806,7 +810,11 @@ pub const CHATTER: &[Chatter] = &[
     Chatter {
         who: Who::Doto,
         to: None,
-        lines: [|s| s.doto_after_v1, |s| s.doto_after_v2, |s| s.doto_after_v3],
+        lines: [
+            |s| s.doto_after_v1,
+            |s| s.doto_after_v2,
+            |s| s.doto_after_v3,
+        ],
         face: Face::Happy,
         need: Some(Flag(key::DOTO_MEMORY)),
     },
@@ -1535,15 +1543,45 @@ mod tests {
         let susu_after = chatter(Who::Susu, Character::Mole, &before).unwrap();
         for lang in crate::i18n::Lang::ALL {
             let strings = lang.strings();
-            assert_eq!(doto_after.lines[0](strings), strings.doto_after_v1, "{lang:?}");
-            assert_eq!(doto_after.lines[1](strings), strings.doto_after_v2, "{lang:?}");
-            assert_eq!(doto_after.lines[2](strings), strings.doto_after_v3, "{lang:?}");
-            assert_eq!(susu_after.lines[0](strings), strings.susu_after_v1, "{lang:?}");
-            assert_eq!(susu_after.lines[1](strings), strings.susu_after_v2, "{lang:?}");
-            assert_eq!(susu_after.lines[2](strings), strings.susu_after_v3, "{lang:?}");
+            assert_eq!(
+                doto_after.lines[0](strings),
+                strings.doto_after_v1,
+                "{lang:?}"
+            );
+            assert_eq!(
+                doto_after.lines[1](strings),
+                strings.doto_after_v2,
+                "{lang:?}"
+            );
+            assert_eq!(
+                doto_after.lines[2](strings),
+                strings.doto_after_v3,
+                "{lang:?}"
+            );
+            assert_eq!(
+                susu_after.lines[0](strings),
+                strings.susu_after_v1,
+                "{lang:?}"
+            );
+            assert_eq!(
+                susu_after.lines[1](strings),
+                strings.susu_after_v2,
+                "{lang:?}"
+            );
+            assert_eq!(
+                susu_after.lines[2](strings),
+                strings.susu_after_v3,
+                "{lang:?}"
+            );
         }
-        assert!(!doto_after.lines.iter().any(|line| line(ko).contains("잊는 것도")));
-        assert!(!susu_after.lines.iter().any(|line| line(ko).contains("뿌리가 이웃들을 물들인 뒤")));
+        assert!(!doto_after
+            .lines
+            .iter()
+            .any(|line| line(ko).contains("잊는 것도")));
+        assert!(!susu_after
+            .lines
+            .iter()
+            .any(|line| line(ko).contains("뿌리가 이웃들을 물들인 뒤")));
     }
 
     /// 캐릭터로 가른 줄은 나일이 듣는 차례를 바꾸지 않는다: 캐릭터 조건은 구체성에 세지 않는다.
