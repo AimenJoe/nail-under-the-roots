@@ -794,12 +794,20 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Happy,
         need: None,
     },
+    // 모모의 가족이 돌아오기 전에는 아래에서 가족을 찾자는 말, 돌아온 뒤에는 함께 사는 일상으로.
     Chatter {
         who: Who::Momo,
         to: None,
         lines: [|s| s.momo_v1, |s| s.momo_v2, |s| s.momo_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::CLOVER_BACK)),
+    },
+    Chatter {
+        who: Who::Momo,
+        to: None,
+        lines: [|s| s.momo_after_v1, |s| s.momo_after_v2, |s| s.momo_after_v3],
+        face: Face::Happy,
+        need: Some(Flag(key::CLOVER_BACK)),
     },
     // 마을에 남은 Naïl(0249): 다른 캐릭터로 걸을 때만 서 있다. 가운데 줄은 지금 걷는 이에게.
     Chatter {
@@ -1454,6 +1462,30 @@ mod tests {
             assert!(WEAPONS[heavy].key.is_some() && WEAPONS[light].key.is_some());
         }
         assert_eq!(gift(Who::Kongi, Character::Doto).unwrap().weapon, WALNUT);
+    }
+
+    /// 모모의 가족 귀환 전·후에 반복 대사가 현재 관계를 반영한다.
+    #[test]
+    fn momo_chatter_reflects_clover_family_return() {
+        let ko = &crate::i18n::KO;
+        let mut p = Profile::default();
+        let before = chatter(Who::Momo, Character::Mole, &p).expect("귀환 전 모모 대사");
+        assert_eq!(before.lines[1](ko), ko.momo_v2);
+        assert!(before.lines[1](ko).contains("찾으러"));
+
+        p.set(key::CLOVER_BACK);
+        let after = chatter(Who::Momo, Character::Mole, &p).expect("귀환 후 모모 대사");
+        assert_eq!(after.lines[0](ko), ko.momo_after_v1);
+        assert_eq!(after.lines[1](ko), ko.momo_after_v2);
+        assert_eq!(after.lines[2](ko), ko.momo_after_v3);
+        assert!(
+            after.lines.iter().all(|line| !line(ko).contains("찾으러")),
+            "가족이 돌아온 뒤에는 가족을 찾으러 가자는 이전 상태의 말이 반복되지 않아야 한다"
+        );
+        assert!(
+            after.lines[2](ko).contains("조용"),
+            "모모의 퉁명스러운 애정 표현을 유지한다"
+        );
     }
 
     /// 캐릭터로 가른 줄은 나일이 듣는 차례를 바꾸지 않는다: 캐릭터 조건은 구체성에 세지 않는다.
