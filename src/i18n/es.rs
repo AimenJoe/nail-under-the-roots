@@ -827,7 +827,7 @@ pub static ES: Strings = Strings {
     doto_v3: "También enterré una bellota bajo las raíces del gran árbol. ¿Dónde exactamente? ...El árbol se acordará, seguro.",
     doto_after_v1: "Puedes dejar una marca donde olvidaste algo. No tengo que recordarlo todo yo solo.",
     doto_after_v2: "Cuando entierras una semilla, toca esperar. Mejor aún si alguien espera y la cuida contigo.",
-    doto_after_v3: "También dejé una marca bajo el Gran Árbol. Esta vez hasta yo podré encontrarla.",
+    doto_after_v3: "Marcaré el próximo lugar donde entierre algo. Así podremos buscarlo juntos más adelante.",
     bori_t_doto: "¿Doto volvió? Ese pillo una vez enterró mis provisiones de invierno y olvidó dónde. Je, je.",
     momo_t_doto: "Doto me dio una bellota. Dijo que la enterrara algún día. Si me olvido, se vuelve árbol.",
     popo_doto: "¡La ardilla Doto llegó a la aldea! Ya cavó hoyos por todas partes.",
