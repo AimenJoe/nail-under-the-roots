@@ -1584,6 +1584,8 @@ pub static EN: Strings = Strings {
     h_together_d: "With a companion along, the first foe you hit gets a follow-up kick from them. On-beat swings and parries fill the hand gauge (under the special gauge). When it's full, press special beside your companion to strike together — with Momo, foes around you are lifted, then kicked away in a line. If you're not beside them, your usual special comes out. Companions are never hit and never fall.",
     h_guard: "Guarding",
     h_guard_d: "Waves close in on what you're guarding. Carriers go for it, not for you — hit one on its way and it turns to come after you. Hold out until time runs out, or clear every wave, before all the guard slots are robbed and you've kept it safe. Even if it's robbed, there's no retry — the story carries on.",
+    h_diver: "Foes in the water",
+    h_diver_d: "A diving beetle can't be hit while it's under water — a normal hit only splashes. Slam the water with a heavy strike or an emerge and it's dragged out, flipped and flailing. It can also be hit while it flails after leaping onto land.",
     rami_pa1: "Um, can I ask a favor? There are three side paths on the hill that aren't on the map yet.",
     rami_pa2: "I stuck a pole with a yellow string at the end of each one. I have to watch the board, though…",
     paths_popo: "Walk them and I'll draw them in!",

@@ -1584,6 +1584,8 @@ pub static PT_BR: Strings = Strings {
     h_together_d: "Com um companheiro junto, o primeiro inimigo que você acerta leva um chute dele em seguida. Golpes na batida e rebatidas enchem a barra das mãos (embaixo da barra do especial). Cheia, aperte especial ao lado do companheiro para atacar juntos — com a Momo, os inimigos em volta sobem e são chutados em fila. Longe dele, sai o seu especial de sempre. Companheiros nunca são atingidos nem caem.",
     h_guard: "Proteger",
     h_guard_d: "Ondas avançam sobre o que você protege. Os carregadores vão até lá, não até você — acerte um no caminho e ele se vira para vir atrás de você. Aguente até o tempo acabar, ou derrube todas as ondas, antes que tudo seja levado, e você protegeu. Mesmo que levem tudo, não há nova tentativa — a história segue.",
+    h_diver: "Inimigos na água",
+    h_diver_d: "O besouro-d'água não pode ser atingido enquanto está submerso — um golpe comum só espirra água. Bata na água com um golpe pesado ou ao irromper e ele é arrancado de lá, de costas e se debatendo. Ele também pode ser atingido enquanto se debate depois de saltar para a terra.",
     rami_pa1: "Hã, posso pedir um favor? Tem três trilhas na colina que ainda não estão no mapa.",
     rami_pa2: "Finquei um pau com um barbante amarelo no fim de cada uma. Só que eu preciso cuidar da placa…",
     paths_popo: "A gente anda por elas e eu desenho no mapa!",

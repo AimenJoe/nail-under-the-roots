@@ -1371,16 +1371,18 @@ pub(super) fn draw_nail_at(art: &Art, pos: Vec2, face_left: bool, time: f32) {
     );
 }
 
-/// 적: 그림(critters.png)이 있으면 종류의 줄에서 상태에 맞는 칸, 없으면 색 원.
-/// 예고(떨림·웅크림·조준)는 칸 4 + 떨림/밝아짐, 공격은 칸 5, 맞음·경직은 칸 6. 번쩍일 때는 흰 실루엣 줄.
-/// `veiled`: 호박벌의 꽃가루 구름 안(M4-3) — 흐리게(안에서는 서로 안 보인다).
 /// 물속 물방개(M5-3) 둘레의 물결: 고리 둘이 천천히 퍼진다. 물속에서 웅크리면(솟기 전) 빨리, 거품이 오른다.
 fn draw_diver_ripples(e: &Enemy, pos: Vec2, time: f32) {
     let crouch = matches!(e.state, enemy::State::Crouch { .. });
+    diver_ripples(pos, time + e.pos.x * 0.011, crouch);
+}
+
+/// 물방개 물결 그림만(안내 그림도 같이 쓴다). `time`에 몸마다 어긋남을 더해 받는다.
+pub(super) fn diver_ripples(pos: Vec2, time: f32, crouch: bool) {
     let rate = if crouch { 2.6 } else { 0.7 };
     let c = crate::world::SPLASH;
     for k in 0..2 {
-        let ph = (time * rate + k as f32 * 0.5 + e.pos.x * 0.011).fract();
+        let ph = (time * rate + k as f32 * 0.5).fract();
         let w = 5.0 + ph * 7.0;
         draw_ellipse_lines(
             pos.x.round(),
@@ -1408,6 +1410,9 @@ fn draw_diver_ripples(e: &Enemy, pos: Vec2, time: f32) {
     }
 }
 
+/// 적: 그림(critters.png)이 있으면 종류의 줄에서 상태에 맞는 칸, 없으면 색 원.
+/// 예고(떨림·웅크림·조준)는 칸 4 + 떨림/밝아짐, 공격은 칸 5, 맞음·경직은 칸 6. 번쩍일 때는 흰 실루엣 줄.
+/// `veiled`: 호박벌의 꽃가루 구름 안(M4-3) — 흐리게(안에서는 서로 안 보인다).
 pub(super) fn draw_enemy(
     art: Option<&Art>,
     e: &Enemy,

@@ -1584,6 +1584,8 @@ pub static PL: Strings = Strings {
     h_together_d: "Gdy masz towarzysza, pierwszego trafionego przez ciebie wroga od razu poprawia kopniakiem. Ciosy w takt i odbicia napełniają pasek rąk (pod paskiem specjału). Gdy jest pełny, naciśnij specjał obok towarzysza, by uderzyć razem — z Momo wrogowie wokół wylatują w górę i odlatują kopnięci w jednej linii. Jeśli nie stoisz obok, wychodzi zwykły specjał. Towarzysze nigdy nie obrywają i nie padają.",
     h_guard: "Obrona",
     h_guard_d: "Fale ciągną do tego, czego bronisz. Tragarze idą tam, nie do ciebie — uderz jednego po drodze, a zawróci i ruszy na ciebie. Wytrzymaj do końca czasu albo pokonaj wszystkie fale, zanim wszystko zostanie rozkradzione, a obronisz. Nawet gdy wszystko rozkradną, nie ma powtórki — historia toczy się dalej.",
+    h_diver: "Wrogowie w wodzie",
+    h_diver_d: "Pływaka nie da się trafić, gdy jest pod wodą — zwykły cios tylko chlapie. Uderz w wodę ciężkim ciosem albo wyskokiem, a zostanie wyciągnięty i przewrócony na grzbiet będzie się miotał. Można go też trafić, gdy miota się po wyskoku na ląd.",
     rami_pa1: "Em, mogę was o coś poprosić? Na wzgórzu są trzy ścieżki, których jeszcze nie ma na mapie.",
     rami_pa2: "Na końcu każdej wbiłam patyk z żółtym sznurkiem. Tylko że ja muszę pilnować tablicy…",
     paths_popo: "Przejdziemy je, a ja wrysuję je na mapę!",

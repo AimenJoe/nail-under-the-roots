@@ -69,6 +69,11 @@ fn wild(p: &Profile) -> bool {
 fn herd(p: &Profile) -> bool {
     p.count(&crate::atlas::ev_key("herd")) > 0
 }
+/// 물가 숲에 가 봤다(물방개를 처음 만날 곳, 0363).
+fn waterside(p: &Profile) -> bool {
+    crate::atlas::Know::from_count(p.count(&crate::atlas::place_key("water")))
+        >= crate::atlas::Know::Known
+}
 
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,9 +130,11 @@ pub enum Pic {
     Together,
     /// 지키기(0347·0353): 무리로 가던 적이 한 대 맞고 나를 돌아본다.
     Guard,
+    /// 물방개(0363): 그냥 치면 물만 튀고, 강타로 내리치면 끌려 나와 뒤집혀 버둥댄다.
+    Diver,
 }
 
-pub const TOPICS: [Topic; 33] = [
+pub const TOPICS: [Topic; 34] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -371,6 +378,14 @@ pub const TOPICS: [Topic; 33] = [
         pic: Pic::Guard,
         gate: Some(herd),
     },
+    // 물가 숲(0363): 물속의 적 — 맞지 않는 때와 끌어내는 타.
+    Topic {
+        id: "diver",
+        title: |s| s.h_diver,
+        body: |s| s.h_diver_d,
+        pic: Pic::Diver,
+        gate: Some(waterside),
+    },
 ];
 
 #[cfg(test)]
@@ -405,6 +420,12 @@ mod tests {
         assert!(open(&p, "read") && !open(&p, "together"));
         p.add(&crate::atlas::ev_key("herd"), 1);
         assert!(open(&p, "together") && open(&p, "guard"));
+        // 물가 숲은 소문·봄으로는 안 열리고 가 봐야(0363).
+        assert!(!open(&p, "diver"));
+        p.add(&crate::atlas::place_key("water"), 2);
+        assert!(!open(&p, "diver"));
+        p.add(&crate::atlas::place_key("water"), 1);
+        assert!(open(&p, "diver"));
     }
 
     #[test]

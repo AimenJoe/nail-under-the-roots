@@ -1584,6 +1584,8 @@ pub static ES: Strings = Strings {
     h_together_d: "Con un compañero, el primer enemigo al que golpeas recibe enseguida una patada suya. Los golpes a tiempo y las repulsiones llenan la barra de manos (bajo la barra del especial). Llena, pulsa especial junto a tu compañero para atacar juntos: con Momo, los enemigos de alrededor se elevan y salen pateados en fila. Si no estás a su lado, sale tu especial de siempre. Los compañeros nunca reciben golpes ni caen.",
     h_guard: "Proteger",
     h_guard_d: "Las oleadas se lanzan sobre lo que proteges. Los porteadores van a por ello, no a por ti: golpea a uno por el camino y se da la vuelta para ir a por ti. Aguanta hasta que se acabe el tiempo, o derrota todas las oleadas, antes de que lo saqueen todo, y lo habrás protegido. Aunque lo saqueen todo, no se repite: la historia sigue.",
+    h_diver: "Enemigos en el agua",
+    h_diver_d: "Al escarabajo buceador no se le puede golpear mientras está bajo el agua: un golpe normal solo salpica. Golpea el agua con un golpe fuerte o al emerger y lo sacarás a rastras, panza arriba y pataleando. También se le puede golpear mientras patalea tras saltar a tierra.",
     rami_pa1: "Eh, ¿les puedo pedir un favor? Hay tres senderos en la colina que todavía no están en el mapa.",
     rami_pa2: "Clavé un palo con un cordel amarillo al final de cada uno. Pero yo tengo que cuidar el letrero…",
     paths_popo: "¡Las recorremos y yo las dibujo en el mapa!",

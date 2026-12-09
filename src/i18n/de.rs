@@ -1584,6 +1584,8 @@ pub static DE: Strings = Strings {
     h_together_d: "Mit einem Begleiter bekommt der erste Gegner, den du triffst, gleich einen Tritt von ihm hinterher. Hiebe im Takt und Abwehren füllen die Händeleiste (unter der Spezialleiste). Ist sie voll, drück Spezial neben deinem Begleiter, um gemeinsam zuzuschlagen — mit Momo werden die Gegner ringsum hochgehoben und in einer Reihe weggetreten. Bist du nicht neben ihm, kommt deine übliche Spezialattacke. Begleiter werden nie getroffen und fallen nie.",
     h_guard: "Beschützen",
     h_guard_d: "Wellen stürmen auf das zu, was du beschützt. Die Träger gehen darauf los, nicht auf dich — triff einen unterwegs, dann dreht er sich um und kommt zu dir. Halte durch, bis die Zeit um ist, oder besiege alle Wellen, bevor alles geplündert ist, und du hast es beschützt. Auch wenn alles geplündert wird, gibt es keinen neuen Versuch — die Geschichte geht weiter.",
+    h_diver: "Gegner im Wasser",
+    h_diver_d: "Ein Gelbrandkäfer ist unter Wasser nicht zu treffen — ein normaler Hieb spritzt nur. Schlag mit einem schweren Hieb oder beim Auftauchen aufs Wasser, dann wird er herausgerissen und zappelt auf dem Rücken. Auch wenn er nach dem Sprung an Land zappelt, ist er zu treffen.",
     rami_pa1: "Ähm, darf ich euch um was bitten? Auf dem Hügel gibt es drei Seitenwege, die noch nicht auf der Karte sind.",
     rami_pa2: "Am Ende von jedem hab ich einen Stock mit einer gelben Schnur reingesteckt. Ich muss aber auf die Tafel aufpassen…",
     paths_popo: "Wir laufen sie ab, und ich zeichne sie ein!",

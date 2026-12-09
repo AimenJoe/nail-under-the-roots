@@ -1584,6 +1584,8 @@ pub static FR: Strings = Strings {
     h_together_d: "Avec un compagnon, le premier ennemi que tu frappes reçoit aussitôt un coup de pied de sa part. Les coups en rythme et les parades remplissent la jauge des mains (sous la jauge de botte secrète). Pleine, appuie sur botte secrète à côté de ton compagnon pour frapper ensemble — avec Momo, les ennemis autour sont soulevés puis envoyés en ligne d'un coup de pied. Loin de lui, c'est ta botte secrète habituelle qui part. Les compagnons ne sont jamais touchés et ne tombent jamais.",
     h_guard: "Protéger",
     h_guard_d: "Des vagues fondent sur ce que tu protèges. Les porteurs y vont, pas vers toi — frappe-en un en chemin et il se retourne pour te poursuivre. Tiens jusqu'à la fin du temps, ou bats toutes les vagues, avant que tout soit pillé, et tu l'as protégé. Même si tout est pillé, on ne recommence pas — l'histoire continue.",
+    h_diver: "Ennemis dans l'eau",
+    h_diver_d: "Un dytique ne peut pas être touché tant qu'il est sous l'eau — un coup normal ne fait qu'éclabousser. Frappe l'eau d'un coup lourd ou en jaillissant et il en est arraché, sur le dos à gigoter. On peut aussi le toucher quand il gigote après avoir bondi sur la terre.",
     rami_pa1: "Euh, je peux vous demander un service ? Il y a trois sentiers sur la colline qui ne sont pas encore sur la carte.",
     rami_pa2: "J'ai planté un piquet avec une ficelle jaune au bout de chacun. Mais moi, je dois surveiller le panneau…",
     paths_popo: "On les parcourt, et je les dessine sur la carte !",

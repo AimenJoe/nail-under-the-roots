@@ -162,6 +162,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Read => pic_read(c),
         Pic::Together => pic_together(c),
         Pic::Guard => pic_guard(c),
+        Pic::Diver => pic_diver(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1146,6 +1147,109 @@ fn pic_water(c: PicCtx) {
         );
     }
     critter(art, Kind::Strider, F::STRIKE, strider, true, WHITE);
+}
+
+/// 물방개(0363): 웅덩이 곁의 Naïl이 그냥 두 번 치면 물만 튀고(등과 눈만 보인 채 그대로) → 모아서 강타로
+/// 물을 내리치면 끌려 나와 뒤집혀 버둥대고 별이 돈다. 물·물결·물보라는 굴과 같은 색(`water_patch`·`SPLASH`).
+fn pic_diver(c: PicCtx) {
+    let PicCtx {
+        art,
+        time,
+        mid,
+        y,
+        mark,
+        ..
+    } = c;
+    let ph = time % 3.6;
+    let at = vec2(mid - 22.0, y);
+    let bug = vec2(mid + 6.0, y - 1.0);
+    water_patch(bug.x - 15.0, y - 11.0, 30.0, 16.0);
+    let drops = |k: f32, n: usize| {
+        // 물보라: 튄 점들이 포물선으로 올랐다 떨어진다.
+        let sp = crate::world::SPLASH;
+        for i in 0..n {
+            let a = (i as f32 / n as f32 - 0.5) * 2.2;
+            let q = bug + vec2(a * 10.0 * k, -14.0 * k + 18.0 * k * k - 2.0);
+            draw_rectangle(
+                q.x.round(),
+                q.y.round(),
+                1.0,
+                1.0,
+                Color::new(sp.r, sp.g, sp.b, 1.0 - k),
+            );
+        }
+    };
+    if ph < 1.6 {
+        // 그냥 치기 둘: 물만 튄다.
+        let i = if ph < 0.8 { 0 } else { 1 };
+        let k = (ph - i as f32 * 0.8) / 0.8;
+        let hit = k < 0.4;
+        nail(art, if hit { i as u32 } else { 5 + i as u32 }, 1, at, false);
+        if hit {
+            actors::draw_claw_marks(
+                at + vec2(2.0, 0.0),
+                vec2(1.0, 0.0),
+                14.0,
+                k / 0.4,
+                false,
+                mark,
+                if i == 0 { 1.0 } else { -1.0 },
+            );
+        }
+        actors::diver_ripples(bug, time, false);
+        critter(art, Kind::DivingBeetle, F::SPECIAL, bug, true, WHITE);
+        if (0.1..0.6).contains(&k) {
+            drops((k - 0.1) / 0.5, 5);
+        }
+    } else if ph < 2.4 {
+        // 모으기: 발톱에 빛, 물속은 그대로.
+        let k = ((ph - 1.6) / 0.6).min(1.0);
+        nail(art, 7, 1, at + vec2(0.0, 1.0), false);
+        let claw = at + vec2(7.0, 0.0);
+        draw_circle(
+            claw.x,
+            claw.y,
+            2.0 + 3.0 * k,
+            Color::new(1.0, 0.95, 0.8, 0.35 * k),
+        );
+        actors::diver_ripples(bug, time, false);
+        critter(art, Kind::DivingBeetle, F::SPECIAL, bug, true, WHITE);
+    } else {
+        // 강타: 물이 크게 튀고, 물방개가 솟아 뒤집혀 버둥.
+        let k = ((ph - 2.4) / 0.25).min(1.0);
+        nail(art, if k < 1.0 { 2 } else { 8 }, 1, at, false);
+        if k < 1.0 {
+            actors::draw_claw_marks(
+                at + vec2(2.0, 0.0),
+                vec2(1.0, 0.0),
+                18.0,
+                k,
+                true,
+                mark,
+                1.0,
+            );
+        }
+        let up = ((ph - 2.45) / 0.45).clamp(0.0, 1.0);
+        let lift = (up * std::f32::consts::PI).sin() * 10.0;
+        let flail = if up >= 1.0 {
+            ((time * 18.0).sin() * 1.2).round()
+        } else {
+            0.0
+        };
+        critter(
+            art,
+            Kind::DivingBeetle,
+            F::DOWN,
+            bug + vec2(flail, -lift),
+            true,
+            WHITE,
+        );
+        if up < 1.0 {
+            drops(up, 8);
+        } else {
+            dizzy(bug + vec2(0.0, 2.0), time);
+        }
+    }
 }
 
 /// 길 지도의 칸 하나(그림 전용, 지도 화면의 `draw_node_icon`과 같은 색).
