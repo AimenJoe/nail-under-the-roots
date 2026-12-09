@@ -521,7 +521,7 @@ pub static ES: Strings = Strings {
     momo_v2: "Huelo a mi familia en algún lugar de abajo. Algún día iremos a buscarla, tú y yo.",
     momo_v3: "El tío Bori no para de contar historias de cuando yo era pequeña. Qué vergüenza.",
     momo_v4: "Mamá ha vuelto. Menta y Diente de león también. Ya no me da miedo lo de abajo.",
-    momo_v2_home: "Mamá se levanta antes que yo cada mañana. …No es que me quede dormida.",
+    momo_v2_home: "Mamá se levanta antes que yo cada mañana. …No es que me levante tarde.",
     bori_momo: "Así que conociste a esa niña. Es la más pequeña de la madriguera de los conejos. …Antes sonreía muchísimo.",
     popo_momo: "¡El asiento vacío ya tiene dueña! Y su flor se abrió del todo.",
     bori_clover: "La familia de conejos ha vuelto entera. Bajo el gran árbol vuelve a haber ruido.",
