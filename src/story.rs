@@ -805,7 +805,11 @@ pub const CHATTER: &[Chatter] = &[
     Chatter {
         who: Who::Momo,
         to: None,
-        lines: [|s| s.momo_after_v1, |s| s.momo_after_v2, |s| s.momo_after_v3],
+        lines: [
+            |s| s.momo_after_v1,
+            |s| s.momo_after_v2,
+            |s| s.momo_after_v3,
+        ],
         face: Face::Happy,
         need: Some(Flag(key::CLOVER_BACK)),
     },
