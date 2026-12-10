@@ -1,12 +1,13 @@
 """파 내려가기 영상(0327) → `assets/art/dig_<캐릭터>.png`: 땅 단면 전환에서 화면 가운데 나오는 캐릭터, 한 줄 30칸.
 
-실행: python3 tools/art/dig_ai.py [출력 폴더]   (기본 assets/art — dig_nail.png·dig_momo.png·dig_doto.png)
+실행: python3 tools/art/dig_ai.py [출력 폴더]   (기본 assets/art — dig_nail.png·dig_momo.png·dig_doto.png·dig_kongi.png)
 
 원본: `sources/ai/sprites/dig_<캐릭터>_v1.gif`(사장이 받은 영상 30칸·10fps, 640×360, 바탕 짙은 흙색 — 캐릭터마다 `CLIPS`의 `bg`).
 칸 차례는 영상마다 조금 다르다(게임 쪽 표 `render/descent.rs DIG_CLIPS`): Naïl 0~9 파 들어감 · 10~17 봄 · 18 윙크 · 19~21 돌아섬 ·
 22~25 뱅글뱅글 · 26~29 가라앉음, 모모는 두 영상을 이었다(`TAKES` — v2 0~9 · 10~11 고개 듦 · 12~19 윙크 · 20~22 머리부터 파고듦 ·
 23~29 꼬리만 + v1 회오리 24·25 → 시트 30·31, 32칸),
-도토 0~10 · 11~13 봄 · 14~16 윙크 · 17~19 돌아섬 · 20~29 꼬리를 세운 채 뱅글뱅글 가라앉음.
+도토 0~10 · 11~13 봄 · 14~16 윙크 · 17~19 돌아섬 · 20~29 꼬리를 세운 채 뱅글뱅글 가라앉음,
+콩이(0372, 512×288로 받음) 0~9 · 10 고개 듦 · 11~17 봄·윙크 · 18~22 머리부터 파고듦 · 23~27 회오리 · 28~29 꼬리만.
 
 영상은 점 격자가 없다(압축으로 흐려짐) → `sprite_ai`의 칸마다 그림 둘레로 자르는 줄이기를 쓰지 않고(칸마다 자리가 달라지면
 가라앉는 움직임이 사라진다), 모든 칸을 같은 창 `WIN`·같은 배율 `SCALE`로 줄인다:
@@ -34,7 +35,10 @@ CLIPS = {
     "nail": ((51, 41, 33), (128, 20, 512, 340)),
     "momo": ((48, 38, 28), (128, 20, 512, 340)),
     "doto": ((47, 38, 29), (128, 0, 512, 320)),
+    # 콩이(0372): 영상이 512×288로 왔다(다른 셋은 640×360) — 창을 1/1.25로, 배율을 1.25배로(`SIZE`) 해서 칸 크기를 같게.
+    "kongi": ((51, 41, 33), (102, 16, 409, 272)),
 }
+SIZE = {"kongi": 1.25}      # 원본 영상이 640×360보다 작은 만큼(같은 칸 73×61이 나오게)
 # 칸을 어느 영상의 어느 칸에서 가져오나(없으면 `dig_<캐릭터>_v1.gif`의 30칸). 모모(사장 2026-12-03 "이거랑 우리꺼랑 조합 가능?"):
 # 다시 받은 영상 v2(뒤돌아 머리부터 파고들며 가라앉음 — 회오리 없음) 30칸 + 첫 영상 v1의 회오리 두 칸(24·25 → 시트 30·31).
 TAKES = {
@@ -82,13 +86,13 @@ def cut(f, bg, win):
     return a, keep & ~(dark & rim), keep & dark & ~rim
 
 
-def shrink(a, keep, ink, pal):
+def shrink(a, keep, ink, pal, scale=SCALE):
     full = np.array(pal.getpalette()[:768]).reshape(-1, 3)
     colors = full[:sa.NCOL]
     fold = np.array([((colors - c) ** 2).sum(-1).argmin() for c in full])
     idx = np.asarray(Image.fromarray(a.astype(np.uint8)).quantize(palette=pal, dither=Image.Dither.NONE))
     H, W = a.shape[:2]
-    h, w = round(H * SCALE), round(W * SCALE)
+    h, w = round(H * scale), round(W * scale)
     out = np.zeros((h, w, 4), np.uint8)
     for oy in range(h):
         for ox in range(w):
@@ -112,7 +116,7 @@ def shrink(a, keep, ink, pal):
 def build(name):
     src = frames(name)
     pal = sa.shared_palette([(a, k) for a, k, _ in src[::3]], near=30)
-    cells = [shrink(a, k, i, pal) for a, k, i in src]
+    cells = [shrink(a, k, i, pal, SCALE * SIZE.get(name, 1.0)) for a, k, i in src]
     return np.concatenate(cells, 1)
 
 

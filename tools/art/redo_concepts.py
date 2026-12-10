@@ -27,7 +27,7 @@ BG = (236, 228, 214)
 INK = (58, 34, 52)          # 실루엣 색(그림 규칙의 짙은 자두 외곽선)
 # 지금 게임 그림(파일, 칸 크기) — 서기 첫 칸.
 NOW = [("Naïl", "nail.png", 24), ("모모", "momo.png", 32), ("도토", "doto.png", 40), ("포포", "popo.png", 32)]
-NOW_KONGI = [("콩이", "kongi.png", 32), ("도토", "doto.png", 40), ("포포", "popo.png", 32)]
+NOW_KONGI = [("콩이", "kongi.png", 40), ("도토", "doto.png", 40), ("포포", "popo.png", 32)]
 
 
 def foreground(rgb):

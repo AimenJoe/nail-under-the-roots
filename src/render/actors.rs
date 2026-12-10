@@ -1040,6 +1040,20 @@ pub(super) const OUTLINE: Color = Color::new(0.17, 0.11, 0.16, 1.0);
 /// 칸 0·1 서기, 2·3 걷기, 4 웅크림, 5 차기·뛰기·던지기, 6 맞음. 모모는 새 그림 시트(0206 C3)라 쓰러짐(7)과
 /// 공중 칸(3 뜀)이 따로 있다 — 깡충·뒤로 뛰기·멀리뛰기(0209)는 뜀, 이어 뛰기(공격)는 차기. 달리기는 걷기 칸을 빠르게.
 /// 뛸 때는 그림만 높이만큼 위로(그림자는 바닥에 남아 착지 자리를 보인다).
+/// 콩이가 말기 시작해 반쯤 만 칸을 보이는 동안(초). 공 칸으로 바로 넘어가면 몸이 툭 사라져 보였다(0372).
+const KONGI_HALF_TIME: f32 = 0.08;
+
+/// 콩이 박치기 칸(0372): 맞는 구간(`active`) 전 들기, 구간 안 뻗기, 지난 뒤 박치기 뒤.
+fn kongi_butt(at: f32, (a0, a1): (f32, f32), speed: f32) -> u32 {
+    if at < a0 {
+        F::KONGI_BUTT_UP
+    } else if at - crate::tuning::TICK_DT * speed < a1 {
+        F::KONGI_BUTT
+    } else {
+        F::KONGI_BUTT_AFTER
+    }
+}
+
 pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time: f32) {
     let big = art.critter_is_big(row);
     let pos = lerp(p.prev_pos, p.pos, alpha) - vec2(0.0, p.height().round());
@@ -1061,17 +1075,23 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
                 F::STRIKE
             }
         }
-        // 콩이(0372): 말린 공은 공 칸 — 웅크리면 가만히(걸으면 천천히), 굴러 박기는 빠르게 두 칸을 번갈아.
+        // 콩이(0372): 말기 첫머리는 반쯤 만 칸, 그다음 공 칸 — 웅크리면 가만히(걸으면 천천히), 굴러 박기는 빠르게 두 칸을 번갈아.
+        player::State::Curl { time: ct } if ct < KONGI_HALF_TIME => F::KONGI_HALF,
         player::State::Curl { .. } if moving => F::BALL + ((time * 6.0) as u32) % 2,
         player::State::Curl { .. } => F::BALL,
+        player::State::Roll { time: rt, .. } if rt < KONGI_HALF_TIME => F::KONGI_HALF,
         player::State::Roll { .. } => F::BALL + ((time * 16.0) as u32) % 2,
-        // 박치기는 아직 따로 그린 칸이 없어 앞으로 내민 걷기 칸(대역, 0372 — 그림은 사장 판정).
-        player::State::Attack { .. }
-        | player::State::Heavy { .. }
-        | player::State::Charging { .. }
+        // 박치기(0372): 맞는 구간 전에는 들기, 맞는 구간은 뻗기, 그 뒤는 박치기 뒤. 모으기는 낮게 버팀.
+        player::State::Attack { idx, time: at, .. }
             if p.kit == crate::equipment::Character::Kongi =>
         {
-            F::AIR
+            kongi_butt(at, p.moveset.hits[idx].active, p.stats.attack_speed)
+        }
+        player::State::Heavy { time: at, .. } if p.kit == crate::equipment::Character::Kongi => {
+            kongi_butt(at, p.moveset.heavy().active, p.stats.attack_speed)
+        }
+        player::State::Charging { .. } if p.kit == crate::equipment::Character::Kongi => {
+            F::KONGI_BRACE
         }
         player::State::Recover { .. } if p.kit == crate::equipment::Character::Kongi => F::HURT,
         player::State::Chain { time: ht, .. } => {

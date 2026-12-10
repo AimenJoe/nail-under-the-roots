@@ -75,7 +75,7 @@ def shifted(cell: Image.Image, dx: int) -> Image.Image:
 
 
 CELLS = {"nail.png": 32, "momo.png": 32, "doto.png": 40, "popo.png": 32, "bat.png": 32, "susu.png": 32,
-         "chief.png": 40, "kongi.png": 32, "clover.png": 40}
+         "chief.png": 40, "kongi.png": 40, "clover.png": 40}
 
 
 def main() -> None:

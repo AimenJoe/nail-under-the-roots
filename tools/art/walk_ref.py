@@ -18,7 +18,7 @@ SHEETS = {
     "popo": ("popo.png", 32, 0, (2, 3)),
     "bori": ("chief.png", 40, 0, (2, 3)),
     "susu": ("susu.png", 32, 0, (2,)),
-    "kongi": ("kongi.png", 32, 0, (2, 3)),
+    "kongi": ("kongi.png", 40, 0, (2, 3)),
     "clover": ("clover.png", 40, 0, (2, 3)),
     "momo": ("momo.png", 32, 0, (2, 3)),
 }
