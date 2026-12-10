@@ -30,6 +30,44 @@
     console.warn("nail-import: 받지 못했다", e);
   }
 })();
+// 웹뷰 개발판 셸(android-web/, 0376): Android WebView는 Gamepad API에 패드를 넘기지 않아 셸(MainActivity.java)이 패드 상태를
+// `NailPad.state()`로 준다 — "버튼비트 왼X 왼Y 오른X 오른Y 왼트리거 오른트리거"(표준 배치, 패드가 없으면 ""). 패드 플러그인
+// (macroquad-gamepads-0.1.js)은 프레임마다 navigator.getGamepads()를 읽으니 그것만 바꿔 끼운다. 셸 밖(브라우저)에는 NailPad가 없어 그대로.
+var nailShell = !!window.NailPad;
+(function () {
+  var bridge = window.NailPad;
+  if (!bridge) return;
+  var native = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : function () { return []; };
+  var last = null, pad = null, t0 = Date.now();
+  var button = function (on, v) { return { pressed: on, touched: on, value: v }; };
+  var read = function () {
+    var s = "";
+    try { s = String(bridge.state() || ""); } catch (e) {}
+    if (s === last) return pad;
+    last = s;
+    if (!s) { pad = null; return pad; }
+    var f = s.split(" ").map(Number), mask = f[0] | 0, buttons = [];
+    for (var i = 0; i < 17; i++) {
+      var on = (mask & (1 << i)) !== 0;
+      buttons.push(button(on, i === 6 ? Math.max(f[5] || 0, on ? 1 : 0) : i === 7 ? Math.max(f[6] || 0, on ? 1 : 0) : on ? 1 : 0));
+    }
+    pad = {
+      id: "NailPad (Android)", index: 0, connected: true, mapping: "standard", timestamp: Date.now() - t0,
+      axes: [f[1] || 0, f[2] || 0, f[3] || 0, f[4] || 0], buttons: buttons,
+      vibrationActuator: {
+        type: "dual-rumble",
+        playEffect: function (kind, o) {
+          o = o || {};
+          try { bridge.rumble(o.duration | 0, +o.strongMagnitude || 0, +o.weakMagnitude || 0); } catch (e) {}
+          return Promise.resolve("complete");
+        }
+      }
+    };
+    return pad;
+  };
+  var shim = function () { var p = read(); return p ? [p, null, null, null] : native(); };
+  try { Object.defineProperty(navigator, "getGamepads", { value: shim, configurable: true }); } catch (e) { navigator.getGamepads = shim; }
+})();
 // 브라우저 선호 언어 → 게임 언어(src/i18n.rs가 고른다: 가진 첫 언어, 없으면 영어).
 // nail_locale(i, k): i번째 선호 언어 태그(예 "zh-Hant-TW")의 k번째 네 글자를 u32 하나로(빅엔디언). 끝이면 0. ASCII만.
 miniquad_add_plugin({
@@ -139,9 +177,10 @@ miniquad_add_plugin({
 // 회전 안내·로딩이 위에 보이게. 들어간 뒤 가로 잠금을 시도하고(Android Chrome), 안 되면 조용히 넘어간다(iPhone·데스크톱).
 var ua = navigator.userAgent || "";
 var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-function fsEnabled() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
+function fsEnabled() { return !nailShell && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
 function fsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 function standalone() {
+  if (nailShell) return true; // 셸은 늘 앱(전체 화면·가로 고정)이다 — 전체 화면 줄·홈 화면 안내를 내지 않는다
   try {
     return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
   } catch (e) { return false; }

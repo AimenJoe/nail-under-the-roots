@@ -443,6 +443,9 @@ impl App {
         } else if ch == crate::equipment::Character::Doto {
             // 도토의 끝(0201): 씨앗 자리를 찾지만 실이 안고 있다 — 묻는 것은 나일의 참 엔딩에 남긴다.
             cutscene::ending_doto(&self.world, self.profile.flag(key::TRUE_ENDING))
+        } else if ch == crate::equipment::Character::Kongi {
+            // 콩이의 끝(0372): 문 너머가 가장 깊은 곳이었다 — 문을 열어 둔 채 올라간다.
+            cutscene::ending_kongi(&self.world, self.profile.flag(key::TRUE_ENDING))
         } else if true_end && seen.1 {
             cutscene::ending_true_again(&self.world)
         } else if true_end {

@@ -62,6 +62,8 @@ pub mod key {
     pub const MOMO_DEEP: &str = "momo_deep";
     /// 도토로 가장 깊은 곳에 닿았다(0195).
     pub const DOTO_DEEP: &str = "doto_deep";
+    /// 콩이로 가장 깊은 곳에 닿았다(0372).
+    pub const KONGI_DEEP: &str = "kongi_deep";
     /// 오프닝에서 모모가 남긴 시든 꽃잎을 주웠다(0164): 도감에 '???' 칸.
     pub const PETAL: &str = "petal";
     /// 런을 넘어 남는 뿌리 심장 수(보스가 떨군 것, `tuning::ROOT_HEART_KEEP`까지, 0327 15).

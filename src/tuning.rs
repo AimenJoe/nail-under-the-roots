@@ -533,6 +533,10 @@ pub const PARRY_WINDOW: f32 = 0.12;
 pub const PARRY_FRONT: f32 = 0.2;
 /// 닿기 직전 받아치기(0258): 곧게 돌진해 오는 적이 닿기 이만큼(px) 앞에서도 받아친다 — 창이 닿는 순간보다 앞에 놓인다.
 pub const PARRY_REACH: f32 = 16.0;
+/// 받아치기는 먼저 닿는 공격 쪽을 본다(0375, Knellroot 0360을 옮김): 공격을 누른 순간 받아칠 수 있는 공격이 받아치기 창
+/// (도움·재주 배율을 곱한 것) + 이만큼(초) 안에 닿으면, 휘두르는 쪽을 그 가운데 가장 먼저 닿는 것으로 돌린다.
+/// 그 밖이면 돌지 않는다(겨눈 쪽·보던 쪽 그대로). 덤은 닿기 직전 받아치기(`PARRY_REACH`)가 주는 앞섬만큼.
+pub const PARRY_AIM_SLACK: f32 = 0.1;
 /// 패링 창이 열린 순간부터 다음 창이 열릴 수 있기까지(docs/decisions/0038). 연타로 창을 이어 붙이지 못하게.
 /// 성공하면 바로 다시 열 수 있다(여럿을 연달아 튕겨내는 건 보상).
 /// 0.45 → 0.3(0189): 박자(0.42초)마다 휘두르면 두 번에 한 번은 창이 안 열렸다. 연타는 박자 스냅이 이미 막는다.
@@ -1011,6 +1015,69 @@ pub const KONGI_RECOIL: f32 = 170.0;
 pub const KONGI_RECOIL_LOCK: f32 = 0.35;
 /// 솟구치기(아래 배)·드릴로 등딱지를 열면 이만큼 어질어질.
 pub const KONGI_BREAK_STUN: f32 = 1.6;
+
+// ---- 플레이어 콩이(넷째 플레이어블, docs/decisions/0372) --------------------------------------
+/// 웅크리기(회피): 톡 누르면 `CURL_TIME`, 쥐고 있으면 `CURL_HOLD_MAX`까지 말린 채 버틴다(그동안 안 맞는다).
+/// 말린 채 걷는 빠르기 배율, 더 쥔 시간 1초마다 대기가 늘어나는 값(굴파기 `BURROW_HOLD_CD`와 같은 꼴).
+pub const CURL_TIME: f32 = 0.42;
+pub const CURL_HOLD_MAX: f32 = 1.2;
+pub const CURL_MOVE: f32 = 0.45;
+pub const CURL_HOLD_CD: f32 = 0.8;
+/// 말린 채 굴러 가기(사장 판정 2026-12-10 "다른 캐릭터와 다르게 조금 빠르게 이동할 수 있는 방법이 없다"): 쥔 채 방향을 넣고
+/// `CURL_TIME`이 지나면 공이 되어 걷기의 이만큼 빠르게 구른다 — 모모·도토의 달리기(`RUN_SPEED`, 0209)와 같은 문법.
+/// 구르는 동안은 등딱지가 튕기지 않는다(버티기는 제자리에서만).
+pub const CURL_ROLL_SPEED: f32 = 1.5;
+/// 펴고 나서 잠깐 못 휘두르는 시간(말린 몸을 펴는 틈).
+pub const CURL_UNCURL: f32 = 0.08;
+/// 말린 등딱지에 닿은 공격은 튕긴다(콩이 보스의 버티기를 뒤집은 것, 0054): 친 적이 밀려나고 멈춘다, 게이지가 찬다.
+/// 튕긴 적은 멈칫하는 동안 공격 상태가 아니라 다시 튕기지 않는다(따로 쿨다운이 없다).
+pub const CURL_BOUNCE_KNOCK: f32 = 200.0;
+pub const CURL_BOUNCE_STUN: f32 = 0.6;
+pub const CURL_BOUNCE_SP: f32 = 2.0;
+/// 튕길 때 화면이 이만큼은 흔들린다(더하지 않고 "적어도").
+pub const CURL_BOUNCE_SHAKE: f32 = 0.18;
+/// 굴러 박기(특기): 말린 공으로 겨눈 쪽으로 굴러 간다. 벽에 `ROLL_BOUNCES`번 튕기고(되비침), 튕길 때마다 같은 적을 다시 친다.
+pub const ROLL_SPEED: f32 = 240.0;
+pub const ROLL_TIME: f32 = 1.3;
+pub const ROLL_BOUNCES: u32 = 2;
+pub const ROLL_TURN: f32 = 1.6;
+pub const ROLL_RADIUS: f32 = 13.0;
+pub const ROLL_DAMAGE: i32 = 3;
+pub const ROLL_KNOCKBACK: f32 = 300.0;
+pub const ROLL_STUN: f32 = 0.6;
+pub const ROLL_HITSTOP: f32 = 0.07;
+pub const ROLL_SHAKE: f32 = 0.4;
+pub const ROLL_WALL_SHAKE: f32 = 0.3;
+/// 다 구른 뒤 어질어질(짧게 — 보스 콩이의 1.8초와 달리 플레이어 몸은 금방 선다).
+pub const ROLL_RECOVER: f32 = 0.3;
+/// 콩이 재주(0372): 웅크리기 A 단단한 등딱지 / B 펴며 밀기, 받아치기 A 등딱지 버티기 / B 되받아 굴리기,
+/// 굴러 박기 A 오래 구르기 / B 세게 박기, 먹기 A 든든한 배 / B 걸으며 먹기.
+pub const TAL_SHELL_HOLD: f32 = 1.5;
+pub const TAL_SHELL_STUN: f32 = 1.5;
+pub const TAL_SHELL_CD: f32 = 1.3;
+pub const TAL_PUSH_HOLD: f32 = 0.6;
+pub const TAL_PUSH_CD: f32 = 0.8;
+pub const TAL_PUSH_RADIUS: f32 = 26.0;
+pub const TAL_PUSH_DAMAGE: i32 = 1;
+pub const TAL_GUARD_TIME: f32 = 0.7;
+/// 든든한 배가 막은 뒤 잠깐 등딱지(맞은 틱의 다른 공격까지 막는다).
+pub const TAL_SHIELD_GUARD: f32 = 0.3;
+pub const TAL_LONG_ROLL_BOUNCES: u32 = 4;
+pub const TAL_LONG_ROLL_TIME: f32 = 1.8;
+pub const TAL_LONG_ROLL_SP: f32 = 0.75;
+pub const TAL_HARD_ROLL_BOUNCES: u32 = 1;
+pub const TAL_HARD_ROLL_DAMAGE: i32 = 2;
+pub const TAL_HARD_ROLL_STUN: f32 = 1.0;
+pub const TAL_WALK_EAT_MOVE: f32 = 1.0;
+pub const TAL_WALK_EAT_TIME: f32 = 1.2;
+/// 콩이 큰 나무 덤(0372): 웅크리기 더 오래·튕긴 적 더 멈춤·벽 한 번 더·튕기면 게이지 더.
+pub const TREE_SHELL: f32 = 0.2;
+pub const TREE_REBOUND: f32 = 0.2;
+pub const TREE_GRIT: f32 = 1.0;
+/// 고유 재주 "울리는 머리": 마무리 박치기·강타가 머리 앞에서 땅을 울린다(둘레 피해, 조금 뒤).
+pub const SIG_QUAKE_DELAY: f32 = 0.1;
+pub const SIG_QUAKE_RADIUS: f32 = 22.0;
+pub const SIG_QUAKE_DAMAGE: i32 = 1;
 
 /// 큰 나무 재주·독 발톱 값의 배율(0225). 한 런(길 셋)에 반딧불이 350~450 모여, 처음 값(재주 40~80, 셋 캐릭터 다 해서
 /// 940 + 독 발톱 120)으로는 세 런이면 다 깨웠다(사장 "반딧불 수집량이 너무 많다"). 줍는 손맛은 두고 값을 올린다.

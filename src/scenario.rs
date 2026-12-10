@@ -83,6 +83,8 @@ pub enum Scenario {
     DotoMobs,
     /// 모모로 싸우기(0208): 아레나 웨이브, 플레이어는 모모. 보통 런은 모모가 돌아온 기록이 있어야 고를 수 있다.
     MomoArena,
+    /// 콩이로 싸우기(0372): 아레나 웨이브, 플레이어는 콩이(나무껍질 투구).
+    KongiArena,
     /// 실타래 칸 굴(0147): 방 셋, 끝방에 엘리트. 지대가 장애물을 정한다(뿌리 = 가시 덤불, 심층 = 무너지는 천장).
     Tangle(Biome),
     /// 튜토리얼 보스: 필드 공터 앞에서, 문은 열려 있다(docs/decisions/0032).
@@ -182,7 +184,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 80] = [
+pub const LIST: [Entry; 85] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -238,6 +240,13 @@ pub const LIST: [Entry; 80] = [
         desc: "런의 끝: 할매와 실매듭 셋(0162). 셋 다 끊으면 반쪽 엔딩을 보고 타이틀로. 세 번 감기면 쉼터로.",
         scenario: Scenario::Deepest,
         prep: None,
+    },
+    Entry {
+        cat: Cat::Story,
+        name: "확인: 콩이로 가장 깊은 곳",
+        desc: "콩이를 골라 둔 기록으로 가장 깊은 곳(0372). 들어설 때의 한마디, 매듭 셋을 끊으면 콩이의 끝 장면(그림 kongi_beyond, kend_1~4).",
+        scenario: Scenario::Deepest,
+        prep: Some(prep_check_kongi_deep),
     },
     Entry {
         cat: Cat::Story,
@@ -336,6 +345,13 @@ pub const LIST: [Entry; 80] = [
         desc: "반딧불 450·씨앗 50. 포포에게서 꾸미기를 사고, 등불 탭에서 보리에게 건네고(곁에 등불, 반딧불 150), 텃밭에서 라벤더를 거둔다(화단에 핀다). 창을 닫자마자 마을이 그대로 바뀌어 있어야 한다.",
         scenario: Scenario::Village,
         prep: Some(prep_check_village),
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "확인: 콩이 고르기·이웃 말",
+        desc: "이웃이 다 있고 참 엔딩까지 본 기록(0372·이웃의 늘 하는 말). 뿌리 길(위쪽)에서 네 칸 고르기 창과 아래 소개 상자. 모모·수수에게 말을 두세 번 걸어 지난 일을 지난 일로 말하는지(모모 가운데 줄·수수 셋째 줄).",
+        scenario: Scenario::Village,
+        prep: Some(prep_check_kongi_pick),
     },
     Entry {
         cat: Cat::Places,
@@ -447,6 +463,13 @@ pub const LIST: [Entry; 80] = [
         name: "출구: 도토",
         desc: "출구 굴을 도토로 — 구멍에서 공격 → 도토의 파 내려가기 영상(0327). 런의 첫 내려가기라 윙크까지 본다.",
         scenario: Scenario::Exit(crate::equipment::Character::Doto),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "출구: 콩이",
+        desc: "출구 굴을 콩이로 — 구멍에서 공격 → 콩이의 파 내려가기 영상(0372). 런의 첫 내려가기라 윙크까지 본다.",
+        scenario: Scenario::Exit(crate::equipment::Character::Kongi),
         prep: None,
     },
     Entry {
@@ -689,6 +712,13 @@ pub const LIST: [Entry; 80] = [
     },
     Entry {
         cat: Cat::Combat,
+        name: "확인: 받아치기 도움",
+        desc: "들쥐 다섯(0375). 둘러싸였을 때 등 뒤·옆에서 돌진해 오는 쥐에 맞춰 공격을 누르면 그쪽으로 돌아 받아친다. 곧 닿는 돌진이 없으면 겨눈 쪽 그대로.",
+        scenario: Scenario::Chargers(5),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Combat,
         name: "1+1",
         desc: "들쥐 1 + 다람쥐 1. 다음 웨이브 없음.",
         scenario: Scenario::OneEach,
@@ -710,6 +740,13 @@ pub const LIST: [Entry; 80] = [
     },
     Entry {
         cat: Cat::Combat,
+        name: "콩이: 아레나",
+        desc: "콩이로 웨이브(0372). 박치기 3타(셋째는 등딱지를 연다)·웅크리기(누르면 짧게, 쥐면 길게 — 닿는 공격이 튕긴다, 쥔 채 방향이면 공으로 빠르게 굴러 간다)·굴러 박기(게이지 가득, 벽에 튕겨 다시 친다).",
+        scenario: Scenario::KongiArena,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Combat,
         name: "도토: 새 졸개",
         desc: "도토로 새 졸개 다섯(어두운 심층). 박쥐도 도토리는 닿는다. 고슴도치 가시는 큰 도토리·묻은 도토리로.",
         scenario: Scenario::DotoMobs,
@@ -725,7 +762,7 @@ pub const LIST: [Entry; 80] = [
     Entry {
         cat: Cat::Items,
         name: "떨어지는 것 확인",
-        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열넷(Naïl 발톱 넷·모모 다섯·도토 다섯, 번호 순서), 아래쪽 두 줄엔 장신구 스물넷.",
+        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열여덟(Naïl 발톱 넷·모모 다섯·도토 다섯·콩이 투구 다섯, 번호 순서), 아래쪽 두 줄엔 장신구 스물일곱(끝 셋이 콩이 것).",
         scenario: Scenario::Loot,
         prep: None,
     },
@@ -827,6 +864,23 @@ fn prep_check_village(p: &mut crate::profile::Profile) {
     let _ = garden::plant(p, 1, berry);
     garden::grow(p);
     hear_village_lines(p);
+}
+
+/// "확인: 콩이 고르기·이웃 말": 이웃 모두 + 참 엔딩 — 고르기 창 넷과 모모·수수의 바뀐 늘 하는 말(0372, PR #40).
+fn prep_check_kongi_pick(p: &mut crate::profile::Profile) {
+    *p = check_village_base();
+    p.set(crate::profile::key::TRUE_ENDING);
+    hear_village_lines(p);
+}
+
+/// "확인: 콩이로 가장 깊은 곳": 콩이를 고른 기록(`char_pick`) — 개발의 가장 깊은 곳은 고른 캐릭터로 걷는다(`flow::character`).
+fn prep_check_kongi_deep(p: &mut crate::profile::Profile) {
+    *p = check_village_base();
+    let kongi = crate::characters::ALL
+        .iter()
+        .find(|d| d.id == crate::equipment::Character::Kongi)
+        .map_or(0, |d| d.code as u32);
+    p.set_count(crate::profile::key::CHAR_PICK, kongi);
 }
 
 /// "확인: 등불 이야기": 열여덟 장면을 한자리에서 다 들을 수 있는 기록 — 이웃이 다 있고, 짝 조건(부탁·엔딩)이 다 차 있고,
@@ -985,7 +1039,9 @@ pub fn build(s: Scenario) -> World {
             }
             w
         }
-        Scenario::Arena | Scenario::DotoArena | Scenario::MomoArena => World::new(),
+        Scenario::Arena | Scenario::DotoArena | Scenario::MomoArena | Scenario::KongiArena => {
+            World::new()
+        }
         Scenario::Empty
         | Scenario::CutsceneOnly
         | Scenario::StoryPreview
@@ -1697,20 +1753,24 @@ fn loot() -> World {
     ));
     // 바닥 무기(사장 2026-12-01 무기 그림): 위쪽 줄에 무기 열넷. 독 발톱 줄은 뺀다 — 무기가 아니라 Naïl의 재주가 됐고(0247)
     // 어디서도 주지 않는 자리라, 놓아 두면 "그림이 빠진 발톱"으로 보였다(사장 "발톱은 한 종류가 빠졌나?").
-    let top = w.room.center() + vec2(-117.0, -52.0);
-    let real = (0..crate::equipment::WEAPONS.len()).filter(|&i| i != crate::equipment::VENOM_CLAW);
-    for (n, i) in real.enumerate() {
+    // 콩이 투구 다섯이 더해져(0372) 열여덟 — 한 줄이 화면 폭을 넘지 않게 16px 간격, 가운데 맞춤.
+    let real: Vec<usize> = (0..crate::equipment::WEAPONS.len())
+        .filter(|&i| i != crate::equipment::VENOM_CLAW)
+        .collect();
+    let top = w.room.center() + vec2(-(real.len() as f32 - 1.0) * 8.0, -52.0);
+    for (n, &i) in real.iter().enumerate() {
         w.pickups.push(crate::world::Pickup::new(
-            top + vec2(n as f32 * 18.0, 0.0),
+            top + vec2(n as f32 * 16.0, 0.0),
             crate::world::Gift::Weapon(i),
         ));
     }
-    // 바닥 장신구 스물넷(사장 2026-12-01 장신구 그림): 아래쪽 두 줄에 번호 순서로.
+    // 바닥 장신구(사장 2026-12-01 장신구 그림, 콩이 셋 0372 — 스물일곱): 아래쪽 두 줄에 번호 순서로.
     // 플레이어가 서 있는 자리에서 저절로 줍지 않게 멀리(가까우면 시작하자마자 획득 창이 뜬다), 왼쪽 아래 HUD도 피해서.
-    let low = w.room.center() + vec2(-62.0, 52.0);
+    const PER_ROW: usize = 14;
+    let low = w.room.center() + vec2(-64.0, 48.0);
     for i in 0..crate::equipment::CHARMS.len() {
         w.pickups.push(crate::world::Pickup::new(
-            low + vec2((i % 12) as f32 * 18.0, (i / 12) as f32 * 18.0),
+            low + vec2((i % PER_ROW) as f32 * 16.0, (i / PER_ROW) as f32 * 16.0),
             crate::world::Gift::Charm(i),
         ));
     }

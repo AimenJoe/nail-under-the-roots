@@ -42,7 +42,12 @@ const QUERIES: [Query; 20] = [
     Query::Seat,
 ];
 
-const CHARS: [Character; 3] = [Character::Mole, Character::Momo, Character::Doto];
+const CHARS: [Character; 4] = [
+    Character::Mole,
+    Character::Momo,
+    Character::Doto,
+    Character::Kongi,
+];
 
 /// 맨 위 두 줄(기록·캐릭터) 다음이 검수 줄.
 const HEAD: usize = 2;

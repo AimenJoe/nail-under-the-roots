@@ -2355,12 +2355,6 @@ impl App {
         } else if let Some(d) = c.dialogue() {
             let b = Rect::new(8.0, 124.0, 304.0, 50.0);
             ui.panel(b, None);
-            // 이름표
-            let name_w = ui.text_w(d.name, FONT_PX) + 10.0;
-            let tag = Rect::new(b.x + 6.0, b.y - 8.0, name_w, FONT_PX + 4.0);
-            ui.rect(tag, ui::PANEL_LIGHT);
-            ui.rect_lines(tag, ui::BORDER);
-            ui.text(d.name, tag.x + 5.0, tag.y + 2.0, FONT_PX, ui::ACCENT);
             // 초상화(2배 밀도, docs/decisions/0015). 그림이 없으면 색 네모.
             let portrait = Rect::new(b.x + 4.0, b.y + 3.0, 44.0, 44.0);
             ui.rect(portrait, ui::PANEL_LIGHT);
@@ -2371,6 +2365,12 @@ impl App {
                 ui.rect(Rect::new(b.x + 12.0, b.y + 11.0, 28.0, 28.0), d.color);
             }
             ui.rect_lines(portrait, ui::BORDER);
+            // 이름표는 초상화 다음에: 초상화 그림은 칸 아래에 맞춰 칸보다 크게 찍혀 위로 나온다 — 먼저 그리면 이름이 가려진다.
+            let name_w = ui.text_w(d.name, FONT_PX) + 10.0;
+            let tag = Rect::new(b.x + 6.0, b.y - 8.0, name_w, FONT_PX + 4.0);
+            ui.rect(tag, ui::PANEL_LIGHT);
+            ui.rect_lines(tag, ui::BORDER);
+            ui.text(d.name, tag.x + 5.0, tag.y + 2.0, FONT_PX, ui::ACCENT);
             // 본문(타자 효과): 지금 장의 줄을 찍힌 만큼. 글 폭은 `SAY_TEXT_W`(이름표·초상화를 뺀 자리).
             let tx = portrait.right() + 8.0;
             for (i, (_, part)) in page_lines(&lines, &d).iter().enumerate() {

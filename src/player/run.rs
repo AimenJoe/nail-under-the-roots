@@ -12,6 +12,11 @@ impl Player {
         )
     }
 
+    /// 콩이의 말린 채 굴러 가기인가(웅크리기에서 들어온 `State::Run`): 빠르기·뗄 때·조준이 다르다.
+    pub(super) fn rolls_on(&self) -> bool {
+        self.kit.def().dodge == crate::characters::Dodge::Curl
+    }
+
     /// 깡충·뒤로 뛰기가 내려앉는 틱: 아직 쥐고 있으면 달리기로(대기는 멀리뛰기 뒤에 돈다), 아니면 대기를 돌리고 선다.
     pub(super) fn land_dodge(&mut self, c: &Ctx<'_>) {
         if self.runs() && c.a.dodge_held {
@@ -27,11 +32,13 @@ impl Player {
         let a = c.a;
         let moving = c.move_dir != Vec2::ZERO;
         let time = if moving { time + c.dt } else { time };
-        self.pos += c.move_dir
-            * self.speed()
-            * crate::lab::tun(crate::lab::K::RUN_SPEED)
-            * self.talents.run_mul()
-            * c.dt;
+        let rolls = self.rolls_on();
+        let mul = if rolls {
+            t::CURL_ROLL_SPEED
+        } else {
+            crate::lab::tun(crate::lab::K::RUN_SPEED) * self.talents.run_mul()
+        };
+        self.pos += c.move_dir * self.speed() * mul * c.dt;
         if self.special_ready() {
             self.burrow_cd = self.burrow_cd_full();
             self.start_special(c.move_dir);
@@ -39,6 +46,12 @@ impl Player {
             // 달리다 치면 그 자리에서 평타(첫 타부터).
             self.burrow_cd = self.burrow_cd_full();
             self.start_swing(0, a.aim, false);
+        } else if !a.dodge_held && rolls {
+            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 펴는 자리에서 곁을 민다(0377).
+            self.burrow_cd = self.burrow_cd_full();
+            self.state = State::Free;
+            self.events.push(Event::Uncurl);
+            return Some(self.unroll_push());
         } else if !a.dodge_held {
             if time >= t::RUN_MIN {
                 self.start_jump();
@@ -58,6 +71,9 @@ impl Player {
         let State::Run { time } = self.state else {
             return None;
         };
+        if self.rolls_on() {
+            return None;
+        }
         let ready = time >= t::RUN_MIN;
         Some(match self.jump_lock() {
             Some(d) => (d, ready, true),

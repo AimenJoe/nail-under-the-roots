@@ -194,6 +194,7 @@ kbd {
 /* 두 캐릭터 */
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .duo.trio { grid-template-columns: repeat(3, 1fr); }
+.duo.quad { grid-template-columns: repeat(2, 1fr); }
 #two .split { margin-top: 1.4rem; }
 #route .route-map { margin-bottom: 1.6rem; }
 .duo article { display: grid; justify-items: center; text-align: center; gap: .6rem; padding: 1.6rem 1.2rem; background: rgba(42, 37, 64, .35); border: 1px solid var(--deep-3); }
@@ -264,7 +265,7 @@ footer a { color: var(--muted); }
   .news li { grid-template-columns: 4.5rem 1fr; }
   .news a { grid-column: 1 / -1; }
   .split, .fight, .zone { grid-template-columns: 1fr; gap: 1.1rem; }
-  .duo, .duo.trio { grid-template-columns: 1fr; }
+  .duo, .duo.trio, .duo.quad { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; }
   body { font-size: 16px; }
   .hero { min-height: auto; display: block; padding-bottom: 0; }

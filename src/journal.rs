@@ -342,6 +342,27 @@ pub const GOALS: &[Goal] = &[
         Some("doto_deep"),
         Weapon(crate::equipment::CHESTNUT)
     ),
+    // 콩이와 가장 깊은 곳(0372): 콩이를 골라 끝까지 — 문지기가 처음으로 문 너머 끝까지 간다.
+    goal!(
+        "kongi_deep",
+        Story,
+        jg_kongi_deep,
+        jg_kongi_deep_d,
+        Flag(key::KONGI_DEEP),
+        1,
+        Some("kongi"),
+        Charm(crate::equipment::BEAN_POD)
+    ),
+    goal!(
+        "kongi2",
+        Story,
+        jg_kongi2,
+        jg_kongi2_d,
+        Count("clears.Kongi"),
+        2,
+        Some("kongi_deep"),
+        Weapon(crate::equipment::CAP)
+    ),
     // 실의 기억(0273 A): 여섯 조각을 다 봄. 보상은 C의 이야기 조각으로 바꿀 자리 — 지금은 같은 단계 이야기 목표의 씨앗.
     goal!(
         "memory",
@@ -1121,5 +1142,35 @@ mod tests {
         assert_eq!(owned_charms(&p, Character::Doto), vec![MAPLE_SCARF]);
         assert!(charm_pool(&p, Character::Doto).contains(&MAPLE_SCARF));
         assert!(owned_charms(&p, Character::Mole).is_empty());
+    }
+
+    /// 콩이 장신구 셋(0372): 콩이 런에서만, 콩깍지는 "문 너머로"(kongi_deep)를 받아야 상자·가게에 나온다.
+    #[test]
+    fn kongi_charms_only_in_kongi_runs() {
+        use crate::equipment::{Character, BEAN_POD, CHARMS};
+        let mut p = Profile::default();
+        let kongi_only: Vec<usize> = (0..CHARMS.len())
+            .filter(|i| CHARMS[*i].only == Some(Character::Kongi))
+            .collect();
+        assert_eq!(kongi_only, vec![BEAN_POD, BEAN_POD + 1, BEAN_POD + 2]);
+        for ch in [Character::Mole, Character::Momo, Character::Doto] {
+            assert!(kongi_only.iter().all(|i| !charm_pool(&p, ch).contains(i)));
+        }
+        let pool = charm_pool(&p, Character::Kongi);
+        assert!(pool.contains(&(BEAN_POD + 1)) && pool.contains(&(BEAN_POD + 2)));
+        assert!(!pool.contains(&BEAN_POD), "콩깍지는 저널 보상");
+        p.set(key::KONGI_BACK);
+        p.set(key::KONGI_DEEP);
+        for id in ["first", "deeper", "kongi", "kongi_deep"] {
+            if let Some(g) = by_id(id) {
+                claim(&mut p, g);
+            }
+        }
+        assert!(
+            by_id("kongi_deep").unwrap().claimed(&p),
+            "앞 목표를 다 받았다"
+        );
+        assert_eq!(owned_charms(&p, Character::Kongi), vec![BEAN_POD]);
+        assert!(charm_pool(&p, Character::Kongi).contains(&BEAN_POD));
     }
 }

@@ -174,6 +174,16 @@ pub(super) fn draw_weapon_icon(ui: &Ui, r: Rect, w: usize) {
                 Color::new(1.0, 1.0, 1.0, 0.6),
             );
         }
+        WeaponKind::Bash => {
+            // 투구(콩이, 0372): 둥근 머리 + 챙(어두운 띠) + 반짝.
+            ui.rect(Rect::new(r.x + 6.0, r.y + 6.0, 10.0, 9.0), dark);
+            ui.rect(Rect::new(r.x + 7.0, r.y + 7.0, 8.0, 7.0), color);
+            ui.rect(Rect::new(r.x + 4.0, r.y + 14.0, 14.0, 3.0), dark);
+            ui.rect(
+                Rect::new(r.x + 9.0, r.y + 8.0, 2.0, 2.0),
+                Color::new(1.0, 1.0, 1.0, 0.6),
+            );
+        }
     }
 }
 

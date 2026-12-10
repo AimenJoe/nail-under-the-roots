@@ -90,6 +90,24 @@ const DOTO_EAT: (Tr, [Talent; 2]) = (
     ],
 );
 
+/// 콩이 등딱지 받기(0372): A 등딱지 버티기(받아친 뒤 잠깐 몸이 등딱지처럼 튕겨 낸다) · B 되받아 굴리기(받아친 적이 날아가
+/// 다른 적을 친다 — 모모의 볼링을 받아치기에).
+const KONGI_PARRY: (Tr, [Talent; 2]) = (
+    |s| s.tal_parry_kongi,
+    [
+        talent(|s| s.tal_parry_kongi_a, |s| s.tal_parry_kongi_a_desc, 60),
+        talent(|s| s.tal_parry_kongi_b, |s| s.tal_parry_kongi_b_desc, 60),
+    ],
+);
+/// 콩이 개미 핥기(0372): A 든든한 배(다 먹으면 다음 한 번은 등딱지가 막는다) · B 걸으며 먹기(제 걸음으로 걸으며 먹지만 조금 오래).
+const KONGI_EAT: (Tr, [Talent; 2]) = (
+    |s| s.tal_eat_kongi,
+    [
+        talent(|s| s.tal_eat_kongi_a, |s| s.tal_eat_kongi_a_desc, 50),
+        talent(|s| s.tal_eat_kongi_b, |s| s.tal_eat_kongi_b_desc, 50),
+    ],
+);
+
 /// 자리별 (이름, [갈래 A, 갈래 B]). Naïl.
 pub const TABLE: [(Tr, [Talent; 2]); 4] = [
     (
@@ -148,6 +166,26 @@ pub const DOTO_TABLE: [(Tr, [Talent; 2]); 4] = [
         ],
     ),
     DOTO_EAT,
+];
+
+/// 콩이(0372): 자리 1 = 웅크리기(단단한 등딱지·펴며 밀기), 자리 3 = 굴러 박기(오래 구르기·세게 박기).
+pub const KONGI_TABLE: [(Tr, [Talent; 2]); 4] = [
+    (
+        |s| s.tal_curl,
+        [
+            talent(|s| s.tal_curl_a, |s| s.tal_curl_a_desc, 40),
+            talent(|s| s.tal_curl_b, |s| s.tal_curl_b_desc, 40),
+        ],
+    ),
+    KONGI_PARRY,
+    (
+        |s| s.tal_roll,
+        [
+            talent(|s| s.tal_roll_a, |s| s.tal_roll_a_desc, 80),
+            talent(|s| s.tal_roll_b, |s| s.tal_roll_b_desc, 80),
+        ],
+    ),
+    KONGI_EAT,
 ];
 
 /// 캐릭터의 재주 표(캐릭터 표에서, 0170 R14).
@@ -232,7 +270,7 @@ pub fn migrate(p: &mut crate::profile::Profile) {
 }
 
 /// 이번 런에 낀 재주. 자리마다 0 = 없음, 1 = A, 2 = B. 자리 1·3은 `who`의 표(0142·0195).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Talents {
     pub pick: [u8; 4],
     pub who: Character,
@@ -240,6 +278,18 @@ pub struct Talents {
     pub boons: [u8; BOONS.len()],
     /// 고유 재주(`Node::Sig`, 0247)를 깨웠나. 무엇인지는 `who`의 표(`CharacterDef::signature`).
     pub sig: bool,
+}
+
+// 배열이 32칸을 넘어 `Default`를 끌어 쓸 수 없다(덤 37, 0372).
+impl Default for Talents {
+    fn default() -> Self {
+        Self {
+            pick: [0; 4],
+            who: Character::default(),
+            boons: [0; BOONS.len()],
+            sig: false,
+        }
+    }
 }
 
 impl Talents {
@@ -272,6 +322,7 @@ impl Talents {
                 h.poison = h.poison.max(p);
             }
             Some(Signature::Thorns) if finisher && h.throw == Throw::None => h.thorns = true,
+            Some(Signature::Quake) if finisher && h.throw == Throw::None => h.quake = true,
             Some(Signature::Split) if finisher => {
                 // 원래 갈라지는 열매(호두)는 조각이 하나 더(0268 — 전엔 "둘 이상"이라 호두에는 아무것도 아니었다).
                 if let Throw::Shot { split, .. } = &mut h.throw {
@@ -346,6 +397,11 @@ impl Talents {
         self.own(Character::Doto, slot)
     }
 
+    /// 콩이 표의 자리 갈래(0372).
+    fn kongi_side(self, slot: Slot) -> u8 {
+        self.own(Character::Kongi, slot)
+    }
+
     /// 굴파기 A 깊은 굴: 오래 숨고 크게 솟구치지만 다시 파기까지 길다. B 얕은 굴: 짧게 숨고 금방 다시.
     pub fn burrow_time(self) -> f32 {
         let base = match self.mole(Slot::Burrow) {
@@ -357,7 +413,10 @@ impl Talents {
     }
     /// 회피 대기 배율. 모모는 깡충(A 멀리뛰기·B 발 구르기 모두 길어진다), 도토는 뒤로 뛰기(A 길게·B 짧게).
     pub fn burrow_cd_mul(self) -> f32 {
-        let quick = Self::pow(t::TREE_DODGE, self.n(Boon::QuickHop) + self.n(Boon::Nimble));
+        let quick = Self::pow(
+            t::TREE_DODGE,
+            self.n(Boon::QuickHop) + self.n(Boon::Nimble) + self.n(Boon::Tuck),
+        );
         quick
             * match (self.who, self.side(Slot::Burrow)) {
                 (Character::Mole, 1) => t::TAL_DEEP_CD,
@@ -366,6 +425,8 @@ impl Talents {
                 (Character::Momo, 2) => t::TAL_STAMP_CD,
                 (Character::Doto, 1) => t::TAL_DROP_CD,
                 (Character::Doto, 2) => t::TAL_LIGHT_CD,
+                (Character::Kongi, 1) => t::TAL_SHELL_CD,
+                (Character::Kongi, 2) => t::TAL_PUSH_CD,
                 _ => 1.0,
             }
     }
@@ -449,6 +510,7 @@ impl Talents {
             (Character::Mole, 2) => t::TAL_SHORT_DRILL_SP,
             (Character::Momo, 1) => t::TAL_FOUR_HOPS_SP,
             (Character::Doto, 1) => t::TAL_HEAP_SP,
+            (Character::Kongi, 1) => t::TAL_LONG_ROLL_SP,
             _ => 1.0,
         }
     }
@@ -548,6 +610,7 @@ impl Talents {
             (1, _) => t::TAL_CHEW_TIME,
             (2, _) => t::TAL_GULP_TIME,
             (_, 2) => t::TAL_HIDE_EAT_TIME,
+            _ if self.kongi_side(Slot::Eat) == 2 => t::TAL_WALK_EAT_TIME,
             _ => 1.0,
         }
     }
@@ -571,6 +634,90 @@ impl Talents {
     pub fn eat_spit(self) -> bool {
         self.doto_side(Slot::Eat) == 2
     }
+    // ---- 콩이(0372) ----
+
+    /// 웅크리기를 쥐고 버틸 수 있는 시간: A 단단한 등딱지는 길게, B 펴며 밀기는 짧게. 덤 "단단한 등딱지"는 더 길게.
+    pub fn curl_hold(self) -> f32 {
+        let base = match self.kongi_side(Slot::Burrow) {
+            1 => t::CURL_HOLD_MAX * t::TAL_SHELL_HOLD,
+            2 => t::CURL_HOLD_MAX * t::TAL_PUSH_HOLD,
+            _ => t::CURL_HOLD_MAX,
+        };
+        base + t::TREE_SHELL * self.n(Boon::Shell) as f32
+    }
+    /// 등딱지에 튕긴 적이 멈추는 시간(A 단단한 등딱지는 길게, 덤 "튕겨 내기").
+    pub fn curl_bounce_stun(self) -> f32 {
+        let base = if self.kongi_side(Slot::Burrow) == 1 {
+            t::CURL_BOUNCE_STUN * t::TAL_SHELL_STUN
+        } else {
+            t::CURL_BOUNCE_STUN
+        };
+        base + t::TREE_REBOUND * self.n(Boon::Rebound) as f32
+    }
+    /// 등딱지에 튕겨 낼 때마다 차는 게이지(덤 "버팀").
+    pub fn curl_bounce_sp(self) -> f32 {
+        t::CURL_BOUNCE_SP + t::TREE_GRIT * self.n(Boon::Grit) as f32
+    }
+    /// 웅크리기 B 펴며 밀기: 펼 때 둘레를 민다.
+    pub fn curl_push(self) -> bool {
+        self.kongi_side(Slot::Burrow) == 2
+    }
+    /// 등딱지 받기 A 등딱지 버티기: 받아친 뒤 이만큼 몸이 등딱지처럼 튕겨 낸다(0 = 없음).
+    pub fn parry_guard(self) -> f32 {
+        if self.kongi_side(Slot::Parry) == 1 {
+            t::TAL_GUARD_TIME
+        } else {
+            0.0
+        }
+    }
+    /// 등딱지 받기 B 되받아 굴리기: 받아친 적을 날려 보낸다(볼링, 0267).
+    pub fn parry_launch(self) -> bool {
+        self.kongi_side(Slot::Parry) == 2
+    }
+    /// 굴러 박기가 벽에 튕기는 수(A 오래 구르기 넷 · B 세게 박기 하나, 덤 "한 번 더").
+    pub fn roll_bounces(self) -> u32 {
+        let base = match self.kongi_side(Slot::Drill) {
+            1 => t::TAL_LONG_ROLL_BOUNCES,
+            2 => t::TAL_HARD_ROLL_BOUNCES,
+            _ => t::ROLL_BOUNCES,
+        };
+        base + self.n(Boon::Carom)
+    }
+    pub fn roll_time(self) -> f32 {
+        if self.kongi_side(Slot::Drill) == 1 {
+            t::TAL_LONG_ROLL_TIME
+        } else {
+            t::ROLL_TIME
+        }
+    }
+    /// 굴러 박기 B 세게 박기: 피해·멈춤을 더한다.
+    pub fn roll_damage_add(self) -> i32 {
+        if self.kongi_side(Slot::Drill) == 2 {
+            t::TAL_HARD_ROLL_DAMAGE
+        } else {
+            0
+        }
+    }
+    pub fn roll_stun(self) -> f32 {
+        if self.kongi_side(Slot::Drill) == 2 {
+            t::TAL_HARD_ROLL_STUN
+        } else {
+            t::ROLL_STUN
+        }
+    }
+    /// 개미 핥기 A 든든한 배: 다 먹으면 다음 한 번은 등딱지가 막는다.
+    pub fn eat_shield(self) -> bool {
+        self.kongi_side(Slot::Eat) == 1
+    }
+    /// 먹는 동안 걷는 빠르기 배율(B 걸으며 먹기는 제 걸음).
+    pub fn eat_move(self) -> f32 {
+        if self.kongi_side(Slot::Eat) == 2 {
+            t::TAL_WALK_EAT_MOVE
+        } else {
+            t::EAT_MOVE_FACTOR
+        }
+    }
+
     pub fn berry_heal(self) -> i32 {
         if self.mole(Slot::Eat) == 1 {
             t::TAL_CHEW_HEAL
@@ -649,9 +796,21 @@ pub enum Boon {
     Pins,
     /// 튕기는 마무리(0267, 도토): 마무리 던지기·큰 도토리가 벽에 한 번 튕긴다.
     Ricochet,
+    /// 웅크려 0.2초 더 버틴다(콩이, 0372).
+    Shell,
+    /// 등딱지에 튕긴 적이 0.2초 더 멈춘다(콩이).
+    Rebound,
+    /// 굴러 박기가 벽에 한 번 더 튕긴다(콩이).
+    Carom,
+    /// 박치기 피해 +1(콩이).
+    Ram,
+    /// 등딱지에 튕겨 내면 게이지가 더 찬다(콩이).
+    Grit,
+    /// 웅크리기 대기 12% 짧게(콩이).
+    Tuck,
 }
 
-pub const BOONS: [Boon; 31] = [
+pub const BOONS: [Boon; 37] = [
     Boon::DeepBreath,
     Boon::Quake,
     Boon::Tremor,
@@ -683,6 +842,12 @@ pub const BOONS: [Boon; 31] = [
     Boon::EarthClaw,
     Boon::Pins,
     Boon::Ricochet,
+    Boon::Shell,
+    Boon::Rebound,
+    Boon::Carom,
+    Boon::Ram,
+    Boon::Grit,
+    Boon::Tuck,
 ];
 
 impl Boon {
@@ -694,7 +859,7 @@ impl Boon {
     pub fn apply(self, m: &mut Mods) {
         match self {
             Boon::BeatClaw => m.beat *= t::TREE_BEAT,
-            Boon::Edge => m.damage += 1,
+            Boon::Edge | Boon::Ram => m.damage += 1,
             Boon::Ki => m.sp_gain *= t::TREE_KI,
             Boon::Fleet => m.speed *= t::TREE_SPEED,
             Boon::Haste => m.attack_speed *= t::TREE_HASTE,
@@ -738,6 +903,12 @@ impl Boon {
             Boon::EarthClaw => |s| s.bn_earth_claw,
             Boon::Pins => |s| s.bn_pins,
             Boon::Ricochet => |s| s.bn_ricochet,
+            Boon::Shell => |s| s.bn_shell,
+            Boon::Rebound => |s| s.bn_rebound,
+            Boon::Carom => |s| s.bn_carom,
+            Boon::Ram => |s| s.bn_ram,
+            Boon::Grit => |s| s.bn_grit,
+            Boon::Tuck => |s| s.bn_tuck,
         }
     }
 
@@ -774,6 +945,12 @@ impl Boon {
             Boon::EarthClaw => |s| s.bn_earth_claw_d,
             Boon::Pins => |s| s.bn_pins_d,
             Boon::Ricochet => |s| s.bn_ricochet_d,
+            Boon::Shell => |s| s.bn_shell_d,
+            Boon::Rebound => |s| s.bn_rebound_d,
+            Boon::Carom => |s| s.bn_carom_d,
+            Boon::Ram => |s| s.bn_ram_d,
+            Boon::Grit => |s| s.bn_grit_d,
+            Boon::Tuck => |s| s.bn_tuck_d,
         }
     }
 }
@@ -788,6 +965,8 @@ pub enum Signature {
     Thorns,
     /// 도토 갈라지는 열매: 마무리 던지기·큰 도토리가 맞은 자리에서 조각으로.
     Split,
+    /// 콩이 울리는 머리(0372): 마무리 박치기·강타가 머리 앞에서 땅을 울린다.
+    Quake,
 }
 
 impl Signature {
@@ -797,6 +976,7 @@ impl Signature {
             Signature::Venom => crate::profile::key::VENOM,
             Signature::Thorns => "sig.momo.thorns",
             Signature::Split => "sig.doto.split",
+            Signature::Quake => "sig.kongi.quake",
         }
     }
 
@@ -805,6 +985,7 @@ impl Signature {
             Signature::Venom => |s| s.sig_venom,
             Signature::Thorns => |s| s.sig_thorns,
             Signature::Split => |s| s.sig_split,
+            Signature::Quake => |s| s.sig_quake,
         }
     }
 
@@ -813,6 +994,7 @@ impl Signature {
             Signature::Venom => |s| s.sig_venom_d,
             Signature::Thorns => |s| s.sig_thorns_d,
             Signature::Split => |s| s.sig_split_d,
+            Signature::Quake => |s| s.sig_quake_d,
         }
     }
 }
@@ -963,12 +1145,56 @@ pub const DOTO_TREE: Tree = [
     ),
 ];
 
+/// 콩이(아르마딜로, 0372): 웅크리기·튕겨 내기·박치기·굴러 박기.
+pub const KONGI_TREE: Tree = [
+    (
+        |s| s.tb_root,
+        [
+            Node::Pick(Slot::Parry),
+            Node::Plus(Boon::Shell),
+            Node::Pick(Slot::Eat),
+            Node::Plus(Boon::Tuck),
+            Node::Plus(Boon::Rebound),
+            Node::Plus(Boon::Shell),
+            Node::Plus(Boon::Tuck),
+            Node::Plus(Boon::Grit),
+        ],
+    ),
+    (
+        |s| s.tb_branch,
+        [
+            Node::Pick(Slot::Drill),
+            Node::Plus(Boon::Ram),
+            Node::Plus(Boon::Carom),
+            Node::Plus(Boon::Grit),
+            Node::Plus(Boon::Ram),
+            Node::Plus(Boon::Rebound),
+            Node::Sig,
+            Node::Plus(Boon::Carom),
+        ],
+    ),
+    (
+        |s| s.tb_leaf,
+        [
+            Node::Pick(Slot::Burrow),
+            Node::Plus(Boon::Rebound),
+            Node::Plus(Boon::Grit),
+            Node::Plus(Boon::Shell),
+            Node::Plus(Boon::Carom),
+            Node::Plus(Boon::Tuck),
+            Node::Plus(Boon::Ram),
+            Node::Plus(Boon::Rebound),
+        ],
+    ),
+];
+
 /// 캐릭터의 큰 나무.
 pub fn tree(ch: Character) -> &'static Tree {
     match ch {
         Character::Mole => &NAIL_TREE,
         Character::Momo => &MOMO_TREE,
         Character::Doto => &DOTO_TREE,
+        Character::Kongi => &KONGI_TREE,
     }
 }
 
@@ -1398,7 +1624,12 @@ mod tests {
         );
         assert_eq!(key_awake(Character::Doto, Slot::Burrow, 1), "talent.leap.b");
         assert_eq!(key_pick(Character::Doto, Slot::Drill), "talent_pick.bury");
-        assert_eq!(all_awake_keys().len(), 3 * 8 + 3 * 20);
+        assert_eq!(
+            key_awake(Character::Kongi, Slot::Burrow, 0),
+            "talent.curl.a"
+        );
+        assert_eq!(key_pick(Character::Kongi, Slot::Drill), "talent_pick.roll");
+        assert_eq!(all_awake_keys().len(), 4 * 8 + 4 * 20);
         assert_eq!(key_plus(Character::Doto, 2, 7), "tree.Doto.2.7");
     }
 
@@ -1406,7 +1637,12 @@ mod tests {
     /// (칸 모양 하나). 덤은 캐릭터마다 제 것 — 한 덤이 두 캐릭터의 나무에 나오지 않는다. 덤 값은 깊을수록 오른다.
     #[test]
     fn each_character_has_its_own_tree_of_the_same_shape() {
-        let chars = [Character::Mole, Character::Momo, Character::Doto];
+        let chars = [
+            Character::Mole,
+            Character::Momo,
+            Character::Doto,
+            Character::Kongi,
+        ];
         for ch in chars {
             for (b, (_, nodes)) in tree(ch).iter().enumerate() {
                 assert!(matches!(nodes[0], Node::Pick(_)), "갈래 첫 칸은 고르기");

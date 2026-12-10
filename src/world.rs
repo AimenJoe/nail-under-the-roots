@@ -489,6 +489,40 @@ impl World {
             })
     }
 
+    /// 받아치기가 볼 쪽(0375, Knellroot 0360을 옮김): 받아칠 수 있는 공격(돌진·혀·날아오는 탄) 가운데 받아치기 창
+    /// + `PARRY_AIM_SLACK` 안에 닿는 것, 그중 가장 먼저 닿는 것(같으면 가까운 쪽)의 쪽. 없으면 None — 돌지 않는다.
+    pub(crate) fn parry_aim(&self) -> Option<Vec2> {
+        let p = self.player.pos;
+        let pr = self.player.radius();
+        let horizon = self.player.parry_window() + t::PARRY_AIM_SLACK;
+        let mut best: Option<(f32, f32, Vec2)> = None;
+        let mut take = |eta: f32, at: Vec2| {
+            let d = at.distance(p);
+            if eta <= horizon && d > 1e-3 && best.is_none_or(|(e, bd, _)| (eta, d) < (e, bd)) {
+                best = Some((eta, d, (at - p) / d));
+            }
+        };
+        for e in &self.enemies {
+            if let Some(eta) = e.parry_eta(&self.room, p, pr) {
+                take(eta, e.pos);
+            }
+        }
+        for b in &self.projectiles {
+            let speed = b.vel.length();
+            if !b.alive || b.friendly || speed < 1.0 {
+                continue;
+            }
+            let dir = b.vel / speed;
+            let to = p - b.pos;
+            let along = to.dot(dir);
+            let side = (to - dir * along).length();
+            if along > 0.0 && side < pr + b.radius() {
+                take((along - pr).max(0.0) / speed, b.pos);
+            }
+        }
+        best.map(|(_, _, d)| d)
+    }
+
     /// 1. 플레이어: 입력·공격·먹기, 플레이어 이벤트의 소리·효과. 이번 틱의 공격 판정을 돌려준다.
     fn tick_player(&mut self, a: &Actions, dt: f32) -> Option<Strike> {
         // 1. 플레이어. 드릴 겨누기용으로 맞을 수 있는 적 자리를 넘긴다(0139).
@@ -501,6 +535,7 @@ impl World {
         );
         self.web_tick();
         self.player.threat = self.parry_threat();
+        self.player.parry_aim = self.parry_aim();
         let strike = self.player.update(a, &self.room, dt);
         self.stream_push_player(dt);
         self.last_strike = strike;
@@ -809,7 +844,43 @@ impl World {
                     clods(&mut self.juice.fx, p, 8, DIRT, 70.0);
                 }
                 player::Event::Rose => rose = true,
-                player::Event::Hurt | player::Event::Die | player::Event::Parry => {}
+                // 콩이(0372): 웅크리면 흙먼지, 풀면 작은 고리, 껍데기에 튕기면 딱 + 흰 고리.
+                player::Event::Curl => {
+                    self.stats.burrows += 1;
+                    self.juice.audio.play(sfx::Id::Dodge);
+                    burst(&mut self.juice.fx, self.player.pos, 5, DIRT, 45.0);
+                }
+                player::Event::Uncurl => {
+                    let p = self.player.pos;
+                    let r = if self.player.talents.curl_push() {
+                        t::TAL_PUSH_RADIUS
+                    } else {
+                        9.0
+                    };
+                    self.juice.fx.push(ring(p, 2.0, r, 0.16, DIRT));
+                }
+                player::Event::Roll => {
+                    self.stats.drills += 1;
+                    let p = self.player.pos;
+                    self.juice.audio.play(sfx::Id::Dodge);
+                    self.juice.fx.push(ring(p, 4.0, 20.0, 0.22, WHITE));
+                    burst(&mut self.juice.fx, p, 10, DIRT, 110.0);
+                    self.juice.feel.add_trauma(t::ROLL_SHAKE);
+                }
+                player::Event::RollWall => {
+                    self.stats.slams += 1;
+                    let p = self.player.pos;
+                    self.juice.audio.play(sfx::Id::WallHit);
+                    self.juice.feel.add_trauma(t::ROLL_WALL_SHAKE);
+                    self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, DIRT));
+                    burst(&mut self.juice.fx, p, 12, DIRT, 120.0);
+                    clods(&mut self.juice.fx, p, 4, DIRT, 90.0);
+                }
+                // 등딱지 튕김은 맞기 판정(플레이어 틱 뒤)에서 월드가 바로 소리·효과를 낸다(`shell_bounce`).
+                player::Event::Hurt
+                | player::Event::Die
+                | player::Event::Parry
+                | player::Event::ShellBounce => {}
             }
         }
         if let Some(c) = ate {

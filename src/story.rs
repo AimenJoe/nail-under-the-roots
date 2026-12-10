@@ -521,6 +521,19 @@ pub const LINES: &[Line] = &[
         ],
         once: false,
     },
+    // 콩이와 내려갈 때(0372): 포포가 콩이를 배웅한다.
+    Line {
+        id: "again_kongi",
+        when: When::RunStart,
+        who: Speaker::Popo,
+        text: |s| s.run_kongi,
+        needs: &[
+            Flag(key::TUTORIAL),
+            Flag(key::KONGI_BACK),
+            As(Character::Kongi),
+        ],
+        once: false,
+    },
     Line {
         id: "again_bori",
         when: When::RunStart,
@@ -686,26 +699,63 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Normal,
         need: None,
     },
+    // 수수의 셋째 줄 "다들 굴 밖에 안 나와"는 참 엔딩 전의 마을이다 — 반쪽 엔딩에도 실은 놓아주지 않았다(half_5).
+    // 뒤에는 같은 자리에 손님이 끊이지 않는 말. 첫 줄(캐릭터마다의 무기 요령)과 둘째 줄은 그대로.
     Chatter {
         who: Who::Susu,
         to: Some(Character::Mole),
         lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Momo),
         lines: [|s| s.susu_v1_momo, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Susu,
         to: Some(Character::Doto),
         lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Kongi),
+        lines: [|s| s.susu_v1_kongi, |s| s.susu_v2, |s| s.susu_v3],
+        face: Face::Happy,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Mole),
+        lines: [|s| s.susu_v1, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Momo),
+        lines: [|s| s.susu_v1_momo, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Doto),
+        lines: [|s| s.susu_v1_doto, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Susu,
+        to: Some(Character::Kongi),
+        lines: [|s| s.susu_v1_kongi, |s| s.susu_v2, |s| s.susu_v3_open],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
     },
     Chatter {
         who: Who::Kongi,
@@ -742,12 +792,20 @@ pub const CHATTER: &[Chatter] = &[
         face: Face::Happy,
         need: None,
     },
+    // 모모의 가운데 줄 "가족 냄새가 나, 찾으러 가자"는 토끼풀 가족이 돌아오기 전까지만. 뒤에는 같이 사는 아침.
     Chatter {
         who: Who::Momo,
         to: None,
         lines: [|s| s.momo_v1, |s| s.momo_v2, |s| s.momo_v3],
         face: Face::Happy,
-        need: None,
+        need: Some(NotFlag(key::CLOVER_BACK)),
+    },
+    Chatter {
+        who: Who::Momo,
+        to: None,
+        lines: [|s| s.momo_v1, |s| s.momo_v2_home, |s| s.momo_v3],
+        face: Face::Happy,
+        need: Some(Flag(key::CLOVER_BACK)),
     },
     // 마을에 남은 Naïl(0249): 다른 캐릭터로 걸을 때만 서 있다. 가운데 줄은 지금 걷는 이에게.
     Chatter {
@@ -761,6 +819,13 @@ pub const CHATTER: &[Chatter] = &[
         who: Who::Nail,
         to: Some(Character::Doto),
         lines: [|s| s.nail_v1, |s| s.nail_v_doto, |s| s.nail_v2],
+        face: Face::Happy,
+        need: None,
+    },
+    Chatter {
+        who: Who::Nail,
+        to: Some(Character::Kongi),
+        lines: [|s| s.nail_v1, |s| s.nail_v_kongi, |s| s.nail_v2],
         face: Face::Happy,
         need: None,
     },
@@ -788,6 +853,13 @@ pub const CHATTER: &[Chatter] = &[
     },
     Chatter {
         who: Who::Halmae,
+        to: Some(Character::Kongi),
+        lines: [|s| s.hc_half_kongi, |s| s.hc_half_a, |s| s.hc_half_b],
+        face: Face::Normal,
+        need: Some(NotFlag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Halmae,
         to: Some(Character::Mole),
         lines: [|s| s.hc_true_nail, |s| s.hc_true_a, |s| s.hc_true_b],
         face: Face::Happy,
@@ -804,6 +876,13 @@ pub const CHATTER: &[Chatter] = &[
         who: Who::Halmae,
         to: Some(Character::Doto),
         lines: [|s| s.hc_true_doto, |s| s.hc_true_a, |s| s.hc_true_b],
+        face: Face::Happy,
+        need: Some(Flag(key::TRUE_ENDING)),
+    },
+    Chatter {
+        who: Who::Halmae,
+        to: Some(Character::Kongi),
+        lines: [|s| s.hc_true_kongi, |s| s.hc_true_a, |s| s.hc_true_b],
         face: Face::Happy,
         need: Some(Flag(key::TRUE_ENDING)),
     },
@@ -860,6 +939,19 @@ pub const GIFTS: &[Gift] = &[
         to: Character::Mole,
         weapon: crate::equipment::STONE_CLAW,
         line: |s| s.kongi_stone,
+    },
+    // 콩이로 걸으면(0372): 수수는 가벼운 머리띠, 무거운 것은 콩이 자신 대신 Naïl이 — 바위 발톱의 답례.
+    Gift {
+        who: Who::Susu,
+        to: Character::Kongi,
+        weapon: crate::equipment::BAND,
+        line: |s| s.susu_band,
+    },
+    Gift {
+        who: Who::Nail,
+        to: Character::Kongi,
+        weapon: crate::equipment::HELM,
+        line: |s| s.nail_helm,
     },
 ];
 
@@ -1074,6 +1166,8 @@ pub fn seat_line(ch: Character, momo_wins: u32) -> (Tr, Face) {
         _ if ch == Character::Momo => (|s| s.seat_momo, Face::Happy),
         // 도토(0201): 남의 자리 곁에 도토리 하나 — 잊지 않게 묻는 버릇.
         _ if ch == Character::Doto => (|s| s.seat_doto, Face::Normal),
+        // 콩이(0372): 기다리는 자리인 줄 안다 — 문 앞에서 오래 기다려 봤으니까.
+        _ if ch == Character::Kongi => (|s| s.seat_kongi, Face::Normal),
         0 => (|s| s.seat_1, Face::Worried),
         1 => (|s| s.seat_p1, Face::Worried),
         2 => (|s| s.seat_p2, Face::Worried),
@@ -1357,7 +1451,10 @@ mod tests {
         for who in neighbors {
             for d in &crate::characters::ALL {
                 let ch = d.id;
-                if who == Who::Nail && ch == Character::Mole {
+                // 걷는 캐릭터의 이웃 자리는 빈다(Naïl·콩이, 0249·0372).
+                if (who == Who::Nail && ch == Character::Mole)
+                    || (who == Who::Kongi && ch == Character::Kongi)
+                {
                     continue;
                 }
                 let c = chatter(who, ch, &Profile::default())
@@ -1382,11 +1479,17 @@ mod tests {
                 g.to
             );
         }
-        // 캐릭터마다 같은 틀(0266): 콩이는 셋 모두에게 무거운 무기, 수수는 가벼운 무기(Naïl은 첫 만남 장면이 따로).
+        // 캐릭터마다 같은 틀(0266): 콩이는 다른 셋에게 무거운 무기(콩이 자신에게는 Naïl이, 0372), 수수는 가벼운 무기
+        // (Naïl은 첫 만남 장면이 따로).
         use crate::equipment::{SPROUT_CLAW, WALNUT};
         let weight = |w: usize| WEAPONS[w].moveset.hits.len();
         for d in &crate::characters::ALL {
-            let heavy = gift(Who::Kongi, d.id).expect("콩이").weapon;
+            let giver = if d.id == Character::Kongi {
+                Who::Nail
+            } else {
+                Who::Kongi
+            };
+            let heavy = gift(giver, d.id).expect("무거운 것").weapon;
             let light = match gift(Who::Susu, d.id) {
                 Some(g) => g.weapon,
                 None => {
@@ -1402,6 +1505,39 @@ mod tests {
             assert!(WEAPONS[heavy].key.is_some() && WEAPONS[light].key.is_some());
         }
         assert_eq!(gift(Who::Kongi, Character::Doto).unwrap().weapon, WALNUT);
+    }
+
+    /// 늘 하는 말은 지난 일을 지금처럼 말하지 않는다: 바뀐 칸만 바뀌고, 나머지 줄(요령·성격)은 그대로.
+    #[test]
+    fn chatter_follows_story_state() {
+        let s = &crate::i18n::KO;
+        let mut p = Profile::default();
+        let momo = |p: &Profile| chatter(Who::Momo, Character::Mole, p).unwrap();
+        assert_eq!(momo(&p).lines[1](s), s.momo_v2);
+        p.set(key::CLOVER_BACK);
+        let home = momo(&p);
+        assert_eq!(home.lines[1](s), s.momo_v2_home);
+        assert_eq!(home.lines[0](s), s.momo_v1);
+        assert_eq!(home.lines[2](s), s.momo_v3);
+
+        let tips = [
+            (Character::Mole, s.susu_v1),
+            (Character::Momo, s.susu_v1_momo),
+            (Character::Doto, s.susu_v1_doto),
+        ];
+        let mut p = Profile::default();
+        p.set(key::HALF_ENDING);
+        for (ch, tip) in tips {
+            let c = chatter(Who::Susu, ch, &p).unwrap();
+            assert_eq!((c.lines[0](s), c.lines[2](s)), (tip, s.susu_v3), "{ch:?}");
+        }
+        p.set(key::TRUE_ENDING);
+        for (ch, tip) in tips {
+            let c = chatter(Who::Susu, ch, &p).unwrap();
+            assert_eq!(c.lines[0](s), tip, "{ch:?}: 무기 요령은 참 엔딩 뒤에도");
+            assert_eq!(c.lines[1](s), s.susu_v2);
+            assert_eq!(c.lines[2](s), s.susu_v3_open, "{ch:?}");
+        }
     }
 
     /// 캐릭터로 가른 줄은 나일이 듣는 차례를 바꾸지 않는다: 캐릭터 조건은 구체성에 세지 않는다.

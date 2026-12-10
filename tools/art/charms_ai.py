@@ -22,7 +22,7 @@ from gear_ai import fatten, prep_g2 as blue_to_magenta  # noqa: E402
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 24                      # `equipment::CHARMS`의 줄 수
+COUNT = 27                      # `equipment::CHARMS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 원본 → (한 블록 px = 벗길 외곽선 굵기, 파란 바탕인가)
 SHEETS = {
@@ -32,6 +32,8 @@ SHEETS = {
     "charm_h4_v1.png": (4, True),
     # 다시 받은 둘(시트 K3의 뒤 두 칸): 깍정이 모자·촉촉한 흙은 처음 것이 작게 줄이니 둘 다 "갈색 무더기"였다.
     "misc_k3_v1.png": (14, False),
+    # 콩이 셋(0372, 2026-12-10): 한 블록 10~11px.
+    "charm_h5_v1.png": (10, False),
 }
 # 장신구 번호, 이름, 원본, 상자, 외곽선 안 키
 ITEMS = [
@@ -59,6 +61,9 @@ ITEMS = [
     (21, "cheek", "charm_h4_v1.png", (591, 0, 686, 106), 12),
     (22, "comb", "charm_h4_v1.png", (740, 12, 865, 106), 8),
     (23, "resin", "charm_h4_v1.png", (915, 16, 970, 106), 12),
+    (24, "beanpod", "charm_h5_v1.png", (36, 58, 305, 283), 11),
+    (25, "wheel", "charm_h5_v1.png", (378, 36, 646, 305), 12),
+    (26, "sandbag", "charm_h5_v1.png", (740, 36, 966, 305), 12),
 ]
 
 

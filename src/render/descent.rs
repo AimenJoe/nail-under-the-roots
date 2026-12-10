@@ -24,7 +24,7 @@ pub(super) struct DigClip {
 }
 
 /// `art::DIG_SHEETS`와 같은 차례(캐릭터 표의 `dig`).
-pub(super) const DIG_CLIPS: [DigClip; 3] = [
+pub(super) const DIG_CLIPS: [DigClip; 4] = [
     // Naïl: 0~9 파 들어감 · 10~17 봄 · 18 윙크 · 19~21 돌아섬 · 22~25 뱅글뱅글 · 26~29 가라앉음.
     DigClip {
         dig: 9,
@@ -49,6 +49,14 @@ pub(super) const DIG_CLIPS: [DigClip; 3] = [
         look: &[11, 12, 13, 14, 15, 16, 17, 18, 19],
         spin: &[20, 21, 22, 23],
         sink: 24..30,
+        cells: 30,
+    },
+    // 콩이(0372): 0~9 파 들어감 · 10 고개 듦 · 11~17 보며 윙크 · 18~22 머리부터 파고들며 돈다 · 23~27 회오리 · 28~29 꼬리만.
+    DigClip {
+        dig: 9,
+        look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+        spin: &[23, 24, 25, 26],
+        sink: 27..30,
         cells: 30,
     },
 ];
@@ -277,13 +285,14 @@ pub(super) fn draw_descent(
     // 캐릭터마다 영상에서 뽑은 30칸(`art::DIG_SHEETS`, `tools/art/dig_ai.py`, 0327).
     // 순서(사장 제안): 파다가 → 고개를 들어 우리를 보고 윙크 → 드릴처럼 뱅글뱅글 돌며 내려간다.
     let which = w.player.kit.def().dig;
-    let pick = art.and_then(|a| a.digs.get(which)?.as_ref()).map(|tex| {
+    let pick = which.zip(art).and_then(|(which, a)| {
+        let tex = a.digs.get(which)?.as_ref()?;
         let (f, spin) = dig_frame(&DIG_CLIPS[which], clock, up, d.wink);
         let (cw, ch) = (art::DIG_W, art::DIG_H);
         let m = art::DIG_SHEETS[which].1;
         // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
         let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
-        (tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin)
+        Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin))
     });
     if let Some((tex, src, at, spinning)) = pick {
         if spinning {
@@ -400,8 +409,13 @@ mod tests {
         assert_eq!(DIG_CLIPS.len(), art::DIG_SHEETS.len());
         {
             use crate::equipment::Character;
-            for c in [Character::Mole, Character::Momo, Character::Doto] {
-                assert!(c.def().dig < DIG_CLIPS.len(), "{c:?}");
+            for c in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
+                assert!(c.def().dig.is_some_and(|d| d < DIG_CLIPS.len()), "{c:?}");
             }
         }
         let at = |i: usize| i as f32 / DIG_FPS + 0.001;

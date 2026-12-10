@@ -1,5 +1,6 @@
-"""콩이(아르마딜로) 스프라이트 시트(32×32 칸, 발바닥 30, 0206 C4 → 0238 다시). 이름 있는 보스(키 약 22px), 몸이 옆으로 길어
-칸은 32.
+"""콩이(아르마딜로) 스프라이트 시트(40×40 칸, 발바닥 38, 0206 C4 → 0238 다시 → 0372 넓힘). 이름 있는 보스(키 약 22px)이자
+넷째 플레이어(0372). 몸이 옆으로 길고 박치기 칸은 몸을 길게 뻗어(폭 약 37px) 칸은 40 — 가장 넓은 자세에 맞춘다(32칸 시절의
+칸은 가운데·발바닥이 같아 (4, 8)만 옮겨졌다, 게임은 칸 크기·발바닥을 `BigSheet`에서 읽으니 그리는 자리는 그대로).
 
 실행: python3 tools/art/kongi_ai.py [출력 경로]   (기본 assets/art/kongi.png)
 
@@ -13,6 +14,9 @@
   줄 0 돌아온 콩이 · 줄 1 물든 콩이(보스: 회색 살갗·푸른 회색 등딱지·옅은 파랑으로 빛나는 눈·보라 실 — 줄 0의 색을 바꾸고
   실은 코드로, 초상화 `kongi_tainted_glare`)
   줄 2·3: 줄 0·1의 흰 실루엣(피격 번쩍·다 모인 몸빛)
+  칸 12~16 플레이어 동작(0372, 원본 `kongi_player_v1.png`): 12 박치기 들기(뒷발로 서서 젖힘) · 13 박치기(길게 뻗음) ·
+  14 박치기 뒤(실눈) · 15 모으기(낮게 버팀) · 16 반쯤 말기. 원본이 지금 시트보다 크게 와서(같은 자세 폭 약 1.5배) 따로
+  배율 — 박치기 뒤 칸(걷기와 같은 높이의 자세)의 몸 키를 `PLAYER_H`로. 색표는 서기 칸 그대로라 한 몸으로 보인다.
 """
 import colorsys
 import sys
@@ -27,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import walk_ai  # noqa: E402
 from sprite_ai import OUTLINE, Source, Spec, convert, lum, ramp, seat, sheet4, step_cycle  # noqa: E402
 
-CELL, FOOT = 32, 30
+CELL, FOOT = 40, 38
 SRC = HERE / "sources" / "ai" / "sprites" / "kongi_v2.png"
 # 원본(0238, 사장 고름 1단계 3번 → 시트 한 장, ✦ 지움): 윗줄 서기·서기(숨)·맞음·뒤집힘(+ 같은 셋 한 번 더, 쓰지 않음),
 # 아랫줄 걷기 넷·공 둘·반쯤 말기·펴기(뒤 둘은 쓰지 않음). 칸 상자는 redo_concepts.components로 찾은 값.
@@ -51,7 +55,14 @@ SPEC_BALL = Spec(
     palette_ref=(0, "ball_a"),
     body_h=16,      # 공 지름(외곽선 안) → 외곽선까지 17~18
 )
-ORDER = ["idle_a", "idle_b", "walk_a", "walk_b", "ball_a", "ball_b", "hurt", "down"] + walk_ai.NAMES   # 8~11 걷기 넷(0229)
+# 플레이어 동작 다섯(0372). 원본 칸 사이가 좁아(박치기 칸이 옆 칸에 닿을 듯) 상자는 옆 칸 몸을 넘지 않게, 넘어온 조각은 `tidy`가 버린다.
+PLAYER = ["butt_up", "butt_hit", "butt_after", "brace", "half"]
+PLAYER_SRC = HERE / "sources" / "ai" / "sprites" / "kongi_player_v1.png"
+PLAYER_BOXES = [(8, 140, 183, 300), (189, 157, 427, 290), (422, 161, 626, 298), (628, 162, 833, 298), (845, 157, 1020, 299)]
+PLAYER_H = 19   # 박치기 뒤 칸의 몸 키(외곽선 안). 21이면 걷기 칸보다 한 치수 커 보였다(뻗은 칸 폭 38 — 칸에 빠듯)
+PLAYER_ARCS = ["butt_hit", "butt_after", "brace"]   # 등딱지가 옆으로 누운 칸만 띠를 다시 긋는다(들기·반쯤 말기는 원본 띠 그대로)
+ORDER = (["idle_a", "idle_b", "walk_a", "walk_b", "ball_a", "ball_b", "hurt", "down"] + walk_ai.NAMES   # 8~11 걷기 넷(0229)
+         + PLAYER)                                                                                     # 12~16 플레이어(0372)
 
 # 물든 콩이(0054): 초상화 kongi_tainted_glare — 살갗은 회색 모브, 등딱지는 푸른 회색, 눈은 옅은 파랑으로 빛난다, 보라 실.
 TAINT_SKIN = [(70, 58, 68), (104, 92, 102), (138, 126, 134), (172, 162, 168), (206, 198, 204)]
@@ -181,6 +192,8 @@ def arcs(cell, ink):
     for f in BAND_AT:
         xm = int(round(row.min() + (row.max() - row.min()) * f))
         col = np.nonzero(S[:, xm])[0]
+        if not col.size:        # 그 세로 칸에 등딱지 색이 없다(플레이어 칸의 그늘진 자리, 0372) — 그 띠는 건너뛴다
+            continue
         top = bot = int(col.min())
         while bot + 1 < S.shape[0] and S[bot + 1, xm]:
             bot += 1
@@ -206,16 +219,31 @@ def pinkish(c):
     return h < 0.07 or h > 0.85
 
 
+def player_frames():
+    """플레이어 동작 다섯(0372): 서기 칸과 같은 색표로, 제 배율로 줄인다. 서기 칸 원본을 색표 자리로만 넣는다(그 칸의
+    결과는 버린다 — 배율이 `PLAYER_H` 기준이라)."""
+    spec = Spec(
+        sources=[Source(SRC, {"idle_a": STAND_BOXES[0]}, groups={"idle_a": "idle_a"}, tidy=0.15, strip=STRIP),
+                 Source(PLAYER_SRC, dict(zip(PLAYER, PLAYER_BOXES)), groups=dict.fromkeys(PLAYER, "butt_after"),
+                        tidy=0.15, strip=STRIP)],
+        palette_ref=(0, "idle_a"),
+        body_h=PLAYER_H,
+    )
+    out = convert(spec)
+    return {k: out[k] for k in PLAYER}
+
+
 def build():
     spr = convert(SPEC)
     spr.update(convert(SPEC_BALL))
+    spr.update(player_frames())
     cells = {k: ink_lines(seat(spr[k], CELL, FOOT)) for k in ORDER}
     stand = cells["idle_a"]
     pal = {tuple(int(v) for v in p[:3]) for p in stand[stand[..., 3] > 0]} - {OUTLINE}
     for k, box in zip(BALL, BALL_BOXES):
         cells[k] = bands(cells[k], box, pal)
     ink = min(pal, key=lambda c: sum((a - b) ** 2 for a, b in zip(c, BAND_INK)))
-    for k in STAND:
+    for k in STAND + PLAYER_ARCS:
         cells[k] = arcs(cells[k], ink)
     # 걷기는 첫 칸 하나에서 발만 딛게(0241): 원본 네 칸은 등딱지 크기·머리 높이·눈이 칸마다 달라 걸을 때 몸이 끓었다.
     # 두 칸 걷기(walk_a·b)도 같은 순환의 두 디딤 칸으로.
