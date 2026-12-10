@@ -23,6 +23,8 @@ pub(super) enum Drawable {
     Shelf(Vec2),
     /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤).
     BranchHeap(Vec2),
+    /// 다루네 새끼(몇째, 발) — 다루가 꼬리를 내린 뒤 집 앞에.
+    Kit(usize, Vec2),
     /// 모모 자리 곁의 방울(고르는 일, 0354).
     Chime(Vec2),
     Neighbor(usize),
@@ -257,6 +259,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     }
     if let Some(at) = w.branch_heap() {
         list.push((at.y + 3.0, Drawable::BranchHeap(at)));
+    }
+    for (k, at) in w.lodge_kits().into_iter().flatten().enumerate() {
+        list.push((at.y, Drawable::Kit(k, at)));
+        if ground {
+            draw_ellipse(at.x, at.y, 5.0, 1.5, 0.0, SHADOW_SOFT);
+        }
     }
     if let Some(at) = w.lodge.as_ref().and_then(|l| l.pillar) {
         list.push((at.y + 5.0, Drawable::StonePillar(at)));
@@ -642,6 +650,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
         Drawable::Shelf(at) => crate::render::wild::draw_shelf(at, w.time),
         Drawable::BranchHeap(at) => crate::render::wild::draw_branch_heap(at),
+        Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
@@ -881,6 +890,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Board(at)
         | Drawable::Shelf(at)
         | Drawable::BranchHeap(at)
+        | Drawable::Kit(_, at)
         | Drawable::Stake(at, _)
         | Drawable::StonePillar(at)
         | Drawable::Chime(at)

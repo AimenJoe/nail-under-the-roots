@@ -108,7 +108,8 @@ eyes, purple threads or anything scary. Never blue as the main color.
     말뚝은 16px에서 띠 수가 뭉개져 21px로 키웠다(띠 수가 색약에도 남는 신호다).
   - 4-3 → `sprites/water_small_v1.png`: 조개 목걸이·수달의 조개는 맞다. **비버 이빨 조각은 다시**: 12px로 줄이면 주황
     덩어리(봉지·하트)로 읽히고 이빨로 안 읽힌다 — 이빨은 길쭉한 끌 모양이어야 한다. 아래 4-4로 한 장 더. 셋 다 부탁 물건·장신구·
-    선물을 만들 때 `quests_ai.py`·`charms_ai.py`로 옮긴다.
+    선물을 만들 때 `quests_ai.py`·`charms_ai.py`로 옮긴다. 수달의 조개는 2026-12-10 길머리 선반(0374)에 먼저 놓였다 —
+    `water_ai.py` 칸 10(`art::WATER_CLAM`). 새끼 셋(`sprites/kits_v1.png`)도 같은 날 칸 11~16으로(0373 고침).
   - 5 → `illust/water_gate.png`: 맞다 → `ai_illust.py`(`FOCUS` 콩이·다루 얼굴) → `assets/art/illust/water_gate.png`,
     `Illust::WaterGate`(W-7을 만들 때 튼다). 콩이가 화면 높이의 절반 아래까지 내려와 대화창에 반쯤 걸린다 — W-7은 이 그림
     동안 내레이션 한 줄뿐이라 그대로 둔다(줄이 늘면 그때 판정).

@@ -153,6 +153,20 @@ impl World {
         }
     }
 
+    /// 다루네 새끼 셋의 발 자리(`script.md` W-6 "새끼 셋이 나와 비버 뒤에 붙는다"): 다루가 꼬리를 내린 뒤로는 늘 집 앞에
+    /// 나와 있다 — 싸우는 동안은 문틈의 눈 셋(`render/wild.rs draw_lodge_house`). 가운데가 한 걸음 앞.
+    pub fn lodge_kits(&self) -> Option<[Vec2; 3]> {
+        let l = self.lodge.as_ref()?;
+        (l.calm || self.has_fact(Fact::KeeperCalm)).then(|| {
+            let d = l.door;
+            [
+                d + vec2(-15.0, -2.0),
+                d + vec2(0.0, 2.0),
+                d + vec2(15.0, -2.0),
+            ]
+        })
+    }
+
     /// 통나무가 `p`(가운데)에서 막히나: 벽·집·더미·쓰러진 나무 — 찬 물 칸은 막지 않는다(물 위로 구른다).
     pub fn log_blocked(&self, p: Vec2) -> bool {
         let Some(l) = self.lodge.as_ref() else {

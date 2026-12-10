@@ -387,8 +387,13 @@ pub const WATER_GATE_OPEN: u32 = 4;
 pub const WATER_LATCH: u32 = 5;
 pub const WATER_LATCH_OPEN: u32 = 6;
 pub const WATER_STAKE: [u32; 3] = [7, 8, 9];
+/// 수달의 조개(미루의 선물 — 길머리 선반, 0374).
+pub const WATER_CLAM: u32 = 10;
+/// 다루네 새끼 셋: 서기·반기기(같은 차례, 다루가 꼬리를 내린 뒤 집 앞에).
+pub const WATER_KIT: [u32; 3] = [11, 12, 13];
+pub const WATER_KIT_UP: [u32; 3] = [14, 15, 16];
 /// 칸마다 그림의 너비·키(외곽선 포함). `water_cells_match_the_sheet`가 시트와 견준다.
-pub const WATER_SIZE: [(f32, f32); 10] = [
+pub const WATER_SIZE: [(f32, f32); 17] = [
     (43.0, 45.0),
     (32.0, 18.0),
     (35.0, 19.0),
@@ -399,6 +404,13 @@ pub const WATER_SIZE: [(f32, f32); 10] = [
     (10.0, 21.0),
     (10.0, 21.0),
     (10.0, 22.0),
+    (10.0, 8.0),
+    (19.0, 19.0),
+    (22.0, 20.0),
+    (22.0, 19.0),
+    (20.0, 20.0),
+    (23.0, 21.0),
+    (22.0, 20.0),
 ];
 
 /// 마을 뒤편 뿌리 문(`assets/art/root_door.png`, `tools/art/root_door_ai.py`, 0341): 44칸 한 줄, 칸 바닥에 앉아 있다.
@@ -1964,7 +1976,7 @@ mod tests {
         }
     }
 
-    /// 물가 숲의 것 시트(`water.png`): 열 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `WATER_SIZE` 그대로.
+    /// 물가 숲의 것 시트(`water.png`): 열일곱 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `WATER_SIZE` 그대로.
     #[test]
     fn water_cells_match_the_sheet() {
         let img =

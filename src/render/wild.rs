@@ -1267,31 +1267,53 @@ pub(super) fn draw_shelf(feet: Vec2, t: f32) {
     draw_rectangle(l - 1.0, top - 1.0, 22.0, 5.0, BOARD_EDGE);
     draw_rectangle(l, top, 20.0, 3.0, BOARD_WOOD);
     draw_rectangle(l, top, 20.0, 1.0, BOARD_LIT);
-    // 조개(9×7): 둥근 등의 부채꼴 + 아래의 작은 귀(경첩) — 골 셋이 경첩으로 모인다. `e` 테두리 · `o` 몸 · `r` 골.
-    const SHELL: [&str; 7] = [
-        "..eeeee..",
-        ".eoorooe.",
-        "eorororoe",
-        "eorororoe",
-        ".eoorooe.",
-        "..eeeee..",
-        "...eee...",
-    ];
+    // 조개: 받은 그림(수달의 조개, `art::WATER_CLAM`)을 판 위에. 그림이 없으면 9×7 점 그림 — 둥근 등의 부채꼴 + 아래의
+    // 작은 귀(경첩), 골 셋이 경첩으로 모인다. `e` 테두리 · `o` 몸 · `r` 골.
     let (x, y) = (l + 3.0, top - 7.0);
-    for (j, row) in SHELL.iter().enumerate() {
-        for (i, ch) in row.chars().enumerate() {
-            let col = match ch {
-                'e' => CLAM_EDGE,
-                'o' => CLAM,
-                'r' => CLAM_RIB,
-                _ => continue,
-            };
-            draw_rectangle(x + i as f32, y + j as f32, 1.0, 1.0, col);
+    if !crate::art::draw_water_art(
+        crate::art::WATER_CLAM,
+        vec2(l + 8.0, top - 1.0),
+        false,
+        WHITE,
+    ) {
+        const SHELL: [&str; 7] = [
+            "..eeeee..",
+            ".eoorooe.",
+            "eorororoe",
+            "eorororoe",
+            ".eoorooe.",
+            "..eeeee..",
+            "...eee...",
+        ];
+        for (j, row) in SHELL.iter().enumerate() {
+            for (i, ch) in row.chars().enumerate() {
+                let col = match ch {
+                    'e' => CLAM_EDGE,
+                    'o' => CLAM,
+                    'r' => CLAM_RIB,
+                    _ => continue,
+                };
+                draw_rectangle(x + i as f32, y + j as f32, 1.0, 1.0, col);
+            }
         }
     }
     if (t * 0.7).fract() < 0.12 {
         draw_rectangle(x + 3.0, y + 1.0, 1.0, 1.0, WHITE);
     }
+}
+
+/// 다루네 새끼(0373 남은 것 — 받은 `kits_v1`): 집 앞에 서서 저마다 다른 때에 두 팔을 들고 반긴다 — 플레이어가 가까우면
+/// 더 자주. 플레이어 쪽을 본다(그림은 오른쪽을 본다). 그림이 없으면 아무것도 그리지 않는다(문틈의 눈은 싸우는 동안만).
+pub(super) fn draw_kit(w: &World, k: usize, at: Vec2) {
+    let near = w.player.pos.distance(at) < 48.0;
+    let period = if near { 1.4 } else { 3.2 };
+    let up = ((w.time + k as f32 * 0.9) / period).fract() < if near { 0.45 } else { 0.15 };
+    let frame = if up {
+        crate::art::WATER_KIT_UP[k % 3]
+    } else {
+        crate::art::WATER_KIT[k % 3]
+    };
+    crate::art::draw_water_art(frame, at.round(), w.player.pos.x < at.x, WHITE);
 }
 
 /// 걷어 쌓은 가지 더미(0374 — 풀린 뒤 둑 밑 한쪽, `World::branch_heap`): 걸린 가지 셋을 두 단으로 가지런히, 밑에 받침
@@ -2338,7 +2360,7 @@ pub(super) fn draw_lodge_ground(w: &World) {
     for tr in &l.trunks {
         draw_trunk(tr);
     }
-    draw_lodge_house(l.house(), w.time);
+    draw_lodge_house(l.house(), w.time, w.lodge_kits().is_some());
     if let Some(g) = l.gate.filter(|_| l.gate_open) {
         draw_water_gate(g, w.time);
     }
@@ -2537,7 +2559,7 @@ fn draw_trunk(tr: &crate::wild::Trunk) {
 
 /// 비버네 집(3×2 칸): 잔가지·통나무를 쌓은 둥근 언덕 + 가운데 아래 문 구멍. 문틈의 작은 눈 셋은 가끔 깜박인다
 /// (새끼 셋 — W-6 "문틈으로 내다본다", 그림이 오면 바꾼다).
-fn draw_lodge_house(r: Rect, time: f32) {
+fn draw_lodge_house(r: Rect, time: f32, kits_out: bool) {
     let (x, y, w, h) = (r.x.round(), r.y.round(), r.w.round(), r.h.round());
     let cx = x + w * 0.5;
     let base = y + h;
@@ -2572,8 +2594,8 @@ fn draw_lodge_house(r: Rect, time: f32) {
         0.0,
         Color::new(0.10, 0.07, 0.05, 1.0),
     );
-    // 문틈의 눈 셋(깜박임은 저마다 다른 때).
-    for (k, dx) in [-3.0f32, 0.0, 3.0].iter().enumerate() {
+    // 문틈의 눈 셋(깜박임은 저마다 다른 때) — 새끼들이 나온 뒤(`World::lodge_kits`)엔 빈 문.
+    for (k, dx) in [-3.0f32, 0.0, 3.0].iter().enumerate().filter(|_| !kits_out) {
         let ph = (time * 0.7 + k as f32 * 0.37).fract();
         if ph < 0.92 {
             draw_rectangle(
