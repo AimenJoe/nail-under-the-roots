@@ -88,6 +88,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     /** 패드 상태. 쓰기는 UI 스레드(입력 사건), 읽기는 JS 다리 스레드라 한 덩어리로 잠근다. */
     final class Pad {
         int keys;    // 키 사건으로 눌린 버튼 비트
+        int tapped;  // 지난 읽기 뒤에 눌린 적이 있는 비트 — 웹은 프레임마다 읽으니, 그 사이에 눌렀다 뗀 짧은 누름도 한 번은 보이게
         int hat;     // HAT 축으로 눌린 D패드 비트(12~15)
         float lx, ly, rx, ry, lt, rt;
         boolean present;
@@ -95,7 +96,8 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
 
         synchronized String state() {
             if (!present) return "";
-            int mask = keys | hat | (lt > 0.5f ? 1 << 6 : 0) | (rt > 0.5f ? 1 << 7 : 0);
+            int mask = keys | tapped | hat | (lt > 0.5f ? 1 << 6 : 0) | (rt > 0.5f ? 1 << 7 : 0);
+            tapped = 0;
             return mask + " " + lx + " " + ly + " " + rx + " " + ry + " " + lt + " " + rt;
         }
     }
@@ -275,6 +277,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         web.pauseTimers();
         synchronized (pad) {
             pad.keys = 0;
+            pad.tapped = 0;
             pad.hat = 0;
         }
         super.onPause();
@@ -325,7 +328,10 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
                 synchronized (pad) {
                     pad.present = true;
                     pad.lastDevice = e.getDeviceId();
-                    if (e.getAction() == KeyEvent.ACTION_DOWN) pad.keys |= 1 << b;
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                        pad.keys |= 1 << b;
+                        pad.tapped |= 1 << b;
+                    }
                     else if (e.getAction() == KeyEvent.ACTION_UP) pad.keys &= ~(1 << b);
                 }
             }
