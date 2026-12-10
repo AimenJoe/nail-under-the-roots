@@ -1166,7 +1166,7 @@ pub static PT_BR: Strings = Strings {
     h_burrow: "Cavar e irromper",
     h_burrow_d: "O botão de cavar esconde você no chão (nada te acerta). Segure para ficar embaixo juntando força; solte para irromper e empurrar tudo ao redor. Quanto mais tempo, mais largo. Momo pula em vez disso (no ar, nada a acerta, e ao cair ela empurra quem está perto, sem ferir).",
     h_parry: "Rebater",
-    h_parry_d: "Quando um inimigo avança reto (aviso em faixa), ataque logo antes de ele chegar para rebatê-lo e deixá-lo tonto. O contorno do inimigo brilha logo antes do golpe. Inimigos encolhidos (Kongi, ouriços) rebatem as garras no casco: abra-os com um golpe pesado ou irrompendo. Rebatidas e arremessos vão para onde aponta o triângulo aos seus pés.",
+    h_parry_d: "Quando um inimigo avança reto (aviso em faixa), ataque logo antes de ele chegar para rebatê-lo e deixá-lo tonto. O contorno do inimigo brilha logo antes do golpe. Inimigos encolhidos (Kongi, ouriços) rebatem as garras no casco: abra-os com um golpe pesado ou irrompendo. Rebatidas e arremessos vão para onde aponta o triângulo aos seus pés — mas, se um golpe estiver para chegar, a rebatida se vira para ele.",
     h_special: "Especial",
     h_special_d: "Acertar inimigos enche a barra. Cheia, aperte especial: Naïl vira uma broca e cruza a tela (bate na parede); Momo encadeia três pulos e desce com força; Doto enterra bolotas à frente que explodem. Vai para onde você mira. Golpes do especial devolvem um pouco da barra (até um quarto por uso). Quando um golpe ou arremesso acerta vários, a partir do segundo enche menos.",
     h_eat: "Comer",

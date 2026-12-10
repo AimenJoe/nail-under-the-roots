@@ -129,6 +129,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Items: five helmets and three charms used only by Kongi, a Kongi branch on the talent tree, two journal goals.
     - Story: new dialogue lines and an ending scene for runs played as Kongi.
     - Dialogue: two neighbor lines changed to past tense; character portraits no longer cover the speaker's name.
+    - Combat: a parry turns toward the attack that is about to land first (all characters). Damage and enemies are unchanged.
     - No new enemies, currencies or purchases.
 
 #### 1.0.7 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -143,6 +144,9 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Rolling Ram (special): Kongi becomes a ball that caroms off the walls.
     - Five helmets, three charms found only on Kongi's runs, Kongi's branch of the Great Tree and two journal goals.
     - Kongi's own story: Popo's send-off, empty seats at camp and in the village, meetings with Momo and Clover, and an ending in the deepest place.
+
+    Combat
+    - Parries now face the blow that lands first: if a charge, tongue or shot is about to hit when you attack, the swing turns to meet it. Otherwise it still goes where you aim.
 
     Small fixes
     - Momo and Susu no longer talk about past events as if they were still happening.
@@ -159,6 +163,9 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - 굴러 박기(필살기): 공이 되어 구르며 벽에 튕깁니다.
     - 투구 다섯, 콩이 런에서만 나오는 장신구 셋, 큰 나무의 콩이 갈래, 저널 둘.
     - 콩이의 이야기: 포포의 배웅, 쉼터와 마을의 빈 자리, 모모·토끼풀과의 만남, 가장 깊은 곳의 끝 장면.
+
+    싸움
+    - 받아치기가 먼저 닿는 공격 쪽을 봅니다: 공격을 누른 순간 곧 닿을 돌진·혀·탄이 있으면 휘두르기가 그쪽으로 돌아 받아칩니다. 없으면 전처럼 겨눈 쪽으로.
 
     작은 고침
     - 모모(가족이 돌아온 뒤)와 수수(참 엔딩 뒤)가 지난 일을 지금 일처럼 말하던 줄을 고쳤습니다.

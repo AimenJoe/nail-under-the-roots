@@ -636,6 +636,40 @@ impl World {
             })
     }
 
+    /// 받아치기가 볼 쪽(0375, Knellroot 0360을 옮김): 받아칠 수 있는 공격(돌진·혀·날아오는 탄) 가운데 받아치기 창
+    /// + `PARRY_AIM_SLACK` 안에 닿는 것, 그중 가장 먼저 닿는 것(같으면 가까운 쪽)의 쪽. 없으면 None — 돌지 않는다.
+    pub(crate) fn parry_aim(&self) -> Option<Vec2> {
+        let p = self.player.pos;
+        let pr = self.player.radius();
+        let horizon = self.player.parry_window() + t::PARRY_AIM_SLACK;
+        let mut best: Option<(f32, f32, Vec2)> = None;
+        let mut take = |eta: f32, at: Vec2| {
+            let d = at.distance(p);
+            if eta <= horizon && d > 1e-3 && best.is_none_or(|(e, bd, _)| (eta, d) < (e, bd)) {
+                best = Some((eta, d, (at - p) / d));
+            }
+        };
+        for e in &self.enemies {
+            if let Some(eta) = e.parry_eta(&self.room, p, pr) {
+                take(eta, e.pos);
+            }
+        }
+        for b in &self.projectiles {
+            let speed = b.vel.length();
+            if !b.alive || b.friendly || speed < 1.0 {
+                continue;
+            }
+            let dir = b.vel / speed;
+            let to = p - b.pos;
+            let along = to.dot(dir);
+            let side = (to - dir * along).length();
+            if along > 0.0 && side < pr + b.radius() {
+                take((along - pr).max(0.0) / speed, b.pos);
+            }
+        }
+        best.map(|(_, _, d)| d)
+    }
+
     /// 1. 플레이어: 입력·공격·먹기, 플레이어 이벤트의 소리·효과. 이번 틱의 공격 판정을 돌려준다.
     fn tick_player(&mut self, a: &Actions, dt: f32) -> Option<Strike> {
         // 1. 플레이어. 드릴 겨누기용으로 맞을 수 있는 적 자리를 넘긴다(0139).
@@ -649,6 +683,7 @@ impl World {
         self.web_tick();
         self.wild_pre(dt);
         self.player.threat = self.parry_threat();
+        self.player.parry_aim = self.parry_aim();
         let strike = self.player.update(a, &self.room, dt);
         self.stream_push_player(dt);
         self.pin_aboard();

@@ -211,7 +211,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 131] = [
+pub const LIST: [Entry; 132] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -735,6 +735,13 @@ pub const LIST: [Entry; 131] = [
         name: "들쥐 3마리",
         desc: "판정 2: 위치 선정을 생각하게 되는가.",
         scenario: Scenario::Chargers(3),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Combat,
+        name: "확인: 받아치기 도움",
+        desc: "들쥐 다섯(0375). 둘러싸였을 때 등 뒤·옆에서 돌진해 오는 쥐에 맞춰 공격을 누르면 그쪽으로 돌아 받아친다. 곧 닿는 돌진이 없으면 겨눈 쪽 그대로.",
+        scenario: Scenario::Chargers(5),
         prep: None,
     },
     Entry {

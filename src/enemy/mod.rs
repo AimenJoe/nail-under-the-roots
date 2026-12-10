@@ -559,6 +559,35 @@ impl Enemy {
         }
     }
 
+    /// 받아칠 수 있는 공격이 `player`에 닿기까지 남은 초(0375, Knellroot 0360 `parry_eta`를 옮김): 돌진 예고 중이거나
+    /// 돌진 중이고 플레이어가 그 길 위에 있으면 예고 남은 시간 + 달려오는 시간, 혀가 뻗어 오는 줄 위면 0. 그 밖은 None —
+    /// 둘레 공격(고리)·던지기 조준은 받아치는 것이 아니다(탄은 월드가 따로 본다).
+    pub fn parry_eta(&self, room: &Room, player: Vec2, pr: f32) -> Option<f32> {
+        if !self.alive {
+            return None;
+        }
+        let speed = self.sp().dash_speed.max(1.0);
+        let on_lane = |dir: Vec2| -> Option<f32> {
+            let dir = dir.normalize_or_zero();
+            let to = player - self.pos;
+            let along = to.dot(dir);
+            let side = (to - dir * along).length();
+            let touch = self.radius() + pr;
+            (along > 0.0 && side < touch)
+                .then(|| (along - (touch * touch - side * side).sqrt()).max(0.0) / speed)
+        };
+        match self.state {
+            State::Charge { dir, .. } => on_lane(dir),
+            State::Windup { time } => {
+                on_lane(self.facing).map(|run| (self.windup() - time).max(0.0) + run)
+            }
+            State::Lash { .. } if self.parryable() => {
+                self.tongue_path(room, player, pr).then_some(0.0)
+            }
+            _ => None,
+        }
+    }
+
     /// 곧게 오는 공격의 방향(돌진·혀, 0258): 닿기 직전 받아치기(`PARRY_REACH`)가 다가오는 것인지 본다.
     pub fn strike_dir(&self) -> Option<Vec2> {
         match self.state {

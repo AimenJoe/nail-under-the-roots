@@ -198,7 +198,12 @@ impl Player {
     }
 
     pub(super) fn start_swing(&mut self, idx: usize, aim: Vec2, beat: bool) {
-        let dir = if aim != Vec2::ZERO {
+        // 받아치기 창이 열리는 휘두르기는 먼저 닿을 받아칠 공격 쪽으로 돈다(0375 — 떼 속에서 겨눈 적과 때리는 적이 다르다).
+        // 받을 공격이 창 밖이면 돌지 않는다.
+        let parry_turn = self.parry_aim.filter(|_| self.parry_cd <= 0.0);
+        let dir = if let Some(d) = parry_turn {
+            d
+        } else if aim != Vec2::ZERO {
             aim.normalize()
         } else {
             self.facing
@@ -343,6 +348,8 @@ impl Player {
 
     /// 강공격(0161): 다 모으고 뗐다. 받아치기 창은 늘 열린다(모으는 데 0.45초가 들어 연타가 안 된다).
     pub(super) fn start_heavy(&mut self, dir: Vec2, after: usize, perfect: bool) {
+        // 늘 창이 열리니 받아치기가 볼 쪽(0375)이 있으면 그쪽으로.
+        let dir = self.parry_aim.unwrap_or(dir);
         self.facing = dir;
         self.swing_id += 1;
         self.swing_age = 0.0;
