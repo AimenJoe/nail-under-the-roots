@@ -13,6 +13,7 @@
 | 3 | 무기 다섯 아이콘(투구) | 받음 → `gear.png` 칸 15~19 | `sprites/gear_g5_v1.png` |
 | 4 | 고유 재주 "울리는 머리" 아이콘 | 받음 → `sig.png` 넷째 칸 | `sprites/sig_kongi_v1.png` |
 | 5 | 콩이의 끝 장면 일러스트 | 받음 → `assets/art/illust/kongi_beyond.png`(앨범 일러스트 칸) | `illust/kongi_beyond.png` |
+| 6 | 콩이 장신구 셋 아이콘(시트 H5) | 대역: 옛 코드 그림(끈에 매단 둥근 돌) | `sprites/charm_h5_v1.png` |
 
 ---
 
@@ -107,3 +108,26 @@ Halmae (second attached image): an enormous, ancient fungus grandmother, a soft 
 Scene: The deepest place, seen from just inside the great stone door. The door stands wide open behind Kongi on the left edge of the picture, and warm golden light from the passage behind it spills in across the floor. Ahead, in the soft darkness on the right, Halmae's threads, white with some violet, hang from the roots and cling to them like small hands that do not want to let go; far back, the faint, gentle glow of Halmae's mound can be seen, sleeping. Kongi stands in the middle, fully uncurled, small and calm, looking up at the clinging threads with soft, understanding eyes; his own gentle dark eyes, no glow. The light from the open door rims his shell and ears; his pink face and belly are clearly visible, he is not a dark silhouette. Kongi is about a third of the image height and his feet stand above the bottom quarter of the image; the bottom quarter is plain dark floor, because a text box covers it. Recognition and empathy: he understands why they held on. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
 ```
 - 들어갈 곳: `tools/art/ai_illust.py` `AI_SCENES`에 한 줄 + `Illust::KongiBeyond`(앨범 칸), `ending_kongi`·`release_preview`의 `KongiDoor`를 바꾼다.
+
+## 6. 콩이 장신구 셋 아이콘(시트 H5, 2026-12-10)
+
+붙일 그림: `tools/art/sources/ai/sprites/ref/ref_hub_style.png`(마젠타 판 — 셋 다 분홍·보라가 없다)
+
+칸 번호 = 장신구 번호(`equipment::CHARMS`): 24 콩깍지 · 25 나무 바퀴 · 26 모래 주머니. 효과는 `docs/decisions/0372` "콩이 장신구 셋".
+```
+Draw three new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small lucky charm that a little armadillo would carry. The three must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, three items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Bean pod: one plump bright-green bean pod, gently curved like a smile, split open along the top so three big round pale-green beans show inside.
+2. Little wooden wheel: one round light-brown wooden wheel, like a toy cart wheel, with a thick rim, a round hub in the middle and four thick straight spokes.
+3. Sand pouch: one small heavy sack of tan burlap, bulging and sagging at the bottom, its top tied shut with a thick dark-brown cord that sticks up in two short ears.
+```
+- 들어갈 곳: `tools/art/charms_ai.py`의 표에 세 줄 → `charms.png` 칸 24~26, `art::CHARM_H`의 그 칸을 0에서 키로.
+- 콩깍지의 콩 셋·바퀴살 넷이 가늘게 오면 `charms_ai.twine`처럼 줄이기 전에 불린다.
