@@ -1630,7 +1630,7 @@ pub(super) fn draw_enemy(
             // 머리 위를 도는 별 셋(사장 2026-12-10 "기절 표시 조금 큰 느낌.. 별이 움직이지 않으니 심심" —
             // 0346의 팩 그림(24칸, 제자리에서 반짝)을 걷고 몸 너비만 한 고리를 도는 작은 별로).
             if marks {
-                draw_dizzy_stars(pos - vec2(0.0, r * 2.0 + 2.0), r, 100.0 - st);
+                draw_dizzy_stars(pos - vec2(0.0, r * 2.0 + 4.0), r, 100.0 - st);
             }
         }
         enemy::State::Charge { dir, .. } => {
@@ -2335,26 +2335,52 @@ fn draw_stork(e: &Enemy, pos: Vec2, time: f32) {
 const DIZZY_STAR: Color = Color::new(1.0, 0.86, 0.30, 1.0);
 const DIZZY_CORE: Color = Color::new(1.0, 0.98, 0.84, 1.0);
 const DIZZY_BACK: Color = Color::new(0.80, 0.62, 0.20, 1.0);
+const DIZZY_EDGE: Color = Color::new(0.24, 0.13, 0.20, 1.0);
+/// 어질어질 별 5×5 두 꼴: 다섯 갈래 별 · 반짝(네 갈래 십자). 번갈아 바뀌어 별이 깜박인다.
+const DIZZY_SHAPES: [[u8; 5]; 2] = [
+    [0b00100, 0b01110, 0b11111, 0b01110, 0b01010],
+    [0b00100, 0b00100, 0b11011, 0b00100, 0b00100],
+];
 
-/// 어질어질: `head`(머리 위) 둘레의 납작한 고리를 도는 별 셋. 앞쪽 반은 네 갈래 별(가운데 흰빛),
-/// 뒤쪽 반은 어두운 점 하나라 돌아가는 것이 읽힌다. 불투명 색만(KB — 반투명 섞기는 얼룩이 된다).
+/// 어질어질: `head`(머리 위) 둘레의 납작한 고리를 도는 별 셋(0381 → 0382 "별 너무 작은 거 아냐").
+/// 앞쪽 반은 5×5 별 + 짙은 테(게임 스프라이트의 외곽선과 같은 색 — 어느 바닥에서도 읽힌다), 가운데 흰빛,
+/// 별마다 다른 때에 반짝 꼴로 바뀐다. 뒤쪽 반은 테 없는 작은 십자(어둡게)라 돌아가는 것이 읽힌다. 불투명 색만(KB).
 fn draw_dizzy_stars(head: Vec2, r: f32, t: f32) {
-    let rx = (r + 1.0).clamp(4.0, 9.0);
-    for i in 0..3 {
-        let a = t * 5.5 + i as f32 * std::f32::consts::TAU / 3.0;
-        let p = (head + vec2(a.cos() * rx, a.sin() * 2.0)).round();
-        if a.sin() < 0.0 {
-            draw_rectangle(p.x, p.y, 1.0, 1.0, DIZZY_BACK);
-        } else {
-            // 반짝: 갈래가 번갈아 한 칸 길어진다.
-            let long = ((t * 8.0) as i32 + i) % 2 == 0;
-            draw_rectangle(p.x - 1.0, p.y, 3.0, 1.0, DIZZY_STAR);
-            draw_rectangle(p.x, p.y - 1.0, 1.0, 3.0, DIZZY_STAR);
-            if long {
-                draw_rectangle(p.x, p.y - 2.0, 1.0, 1.0, DIZZY_STAR);
-                draw_rectangle(p.x, p.y + 2.0, 1.0, 1.0, DIZZY_STAR);
+    let rx = (r + 3.0).clamp(6.0, 12.0);
+    let spots: Vec<(Vec2, bool, usize)> = (0..3)
+        .map(|i| {
+            let a = t * 4.5 + i as f32 * std::f32::consts::TAU / 3.0;
+            let p = (head + vec2(a.cos() * rx, a.sin() * 2.5)).round();
+            (p, a.sin() >= 0.0, i)
+        })
+        .collect();
+    // 뒤 → 앞 차례로(앞의 별이 뒤의 별을 덮는다).
+    for &(p, _, _) in spots.iter().filter(|s| !s.1) {
+        draw_rectangle(p.x - 1.0, p.y, 3.0, 1.0, DIZZY_BACK);
+        draw_rectangle(p.x, p.y - 1.0, 1.0, 3.0, DIZZY_BACK);
+    }
+    for &(p, _, i) in spots.iter().filter(|s| s.1) {
+        let twinkle = ((t * 3.0 + i as f32 * 0.37).fract() < 0.25) as usize;
+        let shape = &DIZZY_SHAPES[twinkle];
+        let on = |x: i32, y: i32| {
+            (0..5).contains(&x) && (0..5).contains(&y) && shape[y as usize] >> (4 - x) & 1 == 1
+        };
+        let o = p - vec2(2.0, 2.0);
+        for y in -1..6 {
+            for x in -1..6 {
+                let col = if on(x, y) {
+                    if (x, y) == (2, 2) {
+                        DIZZY_CORE
+                    } else {
+                        DIZZY_STAR
+                    }
+                } else if on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) {
+                    DIZZY_EDGE
+                } else {
+                    continue;
+                };
+                draw_rectangle(o.x + x as f32, o.y + y as f32, 1.0, 1.0, col);
             }
-            draw_rectangle(p.x, p.y, 1.0, 1.0, DIZZY_CORE);
         }
     }
 }
