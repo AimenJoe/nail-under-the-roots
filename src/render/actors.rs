@@ -1027,6 +1027,14 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         player::State::Curl { .. } => F::BALL,
         player::State::Roll { time: rt, .. } if rt < KONGI_HALF_TIME => F::KONGI_HALF,
         player::State::Roll { .. } => F::BALL + ((time * 16.0) as u32) % 2,
+        // 말린 채 굴러 가기(웅크리기를 쥔 채 방향): 걷기보다 빠르게 두 칸을 번갈아, 서면 공 그대로.
+        player::State::Run { .. } if p.kit == crate::equipment::Character::Kongi => {
+            if moving {
+                F::BALL + ((time * 12.0) as u32) % 2
+            } else {
+                F::BALL
+            }
+        }
         // 박치기(0372): 맞는 구간 전에는 들기, 맞는 구간은 뻗기, 그 뒤는 박치기 뒤. 모으기는 낮게 버팀.
         player::State::Attack { idx, time: at, .. }
             if p.kit == crate::equipment::Character::Kongi =>
