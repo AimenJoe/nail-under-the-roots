@@ -1812,7 +1812,7 @@ fn draw_drift(w: &World) {
     // 배의 흔들림은 그리지 않는다: 싸움터는 멎어 있다(T4). 대신 물이 움직인다(0380).
 }
 
-const DRIFT_STREAK: Color = Color::new(0.42, 0.66, 0.78, 1.0);
+const DRIFT_STREAK: Color = Color::new(0.52, 0.76, 0.86, 1.0);
 const DRIFT_LEAF: Color = Color::new(0.46, 0.62, 0.26, 1.0);
 
 /// 떠내려가는 배 둘레의 물(0380, 사장 "애니메이션도 없고 … 뭐가 어떻게 된건지 이해하기 힘듦"): 강가와 같은 빠르기로
@@ -1834,9 +1834,19 @@ fn draw_drift_water(width: f32, height: f32, shift: f32, time: f32) {
             let x = (k as f32 * gap + base - run.rem_euclid(gap) + (h % 13) as f32).round();
             let wob = (((time * 2.0 + n as f32 * 0.7).sin()) * 0.6).round();
             if h % 4 != 3 {
-                let len = 6.0 + (h % 9) as f32;
+                // 머리(서쪽 끝 — 흘러가는 쪽)는 거품빛, 몸은 물보다 밝은 줄. 둘에 하나는 아래에 짧은 둘째 줄.
+                let len = 9.0 + (h % 12) as f32;
                 draw_rectangle(x, y + wob, len, 1.0, DRIFT_STREAK);
-                draw_rectangle(x, y + wob, 2.0, 1.0, FOAM);
+                draw_rectangle(x, y + wob, 3.0, 1.0, FOAM);
+                if h % 2 == 0 {
+                    draw_rectangle(
+                        x + 3.0,
+                        y + wob + 1.0,
+                        (len * 0.5).round(),
+                        1.0,
+                        DRIFT_STREAK,
+                    );
+                }
             } else if h % 8 == 3 {
                 // 잎 하나.
                 draw_rectangle(x, y + wob, 3.0, 2.0, DRIFT_LEAF);
