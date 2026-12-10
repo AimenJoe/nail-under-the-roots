@@ -4,7 +4,7 @@
 각 프롬프트는 **새 대화**에서 **통째로** 붙여 넣는다(바꿔 넣을 자리 없음 — 사장 2026-12-03).
 받은 원본은 적힌 이름으로 `tools/art/sources/ai/...`에 두면 Claude가 ✦를 `strip_logo.py`로 지우고 게임 칸으로 옮긴다.
 
-**받음(2026-12-10): 1~4** — 넣은 자리는 `docs/decisions/0372` "받은 그림". **남은 것: 5 끝 장면.**
+**받음(2026-12-10): 1~5 모두** — 넣은 자리는 `docs/decisions/0372` "받은 그림".
 
 | # | 무엇 | 지금(대역 — 받은 것은 "받음") | 받을 이름 |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | 2 | 파 내려가기 영상(첫 칸 + 영상) | 받음 → `dig_kongi.png`(첫 칸 원본은 받지 않았다 — 영상만) | `sprites/dig_kongi_first_v1.png` → `sprites/dig_kongi_v1.gif` |
 | 3 | 무기 다섯 아이콘(투구) | 받음 → `gear.png` 칸 15~19 | `sprites/gear_g5_v1.png` |
 | 4 | 고유 재주 "울리는 머리" 아이콘 | 받음 → `sig.png` 넷째 칸 | `sprites/sig_kongi_v1.png` |
-| 5 | 콩이의 끝 장면 일러스트 | 깊은 문 `kongi_door`(콩이가 정신을 차리는 장면) | `illust/kongi_beyond.png` |
+| 5 | 콩이의 끝 장면 일러스트 | 받음 → `assets/art/illust/kongi_beyond.png`(앨범 일러스트 칸) | `illust/kongi_beyond.png` |
 
 ---
 
@@ -95,7 +95,7 @@ Ringing head: one sand-colored armadillo head shield (a rounded, banded shield s
 
 ## 5. 콩이의 끝 장면 `kongi_beyond` — 16:9 (640×360)
 
-콩이로 가장 깊은 곳에 닿았을 때(`cutscene::ending_kongi`, 글 `kend_*`). 지금은 `kongi_door`를 대신 쓴다.
+콩이로 가장 깊은 곳에 닿았을 때(`cutscene::ending_kongi`, 글 `kend_*`). 받음(2026-12-10).
 첨부: ① `sheet_kongi.png` ② `sheet_halmae.png`(레포에 두지 않는다 — `python3 tools/art/ref_pack.py <폴더>`가 만든다, 0124). 공통 스타일·세계 규칙·콩이·할매 글(`nano-banana-prompts.md` 1~3)을 이미 붙여 두었다:
 ```
 Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole who travels down through the roots of a dying great tree to calm a lonely old neighbor. The mood is tender and a little lonely, never scary; there are no villains.

@@ -91,6 +91,7 @@ AI_SCENES = [
     'doto_memory',
     'kongi_door',
     'clover_cocoon',
+    'kongi_beyond',
     'title',
     'mem_forest',
     'mem_drought',
