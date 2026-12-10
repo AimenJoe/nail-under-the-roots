@@ -69,7 +69,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     Pick your way on a branching path map: burrows, nests, caches, springs and tangles, each dug fresh every time. Four zones grow darker the deeper you go, each with its own creatures and dangerous ground, and a Path Keeper waits at the end of every path. Gathered glowbugs and seeds are never lost when you fall.
 
     WAKE THE NEIGHBORS, BRING THEM HOME
-    Beat a tangled neighbor and the threads come loose. Momo the rabbit, Doto the squirrel, Kongi the armadillo and more settle in the village under the great tree, and the tree blooms again. Wake Momo and Doto and play as them too — hind-leg kicks and leaps, or acorns from range.
+    Beat a tangled neighbor and the threads come loose. Momo the rabbit, Doto the squirrel, Kongi the armadillo and more settle in the village under the great tree, and the tree blooms again. Wake Momo, Doto and Kongi and play as them too — hind-leg kicks and leaps, acorns from range, or a shell that bounces attacks back and rolls.
 
     KEEP DIGGING
     • Great Tree talents: three branches of eight steps, a separate tree for each hero
@@ -91,7 +91,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     갈래 지도에서 다음 굴을 고른다. 굴·둥지·저장고·샘·실타래, 매번 새로 파인다. 깊이 내려갈수록 어두워지는 지대 넷, 지대마다 다른 생물과 위험한 바닥, 길 끝마다 기다리는 길의 주인. 모은 반딧불과 씨앗은 쓰러져도 잃지 않는다.
 
     이웃을 깨워 마을로
-    실에 물든 이웃을 이기면 실이 풀린다. 토끼 모모, 다람쥐 도토, 아르마딜로 콩이…… 깨어난 이웃은 큰 나무 아래 마을에 자리를 잡고, 나무는 다시 꽃을 피운다. 모모와 도토를 깨우면 직접 골라 내려갈 수도 있다 — 뒷발차기와 멀리뛰기, 또는 멀리서 던지는 도토리.
+    실에 물든 이웃을 이기면 실이 풀린다. 토끼 모모, 다람쥐 도토, 아르마딜로 콩이…… 깨어난 이웃은 큰 나무 아래 마을에 자리를 잡고, 나무는 다시 꽃을 피운다. 모모·도토·콩이를 깨우면 직접 골라 내려갈 수도 있다 — 뒷발차기와 멀리뛰기, 멀리서 던지는 도토리, 또는 공격을 튕겨 내고 굴러 가는 등딱지.
 
     더 파고들 것
     • 큰 나무 재주: 세 갈래 × 여덟 깊이, 캐릭터마다 따로
@@ -120,12 +120,12 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### 2026-12-10 — 1.0.7 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.6-095c54f)
+### 2026-12-10 — 1.0.7 (빌드 `1.0.7-c66e3b0-windows`·`-macos`, 2026-12-10 store-deploy 실행 run 48503088557 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.6-095c54f. 소개 글의 "골라 플레이"에 콩이를 넣었다 — 포털에 옮겨 붙일 것)
     Version 1.0.7: a fourth playable character, Kongi the armadillo.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the new character fights the same cute animal enemies with headbutts and by rolling into them, using the same stylized hit effects as before. There is no blood or gore; the IARC answers are unchanged.
 
     - Characters: Kongi, an armadillo met at the end of the third path, can be chosen as a fourth playable character after the player frees Kongi.
-    - Moves: headbutt combo and charged headbutt; a curl that bounces attacks and projectiles back; a rolling special that bounces off walls.
+    - Moves: headbutt combo and charged headbutt; a curl that bounces attacks and projectiles back and shoves nearby enemies away when it ends (no damage); a rolling special that bounces off walls.
     - Items: five helmets and three charms used only by Kongi, a Kongi branch on the talent tree, two journal goals.
     - Story: new dialogue lines and an ending scene for runs played as Kongi.
     - Dialogue: two neighbor lines changed to past tense; character portraits no longer cover the speaker's name.
