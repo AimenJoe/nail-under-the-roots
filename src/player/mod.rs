@@ -218,6 +218,9 @@ pub struct Player {
     pub parry_mul: f32,
     /// 포포의 응원 "받아치기 창 넓게"(0256). 앱이 넣는다.
     pub parry_assist: f32,
+    /// 받아치기가 볼 쪽(0375): 월드가 틱마다 넣는다(`World::parry_aim`) — 창 안에 닿을 받아칠 공격 가운데 가장 먼저 닿는 것.
+    /// 창이 열리는 휘두르기는 겨눈 쪽 대신 이쪽으로 돈다(`start_swing`).
+    pub parry_aim: Option<Vec2>,
     pub burrow_knot: f32,
     /// 큰 나무의 재주(docs/decisions/0047). 앱이 기록에서 정한다.
     pub talents: crate::talents::Talents,
@@ -316,6 +319,7 @@ impl Player {
             eat_cd_mul: 1.0,
             parry_mul: 1.0,
             parry_assist: 1.0,
+            parry_aim: None,
             burrow_knot: 1.0,
             talents: crate::talents::Talents::default(),
             resist: 0.0,
@@ -538,6 +542,14 @@ impl Player {
             }
             _ => None,
         }
+    }
+
+    /// 받아치기 창의 길이(초): 기본 창에 실뜨기·도움·재주 배율을 곱한 것.
+    pub fn parry_window(&self) -> f32 {
+        crate::lab::tun(crate::lab::K::PARRY_WINDOW)
+            * self.parry_mul
+            * self.parry_assist
+            * self.talents.parry_window_mul()
     }
 
     /// 마지막 휘두르기가 받아치기를 열었고, 휘두른 지 `window`초(도움·재주 배율을 곱해)가 안 됐나.

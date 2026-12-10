@@ -1113,3 +1113,94 @@ fn breakables_break_on_a_strike_and_stop_blocking() {
     }
     assert!(!w.loot.is_empty(), "운에 따라 소모품");
 }
+
+/// 받아치기는 먼저 닿는 공격 쪽을 본다(0375, Knellroot 0360을 옮김): 등 뒤에서 돌진해 오는 쥐가 창 안에 닿으면 공격을
+/// 누른 순간 그쪽으로 돌아 받아친다. 창 밖이면 돌지 않는다. 둘이면 먼저 닿는 쪽.
+#[test]
+fn parry_turns_to_the_soonest_blow_in_reach() {
+    use crate::enemy::State;
+    let right = vec2(1.0, 0.0);
+    let charge_from = |w: &mut World, dir: Vec2, eta: f32| {
+        let p = w.player.pos;
+        w.spawn_mob(Kind::FieldMouse, p);
+        let e = w.enemies.last_mut().unwrap();
+        let gap = w.player.radius() + e.radius() + e.sp().dash_speed * eta;
+        e.pos = p + dir * gap;
+        e.state = State::Charge {
+            time: 0.0,
+            dir: -dir,
+        };
+    };
+    let press = Actions {
+        attack: true,
+        ..Default::default()
+    };
+
+    // 등 뒤(왼쪽)에서 곧 닿는 돌진 → 돌아서 받아친다.
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.facing = right;
+    charge_from(&mut w, -right, 0.05);
+    w.tick(&press);
+    assert!(
+        w.player.facing.dot(-right) > 0.99,
+        "돌아섰다 {:?}",
+        w.player.facing
+    );
+    for _ in 0..12 {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        matches!(w.enemies[0].state, State::Stunned { .. }),
+        "받아쳤다 {:?}",
+        w.enemies[0].state
+    );
+
+    // 아직 먼 돌진(창 밖) → 돌지 않는다.
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.facing = right;
+    charge_from(&mut w, -right, 0.6);
+    w.tick(&press);
+    assert!(
+        w.player.facing.dot(right) > 0.99,
+        "창 밖이면 보던 쪽 그대로 {:?}",
+        w.player.facing
+    );
+
+    // 둘이면 먼저 닿는 쪽(위보다 왼쪽이 먼저).
+    let up = vec2(0.0, -1.0);
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.facing = right;
+    charge_from(&mut w, up, 0.15);
+    charge_from(&mut w, -right, 0.04);
+    w.tick(&press);
+    assert!(
+        w.player.facing.dot(-right) > 0.99,
+        "먼저 닿는 쪽 {:?}",
+        w.player.facing
+    );
+
+    // 날아오는 탄도 받아칠 공격이다 — 등 뒤에서 오면 돌아서 되돌린다.
+    let mut w = World::new();
+    w.enemies.clear();
+    w.player.facing = right;
+    let p = w.player.pos;
+    w.spawn_mob(Kind::FieldMouse, p + right * 200.0);
+    w.enemies[0].state = State::Rest { time: 5.0 };
+    let at = p - right * 14.0;
+    w.projectiles.push(crate::enemy::Projectile {
+        pos: at,
+        prev_pos: at,
+        vel: right * 120.0,
+        alive: true,
+        friendly: false,
+    });
+    w.tick(&press);
+    assert!(
+        w.player.facing.dot(-right) > 0.99,
+        "탄 쪽으로 돌았다 {:?}",
+        w.player.facing
+    );
+}
