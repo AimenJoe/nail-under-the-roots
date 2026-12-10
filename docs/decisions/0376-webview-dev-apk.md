@@ -58,6 +58,14 @@ WebView용 패드 공급자가 없다). 이 게임은 Android에서 패드가 �
   패키지·min 26·target 36·권한 INTERNET·VIBRATE·이름.
 - `nail-host.js`의 받침을 가짜 `NailPad`로: 비트·축·트리거 값·진동 넘김·같은 상태면 같은 물건.
 
+## 덧붙임: WebView 판의 바닥
+
+- 첫 연기 시험(에뮬레이터 API 31)에서 셸은 살아 있는데 화면이 검었다. 셸이 웹 콘솔을 logcat(`NailWeb`)에 남기게 하자 까닭이
+  나왔다: 그 이미지의 WebView가 91판(2021)이라 `WebAssembly.compileStreaming`이 "expected table index 0"으로 실패 — 게임
+  wasm이 쓰는 reference-types는 Chromium 96부터다(웹판의 브라우저 바닥과 같다). 시험은 API 35 이미지로 옮겼다.
+- 실제 기기의 WebView는 Play 스토어로 갱신된다. 갱신이 막힌 기기(오래된 판에 머문 WebView)에서는 웹판과 같이 켜지지 않는다 —
+  셸이 바꿀 수 있는 것이 아니다.
+
 ## 못 한 것(사람이 기기에서)
 
 - 실제 패드(블루투스·핸드헬드 내장)로 메뉴·걷기·조준·강타 모으기 — 에뮬레이터 연기 시험은 `input gamepad` 키만 본다.

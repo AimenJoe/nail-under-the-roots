@@ -122,8 +122,10 @@ jobs:
         env:
           SMOKE_WAIT: '60'
           SMOKE_PAD: '1'
+        # API 31 이미지의 WebView는 91판(2021)이라 게임 wasm(reference-types — Chromium 96부터)을 못 읽는다(0376).
+        # 실제 기기의 WebView는 Play로 갱신되니, 시험은 새 WebView가 든 이미지로.
         with:
-          api-level: 31
+          api-level: 35
           arch: x86_64
           target: google_apis
           force-avd-creation: false
