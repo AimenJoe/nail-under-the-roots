@@ -3,10 +3,10 @@
 실행: python3 tools/art/gear_ai.py [출력 경로]
 
 원본: `sources/ai/sprites/gear_g1_v1.png`(Naïl 발톱 넷)·`gear_g2_v2.png`(모모의 뒷발 무기 다섯, 파란 바탕)·
-`gear_g3_v1.png`(도토가 던지는 것 다섯), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
+`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g5_v1.png`(콩이 투구 다섯, 파란 바탕, 0372), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
 (`docs/art/hub-sprite-prompts.md` 시트 G).
 **칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
-(`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄)·콩이 투구 다섯(0372 — 그림은 사장 설문으로).
+(`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
 
 전에는 종류마다 한 꼴(막대 셋·띠·열매)에 색만 달랐다. 줍는 것(`loot_ai.py`)과 같은 길: 원본 외곽선(한 블록)을 벗기고
 줄인 뒤 한 겹을 다시 두른다. `H`는 외곽선 안 키 — 가방 칸(22px) 안에 들어가게 너비·키 어느 쪽도 12를 넘지 않게 잡는다.
@@ -40,6 +40,12 @@ ITEMS = [
     (10, "walnut", "gear_g3_v1.png", (949, 37, 1310, 433), 12, 16),
     (11, "chestnut", "gear_g3_v1.png", (1407, 37, 1811, 448), 12, 16),
     (14, "seeds", "gear_g3_v1.png", (1910, 58, 2308, 433), 12, 16),
+    # 콩이 투구 다섯(0372, 파란 바탕 — 달팽이의 연보라·버섯의 붉은빛). 옆으로 넓은 꼴이라 너비가 12를 넘지 않게 키를 낮춘다.
+    (15, "bark", "gear_g5_v1.png", (20, 154, 194, 302), 8, 8),
+    (16, "band", "gear_g5_v1.png", (225, 137, 390, 302), 11, 8),
+    (17, "snail", "gear_g5_v1.png", (421, 163, 603, 302), 9, 8),
+    (18, "helm", "gear_g5_v1.png", (634, 145, 799, 302), 11, 8),
+    (19, "cap", "gear_g5_v1.png", (831, 154, 1004, 285), 8, 8),
 ]
 
 
@@ -113,8 +119,8 @@ def prep_g2(img, frames):
     return img, frames
 
 
-PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3}
-PINK = {"gear_g2_v2.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
+PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g5_v1.png": prep_g2}
+PINK = {"gear_g2_v2.png", "gear_g5_v1.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
 
 
 def build():

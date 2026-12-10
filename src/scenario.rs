@@ -184,7 +184,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 81] = [
+pub const LIST: [Entry; 82] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -449,6 +449,13 @@ pub const LIST: [Entry; 81] = [
         name: "출구: 도토",
         desc: "출구 굴을 도토로 — 구멍에서 공격 → 도토의 파 내려가기 영상(0327). 런의 첫 내려가기라 윙크까지 본다.",
         scenario: Scenario::Exit(crate::equipment::Character::Doto),
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Places,
+        name: "출구: 콩이",
+        desc: "출구 굴을 콩이로 — 구멍에서 공격 → 콩이의 파 내려가기 영상(0372). 런의 첫 내려가기라 윙크까지 본다.",
+        scenario: Scenario::Exit(crate::equipment::Character::Kongi),
         prep: None,
     },
     Entry {

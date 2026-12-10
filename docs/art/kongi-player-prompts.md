@@ -4,12 +4,14 @@
 각 프롬프트는 **새 대화**에서 **통째로** 붙여 넣는다(바꿔 넣을 자리 없음 — 사장 2026-12-03).
 받은 원본은 적힌 이름으로 `tools/art/sources/ai/...`에 두면 Claude가 ✦를 `strip_logo.py`로 지우고 게임 칸으로 옮긴다.
 
-| # | 무엇 | 지금(대역) | 받을 이름 |
+**받음(2026-12-10): 1~4** — 넣은 자리는 `docs/decisions/0372` "받은 그림". **남은 것: 5 끝 장면.**
+
+| # | 무엇 | 지금(대역 — 받은 것은 "받음") | 받을 이름 |
 |---|---|---|---|
-| 1 | 콩이 박치기·모으기·반쯤 말기 다섯 칸 | 보스 시트의 돌아온 줄: 박치기 = 걷기 둘째 칸, 모으기도 같음 | `sprites/kongi_player_v1.png` |
-| 2 | 파 내려가기 영상(첫 칸 + 영상) | 흙만 튄다(캐릭터 없음) | `sprites/dig_kongi_first_v1.png` → `sprites/dig_kongi_v1.gif` |
-| 3 | 무기 다섯 아이콘(투구) | 옛 코드 그림(색만 다른 한 꼴) | `sprites/gear_g5_v1.png` |
-| 4 | 고유 재주 "울리는 머리" 아이콘 | 재주 칸의 동작 그림 | `sprites/sig_kongi_v1.png` |
+| 1 | 콩이 박치기·모으기·반쯤 말기 다섯 칸 | 받음 → `kongi.png` 칸 12~16 | `sprites/kongi_player_v1.png` |
+| 2 | 파 내려가기 영상(첫 칸 + 영상) | 받음 → `dig_kongi.png`(첫 칸 원본은 받지 않았다 — 영상만) | `sprites/dig_kongi_first_v1.png` → `sprites/dig_kongi_v1.gif` |
+| 3 | 무기 다섯 아이콘(투구) | 받음 → `gear.png` 칸 15~19 | `sprites/gear_g5_v1.png` |
+| 4 | 고유 재주 "울리는 머리" 아이콘 | 받음 → `sig.png` 넷째 칸 | `sprites/sig_kongi_v1.png` |
 | 5 | 콩이의 끝 장면 일러스트 | 깊은 문 `kongi_door`(콩이가 정신을 차리는 장면) | `illust/kongi_beyond.png` |
 
 ---

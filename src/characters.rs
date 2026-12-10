@@ -236,7 +236,7 @@ pub static ALL: [CharacterDef; 4] = [
         special_name: |s| s.tal_roll,
         special_desc: |s| s.special_desc_kongi,
         deep_warm: |s| s.deep_k3_kongi,
-        dig: None,
+        dig: Some(3),
         touch: [Icon::Butt, Icon::Curl, Icon::Roll],
         launch: false,
     },

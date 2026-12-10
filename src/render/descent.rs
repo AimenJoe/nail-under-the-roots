@@ -24,7 +24,7 @@ pub(super) struct DigClip {
 }
 
 /// `art::DIG_SHEETS`와 같은 차례(캐릭터 표의 `dig`).
-pub(super) const DIG_CLIPS: [DigClip; 3] = [
+pub(super) const DIG_CLIPS: [DigClip; 4] = [
     // Naïl: 0~9 파 들어감 · 10~17 봄 · 18 윙크 · 19~21 돌아섬 · 22~25 뱅글뱅글 · 26~29 가라앉음.
     DigClip {
         dig: 9,
@@ -49,6 +49,14 @@ pub(super) const DIG_CLIPS: [DigClip; 3] = [
         look: &[11, 12, 13, 14, 15, 16, 17, 18, 19],
         spin: &[20, 21, 22, 23],
         sink: 24..30,
+        cells: 30,
+    },
+    // 콩이(0372): 0~9 파 들어감 · 10 고개 듦 · 11~17 보며 윙크 · 18~22 머리부터 파고들며 돈다 · 23~27 회오리 · 28~29 꼬리만.
+    DigClip {
+        dig: 9,
+        look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+        spin: &[23, 24, 25, 26],
+        sink: 27..30,
         cells: 30,
     },
 ];
@@ -401,11 +409,14 @@ mod tests {
         assert_eq!(DIG_CLIPS.len(), art::DIG_SHEETS.len());
         {
             use crate::equipment::Character;
-            for c in [Character::Mole, Character::Momo, Character::Doto] {
+            for c in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
                 assert!(c.def().dig.is_some_and(|d| d < DIG_CLIPS.len()), "{c:?}");
             }
-            // 콩이(0372)는 영상이 오기 전까지 흙만 튄다.
-            assert_eq!(Character::Kongi.def().dig, None);
         }
         let at = |i: usize| i as f32 / DIG_FPS + 0.001;
         for clip in &DIG_CLIPS {

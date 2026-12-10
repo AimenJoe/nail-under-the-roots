@@ -188,10 +188,11 @@ pub const PROP_RIVER_STONE: u32 = 6;
 /// 파 내려가기 영상 그림(0327): 캐릭터 표의 `dig` 번호 차례 — (파일, 칸 안 몸의 가운데). 영상에서 뽑은 30칸 한 줄,
 /// 몸의 가운데를 옛 32칸 그림의 몸 가운데 자리에 맞춘다. 도토는 꼬리가 높아 원본 창을 20px 올려 잘랐다(`dig_ai.py CLIPS`) —
 /// 그만큼(× 배율 0.19 ≈ 4) 몸이 칸 아래에 있다. 칸 차례는 `render/descent.rs DIG_CLIPS`.
-pub const DIG_SHEETS: [(&str, Vec2); 3] = [
+pub const DIG_SHEETS: [(&str, Vec2); 4] = [
     ("art/dig_nail.png", vec2(36.0, 32.0)),
     ("art/dig_momo.png", vec2(36.0, 32.0)),
     ("art/dig_doto.png", vec2(36.0, 36.0)),
+    ("art/dig_kongi.png", vec2(34.0, 33.0)),
 ];
 pub const DIG_W: f32 = 73.0;
 /// 땅 단면 무늬(`strata.png`, 0327 17): 폭(좌우 한 바퀴)·깊이 0 줄(그 위는 땅 위 띠 — 풀과 투명한 하늘)·되풀이 한 장의 키.
@@ -278,8 +279,8 @@ pub const GEAR_CELL: f32 = 16.0;
 /// 칸마다 그림의 키(외곽선 포함). **0 = 아직 그림이 없는 무기** — `draw_gear_art`가 false를 돌려주고 부르는 쪽이 옛 코드 그림을 그린다
 /// (독 발톱 — 자리만 남은 줄). `gear_cells_match_the_sheet`가 시트와 견준다.
 pub const GEAR_H: [f32; 20] = [
-    14.0, 14.0, 14.0, 0.0, 13.0, 14.0, 14.0, 11.0, 12.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0, 0.0,
-    0.0, 0.0, 0.0, 0.0,
+    14.0, 14.0, 14.0, 0.0, 13.0, 14.0, 14.0, 11.0, 12.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0, 10.0,
+    13.0, 11.0, 13.0, 10.0,
 ];
 
 /// 장신구 그림(`assets/art/charms.png`, `tools/art/charms_ai.py`, 사장 2026-12-01): 무기와 같은 틀 — 16칸 한 줄,
@@ -305,9 +306,9 @@ pub const DEN_DRILL: u32 = 4;
 /// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
 pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
 
-/// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 셋 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토).
+/// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 넷 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토)·3 울리는 머리(콩이, 0372).
 /// 재주 나무의 다른 칸은 동작 그림 × 바뀌는 것으로 그리고(`app/tree.rs`), 고유 재주만 물건에 가까워 그림이다.
-pub const SIG_H: [f32; 3] = [15.0, 15.0, 12.0];
+pub const SIG_H: [f32; 4] = [15.0, 15.0, 12.0, 12.0];
 
 thread_local! {
     /// 고유 재주 그림의 약한 손잡이(주인은 `Art::sig`).
@@ -861,7 +862,7 @@ pub fn nail_origin(pos: macroquad::math::Vec2) -> macroquad::math::Vec2 {
 
 /// 새 그림 시트 하나(0206 C3): critters의 돌아온·물든 두 줄을 대신한다. 몸은 Naïl과 같은 크기, 칸은 가장 길게
 /// 뻗는 칸이 들어가게(모모 차기·쓰러짐 28px → 32칸, 도토 달리기·쓰러짐은 꼬리까지 37px → 40칸, 콩이는 길의 주인이라
-/// 키 20px·옆으로 긴 몸 → 32칸, 0217, 토끼풀은 모모보다 크고 덮치기가 36px → 40칸, 0218).
+/// 키 20px·옆으로 긴 몸 → 32칸, 0217 — 플레이어 박치기가 몸을 37px로 뻗어 40칸, 0372, 토끼풀은 모모보다 크고 덮치기가 36px → 40칸, 0218).
 pub struct BigSheet {
     pub file: &'static str,
     pub back: u32,
@@ -897,6 +898,12 @@ pub mod frame {
     pub const DOWN: u32 = 7;
     /// 울기·부르기(대장 chief.png 칸 7, 0216). 큰 시트에서는 쓰러짐과 같은 자리라 대장만 쓴다.
     pub const HOWL: u32 = 7;
+    /// 콩이 플레이어 칸(kongi.png 12~16, 0372): 박치기 들기·박치기·박치기 뒤, 모으기(버팀), 반쯤 말기.
+    pub const KONGI_BUTT_UP: u32 = 12;
+    pub const KONGI_BUTT: u32 = 13;
+    pub const KONGI_BUTT_AFTER: u32 = 14;
+    pub const KONGI_BRACE: u32 = 15;
+    pub const KONGI_HALF: u32 = 16;
 }
 
 pub const BIG_SHEETS: [BigSheet; 20] = [
@@ -923,10 +930,10 @@ pub const BIG_SHEETS: [BigSheet; 20] = [
         file: "art/kongi.png",
         back: KONGI_BACK_ROW,
         tainted: Some(KONGI_ROW),
-        cell: 32.0,
+        cell: 40.0,
         walk4: 8,
         run4: 0,
-        foot: 30.0,
+        foot: 38.0,
     },
     BigSheet {
         file: "art/clover.png",
@@ -1443,7 +1450,7 @@ mod tests {
         item_cells_match(&img, &QUEST_H);
     }
 
-    /// 고유 재주 시트(`sig.png`): 세 칸, 키는 `SIG_H` 그대로.
+    /// 고유 재주 시트(`sig.png`): 네 칸, 키는 `SIG_H` 그대로.
     #[test]
     fn sig_cells_match_the_sheet() {
         let img =
