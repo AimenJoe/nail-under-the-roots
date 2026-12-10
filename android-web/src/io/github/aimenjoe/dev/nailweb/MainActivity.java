@@ -29,7 +29,12 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.graphics.Bitmap;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -39,6 +44,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 public class MainActivity extends Activity implements InputManager.InputDeviceListener {
+    static final String TAG = "NailWeb";
     // 개발판 웹(release/** 를 마지막에 push한 갈래, CLAUDE.md "갈래"). 빌드 때 바꿀 수 있다(tools/android/webview_apk.sh NAIL_WEB_URL).
     static final String URL = "https://dev--nail-under-the-roots.netlify.app/";
 
@@ -152,8 +158,35 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         s.setBuiltInZoomControls(false);
         s.setUserAgentString(s.getUserAgentString() + " NailWebShell/1");
         web.addJavascriptInterface(new Bridge(), "NailPad");
-        web.setWebChromeClient(new WebChromeClient());
+        // 웹의 콘솔·페이지 오류를 logcat(태그 NailWeb)에 — 연기 시험(android-smoke.sh)과 기기 판정 때 본다.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.i(TAG, "console " + m.messageLevel() + " " + m.sourceId() + ":" + m.lineNumber() + " " + m.message());
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                Log.i(TAG, "page start " + url);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                Log.i(TAG, "page done " + url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                Log.w(TAG, "error " + err.getErrorCode() + " " + err.getDescription() + " " + req.getUrl());
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
+                Log.w(TAG, "http " + res.getStatusCode() + " " + req.getUrl());
+            }
+
             // 게임 주소 밖(크레딧·공식 페이지 링크)은 기기의 브라우저로 연다.
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
