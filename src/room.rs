@@ -302,6 +302,24 @@ impl Room {
         hit
     }
 
+    /// `from`에서 `*pos`까지 옮긴 원을 벽에서 밀어낸다 — 한 걸음이 반지름의 반을 넘지 않게 나눠 옮긴다.
+    /// 강타 넉백(초당 500px 넘게)은 한 틱에 9px 넘게 가서, 한 번에 옮기고 밀면 한 칸 두께 벽을 뚫거나
+    /// 벽 네모(가로 줄 단위) 사이로 밀려 박혔다(사장 2026-12-10 "모아서 강공격 했을때 벽에 박혀 버리는 경우").
+    /// 걷기처럼 짧게 움직이면 한 걸음이라 `resolve_circle`과 같다.
+    pub fn sweep_circle(&self, from: Vec2, pos: &mut Vec2, r: f32) -> bool {
+        let delta = *pos - from;
+        let step = (r * 0.5).max(1.0);
+        let n = ((delta.length() / step).ceil() as usize).clamp(1, 64);
+        let mut p = from;
+        let mut hit = false;
+        for _ in 0..n {
+            p += delta / n as f32;
+            hit |= self.resolve_circle(&mut p, r);
+        }
+        *pos = p;
+        hit
+    }
+
     /// `from`에서 `dir`(단위 벡터)로 반지름 `r`인 원이 막히지 않고 갈 수 있는 거리(최대 `max`). 공격 예고 길이에 쓴다.
     pub fn ray_len(&self, from: Vec2, dir: Vec2, r: f32, max: f32) -> f32 {
         let step = 2.0;
@@ -367,4 +385,62 @@ fn push_out_rect(pos: &mut Vec2, r: f32, rect: Rect) -> bool {
         }
     }
     true
+}
+
+#[cfg(test)]
+mod wall_tests {
+    use super::*;
+
+    fn pillar_room() -> Room {
+        let p = crate::map::parse(&[
+            "############",
+            "#..........#",
+            "#.....#....#",
+            "#.....#....#",
+            "#.....#....#",
+            "#.....#....#",
+            "#..........#",
+            "############",
+        ]);
+        Room::from_grid(p.grid, p.props, p.spawn_points)
+    }
+
+    /// 강타 넉백(빠른 몸)이 한 칸 두께 벽에 박히거나 뚫지 않는다(사장 2026-12-10 "모아서 강공격 했을때 벽에 박혀 버리는 경우").
+    #[test]
+    fn fast_knockback_never_lodges_in_a_wall() {
+        let room = pillar_room();
+        let dt = 1.0 / 60.0;
+        let mut bad = Vec::new();
+        for r in [4.0f32, 5.0, 6.0, 8.0] {
+            for speed in [300.0f32, 560.0, 800.0, 1100.0] {
+                for k in 0..64 {
+                    let y = 2.0 * 16.0 + k as f32;
+                    for angle in [-0.6f32, -0.3, 0.0, 0.3, 0.6] {
+                        let mut pos = vec2(4.0 * 16.0, y);
+                        let mut vel = vec2(angle.cos(), angle.sin()) * speed;
+                        for _ in 0..40 {
+                            let from = pos;
+                            pos += vel * dt;
+                            room.sweep_circle(from, &mut pos, r);
+                            crate::combat::apply_friction(&mut vel, dt);
+                        }
+                        if room.is_solid(pos, r - 0.5)
+                            || pos.x > 7.0 * 16.0
+                                && y > 2.0 * 16.0 + r
+                                && y < 6.0 * 16.0 - r
+                                && angle == 0.0
+                        {
+                            bad.push((r, speed, y, angle, pos));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} 박힘/뚫음, 예: {:?}",
+            bad.len(),
+            &bad[..bad.len().min(4)]
+        );
+    }
 }

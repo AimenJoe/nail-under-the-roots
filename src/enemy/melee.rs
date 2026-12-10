@@ -68,6 +68,7 @@ impl Enemy {
         let events = &mut *c.events;
         let sp = self.sp();
         let time = time + dt;
+        let from = self.pos;
         self.pos += dir * sp.dash_speed * dt;
         let r = self.radius();
         let dur = if sp.behavior == Behavior::Momo {
@@ -76,7 +77,7 @@ impl Enemy {
             sp.dash_time
         };
         let before = self.pos;
-        let hit_wall = room.resolve_circle(&mut self.pos, r);
+        let hit_wall = room.sweep_circle(from, &mut self.pos, r);
         if hit_wall && sp.behavior == Behavior::Kongi && self.chain > 0 {
             // 콩이: 벽에 튕긴다(반사 + 플레이어 쪽으로 조금 꺾기). 다 튕기면 아래처럼 어질어질.
             self.chain -= 1;

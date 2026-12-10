@@ -993,11 +993,12 @@ impl Player {
         self.special_buf = (self.special_buf - dt).max(0.0);
         self.item_buf = (self.item_buf - dt).max(0.0);
 
+        let from = self.pos;
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
         let before = self.pos;
-        let bumped = room.resolve_circle(&mut self.pos, r);
+        let bumped = room.sweep_circle(from, &mut self.pos, r);
         if bumped {
             self.roll_wall(self.pos - before);
         }
