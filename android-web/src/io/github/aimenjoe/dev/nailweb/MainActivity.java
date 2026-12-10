@@ -45,6 +45,9 @@ import android.window.OnBackInvokedDispatcher;
 
 public class MainActivity extends Activity implements InputManager.InputDeviceListener {
     static final String TAG = "NailWeb";
+    static final int MAX_RETRIES = 10;
+    static final long RETRY_MS = 3000;
+    int retries;
     // 개발판 웹(release/** 를 마지막에 push한 갈래, CLAUDE.md "갈래"). 빌드 때 바꿀 수 있다(tools/android/webview_apk.sh NAIL_WEB_URL).
     static final String URL = "https://dev--nail-under-the-roots.netlify.app/";
 
@@ -182,6 +185,16 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 Log.w(TAG, "error " + err.getErrorCode() + " " + err.getDescription() + " " + req.getUrl());
+                // 첫 화면을 못 받았으면(켤 때 망이 잠깐 없음 — 서비스 워커 캐시도 아직 없을 때) 조금 뒤 다시 받는다.
+                if (req.isForMainFrame() && retries < MAX_RETRIES) {
+                    retries++;
+                    ui.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            web.loadUrl(URL);
+                        }
+                    }, RETRY_MS);
+                }
             }
 
             @Override
