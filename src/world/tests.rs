@@ -1250,6 +1250,119 @@ fn companion_follows_up_and_together_needs_the_button_beside() {
     assert!(w.enemies.iter().all(|e| e.hp == hp0));
 }
 
+/// 물가 숲의 동행 콩이(0378): 동행은 제 몸의 수를 쓴다 — 함께 치기는 "굴려 보내기": 곁에서 특기 버튼 → 콩이가 앞에서
+/// 몸을 말고, 맞은 공이 보는 쪽으로 굴러 길 위의 적을 한 번씩 밀고 벽에서 멎는다. 길 밖의 적은 그대로.
+#[test]
+fn kongi_companion_rolls_along_the_lane_once_per_foe() {
+    use crate::wild::{Companion, ROLL_ID_BASE};
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let p = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(Companion::new(
+        Who::Kongi,
+        Companion::post(p, vec2(1.0, 0.0)),
+    ));
+    for f in [
+        vec2(30.0, 0.0),
+        vec2(60.0, 3.0),
+        vec2(90.0, -3.0),
+        vec2(40.0, 36.0),
+    ] {
+        let mut e = Enemy::new(Kind::FieldMouse, p + f);
+        e.knotted = true;
+        e.hp = 20;
+        e.max_hp = 20;
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
+    w.player.sp = t::SP_MAX;
+    w.tick(&Actions {
+        special: true,
+        ..Default::default()
+    });
+    assert_eq!(w.hand.fill, 0.0);
+    assert!(w.player.sp_full(), "평소 필살기는 나가지 않았다");
+    assert!(w.companion.unwrap().busy(), "콩이가 몸을 만다");
+    let mut far = p.x;
+    for _ in 0..90 {
+        w.tick(&Actions::default());
+        far = far.max(w.companion.unwrap().pos.x);
+        if !w.companion.unwrap().busy() {
+            break;
+        }
+    }
+    assert!(!w.companion.unwrap().busy(), "벽에서 멎었다");
+    assert!(far > p.x + 100.0, "보는 쪽으로 멀리 굴렀다: {}", far - p.x);
+    assert_eq!(w.stats.together, 1);
+    for (i, e) in w.enemies.iter().enumerate() {
+        if i < 3 {
+            assert_eq!(
+                e.last_hit_by,
+                ROLL_ID_BASE | 1,
+                "길 위의 적 {i}은 한 번 맞았다"
+            );
+            assert!(e.hp <= 20 - t::TOGETHER_DMG);
+            assert!(
+                e.pos.x > p.x + 30.0 + i as f32 * 30.0,
+                "굴러 가는 쪽으로 밀렸다"
+            );
+        } else {
+            assert_eq!(e.hp, 20, "길 밖의 적은 그대로");
+        }
+    }
+}
+
+/// 동행 콩이(0378)는 `weir` 끝부터 물가 숲에 — 둑 허리 끝 디딤돌 자리 곁(같은 높이)에 오면 먼저 가서 앉아 들판의 사람(말린
+/// 콩이)이 되고(오르기는 그 콩이에게 말을 걸어서, 0371), 멀어지면 다시 동행으로 걷는다 — 콩이가 둘 보이지 않는다.
+#[test]
+fn kongi_companion_sits_as_the_step_and_never_doubles() {
+    use crate::lore::{Folk, Lore};
+    use crate::ventures;
+    let mut prof = crate::profile::Profile::default();
+    for id in ["dry", "jam", "ferry", "weir"] {
+        ventures::start(&mut prof, ventures::get(id).unwrap());
+        ventures::finish(&mut prof, ventures::get(id).unwrap());
+    }
+    assert_eq!(
+        crate::lore::companion_at(crate::atlas::WATER, &Lore::of(&prof)),
+        Some(Who::Kongi)
+    );
+    let mut w = World::wild(crate::wild::DAM, Some('g'));
+    w.adv.lore = Lore::of(&prof);
+    w.enemies.clear();
+    let step = w.wild_mark(crate::lore::KONGI_STEP).unwrap();
+    w.player.pos = step + vec2(-24.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    assert_eq!(
+        w.companion.map(|c| c.who),
+        Some(Who::Kongi),
+        "기록대로 선다"
+    );
+    let kongis = |w: &World| {
+        w.folk_here()
+            .iter()
+            .filter(|(f, _)| *f == Folk::Kongi)
+            .count()
+    };
+    for _ in 0..120 {
+        w.tick(&Actions::default());
+    }
+    assert!(w.companion_seated(), "디딤돌 자리에 앉았다");
+    assert_eq!(kongis(&w), 1, "앉은 콩이는 들판의 사람으로 하나");
+    // 둑 밑으로 내려가면(다른 높이) 다시 동행 — 디딤돌 자리의 콩이는 없다.
+    let below = crate::map::cell_center(30, 20);
+    w.player.pos = below;
+    w.player.prev_pos = below;
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert!(!w.companion_seated());
+    assert_eq!(kongis(&w), 0, "동행으로 걷는 동안은 서 있는 콩이가 없다");
+}
+
 /// 나루의 밤 셋째 토막(0366): 섬에 들면 구멍이 열리고(장면 알림), 열린 구멍은 물것을 솟게 하고 물기둥을 쏘며,
 /// 한 스윙은 한 구멍을 한 번 메운다. 셋 다 막으면 솟은 것은 흩어지고 날이 샌다 — 그 뒤 섬 기슭의 배는 나루의 선착으로.
 /// 기슭(나루 쪽)에 남았으면 밤 동안 선착에서 섬으로 건너간다(갇히지 않게).

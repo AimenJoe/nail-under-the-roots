@@ -805,8 +805,17 @@ impl World {
             return Vec::new();
         };
         let isle = self.boat_isle.then(|| self.isle_boat_at()).flatten();
+        // 동행 콩이(0378)는 들판의 사람으로 따로 서지 않는다 — 디딤돌 자리에 가 앉았을 때만 그 자리의 말린 콩이로.
+        let kongi_walks = self.companion.is_some_and(|c| c.who == Who::Kongi);
+        let seated = self.companion_seated();
         crate::lore::stands_at(site, &self.adv.lore)
             .filter_map(|(who, c)| {
+                if who == crate::lore::Folk::Kongi
+                    && kongi_walks
+                    && !(seated && c == crate::lore::KONGI_STEP)
+                {
+                    return None;
+                }
                 // 날이 샌 섬(0366): 나루지기는 젖은 채 섬 기슭의 배에 걸터앉아 있다(W-4 끝) — 나루로 돌아가면 선착 곁 그대로.
                 if who == crate::lore::Folk::Miru {
                     if let Some(b) = isle {

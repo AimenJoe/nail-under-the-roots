@@ -1589,7 +1589,7 @@ pub static PT_BR: Strings = Strings {
     h_read: "Popo lê",
     h_read_d: "Fique ao lado de uma semente que brilha, pegadas ou uma pedra entalhada e aperte atacar: o Popo molha a pata com a água da garrafinha, toca e lê. O que ele lê às vezes leva ao que vem depois. O Popo também erra de vez em quando.",
     h_together: "Atacar juntos",
-    h_together_d: "Com um companheiro junto, o primeiro inimigo que você acerta leva um chute dele em seguida. Golpes na batida e rebatidas enchem a barra das mãos (embaixo da barra do especial). Cheia, aperte especial ao lado do companheiro para atacar juntos — com a Momo, os inimigos em volta sobem e são chutados em fila. Longe dele, sai o seu especial de sempre. Companheiros nunca são atingidos nem caem.",
+    h_together_d: "Com um companheiro junto, o primeiro inimigo que você acerta leva um golpe dele em seguida (a Momo chuta, o Kongi dá uma cabeçada). Golpes na batida e rebatidas enchem a barra das mãos (embaixo da barra do especial). Cheia, aperte especial ao lado do companheiro para atacar juntos — com a Momo, os inimigos em volta sobem e são chutados em fila; com o Kongi, você acerta o Kongi enrolado e ele sai rolando para onde você olha, empurrando cada inimigo no caminho até a parede. Longe dele, sai o seu especial de sempre. Companheiros nunca são atingidos nem caem.",
     h_guard: "Proteger",
     h_guard_d: "Ondas avançam sobre o que você protege. Os carregadores vão até lá, não até você — acerte um no caminho e ele se vira para vir atrás de você. Aguente até o tempo acabar, ou derrube todas as ondas, antes que tudo seja levado, e você protegeu. Mesmo que levem tudo, não há nova tentativa — a história segue.",
     h_diver: "Inimigos na água",

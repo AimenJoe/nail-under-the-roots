@@ -1446,6 +1446,19 @@ pub const TOGETHER_KNOCK: f32 = 260.0;
 pub const TOGETHER_LIFT_SHAKE: f32 = 0.25;
 pub const TOGETHER_HITSTOP: f32 = 0.06;
 pub const TOGETHER_KICK_SHAKE: f32 = 0.35;
+/// 콩이와 함께 치기 "굴려 보내기"(0378): 콩이가 Naïl 앞에서 몸을 말고 맞기까지(그동안 보는 쪽을 고친다).
+pub const TOGETHER_ROLL_DELAY: f32 = 0.22;
+/// 맞은 콩이가 굴러 가는 빠르기·가장 멀리(벽·깊은 물·높이가 다른 곳에서 먼저 멎는다).
+pub const TOGETHER_ROLL_SPEED: f32 = 300.0;
+pub const TOGETHER_ROLL_DIST: f32 = 176.0;
+/// 굴러 가는 공에 닿는 거리(공 가운데 ↔ 적 가운데).
+pub const TOGETHER_ROLL_R: f32 = 16.0;
+/// 지나며 미는 힘(날려 보내 벽에 박는다 — 0267의 날리기).
+pub const TOGETHER_ROLL_KNOCK: f32 = 240.0;
+/// 다 굴러 몸을 펴는 동안.
+pub const TOGETHER_UNROLL: f32 = 0.3;
+/// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 앉으러 가는 거리(같은 높이에서, 0378).
+pub const KONGI_PARK_R: f32 = 56.0;
 
 // ── 2장 T1 걷는 지도·P5 자라는 지도(systems.md S2·S11 T1 · 0332) ──
 /// 지도 위 걸음(px/s). 이웃한 자리 사이가 길 200px 남짓이라 5초쯤(명세 5~10초의 짧은 쪽 — 처음 시험은 느림이 거슬리는지 본다).

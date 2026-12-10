@@ -1589,7 +1589,7 @@ pub static PL: Strings = Strings {
     h_read: "Popo czyta",
     h_read_d: "Stań przy błyszczącym nasionku, śladach albo rzeźbionym kamieniu i naciśnij atak: Popo zwilży łapkę wodą z buteleczki, dotknie i odczyta. To, co odczyta, czasem prowadzi dalej. Popo też czasem się myli.",
     h_together: "Razem",
-    h_together_d: "Gdy masz towarzysza, pierwszego trafionego przez ciebie wroga od razu poprawia kopniakiem. Ciosy w takt i odbicia napełniają pasek rąk (pod paskiem specjału). Gdy jest pełny, naciśnij specjał obok towarzysza, by uderzyć razem — z Momo wrogowie wokół wylatują w górę i odlatują kopnięci w jednej linii. Jeśli nie stoisz obok, wychodzi zwykły specjał. Towarzysze nigdy nie obrywają i nie padają.",
+    h_together_d: "Gdy masz towarzysza, pierwszego trafionego przez ciebie wroga od razu poprawia (Momo kopniakiem, Kongi z byka). Ciosy w takt i odbicia napełniają pasek rąk (pod paskiem specjału). Gdy jest pełny, naciśnij specjał obok towarzysza, by uderzyć razem — z Momo wrogowie wokół wylatują w górę i odlatują kopnięci w jednej linii; z Kongi uderzasz zwiniętego Kongiego, a ten toczy się tam, gdzie patrzysz, spychając wrogów na drodze aż pod ścianę. Jeśli nie stoisz obok, wychodzi zwykły specjał. Towarzysze nigdy nie obrywają i nie padają.",
     h_guard: "Obrona",
     h_guard_d: "Fale ciągną do tego, czego bronisz. Tragarze idą tam, nie do ciebie — uderz jednego po drodze, a zawróci i ruszy na ciebie. Wytrzymaj do końca czasu albo pokonaj wszystkie fale, zanim wszystko zostanie rozkradzione, a obronisz. Nawet gdy wszystko rozkradną, nie ma powtórki — historia toczy się dalej.",
     h_diver: "Wrogowie w wodzie",

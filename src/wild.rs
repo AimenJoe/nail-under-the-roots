@@ -1510,7 +1510,24 @@ pub struct Companion {
     pub kick: Option<f32>,
     /// 막 찬 모습을 보이는 시간.
     pub pose: f32,
+    /// 콩이의 함께 치기(굴려 보내기, 0378): 굴러 가는 중.
+    pub roll: Option<Roll>,
+    /// 굴림에 매긴 수(타 번호를 가른다).
+    pub rolls: u32,
+    /// 다 굴러 몸을 펴는 모습을 보이는 시간.
+    pub unroll: f32,
 }
+
+/// 굴러 가는 말린 콩이(굴려 보내기, 0378): 쪽·남은 거리·이번 굴림의 타 번호(한 적은 한 굴림에 한 번 — `Enemy::last_hit_by`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Roll {
+    pub dir: Vec2,
+    pub left: f32,
+    pub id: u32,
+}
+
+/// 굴림의 타 번호가 플레이어 스윙 번호와 겹치지 않게 맨 윗자리에서 센다.
+pub const ROLL_ID_BASE: u32 = 0xF000_0000;
 
 impl Companion {
     pub fn new(who: crate::world::Who, pos: Vec2) -> Self {
@@ -1523,7 +1540,15 @@ impl Companion {
             dash: None,
             kick: None,
             pose: 0.0,
+            roll: None,
+            rolls: 0,
+            unroll: 0.0,
         }
+    }
+
+    /// 지금 함께 치기 한가운데인가(차기 기다림·굴러 가는 중).
+    pub fn busy(&self) -> bool {
+        self.kick.is_some() || self.roll.is_some()
     }
 
     /// 걸을 때 서는 자리: 플레이어 곁, 보는 쪽의 비스듬히 뒤(포포의 자취와 겹치지 않게 옆으로).

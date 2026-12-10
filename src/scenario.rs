@@ -137,6 +137,8 @@ pub enum Scenario {
     Ch2Stork(bool),
     /// 2장 T3: 모모가 동행으로 곁에서 싸운다, 자는 들쥐 넷(참이면 맞잡은 손 칸이 가득 찬 채).
     Ch2Together(bool),
+    /// 2장 M5: 둑 밑에 동행 콩이(0378) — 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 것 넷이 한 줄로.
+    Ch2KongiTogether,
     /// 2장 T1·P5: 길머리의 바깥에서 든 자리(`2`) — 오른쪽으로 한 걸음이면 걷는 지도. 지도의 모습은 줄의 `prep`이 꾸민 기록.
     Ch2Trailhead,
     /// 2장 M3: 초록 가장자리의 길머리 쪽 어귀(`1`) — 개미 굴 터·비탈·언덕 마루(0335).
@@ -211,7 +213,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 132] = [
+pub const LIST: [Entry; 133] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1131,6 +1133,13 @@ pub const LIST: [Entry; 132] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 콩이와 함께 치기",
+        desc: "콩이를 디딤돌로 둑 위에 오른 기록(`weir` 끝)으로 둑 밑(`P`)에서 — 콩이가 동행이다. 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 들쥐·가재 넷이 한 줄로(하나는 줄 밖 아래). 콩이 곁에서 필살기 버튼 → 콩이가 Naïl 앞에 뛰어들어 몸을 말고(굴러 갈 길이 점선으로), 0.2초 뒤 Naïl이 쳐서 보는 쪽으로 굴러 간다 — 길 위의 적을 하나씩 밀어 벽에 박고 벽에서 멎어 몸을 편다(그동안 방향을 바꾸면 길도 바뀐다). 혼자서는 내가 친 적에게 달려가 박치기(이어 치기). 위로 올라가 둑 허리 동쪽 끝(디딤돌 자리) 곁에 가면 콩이가 먼저 가서 몸을 말고 앉는다 — 말을 걸면 둑 위로. 안내 탭 「함께 치기」. 확인: 굴려 보내기가 손에 붙는지(누르고 겨누는 0.2초), 점선 길이 읽히는지, 박치기가 모모의 차기와 다르게 보이는지, 디딤돌로 가 앉는 게 자연스러운지.",
+        scenario: Scenario::Ch2KongiTogether,
+        prep: Some(prep_c2_water_climbed),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1362,6 +1371,15 @@ fn prep_c2_water_pond(p: &mut crate::profile::Profile) {
 fn prep_c2_water_weir(p: &mut crate::profile::Profile) {
     prep_c2_water_pond(p);
     assert!(crate::ventures::start(
+        p,
+        crate::ventures::get("weir").unwrap()
+    ));
+}
+
+/// "M5 물가 숲: 콩이와 함께 치기": 콩이를 디딤돌로 둑 위에 올랐다(`weir` 끝) — 콩이가 동행(0378).
+fn prep_c2_water_climbed(p: &mut crate::profile::Profile) {
+    prep_c2_water_weir(p);
+    assert!(crate::ventures::finish(
         p,
         crate::ventures::get("weir").unwrap()
     ));
@@ -1635,6 +1653,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Drift => World::wild(crate::wild::DRIFT, None),
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
+        Scenario::Ch2KongiTogether => ch2_kongi_together(),
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
             let mut w = if s == Scenario::Ch2Verge {
                 World::wild(crate::wild::VERGE, Some('1'))
@@ -2145,6 +2164,33 @@ fn ch2_together(full: bool) -> World {
     if full {
         w.hand.fill = 1.0;
     }
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2KongiTogether`(0378): 둑 밑 `P`, 곁에 콩이(동행), 동쪽으로 자는 것 넷(하나는 줄 밖), 손 칸 가득.
+fn ch2_kongi_together() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    let at = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(crate::wild::Companion::new(
+        crate::world::Who::Kongi,
+        crate::wild::Companion::post(at, vec2(1.0, 0.0)),
+    ));
+    for (d, kind) in [
+        (vec2(84.0, 0.0), Kind::FieldMouse),
+        (vec2(108.0, 2.0), Kind::Crayfish),
+        (vec2(132.0, -2.0), Kind::FieldMouse),
+        (vec2(104.0, 40.0), Kind::FieldMouse),
+    ] {
+        let pos = at + d;
+        let mut e = Enemy::new(kind, pos);
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
     w.snap_cam();
     w
 }

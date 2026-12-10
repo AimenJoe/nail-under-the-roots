@@ -1419,15 +1419,57 @@ fn draw_breeze(w: &World, cam: Vec2) {
 /// 2장 T3 동행: 몸(돌아온 모습 줄)과, 손 칸이 가득할 때 머리 위의 표시 — 곁(함께 치기를 열 수 있는 거리)이면 또렷이 뛰고,
 /// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다.
 pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, alpha: f32) {
+    // 디딤돌 자리에 앉은 콩이는 들판의 사람(말린 콩이)으로 그린다(0378).
+    if w.companion_seated() {
+        return;
+    }
     let q = lerp(c.prev_pos, c.pos, alpha);
     let moving = (c.pos - c.prev_pos).length() > 0.05;
-    let lift = if c.pose > 0.0 { -2.0 } else { 0.0 };
+    let lift = if c.pose > 0.0 && c.who != world::Who::Kongi {
+        -2.0
+    } else {
+        0.0
+    };
     let row = match c.who {
         world::Who::Momo => art::MOMO_BLOOM_ROW,
         world::Who::Doto => art::DOTO_ROW + 1,
+        world::Who::Kongi => art::KONGI_BACK_ROW,
         _ => art::RACCOON_ROW,
     };
-    super::actors::draw_critter_at(art, row, q + vec2(0.0, lift), c.face_left, moving, w.time);
+    if c.who == world::Who::Kongi && c.kick.is_some() {
+        draw_roll_lane(w, c.pos, w.player.facing);
+    }
+    // 콩이(0378)는 제 몸짓 칸으로: 말기·구르기는 공, 다 굴러 펴는 동안은 반쯤 만 칸, 이어 치기는 박치기.
+    let kongi = (c.who == world::Who::Kongi)
+        .then(|| {
+            use art::frame as F;
+            if c.kick.is_some() {
+                Some(F::BALL)
+            } else if c.roll.is_some() {
+                Some(F::BALL + ((w.time * 16.0) as u32) % 2)
+            } else if c.unroll > 0.0 {
+                Some(F::KONGI_HALF)
+            } else if c.pose > 0.0 {
+                Some(F::KONGI_BUTT)
+            } else {
+                None
+            }
+        })
+        .flatten();
+    match kongi.and_then(|f| art.critter(f, row)) {
+        Some(cell) => {
+            let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
+            cell.draw(feet, Vec2::ONE, c.face_left, WHITE);
+        }
+        None => super::actors::draw_critter_at(
+            art,
+            row,
+            q + vec2(0.0, lift),
+            c.face_left,
+            moving,
+            w.time,
+        ),
+    }
     if w.hand.full() {
         let near = c.beside(w.player.pos);
         let bob = if near {
@@ -1443,6 +1485,33 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
             let col = Color::new(col.r, col.g, col.b, a);
             draw_rectangle(top.x + dx - 1.0, top.y - 2.0, 2.0, 4.0, col);
             draw_rectangle(top.x + dx - 2.0, top.y - 1.0, 4.0, 2.0, col);
+        }
+    }
+}
+
+/// 굴려 보내기의 길(0378): 콩이가 몸을 만 동안 굴러 갈 길을 점선으로 — 벽·깊은 물·높이가 다른 곳에서 끊긴다.
+/// 띠 예고(받아침)와 헷갈리지 않게 면 없이 손 칸 빛의 점만. 점은 불투명으로(반투명 복숭아색은 풀 위에서 올리브색이 된다 —
+/// KB `guides/pixel-art-without-an-artist.md`), 멀어질수록 점 사이를 벌려 옅어 보이게.
+fn draw_roll_lane(w: &World, from: Vec2, facing: Vec2) {
+    let dir = facing.normalize_or(vec2(1.0, 0.0));
+    let mut at = from;
+    let mut gone = 0.0;
+    let mut next_dot = 8.0;
+    while gone < crate::tuning::TOGETHER_ROLL_DIST {
+        let next = at + dir * 4.0;
+        if w.room.is_solid(next, 4.0) || !w.room.same_level(at, next) {
+            break;
+        }
+        at = next;
+        gone += 4.0;
+        if gone >= next_dot {
+            let q = (at + vec2(0.0, 4.0)).round();
+            draw_rectangle(q.x, q.y, 2.0, 1.0, world::HAND_GLOW);
+            next_dot += if gone < crate::tuning::TOGETHER_ROLL_DIST * 0.5 {
+                8.0
+            } else {
+                12.0
+            };
         }
     }
 }

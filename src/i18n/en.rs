@@ -1589,7 +1589,7 @@ pub static EN: Strings = Strings {
     h_read: "Popo reads",
     h_read_d: "Stand beside a glinting seed, footprints or a carved stone and press attack: Popo wets a paw with water from the bottle, touches it and reads it. What Popo reads sometimes leads to what comes next. Popo gets it wrong now and then.",
     h_together: "Striking together",
-    h_together_d: "With a companion along, the first foe you hit gets a follow-up kick from them. On-beat swings and parries fill the hand gauge (under the special gauge). When it's full, press special beside your companion to strike together — with Momo, foes around you are lifted, then kicked away in a line. If you're not beside them, your usual special comes out. Companions are never hit and never fall.",
+    h_together_d: "With a companion along, the first foe you hit gets a follow-up from them (Momo kicks, Kongi headbutts). On-beat swings and parries fill the hand gauge (under the special gauge). When it's full, press special beside your companion to strike together — with Momo, foes around you are lifted, then kicked away in a line; with Kongi, you knock the curled-up Kongi rolling the way you face, shoving every foe in its path into the wall. If you're not beside them, your usual special comes out. Companions are never hit and never fall.",
     h_guard: "Guarding",
     h_guard_d: "Waves close in on what you're guarding. Carriers go for it, not for you — hit one on its way and it turns to come after you. Hold out until time runs out, or clear every wave, before all the guard slots are robbed and you've kept it safe. Even if it's robbed, there's no retry — the story carries on.",
     h_diver: "Foes in the water",

@@ -1,5 +1,7 @@
 //! 2장 T3 동행과 함께 치기(`docs/chapter-2/systems.md` S11 T3 · S7b · 0331): 곁에서 걷는 동행, 이어 치기,
-//! 맞잡은 손 칸, 함께 치기(모모 — 차올려 받기). 동행은 맞지 않고, 노려지지 않고, 쓰러지지 않는다.
+//! 맞잡은 손 칸, 함께 치기. 동행은 맞지 않고, 노려지지 않고, 쓰러지지 않는다.
+//! 동행은 저마다 제 몸의 수를 쓴다(0378): 모모 — 이어 차기·차올려 받기, 콩이 — 이어 박치기·굴려 보내기
+//! (1장에서 플레이어로 쓰는 웅크리기·구르기·박치기와 같은 몸짓).
 
 use super::*;
 
@@ -11,7 +13,7 @@ impl World {
     /// (평소 필살기가 같이 나가지 않게). 곁이 아니면 아무것도 하지 않는다(평소 필살기 — 낀 손은 배운 손이 생길 때).
     pub(super) fn together_press(&mut self, a: &Actions) -> Option<Actions> {
         let mut c = self.companion?;
-        if a.special && c.kick.is_some() {
+        if a.special && c.busy() {
             // 함께 치기 한가운데: 한 프레임에 로직이 두 번 돌면 같은 누름이 다시 온다 — 평소 필살기로 새지 않게 먹는다.
             let mut a = *a;
             a.special = false;
@@ -22,12 +24,37 @@ impl World {
             || !c.beside(self.player.pos)
             || !self.player.is_alive()
             || !self.player.on_foot()
+            || self.aboard
+            || self.companion_seated()
         {
             return None;
         }
         self.hand.fill = 0.0;
-        // Naïl이 발밑 흙을 터뜨려 둘레의 적을 띄운다(묶어 둔다) — 차는 것은 모모.
         let p = self.player.pos;
+        let f = self.player.facing.normalize_or(vec2(1.0, 0.0));
+        if c.who == Who::Kongi {
+            // 콩이는 Naïl 앞에 뛰어들어 몸을 만다 — Naïl이 그 등딱지를 쳐서 굴려 보낸다(`tick_companion`).
+            let front = p + f * 12.0;
+            c.pos = if self.room.is_solid(front, 4.0) {
+                p
+            } else {
+                front
+            };
+            c.prev_pos = c.pos;
+            c.face_left = f.x < 0.0;
+            c.dash = None;
+            c.roll = None;
+            c.kick = Some(t::TOGETHER_ROLL_DELAY);
+            self.companion = Some(c);
+            self.juice.audio.play(sfx::Id::Dodge);
+            burst(&mut self.juice.fx, c.pos, 5, DIRT, 45.0);
+            self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
+            self.note_cheer();
+            let mut a = *a;
+            a.special = false;
+            return Some(a);
+        }
+        // 모모: Naïl이 발밑 흙을 터뜨려 둘레의 적을 띄운다(묶어 둔다) — 차는 것은 모모.
         for e in &mut self.enemies {
             if e.alive
                 && e.hittable()
@@ -40,7 +67,7 @@ impl World {
             }
         }
         // 모모는 Naïl의 등 뒤로 뛰어든다.
-        c.pos = p - self.player.facing.normalize_or(vec2(1.0, 0.0)) * 14.0;
+        c.pos = p - f * 14.0;
         c.dash = None;
         c.kick = Some(t::TOGETHER_KICK_DELAY);
         self.companion = Some(c);
@@ -50,14 +77,48 @@ impl World {
         clods(&mut self.juice.fx, p, 10, DIRT, 110.0);
         self.juice.audio.play(sfx::Id::Emerge);
         self.juice.feel.add_trauma(t::TOGETHER_LIFT_SHAKE);
-        // 지키기 동안 처음이면 숨어 있던 포포가 한마디(H-4, 0347) — 차기가 끝난 뒤에 튼다(`together_kick`).
+        self.note_cheer();
+        let mut a = *a;
+        a.special = false;
+        Some(a)
+    }
+
+    /// 지키기 동안 처음이면 숨어 있던 포포가 한마디(H-4, 0347) — 함께 친 뒤에 튼다(`together_landed`).
+    fn note_cheer(&mut self) {
         if let Some(g) = self.guard.as_mut().filter(|g| g.live() && !g.cheered) {
             g.cheered = true;
             self.cheer_due = true;
         }
-        let mut a = *a;
-        a.special = false;
-        Some(a)
+    }
+
+    /// 함께 친 순간(모모의 차기·Naïl이 콩이를 친 때): 셈과 포포의 한마디.
+    fn together_landed(&mut self) {
+        self.stats.together += 1;
+        if std::mem::take(&mut self.cheer_due) {
+            self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
+                crate::adventure::GuardBeat::Together,
+            ));
+        }
+    }
+
+    /// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 가는 때(0378): 플레이어가 같은 높이에서 그 자리 곁에 오면 콩이가 먼저 가서
+    /// 몸을 만다 — 오르는 것은 그 자리의 말린 콩이에게 말을 걸어서(`lore::KONGI_STEP`, 0371). 그 자리.
+    pub(crate) fn kongi_park(&self) -> Option<Vec2> {
+        let c = self.companion.as_ref()?;
+        if c.who != Who::Kongi || c.busy() {
+            return None;
+        }
+        let step = self.wild_mark(crate::lore::KONGI_STEP)?;
+        let p = self.player.pos;
+        (p.distance(step) < t::KONGI_PARK_R && self.room.same_level(p, step)).then_some(step)
+    }
+
+    /// 동행이 디딤돌 자리에 앉아 있다 — 그동안은 들판의 사람(말린 콩이)으로 보이고 동행은 그리지 않는다.
+    pub fn companion_seated(&self) -> bool {
+        match (self.kongi_park(), self.companion.as_ref()) {
+            (Some(step), Some(c)) => c.pos.distance(step) < 1.5,
+            _ => false,
+        }
     }
 
     /// 플레이어가 맞혔다(손 타격, 탄 빼고): 박자 맞춘 타면 손 칸이 차고, 동행이 곁이면 맞은 적을 이어 찬다.
@@ -67,8 +128,9 @@ impl World {
             self.hand.add(t::HAND_BEAT);
         }
         if c.follow_cd <= 0.0
-            && c.kick.is_none()
+            && !c.busy()
             && c.dash.is_none()
+            && self.kongi_park().is_none()
             && c.pos.distance(at) < t::COMP_FOLLOW_R
         {
             c.dash = Some((at, t::COMP_FOLLOW_DELAY));
@@ -90,17 +152,82 @@ impl World {
         c.prev_pos = c.pos;
         c.follow_cd = (c.follow_cd - dt).max(0.0);
         c.pose = (c.pose - dt).max(0.0);
+        c.unroll = (c.unroll - dt).max(0.0);
         let p = self.player.pos;
         let facing = self.player.facing.normalize_or(vec2(1.0, 0.0));
+        if self.aboard {
+            // 나룻배(0367): 동행은 배에 같이 탄다 — 고물 쪽에 앉는다(콩이는 물에 들어가지 않는다).
+            if let Some(b) = self.pilot {
+                let back = if b.face_left { 9.0 } else { -9.0 };
+                let (now, _) = crate::wild::Pilot::seat(b.pos, b.face_left);
+                let (was, _) = crate::wild::Pilot::seat(b.prev, b.face_left);
+                c.pos = now + vec2(back, -1.0);
+                c.prev_pos = was + vec2(back, -1.0);
+                c.face_left = b.face_left;
+            }
+            c.kick = None;
+            c.roll = None;
+            c.dash = None;
+            self.companion = Some(c);
+            return;
+        }
         if let Some(k) = c.kick {
             if k - dt > 0.0 {
                 c.kick = Some(k - dt);
             } else {
                 c.kick = None;
-                c.pose = 0.3;
                 c.face_left = facing.x < 0.0;
-                self.together_kick(c.pos, facing, deaths);
+                if c.who == Who::Kongi {
+                    c.rolls = c.rolls.wrapping_add(1);
+                    c.roll = Some(crate::wild::Roll {
+                        dir: facing,
+                        left: t::TOGETHER_ROLL_DIST,
+                        id: crate::wild::ROLL_ID_BASE | (c.rolls & 0x0FFF_FFFF),
+                    });
+                    self.together_swat(c.pos, facing);
+                } else {
+                    c.pose = 0.3;
+                    self.together_kick(c.pos, facing, deaths);
+                }
             }
+        } else if let Some(mut r) = c.roll {
+            // 굴려 보내기: 4px씩 나아가며(벽을 뚫지 않게) 닿는 적을 한 번씩 민다.
+            let mut go = t::TOGETHER_ROLL_SPEED * dt;
+            let mut wall = false;
+            while go > 0.0 && r.left > 0.0 {
+                let s = go.min(4.0).min(r.left);
+                let next = c.pos + r.dir * s;
+                if self.room.is_solid(next, 4.0) || !self.room.same_level(c.pos, next) {
+                    wall = true;
+                    break;
+                }
+                c.pos = next;
+                r.left -= s;
+                go -= s;
+                self.roll_hits(c.pos, r, deaths);
+            }
+            if r.dir.x.abs() > 0.3 {
+                c.face_left = r.dir.x < 0.0;
+            }
+            if wall || r.left <= 0.0 {
+                c.roll = None;
+                c.unroll = t::TOGETHER_UNROLL;
+                if wall {
+                    self.juice.audio.play(sfx::Id::WallHit);
+                    self.juice.feel.add_trauma(t::ROLL_WALL_SHAKE);
+                    self.juice.fx.push(ring(c.pos, 3.0, 16.0, 0.2, DIRT));
+                    burst(&mut self.juice.fx, c.pos, 8, DIRT, 100.0);
+                } else {
+                    self.juice.fx.push(ring(c.pos, 2.0, 9.0, 0.16, DIRT));
+                }
+            } else {
+                c.roll = Some(r);
+                if ((self.time * 60.0) as u32).is_multiple_of(4) {
+                    burst(&mut self.juice.fx, c.pos + vec2(0.0, 4.0), 1, DIRT, 30.0);
+                }
+            }
+        } else if c.unroll > 0.0 {
+            // 몸을 펴는 동안은 그 자리.
         } else if let Some((at, left)) = c.dash {
             let d = at - c.pos;
             let step = t::COMP_SPEED * 2.2 * dt;
@@ -118,13 +245,15 @@ impl World {
                 self.companion_kick(c.pos, at, deaths);
             }
         } else {
-            let post = crate::wild::Companion::post(p, facing);
+            // 걸을 때 서는 자리 — 동행 콩이는 둑 허리 끝에서 디딤돌 자리로 먼저 간다(`kongi_park`).
+            let parked = self.kongi_park();
+            let post = parked.unwrap_or(crate::wild::Companion::post(p, facing));
             let d = post - c.pos;
             if d.length() > t::TAIL_FAR {
                 // 멀리 떨어졌다(화면 밖): 곁에 다시 선다.
                 c.pos = post;
                 c.prev_pos = post;
-            } else if d.length() > 2.0 {
+            } else if d.length() > if parked.is_some() { 0.0 } else { 2.0 } {
                 c.pos += d.normalize() * (t::COMP_SPEED * dt).min(d.length());
                 if d.x.abs() > 0.3 {
                     c.face_left = d.x < 0.0;
@@ -193,15 +322,64 @@ impl World {
         }
         self.juice.fx.push(ring(from, 3.0, 20.0, 0.2, HAND_GLOW));
         self.juice.audio.play(sfx::Id::Impact);
-        self.stats.together += 1;
-        if std::mem::take(&mut self.cheer_due) {
-            self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
-                crate::adventure::GuardBeat::Together,
-            ));
-        }
+        self.together_landed();
         if any {
             self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
             self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
+        }
+    }
+
+    /// 굴려 보내기의 첫 타: Naïl이 말린 콩이를 쳐 보낸다(소리·빛·셈 — 미는 것은 굴러 가는 공, `roll_hits`).
+    fn together_swat(&mut self, at: Vec2, dir: Vec2) {
+        self.juice.audio.play(sfx::Id::Impact);
+        self.juice.fx.push(ring(at, 3.0, 20.0, 0.2, HAND_GLOW));
+        spray(&mut self.juice.fx, at, dir, 5, HAND_GLOW, 140.0);
+        burst(&mut self.juice.fx, at, 8, DIRT, 110.0);
+        self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
+        self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
+        self.together_landed();
+    }
+
+    /// 굴러 가는 공이 닿은 적들(한 굴림에 한 번): 피해 + 굴러 가는 쪽으로 날려 벽에 박는다(0267의 날리기). 주인은 빼고.
+    fn roll_hits(&mut self, at: Vec2, r: crate::wild::Roll, deaths: &mut Vec<(Vec2, Kind)>) {
+        let mut any = false;
+        for e in &mut self.enemies {
+            if !(e.alive
+                && e.hittable()
+                && !e.is_boss()
+                && e.last_hit_by != r.id
+                && e.pos.distance(at) < t::TOGETHER_ROLL_R
+                && self.room.same_level(at, e.pos))
+            {
+                continue;
+            }
+            any = true;
+            e.last_hit_by = r.id;
+            // 공의 길에서 옆으로 비켜 있던 적은 조금 옆으로도(줄줄이 같은 자리에 쌓이지 않게).
+            let side = e.pos - at;
+            let off = vec2(-r.dir.y, r.dir.x);
+            let dir = (r.dir + off * off.dot(side).signum() * 0.25).normalize_or(r.dir);
+            e.hurt(t::TOGETHER_DMG, dir, t::TOGETHER_ROLL_KNOCK, 0.3);
+            if e.alive {
+                e.launched = t::LAUNCH_TIME;
+                e.bowl_cd = t::BOWL_CD;
+                e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+            } else {
+                enemy_down(
+                    &mut self.juice.fx,
+                    &mut self.juice.audio,
+                    &mut self.juice.feel,
+                    &mut self.stats.kills,
+                    deaths,
+                    e,
+                    enemy_color(e.kind),
+                );
+            }
+            spray(&mut self.juice.fx, e.pos, dir, 5, HAND_GLOW, 150.0);
+        }
+        if any {
+            self.juice.audio.play(sfx::Id::EnemyHit);
+            self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP * 0.5);
         }
     }
 }

@@ -269,10 +269,19 @@ pub fn board_at(site: usize, l: &Lore) -> bool {
 }
 
 /// 이 자리의 들판에 함께 걷는 이(S11 T3 "사건이 정한 때부터 그 지역이 풀릴 때까지"): 언덕은 `herd`가 시작되면 모모,
-/// 황새 일이 끝나면 떠난다. 월드는 이것으로 동행을 세운다(`World::sync_companion`).
+/// 황새 일이 끝나면 떠난다. 물가 숲은 콩이를 디딤돌로 둑 위에 오르면(`weir` 끝, `regions.md` "콩이가 동행이 된다")
+/// 콩이, 둑 목수 일이 끝나면(`beaver` 끝) 떠난다(0378). 월드는 이것으로 동행을 세운다(`World::sync_companion`).
 pub fn companion_at(site: usize, l: &Lore) -> Option<crate::world::Who> {
-    (site == HILL && l.stage("herd") >= Stage::Doing && l.stage("stork") < Stage::Done)
-        .then_some(crate::world::Who::Momo)
+    use crate::world::Who;
+    match site {
+        HILL if l.stage("herd") >= Stage::Doing && l.stage("stork") < Stage::Done => {
+            Some(Who::Momo)
+        }
+        WATER if l.stage("weir") == Stage::Done && l.stage("beaver") < Stage::Done => {
+            Some(Who::Kongi)
+        }
+        _ => None,
+    }
 }
 
 /// 이 자리의 주인(황새)이 지금 어떤가(0349) — 월드가 이것으로 주인을 세운다(`World::sync_keeper`).
