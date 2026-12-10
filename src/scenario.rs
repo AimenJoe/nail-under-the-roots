@@ -141,6 +141,10 @@ pub enum Scenario {
     Ch2KongiTogether,
     /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
     Ch2DaruHalf,
+    /// 2장 M5: 다루가 막 꼬리를 내린 채(0374) — 첫 틱에 `beaver`가 끝나 W-7(물문)이 튼다.
+    Ch2DaruGate,
+    /// 2장 M5: 물문이 난 둑(0374) — 물이 빠진 서쪽 못가, 돌기둥 앞에.
+    Ch2Pillar,
     /// 2장 T1·P5: 길머리의 바깥에서 든 자리(`2`) — 오른쪽으로 한 걸음이면 걷는 지도. 지도의 모습은 줄의 `prep`이 꾸민 기록.
     Ch2Trailhead,
     /// 2장 M3: 초록 가장자리의 길머리 쪽 어귀(`1`) — 개미 굴 터·비탈·언덕 마루(0335).
@@ -215,7 +219,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 135] = [
+pub const LIST: [Entry; 137] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1156,6 +1160,20 @@ pub const LIST: [Entry; 135] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 물문",
+        desc: "다루와 싸우는 기록(`beaver` 하는 중)으로, 다루가 막 꼬리를 내린 마당에서 — 첫 틱에 `beaver`가 끝나고 W-7: 새끼 셋이 다루 뒤에 붙는다 → \"헐지 않을게요.\" → 포포 \"문을 내자.\" → 다들 콩이를 본다 → 물문 그림 → 카메라가 둑 밑 개울 머리로, 물문이 열려 물이 쏟아진다 → 미루와 다루 \"번갈아.\" → 나루의 모모 \"왔다!\". 장면이 끝나면 서쪽 못가의 물이 빠진다(물결 0.5초 → 1.5초). 확인: 물문의 자리(개울 머리)가 읽히는지, 빠진 못가로 걸어 들어갈 수 있는지, 건너뛰어도 물문이 나 있는지.",
+        scenario: Scenario::Ch2DaruGate,
+        prep: Some(prep_c2_water_beaver),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 못 바닥의 기둥",
+        desc: "다루가 풀린 기록(`beaver` 끝)으로 물이 빠진 서쪽 못가에서 — 북쪽 바로 위에 진흙을 뒤집어쓴 돌기둥과 썩은 말뚝 셋, 둑 밑 개울 머리엔 열린 물문. 기둥 곁에서 버튼: 포포가 읽고 W-8 — \"여긴 병 필요 없네.\" → 진흙을 걷어 낸다 → \"선 셋, 물방울 하나.\" → \"이건 위를 보고 있어.\" → 카메라가 못 너머 북쪽으로 → 다루 \"잘 지었어.\" `pillar`가 끝나 걷는 지도에 수관 마을이 보이고 물가–수관 뱃길이 열린다(아직 들어갈 수는 없다 — \"나중에\"). 확인: 기둥이 읽을 것으로 보이는지, 새김의 \"위로 오르는 금\"이 보이는지, 걷는 지도에 새 자리.",
+        scenario: Scenario::Ch2Pillar,
+        prep: Some(prep_c2_water_beaten),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1407,6 +1425,15 @@ fn prep_c2_water_beaver(p: &mut crate::profile::Profile) {
     assert!(crate::lore::record_keeper_near(
         p,
         Some(crate::atlas::WATER)
+    ));
+}
+
+/// "M5 물가 숲: 못 바닥의 기둥": 다루가 풀렸다(`beaver` 끝, 0374).
+fn prep_c2_water_beaten(p: &mut crate::profile::Profile) {
+    prep_c2_water_beaver(p);
+    assert!(crate::ventures::finish(
+        p,
+        crate::ventures::get("beaver").unwrap()
     ));
 }
 
@@ -1680,6 +1707,24 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
         Scenario::Ch2DaruHalf => ch2_daru_half(),
+        Scenario::Ch2DaruGate => {
+            let mut w = ch2_daru_half();
+            for e in w.enemies.iter_mut().filter(|e| e.kind == Kind::Beaver) {
+                e.hp = 1;
+                e.spent = true;
+                e.roused = false;
+            }
+            w
+        }
+        Scenario::Ch2Pillar => {
+            let mut w = World::wild(crate::wild::DAM, Some('j'));
+            let at = crate::map::cell_center(7, 13);
+            w.player.pos = at;
+            w.player.prev_pos = at;
+            w.player.facing = vec2(0.0, -1.0);
+            w.snap_cam();
+            w
+        }
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
             let mut w = if s == Scenario::Ch2Verge {
                 World::wild(crate::wild::VERGE, Some('1'))
@@ -4436,6 +4481,13 @@ mod tests {
                     && at.x < 11.0 * 16.0
                 {
                     assert!(!to_start.reaches(*at), "허리 서쪽은 찬 물 너머");
+                    continue;
+                }
+                // 서쪽 못가와 돌기둥(0374)은 물문이 나기 전엔 찬 물 너머.
+                if region == crate::wild::DAM
+                    && matches!(*m, crate::wild::EBB_MARK | crate::wild::PILLAR_MARK)
+                {
+                    assert!(!to_start.reaches(*at), "못가는 물문 전엔 물 너머");
                     continue;
                 }
                 // 나루 동쪽 기슭(둑길로 돌아오면 서는 `5`)은 배로만.

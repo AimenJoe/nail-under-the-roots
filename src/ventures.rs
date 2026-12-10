@@ -2,7 +2,7 @@
 //! 진행은 기록에서 계산한다(`quests.rs`의 방식 — 월드는 기록을 모른다). 월드는 일어난 일(`Fact`)만 알리고,
 //! 앱이 `finish_on`으로 기록을 고친다. 아이디는 `docs/chapter-2/regions.md`의 표 — 바꾸지 않는다(0041).
 
-use crate::atlas::{self, Know, HEAD, HILL, VERGE, WATER};
+use crate::atlas::{self, Know, CANOPY, HEAD, HILL, VERGE, WATER};
 use crate::profile::Profile;
 
 /// 월드가 알리는 일(사건을 끝내는 것). 기록을 모르는 월드가 내고, 어느 사건인지는 표가 고른다.
@@ -40,7 +40,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 11] = [
+pub const VENTURES: [Venture; 12] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -151,6 +151,17 @@ pub const VENTURES: [Venture; 11] = [
         keeper: true,
         reveals: &[],
         opens: &[],
+    },
+    // 못 바닥의 기둥(W-8, 0374): 물문이 나 빠진 서쪽 못가의 돌기둥을 읽으면 시작하고 그 자리에서 끝난다(`mark`처럼) —
+    // 위를 가리키는 금 → 못 너머의 큰 나무들(수관 마을이 보인다), 뱃길이 열린다.
+    Venture {
+        id: "pillar",
+        site: WATER,
+        after: Some("beaver"),
+        ends: None,
+        keeper: false,
+        reveals: &[(CANOPY, Know::Seen)],
+        opens: &["water-canopy"],
     },
 ];
 

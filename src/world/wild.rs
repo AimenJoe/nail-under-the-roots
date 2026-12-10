@@ -106,6 +106,13 @@ impl World {
             w.room
                 .bed
                 .extend(l.flood.basins.iter().flat_map(|b| b.cells.iter().copied()));
+            // 물문 뒤 빠지는 못가(0374)도 밑은 진흙 바닥 — 돌기둥 칸까지.
+            if let Some(e) = l.ebb.as_ref() {
+                w.room
+                    .bed
+                    .extend(e.basins.iter().flat_map(|b| b.cells.iter().copied()));
+            }
+            w.room.bed.extend(l.pillar);
         }
         w.room.bed.extend(w.room.streams.iter().map(|(c, _)| *c));
         w.docks = wild::docks(r.rows);
@@ -399,6 +406,13 @@ impl World {
         // 주인이 주저앉은 지역(0349 · `regions.md` 풀린 뒤): 맴돌던 바람 고리가 사라진다.
         if self.has_fact(Fact::KeeperCalm) {
             self.room.wind = None;
+            // 다루가 풀린 둑(0374): 물문이 나 있고 서쪽 못가는 빠진 채.
+            if let Some(l) = self.lodge.as_mut() {
+                if !l.gate_open {
+                    l.open_gate(true);
+                    self.wild_walls();
+                }
+            }
         }
         // 다루의 물벽에 둘이 떠내려가며(W-3) 개울 아래의 통나무 더미도 쓸려 갔다 — 아랫마을에서 나루로 걸어 내려간다.
         if self.has_fact(Fact::Washed) {

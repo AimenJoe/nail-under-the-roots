@@ -559,6 +559,8 @@ pub(super) fn draw_reads(w: &World) {
             }
         } else if crate::lore::BLOOMS.contains(&i) {
             // 언덕 꽃(0354): 그림은 씨앗 자리의 자람이 맡는다(아래) — 반짝만.
+        } else if i == crate::lore::PILLAR {
+            // 못 바닥의 돌기둥(0374): 몸은 정렬 그리기(`Drawable::Pillar`) — 반짝만.
         } else if i == crate::lore::JAM {
             // 둑 밑의 걸린 가지 더미(W-3): 언덕에서 떠내려온 우리 가지 셋이 물목 밑에 엉겨 있다 — 늘(물목은 `weir`까지 막혀 있다).
             draw_branch_pile(c);
@@ -2109,7 +2111,14 @@ thread_local! {
 /// 물결이 이는 동안(예고)은 테두리가 깜박인다: 물이 차오를 묶음은 옅게 비치고, 빠질 묶음은 숨 쉬듯 옅어졌다 돌아온다.
 pub(super) fn draw_basins(w: &World) {
     // 다루네 마당의 차오르는 물(0373)도 같은 틀(물목 없는 묶음 하나).
-    for s in w.sluices.iter().chain(w.lodge.as_ref().map(|l| &l.flood)) {
+    // 물문 뒤 빠지는 서쪽 못가(0374)도.
+    let lodge = w.lodge.as_ref();
+    for s in w
+        .sluices
+        .iter()
+        .chain(lodge.map(|l| &l.flood))
+        .chain(lodge.and_then(|l| l.ebb.as_ref()))
+    {
         draw_basin_set(s);
     }
 }
@@ -2231,6 +2240,98 @@ pub(super) fn draw_lodge_ground(w: &World) {
         draw_trunk(tr);
     }
     draw_lodge_house(l.house(), w.time);
+    if let Some(g) = l.gate.filter(|_| l.gate_open) {
+        draw_water_gate(g, w.time);
+    }
+}
+
+const SPILL: Color = Color::new(0.30, 0.56, 0.70, 1.0);
+const SPILL_LIT: Color = Color::new(0.72, 0.88, 0.94, 1.0);
+const SPILL_DEEP: Color = Color::new(0.17, 0.36, 0.48, 1.0);
+
+/// 물문(W-7, 0374): 둑 옆면에 난 문 — 판자가 들려 있고(`WATER_GATE_OPEN`), 어두운 문 안에서 물이 개울 바닥으로 쏟아진다
+/// (불투명 물빛 띠 + 아래로 흐르는 밝은 물결 줄, 바닥에서 튀는 물방울 둘). 그림이 없으면 코드 문틀.
+fn draw_water_gate(feet: Vec2, t: f32) {
+    let f = feet.round();
+    if !water_art(crate::art::WATER_GATE_OPEN, f) {
+        draw_rectangle(f.x - 14.0, f.y - 24.0, 28.0, 24.0, LOG_BARK_DARK);
+        draw_rectangle(f.x - 12.0, f.y - 22.0, 24.0, 22.0, LOG_BARK);
+        draw_rectangle(
+            f.x - 7.0,
+            f.y - 12.0,
+            14.0,
+            12.0,
+            Color::new(0.12, 0.08, 0.10, 1.0),
+        );
+    }
+    // 문 안(어두운 자리, 그림의 아래 가운데 14×12)에서 쏟아지는 물: 문턱부터 개울 바닥 한 칸 아래까지.
+    let (x0, top, bot) = (f.x - 6.0, f.y - 9.0, f.y + 14.0);
+    draw_rectangle(x0, top, 12.0, bot - top, SPILL);
+    draw_rectangle(x0, top, 1.0, bot - top, SPILL_DEEP);
+    draw_rectangle(x0 + 11.0, top, 1.0, bot - top, SPILL_DEEP);
+    for k in 0..4 {
+        let y = top + ((t * 30.0 + k as f32 * 6.0) % (bot - top)).floor();
+        let x = x0 + 2.0 + ((k * 3) % 8) as f32;
+        draw_rectangle(x, y, 1.0, 3.0, SPILL_LIT);
+    }
+    // 떨어지는 자리의 물보라: 양옆으로 번갈아 튀는 점 둘.
+    let hop = ((t * 6.0).sin() * 1.5).round();
+    draw_rectangle(x0 - 2.0, bot - 2.0 - hop, 2.0, 2.0, SPILL_LIT);
+    draw_rectangle(x0 + 12.0, bot - 2.0 + hop, 2.0, 2.0, SPILL_LIT);
+}
+
+const PILLAR_STONE: Color = Color::new(0.55, 0.56, 0.52, 1.0);
+const PILLAR_LIT: Color = Color::new(0.70, 0.71, 0.65, 1.0);
+const PILLAR_DARK: Color = Color::new(0.38, 0.39, 0.37, 1.0);
+const PILLAR_EDGE: Color = Color::new(0.22, 0.23, 0.22, 1.0);
+const MUD: Color = Color::new(0.33, 0.25, 0.17, 1.0);
+const POST: Color = Color::new(0.36, 0.25, 0.15, 1.0);
+const POST_DARK: Color = Color::new(0.22, 0.15, 0.09, 1.0);
+
+/// 못 바닥의 돌기둥(W-8, 0374 — 코드 그림, 불투명 색만): 발밑 진흙 자국 위로 선 네모난 돌기둥(왼쪽에서 빛 — 왼 면 밝고
+/// 오른 면 어두운 두 면, 테두리는 가장 어두운 돌빛), 앞면에 표지 돌과 같은 새김(선 셋 → 물방울)과 위로 뻗는 금, 곁에
+/// 썩은 나무 말뚝 셋(옛 구조물). 읽은 뒤엔 진흙을 걷어 낸 새김이 또렷하다(읽기 전엔 진흙이 아래를 덮는다).
+pub(super) fn draw_pillar(w: &World, at: Vec2) {
+    let c = at.round() + vec2(0.0, 5.0);
+    let read = w.adv.lore.found(crate::lore::PILLAR);
+    // 옛 말뚝 셋(기둥보다 먼저 — 뒤쪽 둘·앞 하나는 기둥 뒤에서 그려도 발 줄이 겹치지 않는다).
+    for (dx, dy, h) in [(-13.0, -4.0, 9.0), (11.0, -6.0, 12.0), (14.0, 3.0, 6.0)] {
+        let p = c + vec2(dx, dy);
+        draw_rectangle(p.x - 1.0, p.y - h, 3.0, h, POST_DARK);
+        draw_rectangle(p.x - 1.0, p.y - h, 2.0, h - 1.0, POST);
+        draw_rectangle(p.x - 2.0, p.y - 1.0, 5.0, 1.0, MUD);
+    }
+    // 진흙 자국.
+    draw_rectangle(c.x - 8.0, c.y - 1.0, 16.0, 3.0, MUD);
+    // 몸: 12×24, 왼쪽 7px 밝은 면 + 오른쪽 5px 어두운 면, 머리는 비스듬히 깨진 모서리.
+    let (x, top) = (c.x - 6.0, c.y - 24.0);
+    draw_rectangle(x - 1.0, top + 1.0, 14.0, 24.0, PILLAR_EDGE);
+    draw_rectangle(x, top + 2.0, 7.0, 22.0, PILLAR_STONE);
+    draw_rectangle(x + 7.0, top + 1.0, 5.0, 23.0, PILLAR_DARK);
+    draw_rectangle(x, top + 2.0, 2.0, 21.0, PILLAR_LIT);
+    draw_rectangle(x + 2.0, top + 2.0, 5.0, 1.0, PILLAR_LIT);
+    draw_rectangle(x - 1.0, top, 9.0, 2.0, PILLAR_EDGE);
+    draw_rectangle(x + 8.0, top - 1.0, 5.0, 2.0, PILLAR_EDGE);
+    // 새김: 선 셋이 가운데 물방울로(표지 돌과 같은 꼴 — 0351), 그 위로 금이 꼭대기까지 오른다.
+    let (cx, cy) = (x + 4.0, top + 15.0);
+    for (x0, dx) in [(-3.0, 1.0), (0.0, 0.0), (3.0, -1.0)] {
+        draw_rectangle(cx + x0, cy - 2.0, 1.0, 1.0, PILLAR_EDGE);
+        draw_rectangle(cx + x0 + dx, cy - 1.0, 1.0, 1.0, PILLAR_EDGE);
+    }
+    draw_rectangle(cx, cy, 1.0, 1.0, PILLAR_EDGE);
+    draw_rectangle(cx - 1.0, cy + 1.0, 3.0, 2.0, PILLAR_EDGE);
+    for (k, ox) in [0.0, 1.0, 1.0, 0.0, -1.0, -1.0, 0.0, 0.0, 1.0, 1.0, 0.0]
+        .iter()
+        .enumerate()
+    {
+        draw_rectangle(cx + ox, cy - 4.0 - k as f32, 1.0, 1.0, PILLAR_EDGE);
+    }
+    if !read {
+        // 진흙이 아래 반을 덮는다(포포가 걷어 낸다).
+        draw_rectangle(x, top + 16.0, 12.0, 8.0, MUD);
+        draw_rectangle(x + 2.0, top + 14.0, 4.0, 2.0, MUD);
+        draw_rectangle(x + 8.0, top + 15.0, 3.0, 1.0, MUD);
+    }
 }
 
 /// 물 위의 다리 한 칸: 구른 쪽을 가로지르는 짧은 통나무 셋(통나무 길처럼 이어진다).

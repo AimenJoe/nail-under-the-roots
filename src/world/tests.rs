@@ -2004,6 +2004,76 @@ fn a_spent_beaver_calms_the_yard_once() {
     assert!(!w.lodge.as_ref().unwrap().flooded());
 }
 
+/// 물문(W-7, 0374): 처음엔 서쪽 못가가 찬 물(막는다)이고 돌기둥이 그 가운데 선다. 물문을 내면 물결 뒤 다 빠져 걷는다 —
+/// 기둥은 여전히 막는다. 물문은 둑 밑 개울 머리에.
+#[test]
+fn the_water_gate_drains_the_west_pond_edge() {
+    let mut w = World::wild(crate::wild::DAM, Some('j'));
+    let l = w.lodge.as_ref().unwrap();
+    let pillar = l.pillar.expect("돌기둥");
+    let mud = pillar + vec2(0.0, 3.0 * crate::map::TILE);
+    let gate = l.gate.expect("물문 자리");
+    assert!(!l.gate_open);
+    assert!(w.room.is_solid(mud, 2.0), "물문 전엔 찬 물");
+    assert!(
+        w.room
+            .bed
+            .iter()
+            .any(|c| (c.y - gate.y - 8.0).abs() < 0.5 && (c.x - gate.x).abs() <= 8.0),
+        "물문은 개울 바닥 맨 윗줄 위 끝"
+    );
+    w.open_gate(false);
+    for _ in 0..((t::SLUICE_TURN + 0.2) / t::TICK_DT) as usize {
+        w.lodge_tick(t::TICK_DT);
+    }
+    let l = w.lodge.as_ref().unwrap();
+    assert!(l.gate_open);
+    assert!(l.ebb.as_ref().unwrap().full_cells().next().is_none());
+    assert!(!w.room.is_solid(mud, 2.0), "빠진 못가는 걷는다");
+    assert!(w.room.is_solid(pillar, 2.0), "돌기둥은 막는다");
+}
+
+/// 다루가 풀린 기록으로 둑을 지으면(0374) 물문이 나 있고 못가는 빠진 채 — 앱이 끝난 사건을 넣은 뒤(`apply_facts`).
+#[test]
+fn a_calm_dam_is_built_with_the_gate_open() {
+    let mut w = World::wild(crate::wild::DAM, Some('j'));
+    w.adv
+        .facts
+        .push((crate::wild::DAM, crate::ventures::Fact::KeeperCalm));
+    w.apply_facts();
+    let l = w.lodge.as_ref().unwrap();
+    assert!(l.gate_open);
+    let mud = l.pillar.unwrap() + vec2(0.0, 3.0 * crate::map::TILE);
+    assert!(!w.room.is_solid(mud, 2.0));
+}
+
+/// 못 바닥의 기둥(W-8, 0374): `beaver`가 끝나야 읽히고, 읽으면 `pillar`가 끝나 수관 마을이 보이고 뱃길이 열린다.
+#[test]
+fn the_pillar_reads_after_the_beaver_and_shows_the_canopy() {
+    use crate::lore::{Lore, PILLAR, READS};
+    let mut p = crate::profile::Profile::default();
+    for id in [
+        "seed", "runner", "tracks", "herd", "stork", "mark", "dry", "jam", "ferry", "weir",
+    ] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    assert_eq!(READS[PILLAR].mark, crate::wild::PILLAR_MARK);
+    assert!(!(READS[PILLAR].open)(&Lore::of(&p)), "다루가 풀리기 전엔");
+    let beaver = crate::ventures::get("beaver").unwrap();
+    crate::ventures::start(&mut p, beaver);
+    crate::ventures::finish(&mut p, beaver);
+    assert!((READS[PILLAR].open)(&Lore::of(&p)));
+    let pillar = crate::ventures::get("pillar").unwrap();
+    assert_eq!(pillar.after, Some("beaver"));
+    crate::ventures::start(&mut p, pillar);
+    assert!(crate::ventures::finish(&mut p, pillar));
+    let atlas = crate::atlas::Lore::of(&p);
+    assert!(atlas.know[crate::atlas::CANOPY] >= crate::atlas::Know::Seen);
+    assert!(p.flag(&crate::atlas::path_key("water-canopy")));
+}
+
 /// 다루의 수(0373): 기록이 싸움(`beaver` 하는 중)이면 마당에 들어선 플레이어에게 깨어 통나무 밀기·돌진·나무 갉기·
 /// 꼬리 내리치기를 다 쓴다(가만히 서 있는 상대에게도 — 줄을 맞추러 걷는다).
 #[test]

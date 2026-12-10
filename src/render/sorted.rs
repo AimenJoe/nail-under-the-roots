@@ -44,6 +44,8 @@ pub(super) enum Drawable {
     /// 수위(0370): 물목(번호) · 같은 빛깔 말뚝(자리, 빛깔 0..3).
     Latch(usize),
     Stake(Vec2, u8),
+    /// 못 바닥의 돌기둥(0374 — 칸 가운데): 키가 커 뒤로 지나는 몸을 가린다.
+    StonePillar(Vec2),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -245,6 +247,9 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     }
     if let Some(at) = w.board_here() {
         list.push((at.y, Drawable::Board(at)));
+    }
+    if let Some(at) = w.lodge.as_ref().and_then(|l| l.pillar) {
+        list.push((at.y + 5.0, Drawable::StonePillar(at)));
     }
     if let Some(s) = &w.sluices {
         for (i, l) in s.latches.iter().enumerate() {
@@ -627,6 +632,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Board(at) => crate::render::wild::draw_board(at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
+        Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
@@ -862,6 +868,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
         | Drawable::Stake(at, _)
+        | Drawable::StonePillar(at)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
         | Drawable::BoatFront(at) => at.x,

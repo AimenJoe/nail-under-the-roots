@@ -25,10 +25,10 @@ pub use hill::{
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
 pub use water::{
     ashore as water_ashore, beaver_open as water_beaver_open, daru_chat as water_daru_chat,
-    dawn as water_dawn, jam as water_jam, kongi as water_kongi, miru_chat as water_miru_chat,
-    miru_first as water_miru, momo_chat as water_momo_chat, night as water_night,
-    reading as water_reading, rope as water_rope, seeps as water_seeps, step as water_step,
-    washed as water_washed,
+    dawn as water_dawn, gate as water_gate, jam as water_jam, kongi as water_kongi,
+    miru_chat as water_miru_chat, miru_first as water_miru, momo_chat as water_momo_chat,
+    night as water_night, pillar as water_pillar, reading as water_reading, rope as water_rope,
+    seeps as water_seeps, step as water_step, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -899,6 +899,8 @@ impl Cutscene {
                 Step::Cue {
                     cue: Cue::Climb, ..
                 } => w.climb_weir(),
+                // 물문(0374)도 건너뛰면 난 채로 — 못가는 바로 빠진다.
+                Step::Cue { cue: Cue::Gate, .. } => w.open_gate(true),
                 _ => {}
             }
         }

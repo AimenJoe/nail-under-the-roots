@@ -164,6 +164,11 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::water_washed(&self.world));
         }
+        // 다루가 꼬리를 내렸다(W-7, 0374): 물문을 낸다 — 장면 속 `Cue::Gate`가 물문을 열고 서쪽 못가의 물을 뺀다.
+        if v.id == "beaver" {
+            self.save_progress(true);
+            self.play(cutscene::water_gate(&self.world));
+        }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
             self.save_progress(true);
@@ -390,6 +395,19 @@ impl App {
                 fresh |= crate::ventures::start(&mut self.profile, v);
                 fresh |= crate::ventures::finish(&mut self.profile, v);
             }
+        }
+        // 못 바닥의 돌기둥(W-8, 0374): 읽으면 `pillar`가 시작되고 그 자리에서 끝난다(수관 마을이 보이고 뱃길이 열린다).
+        if read == crate::lore::PILLAR {
+            if let Some(v) = crate::ventures::get("pillar") {
+                fresh |= crate::ventures::start(&mut self.profile, v);
+                fresh |= crate::ventures::finish(&mut self.profile, v);
+            }
+            self.sync_lore();
+            if fresh && self.recording() {
+                self.save_profile();
+            }
+            self.play(cutscene::water_pillar(&self.world));
+            return;
         }
         // 마른 개울의 셋을 다 읽으면 `dry`가 끝난다(W-2 — 물은 사라진 게 아니라 딴 데로 간다).
         let dry = crate::lore::DRY.contains(&read);

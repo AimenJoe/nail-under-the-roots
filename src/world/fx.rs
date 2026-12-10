@@ -184,6 +184,8 @@ pub enum Cue {
     Boat,
     /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 오른다(0371, `World::climb_weir`).
     Climb,
+    /// 물문을 낸다(W-7, 0374 — `World::open_gate`): 물소리·물보라, 서쪽 못가의 물이 빠지기 시작한다.
+    Gate,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -736,6 +738,7 @@ impl World {
             }
             Cue::Boat => self.take_boat(),
             Cue::Climb => self.climb_weir(),
+            Cue::Gate => self.open_gate(false),
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 for k in 0..10 {

@@ -5,6 +5,26 @@ use super::*;
 use crate::ventures::Fact;
 
 impl World {
+    /// 물문을 낸다(W-7 `Cue::Gate`, 0374): 물문이 열리고 서쪽 못가의 물이 빠지기 시작한다(물결 뒤 `SLUICE_TURN`).
+    /// `now`면 소리·물보라 없이 바로 빠진 채(장면을 건너뛸 때).
+    pub fn open_gate(&mut self, now: bool) {
+        let Some(l) = self.lodge.as_mut() else { return };
+        if l.gate_open && !now {
+            return;
+        }
+        l.open_gate(now);
+        let gate = l.gate;
+        if now {
+            self.wild_walls();
+            return;
+        }
+        if let Some(g) = gate {
+            self.juice.audio.play(sfx::Id::Wash);
+            self.juice.feel.add_trauma(t::CUE_RISE_SHAKE);
+            splash(&mut self.juice.fx, g + vec2(0.0, 6.0), 18, 90.0);
+        }
+    }
+
     /// 마당 한 틱(지키기·수위 뒤, 적 이벤트 앞): 쓰러진 원판 자리를 비우고, 물을 올리고 내리고, 통나무를 굴리고,
     /// 다루가 꼬리를 내리면 싸움을 끝낸다. 다루가 반 아래로 깨어나면(2단계) 물이 차고, 떠나서 다시 자면 물이 빠진다.
     pub(super) fn lodge_tick(&mut self, dt: f32) {
@@ -16,10 +36,14 @@ impl World {
             tr.age += dt;
         }
         let step = l.flood.tick(dt);
+        let ebbed = l
+            .ebb
+            .as_mut()
+            .is_some_and(|e| !e.tick(dt).drained.is_empty());
         if !step.filled.is_empty() {
             self.flood_filled();
         }
-        if !step.drained.is_empty() {
+        if !step.drained.is_empty() || ebbed {
             self.wild_walls();
         }
         self.roll_logs(dt);

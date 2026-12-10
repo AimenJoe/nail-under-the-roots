@@ -357,3 +357,82 @@ pub fn beaver_open(w: &World) -> Cutscene {
         ],
     )
 }
+
+/// W-7 물문(`beaver` 끝, 0374): 다루가 꼬리를 내리고 새끼 셋이 나온다 → 헐지 않고 문을 내자 → 다들 콩이를 본다 →
+/// 물문 앞의 그림(`Illust::WaterGate`) → 둑으로 카메라, 물문이 열린다(`Cue::Gate` — 서쪽 못가의 물이 빠지기 시작한다) →
+/// 미루와 다루의 "번갈아" → 아래 나루의 모모. 미루·모모는 둑에 없다 — 말만(대화창의 이름표).
+pub fn gate(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Daru, Kongi, Miru, Momo, Nail, Popo};
+    let lodge = w.lodge.as_ref();
+    let gate = lodge.and_then(|l| l.gate).unwrap_or(w.player.pos);
+    let house = lodge.map_or(w.player.pos, |l| l.door - vec2(0.0, crate::map::TILE));
+    let mut beats = vec![
+        Beat::Do(Step::Hush(true)),
+        pan(Some(house), 1.0),
+        n(|s| s.water7_n1),
+        s(Daru, Wo, |s| s.water7_1),
+        s(Nail, N, |s| s.water7_2),
+        s(Daru, N, |s| s.water7_3),
+        s(Popo, H, |s| s.water7_4),
+        n(|s| s.water7_n2),
+        s(Daru, N, |s| s.water7_5),
+        n(|s| s.water7_n3),
+        s(Kongi, Wo, |s| s.water7_6),
+        s(Kongi, D, |s| s.water7_7),
+    ];
+    beats.extend(super::cut_to(Some(Illust::WaterGate)).map(Beat::Do));
+    beats.push(n(|s| s.water7_n4));
+    beats.extend(super::cut_to(None).map(Beat::Do));
+    beats.extend([
+        pan(Some(gate), 1.4),
+        Beat::Do(Step::Cue {
+            cue: Cue::Gate,
+            at: gate,
+        }),
+        n(|s| s.water7_n5),
+        s(Miru, N, |s| s.water7_8),
+        s(Daru, N, |s| s.water7_9),
+        s(Miru, H, |s| s.water7_10),
+        s(Daru, N, |s| s.water7_11),
+        n(|s| s.water7_n6),
+        s(Momo, H, |s| s.water7_12),
+        pan(None, 1.0),
+        Beat::Do(Step::Hush(false)),
+    ]);
+    scene(w, beats)
+}
+
+/// W-8 못 바닥의 기둥(`pillar`, 0374): 물이 빠진 서쪽 못가의 돌기둥 — 포포가 진흙을 걷어 내니 표지와 같은 무늬, 그런데
+/// 금이 위로 간다 → 둘이 고개를 든다(못 너머 북쪽 끝으로 카메라 — 아주 큰 나무들) → 지나가던 다루.
+pub fn pillar(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Daru, Nail, Popo};
+    let stone = w
+        .lodge
+        .as_ref()
+        .and_then(|l| l.pillar)
+        .unwrap_or(w.player.pos);
+    let up = vec2(stone.x, crate::map::TILE * 2.0);
+    scene(
+        w,
+        vec![
+            n(|s| s.water8_n1),
+            s(Popo, N, |s| s.water8_1),
+            n(|s| s.water8_n2),
+            s(Popo, N, |s| s.water8_2),
+            s(Nail, N, |s| s.water8_3),
+            s(Popo, Wo, |s| s.water8_4),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: vec2(0.0, -1.0),
+            }),
+            pan(Some(up), 1.8),
+            n(|s| s.water8_n3),
+            s(Daru, N, |s| s.water8_5),
+            s(Nail, N, |s| s.water8_6),
+            s(Daru, N, |s| s.water8_7),
+            pan(None, 1.2),
+        ],
+    )
+}
