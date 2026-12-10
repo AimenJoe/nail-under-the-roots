@@ -22,6 +22,8 @@ fi
 echo "package: $PKG" | tee "$OUT/package.txt"
 unzip -l "$APK" | grep "lib/arm64-v8a/" | tee -a "$OUT/package.txt"
 adb install -r -g "$APK" > "$OUT/install.txt" 2>&1
+# 몰입 전체 화면을 처음 켜면 시스템이 "전체 화면 보기" 안내 창을 띄워 첫 입력을 가져간다(웹뷰 셸, 0376) — 미리 넘긴다.
+adb shell settings put secure immersive_mode_confirmations confirmed > /dev/null 2>&1 || true
 cat "$OUT/install.txt"
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
