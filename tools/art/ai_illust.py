@@ -33,7 +33,7 @@ SIZE = {
     'great_tree': (640, 560), 'mother_burrow': (640, 360), 'bori_freed': (640, 360), 'momo_bloom': (640, 360),
     'halmae_deep': (704, 360), 'last_bloom': (640, 440), 'sprout': (640, 360), 'molehill': (640, 360),
     'doto_memory': (640, 360), 'momo_deep': (704, 360), 'kongi_door': (640, 360), 'title': (640, 360),
-    'clover_cocoon': (640, 360),
+    'clover_cocoon': (640, 360), 'kongi_beyond': (640, 360),
     # 실의 기억(0273 A): 할매의 지난날. 앨범의 일러스트 칸이 아니라 기억 칸에 나온다(`Illust::LOADED`).
     'mem_forest': (640, 360), 'mem_drought': (640, 360), 'mem_alone': (640, 360),
     'mem_first_sprout': (640, 360), 'mem_dyed_thread': (640, 360),
@@ -52,6 +52,7 @@ SPARKLES = {
 FOCUS = {
     'momo_deep': [(745, 225, 835, 340)],
     'kongi_door': [(265, 255, 450, 500)],   # 분홍 몸이 베이지 회색이 됐다
+    'kongi_beyond': [(430, 200, 810, 640), (1010, 280, 1270, 520)],   # 콩이(분홍 몸·볼) · 할매 얼굴(감은 눈·볼)
     'title': [(80, 380, 250, 520), (255, 425, 345, 515)],   # 잠든 Naïl(갈색 털이 회색·분홍 덩어리가 됐다)·반딧불 병
     'mem_forest': [(465, 290, 560, 395)],
     'mem_drought': [(465, 290, 560, 395)],

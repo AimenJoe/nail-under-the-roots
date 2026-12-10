@@ -37,6 +37,8 @@ pub enum Illust {
     KongiDoor,
     /// 굴토끼네 옛 굴 가장 안쪽: 실에 감긴 토끼풀이 아기들의 고치를 품고 잠들어 있다(0165).
     CloverCocoon,
+    /// 콩이의 끝(0372): 열린 깊은 문을 등지고 선 콩이가, 뿌리에 매달린 할매의 실(붙잡는 손)을 알아본다.
+    KongiBeyond,
     /// 실의 기억 1(0273 A): 아주 오래전 다른 숲, 어린 할매가 뿌리마다 흰 실로 손을 잡고 있다(세피아).
     /// 실의 기억 그림은 앨범의 일러스트 칸이 아니라 기억 칸에 나온다 — `ALL`이 아니라 `LOADED`에만.
     MemForest,
@@ -83,7 +85,7 @@ pub struct Spec {
 }
 
 impl Illust {
-    pub const ALL: [Illust; 12] = [
+    pub const ALL: [Illust; 13] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -96,10 +98,11 @@ impl Illust {
         Illust::MomoDeep,
         Illust::KongiDoor,
         Illust::CloverCocoon,
+        Illust::KongiBeyond,
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 20] = [
+    pub const LOADED: [Illust; 21] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -112,6 +115,7 @@ impl Illust {
         Illust::MomoDeep,
         Illust::KongiDoor,
         Illust::CloverCocoon,
+        Illust::KongiBeyond,
         Illust::MemForest,
         Illust::MemDrought,
         Illust::MemAlone,
@@ -160,6 +164,7 @@ impl Illust {
             Illust::MomoDeep => ("momo_deep", (Vec2::ZERO, vec2(64.0, 0.0)), 12.0, Fx::Spores),
             Illust::KongiDoor => ("kongi_door", still, 1.0, Fx::Dust),
             Illust::CloverCocoon => ("clover_cocoon", still, 1.0, Fx::Dust),
+            Illust::KongiBeyond => ("kongi_beyond", still, 1.0, Fx::Dust),
             Illust::MemForest => ("mem_forest", still, 1.0, Fx::Sparkles),
             Illust::MemDrought => ("mem_drought", still, 1.0, Fx::Dust),
             Illust::MemAlone => ("mem_alone", still, 1.0, Fx::Spores),

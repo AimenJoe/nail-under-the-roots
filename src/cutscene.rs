@@ -2647,7 +2647,7 @@ pub fn ending_doto(w: &World, done: bool) -> Cutscene {
 }
 
 /// 콩이의 끝(0372): 오래 등지고 앉아 있던 문의 너머가 가장 깊은 곳이었다 — 붙잡는 마음을 알아보고 문을 열어 둔다.
-/// 다 푸는 것은 도토처럼 나일의 참 엔딩에 남긴다. 그림은 깊은 문(`KongiDoor`) — 문 너머의 그림을 받으면 바꾼다.
+/// 다 푸는 것은 도토처럼 나일의 참 엔딩에 남긴다. 그림은 열린 문 앞의 콩이와 매달린 실(`KongiBeyond`, 2026-12-10).
 pub fn ending_kongi(w: &World, done: bool) -> Cutscene {
     let (say3, end): (Tr, Tr) = if done {
         (|s| s.kend_3_done, |s| s.kend_4_done)
@@ -2655,7 +2655,7 @@ pub fn ending_kongi(w: &World, done: bool) -> Cutscene {
         (|s| s.kend_3, |s| s.kend_4)
     };
     let steps = vec![
-        Step::Illust(Some(Illust::KongiDoor)),
+        Step::Illust(Some(Illust::KongiBeyond)),
         Step::Fade {
             to_clear: true,
             secs: 1.0,
@@ -2716,7 +2716,7 @@ pub fn release_preview(w: &World) -> Cutscene {
             (|s| s.mend_4_done) as Tr,
         ),
         (Illust::DotoMemory, |s| s.dend_3_done, |s| s.dend_4_done),
-        (Illust::KongiDoor, |s| s.kend_3_done, |s| s.kend_4_done),
+        (Illust::KongiBeyond, |s| s.kend_3_done, |s| s.kend_4_done),
     ] {
         steps.extend([
             Step::Illust(Some(il)),
