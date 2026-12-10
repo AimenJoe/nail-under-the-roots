@@ -213,6 +213,12 @@ pub(super) fn draw_world_lights(
             );
         }
     }
+    draw_fire_reflections(w, k);
+    // 싸움의 빛(0383, PoE "fight light"): 센 타·받아치기의 터짐이 둘레를 잠깐 데운다 — 어둠 지도와 그림자는
+    // `light_sources`의 `impact_lights`가 맡고, 여기서는 바닥에 남는 빛의 색만 옅게.
+    for (pos, f) in impact_lights(w) {
+        soft_glow(pos, 22.0, Color::new(1.0, 0.86, 0.55, 1.0), 0.16 * f * k);
+    }
     for (x, y, d) in floor_decor(w, cam) {
         if d == Decor::Mushroom {
             let pulse = 0.6 + 0.4 * ((t * 2.0 + x * 0.1).sin());
@@ -513,7 +519,99 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
             }
         }
     }
+    for (pos, f) in impact_lights(w) {
+        v.push(LightSrc {
+            pos,
+            radius: t::IMPACT_LIGHT_R,
+            strength: t::IMPACT_LIGHT * f,
+            kind: LightKind::Lamp,
+        });
+    }
     v
+}
+
+/// 싸움의 빛(0383): 센 타의 충격·받아치기 터짐(팩 그림 `FxKind::Sheet`)마다 (자리, 남은 세기 0..1).
+/// 그림이 없는 판에서도 같은 자리에 같은 빛이 서도록 그림이 아니라 효과 목록을 본다. 짧게(효과 길이) 확 꺼진다.
+pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_ {
+    w.juice.fx.iter().filter_map(|f| match f.kind {
+        world::FxKind::Sheet {
+            vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
+            ..
+        } => {
+            let left = (1.0 - f.time / f.dur.max(0.01)).clamp(0.0, 1.0);
+            Some((f.pos, left * left))
+        }
+        _ => None,
+    })
+}
+
+/// 물에 비친 빛(0383, PoE의 물 반사를 도트로 — KB: 반사는 빛의 자리에서 셈하고, 보는 쪽(3/4 시점의 아래)으로 길게,
+/// 물결 마루에서만 빛난다). 빛 아래쪽 물 칸 위에 더하기 빛의 짧은 가로 조각을 두 줄마다 — 멀수록 좁고 옅고 많이 흔들린다.
+/// 모닥불은 따뜻하게 길게, 야광버섯은 푸르게 짧게. 어둠이 짙을수록 진하다(밝은 낮엔 물빛이 덮는다). 물 칸 밖으로는 넘치지 않는다.
+fn draw_fire_reflections(w: &World, k: f32) {
+    let dark = w.biome.darkness().0;
+    if dark < 0.05 {
+        return;
+    }
+    let mut glows: Vec<(Vec2, f32, Color)> = w
+        .room
+        .props
+        .iter()
+        .filter(|p| p.kind == PropKind::Campfire)
+        .map(|p| {
+            (
+                vec2(p.rect.center().x, p.rect.bottom() - 6.0),
+                t::FIRE_REFLECT_REACH,
+                Color::new(1.0, 0.72, 0.32, t::FIRE_REFLECT),
+            )
+        })
+        .collect();
+    let cam = w.adv.cam;
+    for (x, y, d) in floor_decor(w, cam) {
+        if d == Decor::Mushroom {
+            glows.push((
+                vec2(x + 8.0, y + 10.0),
+                t::FIRE_REFLECT_REACH * 0.5,
+                Color::new(0.35, 0.65, 1.0, t::FIRE_REFLECT * 0.6),
+            ));
+        }
+    }
+    if glows.is_empty() {
+        return;
+    }
+    let t = w.time;
+    for (c, reach, col) in glows {
+        for wc in w.room.water_cells() {
+            if (wc.x - c.x).abs() > 8.0 + 10.0 || wc.y + 8.0 < c.y + 2.0 || wc.y - 8.0 > c.y + reach
+            {
+                continue;
+            }
+            let (cx0, cx1) = (wc.x - 8.0, wc.x + 8.0);
+            let mut y = (wc.y - 8.0).max(c.y + 2.0).round();
+            if y as i32 % 2 != 0 {
+                y += 1.0;
+            }
+            while y < wc.y + 8.0 {
+                let f = 1.0 - (y - c.y) / reach;
+                // 물결 마루가 아닌 줄은 쉰다(조각이 흘러가며 깜빡인다).
+                if f > 0.0 && (t * 3.0 + y * 1.3).sin() > -0.35 {
+                    let half = (1.0 + 5.0 * f) * (0.65 + 0.35 * (t * 2.6 + y * 0.9).sin());
+                    let mid = c.x + (t * 1.8 + y * 0.45).sin() * (0.5 + 2.5 * (1.0 - f));
+                    let (x0, x1) = ((mid - half).round().max(cx0), (mid + half).round().min(cx1));
+                    if x1 > x0 {
+                        draw_rectangle(
+                            x0,
+                            y,
+                            x1 - x0,
+                            1.0,
+                            Color::new(col.r, col.g, col.b, col.a * f * dark * k),
+                        );
+                    }
+                }
+                y += 2.0;
+            }
+        }
+    }
 }
 
 /// 발이 `foot`인 것에 그림자를 드리우는 빛 둘(센 것부터): (진하기 0..1, 눕는 벡터 — `shade::sun_shear`의 k).
