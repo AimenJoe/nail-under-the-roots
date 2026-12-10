@@ -566,6 +566,17 @@ pub enum Cliff {
     Sunny,
     /// 팩 색 그대로(밝은 주황 흙·붉은 입술).
     SunnyRaw,
+    /// 2장 들판(0380): 벼랑 앞면은 코드 그림(둥근 끝·고르지 않은 입술 — 지도의 굽은 벼랑을 따라간다), 바닥은 팩 벼랑의
+    /// 들판처럼 차분하게(0345). 사장 2026-12-10 "높낮이 벼랑은 불규칙한 곡면이 있어서 그런지 옛 그림이 더 괜찮아 보임" —
+    /// 팩 무늬는 곧은 띠라 굽은 벼랑의 끝이 잘려 보였다.
+    Wild,
+}
+
+impl Cliff {
+    /// 앞면을 팩 무늬로 굽나.
+    fn pack_faces(self) -> bool {
+        matches!(self, Cliff::Sunny | Cliff::SunnyRaw)
+    }
 }
 
 /// 팩 타일셋의 칸(16px 칸 번호): 흙 옆면 가운데·왼끝·오른끝. 처마·잔뿌리·돌·명암은 굽기가 얹는다(0344).
@@ -739,7 +750,7 @@ impl Baker {
     /// 벼랑 앞면 그림(2장 높낮이). 열쇠는 부르는 쪽이 섞는다.
     pub fn with_cliff(mut self, cliff: Cliff) -> Self {
         self.cliff = cliff;
-        self.side = if cliff == Cliff::Drawn {
+        self.side = if !cliff.pack_faces() {
             Vec::new()
         } else {
             side_cells(&self.g)
@@ -815,7 +826,7 @@ impl Baker {
             let y = self.row;
             match self.stage {
                 Stage::Shape => {
-                    if y == 0 && sunny.is_none() {
+                    if y == 0 && sunny.is_none() && self.cliff.pack_faces() {
                         // 팩이 없으면 코드 그림 벼랑.
                         self.cliff = Cliff::Drawn;
                         self.side.clear();
@@ -963,7 +974,7 @@ impl Baker {
             ..
         } = self;
         // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
-        let sheet = sunny.filter(|_| *cliff != Cliff::Drawn);
+        let sheet = sunny.filter(|_| cliff.pack_faces());
         let raw = *cliff == Cliff::SunnyRaw;
         // 2장 들판의 풀은 잔 점을 덜(0345 — 예제 화면의 풀밭은 거의 한 빛에 큰 얼룩만 있다). 1장 굴은 지대마다(0346).
         let Calm { grain, .. } = *calm;

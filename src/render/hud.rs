@@ -286,6 +286,28 @@ pub(super) fn draw_guard_bar(ui: &Ui, w: &World, left_end: f32) {
     }
     let k = g.left() / g.time;
     let bar = Rect::new(x0 + 4.0, dy + 15.0, nw - 8.0, 2.0);
+    if w.drift.is_some() {
+        // 떠내려가는 배(0380): 줄어드는 시간 막대 대신 강 한 줄 — 작은 배가 서쪽에서 끝의 섬으로 간다.
+        ui.rect(bar, Color::new(0.14, 0.26, 0.36, 1.0));
+        let go = ((1.0 - k) * (bar.w - 4.0)).round();
+        ui.rect(
+            Rect::new(bar.x, bar.y, go, bar.h),
+            Color::new(0.48, 0.72, 0.84, 1.0),
+        );
+        let isle = Color::new(0.38, 0.62, 0.30, 1.0);
+        ui.rect(Rect::new(bar.x + bar.w - 3.0, bar.y - 2.0, 3.0, 4.0), isle);
+        ui.rect(Rect::new(bar.x + bar.w - 4.0, bar.y, 5.0, 2.0), isle);
+        let bx = bar.x + go;
+        ui.rect(
+            Rect::new(bx - 2.0, bar.y - 1.0, 5.0, 2.0),
+            Color::new(0.50, 0.34, 0.20, 1.0),
+        );
+        ui.rect(
+            Rect::new(bx - 2.0, bar.y - 1.0, 5.0, 1.0),
+            Color::new(0.80, 0.64, 0.40, 1.0),
+        );
+        return;
+    }
     ui.rect(bar, Color::new(0.16, 0.12, 0.10, 1.0));
     ui.rect(
         Rect::new(bar.x, bar.y, (bar.w * k).round(), bar.h),

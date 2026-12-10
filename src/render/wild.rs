@@ -1548,7 +1548,8 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         return;
     }
     let q = lerp(c.prev_pos, c.pos, alpha);
-    let moving = (c.pos - c.prev_pos).length() > 0.05;
+    // 걷기 칸은 틱에 0.3px(초에 18px) 넘게 갈 때만 — 곁 자리에 거의 다 와서 천천히 다가가는 동안은 선 칸(0380).
+    let moving = (c.pos - c.prev_pos).length() > 0.3;
     let lift = if c.pose > 0.0 && c.who != world::Who::Kongi {
         -2.0
     } else {
@@ -1791,6 +1792,8 @@ fn draw_drift(w: &World) {
     // 북쪽 뱃전은 윗면 + 보는 쪽을 향한 안벽, 남쪽 뱃전은 윗면 + 물에 잠기는 데까지의 바깥 뱃몸,
     // 동쪽 뱃머리는 둘이 한 점으로 모이고(덮인 이물 갑판) 서쪽 고물은 둥글게 닫힌다. 북쪽 물선은 배 뒤라 안 보인다.
     let (lo, hi) = (d.deck.0.round(), d.deck.1.round());
+    draw_drift_water(width, height, shift, w.time);
+    draw_drift_wake(lo, hi, shift, w.time);
     draw_hull(lo, hi, shift, w.time);
     // 판자: 가로로 긴 판, 6px마다 이음, 줄마다 이음 자리를 엇갈린다.
     let rows = ((hi.y - lo.y) / 6.0) as i32;
@@ -1806,7 +1809,90 @@ fn draw_drift(w: &World) {
             x += 46.0;
         }
     }
-    // 배의 흔들림은 그리지 않는다: 싸움터는 멎어 있다(T4).
+    // 배의 흔들림은 그리지 않는다: 싸움터는 멎어 있다(T4). 대신 물이 움직인다(0380).
+}
+
+const DRIFT_STREAK: Color = Color::new(0.42, 0.66, 0.78, 1.0);
+const DRIFT_LEAF: Color = Color::new(0.46, 0.62, 0.26, 1.0);
+
+/// 떠내려가는 배 둘레의 물(0380, 사장 "애니메이션도 없고 … 뭐가 어떻게 된건지 이해하기 힘듦"): 강가와 같은 빠르기로
+/// 서쪽으로 흘러가는 물결 줄(밝은 머리 + 옅은 꼬리)과 떠가는 잎·잔가지. 배가 덮는 곳은 배가 위에 그린다.
+/// 자리는 줄마다 강가처럼 `shift`로 민 격자 — 프레임마다 같은 자리에서 같은 것이 흘러간다.
+fn draw_drift_water(width: f32, height: f32, shift: f32, time: f32) {
+    let mut y = 21.0;
+    let mut row = 0u32;
+    while y < height - 20.0 {
+        let gap = 52.0 + (row % 3) as f32 * 9.0;
+        // 줄마다 조금 다른 빠르기 — 가운데 물이 빠르다(물이 한 장으로 미끄러져 보이지 않게).
+        let mid = 1.0 - ((y - height * 0.5) / (height * 0.5)).abs();
+        let run = shift * (0.9 + 0.35 * mid);
+        let base = (row as f32 * 17.0).rem_euclid(gap);
+        for k in -1..((width / gap) as i32 + 2) {
+            let n = (k as f32 + (run / gap).floor()) as i32;
+            let h =
+                ((n.wrapping_mul(2654435761u32 as i32) as u32) >> 9).wrapping_add(row * 31) % 61;
+            let x = (k as f32 * gap + base - run.rem_euclid(gap) + (h % 13) as f32).round();
+            let wob = (((time * 2.0 + n as f32 * 0.7).sin()) * 0.6).round();
+            if h % 4 != 3 {
+                let len = 6.0 + (h % 9) as f32;
+                draw_rectangle(x, y + wob, len, 1.0, DRIFT_STREAK);
+                draw_rectangle(x, y + wob, 2.0, 1.0, FOAM);
+            } else if h % 8 == 3 {
+                // 잎 하나.
+                draw_rectangle(x, y + wob, 3.0, 2.0, DRIFT_LEAF);
+                draw_rectangle(x + 1.0, y + wob, 1.0, 1.0, REED_TIP);
+            } else {
+                // 잔가지 하나.
+                draw_rectangle(x, y + wob + 1.0, 6.0, 1.0, LOG_BARK_DARK);
+                draw_rectangle(x + 1.0, y + wob, 3.0, 1.0, LOG_BARK);
+            }
+        }
+        y += 7.0 + (row % 2) as f32 * 2.0;
+        row += 1;
+    }
+}
+
+/// 뱃머리가 가르는 물(V자로 벌어지는 두 줄)과 고물 뒤로 길게 남는 물자국(0380) — 배가 동쪽으로 간다는 것을 물이 말한다.
+/// 줄은 짧은 토막이 바깥·뒤로 흘러가게 그려 멎은 그림이 아니게 한다.
+fn draw_drift_wake(lo: Vec2, hi: Vec2, shift: f32, time: f32) {
+    let n_top = lo.y - HULL_WALL - HULL_GW;
+    let tip = ((n_top + hi.y) * 0.5).round();
+    let stem = hi.x + HULL_BOW - 2.0;
+    let water = hi.y + HULL_GW + HULL_SIDE;
+    // 뱃머리 물: 이물 끝에서 위·아래 뱃전 바깥으로 비스듬히 뒤로.
+    for side in [-1.0f32, 1.0] {
+        let edge = if side < 0.0 { n_top - 1.0 } else { water + 1.0 };
+        for k in 0..9 {
+            let u = ((k as f32 * 4.0 + time * 26.0).rem_euclid(36.0)) / 36.0;
+            let x = stem + 2.0 - u * (HULL_BOW + 22.0);
+            let y = tip + (edge - tip) * (u * 1.25).min(1.0) + side * u * 6.0;
+            let len = if u < 0.5 { 2.0 } else { 3.0 };
+            draw_rectangle(
+                x.round(),
+                y.round(),
+                len,
+                1.0,
+                if u < 0.6 { FOAM } else { DRIFT_STREAK },
+            );
+        }
+    }
+    // 고물 뒤 물자국: 위·아래로 조금씩 벌어지며 서쪽으로 길게.
+    let stern = lo.x - HULL_STERN;
+    for (side, y0) in [(-1.0f32, n_top + 3.0), (1.0, water - 3.0)] {
+        for k in 0..8 {
+            let u = ((k as f32 * 9.0 + shift * 1.2).rem_euclid(72.0)) / 72.0;
+            let x = stern - 2.0 - u * 72.0;
+            let y = y0 + side * u * 8.0;
+            let len = (5.0 - u * 3.0).round().max(2.0);
+            draw_rectangle(
+                (x - len).round(),
+                y.round(),
+                len,
+                1.0,
+                if u < 0.35 { FOAM } else { DRIFT_STREAK },
+            );
+        }
+    }
 }
 
 /// 떠내려가는 배가 덮는 네모(뱃머리·고물·뱃전·바깥 뱃몸까지)에 `c` 둘레 `r`가 닿는가(0366 — 더하기 빛을 거른다).
@@ -1905,7 +1991,13 @@ fn draw_hull(lo: Vec2, hi: Vec2, shift: f32, time: f32) {
         }
         // 물선의 거품: 물이 서쪽으로 흘러가는 만큼 밀린다.
         if (x + shift).rem_euclid(9.0) < 4.0 {
-            draw_rectangle(x, hb + 1.0, 1.0, 1.0, FOAM);
+            // 물이 뱃몸을 친다: 거품이 한 줄 아래위로 들썩인다(0380).
+            let slap = if (time * 3.0 + x * 0.15).sin() > 0.4 {
+                -1.0
+            } else {
+                0.0
+            };
+            draw_rectangle(x, hb + 1.0 + slap, 1.0, 1.0, FOAM);
         }
     }
     // 몸통과 덮인 갑판 사이 턱(뱃머리·고물 쪽 가로대).

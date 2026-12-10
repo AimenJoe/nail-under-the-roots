@@ -894,9 +894,9 @@ pub const LIST: [Entry; 139] = [
     },
     Entry {
         cat: Cat::Ch2,
-        name: "T2 높낮이: 벼랑 옛 그림",
-        desc: "같은 지도, 벼랑을 지금까지의 코드 그림(1장 벽과 같은 흙 앞면 + 덤불 윗면)으로. 견주기용.",
-        scenario: Scenario::Ch2HeightsLook(crate::terrain::Cliff::Drawn),
+        name: "T2 높낮이: 벼랑 팩 무늬",
+        desc: "같은 지도, 벼랑을 0344의 Sunnyside 팩 무늬(곧은 띠)로 — 2026-12-10부터 들판은 코드 그림 벼랑(0380). 견주기용.",
+        scenario: Scenario::Ch2HeightsLook(crate::terrain::Cliff::Sunny),
         prep: None,
     },
     Entry {
@@ -2417,7 +2417,7 @@ fn ch2_heights() -> World {
     let mut w = World::empty();
     w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
     w.room.heights = Some(heights);
-    w.room.cliff = crate::terrain::Cliff::Sunny;
+    w.room.cliff = crate::terrain::Cliff::Wild;
     for (kind, pos) in p.enemies {
         let mut e = Enemy::new(kind, pos);
         e.asleep = true;

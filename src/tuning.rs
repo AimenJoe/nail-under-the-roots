@@ -1452,6 +1452,9 @@ pub const BEAVER_TAIL_WINDUP: f32 = 0.8;
 pub const COMP_SIDE: f32 = 16.0;
 /// 동행이 걷는 빠르기(플레이어보다 조금 빨라 떨어지지 않는다).
 pub const COMP_SPEED: f32 = 120.0;
+/// 곁 자리로 다가가는 빠르기 = 남은 거리 × 이 값(1/초, `COMP_SPEED`까지). 플레이어가 걷는 동안 곁 자리에서 15px쯤 뒤에서
+/// 끊기지 않고 따라온다(0380).
+pub const COMP_EASE: f32 = 6.0;
 /// 이어 치기: 플레이어가 맞힌 적이 동행에게서 이 안이면 달려가 찬다.
 pub const COMP_FOLLOW_R: f32 = 72.0;
 /// 이어 치기 사이(초) — 혼자 판을 바꾸지 않게 드물게.
@@ -1483,7 +1486,14 @@ pub const TOGETHER_DMG: i32 = 2;
 pub const TOGETHER_KNOCK: f32 = 260.0;
 /// 함께 치기의 손맛: 띄울 때 흔들림, 찰 때 멈춤·흔들림.
 pub const TOGETHER_LIFT_SHAKE: f32 = 0.25;
-pub const TOGETHER_HITSTOP: f32 = 0.06;
+/// 함께 치기가 닿는 순간의 멈춤·카메라 킥(px)·번쩍(0380 — 0.06은 평타 한 타(0.08)보다 짧아 "타격감이 전혀 없다").
+/// 강타 끝(0.15)·벽 쿵(0.12) 사이, 킥은 강타(4)보다 조금 세게.
+pub const TOGETHER_HITSTOP: f32 = 0.13;
+pub const TOGETHER_KICK: f32 = 5.0;
+pub const TOGETHER_FLASH: f32 = 0.05;
+/// 굴러 가는 공이 적을 칠 때마다(한 굴림에 여럿 — 하나하나는 짧게).
+pub const TOGETHER_ROLL_HITSTOP: f32 = 0.07;
+pub const TOGETHER_ROLL_SHAKE: f32 = 0.25;
 pub const TOGETHER_KICK_SHAKE: f32 = 0.35;
 /// 콩이와 함께 치기 "굴려 보내기"(0378): 콩이가 Naïl 앞에서 몸을 말고 맞기까지(그동안 보는 쪽을 고친다).
 pub const TOGETHER_ROLL_DELAY: f32 = 0.22;
@@ -1556,6 +1566,8 @@ pub const NIGHT_R: f32 = 120.0;
 pub const NIGHT_SHADE: (f32, f32, f32) = (0.012, 0.022, 0.075);
 /// 들판에서 밤이 오고 가는 데 걸리는 시간(초). 장면 속 밤은 `Step::Night`가 따로.
 pub const NIGHT_FADE: f32 = 2.5;
+/// 떠내려가는 배(트인 강) 위의 밤 짙기 몫(0380): 달빛 — 흐르는 물·강가가 보여야 배가 가는 줄 안다.
+pub const DRIFT_MOON: f32 = 0.45;
 
 // ── 나루의 밤 둘째 토막: 떠내려가는 배(T4 — `docs/chapter-2/systems.md` T4 "12×6칸, 90초" · `regions.md` ferry "버팀 5", 0365) ──
 /// 배 위 짐의 버팀 칸(`regions.md` ferry ② "버팀 5").

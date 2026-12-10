@@ -374,7 +374,12 @@ impl World {
         } else {
             (t::NIGHT_DARK, t::NIGHT_R)
         };
-        (d + (nd - d) * n, r + (nr - r) * n)
+        let (d, r) = (d + (nd - d) * n, r + (nr - r) * n);
+        if self.drift.is_some() {
+            // 탁 트인 강 위의 밤은 달빛이 든다(0380 — 어두운 물에 흐름이 안 보였다).
+            return (d * t::DRIFT_MOON, r * 1.5);
+        }
+        (d, r)
     }
 
     /// 어둠의 색(`Biome::shade`에 밤의 푸른 그늘을 섞는다).

@@ -67,7 +67,7 @@ impl World {
         let mut w = World::empty();
         w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
         w.room.heights = Some(heights);
-        w.room.cliff = crate::terrain::Cliff::Sunny;
+        w.room.cliff = crate::terrain::Cliff::Wild;
         w.room.grass = Grass::parse(r.rows);
         w.room.wind = Wind::parse(r.rows);
         w.room.webs = spider_webs(&w.room, &foes);

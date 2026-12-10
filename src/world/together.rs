@@ -256,9 +256,13 @@ impl World {
                 // 멀리 떨어졌다(화면 밖): 곁에 다시 선다.
                 c.pos = post;
                 c.prev_pos = post;
-            } else if d.length() > if parked.is_some() { 0.0 } else { 2.0 } {
-                c.pos += d.normalize() * (t::COMP_SPEED * dt).min(d.length());
-                if d.x.abs() > 0.3 {
+            } else if d.length() > if parked.is_some() { 0.0 } else { 0.5 } {
+                // 가까울수록 느리게(거리에 비례, `COMP_EASE`) — 같은 빠르기로 따라잡고 2px 안에서 섰다 다시 걷던 것이
+                // 걷기·서기 칸을 몇 프레임마다 번갈아 떨리듯 보였다(◆4 뒤 사장 "모모 동행할 때 떨리는 것처럼 움직임").
+                let v = (d.length() * t::COMP_EASE).min(t::COMP_SPEED);
+                c.pos += d.normalize() * (v * dt).min(d.length());
+                // 몸 방향은 옆으로 뚜렷이 갈 때만 바꾼다(곁 자리가 플레이어 둘레를 돌 때 좌우로 깜빡이지 않게).
+                if d.x.abs() > 4.0 {
                     c.face_left = d.x < 0.0;
                 }
             }
@@ -296,6 +300,7 @@ impl World {
     fn together_kick(&mut self, from: Vec2, dir: Vec2, deaths: &mut Vec<(Vec2, Kind)>) {
         let p = self.player.pos;
         let mut any = false;
+        let mut hits = Vec::new();
         for e in &mut self.enemies {
             if !(e.alive
                 && e.hittable()
@@ -322,14 +327,19 @@ impl World {
                     enemy_color(e.kind),
                 );
             }
-            spray(&mut self.juice.fx, e.pos, dir, 5, HAND_GLOW, 150.0);
+            hits.push(e.pos);
         }
         self.juice.fx.push(ring(from, 3.0, 20.0, 0.2, HAND_GLOW));
         self.juice.audio.play(sfx::Id::Impact);
         self.together_landed();
+        for at in &hits {
+            together_impact(&mut self.juice, *at, dir, self.biome.dust());
+        }
         if any {
             self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
             self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
+            self.juice.feel.add_kick(dir, t::TOGETHER_KICK);
+            self.juice.feel.flash = self.juice.feel.flash.max(t::TOGETHER_FLASH);
         }
     }
 
@@ -339,14 +349,17 @@ impl World {
         self.juice.fx.push(ring(at, 3.0, 20.0, 0.2, HAND_GLOW));
         spray(&mut self.juice.fx, at, dir, 5, HAND_GLOW, 140.0);
         burst(&mut self.juice.fx, at, 8, DIRT, 110.0);
+        together_impact(&mut self.juice, at, dir, self.biome.dust());
         self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
         self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
+        self.juice.feel.add_kick(dir, t::TOGETHER_KICK);
         self.together_landed();
     }
 
     /// 굴러 가는 공이 닿은 적들(한 굴림에 한 번): 피해 + 굴러 가는 쪽으로 날려 벽에 박는다(0267의 날리기). 주인은 빼고.
     fn roll_hits(&mut self, at: Vec2, r: crate::wild::Roll, deaths: &mut Vec<(Vec2, Kind)>) {
         let mut any = false;
+        let mut hits = Vec::new();
         for e in &mut self.enemies {
             if !(e.alive
                 && e.hittable()
@@ -380,10 +393,32 @@ impl World {
                 );
             }
             spray(&mut self.juice.fx, e.pos, dir, 5, HAND_GLOW, 150.0);
+            hits.push((e.pos, dir));
+        }
+        for (p, dir) in &hits {
+            together_impact(&mut self.juice, *p, *dir, self.biome.dust());
         }
         if any {
             self.juice.audio.play(sfx::Id::EnemyHit);
-            self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP * 0.5);
+            self.juice.feel.add_hitstop(t::TOGETHER_ROLL_HITSTOP);
+            self.juice.feel.add_trauma(t::TOGETHER_ROLL_SHAKE);
+            self.juice.feel.add_kick(r.dir, t::TOGETHER_KICK * 0.6);
         }
     }
+}
+
+/// 함께 치기가 닿은 자리의 손맛(0380 — 사장 "협공은 타격감이 전혀 없네"): 평타의 센 타와 같은 충격 그림(팩 `Vfx::Impact`,
+/// 민 쪽으로)·흰 고리·흰 튐·흙덩이·먼지. 복숭아빛 튐만으로는 부드러운 빛이라 "때렸다"로 안 읽혔다.
+fn together_impact(juice: &mut Juice, p: Vec2, dir: Vec2, dust: Color) {
+    juice.audio.play(sfx::Id::Impact);
+    juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
+    juice.fx.push(sheet(
+        p + dir.normalize_or_zero() * 10.0,
+        crate::vfx::Vfx::Impact,
+        crate::vfx::quarter(dir),
+        false,
+    ));
+    spray(&mut juice.fx, p, dir, 8, WHITE, 200.0);
+    clods(&mut juice.fx, p, 6, DIRT, 90.0);
+    puff(&mut juice.fx, p, 3, dust, 6.0, 0.4);
 }
