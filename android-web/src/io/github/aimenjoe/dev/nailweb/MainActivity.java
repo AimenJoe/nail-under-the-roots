@@ -154,6 +154,8 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         WebView.setWebContentsDebuggingEnabled(true); // 개발판: chrome://inspect 로 콘솔을 본다
         web = new WebView(this);
         web.setBackgroundColor(0xff000000);
+        // 패드의 방향 키가 오면 Android가 포커스 쥔 뷰에 기본 강조를 덧칠한다(API 26+) — 게임 화면 전체가 뷰 하나라 끈다.
+        web.setDefaultFocusHighlightEnabled(false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);        // 기록·설정(localStorage, src/profile.rs·prefs.rs)
