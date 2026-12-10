@@ -1838,7 +1838,7 @@ fn draw_drift_water(width: f32, height: f32, shift: f32, time: f32) {
                 let len = 9.0 + (h % 12) as f32;
                 draw_rectangle(x, y + wob, len, 1.0, DRIFT_STREAK);
                 draw_rectangle(x, y + wob, 3.0, 1.0, FOAM);
-                if h % 2 == 0 {
+                if h.is_multiple_of(2) {
                     draw_rectangle(
                         x + 3.0,
                         y + wob + 1.0,

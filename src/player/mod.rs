@@ -1034,13 +1034,14 @@ impl Player {
         self.special_buf = (self.special_buf - dt).max(0.0);
         self.item_buf = (self.item_buf - dt).max(0.0);
 
+        let from = self.pos;
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
         // 뛰어내리는 동안은 옆면(벽)을 넘어간다 — 내려앉은 뒤에만 벽을 본다.
         let before = self.pos;
         let bumped =
-            !matches!(self.state, State::Drop { .. }) && room.resolve_circle(&mut self.pos, r);
+            !matches!(self.state, State::Drop { .. }) && room.sweep_circle(from, &mut self.pos, r);
         if bumped {
             self.roll_wall(self.pos - before);
         }

@@ -31,6 +31,8 @@ pub enum Scenario {
     /// 아레나 웨이브(예전 첫 시작). 손맛 시험장.
     Arena,
     Empty,
+    /// 강타 넉백이 벽에 박히지 않는지·어질어질 별(1.0.x, 2026-12-10).
+    WallDizzy,
     /// 부술 수 있는 것 다섯(0177·0275): 흙더미·뿌리혹·돌무더기·실뭉치·젖은 강돌이 플레이어 둘레에.
     Breakables,
     Chargers(u32),
@@ -219,7 +221,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 139] = [
+pub const LIST: [Entry; 140] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -239,6 +241,13 @@ pub const LIST: [Entry; 139] = [
         name: "연구실 연습장",
         desc: "피격 등급 비교(0269): 들쥐(보통·돌진은 센 공격), 두꺼비 혀(센 공격), 포자버섯(구름), 왼쪽 가시 덤불(바닥). 일시정지 연구실에서 값을 바꾸고 다시 맞아 본다.",
         scenario: Scenario::LabRange,
+        prep: None,
+    },
+    Entry {
+        cat: Cat::Tools,
+        name: "확인: 강타·벽·어질어질",
+        desc: "빈 방 위쪽 벽 곁에 들쥐 셋 — 처음엔 머리 위에 별이 돈다(오래 어질어질). 위로 모아 강타(공격을 쥐었다 떼기)해 벽으로 날려 본다. 확인: 들쥐가 벽에 박히거나 벽을 뚫지 않는지, 별이 작고 머리 위를 도는지.",
+        scenario: Scenario::WallDizzy,
         prep: None,
     },
     Entry {
@@ -1769,6 +1778,7 @@ pub fn build(s: Scenario) -> World {
             });
             w
         }
+        Scenario::WallDizzy => wall_dizzy(),
         Scenario::DialogueCheck | Scenario::LabScreen => World::empty(),
         Scenario::Breakables => breakables(),
         Scenario::Gear => gear(),
@@ -2431,6 +2441,26 @@ fn ch2_heights() -> World {
     w.adv.entrance_pos = p.start;
     w.biome = Biome::Meadow;
     w.adv.shown_biome = Some(Biome::Meadow);
+    w.snap_cam();
+    w
+}
+
+/// "확인: 강타·벽·어질어질": 위쪽 벽 곁에 오래 어질어질한 들쥐 셋, 플레이어는 그 아래에서 위를 본다.
+fn wall_dizzy() -> World {
+    let mut w = World::empty();
+    let c = w.room.center();
+    let top = w.room.inner.y + 26.0;
+    for i in 0..3 {
+        let at = vec2(c.x - 40.0 + 40.0 * i as f32, top);
+        w.spawn_mob(Kind::FieldMouse, at);
+    }
+    for e in w.enemies.iter_mut() {
+        e.asleep = false;
+        e.state = crate::enemy::State::Stunned { time: 30.0 };
+    }
+    w.player.pos = vec2(c.x, top + 34.0);
+    w.player.prev_pos = w.player.pos;
+    w.player.facing = vec2(0.0, -1.0);
     w.snap_cam();
     w
 }

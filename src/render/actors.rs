@@ -1627,22 +1627,10 @@ pub(super) fn draw_enemy(
         }
         enemy::State::Stunned { time: st } => {
             frame = F::HURT;
-            // 머리 위에 별이 돈다(0346 팩 그림, 되풀이). 그림이 없으면 노란 점 하나.
+            // 머리 위를 도는 별 셋(사장 2026-12-10 "기절 표시 조금 큰 느낌.. 별이 움직이지 않으니 심심" —
+            // 0346의 팩 그림(24칸, 제자리에서 반짝)을 걷고 몸 너비만 한 고리를 도는 작은 별로).
             if marks {
-                let head = pos - vec2(0.0, r * 2.0 + 4.0);
-                if !crate::vfx::draw(
-                    crate::vfx::Vfx::Dizzy,
-                    100.0 - st,
-                    head,
-                    0,
-                    false,
-                    true,
-                    WHITE,
-                ) {
-                    let a = st * 12.0;
-                    let s = pos + vec2(a.cos(), a.sin() * 0.5) * (r + 3.0) - vec2(0.0, r + 4.0);
-                    draw_circle(s.x.round(), s.y.round(), 1.0, YELLOW);
-                }
+                draw_dizzy_stars(pos - vec2(0.0, r * 2.0 + 2.0), r, 100.0 - st);
             }
         }
         enemy::State::Charge { dir, .. } => {
@@ -2341,5 +2329,32 @@ fn draw_stork(e: &Enemy, pos: Vec2, time: f32) {
             1.0,
             Color::new(1.0, 1.0, 1.0, 1.0 - ph),
         );
+    }
+}
+
+const DIZZY_STAR: Color = Color::new(1.0, 0.86, 0.30, 1.0);
+const DIZZY_CORE: Color = Color::new(1.0, 0.98, 0.84, 1.0);
+const DIZZY_BACK: Color = Color::new(0.80, 0.62, 0.20, 1.0);
+
+/// 어질어질: `head`(머리 위) 둘레의 납작한 고리를 도는 별 셋. 앞쪽 반은 네 갈래 별(가운데 흰빛),
+/// 뒤쪽 반은 어두운 점 하나라 돌아가는 것이 읽힌다. 불투명 색만(KB — 반투명 섞기는 얼룩이 된다).
+fn draw_dizzy_stars(head: Vec2, r: f32, t: f32) {
+    let rx = (r + 1.0).clamp(4.0, 9.0);
+    for i in 0..3 {
+        let a = t * 5.5 + i as f32 * std::f32::consts::TAU / 3.0;
+        let p = (head + vec2(a.cos() * rx, a.sin() * 2.0)).round();
+        if a.sin() < 0.0 {
+            draw_rectangle(p.x, p.y, 1.0, 1.0, DIZZY_BACK);
+        } else {
+            // 반짝: 갈래가 번갈아 한 칸 길어진다.
+            let long = ((t * 8.0) as i32 + i) % 2 == 0;
+            draw_rectangle(p.x - 1.0, p.y, 3.0, 1.0, DIZZY_STAR);
+            draw_rectangle(p.x, p.y - 1.0, 1.0, 3.0, DIZZY_STAR);
+            if long {
+                draw_rectangle(p.x, p.y - 2.0, 1.0, 1.0, DIZZY_STAR);
+                draw_rectangle(p.x, p.y + 2.0, 1.0, 1.0, DIZZY_STAR);
+            }
+            draw_rectangle(p.x, p.y, 1.0, 1.0, DIZZY_CORE);
+        }
     }
 }

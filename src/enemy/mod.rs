@@ -902,10 +902,11 @@ impl Enemy {
         self.launched = (self.launched - dt).max(0.0);
         self.bowl_cd = (self.bowl_cd - dt).max(0.0);
         let before = self.vel;
+        let from = self.pos;
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
-        let hit_wall = room.resolve_circle(&mut self.pos, r);
+        let hit_wall = room.sweep_circle(from, &mut self.pos, r);
         // 벽 쿵(0168): 강공격 넉백으로 날아가다 벽에 박히면 한 번 더 아프고 튕긴다.
         if self.slam > 0 {
             if hit_wall && before.length() >= t::WALL_SLAM_SPEED {
