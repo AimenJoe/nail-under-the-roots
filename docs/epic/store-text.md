@@ -120,6 +120,50 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### 2026-12-10 — 1.0.7 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.6-095c54f)
+    Version 1.0.7: a fourth playable character, Kongi the armadillo.
+    Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the new character fights the same cute animal enemies with headbutts and by rolling into them, using the same stylized hit effects as before. There is no blood or gore; the IARC answers are unchanged.
+
+    - Characters: Kongi, an armadillo met at the end of the third path, can be chosen as a fourth playable character after the player frees Kongi.
+    - Moves: headbutt combo and charged headbutt; a curl that bounces attacks and projectiles back; a rolling special that bounces off walls.
+    - Items: five helmets and three charms used only by Kongi, a Kongi branch on the talent tree, two journal goals.
+    - Story: new dialogue lines and an ending scene for runs played as Kongi.
+    - Dialogue: two neighbor lines changed to past tense; character portraits no longer cover the speaker's name.
+    - No new enemies, currencies or purchases.
+
+#### 1.0.7 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.0.7 — Kongi Joins
+
+    A fourth hero
+    - Wake Kongi, the armadillo who guarded the door at the end of the third path, and you can pick Kongi on the village root path.
+    - Headbutt: quick headbutt combos; keep holding and let go for a charged ram.
+    - Curl (dodge): attacks and shots that touch the rolled-up shell bounce off and fill your gauge. Hold to stay curled longer.
+    - Rolling Ram (special): Kongi becomes a ball that caroms off the walls.
+    - Five helmets, three charms found only on Kongi's runs, Kongi's branch of the Great Tree and two journal goals.
+    - Kongi's own story: Popo's send-off, empty seats at camp and in the village, meetings with Momo and Clover, and an ending in the deepest place.
+
+    Small fixes
+    - Momo and Susu no longer talk about past events as if they were still happening.
+    - Portraits no longer cover the speaker's name in the dialogue box.
+
+한국어:
+
+    버전 1.0.7 — 넷째 캐릭터 콩이
+
+    넷째 캐릭터
+    - 셋째 길 끝에서 문을 지키던 아르마딜로 콩이를 깨우면, 마을 뿌리 길에서 골라 데리고 내려갈 수 있습니다.
+    - 박치기: 머리로 들이받는 연타, 계속 누르다 떼면 모았다 들이받는 강타.
+    - 웅크리기(회피): 말린 등딱지에 닿은 공격과 탄이 튕겨 나가고 게이지가 찹니다. 쥐고 있으면 더 오래 맙니다.
+    - 굴러 박기(필살기): 공이 되어 구르며 벽에 튕깁니다.
+    - 투구 다섯, 콩이 런에서만 나오는 장신구 셋, 큰 나무의 콩이 갈래, 저널 둘.
+    - 콩이의 이야기: 포포의 배웅, 쉼터와 마을의 빈 자리, 모모·토끼풀과의 만남, 가장 깊은 곳의 끝 장면.
+
+    작은 고침
+    - 모모(가족이 돌아온 뒤)와 수수(참 엔딩 뒤)가 지난 일을 지금 일처럼 말하던 줄을 고쳤습니다.
+    - 대화창에서 초상화가 이름표를 가리던 것을 고쳤습니다.
+
 ### 2026-12-08 — 1.0.6 (빌드 `1.0.6-095c54f-windows`·`-macos`, 2026-12-08 store-deploy 실행 run 48055194903 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.5-fa19cf2. 법적 정보 푸터는 그대로 © Beardworks 한 줄 — 크레딧은 게임 설정 → 라이선스에)
     Version 1.0.6: calmer burrow floors, new hit effects and stickier webs.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: hits now show small stylized effects (an impact burst, a splash of purple plant sap, a puff of smoke when an enemy is defeated). There is no blood or gore; the IARC answers are unchanged.

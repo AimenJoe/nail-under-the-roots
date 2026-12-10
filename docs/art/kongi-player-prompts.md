@@ -4,7 +4,7 @@
 각 프롬프트는 **새 대화**에서 **통째로** 붙여 넣는다(바꿔 넣을 자리 없음 — 사장 2026-12-03).
 받은 원본은 적힌 이름으로 `tools/art/sources/ai/...`에 두면 Claude가 ✦를 `strip_logo.py`로 지우고 게임 칸으로 옮긴다.
 
-**받음(2026-12-10): 1~5 모두** — 넣은 자리는 `docs/decisions/0372` "받은 그림".
+**받음(2026-12-10): 1~6 모두** — 넣은 자리는 `docs/decisions/0372` "받은 그림".
 
 | # | 무엇 | 지금(대역 — 받은 것은 "받음") | 받을 이름 |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | 3 | 무기 다섯 아이콘(투구) | 받음 → `gear.png` 칸 15~19 | `sprites/gear_g5_v1.png` |
 | 4 | 고유 재주 "울리는 머리" 아이콘 | 받음 → `sig.png` 넷째 칸 | `sprites/sig_kongi_v1.png` |
 | 5 | 콩이의 끝 장면 일러스트 | 받음 → `assets/art/illust/kongi_beyond.png`(앨범 일러스트 칸) | `illust/kongi_beyond.png` |
-| 6 | 콩이 장신구 셋 아이콘(시트 H5) | 대역: 옛 코드 그림(끈에 매단 둥근 돌) | `sprites/charm_h5_v1.png` |
+| 6 | 콩이 장신구 셋 아이콘(시트 H5) | 받음 → `charms.png` 칸 24~26 | `sprites/charm_h5_v1.png` |
 
 ---
 
