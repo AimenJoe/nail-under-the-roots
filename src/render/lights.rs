@@ -243,7 +243,7 @@ pub(super) fn draw_world_lights(
         }
     }
     draw_fire_reflections(w, k);
-    // 싸움의 빛(0382, PoE "fight light"): 센 타·받아치기의 터짐이 둘레를 잠깐 데운다 — 어둠 지도와 그림자는
+    // 싸움의 빛(0383, PoE "fight light"): 센 타·받아치기의 터짐이 둘레를 잠깐 데운다 — 어둠 지도와 그림자는
     // `light_sources`의 `impact_lights`가 맡고, 여기서는 바닥에 남는 빛의 색만 옅게.
     for (pos, f) in impact_lights(w) {
         soft_glow(pos, 22.0, Color::new(1.0, 0.86, 0.55, 1.0), 0.16 * f * k);
@@ -556,7 +556,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
     v
 }
 
-/// 싸움의 빛(0382): 센 타의 충격·받아치기 터짐(팩 그림 `FxKind::Sheet`)마다 (자리, 남은 세기 0..1).
+/// 싸움의 빛(0383): 센 타의 충격·받아치기 터짐(팩 그림 `FxKind::Sheet`)마다 (자리, 남은 세기 0..1).
 /// 그림이 없는 판에서도 같은 자리에 같은 빛이 서도록 그림이 아니라 효과 목록을 본다. 짧게(효과 길이) 확 꺼진다.
 pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_ {
     w.juice.fx.iter().filter_map(|f| match f.kind {
@@ -571,7 +571,7 @@ pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_
     })
 }
 
-/// 물에 비친 빛(0382, PoE의 물 반사를 도트로 — KB: 반사는 빛의 자리에서 셈하고, 보는 쪽(3/4 시점의 아래)으로 길게,
+/// 물에 비친 빛(0383, PoE의 물 반사를 도트로 — KB: 반사는 빛의 자리에서 셈하고, 보는 쪽(3/4 시점의 아래)으로 길게,
 /// 물결 마루에서만 빛난다). 빛 아래쪽 물 칸 위에 더하기 빛의 짧은 가로 조각을 두 줄마다 — 멀수록 좁고 옅고 많이 흔들린다.
 /// 모닥불은 따뜻하게 길게, 야광버섯은 푸르게 짧게. 어둠이 짙을수록 진하다(밝은 낮엔 물빛이 덮는다). 물 칸 밖으로는 넘치지 않는다.
 fn draw_fire_reflections(w: &World, k: f32) {

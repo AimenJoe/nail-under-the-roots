@@ -1,4 +1,4 @@
-//! 화면을 휘는 충격 고리(0382 — PoE 렌더러에서 배운 "화면 굽힘", KB `reference/rendering/path-of-exile-renderer-sannikov.md`).
+//! 화면을 휘는 충격 고리(0383 — PoE 렌더러에서 배운 "화면 굽힘", KB `reference/rendering/path-of-exile-renderer-sannikov.md`).
 //!
 //! 월드를 다 그린 렌더 타깃을 올릴 때, 퍼지는 고리 자리의 점을 고리 바깥쪽으로 민 자리에서 읽는다. 도트 그림이라 두 가지를 지킨다:
 //! 미는 양은 **정수 점**으로 끊고(반 점을 밀면 점이 찢기고 번진다), 한 점(텍셀) 안에서는 같은 값을 쓴다(셈을 텍셀 가운데에서) —
