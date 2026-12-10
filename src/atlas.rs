@@ -161,7 +161,12 @@ pub const SITES: [Site; 8] = [
         at: vec2(700.0, 110.0),
         look: Look::Canopy,
         name: |s| s.site_canopy,
-        enter: None,
+        // 못을 건너 닿는 큰 나무의 밑동(0384) — 지도를 닫으면 선착 곁 `1`.
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(crate::wild::CANOPY_ROOT),
+            arrive: Some('1'),
+        }),
     },
     Site {
         id: Some("garden"),

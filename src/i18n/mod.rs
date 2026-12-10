@@ -674,6 +674,24 @@ strings! {
     kend_4,
     kend_3_done,
     kend_4_done,
+    // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미 name_hami·card_hami, 끊어진 줄 canopy1_*, 그 뒤 hami_c*
+    name_hami,
+    card_hami,
+    canopy1_n1,
+    canopy1_1,
+    canopy1_2,
+    canopy1_3,
+    canopy1_4,
+    canopy1_5,
+    canopy1_6,
+    canopy1_7,
+    canopy1_n2,
+    canopy1_8,
+    canopy1_9,
+    canopy1_10,
+    canopy1_11,
+    hami_c1,
+    hami_c2,
 }
 
 #[cfg(test)]

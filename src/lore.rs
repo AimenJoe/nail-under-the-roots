@@ -2,7 +2,7 @@
 //! 누가 어디에 서 있고 어느 읽을 것이 아직 남았는지는 **기록의 함수** `Lore::of` — 월드는 기록을 모르고 이 값만 든다
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
-use crate::atlas::{self, HEAD, HILL, WATER};
+use crate::atlas::{self, CANOPY, HEAD, HILL, WATER};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 use crate::wild;
@@ -26,6 +26,8 @@ pub enum Folk {
     /// 콩이(0371, W-5): 나루의 밤이 끝나면 둑길로 나루에 온다. 물은 싫어 둘러 가서 둑 허리의 마지막 턱에 몸을 말고 앉는다
     /// (디딤돌 — 말을 걸면 둑 위로 오른다).
     Kongi,
+    /// 하미(M6 수관 마을, C-1 — 0384): 바구니지기 하늘다람쥐. 밑동에 닿으면 줄기를 타고 내려와 끊어진 줄을 말한다.
+    Hami,
 }
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
@@ -166,7 +168,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 17] = [
+pub const STANDS: [Stand; 18] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -283,6 +285,13 @@ pub const STANDS: [Stand; 17] = [
         site: WATER,
         mark: KONGI_STEP,
         here: |l| l.stage("weir") >= Stage::Doing,
+    },
+    // 하미(C-1, 0384): 밑동에 닿아 `fall`이 시작되면 줄기를 타고 내려와 떨어진 바구니 곁에 선다.
+    Stand {
+        who: Folk::Hami,
+        site: CANOPY,
+        mark: 'A',
+        here: |l| l.stage("fall") >= Stage::Doing,
     },
 ];
 
@@ -596,6 +605,8 @@ pub enum Meet {
     GateChat(Folk),
     /// 길머리의 콩이·보리·라미(W-9, 0374): 돌아온 길머리. 기록 `WATER_HOME_KEY`.
     WaterHome,
+    /// 밑동의 하미(C-1 뒤, 0384): 짧은 한마디(차례로).
+    HamiChat,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -621,10 +632,14 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     if who == Folk::Daru {
         return Meet::DaruChat;
     }
+    if who == Folk::Hami {
+        return Meet::HamiChat;
+    }
     let back = l.stage("mark") == Stage::Done;
     match who {
         Folk::Miru => Meet::MiruChat,
         Folk::Daru => Meet::DaruChat,
+        Folk::Hami => Meet::HamiChat,
         Folk::Kongi => Meet::KongiStep,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
@@ -650,6 +665,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::MomoWait
         | Meet::DaruChat
         | Meet::GateChat(_)
+        | Meet::HamiChat
         | Meet::KongiStep => return false,
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::MiruFirst => ("dry", true),

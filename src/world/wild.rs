@@ -34,6 +34,12 @@ fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
 fn wild_blockers(rows: &[&str], logs: bool) -> Vec<Rect> {
     let mut v = wild::house_blockers(rows);
     v.extend(wild::water_blockers(rows, logs));
+    // 수관 마을 밑동의 떨어진 바구니(0384).
+    v.extend(
+        wild::cells_of(rows, wild::BASKET_MARK)
+            .into_iter()
+            .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+    );
     v
 }
 
@@ -119,6 +125,23 @@ impl World {
         w.pond = (!w.docks.is_empty()).then(|| wild::Pond::parse(r.rows));
         let mut walls = wild_blockers(r.rows, true);
         walls.extend(w.lodge.iter().flat_map(|l| l.blockers()));
+        // 수관 마을(0384): 줄기 속의 막힌 데는 나무 혹(부술 것)으로 — 쳐서 뚫는다.
+        for c in wild::cells_of(r.rows, wild::PLUG_MARK) {
+            w.room.add_prop(crate::room::Prop {
+                rect: Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0),
+                kind: crate::room::PropKind::Breakable(crate::room::Breakable::Gall),
+            });
+        }
+        // 허공·밧줄 다리(벼랑, S5)와 나무껍질 바닥.
+        w.room.set_air(
+            wild::cells_of(r.rows, wild::AIR_MARK),
+            wild::cells_of(r.rows, wild::BRIDGE_MARK),
+        );
+        w.room.bark = wild::layer_of(Some(region)).is_some_and(|l| l.bark);
+        // 줄기 속(옛 속길)의 벽은 숲이 아니라 나무 속 — 1장 굴처럼 그린 벽으로(숲 가장자리 나무도 세우지 않는다).
+        if region == wild::TRUNK {
+            w.room.cliff = crate::terrain::Cliff::Drawn;
+        }
         w.room.set_blockers(walls);
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
@@ -205,8 +228,9 @@ impl World {
             _ => None,
         };
         if let Some(way) = way {
+            let kind = self.way_transition(&way);
             self.adv.way = Some(way);
-            self.start_fade(crate::adventure::Transition::Way);
+            self.start_fade(kind);
         }
         // 전망 자리(P5): 서면 다음 자리가 라미의 지도에 흐리게 보인다 — 한 번만.
         if let Some((at, site)) = self.vantage {

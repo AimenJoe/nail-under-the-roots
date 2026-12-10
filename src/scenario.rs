@@ -158,6 +158,8 @@ pub enum Scenario {
     Ch2Ferry(Option<char>),
     /// 2장 M5-4: 떠내려가는 배(`wild::DRIFT`, 나루의 밤 둘째 토막 — 0365).
     Ch2Drift,
+    /// 2장 M6: 수관 마을의 층 지도(`wild::LAYERS`의 지역 번호)와 설 표시 자리(0384).
+    Ch2Canopy(usize, Option<char>),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -221,7 +223,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 140] = [
+pub const LIST: [Entry; 143] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1197,6 +1199,27 @@ pub const LIST: [Entry; 140] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 수관 마을: 밑동",
+        desc: "물가 숲을 다 푼 기록으로 수관 마을 밑동 서쪽 어귀에서(걷는 지도에서 수관 마을을 고르면 오는 자리) — 북쪽 가운데에 지도 위끝까지 솟은 큰 줄기와 그 밑의 둥근 문, 줄기 서쪽에 끊어져 떨어진 바구니와 줄 똬리, 서쪽 못가. 문 앞 동쪽 바닥에 잎 더미(가지 층에서 떨어지면 여기 내려앉는다). 동쪽으로 몇 걸음 가 떨어진 바구니가 보이면 C-1 「끊어진 줄」 — 바구니지기 하미(하늘다람쥐, 코드 대역 그림)가 내려와 말한다(`fall` 시작). 확인: 줄기가 '아주 큰 나무'로 읽히는지, 문으로 들어가면 검정 대신 나무 속을 오르는 단면이 흐르는지, C-1의 말이 길머리·포포의 마음과 이어져 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::CANOPY_ROOT, Some('1')),
+        prep: Some(prep_c2_water_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 수관 마을: 줄기 속",
+        desc: "C-1을 본 기록(`fall` 하는 중), 줄기 속 옛 속길의 아래 끝에서 — 나무껍질 바닥의 굽은 길이 위로 이어지고 막힌 데 셋(나무 혹 마개)은 쳐서 깨야 지나간다. 동쪽 곁방(둥근 방)으로 샛길. 위끝 길목으로 나가 가지 층에 서면 `fall`이 끝난다. 확인: 껍질 바닥이 흙·풀 바닥과 갈려 보이는지, 혹 마개가 '깨는 것'으로 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TRUNK, Some('1')),
+        prep: Some(prep_c2_canopy_fall),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 수관 마을: 가지 층",
+        desc: "같은 기록, 가지 층(윗마을) 광장의 줄기 문 앞에서 — 둘레는 다 허공(아득한 아래 숲), 큰 가지 위에 집 다섯·모닥불, 가지 끝마다 넓은 자리, 그 사이 밧줄 다리 넷. 가지 끝에서 허공으로 걸어 나가면 0.6초 가라앉다가 잎 사이로 떨어지는 단면 → 밑동의 잎 더미에 폭 내려앉는다(다치지 않는다). 줄기 문으로 들어가면 아래로 내려가는 단면. 확인: 가지 끝(밝은 테)과 허공의 경계가 읽히는지, 다리가 건널 수 있는 길로 보이는지, 떨어지기가 놀랍지 않고 이해되는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_water_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1477,6 +1500,12 @@ fn prep_c2_water_home(p: &mut crate::profile::Profile) {
     p.set(crate::lore::HOME_KEY);
 }
 
+/// "M6 수관 마을: 줄기 속": 밑동에서 C-1을 봤다(`fall` 하는 중) — 가지 층에 서면 끝난다.
+fn prep_c2_canopy_fall(p: &mut crate::profile::Profile) {
+    prep_c2_water_home(p);
+    crate::ventures::start(p, crate::ventures::get("fall").unwrap());
+}
+
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.
 /// 기록을 다 꾸민 뒤에 부른다(부탁·등불 깃발이 새 줄을 열 수 있다).
 fn hear_village_lines(p: &mut crate::profile::Profile) {
@@ -1732,6 +1761,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Wild(start) => ch2_wild(start),
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
+        Scenario::Ch2Canopy(region, start) => World::wild(region, start),
         Scenario::Ch2Dam(start) => {
             let mut w = World::wild(crate::wild::DAM, start);
             // 콩이 디딤돌 줄: 말린 콩이(`g`)와 겹치지 않게 한 칸 서쪽에 선다.

@@ -20,6 +20,8 @@ pub enum Fact {
     Dawn,
     /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 올라 둑 위에 섰다(물가 숲 `weir` 끝, W-5b, 0371).
     Climbed,
+    /// 줄기 속 옛길로 올라 가지 층(윗마을)에 섰다(수관 마을 `fall` 끝, C-1, 0384).
+    Boughs,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -40,7 +42,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 12] = [
+pub const VENTURES: [Venture; 13] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -162,6 +164,16 @@ pub const VENTURES: [Venture; 12] = [
         keeper: false,
         reveals: &[(CANOPY, Know::Seen)],
         opens: &["water-canopy"],
+    },
+    // 3. 수관 마을(M6, 0384): 밑동에 닿으면 바구니지기 하미가 내려온다(C-1) → 줄기 속 옛길로 걸어 올라 가지 층에 선다.
+    Venture {
+        id: "fall",
+        site: CANOPY,
+        after: Some("pillar"),
+        ends: Some(Fact::Boughs),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
     },
 ];
 

@@ -190,10 +190,15 @@ fn vnoise_wrap(x: f32, y: f32, scale: f32, salt: u32, period: i32) -> f32 {
 /// 먼 벽(둘레에 바닥이 없는 칸)을 채우는 64×64 무늬: 윗면과 같은 덤불·돌을 테두리 없이.
 const PAT: i32 = 64;
 /// 지도 밖을 메우는 흙(먼 벽 무늬 한 장, `PAT`px 정사각 — 월드 좌표에 맞춰 깔면 지도 안의 먼 벽과 이어진다).
-/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게.
-pub fn outside_tile(b: Biome) -> Image {
+/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게. `bark`(나무 속, 0384)면 속나무 무늬.
+pub fn outside_tile(b: Biome, bark: bool) -> Image {
     let mut img = Image::gen_image_color(PAT as u16, PAT as u16, BLACK);
-    for (i, c) in far_pattern(&palette(b)).into_iter().enumerate() {
+    let pat = if bark {
+        heartwood_pattern()
+    } else {
+        far_pattern(&palette(b))
+    };
+    for (i, c) in pat.into_iter().enumerate() {
         let [r, g, bl, a] = tint_px(c, b.wall_tint());
         img.set_pixel(
             i as u32 % PAT as u32,
@@ -204,6 +209,29 @@ pub fn outside_tile(b: Biome) -> Image {
     img
 }
 pub const OUTSIDE_TILE: f32 = PAT as f32;
+
+/// 먼 벽의 속나무 무늬(줄기 속, 0384): `heartwood_px`의 나이테·얼룩을 이음매 없는 한 장으로.
+fn heartwood_pattern() -> Vec<Rgb> {
+    let mut out = Vec::with_capacity((PAT * PAT) as usize);
+    for y in 0..PAT {
+        for x in 0..PAT {
+            let (xf, yf) = (x as f32, y as f32);
+            let v = vnoise_wrap(xf, yf, 16.0, 71, PAT) * 9.0;
+            let ring = (v - v.floor() - 0.5).abs();
+            let k = vnoise_wrap(xf, yf, 8.0, 72, PAT);
+            out.push(if ring < 0.05 {
+                HEART_RING
+            } else if k < 0.38 {
+                HEART[0]
+            } else if k < 0.7 {
+                HEART[1]
+            } else {
+                HEART[2]
+            });
+        }
+    }
+    out
+}
 
 fn far_pattern(p: &Palette) -> Vec<Rgb> {
     let mut out = Vec::with_capacity((PAT * PAT) as usize);
@@ -669,6 +697,10 @@ pub struct Baker {
     /// 깊은 물 칸(2장 물가 숲, `Room::deep` — 막는 물, 0368)과 1px마다 깊은가. 물 칸 가운데 더 어둡게 굽는다.
     deep_cells: Vec<(i32, i32)>,
     deep: Vec<bool>,
+    /// 허공 칸(2장 수관 마을의 벼랑, `Room::air` + 밧줄 다리 칸 — 0384): 칸마다 참이면 아득한 아래 숲으로 굽는다.
+    air: Vec<bool>,
+    /// 바닥이 나무껍질(수관 마을의 줄기 속·가지).
+    bark: bool,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
     /// 벼랑 앞면 그림(2장 높낮이 시안).
@@ -731,6 +763,8 @@ impl Baker {
             bed: Vec::new(),
             deep_cells: Vec::new(),
             deep: Vec::new(),
+            air: Vec::new(),
+            bark: false,
             wild: None,
             cliff: Cliff::Drawn,
             side: Vec::new(),
@@ -787,6 +821,32 @@ impl Baker {
     /// 물 칸(`with_water`)에도 들어 있어야 한다. 열쇠는 `water_key(deep)`를 비틀어 섞는다.
     pub fn with_deep(mut self, cells: &[Vec2]) -> Self {
         self.deep_cells = cell_coords(cells);
+        self
+    }
+
+    /// 허공 칸(`Room::air`·`Room::bridges`, 0384)과 나무껍질 바닥. 허공은 칸 그대로(둥글리지 않는다 — 떨어지는 자리가
+    /// 그림과 같아야 한다). 열쇠는 `water_key(air)`를 비틀어 섞고 `bark`도 섞는다.
+    pub fn with_air(mut self, cells: &[Vec2], bark: bool) -> Self {
+        self.bark = bark;
+        if bark {
+            // 먼 벽도 속나무(지대의 이끼 낀 흙 대신).
+            let t = self.b.wall_tint();
+            self.far = heartwood_pattern()
+                .into_iter()
+                .map(|c| tint_px(c, t))
+                .collect();
+        }
+        if cells.is_empty() {
+            return self;
+        }
+        let (gw, gh) = (self.g.w, self.g.h);
+        let mut m = vec![false; gw * gh];
+        for (x, y) in cell_coords(cells) {
+            if x >= 0 && y >= 0 && (x as usize) < gw && (y as usize) < gh {
+                m[y as usize * gw + x as usize] = true;
+            }
+        }
+        self.air = m;
         self
     }
 
@@ -967,12 +1027,15 @@ impl Baker {
             water,
             bed,
             deep,
+            air,
+            bark,
             img,
             cliff,
             side,
             calm,
             ..
         } = self;
+        let bark = *bark;
         // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
         let sheet = sunny.filter(|_| cliff.pack_faces());
         let raw = *cliff == Cliff::SunnyRaw;
@@ -1008,6 +1071,15 @@ impl Baker {
         };
         let is_face =
             |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && depth[idx(x, y)] != u16::MAX;
+        let gw = g.w;
+        let is_air = |x: i32, y: i32| {
+            !air.is_empty()
+                && x >= 0
+                && y >= 0
+                && x < w
+                && y < h
+                && air[(y / T) as usize * gw + (x / T) as usize]
+        };
         let (ft, wt) = (b.floor_tint(), b.wall_tint());
         let checker = |x: i32, y: i32| (x + y) & 1 == 0;
         for x in 0..w {
@@ -1019,6 +1091,13 @@ impl Baker {
             }
             if is_water(x, y) {
                 let px = water_px(pal, x, y, &is_water, &is_deep);
+                let i = idx(x, y) * 4;
+                img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
+                continue;
+            }
+            // 허공(수관 마을, 0384): 아득한 아래 숲 + 바로 위가 가지 바닥이면 가지의 옆면.
+            if is_air(x, y) {
+                let px = air_px(x, y, &|x, y| !is_air(x, y) && !is_solid(x, y));
                 let i = idx(x, y) * 4;
                 img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
                 continue;
@@ -1104,6 +1183,8 @@ impl Baker {
             } else if is_solid(x, y) {
                 if is_face(x, y) {
                     face_px(pal, x, y, depth[idx(x, y)], &is_solid, &is_face)
+                } else if self.bark {
+                    heartwood_px(pal, x, y, &is_solid, &is_face)
                 } else {
                     top_px(pal, x, y, &is_solid, &is_face)
                 }
@@ -1178,6 +1259,10 @@ impl Baker {
                     if edge && rnd(x, y, 10) < 0.2 {
                         c = (150, 146, 140);
                     }
+                }
+                // 나무껍질 바닥(수관 마을): 결을 따라 줄진 꿀빛 껍질 + 이끼 얼룩, 허공 쪽 끝은 볕 받은 테·어두운 테.
+                if bark {
+                    c = bark_px(x, y, band_n[hb], patch_n[hb], &is_air);
                 }
                 // 그늘: 벼랑 앞면 아래로 5px, 옆벽 곁 2px.
                 let mut k = 1.0;
@@ -1273,8 +1358,19 @@ impl Baker {
         let ft = b.floor_tint();
         let wet = &self.water_cells;
         let bed = &self.bed_cells;
+        let air = &self.air;
+        let bark = self.bark;
         for cx in 0..g.w as i32 {
             if g.get_i(cx, cy) != Cell::Floor || wet.contains(&(cx, cy)) {
+                continue;
+            }
+            // 허공·나무껍질 바닥에는 풀·꽃을 찍지 않는다(수관 마을 — 이끼는 바닥 빛깔에 들어 있다).
+            if bark
+                || air
+                    .get(cy as usize * g.w + cx as usize)
+                    .copied()
+                    .unwrap_or(false)
+            {
                 continue;
             }
             // 마른 개울 바닥에는 풀·꽃이 없다 — 조약돌만.
@@ -1508,6 +1604,117 @@ fn water_px(
 }
 
 /// 마른 개울 자갈(2장 물가 숲): 물빛도 길빛도 아닌 옅은 잿빛 베이지 — 길(`pal.path`)과 갈려야 한다.
+/// 허공 아래 아득한 숲(0384): 짙은 잎 덩어리 셋 + 드문 볕 든 잎, 사이사이 더 깊은 틈.
+const AIR_LEAF: [Rgb; 4] = [(22, 46, 38), (32, 64, 46), (46, 84, 54), (70, 108, 64)];
+const AIR_GAP: Rgb = (14, 28, 26);
+/// 가지의 옆면(허공 위로 드리운 두께) — 위는 볕, 아래로 갈수록 그늘.
+const BOUGH_SIDE: [Rgb; 3] = [(150, 112, 78), (118, 86, 62), (86, 62, 48)];
+/// 나무껍질 바닥: 바탕 둘 · 결 · 밝은 테 · 이끼 둘.
+const BARK: [Rgb; 2] = [(178, 144, 104), (164, 130, 94)];
+const BARK_GRAIN: Rgb = (134, 102, 74);
+const BARK_LIP: Rgb = (214, 184, 140);
+const BARK_EDGE: Rgb = (110, 82, 60);
+const BARK_MOSS: [Rgb; 2] = [(112, 140, 76), (94, 122, 66)];
+/// 가지 옆면의 두께(px) — 허공 칸 위쪽에 드리운다.
+const BOUGH_THICK: i32 = 5;
+
+/// 허공 한 점: 바로 위 `BOUGH_THICK` px 안에 가지 바닥이 있으면 가지의 옆면, 아니면 아래 숲.
+fn air_px(x: i32, y: i32, floor: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if let Some(d) = (1..=BOUGH_THICK).find(|d| floor(x, y - d)) {
+        // 옆면의 결: 세로 줄이 드문드문(나무껍질의 갈라진 틈).
+        let crack = rnd(x, 0, 61) < 0.18;
+        let k = if d == BOUGH_THICK {
+            2
+        } else if d >= 3 {
+            1
+        } else {
+            0
+        };
+        return if crack && d > 1 {
+            BOUGH_SIDE[2]
+        } else {
+            BOUGH_SIDE[k]
+        };
+    }
+    let n =
+        vnoise(x as f32, y as f32, 13.0, 91) * 0.65 + vnoise(x as f32, y as f32, 5.0, 92) * 0.35;
+    if n < 0.30 {
+        AIR_GAP
+    } else if n < 0.48 {
+        AIR_LEAF[0]
+    } else if n < 0.66 {
+        AIR_LEAF[1]
+    } else if n < 0.80 || rnd(x, y, 93) < 0.7 {
+        AIR_LEAF[2]
+    } else {
+        AIR_LEAF[3]
+    }
+}
+
+/// 나무껍질 바닥 한 점(0384): 가로 결(가지를 따라) + 이끼 얼룩 + 허공 쪽 끝의 테.
+fn bark_px(x: i32, y: i32, band: f32, patch: f32, air: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if air(x, y + 1) {
+        return BARK_LIP;
+    }
+    if air(x - 1, y) || air(x + 1, y) || air(x, y - 1) {
+        return BARK_EDGE;
+    }
+    // 이끼는 얼룩 한가운데에만 듬성듬성(넓게 덮으면 풀밭으로 읽혔다).
+    if patch > 0.80 && rnd(x, y, 64) < 0.55 {
+        return if rnd(x, y, 65) < 0.3 {
+            BARK_MOSS[1]
+        } else {
+            BARK_MOSS[0]
+        };
+    }
+    let grain = vnoise(x as f32 * 0.12, y as f32, 4.0, 62);
+    if grain > 0.74 {
+        return BARK_GRAIN;
+    }
+    if band < 0.45 {
+        BARK[1]
+    } else {
+        BARK[0]
+    }
+}
+
+/// 나무 속(줄기 속 옛길, 0384)의 벽 윗면: 바닥 껍질보다 진한 속나무 + 나이테 결. 지대(뿌리 지대)의 이끼 낀 윗면 대신.
+const HEART: [Rgb; 3] = [(92, 62, 44), (106, 72, 50), (120, 84, 58)];
+const HEART_RING: Rgb = (78, 52, 38);
+const HEART_LIP: Rgb = (146, 108, 76);
+
+fn heartwood_px(
+    p: &Palette,
+    x: i32,
+    y: i32,
+    is_solid: &impl Fn(i32, i32) -> bool,
+    is_face: &impl Fn(i32, i32) -> bool,
+) -> Rgb {
+    let top = top_px(p, x, y, is_solid, is_face);
+    // 테두리 선(OUT)은 그대로 — 윗면의 모양은 다른 굽기와 같다.
+    if top == OUT {
+        return OUT;
+    }
+    if top == p.top[3] {
+        return HEART_LIP;
+    }
+    // 나이테: 느린 잡음의 등고선(둥글게 굽은 줄).
+    let (xf, yf) = (x as f32, y as f32);
+    let v = vnoise(xf, yf, 22.0, 71) * 9.0;
+    let ring = (v - v.floor() - 0.5).abs();
+    if ring < 0.05 {
+        return HEART_RING;
+    }
+    let k = vnoise(xf, yf, 6.0, 72);
+    HEART[if k < 0.38 {
+        0
+    } else if k < 0.7 {
+        1
+    } else {
+        2
+    }]
+}
+
 const BED_GRAVEL: [Rgb; 2] = [(176, 166, 142), (164, 154, 132)];
 const BED_PEBBLE_LIGHT: Rgb = (204, 196, 176);
 const BED_PEBBLE_DARK: Rgb = (128, 118, 102);

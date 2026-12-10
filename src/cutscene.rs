@@ -12,9 +12,11 @@ use crate::input::{Act, Actions};
 use crate::world::{Cue, World};
 
 mod beat;
+mod canopy;
 mod hill;
 mod prologue;
 mod water;
+pub use canopy::{fall as canopy_fall, hami_chat as canopy_hami_chat};
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
     charm_found as hill_charm_found, dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open,
@@ -1060,6 +1062,8 @@ pub enum Speaker {
     Miru,
     /// 다루(2장 물가 숲의 둑 목수 비버, M5-2). 몸은 월드가 그린다(둑 위 — `World::folk_here`).
     Daru,
+    /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6 C-1 — 0384). 몸은 월드가 그린다, 초상화는 아직 없다(색 네모).
+    Hami,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1113,6 +1117,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Pup => hidden(i18n::s().name_pup, Portrait::PUP, RAMI_FUR),
         Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
         Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
+        Speaker::Hami => story_actor(i18n::s().name_hami, HAMI_FUR),
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {
@@ -1131,6 +1136,9 @@ const MIRU_FUR: Color = Color::new(0.60, 0.40, 0.26, 1.0);
 
 /// 다루의 털빛(이름표·말풍선 테두리, M5-2): 젖은 진갈색 비버 털.
 const DARU_FUR: Color = Color::new(0.50, 0.33, 0.20, 1.0);
+
+/// 하미의 털빛(이름표·말풍선 테두리, M6): 잿빛 하늘다람쥐 등털.
+const HAMI_FUR: Color = Color::new(0.62, 0.60, 0.56, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);

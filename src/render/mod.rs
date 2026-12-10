@@ -20,6 +20,7 @@ use crate::world::{self, FxKind, World};
 // 0169 R3: 한 파일 6,976줄을 그리는 것별로 나눴다. 함수 몸은 그대로, 자식은 `use super::*`로 부모의 가져오기를 함께 쓴다.
 mod actors;
 pub mod atlas;
+mod canopy;
 mod deep;
 mod descent;
 mod fx;
@@ -126,7 +127,7 @@ pub struct Renderer {
     /// 구운 지도(terrain.rs, 0062): 열쇠가 같으면 다시 굽지 않는다. 최근 장소 셋을 둔다(돌아가면 바로, 0068).
     terrain: Vec<(u64, Texture2D, std::rc::Rc<crate::terrain::FloorMap>)>,
     /// 지도 밖을 메우는 흙 한 장(지대가 바뀌면 다시 만든다).
-    outside: Option<(crate::biome::Biome, Texture2D)>,
+    outside: Option<((crate::biome::Biome, bool), Texture2D)>,
     /// 굽는 중인 지도(0068): 프레임마다 `BAKE_BUDGET`만큼 굽고, 그동안 월드 화면은 검정이다.
     baking: Option<(u64, crate::terrain::Baker)>,
     /// 빛 더하기(0076): 바탕에 빛을 더한다. 못 만들면(셰이더 실패) 보통 섞기로 그린다.
@@ -418,10 +419,12 @@ impl Renderer {
         if let Some(art) = &self.art {
             clear_background(w.biome.clear());
             // 시야가 지도보다 넓은 화면: 지도 밖은 굴의 흙으로 메운다(빈 색 대신).
-            if self.outside.as_ref().map(|o| o.0) != Some(w.biome) {
-                let tex = Texture2D::from_image(&crate::terrain::outside_tile(w.biome));
+            let key = (w.biome, w.room.bark);
+            if self.outside.as_ref().map(|o| o.0) != Some(key) {
+                let tex =
+                    Texture2D::from_image(&crate::terrain::outside_tile(w.biome, w.room.bark));
                 tex.set_filter(FilterMode::Nearest);
-                self.outside = Some((w.biome, tex));
+                self.outside = Some((key, tex));
             }
             if let Some((_, tex)) = &self.outside {
                 draw_outside(tex, cam);
@@ -444,6 +447,8 @@ impl Renderer {
                     .chain(w.room.pools.iter().copied())
                     .collect();
                 let den = den_floor(w);
+                // 수관 마을의 허공(0384): 허공 칸 + 다리 칸(다리는 그 위에 판자를 따로 그린다).
+                let air: Vec<Vec2> = w.room.air.iter().chain(&w.room.bridges).copied().collect();
                 let key = crate::terrain::key(g, w.biome, &paths)
                     ^ u64::from(sunny_img.is_some())
                     ^ (u64::from(den) << 2)
@@ -452,7 +457,9 @@ impl Renderer {
                     ^ crate::terrain::water_key(&w.room.bed).rotate_left(7)
                     ^ crate::terrain::water_key(&w.room.deep).rotate_left(13)
                     ^ (u64::from(art.plants_img.is_some()) << 1)
-                    ^ ((w.room.cliff as u64) << 2);
+                    ^ ((w.room.cliff as u64) << 2)
+                    ^ crate::terrain::water_key(&air).rotate_left(19)
+                    ^ (u64::from(w.room.bark) << 5);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
                     let hit = self.terrain.remove(i);
                     self.terrain.insert(0, hit);
@@ -468,7 +475,8 @@ impl Renderer {
                                 .with_bed(&w.room.bed)
                                 .with_deep(&w.room.deep)
                                 .with_wild(art.plants_img.as_ref())
-                                .with_cliff(w.room.cliff),
+                                .with_cliff(w.room.cliff)
+                                .with_air(&air, w.room.bark),
                         ));
                     }
                     let (_, baker) = self.baking.as_mut().unwrap();
@@ -635,7 +643,14 @@ impl Renderer {
             }
         }
         let fade = w.fade_alpha();
-        if fade > 0.0 {
+        // 수관 마을의 층 사이(0384): 검정 대신 줄기 속 단면 — 덮개는 검정보다 빨리 찬다.
+        let climb = w.adv.fade.and_then(|f| match f.kind {
+            crate::adventure::Transition::Climb(dir) => Some((dir, f.t)),
+            _ => None,
+        });
+        if let Some((dir, clock)) = climb {
+            canopy::draw_climb(self.art.as_ref(), w, dir, clock, (fade * 1.8).min(1.0));
+        } else if fade > 0.0 {
             draw_rectangle(0.0, 0.0, rw(), rh(), Color::new(0.0, 0.0, 0.0, fade));
         }
         if let Some(d) = w.descent() {

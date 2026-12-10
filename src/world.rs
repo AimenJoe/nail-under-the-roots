@@ -20,6 +20,7 @@ pub mod toss;
 pub use camp::CampThing;
 pub use toss::Toss;
 mod camp;
+mod canopy;
 mod cave;
 mod chatter;
 mod deep;
@@ -304,6 +305,10 @@ pub struct World {
     pub pilot: Option<crate::wild::Pilot>,
     /// 배에 타고 있다: 걷기·공격 입력이 배를 몰고, 적은 닿지 않는다.
     pub aboard: bool,
+    /// 수관 마을(0384): 허공에 발이 닿아 떨어지는 중(지난 시간, 초) — `AIR_FALL_SINK` 뒤 아래 층으로.
+    pub air_fall: Option<f32>,
+    /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
+    pub canopy_told: bool,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
@@ -484,6 +489,8 @@ impl World {
             docks: Vec::new(),
             pilot: None,
             aboard: false,
+            air_fall: None,
+            canopy_told: false,
             yard: None,
             keeper: None,
             lodge: None,
@@ -583,6 +590,8 @@ impl World {
         };
         // 나룻배(T5, 0367): 타고 있으면 걷는 입력이 배를 몬다 — 플레이어는 가만히 서서 배와 함께 간다(`pin_aboard`).
         let a = if self.pilot_tick(a, dt) { &still } else { a };
+        // 허공으로 떨어지는 중(0384): 손을 쓸 수 없다.
+        let a = if self.air_fall.is_some() { &still } else { a };
         // 2장 T3: 함께 치기가 특기 입력을 먹었으면 그 뒤 모두(플레이어·거절 표시)가 먹은 입력을 본다.
         let together = self.together_press(a);
         let a = together.as_ref().unwrap_or(a);
@@ -610,6 +619,8 @@ impl World {
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
         self.ledge_falls(&mut deaths);
+        self.air_falls(dt);
+        self.canopy_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

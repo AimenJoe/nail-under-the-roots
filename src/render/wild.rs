@@ -249,18 +249,30 @@ const WATER_RIM_DEEP: Color = Color::new(14.0 / 255.0, 30.0 / 255.0, 42.0 / 255.
 const EDGE_TREE_HANG: f32 = 6.0;
 
 pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
-    if w.adv.place != crate::adventure::Place::Wild {
+    // 줄기 속(수관 마을, 0384)은 숲이 아니다.
+    if w.adv.place != crate::adventure::Place::Wild || w.adv.region == Some(crate::wild::TRUNK) {
         return;
     }
     let Some(g) = &w.room.grid else { return };
     let wall = |x: i32, y: i32| g.get_i(x, y) == crate::map::Cell::Wall;
     let ((x0, y0), (x1, y1)) = view_cells(w.adv.cam);
+    // 수관 마을의 큰 줄기 칸(`wild::TRUNK_MARK`)은 숲이 아니다 — 줄기 그림(`render/canopy.rs`)이 덮는다(0384).
+    let rows = w.adv.region.map(|r| crate::wild::REGIONS[r].rows);
+    let trunk = |x: i32, y: i32| {
+        x >= 0
+            && y >= 0
+            && rows.is_some_and(|rs| {
+                rs.get(y as usize)
+                    .and_then(|r| r.as_bytes().get(x as usize))
+                    .is_some_and(|b| *b == crate::wild::TRUNK_MARK as u8)
+            })
+    };
     // 숲 = 겹겹이 선 나무(0345 — Sunnyside 예제 화면의 숲은 잎 무늬 바탕이 아니라 둥근 나무를 엇갈려 겹쳐 세운 것이다).
     // 벽 칸마다 한 그루, 줄마다 반 칸 엇갈리게. 북쪽 가장자리 줄은 비운다(나무가 길 위로 솟아 걷는 몸을 가린다 —
     // 아래 줄 나무의 잎이 그 칸을 덮는다).
     for cy in y0..y1 + 3 {
         for cx in x0 - 1..x1 + 2 {
-            if !wall(cx, cy) {
+            if !wall(cx, cy) || trunk(cx, cy) {
                 continue;
             }
             // 바로 아래가 바닥인 칸은 흙 앞면이다(3/4 벼랑) — 나무는 그 뒤 칸, 벼랑 위 풀밭에 선다(예제 화면의 섬 숲처럼

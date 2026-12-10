@@ -193,6 +193,19 @@ impl App {
         self.play(c);
     }
 
+    /// 수관 마을 밑동에 닿았다(C-1, 0384): `fall`을 먼저 적어 하미가 바구니 곁에 서게 하고(`STANDS`), 장면을 튼다.
+    pub(super) fn canopy_arrive(&mut self) {
+        let Some(v) = crate::ventures::get("fall") else {
+            return;
+        };
+        if !crate::ventures::start(&mut self.profile, v) {
+            return;
+        }
+        self.sync_lore();
+        self.save_progress(true);
+        self.play(cutscene::canopy_fall(&self.world));
+    }
+
     /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349 · W-6, 0373): 장면을 짓고, 그 자리의 주인 일(`stork`·`beaver`)을
     /// 시작한다 — 장면이 끝나면 주인이 깬다(`World::keeper_tick`).
     pub(super) fn keeper_near(&mut self) {
@@ -298,6 +311,10 @@ impl App {
                 cutscene::water_gate_chat(&self.world, who, self.folk_n - 1)
             }
             Meet::WaterHome => cutscene::water_home(&self.world),
+            Meet::HamiChat => {
+                self.folk_n += 1;
+                cutscene::canopy_hami_chat(&self.world, self.folk_n - 1)
+            }
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();

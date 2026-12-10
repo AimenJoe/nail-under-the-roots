@@ -346,6 +346,7 @@ impl App {
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),
                 AdvEvent::SeepOpen => self.seep_open(),
+                AdvEvent::CanopyArrive => self.canopy_arrive(),
                 // 나룻배로 댈 곳에 내렸다(0369): 발자국 "다섯 말뚝"의 기록.
                 AdvEvent::Docked(i) => self.docked(i),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.

@@ -62,6 +62,9 @@ pub enum Transition {
     Way,
     /// 2장: 들판의 굴 어귀에서 굴로(0355). 들판 바로 아래라 단면 없이 어두워졌다 밝아진다.
     EnterCave,
+    /// 2장 수관 마을(0384): 층 사이 길목(`adv.way`)을 오르내린다 — 검정 대신 줄기 속 단면이 흐른다.
+    /// 위로 `1`, 아래로 `-1`, 허공으로 떨어지기 `-2`(잎 사이로 빠르게).
+    Climb(i8),
 }
 
 impl Transition {
@@ -82,6 +85,8 @@ impl Transition {
     pub fn half(self) -> f32 {
         if self == Transition::Ascend {
             t::ASCENT_HALF
+        } else if matches!(self, Transition::Climb(_)) {
+            t::CLIMB_HALF
         } else if self.descends() {
             t::DESCENT_HALF
         } else {
@@ -177,6 +182,8 @@ pub enum AdvEvent {
     Banter(&'static str),
     /// 섬의 솟는 구멍이 열렸다(나루의 밤 셋째 토막, 0366): 앱이 처음이면 포포의 장면을 틀고 토막을 적는다.
     SeepOpen,
+    /// 수관 마을 밑동에 닿았다(C-1, 0384 — 물가 숲을 풀었고 `fall`은 아직): 앱이 `fall`을 시작하고 하미의 장면을 튼다.
+    CanopyArrive,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
@@ -913,6 +920,10 @@ impl World {
             Transition::Ascend => {}
             Transition::Way => self.take_way(),
             Transition::EnterCave => self.build_cave(),
+            Transition::Climb(dir) => {
+                self.take_way();
+                self.landed(dir);
+            }
         }
         f.to_m = self.depth_m();
         if f.kind.descends() && self.adv.shown_biome != Some(self.biome) {

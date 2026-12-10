@@ -80,6 +80,15 @@ pub struct Room {
     /// 깊은 물 칸(2장 물가 숲, 칸 가운데 — `wild::is_deep`, 0368). 막는 것은 막는 자리(`set_blockers`)가 맡고,
     /// 이것은 굽기가 물 가운데 더 어둡게 그리는 데만 쓴다(`Baker::with_deep`). 물 칸(`pools`·`streams`)에도 들어 있다.
     pub deep: Vec<Vec2>,
+    /// 허공 칸(2장 수관 마을의 벼랑 — `wild::AIR_MARK`, 칸 가운데, 0384). 막지 않는다(밀려 나갈 수 있게) — 발이 닿으면 떨어진다
+    /// (`World::fall_tick`). 굽기는 아득한 아래 숲으로(`Baker::with_air`).
+    pub air: Vec<Vec2>,
+    /// 밧줄 다리 칸(허공 위의 길, `wild::BRIDGE_MARK`). 걷는 바닥 — 굽기는 허공으로, 판자는 위에 그린다.
+    pub bridges: Vec<Vec2>,
+    /// 바닥이 나무껍질인가(수관 마을의 줄기 속·가지, `wild::Layer::bark`).
+    pub bark: bool,
+    /// 허공 칸의 칸마다 표(격자 너비 × 높이, `set_air`가 만든다) — `over_air`가 빨리 본다.
+    air_map: Vec<bool>,
     /// 격자·소품 밖에서 막는 자리(마을의 돌 우물처럼 놓은 꾸미기). `set_blockers`로만 바꾼다.
     blockers: Vec<Rect>,
     /// 높낮이(2장 T2): 칸마다 단·비탈·턱. 없으면 모두 한 단(1장의 모든 곳).
@@ -136,6 +145,10 @@ impl Room {
             pools: Vec::new(),
             bed: Vec::new(),
             deep: Vec::new(),
+            air: Vec::new(),
+            bridges: Vec::new(),
+            bark: false,
+            air_map: Vec::new(),
             blockers: Vec::new(),
             heights: None,
             cliff: crate::terrain::Cliff::Drawn,
@@ -162,6 +175,10 @@ impl Room {
             pools: Vec::new(),
             bed: Vec::new(),
             deep: Vec::new(),
+            air: Vec::new(),
+            bridges: Vec::new(),
+            bark: false,
+            air_map: Vec::new(),
             blockers: Vec::new(),
             heights: None,
             cliff: crate::terrain::Cliff::Drawn,
@@ -274,6 +291,35 @@ impl Room {
 
     pub fn center(&self) -> Vec2 {
         self.inner.center()
+    }
+
+    /// 허공 칸과 밧줄 다리 칸을 놓는다(수관 마을, 0384). 격자가 있어야 한다.
+    pub fn set_air(&mut self, air: Vec<Vec2>, bridges: Vec<Vec2>) {
+        let Some(g) = self.grid.as_ref() else {
+            return;
+        };
+        let mut map = vec![false; g.w * g.h];
+        for c in &air {
+            let (x, y) = ((c.x / TILE).floor() as usize, (c.y / TILE).floor() as usize);
+            if x < g.w && y < g.h {
+                map[y * g.w + x] = true;
+            }
+        }
+        self.air_map = map;
+        self.air = air;
+        self.bridges = bridges;
+    }
+
+    /// 이 자리 발밑이 허공인가(떨어진다).
+    pub fn over_air(&self, p: Vec2) -> bool {
+        let Some(g) = self.grid.as_ref() else {
+            return false;
+        };
+        if self.air_map.is_empty() || p.x < 0.0 || p.y < 0.0 {
+            return false;
+        }
+        let (x, y) = ((p.x / TILE).floor() as usize, (p.y / TILE).floor() as usize);
+        x < g.w && y < g.h && self.air_map[y * g.w + x]
     }
 
     /// 이 위치의 칸(격자 방만).

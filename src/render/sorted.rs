@@ -456,6 +456,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     if ground && w.adv.place == crate::adventure::Place::Wild {
         super::wild::draw_drift_deck(w);
         super::wild::draw_pilot_boat(w, alpha);
+        super::canopy::draw_canopy_ground(w);
     }
     // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
     for m in w.hazards.mines.iter().filter(|_| ground) {
@@ -592,7 +593,22 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         }
         Drawable::Pickup(i) => draw_pickup(&w.pickups[i], w.time),
         Drawable::Loot(i) => draw_loot(&w.loot[i], alpha, w.time, false),
-        Drawable::Player => draw_nail(art, &w.player, alpha, w.time),
+        Drawable::Player => match w.air_fall {
+            // 허공으로 떨어지는 중(0384): 발을 축으로 작아지며 아래로 빠진다.
+            Some(t) => {
+                let k = (t / t::AIR_FALL_SINK).clamp(0.0, 1.0);
+                let foot = lerp(w.player.prev_pos, w.player.pos, alpha) + vec2(0.0, 6.0);
+                let s = 1.0 - 0.6 * k * k;
+                let m = Mat4::from_translation(vec3(foot.x, foot.y + (14.0 * k * k).round(), 0.0))
+                    * Mat4::from_scale(vec3(s, s, 1.0))
+                    * Mat4::from_translation(vec3(-foot.x, -foot.y, 0.0));
+                let gl = unsafe { get_internal_gl() };
+                gl.quad_gl.push_model_matrix(m);
+                draw_nail(art, &w.player, alpha, w.time);
+                gl.quad_gl.pop_model_matrix();
+            }
+            None => draw_nail(art, &w.player, alpha, w.time),
+        },
         Drawable::Enemy(i) => draw_enemy(
             Some(art),
             &w.enemies[i],
@@ -694,6 +710,12 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     return;
                 }
                 crate::lore::Folk::Kongi => art::KONGI_BACK_ROW,
+                // 하미(C-1, 0384): 그림이 오기 전까지 코드로 그린 대역.
+                crate::lore::Folk::Hami => {
+                    // 그림자 패스에도 그린다(몸 모양이 그림자가 된다 — 그림자 없는 자리는 없다, 0312).
+                    super::canopy::draw_hami_at(at, left, w.time);
+                    return;
+                }
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo

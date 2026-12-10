@@ -2253,3 +2253,71 @@ fn the_trailhead_welcomes_the_waterside_once() {
     w.wild_walls();
     assert!(w.shelf_here().is_some());
 }
+
+/// 수관 마을(0384): 물가 숲을 풀고 밑동에 닿으면 잠깐 뒤 `CanopyArrive`가 한 번(C-1), 풀기 전엔 없다.
+/// `fall`을 하는 중에 가지 층에 서면 `Fact::Boughs`가 한 번 — 그 사실이 `fall`을 끝낸다.
+#[test]
+fn canopy_arrival_and_boughs_report_once() {
+    use crate::adventure::AdvEvent;
+    use crate::lore::Lore;
+    use crate::ventures::{self, Fact, Stage};
+    let pillar = |p: &mut crate::profile::Profile| {
+        let v = ventures::get("pillar").unwrap();
+        ventures::start(p, v);
+        assert!(ventures::finish(p, v));
+    };
+    let count =
+        |w: &World, f: &dyn Fn(&AdvEvent) -> bool| w.adv.events.iter().filter(|e| f(e)).count();
+    let run = |w: &mut World| {
+        for _ in 0..((t::CANOPY_ARRIVE_WAIT + 1.0) / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+    };
+    // 풀기 전: 없다.
+    let mut w = World::wild(crate::wild::CANOPY_ROOT, Some('1'));
+    w.adv.lore = Lore::of(&crate::profile::Profile::default());
+    run(&mut w);
+    assert_eq!(count(&w, &|e| *e == AdvEvent::CanopyArrive), 0);
+    // 푼 뒤: 한 번.
+    let mut p = crate::profile::Profile::default();
+    pillar(&mut p);
+    let mut w = World::wild(crate::wild::CANOPY_ROOT, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    run(&mut w);
+    assert_eq!(count(&w, &|e| *e == AdvEvent::CanopyArrive), 1);
+    // 시작하면(앱) 하미가 바구니 곁에 선다.
+    ventures::start(&mut p, ventures::get("fall").unwrap());
+    w.adv.lore = Lore::of(&p);
+    assert!(w
+        .folk_here()
+        .iter()
+        .any(|(f, _)| *f == crate::lore::Folk::Hami));
+    // 가지 층에 서면 끝.
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    run(&mut w);
+    let boughs = |e: &AdvEvent| *e == AdvEvent::Venture(Fact::Boughs);
+    assert_eq!(count(&w, &boughs), 1);
+    assert!(ventures::finish_on(&mut p, crate::atlas::CANOPY, Fact::Boughs).is_some());
+    assert_eq!(Lore::of(&p).stage("fall"), Stage::Done);
+}
+
+/// 허공(S5 벼랑, 0384): 가지 층에서 허공 칸에 발이 닿으면 가라앉다가 밑동으로 떨어지는 전환(`Climb(-2)`)이 선다.
+#[test]
+fn stepping_into_the_air_falls_to_the_root() {
+    use crate::adventure::Transition;
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    let air = *w.room.air.first().expect("가지 층엔 허공이 있다");
+    w.player.pos = air;
+    w.player.prev_pos = air;
+    for _ in 0..((t::AIR_FALL_SINK + 0.3) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    let f = w.adv.fade.as_ref().expect("떨어지는 전환");
+    assert_eq!(f.kind, Transition::Climb(-2));
+    assert_eq!(
+        w.adv.way.as_ref().and_then(|w| w.arrive),
+        Some('8'),
+        "밑동의 잎 더미로"
+    );
+}
