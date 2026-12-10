@@ -69,7 +69,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     Pick your way on a branching path map: burrows, nests, caches, springs and tangles, each dug fresh every time. Four zones grow darker the deeper you go, each with its own creatures and dangerous ground, and a Path Keeper waits at the end of every path. Gathered glowbugs and seeds are never lost when you fall.
 
     WAKE THE NEIGHBORS, BRING THEM HOME
-    Beat a tangled neighbor and the threads come loose. Momo the rabbit, Doto the squirrel, Kongi the armadillo and more settle in the village under the great tree, and the tree blooms again. Wake Momo and Doto and play as them too — hind-leg kicks and leaps, or acorns from range.
+    Beat a tangled neighbor and the threads come loose. Momo the rabbit, Doto the squirrel, Kongi the armadillo and more settle in the village under the great tree, and the tree blooms again. Wake Momo, Doto and Kongi and play as them too — hind-leg kicks and leaps, acorns from range, or a shell that bounces attacks back and rolls.
 
     KEEP DIGGING
     • Great Tree talents: three branches of eight steps, a separate tree for each hero
@@ -91,7 +91,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     갈래 지도에서 다음 굴을 고른다. 굴·둥지·저장고·샘·실타래, 매번 새로 파인다. 깊이 내려갈수록 어두워지는 지대 넷, 지대마다 다른 생물과 위험한 바닥, 길 끝마다 기다리는 길의 주인. 모은 반딧불과 씨앗은 쓰러져도 잃지 않는다.
 
     이웃을 깨워 마을로
-    실에 물든 이웃을 이기면 실이 풀린다. 토끼 모모, 다람쥐 도토, 아르마딜로 콩이…… 깨어난 이웃은 큰 나무 아래 마을에 자리를 잡고, 나무는 다시 꽃을 피운다. 모모와 도토를 깨우면 직접 골라 내려갈 수도 있다 — 뒷발차기와 멀리뛰기, 또는 멀리서 던지는 도토리.
+    실에 물든 이웃을 이기면 실이 풀린다. 토끼 모모, 다람쥐 도토, 아르마딜로 콩이…… 깨어난 이웃은 큰 나무 아래 마을에 자리를 잡고, 나무는 다시 꽃을 피운다. 모모·도토·콩이를 깨우면 직접 골라 내려갈 수도 있다 — 뒷발차기와 멀리뛰기, 멀리서 던지는 도토리, 또는 공격을 튕겨 내고 굴러 가는 등딱지.
 
     더 파고들 것
     • 큰 나무 재주: 세 갈래 × 여덟 깊이, 캐릭터마다 따로
