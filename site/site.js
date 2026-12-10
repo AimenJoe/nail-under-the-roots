@@ -130,7 +130,7 @@
     { k: "doto", n: 4, c: 40, f: 0.075, d: 10 },
     { k: "susu", n: 4, c: 32, f: 0.2, d: 34 },
     { k: "bori", n: 4, c: 40, f: 0.2, d: 36 },
-    { k: "kongi", n: 4, c: 32, f: 0.16, d: 27 },
+    { k: "kongi", n: 4, c: 40, f: 0.16, d: 27 },
     { k: "clover", n: 4, c: 40, f: 0.16, d: 22 },
   ];
   const rnd = (a, b) => a + Math.random() * (b - a);
