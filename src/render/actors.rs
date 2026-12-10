@@ -1701,7 +1701,11 @@ pub(super) fn draw_enemy(
             let k = (tt / e.thump_windup()).min(1.0);
             tint = Color::new(1.0, 1.0 - 0.45 * k, 1.0 - 0.45 * k, 1.0);
         }
-        enemy::State::Gather { .. } if e.kind == crate::enemy::Kind::Stork => {}
+        enemy::State::Gather { .. }
+            if matches!(
+                e.kind,
+                crate::enemy::Kind::Stork | crate::enemy::Kind::Beaver
+            ) => {}
         enemy::State::Gather { time: gt } => {
             frame = F::CROUCH;
             tint = Color::new(0.88, 0.82, 1.0, 1.0);
@@ -1742,6 +1746,30 @@ pub(super) fn draw_enemy(
             enemy::State::Howl { .. } => F::STORK_GUST,
             enemy::State::Gather { .. } => F::STORK_TWIG,
             enemy::State::Rest { .. } => F::STORK_CLATTER,
+            _ => frame,
+        };
+    }
+    // 다루(0373): 제 칸들 — 꼬리 들기(꼬리 예고)·통나무 밀기(굴리기 예고)·갉기(나무 쓰러뜨리기)·돌진 채비·돌진·팔짱(쉬는 동안),
+    // 맞고 멈칫하면 맞음, 꼬리를 내리면 주저앉음. 기다리는 동안은 둑 위처럼 갉으며 숨 쉰다(Z 없음).
+    if e.kind == crate::enemy::Kind::Beaver {
+        frame = match e.state {
+            _ if e.spent => F::DOWN,
+            _ if e.asleep => {
+                let k = time % 3.2;
+                if k > 1.8 && ((k * 5.0) as u32).is_multiple_of(2) {
+                    F::DARU_GNAW
+                } else {
+                    F::IDLE + ((time * 2.0) as u32) % 2
+                }
+            }
+            enemy::State::Stunned { .. } => F::HURT,
+            enemy::State::Thump { time: tt } if tt > e.thump_windup() * 0.85 => F::STRIKE,
+            enemy::State::Thump { .. } => F::CROUCH,
+            enemy::State::Aim { .. } => F::DARU_PUSH,
+            enemy::State::Gather { .. } => F::DARU_GNAW,
+            enemy::State::Windup { .. } => F::DARU_READY,
+            enemy::State::Charge { .. } => F::DARU_CHARGE,
+            enemy::State::Rest { .. } => F::DARU_ARMS,
             _ => frame,
         };
     }
@@ -1863,7 +1891,12 @@ pub(super) fn draw_enemy(
     } else if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
         // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
         frame = F::SPECIAL;
-    } else if e.asleep && e.kind == crate::enemy::Kind::Stork {
+    } else if e.asleep
+        && matches!(
+            e.kind,
+            crate::enemy::Kind::Stork | crate::enemy::Kind::Beaver
+        )
+    {
         // 싸움 전의 황새(0349): 자는 게 아니라 둥지에 가지를 끼우는 중 — Z 없이(칸은 아래 황새 칸에서).
     } else if e.asleep {
         frame = F::IDLE + 1;

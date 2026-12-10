@@ -133,6 +133,10 @@ pub const SEEP_MARK: char = '0';
 /// 수위(0370, systems S5): 물 묶음 칸 — 처음에 찬 물(`,`, 막는다) · 빠진 바닥(`'`, 걷는다). 이어진 칸(넷 이웃)이 한 묶음(`Sluices`).
 pub const BASIN_FULL: char = ',';
 pub const BASIN_DRY: char = '\'';
+/// 다루네 마당(0373): 반 아래에 물이 차는 바닥(처음엔 마른 못가 — 찬 물·물목 없는 수위 묶음, `Lodge::flood`).
+pub const FLOOD_MARK: char = '`';
+/// 다루네 마당의 통나무 더미(막는다 — 가운데 둘, 숨는 자리).
+pub const PILE_MARK: char = '[';
 /// 물목(나무 빗장, 0370): 치면 가장 가까운 물 묶음이 바뀐다. 칸은 걷는 땅(빗장은 칸 가운데에 선다 — 몸으로 막는다).
 pub const LATCH_MARK: char = '}';
 /// 나룻배를 대는 자리(땅 층, T5 — 0367): 깊은 물 칸이고 배 한가운데가 여기 선다. 내리는 곳은 곁의 가장 가까운 땅(`docks`).
@@ -406,8 +410,10 @@ const WATER_ROWS: [&str; 48] = [
     "########################################################################",
 ];
 
-// 물가 숲 ③ 둑 밑 48×32(`maps.md` "물가 숲 ③"의 아래 끝 — 둑 위·물목·싸움터는 `weir`·`beaver`에서 비탈과 함께, M5-2).
-// 위에서부터: 깊은 못 `:`(단 2, 막는다) → 둑 위(단 2 — 비버 다루 `L`이 일한다) → 옆면 한 줄(벽 칸 한 줄 = 3/4 벼랑, `heights`) → 둑 허리(단 1)
+// 물가 숲 ③ 둑 밑 48×42(`maps.md` "물가 숲 ③" — 둑 위·물목·싸움터, M5-2 · `beaver` 0373).
+// 위에서부터: 깊은 못 `:`(단 2, 막는다) → 둑 위의 다루네 마당(싸움터 24×14, 0373 — 못가의 바닥 `` ` ``은 반 아래에 물이 차는
+// 칸 `FLOOD_MARK`, 그 사이의 섬 셋: 가운데 섬에 비버네 집(문 `&`, 바로 위 3×2가 집)과 다루 `!` · 서쪽·동쪽 섬은 둑길에 닿는다,
+// 통나무 더미 `[` 둘) → 둑 위의 길 두 줄(단 2 — `weir` 전의 다루는 가운데 섬 `L`에서 일한다) → 옆면 한 줄(벽 칸 한 줄 = 3/4 벼랑, `heights`) → 둑 허리(단 1)
 // → 옆면 한 줄 → 둑 밑(단 0). 옆면을 두 줄로 쌓으면 옆면이 아니라 숲 벽으로 굽는다(`terrain::side_cells`). 물목 바로 아래에 걸린 가지 더미 `?`(읽을 것 — 우리 가지, W-3), 곁에 새어 나온 물 `~`.
 // 마른 개울 바닥 `_`이 아래 `v`(아랫마을의 개울 위 끝)로 이어진다. `F` 둑 밑 야영 자리, `1` 아랫마을에서 든 자리, `P` 개발 시작.
 // 둑 위·허리로 오르는 비탈은 아직 없다(`weir`에서 콩이가 턱을 연다). 둑 허리에는 수위(0370)의 물 묶음 셋 `,`(찬 물)과
@@ -415,15 +421,25 @@ const WATER_ROWS: [&str; 48] = [
 // 동쪽 끝 `g`는 둑 위로 오르는 마지막 턱 — 콩이가 디딤돌로 앉는다(`lore::KONGI_STEP`, 오르면 둑 위의 `j`). 내려오는 것은 턱(`v`):
 // 둑 위 동쪽 끝 → 허리, 허리 동쪽 끝 → 둑 밑.
 #[rustfmt::skip]
-const DAM_ROWS: [&str; 32] = [
+const DAM_ROWS: [&str; 42] = [
     "################################################",
     "################################################",
     "###::::::::::::::::::::::::::::::::::::::::::###",
     "###::::::::::::::::::::::::::::::::::::::::::###",
-    "###::::::::::::::::::::::::::::::::::::::::::###",
-    "###::::::::::::::::::::::::::::::::::::::::::###",
-    "###.......................L.............j....###",
-    "###..........................................###",
+    "###:::::::::``````````...```````````:::::::::###",
+    "###:::::::::``````````...```````````:::::::::###",
+    "###:::::::::`````````..&...`````````:::::::::###",
+    "###:::::::::`````````......`````````:::::::::###",
+    "###:::::::::`````````......`````````:::::::::###",
+    "###:::::::::......```......```......:::::::::###",
+    "###:::::::::......```..!...```......:::::::::###",
+    "###:::::::::......```......```......:::::::::###",
+    "###:::::::::......```....L.```......:::::::::###",
+    "###:::::::::......```......```......:::::::::###",
+    "###:::::::::......````````````......:::::::::###",
+    "###:::::::::......`[[``````[[`......:::::::::###",
+    "###...............````````````...........j...###",
+    "###...............````````````...............###",
     "################################################",
     "#####<...}.,,,.....}.,,,.....}.,,,.........#####",
     "#####<.5...,,,.......,,,.......,,,.......g.#####",
@@ -451,9 +467,19 @@ const DAM_ROWS: [&str; 32] = [
 ];
 
 #[rustfmt::skip]
-const DAM_LEVELS: [&str; 32] = [
+const DAM_LEVELS: [&str; 42] = [
     "................................................",
     "................................................",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
+    "...==========================================...",
     "...==========================================...",
     "...==========================================...",
     "...==========================================...",
@@ -1050,7 +1076,11 @@ impl Perch {
             })
         };
         let (at, nest) = (find(STORK_MARK)?, find(NEST_MARK)?);
-        let thorns = thorn_cells(rows);
+        let mut thorns = thorn_cells(rows);
+        // 덤불이 없으면 다루네 마당(0373)의 차오르는 바닥이 두른 네모.
+        if thorns.is_empty() {
+            thorns = cells_of(rows, FLOOD_MARK);
+        }
         let arena = if thorns.is_empty() {
             let h = rows.len() as f32;
             let w = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0) as f32;
@@ -1103,6 +1133,226 @@ impl Perch {
             self.arena.h + m * 2.0,
         )
         .contains(p)
+    }
+}
+
+/// 다루가 굴린 통나무(0373 — "통나무 굴리기"): 네 쪽 가운데 하나로 곧게 구른다(몸은 구르는 쪽에 가로놓인다).
+/// 받아치면 되굴러가(`back`) 다루를 친다. 물 찬 마당에서는 물 위로도 구르고, 멎으면 지나온 물 칸이 다리가 된다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RollingLog {
+    pub pos: Vec2,
+    pub dir: Vec2,
+    pub back: bool,
+    /// 굴러온 길이(px).
+    pub went: f32,
+    /// 지나온 찬 물 칸(칸 가운데).
+    pub wet: Vec<Vec2>,
+    /// 멎었다(이번 틱에 걷는다).
+    pub done: bool,
+}
+
+impl RollingLog {
+    pub fn new(pos: Vec2, dir: Vec2) -> Self {
+        Self {
+            pos,
+            dir,
+            back: false,
+            went: 0.0,
+            wet: Vec::new(),
+            done: false,
+        }
+    }
+
+    pub fn speed(&self) -> f32 {
+        if self.back {
+            t::BEAVER_LOG_BACK_SPEED
+        } else {
+            t::BEAVER_LOG_SPEED
+        }
+    }
+
+    /// 몸(가로놓인 반길이 × 구르는 쪽 반굵기)이 반지름 `r`인 원에 닿나.
+    pub fn touches(&self, p: Vec2, r: f32) -> bool {
+        let d = p - self.pos;
+        let along = d.dot(self.dir).abs();
+        let across = d.dot(self.dir.perp()).abs();
+        along <= t::BEAVER_LOG_R + r && across <= t::BEAVER_LOG_HALF + r
+    }
+
+    /// `p`가 이 통나무의 앞(구르는 쪽)에 있고, 가로로 몸 안이며, 앞으로 `reach` 안인가(받아치기).
+    pub fn coming_at(&self, p: Vec2, r: f32, reach: f32) -> bool {
+        let d = p - self.pos;
+        let along = d.dot(self.dir);
+        let across = d.dot(self.dir.perp()).abs();
+        along > 0.0 && along <= t::BEAVER_LOG_R + r + reach && across <= t::BEAVER_LOG_HALF + r
+    }
+}
+
+/// 쓰러진 나무(0373 — "나무 쓰러뜨리기"): 밑동 `from`에서 `dir`로 원판 셋 자리에 눕는다 — 벽으로 남는다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Trunk {
+    pub from: Vec2,
+    pub dir: Vec2,
+    /// 쓰러진 뒤 지난 시간(그림 — 넘어가는 몸짓).
+    pub age: f32,
+}
+
+/// 밑동 `from`에서 `dir`로 쓰러지는 나무가 칠 원판 셋(가운데).
+pub fn fell_spots(from: Vec2, dir: Vec2) -> [Vec2; 3] {
+    [0.0, 1.0, 2.0].map(|k| from + dir * (t::BEAVER_FELL_START + k * t::BEAVER_FELL_STEP))
+}
+
+impl Trunk {
+    /// 벽 네모(원판 셋을 잇는 줄기).
+    pub fn rect(&self) -> Rect {
+        let a = self.from + self.dir * (t::BEAVER_FELL_START - t::BEAVER_FELL_R * 0.6);
+        let b = self.from
+            + self.dir
+                * (t::BEAVER_FELL_START + 2.0 * t::BEAVER_FELL_STEP + t::BEAVER_FELL_R * 0.6);
+        let h = t::BEAVER_TRUNK_HALF;
+        let (x0, x1) = (a.x.min(b.x) - h, a.x.max(b.x) + h);
+        let (y0, y1) = (a.y.min(b.y) - h, a.y.max(b.y) + h);
+        Rect::new(x0, y0, x1 - x0, y1 - y0)
+    }
+}
+
+/// 다루네 마당(0373 — `regions.md` "주인 — 비버 다루"): 비버네 집(문 `&` 바로 위 3×2)·통나무 더미 `[`·차오르는 바닥 `` ` ``.
+/// 싸움의 것(굴러가는 통나무·쓰러진 나무·다리)도 여기. 순수 규칙 — 월드는 `World::lodge_tick`이 얹는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lodge {
+    /// 집의 문(칸 가운데).
+    pub door: Vec2,
+    pub piles: Vec<Vec2>,
+    /// 반 아래에 차오르는 물(묶음 — 물목 없음).
+    pub flood: Sluices,
+    pub logs: Vec<RollingLog>,
+    pub trunks: Vec<Trunk>,
+    /// 다리가 된 물 칸(칸 가운데, 동서로 걸쳐 놓였나 — 그림).
+    pub bridges: Vec<(Vec2, bool)>,
+    /// 이번 틱에 나무가 쓰러진 원판 자리와 쓰러진 쪽(플레이어 맞기 판정).
+    pub thuds: Vec<(Vec2, Vec2)>,
+    /// 다루가 꼬리를 내렸다(싸움 끝 — `Fact::KeeperCalm`).
+    pub calm: bool,
+}
+
+impl Lodge {
+    /// 땅 층에서: 차오르는 바닥과 문 `&`이 다 있어야 한다.
+    pub fn parse(rows: &[&str]) -> Option<Self> {
+        let flood = Sluices::parse_with(rows, '\u{0}', FLOOD_MARK, '\u{0}')?;
+        let door = cells_of(rows, NEST_MARK).first().copied()?;
+        Some(Lodge {
+            door,
+            piles: cells_of(rows, PILE_MARK),
+            flood,
+            logs: Vec::new(),
+            trunks: Vec::new(),
+            bridges: Vec::new(),
+            thuds: Vec::new(),
+            calm: false,
+        })
+    }
+
+    /// 집(문 바로 위 3×2 칸).
+    pub fn house(&self) -> Rect {
+        Rect::new(
+            self.door.x - TILE * 1.5,
+            self.door.y - TILE * 2.5,
+            TILE * 3.0,
+            TILE * 2.0,
+        )
+    }
+
+    /// 물이 찼나(차오르는 중 포함 — 다리를 놓는다).
+    pub fn flooded(&self) -> bool {
+        self.flood
+            .basins
+            .iter()
+            .any(|b| b.full || b.turn.is_some_and(|(_, up)| up))
+    }
+
+    /// 물이 차기 시작한다(이미 찼거나 차는 중이면 그대로).
+    pub fn rise(&mut self) -> bool {
+        let mut began = false;
+        for b in &mut self.flood.basins {
+            if !b.full && b.turn.is_none() {
+                b.turn = Some((0.0, true));
+                began = true;
+            }
+        }
+        began
+    }
+
+    /// 싸움이 처음으로(떠났거나 쓰러져 다시 섰을 때·풀린 뒤): 물을 빼고 통나무·쓰러진 나무·다리를 걷는다.
+    pub fn reset(&mut self) {
+        self.flood.set_all(false);
+        self.logs.clear();
+        self.trunks.clear();
+        self.bridges.clear();
+        self.thuds.clear();
+    }
+
+    /// 찬 물 칸의 막는 네모인가(통나무는 그 위로 구른다).
+    pub fn is_water_rect(&self, r: &Rect) -> bool {
+        r.w == TILE
+            && r.h == TILE
+            && self.flood.full_cells().any(|c| {
+                (c.x - (r.x + TILE * 0.5)).abs() < 0.5 && (c.y - (r.y + TILE * 0.5)).abs() < 0.5
+            })
+    }
+
+    /// 다리가 놓인 칸인가.
+    pub fn bridged(&self, cell: Vec2) -> bool {
+        self.bridges
+            .iter()
+            .any(|(c, _)| c.distance_squared(cell) < 1.0)
+    }
+
+    /// `p`가 든 찬 물 칸(다리가 없는) — 칸 가운데.
+    pub fn water_cell(&self, p: Vec2) -> Option<Vec2> {
+        self.flood
+            .full_cells()
+            .find(|c| (p - *c).abs().max_element() <= TILE * 0.5)
+            .filter(|c| !self.bridged(*c))
+    }
+
+    /// 통나무가 멎었다: 지나온 물 칸이 다리가 된다(구른 쪽으로 걸쳐 — 동서로 구르면 동서로).
+    pub fn lay_bridge(&mut self, log: &RollingLog) {
+        let ew = log.dir.x.abs() > 0.5;
+        for c in &log.wet {
+            if !self.bridged(*c) {
+                self.bridges.push((*c, ew));
+            }
+        }
+    }
+
+    /// 쓰러진 나무를 하나 더한다 — `BEAVER_TRUNKS`를 넘으면 가장 오래된 것을 걷는다.
+    pub fn add_trunk(&mut self, from: Vec2, dir: Vec2) {
+        self.trunks.push(Trunk {
+            from,
+            dir,
+            age: 0.0,
+        });
+        if self.trunks.len() > t::BEAVER_TRUNKS {
+            self.trunks.remove(0);
+        }
+    }
+
+    /// 막는 자리: 집·통나무 더미·쓰러진 나무·(다리 없는) 찬 물 칸.
+    pub fn blockers(&self) -> Vec<Rect> {
+        let mut v = vec![self.house()];
+        v.extend(
+            self.piles
+                .iter()
+                .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+        );
+        v.extend(self.trunks.iter().map(Trunk::rect));
+        v.extend(
+            self.flood
+                .full_cells()
+                .filter(|c| !self.bridged(*c))
+                .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+        );
+        v
     }
 }
 
@@ -2146,8 +2396,13 @@ impl Basin {
 impl Sluices {
     /// 지도에서: `,`·`'` 칸을 넷 이웃으로 묶고, 물목마다 가장 가까운 묶음을 맡긴다. 묶음이 없으면 `None`.
     pub fn parse(rows: &[&str]) -> Option<Sluices> {
+        Self::parse_with(rows, BASIN_FULL, BASIN_DRY, LATCH_MARK)
+    }
+
+    /// 글자를 골라서(다루네 마당의 차오르는 바닥 `FLOOD_MARK` — 찬 칸·물목 없이, 0373).
+    pub fn parse_with(rows: &[&str], full: char, dry: char, latch: char) -> Option<Sluices> {
         let at = |x: usize, y: usize| rows.get(y).and_then(|r| r.chars().nth(x));
-        let is_basin = |c: Option<char>| matches!(c, Some(BASIN_FULL) | Some(BASIN_DRY));
+        let is_basin = |c: Option<char>| c == Some(full) || c == Some(dry);
         let mut seen = std::collections::HashSet::new();
         let mut basins = Vec::new();
         for (y, r) in rows.iter().enumerate() {
@@ -2174,7 +2429,7 @@ impl Sluices {
                 }
                 cells.sort_by_key(|&(cx, cy)| (cy, cx));
                 basins.push(Basin {
-                    full: c == BASIN_FULL,
+                    full: c == full,
                     cells: cells
                         .into_iter()
                         .map(|(cx, cy)| cell_center(cx, cy))
@@ -2186,7 +2441,7 @@ impl Sluices {
         if basins.is_empty() {
             return None;
         }
-        let latches = cells_of(rows, LATCH_MARK)
+        let latches = cells_of(rows, latch)
             .into_iter()
             .map(|at| {
                 let basin = (0..basins.len())

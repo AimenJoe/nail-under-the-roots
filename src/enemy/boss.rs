@@ -21,10 +21,24 @@ impl Enemy {
                 Behavior::Clover => self.clover_next(dist, player_pos),
                 Behavior::Mumu => self.mumu_next(dist),
                 Behavior::Stork => self.stork_next(dist, events),
+                Behavior::Beaver => self.beaver_next(dist, c.to_player),
                 _ => self.doto_next(dist, player_pos),
             };
             if matches!(self.state, State::Approach) {
-                if sp.behavior == Behavior::Clover {
+                if sp.behavior == Behavior::Beaver {
+                    // 다루(0373): 통나무를 굴릴 차례면 먼저 줄을 맞춘다 — 짧은 축으로 걸어 플레이어와 같은 줄·칸에 선다.
+                    let tp = c.to_player;
+                    let dir = if self.pattern.is_multiple_of(4) && !beaver_aligned(tp) {
+                        if tp.x.abs() <= tp.y.abs() {
+                            vec2(tp.x.signum(), 0.0)
+                        } else {
+                            vec2(0.0, tp.y.signum())
+                        }
+                    } else {
+                        dir_to_player
+                    };
+                    self.pos += dir * self.speed() * dt;
+                } else if sp.behavior == Behavior::Clover {
                     // 토끼풀(0165): 플레이어가 아니라 "고치 앞 자리"로 간다.
                     let to = self.clover_post(player_pos) - self.pos;
                     if to.length() > 3.0 {
@@ -51,7 +65,11 @@ impl Enemy {
         if player_targetable {
             self.facing = dir_to_player;
         }
-        if time >= self.thump_windup() && sp.behavior == Behavior::Stork {
+        if time >= self.thump_windup() && sp.behavior == Behavior::Beaver {
+            // 다루(0373): 꼬리로 물을 친다 — 늘 두 겹(고리 사이에 선다).
+            events.push(Event::Slam(self.pos, true));
+            self.state = State::Rest { time: sp.rest };
+        } else if time >= self.thump_windup() && sp.behavior == Behavior::Stork {
             // 황새(2장 P4): 날개로 둘레를 쓴다.
             events.push(Event::Sweep(self.pos));
             self.state = State::Rest { time: sp.rest };
@@ -74,6 +92,18 @@ impl Enemy {
         let dir_to_player = c.dir_to_player;
         let events = &mut *c.events;
         let sp = self.sp();
+        if sp.behavior == Behavior::Beaver {
+            // 다루의 나무 쓰러뜨리기(0373): 그 자리에 서서 곁의 나무를 갉는다(빈틈 — 맞아도 멈추지 않는다, `armored`).
+            // 다 갉으면 겨눈 쪽(네 쪽 가운데 하나)으로 쓰러진다 — 원판 셋 자리를 치고 벽으로 남는 것은 월드가.
+            let time = time + dt;
+            self.state = if time >= self.gnaw_time() {
+                events.push(Event::Fell(self.pos, self.facing));
+                State::Rest { time: sp.rest }
+            } else {
+                State::Gather { time }
+            };
+            return;
+        }
         if sp.behavior == Behavior::Stork {
             // 황새(2장 P4): 둥지로 걸어가 가지를 붙잡는다. 걷는 동안도 붙잡는 동안도 아무것도 하지 않는다 — 빈틈 하나.
             // (외나무에 막혀 못 닿아도 시계는 간다 — 빈틈이 끝없이 길어지지 않게.)
@@ -424,6 +454,47 @@ impl Enemy {
         }
     }
 
+    /// 다루가 나무를 갉는 시간(0373 — 빈틈, 반 아래면 짧다).
+    pub fn gnaw_time(&self) -> f32 {
+        t::BEAVER_GNAW * self.windup_mul
+    }
+
+    /// 다루의 다음 수(0373): 통나무 굴리기(같은 줄·칸에 서야 — 못 맞추면 걷는다) → 갉아 돌진(가까이) → 나무 쓰러뜨리기
+    /// (가까이) → 꼬리 물결(어디서든)을 돈다. 수를 낼 자리를 `BEAVER_SEEK`초 못 찾으면 건너뛴다(물 찬 마당에서 줄이 안 맞을 때).
+    /// 굴리기·쓰러뜨리기는 네 쪽 가운데 플레이어 쪽으로(`beaver_axis`).
+    pub(super) fn beaver_next(&mut self, dist: f32, to_player: Vec2) -> State {
+        let sp = self.sp();
+        self.summons += 1;
+        let axis = beaver_axis(to_player);
+        let next = match self.pattern % 4 {
+            0 if beaver_aligned(to_player) && dist < t::BEAVER_ROLL_RANGE => {
+                self.facing = axis;
+                Some(State::Aim { time: 0.0 })
+            }
+            1 if dist < sp.trigger => Some(State::Windup { time: 0.0 }),
+            2 if dist < t::BEAVER_FELL_NEAR => {
+                self.facing = axis;
+                Some(State::Gather { time: 0.0 })
+            }
+            3 => Some(State::Thump { time: 0.0 }),
+            _ => None,
+        };
+        match next {
+            Some(st) => {
+                self.pattern += 1;
+                self.summons = 0;
+                st
+            }
+            None => {
+                if self.summons as f32 * t::TICK_DT > t::BEAVER_SEEK {
+                    self.pattern += 1;
+                    self.summons = 0;
+                }
+                State::Approach
+            }
+        }
+    }
+
     /// 무무의 다음 수(0275 P5): 물줄기 뿜기(멀어도) → 미끄러져 돌진(조금 멀어도) → 꼬리로 물 내리치기(가까이 와서)를 돈다.
     /// 2단계면 물줄기가 세 갈래(`tick_aim`), 돌진이 두 번(`chain`), 물결이 두 겹(`tick_thump`). 눈이 멀어 땅속의 플레이어는
     /// 못 찾는다 — `tick_boss_approach`가 노릴 수 없으면 아무것도 고르지 않는다.
@@ -446,4 +517,18 @@ impl Enemy {
             _ => State::Approach,
         }
     }
+}
+
+/// 네 쪽 가운데 `v`에 가장 가까운 쪽(다루의 통나무·나무는 곧은 줄로만, 0373).
+pub fn beaver_axis(v: Vec2) -> Vec2 {
+    if v.x.abs() >= v.y.abs() {
+        vec2(v.x.signum(), 0.0)
+    } else {
+        vec2(0.0, v.y.signum())
+    }
+}
+
+/// 같은 줄·칸에 섰나(통나무가 닿는다).
+pub fn beaver_aligned(v: Vec2) -> bool {
+    v.x.abs().min(v.y.abs()) < t::BEAVER_ALIGN
 }

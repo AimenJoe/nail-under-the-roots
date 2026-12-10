@@ -1414,6 +1414,39 @@ pub const STORK_GRAB_TIME: f32 = 4.0;
 /// 서쪽 입구에서 쪼기 한 번(밀림 ≈ 60)에 싸움이 풀렸다. 여섯 칸 ≈ 화면 반: 일부러 걸어 나가야 떠난다.
 pub const KEEPER_LEAVE: f32 = 96.0;
 
+// 비버 다루(2장 물가 숲의 주인, 0373 — `regions.md` "주인 — 비버 다루"). 체력 46은 `species::BEAVER`.
+/// 수를 낼 자리(줄 맞추기·가까이)를 이만큼 못 찾으면 그 수를 건너뛴다(초).
+pub const BEAVER_SEEK: f32 = 2.5;
+/// 같은 줄·칸으로 치는 어긋남(px) — 통나무 굵기 안.
+pub const BEAVER_ALIGN: f32 = 6.0;
+/// 통나무를 굴리는 거리(이보다 멀면 다가오며 줄을 맞춘다).
+pub const BEAVER_ROLL_RANGE: f32 = 190.0;
+/// 굴러가는 통나무: 빠르기·되굴러가는 빠르기·반굵기(구르는 쪽)·반길이(가로놓인 쪽)·가장 멀리 가는 길.
+pub const BEAVER_LOG_SPEED: f32 = 140.0;
+pub const BEAVER_LOG_BACK_SPEED: f32 = 190.0;
+pub const BEAVER_LOG_R: f32 = 6.0;
+pub const BEAVER_LOG_HALF: f32 = 13.0;
+pub const BEAVER_LOG_MAX: f32 = 260.0;
+/// 되굴러간 통나무가 다루를 친다: 피해(명세 3)·멈칫(명세 1.5초 빈틈)·밀림.
+pub const BEAVER_LOG_DMG: i32 = 3;
+pub const BEAVER_LOG_STUN: f32 = 1.5;
+pub const BEAVER_LOG_KNOCK: f32 = 150.0;
+/// 통나무를 민 뒤 다루가 굴러가는 것을 지켜보는 동안(되굴러온 통나무에 맞을 자리에 선다).
+pub const BEAVER_LOG_WATCH: f32 = 1.7;
+/// 나무 쓰러뜨리기: 가까이(이 안에서 갉는다)·갉는 시간(명세 2초 빈틈)·원판 셋(첫 원판까지·사이·반지름)·쓰러진 나무의 반굵기·
+/// 남는 나무 수(넘으면 가장 오래된 것을 다루가 끌어 간다).
+pub const BEAVER_FELL_NEAR: f32 = 76.0;
+pub const BEAVER_GNAW: f32 = 2.0;
+pub const BEAVER_FELL_START: f32 = 22.0;
+pub const BEAVER_FELL_STEP: f32 = 20.0;
+pub const BEAVER_FELL_R: f32 = 11.0;
+pub const BEAVER_TRUNK_HALF: f32 = 5.0;
+pub const BEAVER_TRUNKS: usize = 3;
+/// 쓰러지는 나무에 맞으면 비켜나는 세기.
+pub const BEAVER_FELL_KNOCK: f32 = 150.0;
+/// 꼬리 물결의 예고(무무의 물결 고리 `Wave::slam` 둘을 그대로 쓴다).
+pub const BEAVER_TAIL_WINDUP: f32 = 0.8;
+
 // ── 2장 T3 동행·함께 치기(systems.md S11 T3 · 0331 m1-r-auto) ──
 /// 동행이 걷는 자리: 플레이어 곁 옆으로 이만큼.
 pub const COMP_SIDE: f32 = 16.0;

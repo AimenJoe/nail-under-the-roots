@@ -185,11 +185,16 @@ impl App {
         self.play(c);
     }
 
-    /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349): 장면을 짓고, `stork`를 시작한다 — 라미가 마루 밑에 서고,
-    /// 장면이 끝나면 황새가 깬다(`World::keeper_tick`).
+    /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349 · W-6, 0373): 장면을 짓고, 그 자리의 주인 일(`stork`·`beaver`)을
+    /// 시작한다 — 장면이 끝나면 주인이 깬다(`World::keeper_tick`).
     pub(super) fn keeper_near(&mut self) {
-        let c = cutscene::stork_open(&self.world);
-        if crate::lore::record_keeper_near(&mut self.profile) {
+        let site = crate::lore::site_of(self.world.adv.region);
+        let c = if self.world.keeper_kind() == crate::enemy::Kind::Beaver {
+            cutscene::water_beaver_open(&self.world)
+        } else {
+            cutscene::stork_open(&self.world)
+        };
+        if crate::lore::record_keeper_near(&mut self.profile, site) {
             self.sync_lore();
             if self.recording() {
                 self.save_profile();

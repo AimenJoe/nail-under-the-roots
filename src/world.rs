@@ -26,6 +26,7 @@ mod deep;
 mod fx;
 mod hazards;
 mod ledge;
+mod lodge;
 mod story;
 mod strike;
 mod together;
@@ -311,6 +312,8 @@ pub struct World {
     pub yard: Option<crate::wild::Yard>,
     /// 2장 외나무 마루(0349): 이 지도의 주인 자리와 싸움터. 주인이 지금 어떤지는 `adv.lore`(`World::sync_keeper`).
     pub keeper: Option<crate::wild::Perch>,
+    /// 물가 숲의 주인 다루네 마당(0373 — `wild::Lodge`): 굴러가는 통나무·쓰러진 나무·차오르는 물. 둑 지도에서만.
+    pub lodge: Option<crate::wild::Lodge>,
     /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
     pub board_down: bool,
     /// 밤의 짙기(0..1, 0364): 들판은 기록의 함수 `lore::night_at`을 향해 `wild_pre`가 `NIGHT_FADE`초에 걸쳐 옮기고,
@@ -469,6 +472,7 @@ impl World {
             aboard: false,
             yard: None,
             keeper: None,
+            lodge: None,
             board_down: false,
             night: 0.0,
             daru_slap: None,
@@ -587,6 +591,7 @@ impl World {
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);
+            self.lodge_tick(dt);
         }
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
@@ -634,6 +639,7 @@ impl World {
                     !pl.judged && pl.time >= pl.windup() * t::PARRY_THREAT_TELE
                 })
             })
+            || self.log_threat(p)
     }
 
     /// 받아치기가 볼 쪽(0375, Knellroot 0360을 옮김): 받아칠 수 있는 공격(돌진·혀·날아오는 탄) 가운데 받아치기 창
@@ -665,6 +671,16 @@ impl World {
             let side = (to - dir * along).length();
             if along > 0.0 && side < pr + b.radius() {
                 take((along - pr).max(0.0) / speed, b.pos);
+            }
+        }
+        // 다루의 통나무(0373): 앞에서 오는 것은 받아칠 것 — 다루를 겨누지 않고 통나무 쪽으로 돈다.
+        for g in self.lodge.iter().flat_map(|l| l.logs.iter()) {
+            if !g.back && !g.done && g.coming_at(p, pr, t::BEAVER_LOG_MAX) {
+                let along = (p - g.pos).dot(g.dir) - t::BEAVER_LOG_R - pr;
+                take(
+                    along.max(0.0) / g.speed(),
+                    p - g.dir * (pr + t::BEAVER_LOG_R),
+                );
             }
         }
         best.map(|(_, _, d)| d)
@@ -1393,6 +1409,8 @@ impl World {
         let mut rouse = Vec::new();
         let mut arrived = Vec::new();
         let mut drop_branches = false;
+        let mut logs = Vec::new();
+        let mut fells = Vec::new();
         for ev in &self.enemy_events {
             match ev {
                 enemy::Event::Arrived(entry, at) => arrived.push((*entry, *at)),
@@ -1436,6 +1454,8 @@ impl World {
                     self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
                 }
                 enemy::Event::Branches => drop_branches = true,
+                enemy::Event::RollLog(at, dir) => logs.push((*at, *dir)),
+                enemy::Event::Fell(at, dir) => fells.push((*at, *dir)),
                 enemy::Event::Pollen(at) => {
                     self.hazards.pollen.push(hazards::Cloud {
                         pos: *at,
@@ -1447,6 +1467,12 @@ impl World {
         }
         if drop_branches {
             self.drop_branches();
+        }
+        for (at, dir) in logs {
+            self.roll_log(at, dir);
+        }
+        for (at, dir) in fells {
+            self.fell_tree(at, dir);
         }
         for at in rouse {
             self.rouse_fx(at);

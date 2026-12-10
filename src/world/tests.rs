@@ -1788,3 +1788,270 @@ fn parry_turns_to_the_soonest_blow_in_reach() {
         w.player.facing
     );
 }
+
+/// 다루네 마당(0373)의 시험 판: 둑 위 마당 남쪽 어귀에서 짓고, 다루를 제 자리(`!`)에 깨워 세운다(쉬는 채 — 움직이지 않게).
+fn lodge_yard() -> (World, Vec2) {
+    let mut w = World::wild(crate::wild::DAM, Some('j'));
+    let k = w.keeper.expect("둑 위 마당의 주인 자리");
+    w.enemies.retain(|e| e.kind != Kind::Beaver);
+    let mut e = Enemy::new(Kind::Beaver, k.at);
+    e.asleep = false;
+    e.state = crate::enemy::State::Rest { time: 99.0 };
+    w.enemies.push(e);
+    w.player.hp = 999;
+    (w, k.at)
+}
+
+/// 마당의 뼈대(0373): 집(문 위 3×2)·통나무 더미는 막고, 차오르는 바닥은 처음엔 마른 땅이다. 주인은 비버.
+#[test]
+fn lodge_parses_house_piles_and_a_dry_flood_floor() {
+    let w = World::wild(crate::wild::DAM, Some('j'));
+    let l = w.lodge.as_ref().expect("둑 지도에 다루네 마당");
+    assert_eq!(w.keeper_kind(), Kind::Beaver);
+    let h = l.house();
+    assert!(
+        w.room.is_solid(vec2(h.x + h.w * 0.5, h.y + h.h * 0.5), 2.0),
+        "집은 막는다"
+    );
+    assert!(
+        !w.room.is_solid(l.door + vec2(0.0, 4.0), 2.0),
+        "문 앞은 걷는다"
+    );
+    assert_eq!(l.piles.len(), 4);
+    for p in &l.piles {
+        assert!(w.room.is_solid(*p, 2.0), "통나무 더미 {p}는 막는다");
+    }
+    assert!(!l.flooded());
+    let c = l.flood.basins[0].cells[0];
+    assert!(!w.room.is_solid(c, 2.0), "물이 차기 전엔 걷는다");
+    assert!(w.keeper.unwrap().inside(w.wild_mark('L').unwrap()));
+}
+
+/// 통나무 받아치기(0373): 앞에서 받아치면 되굴러가 다루를 친다 — 3 피해 + 멈칫. 안 받아치면 맞고 구르는 쪽으로 밀린다.
+#[test]
+fn parried_log_rolls_back_into_the_beaver() {
+    let (mut w, at) = lodge_yard();
+    let south = vec2(0.0, 1.0);
+    w.player.pos = at + south * 56.0;
+    w.player.prev_pos = w.player.pos;
+    let hp = w.enemies.last().unwrap().hp;
+    let log_at = w.player.pos - south * (w.player.radius() + t::BEAVER_LOG_R + 4.0);
+    w.roll_log(log_at, south);
+    w.player.open_parry_for_test(-south);
+    w.hit_player(&[], &[]);
+    let l = w.lodge.as_ref().unwrap();
+    assert!(l.logs[0].back, "받아친 통나무는 되굴러간다");
+    assert_eq!(l.logs[0].dir, -south);
+    for _ in 0..60 {
+        w.roll_logs(t::TICK_DT);
+    }
+    let e = w.enemies.last().unwrap();
+    assert_eq!(
+        e.hp,
+        hp - t::BEAVER_LOG_DMG,
+        "되굴러간 통나무가 다루를 친다"
+    );
+    assert!(matches!(e.state, crate::enemy::State::Stunned { .. }));
+    assert!(
+        w.lodge.as_ref().unwrap().logs.is_empty(),
+        "친 통나무는 걷힌다"
+    );
+    // 받아치지 않으면: 맞고 밀린다, 통나무는 거기서 멎는다.
+    let (mut w, at) = lodge_yard();
+    w.player.pos = at + south * 56.0;
+    w.player.prev_pos = w.player.pos;
+    let hp = w.player.hp;
+    w.roll_log(w.player.pos - south * 4.0, south);
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp - 1);
+    assert!(w.player.vel.y > 0.0, "구르는 쪽으로 밀린다");
+    assert!(w.lodge.as_ref().unwrap().logs[0].done);
+}
+
+/// 반 아래(0373): 다루가 깨어 2단계가 되면 물이 차올라 마당 바닥을 막는다 — 물 위의 플레이어는 마른 칸으로,
+/// 다루는 제 섬으로. 떠나서 다시 자면 물이 빠진다.
+#[test]
+fn rousing_the_beaver_floods_the_yard_and_sleep_drains_it() {
+    let (mut w, at) = lodge_yard();
+    // 가운데 섬 바로 서쪽의 물 칸.
+    let cell = crate::map::cell_center(20, 8);
+    assert!(w.lodge.as_ref().unwrap().flood.basins[0]
+        .cells
+        .contains(&cell));
+    w.player.pos = cell;
+    w.player.prev_pos = cell;
+    w.enemies.last_mut().unwrap().roused = true;
+    w.enemies.last_mut().unwrap().pos = at + vec2(0.0, 40.0);
+    for _ in 0..((t::SLUICE_WARN + 0.1) / t::TICK_DT) as usize {
+        w.lodge_tick(t::TICK_DT);
+    }
+    assert!(w.lodge.as_ref().unwrap().flooded());
+    assert!(w.room.is_solid(cell, 2.0), "찬 물은 막는다");
+    assert!(
+        !w.room.is_solid(w.player.pos, 5.0),
+        "플레이어는 마른 칸으로"
+    );
+    assert!(w.player.pos.distance(cell) < 24.0, "곁의 섬으로");
+    assert_eq!(w.enemies.last().unwrap().pos, at, "다루는 제 섬으로");
+    w.enemies.last_mut().unwrap().asleep = true;
+    w.lodge_tick(t::TICK_DT);
+    for _ in 0..((t::SLUICE_TURN + 0.2) / t::TICK_DT) as usize {
+        w.lodge_tick(t::TICK_DT);
+    }
+    assert!(
+        !w.lodge.as_ref().unwrap().flooded(),
+        "떠나면 마당은 처음으로"
+    );
+    assert!(!w.room.is_solid(cell, 2.0));
+}
+
+/// 다리(0373 "받아칠수록 설 자리가 는다"): 찬 물 위로 굴러간 통나무가 멎으면 지나온 물 칸이 걷는 다리가 된다.
+#[test]
+fn a_log_that_crossed_water_leaves_a_bridge() {
+    let (mut w, at) = lodge_yard();
+    w.lodge.as_mut().unwrap().flood.set_all(true);
+    w.wild_walls();
+    // 가운데 섬의 동쪽 끝에서 동쪽(물 세 칸 너머 동쪽 섬)으로.
+    let from = at + vec2(48.0, 0.0);
+    assert!(!w.room.is_solid(from, 3.0));
+    let gap = from + vec2(24.0, 0.0);
+    assert!(w.room.is_solid(gap, 2.0), "섬 사이는 찬 물");
+    w.roll_log(from, vec2(1.0, 0.0));
+    for _ in 0..240 {
+        w.roll_logs(t::TICK_DT);
+    }
+    let l = w.lodge.as_ref().unwrap();
+    assert!(l.logs.is_empty(), "멎은 통나무는 걷힌다");
+    assert!(l.bridges.len() >= 3, "물 칸 셋이 다리로 {:?}", l.bridges);
+    assert!(!w.room.is_solid(gap, 2.0), "다리는 걷는다");
+}
+
+/// 나무 쓰러뜨리기(0373): 원판 셋 자리가 그 틱에 치고, 쓰러진 나무는 벽으로 남는다(셋까지).
+#[test]
+fn a_felled_tree_hits_its_disks_and_stays_as_a_wall() {
+    let (mut w, at) = lodge_yard();
+    let dir = vec2(0.0, 1.0);
+    let spots = crate::wild::fell_spots(at, dir);
+    w.player.pos = spots[2] + vec2(0.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    let hp = w.player.hp;
+    w.fell_tree(at, dir);
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp - 1, "원판 안이면 맞는다");
+    assert!(w.room.is_solid(spots[1], 2.0), "쓰러진 나무는 막는다");
+    assert!(
+        !w.room.is_solid(w.player.pos, 3.0),
+        "깔린 몸은 곁의 빈 칸으로"
+    );
+    for _ in 0..3 {
+        w.fell_tree(at + vec2(-40.0, 0.0), dir);
+    }
+    assert_eq!(w.lodge.as_ref().unwrap().trunks.len(), t::BEAVER_TRUNKS);
+}
+
+/// 다루의 일(0373): 둑 위에 오르기(`weir`) 전엔 마당이 비고, 오르면 기다리고, 앞에 서면 `beaver`가 시작되고,
+/// 꼬리를 내리면(`Fact::KeeperCalm`) 끝난다.
+#[test]
+fn the_beaver_venture_follows_the_weir() {
+    use crate::lore::{keeper_at, record_keeper_near, Keeper, Lore};
+    use crate::ventures::{finish_on, Fact};
+    let site = Some(crate::atlas::WATER);
+    let mut p = crate::profile::Profile::default();
+    for id in [
+        "seed", "runner", "tracks", "herd", "stork", "mark", "dry", "jam", "ferry",
+    ] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Away);
+    assert!(!record_keeper_near(&mut p, site), "둑 위에 오르기 전엔");
+    let weir = crate::ventures::get("weir").unwrap();
+    crate::ventures::start(&mut p, weir);
+    crate::ventures::finish(&mut p, weir);
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Waiting);
+    assert!(record_keeper_near(&mut p, site));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Fighting);
+    let done = finish_on(&mut p, crate::atlas::WATER, Fact::KeeperCalm);
+    assert_eq!(done.map(|v| v.id), Some("beaver"));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Calm);
+}
+
+/// 다루가 꼬리를 내리면(0373) 마당이 처음으로 돌아가고 `Fact::KeeperCalm`이 한 번 나간다.
+#[test]
+fn a_spent_beaver_calms_the_yard_once() {
+    let (mut w, _) = lodge_yard();
+    w.lodge.as_mut().unwrap().flood.set_all(true);
+    {
+        let e = w.enemies.last_mut().unwrap();
+        e.hp = 0;
+        e.spent = true;
+    }
+    w.lodge_tick(t::TICK_DT);
+    w.lodge_tick(t::TICK_DT);
+    let calm = w
+        .adv
+        .events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                crate::adventure::AdvEvent::Venture(crate::ventures::Fact::KeeperCalm)
+            )
+        })
+        .count();
+    assert_eq!(calm, 1);
+    assert!(!w.lodge.as_ref().unwrap().flooded());
+}
+
+/// 다루의 수(0373): 기록이 싸움(`beaver` 하는 중)이면 마당에 들어선 플레이어에게 깨어 통나무 밀기·돌진·나무 갉기·
+/// 꼬리 내리치기를 다 쓴다(가만히 서 있는 상대에게도 — 줄을 맞추러 걷는다).
+#[test]
+fn the_beaver_uses_all_its_moves() {
+    let mut p = crate::profile::Profile::default();
+    for id in [
+        "seed", "runner", "tracks", "herd", "stork", "mark", "dry", "jam", "ferry", "weir",
+    ] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    assert!(crate::lore::record_keeper_near(
+        &mut p,
+        Some(crate::atlas::WATER)
+    ));
+    let mut w = World::wild(crate::wild::DAM, Some('j'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.no_damage = true;
+    let k = w.keeper.unwrap();
+    let stand = k.at + vec2(-40.0, 56.0);
+    // 수를 들어설 때마다 센다(히트스톱 동안은 틱이 멈춰 이벤트가 남는다 — 상태가 바뀐 때로).
+    let (mut logs, mut fells, mut slams, mut charges) = (0, 0, 0, 0);
+    let mut was = std::mem::discriminant(&crate::enemy::State::Approach);
+    for _ in 0..(40.0 / t::TICK_DT) as usize {
+        w.player.pos = stand;
+        w.player.prev_pos = stand;
+        w.player.hp = 99;
+        w.tick(&Actions::default());
+        let Some(e) = w.enemies.iter().find(|e| e.kind == Kind::Beaver) else {
+            continue;
+        };
+        let now = std::mem::discriminant(&e.state);
+        if now != was {
+            match e.state {
+                crate::enemy::State::Aim { .. } => logs += 1,
+                crate::enemy::State::Gather { .. } => fells += 1,
+                crate::enemy::State::Thump { .. } => slams += 1,
+                crate::enemy::State::Charge { .. } => charges += 1,
+                _ => {}
+            }
+        }
+        was = now;
+    }
+    let e = w.enemies.iter().find(|e| e.kind == Kind::Beaver).unwrap();
+    assert!(!e.asleep, "마당 안이면 깬다");
+    assert!(
+        logs > 0 && fells > 0 && slams > 0 && charges > 0,
+        "통나무 {logs} · 나무 {fells} · 꼬리 {slams} · 돌진 {charges}"
+    );
+}

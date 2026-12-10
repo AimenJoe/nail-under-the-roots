@@ -658,6 +658,54 @@ impl World {
                     }
                 }
             }
+            // 다루네 마당(0373): 굴러오는 통나무는 띠로 예고하고 곧게 온다 — 앞에서 받아치면 되굴러가 다루를 친다(띠 =
+            // 받아침, 0187), 아니면 맞고 구르는 쪽으로 밀린다(통나무는 거기서 멎는다). 쓰러지는 나무는 원판 + X(피한다) —
+            // 넘어진 그 틱에 원판 안이면 맞고 옆으로 밀려난다. 땅속·뛰기는 밑·위로 지나간다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut turned = None;
+                if let Some(l) = self.lodge.as_mut() {
+                    for g in l.logs.iter_mut().filter(|g| !g.back && !g.done) {
+                        if g.coming_at(ppos, pr, t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(-g.dir) > t::PARRY_FRONT)
+                        {
+                            g.back = true;
+                            g.dir = -g.dir;
+                            g.went = 0.0;
+                            turned = Some(g.pos);
+                            break;
+                        }
+                        if g.touches(ppos, pr) {
+                            g.done = true;
+                            hurt_from = Some((g.pos, 1, crate::combat::HurtTier::Boss));
+                            pull = Some(g.dir * t::BEAVER_LOG_KNOCK);
+                            break;
+                        }
+                    }
+                    if hurt_from.is_none() && turned.is_none() {
+                        let rr = pr + t::BEAVER_FELL_R;
+                        if let Some((p, dir)) = l
+                            .thuds
+                            .iter()
+                            .find(|(p, _)| (*p - ppos).length_squared() <= rr * rr)
+                        {
+                            hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                            let side = dir.perp();
+                            let side = if (ppos - *p).dot(side) >= 0.0 {
+                                side
+                            } else {
+                                -side
+                            };
+                            pull = Some(side * t::BEAVER_FELL_KNOCK);
+                        }
+                    }
+                }
+                if let Some(p) = turned {
+                    clods(&mut self.juice.fx, p, 8, BARK, 90.0);
+                    self.juice.audio.play(sfx::Id::Impact);
+                    parried = true;
+                    self.parry_feedback();
+                }
+            }
             // 토끼풀의 충격파(0165)·소금쟁이의 물결(0275 P4): 퍼지는 고리가 지나는 순간 한 번, 밀린다. 땅속·깡충·드릴은 안 맞는다.
             if hurt_from.is_none() && !parried && self.player.on_foot() {
                 for wv in self.hazards.waves.iter_mut() {

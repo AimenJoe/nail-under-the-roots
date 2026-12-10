@@ -54,6 +54,9 @@ pub enum Kind {
     /// 부리 찌르기(받아치면 부리가 박힌다)·날개 쓸기·날갯바람·가지 떨구기, 반 아래면 둥지로 가지를 붙잡으러 간다.
     /// 쓰러뜨려도 죽지 않고 주저앉는다(`Enemy::spent`, A3).
     Stork,
+    /// 2장 물가 숲의 주인(0373, `regions.md` "주인 — 비버 다루"): 둑 목수 비버 다루. 통나무 굴리기(받아치면 되굴러가 다루를 친다)·
+    /// 나무 쓰러뜨리기(쓰러진 나무는 벽)·갉아 돌진·꼬리 물결, 반 아래면 마당에 물이 차 섬 셋이 된다. 황새처럼 주저앉는다.
+    Beaver,
     /// 2장 개미(0337, `regions.md` 잡몹 표): 체력 1, 셋~다섯이 줄지어 와 짧게 물고 늘어진다. 털기의 기본.
     Ant,
     /// 2장 언덕 잡몹(M4-3, `regions.md` 잡몹 표): 풍뎅이(앞막이·뒤집힘)·작은 거미(줄 곁에 숨었다 뛴다)·호박벌(정예 — 꽃 둘레·꽃가루·박힘).
@@ -166,6 +169,10 @@ pub enum Event {
     Pollen(Vec2),
     /// 물방개가 물에 잠겼다 / 물에서 솟았다(그 자리, M5-3): 물보라·고리·'철썩'은 월드가.
     Dive(Vec2),
+    /// 다루가 통나무를 밀었다(놓는 자리, 구르는 쪽 — 네 쪽 가운데 하나, 0373). 월드가 굴린다(`wild::Lodge`).
+    RollLog(Vec2, Vec2),
+    /// 다루가 갉던 나무가 쓰러졌다(밑동, 쓰러지는 쪽, 0373): 원판 셋 자리를 치고 벽으로 남는다.
+    Fell(Vec2, Vec2),
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -383,7 +390,8 @@ impl Enemy {
             && !self.asleep
             && !self.spent
             // 보스는 곧게 온다 — 황새(2장 P4)만 싸움터 한가운데 외나무를 돌아온다.
-            && (!self.is_boss() || self.sp().behavior == Behavior::Stork)
+            // 다루(0373)는 쓰러진 나무·물 찬 마당을 돌아온다.
+            && (!self.is_boss() || matches!(self.sp().behavior, Behavior::Stork | Behavior::Beaver))
             && !self.flying()
             && self.kind.species().speed > 0.0
     }
@@ -508,6 +516,10 @@ impl Enemy {
             }
             // 황새의 날갯바람은 예고 그림 대신 싸움터의 바람 무늬가 알린다(`render/wild.rs`).
             State::Howl { .. } if self.sp().behavior == Behavior::Stork => return None,
+            // 다루의 갉기(0373): 갉는 동안 쓰러질 자리 원판 셋이 찬다.
+            State::Gather { time } if self.sp().behavior == Behavior::Beaver => {
+                (time, self.gnaw_time())
+            }
             State::Howl { time } => {
                 let m = if self.sp().behavior == Behavior::Doto {
                     t::DOTO_BURY_MUL
@@ -849,6 +861,7 @@ impl Enemy {
                         | Behavior::Clover
                         | Behavior::Mumu
                         | Behavior::Stork
+                        | Behavior::Beaver
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -919,6 +932,9 @@ impl Enemy {
     pub fn thump_windup(&self) -> f32 {
         if self.sp().behavior == Behavior::Mumu {
             return t::MUMU_SLAM_WINDUP * self.windup_mul;
+        }
+        if self.sp().behavior == Behavior::Beaver {
+            return t::BEAVER_TAIL_WINDUP * self.windup_mul;
         }
         let base = if self.hurt_half() {
             t::CLOVER_THUMP_WINDUP_HURT
@@ -1042,6 +1058,7 @@ impl Enemy {
                 | Behavior::Clover
                 | Behavior::Mumu
                 | Behavior::Stork
+                | Behavior::Beaver
         )
     }
 
@@ -1219,7 +1236,7 @@ impl Enemy {
     /// 체력이 다했다. 보통은 쓰러지고(true), 황새(2장 P4)는 쓰러지지 않고 그 자리에 주저앉는다(`spent` — false):
     /// 이 싸움은 이기는 것이 아니라 바람이 그치는 것이다(`regions.md` "주인 — 황새 두두" 끝).
     fn fall(&mut self) -> bool {
-        if self.sp().behavior == Behavior::Stork {
+        if matches!(self.sp().behavior, Behavior::Stork | Behavior::Beaver) {
             self.hp = 0;
             self.spent = true;
             self.vel = Vec2::ZERO;
@@ -1265,6 +1282,7 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Clover
         | Behavior::Mumu
         | Behavior::Stork
+        | Behavior::Beaver
         | Behavior::Darter
         | Behavior::Roller
         | Behavior::Beetle

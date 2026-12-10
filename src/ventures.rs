@@ -40,7 +40,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 10] = [
+pub const VENTURES: [Venture; 11] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -139,6 +139,16 @@ pub const VENTURES: [Venture; 10] = [
         after: Some("ferry"),
         ends: Some(Fact::Climbed),
         keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 주인 다루(W-6, 0373): 둑 위에서 마당(물 위로 불룩한 둑마루)에 들어서면 시작 — 다루가 꼬리를 내리면(주저앉으면) 끝.
+    Venture {
+        id: "beaver",
+        site: WATER,
+        after: Some("weir"),
+        ends: Some(Fact::KeeperCalm),
+        keeper: true,
         reveals: &[],
         opens: &[],
     },

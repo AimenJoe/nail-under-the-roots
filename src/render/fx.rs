@@ -1175,6 +1175,8 @@ pub(super) fn draw_telegraphs(
             }
         }
     }
+    // 다루의 굴러가는 통나무(0373): 남은 길 띠 + 몸(낮은 것이라 배우보다 먼저).
+    super::wild::draw_lodge_logs(w);
     // 쓰러진 포자버섯의 구름(0254): 퍼지기 전까지 그 자리에 둘레 예고.
     for c in w.hazards.clouds.iter().filter(|c| c.time < 0.0) {
         let k = crate::enemy::tele_progress(c.time + t::SPORE_DEATH_DELAY, t::SPORE_DEATH_DELAY);
@@ -1221,6 +1223,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Pincer
                         | Behavior::Mumu
                         | Behavior::Stork
+                        | Behavior::Beaver
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1249,6 +1252,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Pincer
                         | Behavior::Mumu
                         | Behavior::Stork
+                        | Behavior::Beaver
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1282,6 +1286,18 @@ pub(super) fn draw_telegraphs(
                     draw_aim_lane(w, pos, dir, e.radius(), t::MUMU_JET_RANGE, k);
                 }
             }
+            enemy::State::Aim { .. } if sp.behavior == Behavior::Beaver => {
+                // 다루의 통나무(0373): 밀어 놓을 자리에서 굴러갈 데까지 — 곧게 오는 것이라 띠(받아침).
+                let dir = e.facing.normalize_or(vec2(0.0, 1.0));
+                let at = e.pos + dir * (e.radius() + t::BEAVER_LOG_R + 2.0);
+                let reach = w.log_reach(at, dir);
+                draw_tele_lane(
+                    at + dir * t::BEAVER_LOG_R,
+                    at + dir * (t::BEAVER_LOG_R + reach),
+                    t::BEAVER_LOG_HALF,
+                    k,
+                );
+            }
             enemy::State::Aim { .. } => {
                 // 두꺼비 혀는 닿는 데까지만, 도토리는 멀리.
                 let reach = if sp.behavior == Behavior::Tongue {
@@ -1295,11 +1311,18 @@ pub(super) fn draw_telegraphs(
                 // 토끼풀 발 구르기(0165)·무무의 꼬리 내리치기(0275 P5): 고리가 닿을 둘레.
                 // 황새의 날개 쓸기(2장 P4)는 날개가 닿는 둘레.
                 let r = match sp.behavior {
-                    Behavior::Mumu => t::MUMU_WAVE_R,
+                    Behavior::Mumu | Behavior::Beaver => t::MUMU_WAVE_R,
                     Behavior::Stork => t::STORK_SWEEP_R,
                     _ => t::CLOVER_WAVE_R,
                 };
                 draw_tele_disk(pos, r, k);
+            }
+            enemy::State::Gather { .. } if sp.behavior == Behavior::Beaver => {
+                // 다루가 갉는 나무가 쓰러질 원판 셋(0373) — 둘레 공격이라 원판 + X(피한다).
+                let dir = e.facing.normalize_or(vec2(0.0, 1.0));
+                for at in crate::wild::fell_spots(e.pos, dir) {
+                    draw_tele_disk(at, t::BEAVER_FELL_R, k);
+                }
             }
             enemy::State::Gather { time }
                 if time < t::CLOVER_THREAD_AT && sp.behavior != Behavior::Stork =>

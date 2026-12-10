@@ -100,10 +100,19 @@ impl World {
                 .bed
                 .extend(s.basins.iter().flat_map(|b| b.cells.iter().copied()));
         }
+        // 다루네 마당(0373): 차오르는 물 칸 밑도 자갈 바닥 — 물은 수위와 같은 틀로 겹쳐 그린다.
+        w.lodge = wild::Lodge::parse(r.rows);
+        if let Some(l) = w.lodge.as_ref() {
+            w.room
+                .bed
+                .extend(l.flood.basins.iter().flat_map(|b| b.cells.iter().copied()));
+        }
         w.room.bed.extend(w.room.streams.iter().map(|(c, _)| *c));
         w.docks = wild::docks(r.rows);
         w.pond = (!w.docks.is_empty()).then(|| wild::Pond::parse(r.rows));
-        w.room.set_blockers(wild_blockers(r.rows, true));
+        let mut walls = wild_blockers(r.rows, true);
+        walls.extend(w.lodge.iter().flat_map(|l| l.blockers()));
+        w.room.set_blockers(walls);
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
         w.guard = guard_of(region, &p.marks);
@@ -606,7 +615,7 @@ impl World {
         let on_web = self.player.slow;
         for e in &mut self.enemies {
             // 주인(황새)도 거리로 깨지 않는다 — 싸움터에 들어서야(`keeper_tick`).
-            e.aggro = if matches!(e.kind, Kind::Spider | Kind::Stork)
+            e.aggro = if matches!(e.kind, Kind::Spider | Kind::Stork | Kind::Beaver)
                 || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
@@ -813,6 +822,15 @@ impl World {
                 if who == crate::lore::Folk::Kongi
                     && kongi_walks
                     && !(seated && c == crate::lore::KONGI_STEP)
+                {
+                    return None;
+                }
+                // 다루(0373)는 마당의 적으로 있는 동안(싸움·주저앉은 채) 사람으로 따로 서지 않는다.
+                if who == crate::lore::Folk::Daru
+                    && self
+                        .enemies
+                        .iter()
+                        .any(|e| e.alive && e.kind == Kind::Beaver)
                 {
                     return None;
                 }
@@ -1258,6 +1276,9 @@ impl World {
                 Rect::new(l.at.x - hx, l.at.y - hy, hx * 2.0, hy * 2.0)
             }));
         }
+        if let Some(l) = self.lodge.as_ref() {
+            v.extend(l.blockers());
+        }
         self.room.set_blockers(v);
     }
 
@@ -1355,7 +1376,7 @@ impl World {
     }
 
     /// `p`에서 가장 가까운 걸을 수 있는 칸 가운데(`SLUICE_PUSH_CELLS` 안, 같은 단 먼저). 없으면 `None`.
-    fn dry_near(&self, p: Vec2) -> Option<Vec2> {
+    pub(super) fn dry_near(&self, p: Vec2) -> Option<Vec2> {
         let (cx, cy) = ((p.x / 16.0).floor() as i32, (p.y / 16.0).floor() as i32);
         let n = t::SLUICE_PUSH_CELLS;
         let mut best: Option<(f32, Vec2)> = None;
@@ -1582,18 +1603,23 @@ impl World {
     /// 기다리는 동안·싸움 전엔 둥지 앞에서 자고, 풀린 뒤엔 외나무에 주저앉아 있다. 지도에 주인 자리가 없으면 그대로.
     pub fn sync_keeper(&mut self) {
         let Some(k) = self.keeper else { return };
+        let kind = self.keeper_kind();
         let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
-        let have = self.enemies.iter().position(|e| e.kind == Kind::Stork);
-        if state == crate::lore::Keeper::Away {
+        let have = self.enemies.iter().position(|e| e.kind == kind);
+        let calm = state == crate::lore::Keeper::Calm || self.has_fact(Fact::KeeperCalm);
+        // 다루(0373)는 풀린 뒤 적이 아니다 — 마당의 사람(`Folk::Daru`)으로 선다. 주저앉은 채의 적은 싸움이 끝난
+        // 그 월드에서만 남는다(장면 W-7이 그 자리에서 시작한다).
+        if state == crate::lore::Keeper::Away
+            || (kind == Kind::Beaver && calm && have.is_none_or(|i| !self.enemies[i].spent))
+        {
             if let Some(i) = have {
                 self.enemies.remove(i);
             }
             self.yard = None;
             return;
         }
-        let calm = state == crate::lore::Keeper::Calm || self.has_fact(Fact::KeeperCalm);
         if have.is_none() {
-            let mut e = Enemy::new(Kind::Stork, k.at);
+            let mut e = Enemy::new(kind, k.at);
             e.guard = Some(k.nest);
             e.asleep = true;
             e.facing = vec2(0.0, 1.0);
@@ -1606,7 +1632,7 @@ impl World {
             }
             self.enemies.push(e);
         }
-        if self.yard.is_none() {
+        if kind == Kind::Stork && self.yard.is_none() {
             self.yard = Some(wild::Yard {
                 calm,
                 ..Default::default()
@@ -1616,9 +1642,19 @@ impl World {
 
     /// 주인이 깨어 싸우는 중인가(싸움 한가운데 — 길목·저장을 피한다).
     pub fn keeper_awake(&self) -> bool {
+        let kind = self.keeper_kind();
         self.enemies
             .iter()
-            .any(|e| e.alive && e.kind == Kind::Stork && !e.asleep && !e.spent)
+            .any(|e| e.alive && e.kind == kind && !e.asleep && !e.spent)
+    }
+
+    /// 이 지도의 주인은 누구인가: 다루네 마당(`wild::Lodge`)이 있으면 비버 다루(0373), 아니면 황새 두두(0349).
+    pub fn keeper_kind(&self) -> Kind {
+        if self.lodge.is_some() {
+            Kind::Beaver
+        } else {
+            Kind::Stork
+        }
     }
 
     /// 외나무 마루(0349) 한 틱: 기다리는 주인 앞(싸움터 안)에 서면 한 번 `KeeperNear`(앱이 H-5를 틀고 `stork`를 시작),
@@ -1640,10 +1676,11 @@ impl World {
                 }
             }
             crate::lore::Keeper::Fighting => {
+                let kind = self.keeper_kind();
                 let Some(e) = self
                     .enemies
                     .iter_mut()
-                    .find(|e| e.alive && e.kind == Kind::Stork && !e.spent)
+                    .find(|e| e.alive && e.kind == kind && !e.spent)
                 else {
                     return;
                 };

@@ -317,3 +317,43 @@ pub fn step(w: &World, first: bool) -> Cutscene {
 pub fn daru_chat(w: &World) -> Cutscene {
     talk(w, &[(Speaker::Daru, |s| s.water3_9, Face::Normal)])
 }
+
+/// W-6 둑 위(0373): 둑마루 끝, 물 위로 불룩한 다루네 마당에 처음 들어섰다 — 카메라가 통나무 집으로 갔다 오고, 다루가
+/// 갉다 말고 돌아본다. 앱이 `beaver`를 먼저 시작하고, 장면이 끝나면 다루가 깬다(`World::keeper_tick`).
+pub fn beaver_open(w: &World) -> Cutscene {
+    use Face::{Determined as D, Normal as N, Worried as Wo};
+    use Speaker::{Daru, Kongi, Nail, Popo};
+    let house = w
+        .lodge
+        .as_ref()
+        .map_or(w.player.pos, |l| l.door - vec2(0.0, crate::map::TILE));
+    let daru = w.keeper.map_or(house, |k| k.at);
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Hush(true)),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: house - w.player.pos,
+            }),
+            pan(Some(house), 1.4),
+            n(|s| s.water6_n1),
+            s(Popo, N, |s| s.water6_1),
+            s(Nail, N, |s| s.water6_2),
+            pan(Some(daru), 0.8),
+            n(|s| s.water6_n2),
+            s(Daru, N, |s| s.water6_3),
+            s(Nail, Wo, |s| s.water6_4),
+            s(Daru, N, |s| s.water6_5),
+            s(Nail, Wo, |s| s.water6_6),
+            s(Daru, D, |s| s.water6_7),
+            s(Kongi, N, |s| s.water6_8),
+            s(Daru, N, |s| s.water6_9),
+            Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+            n(|s| s.water6_n3),
+            s(Kongi, Wo, |s| s.water6_10),
+            pan(None, 0.8),
+            Beat::Do(Step::Hush(false)),
+        ],
+    )
+}

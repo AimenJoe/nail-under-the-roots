@@ -306,16 +306,28 @@ pub fn keeper_at(site: Option<usize>, l: &Lore) -> Keeper {
             Stage::Doing => Keeper::Fighting,
             Stage::Done => Keeper::Calm,
         },
+        // 다루(0373): 둑 위에 올라선 뒤(`weir` 끝)부터 마당에서 기다린다.
+        Some(WATER) if l.stage("weir") < Stage::Done => Keeper::Away,
+        Some(WATER) => match l.stage("beaver") {
+            Stage::NotYet => Keeper::Waiting,
+            Stage::Doing => Keeper::Fighting,
+            Stage::Done => Keeper::Calm,
+        },
         _ => Keeper::Fighting,
     }
 }
 
-/// 황새 앞에 섰다(H-5): `stork`를 "하는 중"으로(둥지 어귀의 일이 끝났을 때만). 기록이 바뀌었으면 true.
-pub fn record_keeper_near(p: &mut Profile) -> bool {
-    if ventures::stage(p, "herd") != Stage::Done {
+/// 주인 앞에 섰다: 언덕이면 황새(H-5) — `stork`를 "하는 중"으로(둥지 어귀의 일이 끝났을 때만), 물가 숲이면 다루(W-6,
+/// 0373) — `beaver`를(둑 위에 오른 뒤만). 기록이 바뀌었으면 true.
+pub fn record_keeper_near(p: &mut Profile, site: Option<usize>) -> bool {
+    let (before, id) = match site {
+        Some(WATER) => ("weir", "beaver"),
+        _ => ("herd", "stork"),
+    };
+    if ventures::stage(p, before) != Stage::Done {
         return false;
     }
-    ventures::get("stork").is_some_and(|v| ventures::start(p, v))
+    ventures::get(id).is_some_and(|v| ventures::start(p, v))
 }
 
 /// 나루의 야영 자리에서 쉬었다(W-4 밤 앞, 0364): 둑 밑의 일(`jam`)이 끝났으면 `ferry`를 시작한다 — 밤이 된다.
@@ -759,7 +771,10 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(at(&p), Keeper::Away);
-        assert!(!record_keeper_near(&mut p), "둥지 어귀의 일이 먼저");
+        assert!(
+            !record_keeper_near(&mut p, Some(HILL)),
+            "둥지 어귀의 일이 먼저"
+        );
         assert_eq!(rami(&p), vec!['L']);
         for id in ["tracks", "herd"] {
             let v = ventures::get(id).unwrap();
@@ -767,7 +782,7 @@ mod tests {
             ventures::finish(&mut p, v);
         }
         assert_eq!(at(&p), Keeper::Waiting);
-        assert!(record_keeper_near(&mut p));
+        assert!(record_keeper_near(&mut p, Some(HILL)));
         assert_eq!(at(&p), Keeper::Fighting);
         assert_eq!(rami(&p), vec!['J']);
         assert!(companion_at(HILL, &Lore::of(&p)).is_some());

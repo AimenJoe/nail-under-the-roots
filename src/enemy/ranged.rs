@@ -179,6 +179,19 @@ impl Enemy {
         let projectiles = &mut *c.projectiles;
         let sp = self.sp();
         let time = time + dt;
+        if sp.behavior == Behavior::Beaver {
+            // 다루(0373): 겨눈 줄은 바꾸지 않는다(네 쪽 — `beaver_next`). 다 밀면 통나무가 구르고, 다루는 굴러가는 것을 지켜본다.
+            if time >= self.windup() {
+                let at = self.pos + self.facing * (self.radius() + t::BEAVER_LOG_R + 2.0);
+                events.push(Event::RollLog(at, self.facing));
+                self.state = State::Rest {
+                    time: t::BEAVER_LOG_WATCH,
+                };
+            } else {
+                self.state = State::Aim { time };
+            }
+            return;
+        }
         if player_targetable {
             self.aim_toward(dir_to_player, time, dt);
         }

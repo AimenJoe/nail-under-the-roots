@@ -41,6 +41,10 @@ pub enum Behavior {
     /// (원판 — 물러난다) → 날갯바람(싸움터를 미는 바람 — 큰 풀 뒤에 선다, 끝에 찌르기) → 가지 떨구기(X 원 셋)를 돈다.
     /// 반 아래면 수 넷마다 한 번 둥지(`Enemy::guard`)로 가 가지를 붙잡는다 — 그동안은 아무것도 하지 않는다(빈틈).
     Stork,
+    /// 비버 다루(2장 물가 숲의 주인, 0373): 통나무 굴리기(띠 — 받아치면 되굴러가 다루가 맞는다, `BEAVER_LOG_*`) → 갉아 돌진
+    /// (짧은 띠) → 나무 쓰러뜨리기(갉는 동안 원판 셋 — 비킨다, 쓰러진 나무는 벽 `BEAVER_TRUNKS`까지) → 꼬리 물결(고리 둘)을 돈다.
+    /// 통나무는 네 쪽으로만 구르니 먼저 줄을 맞추러 걷는다. 반 아래면 마당에 물이 찬다(월드 `lodge_tick`).
+    Beaver,
     /// 들쥐 대장(튜토리얼 보스): 돌진 ↔ 뛰어 찍기, 체력 반 아래면 생쥐를 부른다. 공격 중엔 안 멈춘다(enemy.rs).
     Chief,
     /// 모모(첫 길의 보스, 0046): 높이 뛰기 ↔ 뒷발 차기, 두 번째부터 굴로 숨었다 튀어나오기, 세 번째엔 이어 뛰기.
@@ -595,6 +599,28 @@ pub static STORK: Species = Species {
     ..BASE
 };
 
+/// 비버 다루(2장 물가 숲의 주인, 0373). 둑 목수 — 무겁고 느리고 잘 안 밀린다. 그림은 `daru.png`(48칸).
+pub static BEAVER: Species = Species {
+    name: |s| s.name_daru,
+    behavior: Behavior::Beaver,
+    hp: 46,
+    radius: 12.0,
+    speed: 32.0,
+    damage: 1,
+    knock_mul: 0.1,
+    trigger: 84.0,
+    windup: 0.65,
+    dash_speed: 260.0,
+    dash_time: 0.26,
+    rest: 0.75,
+    wall_rest: 1.4,
+    glowbugs: (0, 0),
+    seed_chance: 0.0,
+    color: Color::new(0.62, 0.42, 0.26, 1.0),
+    sheet_row: crate::art::DARU_ROW,
+    ..BASE
+};
+
 /// 2장 개미(0337, `regions.md` "개미 — 체력 1, 셋~다섯이 줄지어 온다, 물고 늘어진다(짧은 타), 짧은 띠").
 /// 생쥐(대역이었다, 0335)와 같은 작은 돌격이되 더 짧게 문다: 다가오는 거리·돌진 시간이 짧고 쉬기도 짧아 자주 문다.
 /// 2장 도감은 아직 없다 — 이름만(황새처럼), 도감 줄(`BESTIARY`)에는 2장 도감을 만들 때.
@@ -747,6 +773,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Clover => &CLOVER,
         Kind::Mumu => &MUMU,
         Kind::Stork => &STORK,
+        Kind::Beaver => &BEAVER,
         Kind::Ant => &ANT,
         Kind::Beetle => &BEETLE,
         Kind::Spider => &SPIDER,

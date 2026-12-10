@@ -351,6 +351,24 @@ impl Room {
         max
     }
 
+    /// `is_solid`과 같되 `skip`이 참인 막는 네모는 보지 않는다(다루의 통나무는 찬 물 칸 위로 구른다, 0373).
+    pub fn is_solid_but(&self, p: Vec2, r: f32, skip: impl Fn(&Rect) -> bool) -> bool {
+        if p.x - r < self.inner.x
+            || p.x + r > self.inner.right()
+            || p.y - r < self.inner.y
+            || p.y + r > self.inner.bottom()
+        {
+            return true;
+        }
+        self.solids.iter().filter(|rect| !skip(rect)).any(|rect| {
+            let c = vec2(
+                p.x.clamp(rect.x, rect.right()),
+                p.y.clamp(rect.y, rect.bottom()),
+            );
+            (p - c).length_squared() < r * r
+        })
+    }
+
     /// 점이 벽/기둥 안에 있는가(투사체용).
     pub fn is_solid(&self, p: Vec2, r: f32) -> bool {
         if p.x - r < self.inner.x

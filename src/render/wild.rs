@@ -1256,6 +1256,10 @@ fn draw_log_jam(cells: &[Vec2]) {
 /// 남고 뽑힌 가지가 밑동에 흩어진다.
 pub(super) fn draw_nest(w: &World) {
     let Some(k) = w.keeper.as_ref() else { return };
+    // 다루의 마당(0373)은 둥지가 아니라 통나무 집 — `draw_lodge_house`.
+    if w.lodge.is_some() {
+        return;
+    }
     let calm = w.yard.as_ref().is_some_and(|y| y.calm);
     let c = k.tree().round();
     // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.
@@ -2104,9 +2108,13 @@ thread_local! {
 /// 수위(0370): 묶음마다 깊은 물 한 장을 물 양(`Basin::level`)만큼 겹쳐 그린다 — 빠진 묶음은 굽기의 자갈이 보인다.
 /// 물결이 이는 동안(예고)은 테두리가 깜박인다: 물이 차오를 묶음은 옅게 비치고, 빠질 묶음은 숨 쉬듯 옅어졌다 돌아온다.
 pub(super) fn draw_basins(w: &World) {
-    let Some(s) = &w.sluices else {
-        return;
-    };
+    // 다루네 마당의 차오르는 물(0373)도 같은 틀(물목 없는 묶음 하나).
+    for s in w.sluices.iter().chain(w.lodge.as_ref().map(|l| &l.flood)) {
+        draw_basin_set(s);
+    }
+}
+
+fn draw_basin_set(s: &crate::wild::Sluices) {
     for b in &s.basins {
         let mut a = b.level();
         if let Some((t, up)) = b.turn.filter(|_| b.rippling()) {
@@ -2205,4 +2213,224 @@ pub(super) fn draw_stake(at: Vec2, k: u8) {
             draw_rectangle(at.x - 1.0, at.y - 14.0 + j as f32 * 3.0, 3.0, 2.0, band);
         }
     }
+}
+
+/// 다루네 마당(0373)의 바닥 것: 통나무 집·통나무 더미·물 위의 다리·쓰러진 나무. 물(`draw_basins`) 위, 배우 밑.
+/// 그림이 따로 없어 물가의 통나무 빛깔로 코드 그림 — 불투명 색만(KB: 반투명은 바닥 위에서 얼룩이 된다).
+pub(super) fn draw_lodge_ground(w: &World) {
+    let Some(l) = w.lodge.as_ref() else {
+        return;
+    };
+    for (c, ew) in &l.bridges {
+        draw_bridge(*c, *ew);
+    }
+    for c in &l.piles {
+        draw_pile(*c);
+    }
+    for tr in &l.trunks {
+        draw_trunk(tr);
+    }
+    draw_lodge_house(l.house(), w.time);
+}
+
+/// 물 위의 다리 한 칸: 구른 쪽을 가로지르는 짧은 통나무 셋(통나무 길처럼 이어진다).
+fn draw_bridge(c: Vec2, ew: bool) {
+    let c = c.round();
+    for k in 0..3 {
+        let o = -6.0 + k as f32 * 5.0;
+        if ew {
+            // 동서로 굴렀다 — 남북으로 누운 짧은 통나무가 동서로 늘어선다.
+            draw_rectangle(c.x + o - 2.0, c.y - 8.0, 5.0, 16.0, LOG_BARK_DARK);
+            draw_rectangle(c.x + o - 1.0, c.y - 7.0, 3.0, 14.0, LOG_BARK);
+            draw_rectangle(c.x + o - 1.0, c.y - 8.0, 3.0, 2.0, LOG_END);
+        } else {
+            draw_rectangle(c.x - 8.0, c.y + o - 2.0, 16.0, 5.0, LOG_BARK_DARK);
+            draw_rectangle(c.x - 7.0, c.y + o - 2.0, 14.0, 3.0, LOG_BARK);
+            draw_rectangle(c.x - 8.0, c.y + o - 2.0, 2.0, 4.0, LOG_END);
+        }
+    }
+}
+
+/// 통나무 더미 한 칸: 둘 깔고 하나 얹은 짧은 통나무(마구리가 보인다).
+fn draw_pile(c: Vec2) {
+    let c = c.round();
+    for (dx, dy) in [(-4.0, 3.0), (4.0, 3.0), (0.0, -3.0)] {
+        let (x, y) = (c.x + dx, c.y + dy);
+        draw_rectangle(x - 4.0, y - 4.0, 8.0, 8.0, LOG_BARK_DARK);
+        draw_rectangle(x - 3.0, y - 3.0, 6.0, 6.0, LOG_END);
+        draw_rectangle(x - 1.0, y - 1.0, 2.0, 2.0, LOG_RING);
+    }
+}
+
+/// 쓰러진 나무: 밑동 쪽 마구리 + 껍질 줄기 + 끝의 잎 덩어리. 갓 넘어지면 잎이 들썩인다.
+fn draw_trunk(tr: &crate::wild::Trunk) {
+    let r = tr.rect();
+    let ew = tr.dir.x.abs() > 0.5;
+    draw_rectangle(
+        r.x.round(),
+        r.y.round(),
+        r.w.round(),
+        r.h.round(),
+        LOG_BARK_DARK,
+    );
+    draw_rectangle(
+        r.x.round() + 1.0,
+        r.y.round() + 1.0,
+        r.w.round() - 2.0,
+        r.h.round() - 3.0,
+        LOG_BARK,
+    );
+    // 껍질 결(줄기 따라 짙은 줄 둘).
+    if ew {
+        for y in [r.y + 3.0, r.y + 6.0] {
+            draw_rectangle(
+                r.x.round() + 3.0,
+                y.round(),
+                r.w.round() - 6.0,
+                1.0,
+                LOG_BARK_DARK,
+            );
+        }
+    } else {
+        for x in [r.x + 3.0, r.x + 6.0] {
+            draw_rectangle(
+                x.round(),
+                r.y.round() + 3.0,
+                1.0,
+                r.h.round() - 6.0,
+                LOG_BARK_DARK,
+            );
+        }
+    }
+    // 밑동 쪽 마구리(갉은 자국).
+    let base = tr.from + tr.dir * (t::BEAVER_FELL_START - t::BEAVER_FELL_R * 0.6);
+    draw_rectangle(
+        base.x.round() - 3.0,
+        base.y.round() - 3.0,
+        6.0,
+        6.0,
+        LOG_END,
+    );
+    draw_rectangle(
+        base.x.round() - 1.0,
+        base.y.round() - 1.0,
+        2.0,
+        2.0,
+        LOG_RING,
+    );
+    // 끝의 잎 덩어리(불투명 둘 겹).
+    let tip = tr.from + tr.dir * (t::BEAVER_FELL_START + 2.0 * t::BEAVER_FELL_STEP + 4.0);
+    let bob = if tr.age < 0.3 {
+        ((tr.age * 30.0).sin() * 1.5).round()
+    } else {
+        0.0
+    };
+    let tip = (tip + vec2(0.0, bob)).round();
+    let dark = Color::new(0.22, 0.40, 0.20, 1.0);
+    let leaf = Color::new(0.36, 0.58, 0.28, 1.0);
+    let lit = Color::new(0.52, 0.72, 0.36, 1.0);
+    draw_circle(tip.x, tip.y, 9.0, dark);
+    draw_circle(tip.x - 1.0, tip.y - 1.0, 7.0, leaf);
+    draw_circle(tip.x - 3.0, tip.y - 3.0, 3.0, lit);
+    draw_circle(tip.x + 3.0, tip.y + 1.0, 2.0, lit);
+}
+
+/// 비버네 집(3×2 칸): 잔가지·통나무를 쌓은 둥근 언덕 + 가운데 아래 문 구멍. 문틈의 작은 눈 셋은 가끔 깜박인다
+/// (새끼 셋 — W-6 "문틈으로 내다본다", 그림이 오면 바꾼다).
+fn draw_lodge_house(r: Rect, time: f32) {
+    let (x, y, w, h) = (r.x.round(), r.y.round(), r.w.round(), r.h.round());
+    let cx = x + w * 0.5;
+    let base = y + h;
+    let dark = LOG_BARK_DARK;
+    let mid = LOG_BARK;
+    let mud = Color::new(0.38, 0.30, 0.22, 1.0);
+    // 둥근 언덕(위로 솟는다 — 칸 위로 한 칸쯤).
+    draw_ellipse(cx, base - 12.0, w * 0.52, 22.0, 0.0, dark);
+    draw_ellipse(cx, base - 13.0, w * 0.50 - 1.0, 21.0, 0.0, mud);
+    // 얹힌 통나무·잔가지(비스듬한 줄).
+    for (dx, dy, len, up) in [
+        (-18.0, -8.0, 14.0, true),
+        (-6.0, -18.0, 16.0, false),
+        (6.0, -10.0, 14.0, true),
+        (14.0, -22.0, 10.0, false),
+        (-14.0, -26.0, 12.0, true),
+        (2.0, -30.0, 10.0, true),
+    ] {
+        let a = vec2(cx + dx, base + dy);
+        let b = a + if up { vec2(len, -4.0) } else { vec2(len, 4.0) };
+        draw_line(a.x, a.y + 1.0, b.x, b.y + 1.0, 3.0, dark);
+        draw_line(a.x, a.y, b.x, b.y, 2.0, mid);
+        draw_rectangle(a.x.round() - 1.0, a.y.round() - 1.0, 2.0, 2.0, LOG_END);
+    }
+    // 문 구멍.
+    draw_ellipse(cx, base - 4.0, 7.0, 6.0, 0.0, dark);
+    draw_ellipse(
+        cx,
+        base - 3.0,
+        6.0,
+        5.0,
+        0.0,
+        Color::new(0.10, 0.07, 0.05, 1.0),
+    );
+    // 문틈의 눈 셋(깜박임은 저마다 다른 때).
+    for (k, dx) in [-3.0f32, 0.0, 3.0].iter().enumerate() {
+        let ph = (time * 0.7 + k as f32 * 0.37).fract();
+        if ph < 0.92 {
+            draw_rectangle(
+                cx + dx - 0.5,
+                base - 5.0,
+                1.0,
+                1.0,
+                Color::new(0.95, 0.90, 0.70, 1.0),
+            );
+        }
+    }
+}
+
+/// 다루의 통나무(0373): 예고 띠(띠 = 받아침, 0187)와 굴러가는 몸. 구르는 동안은 남은 길이 다 찬 띠로.
+/// 남북으로 구르면 가로로 누운 통나무(`draw_log`), 동서로 구르면 세로로 선 통나무.
+pub(super) fn draw_lodge_logs(w: &World) {
+    let Some(l) = w.lodge.as_ref() else {
+        return;
+    };
+    for g in l.logs.iter().filter(|g| !g.done) {
+        let left = w.log_reach(g.pos, g.dir);
+        if left > 4.0 && !g.back {
+            super::fx::draw_tele_lane(
+                g.pos + g.dir * t::BEAVER_LOG_R,
+                g.pos + g.dir * (t::BEAVER_LOG_R + left),
+                t::BEAVER_LOG_HALF,
+                1.0,
+            );
+        }
+        let spin = g.went / 3.0;
+        if g.dir.x.abs() > 0.5 {
+            draw_log_upright(g.pos, spin);
+        } else {
+            draw_log(g.pos, spin);
+        }
+    }
+}
+
+/// 세로로 선 통나무(동서로 구른다): `draw_log`를 돌린 코드 그림 — 위아래 마구리, 껍질 결이 옆으로 넘어간다.
+fn draw_log_upright(c: Vec2, spin: f32) {
+    let c = c.round();
+    let (hl, ht) = (t::BEAVER_LOG_HALF, t::BEAVER_LOG_R - 1.0);
+    draw_rectangle(
+        c.x - ht - 1.0,
+        c.y - hl + 2.0,
+        ht * 2.0 + 2.0,
+        hl * 2.0,
+        LOG_BARK_DARK,
+    );
+    draw_rectangle(c.x - ht, c.y - hl, ht * 2.0, hl * 2.0, LOG_BARK);
+    let ph = spin.rem_euclid(4.0);
+    for k in 0..3 {
+        let x = c.x - ht + ((k as f32 * 4.0 + ph) % (ht * 2.0)).floor();
+        draw_rectangle(x, c.y - hl + 3.0, 1.0, hl * 2.0 - 6.0, LOG_BARK_DARK);
+    }
+    // 위 마구리(위에서 내려다본 단면이라 위쪽만 넓게).
+    draw_rectangle(c.x - ht, c.y - hl - 2.0, ht * 2.0, 4.0, LOG_BARK_DARK);
+    draw_rectangle(c.x - ht + 1.0, c.y - hl - 1.0, ht * 2.0 - 2.0, 2.0, LOG_END);
+    draw_rectangle(c.x - 1.0, c.y - hl - 1.0, 2.0, 2.0, LOG_RING);
 }

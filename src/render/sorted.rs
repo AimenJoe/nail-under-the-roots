@@ -425,6 +425,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     // 수위(0370): 찬 물 묶음은 굽기의 자갈 위에 물 양만큼 겹쳐 그린다.
     if ground {
         super::wild::draw_basins(w);
+        super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
         super::wild::draw_drift_deck(w);
@@ -1078,7 +1079,6 @@ pub(super) fn draw_quest_trace(hub: Option<&Texture2D>, i: usize, at: Vec2, time
 /// 둑 위의 다루(M5-2): 늘 일한다 — 숨쉬기 두 칸 사이에 통나무 갉기(칸 9)를 끼운다. 꼬리로 물을 친 때(`World::daru_slap`)부터
 /// 잠깐은 꼬리 들기(칸 4) → 치기(칸 5).
 fn draw_daru_at(art: &Art, pos: Vec2, face_left: bool, time: f32, slap: Option<f32>) {
-    const GNAW: u32 = 9;
     let since = slap.map(|t0| time - t0).filter(|d| (0.0..0.7).contains(d));
     let frame = match since {
         Some(d) if d < 0.22 => art::frame::CROUCH,
@@ -1086,7 +1086,7 @@ fn draw_daru_at(art: &Art, pos: Vec2, face_left: bool, time: f32, slap: Option<f
         None => {
             let k = time % 3.2;
             if k > 1.8 && ((k * 5.0) as u32).is_multiple_of(2) {
-                GNAW
+                art::frame::DARU_GNAW
             } else {
                 ((time * 2.0) as u32) % 2
             }

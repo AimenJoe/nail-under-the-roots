@@ -139,6 +139,8 @@ pub enum Scenario {
     Ch2Together(bool),
     /// 2장 M5: 둑 밑에 동행 콩이(0378) — 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 것 넷이 한 줄로.
     Ch2KongiTogether,
+    /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
+    Ch2DaruHalf,
     /// 2장 T1·P5: 길머리의 바깥에서 든 자리(`2`) — 오른쪽으로 한 걸음이면 걷는 지도. 지도의 모습은 줄의 `prep`이 꾸민 기록.
     Ch2Trailhead,
     /// 2장 M3: 초록 가장자리의 길머리 쪽 어귀(`1`) — 개미 굴 터·비탈·언덕 마루(0335).
@@ -213,7 +215,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 133] = [
+pub const LIST: [Entry; 135] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1140,6 +1142,20 @@ pub const LIST: [Entry; 133] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 다루네 마당",
+        desc: "둑 위에 오른 기록(`weir` 끝)으로 둑 위 동쪽(`j`)에서. 북쪽, 물 위로 불룩한 둑마루 끝에 통나무 집(문틈의 작은 눈 셋)과 통나무 더미 넷, 갉으며 숨 쉬는 다루. 마당(갈색 젖은 바닥)에 들어서면 W-6: \"또 왔어.\" … 콩이 \"얘 말 안 듣네. 나일, 조심해. 통나무는 굴러.\" — `beaver` 시작, 장면이 끝나면 다루가 깬다. 싸움: 줄이 맞으면 통나무를 민다(띠 — 앞에서 받아치면 되굴러가 다루를 친다, 3 + 1.5초 멈칫), 가까우면 돌진(띠)·나무를 갉는다(원판 셋 + X — 피한다, 쓰러진 나무는 벽으로 남는다, 셋까지), 꼬리 내려치기(물결 고리 둘). 반 아래면 물이 차올라 마당이 섬 셋으로 갈린다 — 통나무가 물 위로 굴러가 멎으면 지나온 물 칸이 다리. 꼬리를 내리면(주저앉으면) `beaver` 끝. 떠나면(마당 밖으로) 다루는 집 앞으로 돌아가 다시 갉는다(깎인 체력 그대로, 물·나무·다리는 걷힌다). 확인: 통나무 받아치기가 \"되돌려 보내기\"로 읽히는지, 물이 찰 때 밀려나는 게 어색하지 않은지, 다리가 길로 읽히는지, 나무 원판이 띠와 구별되는지, 싸움 길이.",
+        scenario: Scenario::Ch2Dam(Some('j')),
+        prep: Some(prep_c2_water_climbed),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 다루 2단계",
+        desc: "다루와 싸우는 기록(`beaver` 하는 중)으로 마당 남쪽 어귀(`j` 곁)에서 — 다루의 체력이 반 아래로 깎인 채 깨어 있다. 들어서면 곧 물이 차오른다(물결 0.5초 → 1.5초): 마당이 섬 셋(가운데 집 앞·서·동)으로 갈리고, 물 위에 있던 몸은 가까운 마른 칸으로, 다루는 집 앞 섬으로 헤엄쳐 간다. 확인: 섬 사이를 통나무 다리로 건너는 흐름이 읽히는지, 꼬리 물결이 물 위에서도 보이는지.",
+        scenario: Scenario::Ch2DaruHalf,
+        prep: Some(prep_c2_water_beaver),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1382,6 +1398,15 @@ fn prep_c2_water_climbed(p: &mut crate::profile::Profile) {
     assert!(crate::ventures::finish(
         p,
         crate::ventures::get("weir").unwrap()
+    ));
+}
+
+/// "M5 물가 숲: 다루 2단계": 다루 앞에 섰다(`beaver` 하는 중, 0373).
+fn prep_c2_water_beaver(p: &mut crate::profile::Profile) {
+    prep_c2_water_climbed(p);
+    assert!(crate::lore::record_keeper_near(
+        p,
+        Some(crate::atlas::WATER)
     ));
 }
 
@@ -1654,6 +1679,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
+        Scenario::Ch2DaruHalf => ch2_daru_half(),
         Scenario::Ch2Trailhead | Scenario::Ch2Verge => {
             let mut w = if s == Scenario::Ch2Verge {
                 World::wild(crate::wild::VERGE, Some('1'))
@@ -2191,6 +2217,29 @@ fn ch2_kongi_together() -> World {
         w.enemies.push(e);
     }
     w.hand.fill = 1.0;
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2DaruHalf`(0373): 둑 위 마당 남쪽 어귀(둑마루 서쪽 칸)에 서고, 다루는 집 앞 제 자리에서
+/// 반 아래 체력으로 깨어 있다 — 첫 틱에 물이 차오르기 시작한다(`World::lodge_tick`).
+fn ch2_daru_half() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('j'));
+    let Some(k) = w.keeper else {
+        return w;
+    };
+    w.enemies.retain(|e| e.kind != Kind::Beaver);
+    let mut e = Enemy::new(Kind::Beaver, k.at);
+    // 매듭을 먼저 건다(나중에 걸리면 체력이 다시 찬다).
+    e.apply_knots(w.knots, w.tell_mul);
+    e.hp = e.max_hp / 2 - 1;
+    e.roused = true;
+    e.facing = vec2(0.0, 1.0);
+    w.enemies.push(e);
+    let at = crate::map::cell_center(15, 16);
+    w.player.pos = at;
+    w.player.prev_pos = at;
+    w.player.facing = vec2(1.0, -1.0).normalize();
     w.snap_cam();
     w
 }
@@ -3742,8 +3791,14 @@ mod tests {
         assert_eq!(asks, 1);
         assert!(stork(&w).unwrap().asleep, "장면 전에는 기다린다");
         // 앱: 장면을 틀며 기록이 stork를 시작한다 → 깬다.
-        assert!(crate::lore::record_keeper_near(&mut p));
-        assert!(!crate::lore::record_keeper_near(&mut p), "한 번");
+        assert!(crate::lore::record_keeper_near(
+            &mut p,
+            Some(crate::atlas::HILL)
+        ));
+        assert!(
+            !crate::lore::record_keeper_near(&mut p, Some(crate::atlas::HILL)),
+            "한 번"
+        );
         w.adv.lore = Lore::of(&p);
         w.tick(&Actions::default());
         assert!(!stork(&w).unwrap().asleep, "싸움터 안이라 깬다");
@@ -4365,7 +4420,7 @@ mod tests {
     #[test]
     fn ch2_dam_and_ferry_are_walkable_but_deep_water_stops() {
         for (sc, region, size) in [
-            (Scenario::Ch2Dam(None), crate::wild::DAM, (48, 32)),
+            (Scenario::Ch2Dam(None), crate::wild::DAM, (48, 42)),
             (Scenario::Ch2Ferry(None), crate::wild::FERRY, (64, 48)),
         ] {
             let w = build(sc);
@@ -4377,7 +4432,7 @@ mod tests {
                 // 둑 허리 서쪽(둑길 어귀 `<`·`5`)은 물이 찬 동안 첫 물목 묶음에 끊겨 있다 — 물목을 쳐서 뺀다(0370).
                 if region == crate::wild::DAM
                     && *m != '}'
-                    && (9..=11).contains(&((at.y / 16.0) as i32))
+                    && (19..=21).contains(&((at.y / 16.0) as i32))
                     && at.x < 11.0 * 16.0
                 {
                     assert!(!to_start.reaches(*at), "허리 서쪽은 찬 물 너머");

@@ -1204,6 +1204,12 @@ pub mod frame {
     pub const STORK_GUST: u32 = 10;
     pub const STORK_TWIG: u32 = 11;
     pub const STORK_CLATTER: u32 = 12;
+    /// 다루(0373, `daru.png`): 통나무 밀기·갉기(줄기 낀 칸)·돌진 채비·돌진·팔짱.
+    pub const DARU_PUSH: u32 = 8;
+    pub const DARU_GNAW: u32 = 9;
+    pub const DARU_READY: u32 = 10;
+    pub const DARU_CHARGE: u32 = 11;
+    pub const DARU_ARMS: u32 = 12;
     /// 등짐 진 포포(0338): 손 적시기 · 흔적 읽기(읽을 것, 0342) · 웅크려 숨기 · 한 눈으로 엿보기.
     pub const POPO_WET: u32 = 10;
     pub const POPO_READ: u32 = 11;
