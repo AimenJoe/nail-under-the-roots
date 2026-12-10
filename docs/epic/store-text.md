@@ -139,7 +139,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     A fourth hero
     - Wake Kongi, the armadillo who guarded the door at the end of the third path, and you can pick Kongi on the village root path.
     - Headbutt: quick headbutt combos; keep holding and let go for a charged ram.
-    - Curl (dodge): attacks and shots that touch the rolled-up shell bounce off and fill your gauge. Hold to stay curled longer.
+    - Curl (dodge): attacks and shots that touch the rolled-up shell bounce off and fill your gauge. Hold to stay curled longer, or hold and steer to roll off fast as a ball.
     - Rolling Ram (special): Kongi becomes a ball that caroms off the walls.
     - Five helmets, three charms found only on Kongi's runs, Kongi's branch of the Great Tree and two journal goals.
     - Kongi's own story: Popo's send-off, empty seats at camp and in the village, meetings with Momo and Clover, and an ending in the deepest place.
@@ -155,7 +155,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     넷째 캐릭터
     - 셋째 길 끝에서 문을 지키던 아르마딜로 콩이를 깨우면, 마을 뿌리 길에서 골라 데리고 내려갈 수 있습니다.
     - 박치기: 머리로 들이받는 연타, 계속 누르다 떼면 모았다 들이받는 강타.
-    - 웅크리기(회피): 말린 등딱지에 닿은 공격과 탄이 튕겨 나가고 게이지가 찹니다. 쥐고 있으면 더 오래 맙니다.
+    - 웅크리기(회피): 말린 등딱지에 닿은 공격과 탄이 튕겨 나가고 게이지가 찹니다. 쥐고 있으면 더 오래 말고, 쥔 채 방향을 넣으면 공이 되어 빠르게 굴러 갑니다.
     - 굴러 박기(필살기): 공이 되어 구르며 벽에 튕깁니다.
     - 투구 다섯, 콩이 런에서만 나오는 장신구 셋, 큰 나무의 콩이 갈래, 저널 둘.
     - 콩이의 이야기: 포포의 배웅, 쉼터와 마을의 빈 자리, 모모·토끼풀과의 만남, 가장 깊은 곳의 끝 장면.

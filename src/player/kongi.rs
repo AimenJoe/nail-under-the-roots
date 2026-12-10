@@ -26,6 +26,11 @@ impl Player {
             t::CURL_TIME
         };
         let early = self.attack_buf > 0.0 && time > 0.1;
+        // 쥔 채 방향을 넣고 있으면 공이 되어 굴러 간다(달리기 `State::Run`의 콩이 갈래 — 버티기는 제자리에서만).
+        if c.a.dodge_held && c.move_dir != Vec2::ZERO && time >= t::CURL_TIME && !early {
+            self.state = State::Run { time: 0.0 };
+            return None;
+        }
         if time >= limit || early {
             return self.uncurl((time - t::CURL_TIME).max(0.0));
         }
@@ -248,6 +253,35 @@ mod tests {
         let long = m as f32 * t::TICK_DT;
         assert!(long > tap + 0.5, "쥐면 더 오래 {long}");
         assert!(q.burrow_cd > cd_tap, "오래 말면 대기도 길다");
+    }
+
+    /// 쥔 채 방향을 넣으면(사장 판정 2026-12-10) `CURL_TIME` 뒤 공이 되어 걷기보다 빠르게 굴러 간다 — 그동안은 튕기지 않고,
+    /// 떼면 펴고 선다(멀리 뛰지 않는다). 제자리에서 쥐면 예전처럼 버틴다(위 시험).
+    #[test]
+    fn held_curl_with_a_direction_rolls_fast() {
+        let r = room();
+        let mut p = kongi();
+        let go = Actions {
+            dodge_held: true,
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        };
+        p.update(&press_dodge(), &r, t::TICK_DT);
+        for _ in 0..((t::CURL_TIME / t::TICK_DT) as usize + 2) {
+            p.update(&go, &r, t::TICK_DT);
+        }
+        assert!(matches!(p.state, State::Run { .. }), "{:?}", p.state);
+        assert!(!p.shell_up() && !p.is_invulnerable());
+        assert!(p.jump_aim().is_none(), "콩이는 멀리뛰기 표시가 없다");
+        let x0 = p.pos.x;
+        for _ in 0..30 {
+            p.update(&go, &r, t::TICK_DT);
+        }
+        let v = (p.pos.x - x0) / (30.0 * t::TICK_DT);
+        assert!(v > p.speed() * 1.3, "걷기보다 빠르다 {v} > {}", p.speed());
+        p.update(&Actions::default(), &r, t::TICK_DT);
+        assert!(matches!(p.state, State::Free), "떼면 선다 {:?}", p.state);
+        assert!(p.burrow_cd > 0.0);
     }
 
     /// 굴러 박기: 게이지가 차면 공으로 굴러 가며 타격을 낸다. 벽에 닿으면 되비쳐 계속 구르고(스윙 번호가 바뀌어 같은 적을 다시
