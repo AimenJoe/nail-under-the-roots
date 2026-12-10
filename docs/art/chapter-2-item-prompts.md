@@ -1,0 +1,58 @@
+# 2장 물건 아이콘 — 나노바나나 프롬프트(2026-12-10)
+
+2장의 주인 장신구(systems S7 출발안)와 지역 무기(발견한 굴 첫 완주, 캐릭터마다)의 아이콘. 1장 장신구·무기와 같은 틀(16칸 한 줄, 가방 칸·획득 창·바닥이 같은 그림 — `docs/art/hub-sprite-prompts.md` 시트 G·H).
+각 프롬프트는 **새 대화**에서 **통째로** 붙여 넣는다. 받은 원본은 적힌 이름으로 `tools/art/sources/ai/sprites/`에 두면 ✦를 `strip_logo.py`로 지우고 칸으로 옮긴다.
+
+| 시트 | 무엇 | 받을 이름 | 붙일 그림 |
+|---|---|---|---|
+| H6 | 주인 장신구 다섯 | `charm_h6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
+| G6 | 지역 무기 다섯 | `gear_g6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
+
+## 정한 것(생김새 — 효과 수치는 만들 때)
+- 주인 장신구: 효과는 systems S7 출발안 그대로. 생김새만 여기서 정한다.
+  황새 깃(두두, 언덕 — 바람에 절반만 밀린다) · 비버 이빨 조각(다루, 물가 숲 — 부술 것과 구멍에 두 배) · 까치 고리(셋째 지역 — 떨어진 것을 멀리서 줍는다) · 어치의 푸른 깃(토리, 잊힌 정원 — 야영에서 쉴 때 산딸기 하나) · 줄 타래(그물과 줄에서 느려지지 않는다).
+  - 황새 깃은 언덕 무기 "황새 깃 각반"과 겹치지 않게 **깃 한 장 + 검은 끝**, 어치 깃은 **짧고 넓은 파랑 줄무늬**로 실루엣을 가른다.
+- 지역 무기(느낌만 — 타 수·수치는 0373 뒤 만들 때 `moveset.rs`):
+  - 콩이의 언덕 무기 **풀뿌리 투구**(풀뿌리 굴 첫 완주 — 지금 `hill_weapon(Bash)`가 비어 있다): 엮은 풀뿌리, 가볍다.
+  - 물가 숲 "바위 밑 굴(물길)" 첫 완주 — Naïl **가재 집게**(마지막 타가 집어 끌어당긴다) · 모모 **갈대 각반**(길게 닿는 차기) · 도토 **물수제비 돌**(바닥에 한 번 튀어 다음 적까지) · 콩이 **말조개 투구**(단단하고 미끄러지게 민다).
+- 바탕은 둘 다 마젠타: 분홍·보라가 든 물건이 없다(가재는 붉은 대신 주황 갈색, 조개 안쪽은 분홍 대신 크림색으로 적었다).
+
+## H6 — 주인 장신구 다섯(마젠타 판)
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is a small keepsake that a little forest animal would carry. The five must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no hands, no characters.
+1. Stork feather: one long white feather standing diagonally, with a thick solid black tip and a short cream quill at the bottom.
+2. Beaver tooth chip: one big chisel-shaped beaver front tooth, bright orange on the front, cream at the back, with a flat square cutting edge at the bottom.
+3. Magpie ring: one thick shiny silver ring, with a short black-and-white feather tied to one side of it with a dark cord.
+4. Jay's blue feather: one short, wide, rounded feather with three thick bright-blue and black stripes across it and a white tip.
+5. Twine skein: one fat oval bundle of tan hemp twine wound round and round, pinched in the middle by one thick dark-brown band, with one short loose end hanging down.
+```
+- 들어갈 곳: `tools/art/charms_ai.py` → `charms.png` 칸 27~(1.0.x의 콩이 셋 24~26 뒤), `art::CHARM_H`.
+
+## G6 — 지역 무기 다섯(마젠타 판)
+```
+Draw five new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is ONE small piece of gear for a little forest animal. The five must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink, red or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No heads, no legs, no characters, no ground.
+1. Grass-root helmet: a small round dome helmet seen from the side, front pointing right, woven from thick pale-tan grass roots in a criss-cross pattern, with one short tuft of green grass sticking up on top.
+2. Mussel-shell helmet: one big oval freshwater mussel shell worn as a helmet, seen from the side, front pointing right, dark olive-brown with two thick lighter bands, and a smooth cream-white rim along the bottom edge.
+3. Crayfish pincer: one big orange-brown crayfish pincer claw, wide open like a V, with a thick bumpy outer edge and a pale tan inner edge.
+4. Reed leggings: one leg wrap made of thick green reed leaves wound around in a spiral into a short tube, with one long pointed reed leaf tip sticking up from the top.
+5. Skipping stone: one flat oval grey river stone seen at a slight angle so it looks like a thick disk, smooth, with one pale highlight across the top.
+```
+- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸(무기 번호 = 칸 번호, 무기를 표에 더할 때 정한다), `art::GEAR_H`.
