@@ -569,8 +569,10 @@ pub const CROWN: usize = 10;
 pub const SILK_KNOT: usize = 11;
 /// 단풍잎 목도리(저널 doto_deep의 보상).
 pub const MAPLE_SCARF: usize = 14;
+/// 콩깍지(저널 kongi_deep "문 너머로"의 보상, 0372).
+pub const BEAN_POD: usize = 24;
 
-pub static CHARMS: [Charm; 24] = [
+pub static CHARMS: [Charm; 27] = [
     Charm {
         name: |s| s.c_shell,
         desc: |s| s.c_shell_desc,
@@ -873,6 +875,44 @@ pub static CHARMS: [Charm; 24] = [
         },
         color: Color::new(0.96, 0.76, 0.30, 1.0),
         only: Some(Character::Doto),
+        journal: false,
+    },
+    // 콩이 장신구 셋(0372). 콩깍지: 웅크리기가 금방 돌아온다 — "문 너머로"의 보상이라 대가가 없다.
+    Charm {
+        name: |s| s.c_beanpod,
+        desc: |s| s.c_beanpod_desc,
+        mods: Mods {
+            burrow_cd: 0.7,
+            ..NO_MODS
+        },
+        color: Color::new(0.56, 0.80, 0.40, 1.0),
+        only: Some(Character::Kongi),
+        journal: true,
+    },
+    // 나무 바퀴: 굴러 박기가 오래 구르지만 박치기가 조금 느리다.
+    Charm {
+        name: |s| s.c_wheel,
+        desc: |s| s.c_wheel_desc,
+        mods: Mods {
+            drill: 1.3,
+            attack_speed: 0.92,
+            ..NO_MODS
+        },
+        color: Color::new(0.78, 0.60, 0.40, 1.0),
+        only: Some(Character::Kongi),
+        journal: false,
+    },
+    // 모래 주머니: 무거워서 강공격을 빨리 모으지만 걸음이 조금 느리다.
+    Charm {
+        name: |s| s.c_sandbag,
+        desc: |s| s.c_sandbag_desc,
+        mods: Mods {
+            charge: 0.75,
+            speed: 0.94,
+            ..NO_MODS
+        },
+        color: Color::new(0.86, 0.76, 0.56, 1.0),
+        only: Some(Character::Kongi),
         journal: false,
     },
 ];

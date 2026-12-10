@@ -359,7 +359,7 @@ pub const GOALS: &[Goal] = &[
         Flag(key::KONGI_DEEP),
         1,
         Some("kongi"),
-        Light(40)
+        Charm(crate::equipment::BEAN_POD)
     ),
     goal!(
         "kongi2",
@@ -1310,5 +1310,35 @@ mod tests {
         assert_eq!(owned_charms(&p, Character::Doto), vec![MAPLE_SCARF]);
         assert!(charm_pool(&p, Character::Doto).contains(&MAPLE_SCARF));
         assert!(owned_charms(&p, Character::Mole).is_empty());
+    }
+
+    /// 콩이 장신구 셋(0372): 콩이 런에서만, 콩깍지는 "문 너머로"(kongi_deep)를 받아야 상자·가게에 나온다.
+    #[test]
+    fn kongi_charms_only_in_kongi_runs() {
+        use crate::equipment::{Character, BEAN_POD, CHARMS};
+        let mut p = Profile::default();
+        let kongi_only: Vec<usize> = (0..CHARMS.len())
+            .filter(|i| CHARMS[*i].only == Some(Character::Kongi))
+            .collect();
+        assert_eq!(kongi_only, vec![BEAN_POD, BEAN_POD + 1, BEAN_POD + 2]);
+        for ch in [Character::Mole, Character::Momo, Character::Doto] {
+            assert!(kongi_only.iter().all(|i| !charm_pool(&p, ch).contains(i)));
+        }
+        let pool = charm_pool(&p, Character::Kongi);
+        assert!(pool.contains(&(BEAN_POD + 1)) && pool.contains(&(BEAN_POD + 2)));
+        assert!(!pool.contains(&BEAN_POD), "콩깍지는 저널 보상");
+        p.set(key::KONGI_BACK);
+        p.set(key::KONGI_DEEP);
+        for id in ["first", "deeper", "kongi", "kongi_deep"] {
+            if let Some(g) = by_id(id) {
+                claim(&mut p, g);
+            }
+        }
+        assert!(
+            by_id("kongi_deep").unwrap().claimed(&p),
+            "앞 목표를 다 받았다"
+        );
+        assert_eq!(owned_charms(&p, Character::Kongi), vec![BEAN_POD]);
+        assert!(charm_pool(&p, Character::Kongi).contains(&BEAN_POD));
     }
 }

@@ -22,7 +22,7 @@ from gear_ai import fatten, prep_g2 as blue_to_magenta  # noqa: E402
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 24                      # `equipment::CHARMS`의 줄 수
+COUNT = 27                      # `equipment::CHARMS`의 줄 수(24~26 콩이 셋은 그림을 받기 전까지 빈 칸)
 SRC = HERE / "sources" / "ai" / "sprites"
 # 원본 → (한 블록 px = 벗길 외곽선 굵기, 파란 바탕인가)
 SHEETS = {
