@@ -54,8 +54,8 @@
 - KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만, 부술 것의 산딸기는 덜·상자의 무기·장신구는 더 자주.
 
 ### 기능
-- EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo or Doto / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
-- KO: 박자에 맞춘 발톱 콤보·강타·받아치기 / 땅속으로 피하고 솟구쳐 들이받기 / 매번 새로 파이는 굴과 갈래 지도 / 지대 넷과 길 끝의 길의 주인 / 이웃을 풀어 큰 나무 아래 마을을 키우기 / 나일·모모·도토로 플레이 / 캐릭터마다 따로인 큰 나무 재주 / 보스 다시 싸우기·발자국 목표·도감·앨범 / 키보드·게임패드, 버튼 바꾸기 / 도움 설정과 색 없이도 읽히는 예고 / 11개 언어
+- EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo, Doto or Kongi / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
+- KO: 박자에 맞춘 발톱 콤보·강타·받아치기 / 땅속으로 피하고 솟구쳐 들이받기 / 매번 새로 파이는 굴과 갈래 지도 / 지대 넷과 길 끝의 길의 주인 / 이웃을 풀어 큰 나무 아래 마을을 키우기 / 나일·모모·도토·콩이로 플레이 / 캐릭터마다 따로인 큰 나무 재주 / 보스 다시 싸우기·발자국 목표·도감·앨범 / 키보드·게임패드, 버튼 바꾸기 / 도움 설정과 색 없이도 읽히는 예고 / 11개 언어
 
 ## 앱인토스 등급(0299)
 상점 페이지가 열리면 그 링크 + 페이지의 게임위 등급을 토스 콘솔 등급 칸에(채널톡으로 받는지 먼저 확인).
