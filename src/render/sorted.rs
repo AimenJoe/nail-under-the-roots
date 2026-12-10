@@ -19,6 +19,10 @@ pub(super) enum Drawable {
     Folk(crate::lore::Folk, Vec2),
     /// 라미의 판자(길머리, H-8 뒤, 0351).
     Board(Vec2),
+    /// 길머리의 선반과 미루의 조개(0374 — 물가 숲을 푼 뒤).
+    Shelf(Vec2),
+    /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤).
+    BranchHeap(Vec2),
     /// 모모 자리 곁의 방울(고르는 일, 0354).
     Chime(Vec2),
     Neighbor(usize),
@@ -247,6 +251,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     }
     if let Some(at) = w.board_here() {
         list.push((at.y, Drawable::Board(at)));
+    }
+    if let Some(at) = w.shelf_here() {
+        list.push((at.y + 3.0, Drawable::Shelf(at)));
+    }
+    if let Some(at) = w.branch_heap() {
+        list.push((at.y + 3.0, Drawable::BranchHeap(at)));
     }
     if let Some(at) = w.lodge.as_ref().and_then(|l| l.pillar) {
         list.push((at.y + 5.0, Drawable::StonePillar(at)));
@@ -629,7 +639,9 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 crate::render::wild::draw_companion(art, w, c, alpha);
             }
         }
-        Drawable::Board(at) => crate::render::wild::draw_board(at),
+        Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
+        Drawable::Shelf(at) => crate::render::wild::draw_shelf(at, w.time),
+        Drawable::BranchHeap(at) => crate::render::wild::draw_branch_heap(at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
@@ -867,6 +879,8 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Lamp(at)
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
+        | Drawable::Shelf(at)
+        | Drawable::BranchHeap(at)
         | Drawable::Stake(at, _)
         | Drawable::StonePillar(at)
         | Drawable::Chime(at)

@@ -410,9 +410,11 @@ impl World {
             if let Some(l) = self.lodge.as_mut() {
                 if !l.gate_open {
                     l.open_gate(true);
-                    self.wild_walls();
                 }
             }
+            // 물문으로 내려온 물이 마른 개울을 다시 흐른다(물가 숲 세 장 — 둑 밑·아랫마을·나루).
+            self.let_creek_flow();
+            self.wild_walls();
         }
         // 다루의 물벽에 둘이 떠내려가며(W-3) 개울 아래의 통나무 더미도 쓸려 갔다 — 아랫마을에서 나루로 걸어 내려간다.
         if self.has_fact(Fact::Washed) {
@@ -1275,6 +1277,31 @@ impl World {
     }
 
     /// 지역의 막는 자리를 다시 짓는다: 집·깊은 물·(쓸려 가기 전) 통나무 더미 + 찬 물 묶음 칸(0370).
+    /// 개울에 물이 돈다(0374): 이 지도의 마른 바닥을 물로 덮는다(한 번). 다루가 풀린 뒤 짓는 월드와 물문이 열리는 순간.
+    pub(crate) fn let_creek_flow(&mut self) {
+        if self.creek.is_none() {
+            if let Some(r) = self.adv.region {
+                self.creek = wild::Sluices::creek(REGIONS[r].rows);
+            }
+        }
+    }
+
+    /// 걸린 가지를 걷어 쌓은 더미(0374 — 풀린 뒤 둑 밑 한쪽, `lore::BRANCHES_MARK`): 발 자리.
+    pub fn branch_heap(&self) -> Option<Vec2> {
+        if !self.has_fact(Fact::KeeperCalm) {
+            return None;
+        }
+        self.wild_mark(crate::lore::BRANCHES_MARK)
+    }
+
+    /// 길머리의 선반(0374 — 물가 숲을 푼 뒤 `pillar`, `lore::shelf_at`): 발 자리.
+    pub fn shelf_here(&self) -> Option<Vec2> {
+        let site = crate::lore::site_of(self.adv.region)?;
+        crate::lore::shelf_at(site, &self.adv.lore)
+            .then(|| self.wild_mark(crate::lore::SHELF_MARK))
+            .flatten()
+    }
+
     pub(crate) fn wild_walls(&mut self) {
         let Some(r) = self.adv.region else {
             return;
@@ -1292,6 +1319,12 @@ impl World {
         }
         if let Some(l) = self.lodge.as_ref() {
             v.extend(l.blockers());
+        }
+        if let Some(c) = self.branch_heap() {
+            v.push(Rect::new(c.x - 11.0, c.y - 4.0, 22.0, 10.0));
+        }
+        if let Some(c) = self.shelf_here() {
+            v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 6.0));
         }
         self.room.set_blockers(v);
     }

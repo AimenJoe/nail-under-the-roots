@@ -2125,3 +2125,114 @@ fn the_beaver_uses_all_its_moves() {
         "통나무 {logs} · 나무 {fells} · 꼬리 {slams} · 돌진 {charges}"
     );
 }
+
+/// 풀린 뒤(0374): 다루가 풀리면 물가 숲 세 장의 마른 개울에 물이 돈다(막지 않는다), 둑 밑의 걸린 가지는 걷혀 한쪽에
+/// 쌓인다(막는다). 풀리기 전엔 둘 다 없다.
+#[test]
+fn the_creek_flows_again_after_the_beaver() {
+    use crate::ventures::Fact;
+    for r in [crate::wild::WATERWOOD, crate::wild::DAM, crate::wild::FERRY] {
+        let mut w = World::wild(r, None);
+        w.apply_facts();
+        assert!(w.creek.is_none(), "{r}: 풀리기 전엔 마른 바닥");
+        assert!(w.branch_heap().is_none());
+        w.adv.facts.push((r, Fact::KeeperCalm));
+        w.apply_facts();
+        let c = w.creek.as_ref().expect("물이 돈다");
+        let cell = c.basins[0].cells[0];
+        assert!(!w.room.is_solid(cell, 2.0), "{r}: 얕은 물은 걸어 건넌다");
+        if r == crate::wild::DAM {
+            let heap = w.branch_heap().expect("가지 더미");
+            assert!(w.room.is_solid(heap, 2.0), "더미는 막는다");
+        }
+    }
+}
+
+/// 물문지기(0374): 다루가 풀린 뒤 나들이마다 미루와 다루가 바꿔 선다 — 서지 않는 이는 제 자리에. 둘 다 말을 걸면 물문 한마디.
+#[test]
+fn miru_and_daru_take_turns_at_the_gate() {
+    use crate::lore::{meet, stands_at, Folk, Lore, Meet, GATE_MARK, GATE_TURN_KEY};
+    let mut p = crate::profile::Profile::default();
+    for id in [
+        "seed", "runner", "tracks", "herd", "stork", "mark", "dry", "jam", "ferry", "weir",
+    ] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let at_gate = |l: &Lore| -> Vec<Folk> {
+        stands_at(crate::atlas::WATER, l)
+            .filter(|(_, m)| *m == GATE_MARK)
+            .map(|(f, _)| f)
+            .collect()
+    };
+    assert!(
+        at_gate(&Lore::of(&p)).is_empty(),
+        "다루가 풀리기 전엔 물문이 없다"
+    );
+    let beaver = crate::ventures::get("beaver").unwrap();
+    crate::ventures::start(&mut p, beaver);
+    crate::ventures::finish(&mut p, beaver);
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        let l = Lore::of(&p);
+        let keeper = at_gate(&l);
+        assert_eq!(keeper.len(), 1);
+        let off = if keeper[0] == Folk::Miru {
+            Folk::Daru
+        } else {
+            Folk::Miru
+        };
+        assert!(
+            stands_at(crate::atlas::WATER, &l).any(|(f, m)| f == off && m != GATE_MARK),
+            "{off:?}는 제 자리에"
+        );
+        assert!(!stands_at(crate::atlas::WATER, &l).any(|(f, m)| f == keeper[0] && m != GATE_MARK));
+        assert_eq!(
+            meet(keeper[0], Some(crate::atlas::WATER), &l),
+            Meet::GateChat(keeper[0])
+        );
+        seen.push(keeper[0]);
+        p.add(GATE_TURN_KEY, 1);
+    }
+    assert_ne!(seen[0], seen[1], "번갈아");
+}
+
+/// 돌아온 길머리(W-9, 0374): 기둥을 읽고(`pillar` 끝) 원정대 귀환을 본 뒤 길머리에 콩이·보리가 나와 있고 선반에 조개 —
+/// 누구에게 말을 걸어도 W-9, 한 번 본 뒤엔 둘 다 없다(선반은 남는다).
+#[test]
+fn the_trailhead_welcomes_the_waterside_once() {
+    use crate::lore::{meet, record_meet, shelf_at, stands_at, Folk, Lore, Meet, HOME_KEY};
+    let mut p = crate::profile::Profile::default();
+    for id in [
+        "seed", "runner", "tracks", "herd", "stork", "mark", "dry", "jam", "ferry", "weir",
+        "beaver", "pillar",
+    ] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let head = crate::atlas::HEAD;
+    let l = Lore::of(&p);
+    assert!(shelf_at(head, &l));
+    assert!(
+        !stands_at(head, &l).any(|(f, _)| f == Folk::Kongi),
+        "원정대 귀환(H-8)이 먼저"
+    );
+    assert_eq!(meet(Folk::Bori, Some(head), &l), Meet::Home);
+    p.set(HOME_KEY);
+    let l = Lore::of(&p);
+    for who in [Folk::Kongi, Folk::Bori, Folk::Rami] {
+        assert!(stands_at(head, &l).any(|(f, _)| f == who), "{who:?}");
+        assert_eq!(meet(who, Some(head), &l), Meet::WaterHome, "{who:?}");
+    }
+    assert!(record_meet(&mut p, Meet::WaterHome));
+    assert!(!record_meet(&mut p, Meet::WaterHome), "한 번");
+    let l = Lore::of(&p);
+    assert!(!stands_at(head, &l).any(|(f, _)| matches!(f, Folk::Kongi | Folk::Bori)));
+    assert!(shelf_at(head, &l));
+    let mut w = World::wild(crate::wild::TRAILHEAD, None);
+    w.adv.lore = l;
+    w.wild_walls();
+    assert!(w.shelf_here().is_some());
+}

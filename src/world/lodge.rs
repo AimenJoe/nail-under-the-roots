@@ -14,6 +14,7 @@ impl World {
         }
         l.open_gate(now);
         let gate = l.gate;
+        self.let_creek_flow();
         if now {
             self.wild_walls();
             return;

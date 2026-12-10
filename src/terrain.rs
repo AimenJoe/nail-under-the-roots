@@ -1525,7 +1525,7 @@ fn cell_coords(cells: &[Vec2]) -> Vec<(i32, i32)> {
 /// 수위의 물 묶음 한 장(0370): 찬 물일 때 칸들 위에 겹쳐 그리는 깊은 물(막는 물이라 `water_px`의 깊은 색).
 /// 굽기의 물가와 같은 법(칸 가운데 쌍선형 + 잔 잡음)으로 모서리가 둥글다. 반환: (그림, 그림 왼쪽 위 월드 좌표).
 /// 그림 밖은 투명 — 빠진 바닥(굽기의 자갈)이 그 밑에 있다. 앱은 물 양(`Basin::level`)을 투명도로 곱한다.
-pub fn basin_image(cells: &[Vec2]) -> (Image, Vec2) {
+pub fn basin_image(cells: &[Vec2], deep: bool) -> (Image, Vec2) {
     let cs = cell_coords(cells);
     let x0 = cs.iter().map(|c| c.0).min().unwrap_or(0) - 1;
     let y0 = cs.iter().map(|c| c.1).min().unwrap_or(0) - 1;
@@ -1560,7 +1560,8 @@ pub fn basin_image(cells: &[Vec2]) -> (Image, Vec2) {
                 continue;
             }
             let (x, y) = (px + x0 * T, py + y0 * T);
-            let c = water_px(&pal, x, y, &is_water, &is_water);
+            // 막는 물(수위·마당의 물)은 깊은 물의 한 단 어두운 빛, 걸어 건너는 개울(0374)은 웅덩이와 같은 얕은 빛.
+            let c = water_px(&pal, x, y, &is_water, &|x, y| deep && is_water(x, y));
             img.set_pixel(px as u32, py as u32, Color::from_rgba(c.0, c.1, c.2, 255));
         }
     }

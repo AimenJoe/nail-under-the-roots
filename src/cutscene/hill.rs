@@ -341,8 +341,6 @@ pub fn mark(w: &World) -> Cutscene {
 pub fn home(w: &World) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Bori, Momo, Rami};
-    let folk = w.folk_here();
-    let at = |who: Folk| folk.iter().find(|(f, _)| *f == who).map(|(_, q)| *q);
     let board = w
         .wild_marks
         .iter()
@@ -367,6 +365,24 @@ pub fn home(w: &World) -> Cutscene {
     ];
     let mut c = scene(w, beats);
     // 보리·모모는 장면 배우로 선다(월드의 자리는 기록이 귀환을 적으며 비운다) — 끝에 서쪽 길(마을 쪽)으로 걸어 나간다.
+    // 기둥까지 읽고 왔으면(0374) 보리는 남아 콩이와 함께 W-9를 맞는다.
+    let stays = w.adv.lore.stage("pillar") == crate::ventures::Stage::Done;
+    let mut out = vec![(Folk::Momo, i18n::s().name_momo, None, 230.0)];
+    if !stays {
+        out.insert(
+            0,
+            (Folk::Bori, i18n::s().bori_name, Some(Sprite::Bori), 140.0),
+        );
+    }
+    walk_out(&mut c, w, &out);
+    c
+}
+
+/// 길머리 장면의 끝(H-8 · W-9): 곁에 서 있던 이들을 장면 배우로 세워 서쪽 길(마을 쪽)으로 걸어 나가게 한다(한 사람씩 —
+/// 걸음은 차례로 돈다). `(누구, 이름, 그림, 빠르기)` — 그림이 `None`이면 말한 배우의 그림 그대로.
+pub(super) fn walk_out(c: &mut Cutscene, w: &World, folk: &[(Folk, &str, Option<Sprite>, f32)]) {
+    let here = w.folk_here();
+    let at = |who: Folk| here.iter().find(|(f, _)| *f == who).map(|(_, q)| *q);
     let gate = w
         .wild_marks
         .iter()
@@ -375,11 +391,7 @@ pub fn home(w: &World) -> Cutscene {
             m.1 - vec2(2.0 * TILE, 0.0)
         });
     let mut leave = Vec::new();
-    // 보리는 걷고 모모는 뛴다(한 사람씩 — 걸음은 차례로 돈다).
-    for (who, name, sprite, speed) in [
-        (Folk::Bori, i18n::s().bori_name, Some(Sprite::Bori), 140.0),
-        (Folk::Momo, i18n::s().name_momo, None, 230.0),
-    ] {
+    for &(who, name, sprite, speed) in folk {
         let (Some(i), Some(q)) = (c.actors.iter().position(|a| a.name == name), at(who)) else {
             continue;
         };
@@ -404,7 +416,6 @@ pub fn home(w: &World) -> Cutscene {
         })
         .collect();
     c.push_steps(leave.into_iter().chain(hide));
-    c
 }
 
 /// 귀환 뒤 판자 곁의 라미: 말 걸 때마다 차례로. 샛길 부탁(0354)을 하는 동안엔 막대 자리를 먼저, 다 그린 뒤엔 고맙다고.

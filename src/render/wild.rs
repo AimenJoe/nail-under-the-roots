@@ -562,8 +562,11 @@ pub(super) fn draw_reads(w: &World) {
         } else if i == crate::lore::PILLAR {
             // 못 바닥의 돌기둥(0374): 몸은 정렬 그리기(`Drawable::Pillar`) — 반짝만.
         } else if i == crate::lore::JAM {
-            // 둑 밑의 걸린 가지 더미(W-3): 언덕에서 떠내려온 우리 가지 셋이 물목 밑에 엉겨 있다 — 늘(물목은 `weir`까지 막혀 있다).
-            draw_branch_pile(c);
+            // 둑 밑의 걸린 가지 더미(W-3): 언덕에서 떠내려온 우리 가지 셋이 물목 밑에 엉겨 있다 — 다루가 풀릴 때까지(그 뒤엔
+            // 걷어서 둑 한쪽에 쌓았다 — `draw_branch_heap`).
+            if w.branch_heap().is_none() {
+                draw_branch_pile(c);
+            }
         } else if crate::lore::DRY.contains(&i) {
             // 마른 개울(W-2): 웅덩이·바위는 지형이 그린다 — 반짝만. 물고기는 남쪽 웅덩이에 늘 몰려 있다.
             if i == crate::lore::DRY[1] {
@@ -1138,9 +1141,18 @@ const PAPER_WATER: Color = Color::new(0.35, 0.58, 0.82, 1.0);
 
 /// 라미의 판자(H-8 뒤, 0351, 임시 코드 그림): 말뚝 둘에 판자, 그 위에 붙인 종이 — 포포의 금(가로줄) 옆에 초록 언덕,
 /// 모모가 간 데는 점선, 오른쪽 끝은 아직 빈칸(물방울 하나만). 발 자리 `at`(정렬 그리기).
-pub(super) fn draw_board(at: Vec2) {
+pub(super) fn draw_board(at: Vec2, branches: bool) {
     let b = at.round();
+    // 돌아온 길머리(W-9, 0374) 뒤: 라미가 판자 아래 오른쪽에 가지 더미를 그려 넣었다(짧은 갈색 획 둘과 잔가지).
+    let doodle = |b: Vec2| {
+        if branches {
+            draw_rectangle(b.x + 2.0, b.y - 12.0, 5.0, 1.0, BRANCH_DARK);
+            draw_rectangle(b.x + 3.0, b.y - 13.0, 4.0, 1.0, BRANCH);
+            draw_rectangle(b.x + 6.0, b.y - 14.0, 1.0, 1.0, BRANCH_DARK);
+        }
+    };
     if hill_art(crate::art::HILL_BOARD, b, false) {
+        doodle(b);
         return;
     }
     let (l, t) = (b.x - 11.0, b.y - 22.0);
@@ -1174,6 +1186,7 @@ pub(super) fn draw_board(at: Vec2) {
     // 빈칸의 물방울(물가 숲 — 아직 모른다).
     draw_rectangle(l + 16.0, t + 4.0, 1.0, 1.0, PAPER_WATER);
     draw_rectangle(l + 15.0, t + 5.0, 3.0, 2.0, PAPER_WATER);
+    doodle(b);
 }
 
 /// 읽을 것의 짧은 반짝: 1.6초마다 0.35초, 십자가 커졌다 줄어든다.
@@ -1234,6 +1247,65 @@ fn draw_branch_pile(c: Vec2) {
             1.0,
             BRANCH_DARK,
         );
+    }
+}
+
+const CLAM: Color = Color::new(0.93, 0.84, 0.74, 1.0);
+const CLAM_RIB: Color = Color::new(0.78, 0.60, 0.52, 1.0);
+const CLAM_EDGE: Color = Color::new(0.45, 0.30, 0.26, 1.0);
+
+/// 길머리의 선반(0374 — 물가 숲을 푼 뒤, `World::shelf_here`): 판자 곁의 낮은 나무 선반(다리 둘, 판 하나 — 판자와 같은
+/// 나무 빛깔)과 그 위의 조개 하나(미루의 선물, `regions.md` "선물 두 가지"). 지역을 풀수록 선반에 하나씩 놓인다 — 지금은
+/// 조개뿐. 조개 등에 이따금 반짝.
+pub(super) fn draw_shelf(feet: Vec2, t: f32) {
+    let c = feet.round();
+    let (l, top) = (c.x - 10.0, c.y - 8.0);
+    for x in [l + 2.0, l + 16.0] {
+        draw_rectangle(x - 1.0, top + 2.0, 4.0, c.y - top - 1.0, BOARD_EDGE);
+        draw_rectangle(x, top + 3.0, 2.0, c.y - top - 3.0, BOARD_WOOD);
+    }
+    draw_rectangle(l - 1.0, top - 1.0, 22.0, 5.0, BOARD_EDGE);
+    draw_rectangle(l, top, 20.0, 3.0, BOARD_WOOD);
+    draw_rectangle(l, top, 20.0, 1.0, BOARD_LIT);
+    // 조개(9×7): 둥근 등의 부채꼴 + 아래의 작은 귀(경첩) — 골 셋이 경첩으로 모인다. `e` 테두리 · `o` 몸 · `r` 골.
+    const SHELL: [&str; 7] = [
+        "..eeeee..",
+        ".eoorooe.",
+        "eorororoe",
+        "eorororoe",
+        ".eoorooe.",
+        "..eeeee..",
+        "...eee...",
+    ];
+    let (x, y) = (l + 3.0, top - 7.0);
+    for (j, row) in SHELL.iter().enumerate() {
+        for (i, ch) in row.chars().enumerate() {
+            let col = match ch {
+                'e' => CLAM_EDGE,
+                'o' => CLAM,
+                'r' => CLAM_RIB,
+                _ => continue,
+            };
+            draw_rectangle(x + i as f32, y + j as f32, 1.0, 1.0, col);
+        }
+    }
+    if (t * 0.7).fract() < 0.12 {
+        draw_rectangle(x + 3.0, y + 1.0, 1.0, 1.0, WHITE);
+    }
+}
+
+/// 걷어 쌓은 가지 더미(0374 — 풀린 뒤 둑 밑 한쪽, `World::branch_heap`): 걸린 가지 셋을 두 단으로 가지런히, 밑에 받침
+/// 돌 둘. 수관 마을의 흥정에 쓰일 것(`regions.md`).
+pub(super) fn draw_branch_heap(feet: Vec2) {
+    let c = feet.round();
+    for dx in [-8.0, 7.0] {
+        draw_rectangle(c.x + dx - 2.0, c.y + 1.0, 5.0, 3.0, BRANCH_DARK);
+    }
+    for (k, (dx, dy)) in [(-4.0, 0.0), (4.0, 0.0), (0.0, -4.0)]
+        .into_iter()
+        .enumerate()
+    {
+        draw_branch(c + vec2(dx, dy), 0.0, k as f32 * 0.7 + 0.2);
     }
 }
 
@@ -2119,11 +2191,38 @@ pub(super) fn draw_basins(w: &World) {
         .chain(lodge.map(|l| &l.flood))
         .chain(lodge.and_then(|l| l.ebb.as_ref()))
     {
-        draw_basin_set(s);
+        draw_basin_set(s, true);
+    }
+    if let Some(c) = &w.creek {
+        draw_basin_set(c, false);
+        draw_creek_flow(c, w.time);
     }
 }
 
-fn draw_basin_set(s: &crate::wild::Sluices) {
+/// 다시 흐르는 개울(0374 — 풀린 뒤): 물 위로 물살 빛 한 점이 칸마다 아래로(개울은 둑에서 나루로, 지도 아래쪽으로 흐른다)
+/// 흘러간다. 칸 둘에 하나, 자리·빠르기는 칸마다 다르게. 불투명 색만(KB — 반투명 섞기는 얼룩이 된다).
+fn draw_creek_flow(c: &crate::wild::Sluices, t: f32) {
+    for b in &c.basins {
+        for q in &b.cells {
+            let (cx, cy) = ((q.x / 16.0) as i32, (q.y / 16.0) as i32);
+            let h = (cx.wrapping_mul(73_856_093) ^ cy.wrapping_mul(19_349_663)).unsigned_abs();
+            if h % 2 == 1 {
+                continue;
+            }
+            let speed = 10.0 + (h % 7) as f32;
+            let phase = (h % 13) as f32;
+            let y = (t * speed + phase) % 12.0;
+            let x = (q.x - 8.0 + 3.0 + (h / 7 % 10) as f32).round();
+            let top = (q.y - 8.0 + 2.0 + y).round();
+            draw_rectangle(x, top, 1.0, 2.0, SPILL_LIT);
+            if h % 3 == 0 {
+                draw_rectangle(x + 1.0, top + 1.0, 2.0, 1.0, SPILL);
+            }
+        }
+    }
+}
+
+fn draw_basin_set(s: &crate::wild::Sluices, deep: bool) {
     for b in &s.basins {
         let mut a = b.level();
         if let Some((t, up)) = b.turn.filter(|_| b.rippling()) {
@@ -2133,11 +2232,11 @@ fn draw_basin_set(s: &crate::wild::Sluices) {
         if a <= 0.01 {
             continue;
         }
-        let key = crate::terrain::water_key(&b.cells);
+        let key = crate::terrain::water_key(&b.cells) ^ u64::from(deep);
         BASINS.with(|c| {
             let mut c = c.borrow_mut();
             if !c.iter().any(|(k, ..)| *k == key) {
-                let (img, at) = crate::terrain::basin_image(&b.cells);
+                let (img, at) = crate::terrain::basin_image(&b.cells, deep);
                 let tex = Texture2D::from_image(&img);
                 tex.set_filter(FilterMode::Nearest);
                 c.push((key, tex, at));

@@ -656,6 +656,15 @@ pub const LINES: &[Line] = &[
         ],
         once: true,
     },
+    // 2장 물가 숲이 풀린 뒤(0374, `regions.md` "마을 — 콩이"): 돌아온 길머리(W-9)를 본 뒤 한 번.
+    Line {
+        id: "c2_water_kongi",
+        when: When::TalkKongi,
+        who: Speaker::Kongi,
+        text: |s| s.c2_water_kongi,
+        needs: &[Flag(crate::lore::WATER_HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
     Line {
         id: "c2_hill_clover",
         when: When::TalkClover,

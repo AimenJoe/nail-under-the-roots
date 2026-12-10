@@ -219,7 +219,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 137] = [
+pub const LIST: [Entry; 139] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1174,6 +1174,20 @@ pub const LIST: [Entry; 137] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 풀린 개울",
+        desc: "기둥까지 읽은 기록(`pillar` 끝)으로 아랫마을 개울 머리(둑 밑으로 오르는 길 곁)에서 — 마른 개울 바닥에 물이 흐른다(물살 빛이 아래로, 얕아서 걸어 건넌다). 개울을 따라 위로 가면 둑 밑: 물문에서 물이 쏟아지고 그 곁에 오늘의 물문지기(나들이마다 미루 ↔ 다루가 바꿔 선다 — 이 판은 미루), 개울 동쪽 기슭에 걷어 쌓은 가지 더미(둑 밑의 걸린 가지는 걷혔다), 말을 걸면 \"번갈아\"·\"길머리 선반에 조개\". 확인: 물이 흐르는 게 읽히는지(웅덩이와 다른지), 물문지기와 가지 더미가 보이는지.",
+        scenario: Scenario::Ch2Water(Some('7')),
+        prep: Some(prep_c2_water_pillar),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 돌아온 길머리",
+        desc: "물가 숲을 다 푼 기록(`pillar` 끝 · 원정대 귀환은 봄)으로 길머리 바깥 길에서 — 라미의 판자 곁에 낮은 선반이 놓였고 그 위에 조개 하나(미루의 선물), 콩이와 보리가 나와 있다. 콩이·보리·라미 누구에게 말을 걸어도 W-9: 선반의 조개 → 라미 \"물길을 그렸어요 … 이 가지 더미는 뭐예요?\" → 포포 \"그건 안 그려도 돼.\" → \"우리가 흘려보낸 거야.\" → 라미가 가지를 그린다 → 콩이 \"둑은 멀쩡해.\" → 보리 \"원정이 길어지는구나.\" → 보리·콩이는 마을 쪽으로 걸어 나간다. 확인: 선반과 조개가 읽히는지, 장면 뒤 둘이 다시 서 있지 않은지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_water_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1435,6 +1449,23 @@ fn prep_c2_water_beaten(p: &mut crate::profile::Profile) {
         p,
         crate::ventures::get("beaver").unwrap()
     ));
+}
+
+/// "M5 물가 숲: 풀린 개울": 기둥까지 읽었다(`pillar` 끝, 0374) — 개울에 물이 돌고 물문지기가 선다.
+fn prep_c2_water_pillar(p: &mut crate::profile::Profile) {
+    prep_c2_water_beaten(p);
+    p.set(&crate::lore::find_key(
+        crate::lore::READS[crate::lore::PILLAR].id,
+    ));
+    let v = crate::ventures::get("pillar").unwrap();
+    crate::ventures::start(p, v);
+    assert!(crate::ventures::finish(p, v));
+}
+
+/// "M5 물가 숲: 돌아온 길머리": 물가 숲을 다 풀었고 원정대 귀환(H-8)은 봤다 — W-9 앞.
+fn prep_c2_water_home(p: &mut crate::profile::Profile) {
+    prep_c2_water_pillar(p);
+    p.set(crate::lore::HOME_KEY);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

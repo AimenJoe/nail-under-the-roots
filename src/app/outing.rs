@@ -286,6 +286,11 @@ impl App {
                 self.folk_n += 1;
                 cutscene::hill_rami_board(&self.world, self.folk_n - 1)
             }
+            Meet::GateChat(who) => {
+                self.folk_n += 1;
+                cutscene::water_gate_chat(&self.world, who, self.folk_n - 1)
+            }
+            Meet::WaterHome => cutscene::water_home(&self.world),
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();
@@ -457,7 +462,13 @@ impl App {
         if self.recording() {
             // 텃밭과 언덕의 낯선 씨앗(0354)이 한 단계씩.
             let grew = crate::garden::grow(&mut self.profile);
-            if crate::errands::grow(&mut self.profile) || grew {
+            // 물문지기(0374): 다루가 풀린 뒤엔 나들이마다 미루와 다루가 바꿔 선다.
+            let turned =
+                crate::ventures::stage(&self.profile, "beaver") == crate::ventures::Stage::Done;
+            if turned {
+                self.profile.add(crate::lore::GATE_TURN_KEY, 1);
+            }
+            if crate::errands::grow(&mut self.profile) || grew || turned {
                 self.write_profile();
             }
             self.clear_run();

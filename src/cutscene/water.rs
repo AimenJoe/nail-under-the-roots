@@ -436,3 +436,51 @@ pub fn pillar(w: &World) -> Cutscene {
         ],
     )
 }
+
+/// 풀린 뒤의 미루·다루(0374 — 물문을 번갈아 본다): 말 걸 때마다 차례로. 미루는 물길 끝 길머리의 선반을, 다루는 걷어 쌓은
+/// 가지를 말한다(수관의 흥정에 쓰일 것의 복선).
+pub fn gate_chat(w: &World, who: Folk, turn: usize) -> Cutscene {
+    const MIRU: [(Tr, Face); 2] = [(|s| s.gate_m1, Face::Happy), (|s| s.gate_m2, Face::Normal)];
+    const DARU: [(Tr, Face); 2] = [(|s| s.gate_d1, Face::Normal), (|s| s.gate_d2, Face::Normal)];
+    let (speaker, lines) = if who == Folk::Daru {
+        (Speaker::Daru, &DARU)
+    } else {
+        (Speaker::Miru, &MIRU)
+    };
+    let (text, face) = lines[turn % lines.len()];
+    talk(w, &[(speaker, text, face)])
+}
+
+/// W-9 돌아온 길머리(0374): 선반에 조개 하나 — 라미가 물길을 그렸고, 가지 더미도 그린다. 콩이·보리의 한마디 뒤 둘은
+/// 마을로 걸어 나간다(월드의 자리는 기록이 비운다 — 장면 끝).
+pub fn home(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Bori, Kongi, Nail, Popo, Rami};
+    let shelf = w.shelf_here().unwrap_or(w.player.pos);
+    let beats = vec![
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: shelf - w.player.pos,
+        }),
+        pan(Some(shelf), 0.8),
+        n(|s| s.water9_n1),
+        pan(None, 0.6),
+        s(Rami, H, |s| s.water9_1),
+        s(Popo, Wo, |s| s.water9_2),
+        s(Nail, N, |s| s.water9_3),
+        s(Rami, N, |s| s.water9_4),
+        n(|s| s.water9_n2),
+        s(Kongi, N, |s| s.water9_5),
+        s(Bori, H, |s| s.water9_6),
+    ];
+    let mut c = scene(w, beats);
+    super::hill::walk_out(
+        &mut c,
+        w,
+        &[
+            (Folk::Bori, i18n::s().bori_name, Some(Sprite::Bori), 140.0),
+            (Folk::Kongi, i18n::s().name_kongi, None, 120.0),
+        ],
+    );
+    c
+}

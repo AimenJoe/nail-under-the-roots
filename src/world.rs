@@ -291,6 +291,8 @@ pub struct World {
     pub seeps: Option<crate::wild::Seeps>,
     /// 수위(0370 — `wild::Sluices`): 물 칸 묶음과 물목. 찬 묶음의 칸은 막는 자리(`World::wild_walls`).
     pub sluices: Option<crate::wild::Sluices>,
+    /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
+    pub creek: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
     /// 기록(날이 샘)만 보면 배가 선착으로 튄다. 월드를 새로 지으면(돌아가면) 없다.
     pub boat_isle: bool,
@@ -465,6 +467,7 @@ impl World {
             drift: None,
             seeps: None,
             sluices: None,
+            creek: None,
             boat_isle: false,
             pond: None,
             docks: Vec::new(),

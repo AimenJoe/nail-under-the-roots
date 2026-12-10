@@ -166,7 +166,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 14] = [
+pub const STANDS: [Stand; 17] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -202,7 +202,15 @@ pub const STANDS: [Stand; 14] = [
         who: Folk::Bori,
         site: HEAD,
         mark: 'A',
-        here: |l| l.stage("mark") == Stage::Done && !l.home(),
+        here: |l| (l.stage("mark") == Stage::Done && !l.home()) || water_home_due(l),
+    },
+    // 돌아온 길머리(W-9, 0374): 못 바닥의 기둥을 읽고(`pillar` 끝) 오면 콩이가 나와 있다(보리도 다시). 누구에게 말을 걸어도 W-9 —
+    // 본 뒤엔 둘 다 마을로. 원정대 귀환(H-8)을 먼저 본 뒤에만(보리가 둘을 한 번에 맞지 않게).
+    Stand {
+        who: Folk::Kongi,
+        site: HEAD,
+        mark: 'K',
+        here: water_home_due,
     },
     Stand {
         who: Folk::Momo,
@@ -234,7 +242,7 @@ pub const STANDS: [Stand; 14] = [
         who: Folk::Miru,
         site: WATER,
         mark: 'N',
-        here: |l| l.stage("jam") == Stage::Done,
+        here: |l| l.stage("jam") == Stage::Done && !(gate_kept(l) && !l.daru_turn()),
     },
     Stand {
         who: Folk::Momo,
@@ -247,7 +255,20 @@ pub const STANDS: [Stand; 14] = [
         who: Folk::Daru,
         site: WATER,
         mark: 'L',
-        here: |l| l.stage("dry") == Stage::Done,
+        here: |l| l.stage("dry") == Stage::Done && !(gate_kept(l) && l.daru_turn()),
+    },
+    // 물문지기(0374 — 풀린 뒤, "번갈아"): 나들이마다 미루와 다루가 바꿔 선다(`GATE_TURN_KEY`). 서지 않는 이는 제 자리(나루·마당)에.
+    Stand {
+        who: Folk::Miru,
+        site: WATER,
+        mark: GATE_MARK,
+        here: |l| gate_kept(l) && !l.daru_turn(),
+    },
+    Stand {
+        who: Folk::Daru,
+        site: WATER,
+        mark: GATE_MARK,
+        here: |l| gate_kept(l) && l.daru_turn(),
     },
     // 콩이(0371): 나루의 밤이 끝나면(`ferry` 끝) 나루에 와 있다(W-5). 말을 걸면 `weir` 시작 — 물이 싫어 둘러 가서
     // 둑 허리의 동쪽 끝, 둑 위로 오르는 마지막 턱에 앉는다(`KONGI_STEP` — 디딤돌, 그 뒤로도 오를 때마다).
@@ -268,6 +289,32 @@ pub const STANDS: [Stand; 14] = [
 /// 둑 허리 동쪽 끝의 마지막 턱(0371): 콩이가 디딤돌로 앉는 자리(둑 밑 지도의 땅 층 글자). 오르면 둑 위의 `KONGI_TOP`.
 pub const KONGI_STEP: char = 'g';
 pub const KONGI_TOP: char = 'j';
+
+/// 물문 곁(둑 밑 지도, 0374): 풀린 뒤 미루와 다루가 번갈아 선다.
+pub const GATE_MARK: char = 'n';
+/// 걸린 가지를 걷어 쌓은 더미(둑 밑 지도 한쪽, 0374 — `regions.md` "수관의 흥정에 쓴다"). 다루가 풀린 뒤.
+pub const BRANCHES_MARK: char = 'p';
+/// 길머리의 선반(0374): 물가 숲을 풀면(`pillar` 끝) 미루가 물길을 따라 내려와 조개 하나를 두고 간다.
+pub const SHELF_MARK: char = 'h';
+/// 돌아온 길머리(W-9)를 본 기록. 키는 바꾸지 않는다(0041).
+pub const WATER_HOME_KEY: &str = "c2.met.water.home";
+/// 물문지기 차례(수): 다루가 풀린 뒤 나들이에서 마을로 돌아올 때마다 하나씩 — 홀수면 다루, 짝수면 미루. 키는 바꾸지 않는다.
+pub const GATE_TURN_KEY: &str = "c2.water.gate_turn";
+
+/// 물문을 누가 지키고 있나 — 다루가 풀린 뒤(`beaver` 끝)부터.
+fn gate_kept(l: &Lore) -> bool {
+    l.stage("beaver") == Stage::Done
+}
+
+/// 돌아온 길머리(W-9)를 볼 때인가: 기둥을 읽었고(`pillar` 끝) 원정대 귀환을 본 뒤, 아직 안 봤다.
+pub fn water_home_due(l: &Lore) -> bool {
+    l.stage("pillar") == Stage::Done && l.home() && !l.water_home()
+}
+
+/// 길머리에 선반(과 미루의 조개)이 있나.
+pub fn shelf_at(site: usize, l: &Lore) -> bool {
+    site == HEAD && l.stage("pillar") == Stage::Done
+}
 
 /// 라미의 판자(H-8 뒤): 길머리의 땅 층 글자 `E`에 선다.
 pub const BOARD_MARK: char = 'E';
@@ -418,6 +465,9 @@ pub struct Lore {
     charm: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
+    /// 돌아온 길머리(W-9, 0374)를 봤다 · 오늘 물문지기가 다루다.
+    water_home: bool,
+    daru_turn: bool,
 }
 
 impl Lore {
@@ -444,7 +494,19 @@ impl Lore {
         l.bee = p.flag(crate::errands::BEE_KEY);
         l.charm = crate::errands::charm_stage(p);
         l.ferry = ventures::part(p, "ferry");
+        l.water_home = p.flag(WATER_HOME_KEY);
+        l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
+    }
+
+    /// 돌아온 길머리(W-9)를 봤다.
+    pub fn water_home(&self) -> bool {
+        self.water_home
+    }
+
+    /// 오늘 물문 곁에 선 이가 다루다(아니면 미루, 0374).
+    pub fn daru_turn(&self) -> bool {
+        self.daru_turn
     }
 
     /// 나루 지키기에서 넘긴 토막 수(0 = 선착의 짐부터, 1 = 떠내려가는 배부터, 2 = 섬의 구멍부터).
@@ -530,10 +592,23 @@ pub enum Meet {
     KongiCome,
     /// 둑 허리 마지막 턱의 콩이(W-5b): 디딤돌로 둑 위에 오른다(처음이면 `weir`가 끝난다 — 월드의 `Fact::Climbed`).
     KongiStep,
+    /// 다루가 풀린 뒤의 미루·다루(0374 — 물문을 번갈아 본다): 짧은 한마디(차례로).
+    GateChat(Folk),
+    /// 길머리의 콩이·보리·라미(W-9, 0374): 돌아온 길머리. 기록 `WATER_HOME_KEY`.
+    WaterHome,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
 pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
+    if site == Some(HEAD)
+        && water_home_due(l)
+        && matches!(who, Folk::Kongi | Folk::Bori | Folk::Rami)
+    {
+        return Meet::WaterHome;
+    }
+    if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
+        return Meet::GateChat(who);
+    }
     if site == Some(WATER) {
         match who {
             Folk::Miru if l.stage("dry") == Stage::NotYet => return Meet::MiruFirst,
@@ -574,7 +649,9 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::MiruChat
         | Meet::MomoWait
         | Meet::DaruChat
+        | Meet::GateChat(_)
         | Meet::KongiStep => return false,
+        Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::MiruFirst => ("dry", true),
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),
