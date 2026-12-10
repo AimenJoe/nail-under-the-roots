@@ -393,6 +393,7 @@ pub const WATER_CLAM: u32 = 10;
 pub const WATER_KIT: [u32; 3] = [11, 12, 13];
 pub const WATER_KIT_UP: [u32; 3] = [14, 15, 16];
 /// 칸마다 그림의 너비·키(외곽선 포함). `water_cells_match_the_sheet`가 시트와 견준다.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const WATER_SIZE: [(f32, f32); 17] = [
     (43.0, 45.0),
     (32.0, 18.0),

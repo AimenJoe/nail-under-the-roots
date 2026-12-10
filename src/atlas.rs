@@ -533,6 +533,9 @@ pub fn drift_at(time: f32) -> Option<Vec2> {
 #[derive(Clone, Debug)]
 pub struct Walk {
     pub pos: Vec2,
+    /// 서두르기(◆4 사장 "빠르게 걷는 조합 버튼 있었으면 좋겠어. 지도에서 걷는 거 좀 느림"): 확인 버튼을 쥐고 걸으면
+    /// `ATLAS_HURRY`배. 앱이 틱마다 넣는다. 짚어 가는 길(터치)은 늘 서두른다 — 손가락에는 쥘 버튼이 없다.
+    pub hurry: bool,
     pub prev: Vec2,
     pub face_left: bool,
     pub moving: bool,
@@ -562,6 +565,7 @@ impl Walk {
         let popo = pos + vec2(-10.0, 3.0);
         Walk {
             pos,
+            hurry: false,
             prev: pos,
             face_left: false,
             moving: false,
@@ -580,12 +584,19 @@ impl Walk {
         self.prev = self.pos;
         self.popo_prev = self.popo;
         let mut dir = dir.clamp_length_max(1.0);
+        let routed = dir.length_squared() == 0.0 && !self.route.is_empty();
+        let speed = t::ATLAS_SPEED
+            * if self.hurry || routed {
+                t::ATLAS_HURRY
+            } else {
+                1.0
+            };
         if dir.length_squared() > 0.0 {
             self.route.clear();
             self.heading = None;
         } else {
             // 짚은 길: 다음 꺾은 점 쪽으로(가까우면 다음 점).
-            let reach = t::ATLAS_SPEED * dt;
+            let reach = speed * dt;
             while self
                 .route
                 .front()
@@ -599,7 +610,7 @@ impl Walk {
                 self.heading = None;
             }
         }
-        let want = self.pos + dir * t::ATLAS_SPEED * dt;
+        let want = self.pos + dir * speed * dt;
         if dir.length_squared() > 0.0 {
             if let Some(q) = lore.pull_in(want) {
                 self.pos = q.clamp(vec2(4.0, 4.0), vec2(W - 4.0, H - 4.0));
@@ -626,7 +637,7 @@ impl Walk {
             left -= d;
             last = c;
         }
-        let step = t::ATLAS_SPEED * 1.15 * dt;
+        let step = speed * 1.15 * dt;
         let to = target - self.popo;
         if to.length() > 0.2 && self.pos.distance(self.popo) > t::ATLAS_POPO_GAP * 0.8 {
             self.popo += to.clamp_length_max(step);
@@ -731,7 +742,7 @@ mod tests {
     }
 
     /// 길이 열리면 그 띠를 따라 이웃한 자리로 걸어간다 — 꺾인 길도 한쪽으로만 밀면 띠를 타고 미끄러진다.
-    /// 이웃한 자리 사이는 5~10초(S11 T1 "빠르기").
+    /// 이웃한 자리 사이는 3~8초(S11 T1 "빠르기"의 5~10초를 ◆4 "좀 느림"으로 당겼다, 0379).
     #[test]
     fn open_paths_lead_to_the_next_site_in_five_to_ten_seconds() {
         let lore = lore_with(
@@ -750,7 +761,7 @@ mod tests {
             assert!(ticks < 60 * 20, "언덕에 못 닿았다 {:?}", w.pos);
         }
         let secs = ticks as f32 * t::TICK_DT;
-        assert!((4.0..=10.0).contains(&secs), "{secs}초");
+        assert!((3.0..=8.0).contains(&secs), "{secs}초");
         // 물가는 아직 길이 없다.
         assert!(!lore.reachable(WATER));
     }
@@ -784,7 +795,7 @@ mod tests {
         assert!(Lore::of(&p).drift);
     }
 
-    /// 자리는 지도 안, 길의 끝은 표 안의 자리, 이웃한 자리 사이 길은 5~10초 거리(숨은 길은 빼고).
+    /// 자리는 지도 안, 길의 끝은 표 안의 자리, 이웃한 자리 사이 길은 3~8초 거리(숨은 길은 빼고, 0379).
     #[test]
     fn tables_fit_the_paper() {
         for s in &SITES {
@@ -795,7 +806,7 @@ mod tests {
             let len = polyline_len(&p.points());
             if p.key.is_some_and(|k| !k.contains('.')) {
                 let secs = len / t::ATLAS_SPEED;
-                assert!((4.0..=10.0).contains(&secs), "{:?} {secs}", p.key);
+                assert!((3.0..=8.0).contains(&secs), "{:?} {secs}", p.key);
             }
         }
     }

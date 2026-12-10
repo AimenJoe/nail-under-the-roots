@@ -158,6 +158,9 @@ pub(super) fn draw_reed_row(w: &World, cx: i32, cy: i32, row: u8) {
 /// 숲 가장자리 나무(0344): 들판(2장)의 두꺼운 바깥 벽 중 바닥에 닿은 칸에 팩의 둥근 나무를 드문드문 세운다 —
 /// 잎 무늬 벽만으로는 납작했다(사장 ◆1 "디테일이 없음 — 에셋을 더 활용"). 밑동은 벽 칸 안이라 걷는 길을 막지 않는다.
 /// 벼랑 옆면(한 칸 두께)에는 세우지 않는다. 자리는 칸 해시로 늘 같다.
+/// 숲 가장자리 나무의 잎이 옆 바닥 칸 위로 나가도 되는 너비(px) — 잎 가장자리의 듬성한 몇 점만.
+const EDGE_TREE_HANG: f32 = 6.0;
+
 pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
     if w.adv.place != crate::adventure::Place::Wild {
         return;
@@ -178,6 +181,14 @@ pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
             if !wall(cx, cy + 1) {
                 continue;
             }
+            // 길목(지도 끝의 나가는 길) 곁은 비운다: 나무가 서면 길목이 숲에 막혀 "나갈 수 있는 길"로 안 읽혔다(◆4 사장
+            // "맵 간 이동 시 뚫려 있지 않아서 길로 보이지 않음"). 나무는 발에서 위로 두 칸쯤 솟으니 그만큼 아래 줄까지 본다.
+            if w.way_cells
+                .iter()
+                .any(|&(x, y)| (x - cx).abs() <= 2 && (cy - 2..=cy + 1).contains(&y))
+            {
+                continue;
+            }
             let h = hash(cx, cy, 300);
             let front = !wall(cx, cy + 2);
             // 두 칸 두께 숲(윗줄 + 앞면)만 윗줄에도 세운다 — 그 밖의 북쪽 가장자리는 아래 줄 잎이 덮는다.
@@ -188,13 +199,26 @@ pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
             if h.is_multiple_of(if front { 5 } else { 10 }) {
                 continue;
             }
+            // 옆이 바닥인 칸(좁은 벽 띠의 가장자리): 잎(32px)이 바닥 위로 반쯤 나가 허공에 뜬 것처럼 보였다(◆4 사장
+            // "좁은 곳에 나무가 두 그루 있어서 나무 반쪽이 땅을 벗어나서 공중에 떠 있는 것 같은 곳"). 양옆이 다 바닥이면
+            // 세우지 않고, 한쪽이면 잎이 그쪽으로 `EDGE_TREE_HANG`까지만 나가게 발을 안쪽으로 당긴다.
+            let (open_l, open_r) = (!wall(cx - 1, cy), !wall(cx + 1, cy));
+            if open_l && open_r {
+                continue;
+            }
             let shift = if cy.rem_euclid(2) == 1 { 8.0 } else { 0.0 };
             let jx = (h >> 4 & 7) as f32 - 3.5;
             let jy = (h >> 8 & 3) as f32;
-            let foot = vec2(
-                cx as f32 * 16.0 + 4.0 + shift + jx,
-                cy as f32 * 16.0 + if front { 13.0 } else { 9.0 + jy },
-            );
+            let x0 = cx as f32 * 16.0;
+            let half = crate::art::SUNNY_TREE.0 / 2.0;
+            let mut fx = x0 + 4.0 + shift + jx;
+            if open_l {
+                fx = fx.max(x0 + half - EDGE_TREE_HANG);
+            }
+            if open_r {
+                fx = fx.min(x0 + 16.0 - half + EDGE_TREE_HANG);
+            }
+            let foot = vec2(fx, cy as f32 * 16.0 + if front { 13.0 } else { 9.0 + jy });
             // 앞줄은 밝게, 그 뒤는 조금 어둡게.
             let inner = !front;
             list.push((foot.y, Drawable::EdgeTree(foot, inner, h >> 12 & 1 == 1)));
@@ -2127,22 +2151,10 @@ fn draw_otter_house(door: Vec2) {
 
 /// 물가 숲의 것 그림(`water.png`, M5): 발밑 `feet`에 그림 + 젖은 흙 그림자 한 줄. 그림이 없으면 false(코드 그림으로).
 fn water_art(frame: u32, feet: Vec2) -> bool {
-    let (w, _) = crate::art::WATER_SIZE[frame as usize];
-    if !crate::art::draw_water_art(frame, feet, false, WHITE) {
-        return false;
-    }
-    let half = ((w - 2.0) / 2.0).floor();
-    draw_rectangle(
-        feet.x.round() - half,
-        feet.y.round() + 1.0,
-        half * 2.0 + 1.0,
-        1.0,
-        HUT_SHADOW,
-    );
-    true
+    // 발밑 그림자 줄은 그리지 않는다(0379): 그림 칸 너비 그대로라 몸(벽) 밖으로 삐져나와 검은 가로 선으로 읽혔다 —
+    // 그림의 외곽선이 이미 땅에 닿아 있다.
+    crate::art::draw_water_art(frame, feet, false, WHITE)
 }
-
-const HUT_SHADOW: Color = Color::new(0.20, 0.16, 0.12, 0.55);
 
 /// 마른 개울 가에 얹힌 나룻배(`wild::BOAT_MARK`, 대역): 물이 없어 자갈에 비스듬히 박혔다 + 걸쳐 둔 장대.
 fn draw_dry_boat(at: Vec2) {

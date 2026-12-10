@@ -436,3 +436,90 @@ The kits (fourth attached image): Daru's three small round beaver kits; one has 
 Match the attached references for the designs only; draw everyone as part of the full illustration, not as sprites.
 Scene: A clear, fresh early morning in a riverside wood. Across the middle of the image runs a big beaver dam of stacked logs and sticks packed with mud; behind it, in the upper part of the image, a wide still pond reflects the morning sky and tall trees. In the middle of the dam, Daru stands on the logs and gnaws a neat square doorway into the dam with those big orange teeth, wood chips falling, looking focused and a little proud. Just to the left of Daru, Kongi is curled up tight into a round olive-grey armored ball, wedged into a narrow gap in the dam, holding back the water so Daru can work; only the tips of Kongi's long ears and one squeezed-shut eye peek out, brave but not happy about the water. From the right, Miru walks along the top of the dam carrying a long flat wooden plank on one shoulder for the new gate door, straw hat tilted, chattering. The three kits sit together on top of the dam beside Daru, watching; one waves its little paws. The feeling: the dam stays; it only gets a door. Daru, Kongi, Miru and the kits all sit in the upper two-thirds of the image; the bottom third is the dry pebbly stream bed below the dam with a thin first trickle of water starting to run through it, calm and simple, because a text box covers it. No other animals in this image. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
 ```
+
+## 6. 물가 숲에 남은 코드 그림 — 소품 세 장(◆4 답 2026-12-10, 0379)
+◆4 설문 "물가 숲 남은 코드 그림 원본 → 지금 소품 시트로". 4와 같은 틀: 크기끼리 나눠 세 장 + 이빨 다시(4-4 그대로).
+셋 다 새 대화. 6-1·6-2 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만), 6-3은 `sheets/kongi.png`도.
+물 칸 위에 놓이는 것은 **파랑과 아주 짙은 갈색을 피한다**(바닥이 물·젖은 흙이다).
+
+| 받는 것 | 받을 원본 이름 | 바꿀 코드 그림 |
+|---|---|---|
+| 6-1 물가의 큰 것 넷 | `sprites/water_big2_v1.png` | 떠내려가는 배(`draw_hull` — 3/4로 다시 그린 코드 그림, 0366)·쓰러진 나무(`fell_tree`)·둑 옆 통나무 벽(`draw_lodge_*`)·걷어 쌓은 가지(`draw_branch_heap`) |
+| 6-2 물가의 작은 것 여섯 | `sprites/water_small2_v1.png` | 짐 자루·짐 깔개(`draw_cargo`)·갈대 포기(`draw_reed_row`)·배 장대·굴러오는 통나무 앞모습(`draw_log_upright`)·통나무 다리(`draw_bridge`) |
+| 6-3 디딤돌 콩이 둘 | `sprites/kongi_step_v1.png` | 둑 허리 끝의 말린 콩이(디딤돌 — 지금은 `kongi.png` 공 칸을 늘려 씀) |
+| 4-4 비버 이빨 조각 | `sprites/water_tooth_v2.png` | 위 4-4 그대로 |
+
+### 6-1. 물가의 큰 것 넷 → `sprites/water_big2_v1.png`
+```
+Draw four new game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: big chunky shapes, at most 5 colors each, one bright highlight, a thick clear silhouette,
+NO thin lines, NO tiny details. Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 is four moles long and one and a half moles tall, 2 is four moles long and
+one mole tall, 3 is three moles wide and one mole tall, 4 is one and a half moles wide and one mole tall.
+Do NOT use blue, pink or purple in any of the objects. These objects sit on blue water and dark wet mud, so use LIGHT warm
+wood colors, never very dark brown as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+Two rows of two, four objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no water, no grass, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Big ferry boat, long side facing us: a wide flat-bottomed wooden boat seen from above at an angle, so we see the near side wall
+   of light planks AND the empty inside floor with two seat boards across it. Pointed bow on the right, square stern on the left.
+   Empty, nothing inside.
+2. Fallen tree: one whole tree trunk lying flat on the ground from left to right, light warm bark, a pale torn stump end with
+   rings on the left, a few short broken branches, and a round leafy green crown squashed flat on the right end.
+3. Dam wall: a short straight piece of a beaver dam seen from the front, three rows of round light logs stacked on top of each
+   other with their round cut ends facing us, packed with light mud and a few sticks poking out. The left and right ends are
+   cut straight so several pieces can stand side by side.
+4. Branch heap: a neat low pile of about six cut branches stacked crosswise, light bark, pale cut ends, two small green leaves.
+```
+
+### 6-2. 물가의 작은 것 여섯 → `sprites/water_small2_v1.png`
+```
+Draw six new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+These objects are shown VERY SMALL in the game, next to blue water, so keep them SIMPLE and BOLD: big chunky shapes,
+at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 is half a mole wide and half a mole tall, 2 is one and a half moles wide and
+a third of a mole tall, 3 is half a mole wide and one mole tall, 4 is two moles long and a sixth of a mole thick (still at least
+3 blocks thick), 5 is two thirds of a mole wide and two thirds of a mole tall, 6 is one mole wide and one mole tall.
+Do NOT use blue, pink or purple in any of the objects. Use LIGHT warm colors, never very dark brown as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+Two rows of three, six objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no water, no grass, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Cargo sack: one plump cloth sack, light cream-tan, tied at the top with a thick brown string, two brown acorns peeking out.
+2. Cargo pallet: a low flat platform of three light wooden planks side by side, seen from above at an angle.
+3. Reed clump: a tight bunch of five tall straight green reeds, two of them topped with a fat brown cattail head.
+4. Boat pole: one long straight wooden pushing pole lying flat from left to right, light wood, a darker grip band near one end.
+5. Rolling log, end-on: one short round log seen from the front so we look straight at its round pale cut end with two rings,
+   a thick ring of light bark around it.
+6. Log bridge: three short round light logs lying side by side, close together, their pale cut ends facing us, tied with one rope.
+```
+
+### 6-3. 디딤돌 콩이 둘 → `sprites/kongi_step_v1.png`
+새 대화. 첨부: ① `sheets/kongi.png`(생김새) ② `sprites/ref/ref_hub_style.png`(그림체).
+```
+Draw two new sprite frames of the character in the first attached image (Kongi, a three-banded armadillo with pale beige
+skin, rosy cheeks, long upright rabbit-like ears with pink insides and a round olive-grey banded shell), in EXACTLY the
+pixel art style of the second attached image (a cute top-down action game: BIG chunky pixels, dark plum 1px outline,
+soft 3-4 tone shading, light from the top-left, warm cozy colors). Do not redraw the second image's characters.
+
+Kongi is curled up tight into a round armored ball and sits perfectly still, used as a stepping stone so a friend can climb
+up a dam. Seen from the same top-down three-quarter view as the reference, so we see the top of the shell and a little of
+its front.
+Size: the ball is about as wide as the mole in the reference and two thirds as tall.
+Keep it SIMPLE and BOLD: at most 5 colors, one bright highlight on the shell, NO thin lines. Make EVERY part at least
+3 blocks thick: draw the ears THICK.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, two frames well separated, the same ball size and the same pixel block size in both, no text, no shadows, no water.
+Every frame must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+1. Curled tight, still: only the shell bands and the two ear tips folded flat on top are showing.
+2. The same ball, a little squashed flat as if someone is standing on it, both ear tips sticking up, one eye peeking out
+   squeezed shut, brave.
+```

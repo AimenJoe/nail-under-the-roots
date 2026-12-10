@@ -1463,9 +1463,15 @@ pub const COMP_FOLLOW_DMG: i32 = 1;
 pub const COMP_FOLLOW_KNOCK: f32 = 110.0;
 /// 함께 치기를 여는 거리(곁, S7b G1의 24px보다 조금 넉넉히 — 걸어 다니는 곁이 16px 옆이다).
 pub const COMP_JOIN_R: f32 = 28.0;
-/// 맞잡은 손 칸이 차는 몫: 박자 맞춘 타 하나·받아치기 하나.
-pub const HAND_BEAT: f32 = 0.15;
+/// 맞잡은 손 칸이 차는 몫(0379 — ◆4 사장 "공격을 안 하면 같이 모험하는 느낌이 없다… 나일보다는 일찍 차야 하지 않나?
+/// 가만히 있어도 조금씩 차고, 난사할 정도는 아니고"): 맞힌 타 하나(박자 밖도)·박자 맞춘 타의 덤·동행의 이어 치기 하나·
+/// 받아치기 하나, 그리고 동행이 곁에 있는 동안 초마다 조금. 세 타 콤보 + 이어 치기 둘이면 반쯤 —
+/// 필살 게이지(평타 아홉 남짓, `SP_MAX`)보다 일찍, 가만히 있으면 `1 / HAND_IDLE`초(45초)에 한 번.
+pub const HAND_HIT: f32 = 0.10;
+pub const HAND_BEAT: f32 = 0.08;
+pub const HAND_FOLLOW: f32 = 0.06;
 pub const HAND_PARRY: f32 = 0.34;
+pub const HAND_IDLE: f32 = 1.0 / 45.0;
 /// 차올려 받기(모모): Naïl 둘레 이 안의 적을 띄운다.
 pub const TOGETHER_R: f32 = 56.0;
 /// 띄운 뒤 모모가 차기까지(초).
@@ -1494,8 +1500,10 @@ pub const TOGETHER_UNROLL: f32 = 0.3;
 pub const KONGI_PARK_R: f32 = 56.0;
 
 // ── 2장 T1 걷는 지도·P5 자라는 지도(systems.md S2·S11 T1 · 0332) ──
-/// 지도 위 걸음(px/s). 이웃한 자리 사이가 길 200px 남짓이라 5초쯤(명세 5~10초의 짧은 쪽 — 처음 시험은 느림이 거슬리는지 본다).
-pub const ATLAS_SPEED: f32 = 40.0;
+/// 지도 위 걸음(px/s). 이웃한 자리 사이가 길 200px 남짓이라 4초쯤 — 40(5초)은 ◆4에서 "좀 느림"(0379).
+pub const ATLAS_SPEED: f32 = 50.0;
+/// 서두르기(확인 버튼을 쥐고 걷기·짚어 가는 길)의 배수 — 이웃한 자리 사이 2초쯤(0379).
+pub const ATLAS_HURRY: f32 = 2.0;
 /// 길 띠의 반폭(px): 발밑이 길의 가운데 선에서 이만큼 안이면 걷는다. 그림의 띠는 이보다 조금 좁다.
 pub const ATLAS_BAND: f32 = 6.0;
 /// 자리 그림의 걸을 수 있는 둘레·들어가기를 묻는 거리(px).

@@ -397,7 +397,7 @@ pub(super) fn draw_grid_art(
         }
     }
     draw_door_signs(w);
-    draw_height_rims(w);
+    draw_height_rims(w, cam);
     draw_root_door(w);
 }
 
@@ -454,8 +454,12 @@ fn draw_root_door_fallback(cx: usize, cy: usize) {
 /// 비탈 칸에는 가로 계단 줄 셋. 불투명색으로(보통 섞기의 반투명은 풀 위에서 얼룩이 된다) — 색만이 아니라 점선 모양으로도
 /// 내려설 수 있는 벼랑이 다른 벼랑과 갈린다(KB `guides/pixel-art-without-an-artist.md`). 굽기 그림은 높이를 모르니 위에 그린다
 /// (시험 줄 — 본편은 굽기로 옮긴다).
-fn draw_height_rims(w: &World) {
+fn draw_height_rims(w: &World, cam: Vec2) {
     let Some(h) = &w.room.heights else { return };
+    // 보이는 칸(둘레 한 칸 여유)만 — 전엔 지도 전체의 턱·울타리·비탈을 점 하나씩 프레임마다 그려 햇볕 언덕(96×48)이
+    // 버벅였다(◆4 사장 — 한 프레임에 꼭짓점 1.8MB, 물가 숲의 열네 배).
+    let ((vx0, vy0), (vx1, vy1)) = crate::view::cells(cam);
+    let seen = |x: i32, y: i32| x >= vx0 - 1 && x <= vx1 + 1 && y >= vy0 - 1 && y <= vy1 + 1;
     // 0350 — 턱의 앞면은 막힌 벼랑과 같은 그림이라 점선 한 줄로는 안 읽혔다. "열린 풀 입술 = 뛸 수 있다,
     // 무언가 서 있다 = 못 간다"(KB 높낮이 노트): 뛸 턱은 풀이 앞면 위로 둥글게 늘어지고 덩굴이 내려가며,
     // 막힌 벼랑 끝에는 말뚝 울타리가 선다. 모두 불투명 점(바닥 패스).
@@ -473,7 +477,7 @@ fn draw_height_rims(w: &World) {
     };
     // 둥근 풀 자락: 4px마다 3·5·5·3으로 늘어진다(구운 벼랑 위끝의 풀보다 길게 — 아래에서도 "부드러운 턱"으로).
     const TUFT: [i32; 4] = [3, 5, 5, 3];
-    for d in h.drops() {
+    for d in h.drops().iter().filter(|d| seen(d.from.0, d.from.1)) {
         let (x0, y0) = (d.from.0 as f32 * 16.0, d.from.1 as f32 * 16.0);
         let px = |u: i32, v: i32, c: Color| {
             let q = at(x0, y0, d.dir, u as f32, v as f32);
@@ -504,7 +508,7 @@ fn draw_height_rims(w: &World) {
     let post_hi = Color::new(0.66, 0.46, 0.28, 1.0);
     let rope = Color::new(0.86, 0.76, 0.54, 1.0);
     let rope_lo = Color::new(0.62, 0.52, 0.36, 1.0);
-    for r in h.rims() {
+    for r in h.rims().iter().filter(|r| seen(r.at.0, r.at.1)) {
         let (x0, y0) = (r.at.0 as f32 * 16.0, r.at.1 as f32 * 16.0);
         if r.dir.y != 0.0 {
             // 가로 가장자리: 말뚝 밑동은 가장자리 줄(남쪽이면 칸 아래끝, 북쪽이면 위끝).
@@ -559,7 +563,10 @@ fn draw_height_rims(w: &World) {
     let log_hi = Color::new(0.66, 0.46, 0.28, 1.0);
     let edge = Color::new(0.56, 0.54, 0.50, 1.0);
     let open = |p: Vec2| !w.room.is_solid(p, 0.0);
-    for p in h.slopes() {
+    for p in h
+        .slopes()
+        .filter(|p| seen((p.x / 16.0) as i32, (p.y / 16.0) as i32))
+    {
         let (x0, y0) = (p.x - 8.0, p.y - 8.0);
         let (l, r) = (p - vec2(16.0, 0.0), p + vec2(16.0, 0.0));
         let slope = |q: Vec2| h.mask(q).count_ones() == 2;

@@ -15,6 +15,8 @@ pub(super) struct AtlasUi {
     later: f32,
     /// 둘러본 만큼 카메라가 걷는 이에게서 비킨 거리(게임 px). 끌기·휠·오른쪽 스틱, 다시 걸으면 0으로 돌아온다.
     look: Vec2,
+    /// 이번에 연 동안 한 번이라도 서둘렀나(그러면 서두르기 안내를 거둔다).
+    hurried: bool,
 }
 
 impl AtlasUi {
@@ -37,6 +39,7 @@ impl App {
             time: 0.0,
             later: 0.0,
             look: Vec2::ZERO,
+            hurried: false,
         });
         self.world.freeze();
         self.scene = Scene::Atlas;
@@ -72,6 +75,11 @@ impl App {
         ui.acc += dt;
         while ui.acc >= t::TICK_DT {
             ui.acc -= t::TICK_DT;
+            // 서두르기는 확인 버튼을 쥐고 걷는 동안 — 걸음을 멈추면 확인이 다시 "들어가기"다.
+            ui.walk.hurry = a.attack_held && a.move_dir.length_squared() > 0.0;
+            if ui.walk.hurry {
+                ui.hurried = true;
+            }
             ui.walk.step(a.move_dir, t::TICK_DT, &ui.lore);
         }
         // 둘러보기: 끈 만큼(화면 논리 px → 게임 px) · 휠 · 오른쪽 스틱. 걷기 시작하면 걷는 이에게로 돌아온다.
@@ -93,8 +101,9 @@ impl App {
             return;
         }
         // 터치(0343): 지도의 자리를 짚으면 열린 길을 따라 걸어간다 — 닿아 있는 자리를 짚으면 들어간다.
-        let mut go =
-            a.confirm || matches!(tapped, Some(Hit::AtlasSite(i)) if ui.walk.near == Some(i));
+        // 걸으며 누른 확인은 서두르기다 — 들어가기는 멈춰 서서(지나가다 자리에 빨려 들지 않게).
+        let mut go = (a.confirm && a.move_dir.length_squared() == 0.0)
+            || matches!(tapped, Some(Hit::AtlasSite(i)) if ui.walk.near == Some(i));
         if let (Some(tap), None) = (a.tap, tapped) {
             let (scale, ox, oy) = self.last_ui;
             let ui_p = vec2((tap.x - ox) / scale, (tap.y - oy) / scale);
@@ -159,19 +168,24 @@ impl App {
         ui.rect_lines(cr, ui::BORDER);
         ui.text(&close, cr.x + 4.0, ui::mid_y(cr), FONT_PX, ui::TEXT_DIM);
         self.hits.push((cr, Hit::Close));
-        // 터치면 아래에 짚어 걷는 법(0343) — 손가락에는 걷는 스틱이 없다.
-        if input::device() == input::Device::Touch && st.walk.route.is_empty() {
-            let w = ui.text_w(s.atlas_tap, FONT_PX) + 8.0;
+        // 아래 안내 한 줄: 터치면 짚어 걷는 법(0343 — 손가락에는 걷는 스틱이 없다), 그 밖은 서두르는 법(한 번 서두르면 거둔다, 0379).
+        let hint = if input::device() == input::Device::Touch {
+            st.walk.route.is_empty().then(|| s.atlas_tap.to_string())
+        } else {
+            (!st.hurried).then(|| {
+                fill(
+                    s.atlas_hurry,
+                    &[&crate::ui::key(input::prompt(input::Act::Attack))],
+                )
+            })
+        };
+        if let Some(hint) = hint {
+            let hint = ui.fit(&hint, 300.0, FONT_PX);
+            let w = ui.text_w(&hint, FONT_PX) + 8.0;
             let hr = Rect::new(160.0 - w / 2.0, 176.0 - FONT_PX - 4.0, w, FONT_PX + 4.0);
             ui.rect(hr, ui::PANEL);
             ui.rect_lines(hr, ui::BORDER);
-            ui.text(
-                s.atlas_tap,
-                hr.x + 4.0,
-                ui::mid_y(hr),
-                FONT_PX,
-                ui::TEXT_DIM,
-            );
+            ui.text(&hint, hr.x + 4.0, ui::mid_y(hr), FONT_PX, ui::TEXT_DIM);
         }
         // 닿은 자리: 이름 + 들어가기(또는 아직).
         let cam = (cam * ui.scale).round() / ui.scale;

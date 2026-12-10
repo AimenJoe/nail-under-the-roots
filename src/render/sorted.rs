@@ -106,9 +106,12 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
     }
     if !ground {
         // 해 그림자: 땅속 플레이어(둔덕)·줍는 것은 그림자를 드리우지 않는다. 모닥불은 돌만(아래).
+        // 숲 안쪽 줄의 나무는 그림자를 드리우지 않는다 — 그림자가 어두운 숲바닥·앞줄 나무에 묻혀 안 보이는데, 그림자마다
+        // 그리기 묶음이 하나씩 새로 열려(물체마다 눕히는 행렬) 햇볕 언덕이 버벅였다(◆4 사장 — 그리기 묶음이 물가의 두 배 넘게).
         list.retain(|(_, d)| match d {
             Drawable::Player => standing,
             Drawable::Pickup(_) => false,
+            Drawable::EdgeTree(_, inner, _) => !inner,
             _ => true,
         });
     }

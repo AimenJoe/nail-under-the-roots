@@ -14,6 +14,9 @@ pub(super) struct MapLayer {
     pub draw: fn(&mut App, &Ui, Rect),
 }
 
+/// 층 "들판 지도"의 번호(둘러보기가 있는 층).
+const ATLAS_LAYER: usize = 2;
+
 pub(super) const MAP_LAYERS: &[MapLayer] = &[
     MapLayer {
         name: |s| s.map_layer_here,
@@ -118,11 +121,21 @@ impl App {
     pub(super) fn update_map_tab(&mut self, a: &Actions, tap_hit: Option<Hit>) {
         let open = open_layers(&self.world);
         let d = a.down as i32 - a.up as i32;
+        let was = step_layer(&open, self.map_layer, 0);
         self.map_layer = step_layer(&open, self.map_layer, d);
         if let Some(Hit::MapLayer(i)) = tap_hit {
             if open.contains(&i) {
                 self.map_layer = i;
             }
+        }
+        // 들판 지도는 둘러본다(걷지는 않는다): 끌기·휠·오른쪽 스틱 — 걷는 지도와 같은 손짓. 층을 바꾸면 제자리로.
+        if self.map_layer != was {
+            self.map_look = Vec2::ZERO;
+        } else if self.map_layer == ATLAS_LAYER {
+            let scale = self.last_ui.0.max(0.01);
+            self.map_look += a.pan / scale
+                + vec2(0.0, a.wheel as f32 * t::ATLAS_LOOK_WHEEL)
+                + a.aim * t::ATLAS_LOOK_SPEED * get_frame_time().min(0.1);
         }
     }
 
@@ -270,9 +283,11 @@ impl App {
         let lore = crate::atlas::Lore::of(&self.profile);
         let here = crate::lore::site_of(self.world.adv.region).unwrap_or(crate::atlas::HEAD);
         let area = Rect::new(c.x, c.y + 14.0, c.w, c.h - 14.0);
-        let cam = self
-            .renderer
-            .draw_atlas_inset(ui, &lore, area, here, get_time() as f32);
+        let cam =
+            self.renderer
+                .draw_atlas_inset(ui, &lore, area, here, self.map_look, get_time() as f32);
+        // 종이 끝에 닿은 만큼은 버린다(반대로 밀면 바로 돌아오게) — 걷는 지도와 같이.
+        self.map_look = crate::render::atlas::inset_look(area, here, self.map_look);
         for (i, site) in crate::atlas::SITES.iter().enumerate() {
             if lore.know[i] < crate::atlas::Know::Known {
                 continue;

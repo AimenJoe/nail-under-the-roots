@@ -1162,7 +1162,7 @@ impl App {
             .fold(0.0, f32::max)
             + 8.0;
         let th = lh * lines.len() as f32 + 3.0;
-        let head = (at - w.adv.cam - crate::view::margin() - vec2(0.0, t::BANTER_HEAD)).round();
+        let head = self.renderer.world_to_ui(at) - vec2(0.0, t::BANTER_HEAD);
         let feet = head + vec2(0.0, t::BANTER_HEAD);
         // 머리 위에 자리가 없으면(말하는 이가 화면 위쪽 · 긴 말) 발밑 아래로 뒤집는다 — 꼬리가 말하는 이를 가리켜야 누가 말하는지 안다.
         let below = head.y - th - 4.0 < t::BANTER_TOP;
@@ -1179,7 +1179,7 @@ impl App {
         // 말 걸기 말풍선(플레이어 곁)과 겹칠 만하면 그 위로 — 할 수 있는 일이 먼저 보여야 한다.
         if let (false, Some(_), Some(ia)) = (below, w.interactable(), w.interact_anchor()) {
             if at.distance(w.player.pos) < t::BANTER_NEAR_R {
-                let top = (ia - w.adv.cam - crate::view::margin()).y.round() - FONT_PX - 8.0;
+                let top = self.renderer.world_to_ui(ia).y - FONT_PX - 8.0;
                 r.y = r.y.min(top - th - 2.0).max(t::BANTER_TOP);
             }
         }
@@ -1276,7 +1276,7 @@ impl App {
             _ => String::new(),
         };
         let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack)), &hop]);
-        let p = (anchor - w.adv.cam - crate::view::margin()).round();
+        let p = self.renderer.world_to_ui(anchor);
         let tw = ui.text_w(&text, FONT_PX) + 8.0;
         let mut r = Rect::new(
             (p.x - tw / 2.0).clamp(2.0, 318.0 - tw),
@@ -1447,7 +1447,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::CampThing;
 
     /// 길 지도(0156): 어떤 시드·길이든 칸이 위아래 끝에 붙지 않고, 같은 층 칸끼리 겹치지 않는다.
     #[test]

@@ -1213,10 +1213,27 @@ fn companion_follows_up_and_together_needs_the_button_beside() {
         hp0 - 1 - t::COMP_FOLLOW_DMG,
         "동행의 이어 치기"
     );
-    assert!(w.hand.fill == 0.0, "박자 밖의 타는 손 칸을 채우지 않는다");
-    // 받아치기는 손 칸을 채운다.
+    // 박자 밖의 타도·동행의 이어 치기도 손 칸을 조금 채운다(0379), 곁에 있는 동안도 조금씩.
+    let want = t::HAND_HIT + t::HAND_FOLLOW;
+    assert!(
+        w.hand.fill >= want && w.hand.fill < want + t::HAND_IDLE,
+        "맞힌 타 + 이어 치기 + 반 초: {}",
+        w.hand.fill
+    );
+    // 받아치기는 손 칸을 크게 채운다.
     for _ in 0..3 {
         w.together_on_parry();
+    }
+    assert!(w.hand.full());
+
+    // 가만히 있어도 찬다 — 그러나 난사할 만큼은 아니다(0379): 40초엔 아직, 46초엔 가득.
+    let mut w = setup(&[], true);
+    for _ in 0..(40.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(!w.hand.full() && w.hand.fill > 0.8, "{}", w.hand.fill);
+    for _ in 0..(6.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
     }
     assert!(w.hand.full());
 

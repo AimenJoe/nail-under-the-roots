@@ -419,6 +419,8 @@ impl Renderer {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
                         crate::terrain::dungeon_paths(d)
                     }
+                    // 들판: 길목으로 나가는 흙길(◆4).
+                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.clone(),
                     _ => Vec::new(),
                 };
                 let sunny_img = art.sunny.as_ref().map(|s| &s.sheet_img);
@@ -715,6 +717,15 @@ impl Renderer {
     /// 오프닝은 카메라가 (0, 0)인 첫 화면이라 그냥 써도 맞았지만, 지도 다른 곳의 컷씬(보스 처치)은 화면 밖으로 나갔다.
     pub fn to_view(&self, p: Vec2) -> Vec2 {
         p - self.view_origin
+    }
+
+    /// 월드 자리 → UI 칸 좌표(말풍선): 그림이 화면에 놓이는 셈 그대로 — 지난 프레임의 보간 카메라 정수 부분 + 흔들림
+    /// (`view_origin`)과 화면에서 민 소수점(`subpixel`, 0034). 전엔 말풍선만 보간 안 한 카메라를 반올림해 썼다 — 카메라가
+    /// 움직이면 그림과 1px씩 어긋나 떨려 보였다(◆4 사장 "화면과 같이 움직이면 상호작용 팝업이 떨려 보임").
+    pub fn world_to_ui(&self, p: Vec2) -> Vec2 {
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (ps, _, _) = crate::view::fit(screen_width() * d, screen_height() * d);
+        p.round() - self.view_origin - (self.subpixel * ps).round() / ps - crate::view::margin()
     }
 
     /// 컷씬 배우(그림이 있는 이웃). 그림이 없으면 색 동그라미.

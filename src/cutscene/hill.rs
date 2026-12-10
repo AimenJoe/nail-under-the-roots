@@ -338,7 +338,7 @@ pub fn mark(w: &World) -> Cutscene {
 
 /// H-8: 길머리의 원정대 귀환(0351). 보리가 맞고, 라미가 판자에 종이를 붙여 언덕을 그린다(판자는 기록이 귀환을 적은 뒤
 /// 월드가 세운다 — 장면 끝).
-pub fn home(w: &World) -> Cutscene {
+pub fn home(w: &World, by: Folk) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Bori, Momo, Rami};
     let board = w
@@ -346,7 +346,14 @@ pub fn home(w: &World) -> Cutscene {
         .iter()
         .find(|(m, _)| *m == lore::BOARD_MARK)
         .map_or(w.player.pos, |m| m.1);
-    let beats = vec![
+    // 셋 중 누구에게 말을 걸어도 H-8이 열린다 — 모모·라미에게 걸었으면 그이가 먼저 보리를 부른다(◆4 사장 "모모한테 말
+    // 걸었는데 보리가 원정대 귀환!이라는데").
+    let mut beats = match by {
+        Folk::Momo => vec![s(Momo, H, |s| s.hill8_0m)],
+        Folk::Rami => vec![s(Rami, H, |s| s.hill8_0r)],
+        _ => Vec::new(),
+    };
+    beats.extend([
         Beat::Do(Step::Cue {
             cue: Cue::Board(false),
             at: board,
@@ -362,7 +369,7 @@ pub fn home(w: &World) -> Cutscene {
         s(Rami, N, |s| s.hill8_4),
         s(Momo, H, |s| s.hill8_5),
         s(Rami, N, |s| s.hill8_6),
-    ];
+    ]);
     let mut c = scene(w, beats);
     // 보리·모모는 장면 배우로 선다(월드의 자리는 기록이 귀환을 적으며 비운다) — 끝에 서쪽 길(마을 쪽)으로 걸어 나간다.
     // 기둥까지 읽고 왔으면(0374) 보리는 남아 콩이와 함께 W-9를 맞는다.
@@ -535,8 +542,8 @@ mod tests {
     #[test]
     fn the_board_goes_up_even_when_skipped() {
         let mut w = World::wild(crate::wild::TRAILHEAD, Some('2'));
-        let c = home(&w);
-        let mut c2 = home(&w);
+        let c = home(&w, lore::Folk::Bori);
+        let mut c2 = home(&w, lore::Folk::Bori);
         play(&mut w, c);
         assert!(!w.board_down);
         let skip = Actions {
@@ -595,8 +602,10 @@ mod tests {
             play(&mut w, c);
         }
         w.adv.lore = lore::Lore::default();
-        let c = home(&w);
-        play(&mut w, c);
+        for by in [lore::Folk::Bori, lore::Folk::Momo, lore::Folk::Rami] {
+            let c = home(&w, by);
+            play(&mut w, c);
+        }
         for t in 0..2 {
             let c = rami_board(&w, t);
             play(&mut w, c);

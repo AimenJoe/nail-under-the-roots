@@ -136,6 +136,13 @@ impl World {
         }
         w.nest = nest;
         w.wild_marks = p.marks.clone();
+        w.way_paths = r.way_paths();
+        w.way_cells = r
+            .ways
+            .iter()
+            .flat_map(|way| wild::cells_of(r.rows, way.mark))
+            .map(|c| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32))
+            .collect();
         // 갈대 칸도 수다의 자리(0369 `water_reeds` — 갈대밭 곁에서 한 번). 지도 글자로는 셀 수 없이 많아 여기서만 붙인다.
         w.wild_marks.extend(
             wild::cells_of(r.rows, wild::REED_MARK)
@@ -549,9 +556,22 @@ impl World {
         next.apply_facts();
         next.player.pos = at;
         next.player.prev_pos = at;
+        // 건너온 길목: 포포는 그쪽(플레이어 뒤)에서 따라 들어오고, 그 길목으로는 앞서 가지 않는다.
+        let behind = next.adv.region.and_then(|r| {
+            REGIONS[r]
+                .way_centers()
+                .into_iter()
+                .filter(|c| c.distance(at) < t::TAIL_LEAD_R)
+                .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
+        });
+        next.trail.behind = behind;
         if let Some(npc) = next.npc.as_mut() {
-            // 포포는 곁에서 함께 건너온다.
-            npc.pos = at + vec2(-24.0, 4.0);
+            // 포포는 곁에서 함께 건너온다 — 건너온 쪽(뒤)에서.
+            npc.pos = match behind {
+                Some(b) => at + (b - at).clamp_length_max(20.0) + vec2(0.0, 4.0),
+                None => at + vec2(-24.0, 4.0),
+            };
+            npc.prev_pos = npc.pos;
         }
         // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
         next.hand = self.hand;
@@ -717,6 +737,14 @@ impl World {
         if self.player.on_foot() {
             self.trail.leave(pp);
         }
+        // 건너온 길목 곁을 떠났으면 그 길목도 다시 볼거리다(돌아갈 때는 앞서 간다).
+        if self
+            .trail
+            .behind
+            .is_some_and(|b| b.distance(pp) > t::TAIL_LEAD_R * 1.5)
+        {
+            self.trail.behind = None;
+        }
         // 읽는 중(0342): 곁으로 가서 적시고 만진다. 말이 끝난 뒤 플레이어가 멀어지면 다시 뒤따른다.
         if let Some(mut r) = self.reading {
             if r.told && pp.distance(r.at) > t::READ_LEAVE_R {
@@ -790,7 +818,13 @@ impl World {
             .map(|p| p.rect.center())
             .collect();
         if let Some(r) = self.adv.region {
-            out.extend(REGIONS[r].way_centers());
+            let behind = self.trail.behind;
+            out.extend(
+                REGIONS[r]
+                    .way_centers()
+                    .into_iter()
+                    .filter(|c| Some(*c) != behind),
+            );
         }
         // 야영 자리(0333): 포포가 먼저 가서 좌판 펼 자리에 선다.
         out.extend(self.camps());

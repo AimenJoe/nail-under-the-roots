@@ -78,6 +78,23 @@ fn site_life(look: Look, at: Vec2, a: f32, t: f32) {
     }
 }
 
+/// 일시정지 지도 탭의 들판 지도 카메라(왼쪽 위, 게임 px): 지금 자리를 가운데에 두고 둘러본 만큼(`look`) 비킨다,
+/// 종이 밖으로는 안 나간다.
+pub fn inset_cam(r: Rect, here: usize, look: Vec2) -> Vec2 {
+    inset_raw(r, here, look).round()
+}
+
+fn inset_raw(r: Rect, here: usize, look: Vec2) -> Vec2 {
+    let size = vec2(r.w, r.h).min(vec2(atlas::W, atlas::H));
+    (SITES[here].at - size / 2.0 + look).clamp(Vec2::ZERO, vec2(atlas::W, atlas::H) - size)
+}
+
+/// 종이 끝에 막힌 만큼을 버린 둘러보기(반올림하지 않는다 — 천천히 끈 소수점이 남아야 움직인다).
+pub fn inset_look(r: Rect, here: usize, look: Vec2) -> Vec2 {
+    let size = vec2(r.w, r.h).min(vec2(atlas::W, atlas::H));
+    inset_raw(r, here, look) - (SITES[here].at - size / 2.0)
+}
+
 impl Renderer {
     /// 구운 종이(기록이 바뀔 때만 다시 굽는다).
     fn atlas_paper_for(&self, lore: &Lore) -> std::cell::Ref<'_, Option<(Lore, Texture2D)>> {
@@ -94,12 +111,18 @@ impl Renderer {
 
     /// 일시정지 지도 탭의 들판 지도(읽기만): 종이를 제 크기로 칸 `r`(UI 논리 좌표 = 게임 px)에 오려 붙이고, 자리 `here`를
     /// 가운데에 + 그 자리에 붉은 핀. 돌려주는 값은 종이의 왼쪽 위(칸 왼쪽 위가 종이의 어디인가) — 이름은 앱이 적는다.
-    pub fn draw_atlas_inset(&self, ui: &Ui, lore: &Lore, r: Rect, here: usize, time: f32) -> Vec2 {
+    pub fn draw_atlas_inset(
+        &self,
+        ui: &Ui,
+        lore: &Lore,
+        r: Rect,
+        here: usize,
+        look: Vec2,
+        time: f32,
+    ) -> Vec2 {
         let size = vec2(r.w, r.h).min(vec2(atlas::W, atlas::H));
         let focus = SITES[here].at;
-        let cam = (focus - size / 2.0)
-            .clamp(Vec2::ZERO, vec2(atlas::W, atlas::H) - size)
-            .round();
+        let cam = inset_cam(r, here, look);
         let at = vec2(r.x, r.y);
         let paper = self.atlas_paper_for(lore);
         let Some((_, tex)) = paper.as_ref() else {

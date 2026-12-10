@@ -121,12 +121,11 @@ impl World {
         }
     }
 
-    /// 플레이어가 맞혔다(손 타격, 탄 빼고): 박자 맞춘 타면 손 칸이 차고, 동행이 곁이면 맞은 적을 이어 찬다.
+    /// 플레이어가 맞혔다(손 타격, 탄 빼고): 손 칸이 차고(박자 맞춘 타면 더), 동행이 곁이면 맞은 적을 이어 찬다.
     pub(super) fn together_on_hit(&mut self, at: Vec2, on_beat: bool) {
         let Some(mut c) = self.companion else { return };
-        if on_beat {
-            self.hand.add(t::HAND_BEAT);
-        }
+        self.hand
+            .add(t::HAND_HIT + if on_beat { t::HAND_BEAT } else { 0.0 });
         if c.follow_cd <= 0.0
             && !c.busy()
             && c.dash.is_none()
@@ -149,6 +148,10 @@ impl World {
     /// 적 틱 뒤: 동행이 걷고(곁 자리로), 이어 치러 달려가 차고, 함께 치기의 차기를 한다.
     pub(super) fn tick_companion(&mut self, dt: f32, deaths: &mut Vec<(Vec2, Kind)>) {
         let Some(mut c) = self.companion else { return };
+        // 곁에 있기만 해도 손 칸이 조금씩 찬다(0379) — 함께 치는 동안·디딤돌에 앉은 동안은 빼고.
+        if !c.busy() && !self.companion_seated() {
+            self.hand.add(t::HAND_IDLE * dt);
+        }
         c.prev_pos = c.pos;
         c.follow_cd = (c.follow_cd - dt).max(0.0);
         c.pose = (c.pose - dt).max(0.0);
@@ -273,6 +276,7 @@ impl World {
         let Some(e) = hit else { return };
         let dir = (e.pos - from).normalize_or(vec2(1.0, 0.0));
         e.hurt(t::COMP_FOLLOW_DMG, dir, t::COMP_FOLLOW_KNOCK, 0.15);
+        self.hand.add(t::HAND_FOLLOW);
         self.juice.audio.play(sfx::Id::EnemyHit);
         spray(&mut self.juice.fx, e.pos, dir, 4, HAND_GLOW, 90.0);
         if !e.alive {

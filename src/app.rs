@@ -485,6 +485,8 @@ pub struct App {
     bestiary_page: usize,
     /// 지도 탭에서 보는 층(0316).
     map_layer: usize,
+    /// 지도 탭 "들판 지도"를 둘러본 만큼(게임 px, 지금 자리에서 비킨 것 — ◆4 사장 "일시정지 메뉴에서도 드래그 가능했으면").
+    map_look: Vec2,
     help_cursor: usize,
     help_page: usize,
     /// 상태 탭을 내린 만큼(논리 px)과 내릴 수 있는 끝. 끝은 그릴 때 잰다.
@@ -726,6 +728,7 @@ impl App {
             bestiary_cursor: 0,
             bestiary_page: 0,
             map_layer: 0,
+            map_look: Vec2::ZERO,
             help_cursor: 0,
             help_page: 0,
             status_scroll: 0.0,
@@ -1266,6 +1269,7 @@ impl App {
             self.pause_tab = TAB_MAP;
             // 지도 키는 늘 "이곳"부터(0316).
             self.map_layer = 0;
+            self.map_look = Vec2::ZERO;
         }
     }
 

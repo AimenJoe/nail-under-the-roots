@@ -308,6 +308,10 @@ pub struct World {
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
     pub wild_marks: Vec<(char, Vec2)>,
+    /// 이 들판 지역의 길목 칸(지도 끝의 `<`·`>`·`^`·`v` 등) — 숲 가장자리 나무가 길목을 막아 보이지 않게 비운다(◆4).
+    pub way_cells: Vec<(i32, i32)>,
+    /// 길목으로 나가는 흙길(굽기의 길 선분, `wild::Region::way_paths`).
+    pub way_paths: Vec<(Vec2, Vec2)>,
     /// 포포가 읽고 있는 것(0342): 곁으로 가서 손을 적시고 만진다 — 다 읽으면 `AdvEvent::Read`.
     pub reading: Option<crate::wild::Reading>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
@@ -462,6 +466,8 @@ impl World {
             chatter: Default::default(),
             nest: None,
             wild_marks: Vec::new(),
+            way_cells: Vec::new(),
+            way_paths: Vec::new(),
             reading: None,
             guard: None,
             drift: None,

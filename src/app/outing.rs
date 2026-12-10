@@ -64,6 +64,9 @@ impl App {
                 }
             }
             CampThing::Sign => {
+                // 마을 모습은 기록의 함수다(0307 R41) — 개발 줄이나 이어하기로 들판에서 시작했으면 들고 나온 모습이 없어
+                // 표지가 제자리였다(◆4 사장 "마을로 돌아가기는 제자리"). 떠나기 직전에 기록에서 다시 만든다.
+                self.world.adv.left_village = Some(self.village_state());
                 if let Some(way) = SITES[atlas::VILLAGE].enter {
                     self.world.atlas_enter(way);
                 }
@@ -226,6 +229,10 @@ impl App {
     /// 2장 들판의 모습을 기록에 맞춘다(0342): 누가 서 있고 무엇이 아직 읽을 것인가(`lore::Lore::of`).
     pub(super) fn sync_lore(&mut self) {
         self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        // 들판에 나가 있으면 돌아갈 마을의 모습도 기록에서(마을로 가는 길목·표지가 쓴다).
+        if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
+            self.world.adv.left_village = Some(self.village_state());
+        }
         // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
         self.world.sync_companion();
         // 한 번 한 수다는 런을 넘어 다시 하지 않는다(0357) — 기록이 정본, 월드는 사본만.
@@ -261,7 +268,7 @@ impl App {
             }
             Meet::MomoFirst => cutscene::hill_momo(&self.world),
             Meet::MomoHerd => cutscene::herd_open(&self.world),
-            Meet::Home => cutscene::hill_home(&self.world),
+            Meet::Home => cutscene::hill_home(&self.world, who),
             Meet::DuduChat => {
                 self.folk_n += 1;
                 cutscene::hill_dudu_chat(&self.world, self.folk_n - 1)
