@@ -125,7 +125,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the new character fights the same cute animal enemies with headbutts and by rolling into them, using the same stylized hit effects as before. There is no blood or gore; the IARC answers are unchanged.
 
     - Characters: Kongi, an armadillo met at the end of the third path, can be chosen as a fourth playable character after the player frees Kongi.
-    - Moves: headbutt combo and charged headbutt; a curl that bounces attacks and projectiles back; a rolling special that bounces off walls.
+    - Moves: headbutt combo and charged headbutt; a curl that bounces attacks and projectiles back and shoves nearby enemies away when it ends (no damage); a rolling special that bounces off walls.
     - Items: five helmets and three charms used only by Kongi, a Kongi branch on the talent tree, two journal goals.
     - Story: new dialogue lines and an ending scene for runs played as Kongi.
     - Dialogue: two neighbor lines changed to past tense; character portraits no longer cover the speaker's name.
