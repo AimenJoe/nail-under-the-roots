@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 웹뷰 개발판 셸(docs/decisions/0376). 개발판 웹(dev 별칭)을 앱 안의 WebView로 띄운다 — 게임 코드는 매번 웹에서 받으니
+     APK를 다시 깔지 않아도 최신 개발판이 돈다. 네이티브 개발판(io.github.aimenjoe.dev.nail)·운영판과 나란히 깔린다.
+     빌드는 Gradle 없이 tools/android/webview_apk.sh(aapt2 → javac → d8 → apksigner), CI는 build-android-web.yml.
+     아이콘은 네이티브 판의 android/res를 같이 쓴다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.aimenjoe.dev.nailweb"
+>
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 패드 필수인 핸드헬드에서도 깔리게: 터치 화면을 요구하지 않는다(네이티브 판과 같다). -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:label="Naïl dev (web)"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:isGame="true"
+        android:enableOnBackInvokedCallback="true"
+        android:appCategory="game"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
