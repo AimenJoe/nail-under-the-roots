@@ -1601,6 +1601,8 @@ pub(super) fn draw_fx(w: &World) {
             }
             // 깨진 밑동은 바닥 높이 — 정렬 그리기 전에 `draw_wrecks`가 그렸다.
             FxKind::Wreck { .. } => {}
+            // 화면 굽힘은 올리는 패스가(`render/shock.rs`).
+            FxKind::Shock { .. } => {}
             // 벤 풀잎: 길쭉한 세 점이 돈다(눕기·비스듬·서기). 땅에 닿으면 누운 채 옅어진다. 바닥엔 작은 그림자.
             FxKind::Blade { color, z, turn, .. } => {
                 let a = if p > 0.7 { (1.0 - p) / 0.3 } else { 1.0 };

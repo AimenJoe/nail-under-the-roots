@@ -32,6 +32,7 @@ pub mod minimap;
 pub mod node_icon;
 mod props;
 mod shadow;
+mod shock;
 mod sorted;
 mod wild;
 pub use actors::*;
@@ -145,7 +146,13 @@ pub struct Renderer {
     descent_clock: f32,
     /// 걷는 지도의 종이(0343): 기록의 지도 모습이 같으면 다시 굽지 않는다.
     atlas_paper: std::cell::RefCell<Option<(crate::atlas::Lore, Texture2D)>>,
+    /// 화면을 휘는 충격 고리(0382): 재질과 이번 프레임의 고리들(`begin_world`가 채우고 `present`가 쓴다).
+    shock: Option<Material>,
+    shocks: [Vec4; shock::SHOCKS],
 }
+
+/// 충격 고리 셰이더가 텍스처 좌표의 위아래를 뒤집어 렌더 타깃 점 좌표(위가 0)로 읽는가(`flip_y`로 올리는 타깃).
+const SHOCK_FLIP: f32 = 1.0;
 
 /// 한 프레임에 지도를 굽는 시간(초). 굽는 동안 화면은 검정이라 프레임이 조금 길어져도 보이지 않는다.
 /// 짧게 자를수록 검정이 길어진다(브라우저 굽기 ≈ 0.15초 → 12ms면 13프레임쯤).
@@ -192,6 +199,8 @@ impl Renderer {
             lamp_shade: lamp_shade_material(),
             descent_clock: 0.0,
             atlas_paper: std::cell::RefCell::new(None),
+            shock: shock::shock_material(),
+            shocks: [Vec4::ZERO; shock::SHOCKS],
         }
     }
 
@@ -391,6 +400,9 @@ impl Renderer {
         self.subpixel = cam - whole;
         self.cam.target = whole + center + shake;
         self.view_origin = whole + shake;
+        self.shocks = w
+            .map(|w| shock::collect(w, self.view_origin, shake_mul))
+            .unwrap_or([Vec4::ZERO; shock::SHOCKS]);
         set_camera(&self.cam);
         let Some(w) = w else {
             clear_background(BG);
@@ -667,6 +679,19 @@ impl Renderer {
         let y = ((screen_height() * d - ph) / 2.0).floor() / d;
         // 카메라 소수점만큼 기기 px로 민다(정수 기기 px로 반올림: 배율 4면 게임 px의 1/4 단위로 부드럽게).
         let shift = (self.subpixel * ps).round() / d;
+        let bend = self
+            .shock
+            .as_ref()
+            .filter(|_| self.shocks.iter().any(|s| s.w > 0.0));
+        if let Some(m) = bend {
+            m.set_uniform("Size", vec2(rw(), rh()));
+            m.set_uniform("Flip", SHOCK_FLIP);
+            m.set_uniform("Width", t::SHOCK_WIDTH);
+            for (i, s) in self.shocks.iter().enumerate() {
+                m.set_uniform(&format!("S{i}"), *s);
+            }
+            gl_use_material(m);
+        }
         draw_texture_ex(
             &self.rt.texture,
             x - shift.x,
@@ -679,6 +704,9 @@ impl Renderer {
                 ..Default::default()
             },
         );
+        if bend.is_some() {
+            gl_use_default_material();
+        }
         // 1px 여분이 화면 칸 밖(오른쪽·아래 레터박스)으로 나온 것을 덮는다.
         let (sw, sh) = (screen_width(), screen_height());
         draw_rectangle(x + dw, 0.0, sw - x - dw, sh, BLACK);

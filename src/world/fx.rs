@@ -57,6 +57,11 @@ pub enum FxKind {
         turn: u8,
         flip: bool,
     },
+    /// 화면을 휘는 충격 고리(0382, PoE의 화면 굽힘): 그림이 아니라 올리는 패스가 `r1`까지 퍼지는 고리 자리의 점을
+    /// 통째로 민다(`render::shock`). 월드는 자리만 낸다 — `draw_fx`는 건너뛴다.
+    Shock {
+        r1: f32,
+    },
 }
 
 pub struct Fx {
@@ -206,6 +211,17 @@ pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx
         time: 0.0,
         dur: vfx.dur(),
         kind: FxKind::Sheet { vfx, turn, flip },
+    }
+}
+
+/// 화면을 휘는 충격 고리 하나(0382).
+pub(crate) fn shock(pos: Vec2, r1: f32, dur: f32) -> Fx {
+    Fx {
+        pos,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur,
+        kind: FxKind::Shock { r1 },
     }
 }
 
@@ -376,6 +392,7 @@ impl World {
                     self.juice.fx[i].kind,
                     FxKind::Ring { .. }
                         | FxKind::Wreck { .. }
+                        | FxKind::Shock { .. }
                         | FxKind::Sheet {
                             vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
                             ..

@@ -119,6 +119,9 @@ pub(super) fn draw_reed_row(w: &World, cx: i32, cy: i32, row: u8) {
     let x0 = cx as f32 * 16.0;
     let base = cy as f32 * 16.0 + 8.0 * (row as f32 + 1.0) - 1.0;
     let boat = w.pilot.map(|p| p.pos);
+    if draw_reed_clump(w, cx, cy, row, base, boat) {
+        return;
+    }
     for i in 0..5 {
         let h = hash(cx, cy, 400 + row as i32 * 8 + i);
         let x = x0 + 1.0 + i as f32 * 3.0 + (h & 1) as f32;
@@ -154,6 +157,90 @@ pub(super) fn draw_reed_row(w: &World, cx: i32, cy: i32, row: u8) {
         }
     }
 }
+
+/// 갈대 포기 그림(`art::WATER2_REED`, 0382): 한 줄에 한 포기, 위로 갈수록 기우는 살랑임·배가 지나면 비켜 눕기는 옛 줄기와
+/// 같다 — 그림을 두 줄 띠로 잘라 띠마다 옆으로 민다(점 크기는 그대로). 그림이 없으면 false.
+fn draw_reed_clump(w: &World, cx: i32, cy: i32, row: u8, base: f32, boat: Option<Vec2>) -> bool {
+    use crate::art::{WATER2_BOX, WATER2_REED as REED};
+    let (_, rw, rh) = WATER2_BOX[REED as usize];
+    let h = hash(cx, cy, 400 + row as i32 * 8);
+    let x = cx as f32 * 16.0 + 8.0 + ((h & 3) as f32 - 1.5) + row as f32 * 2.0 - 1.0;
+    let mut lean = (w.time * 1.2 + x * 0.3 + cy as f32).sin() * 0.8;
+    if let Some(b) = boat {
+        let d = vec2(x - b.x, (base - b.y) * 1.5);
+        let r = d.length();
+        if r < 22.0 {
+            lean += d.x.signum() * 4.0 * (1.0 - r / 22.0);
+        }
+    }
+    let flip = h & 4 != 0;
+    let top = base - rh + 1.0;
+    let mut y = 0.0;
+    while y < rh {
+        let band = (y, (y + 2.0).min(rh));
+        let f = 1.0 - (y + 1.0) / rh;
+        let dx = (lean * 1.5 * f * f).round();
+        let at = vec2((x - (rw / 2.0).floor() + dx).round(), top + y);
+        if !crate::art::draw_water2_band(REED, band, at, band.1 - band.0, flip) {
+            return false;
+        }
+        y += 2.0;
+    }
+    draw_waterline(
+        w,
+        vec2(x, base + 1.0),
+        4.0,
+        (cx * 7 + cy * 3 + row as i32) as f32,
+    );
+    true
+}
+
+/// 물에 선 것의 밑(0382, PoE의 "접촉 지우기"를 도트로 — KB `reference/rendering/path-of-exile-renderer-sannikov.md`):
+/// 그림의 맨 아래 한 줄을 물빛으로 덮어 잠긴 것처럼 하고(물마루 몇 점은 거품), 그 아래에 젖은 어두운 테 한 줄,
+/// 양옆엔 찰랑이는 거품 조각. 물에 붙인 스티커처럼 보이던 것(둑 통나무·다리·갈대)을 물에 꽂힌 것으로. 불투명 색만.
+/// `feet`는 그림의 아래 가장자리(맨 아래 줄은 `feet.y - 1`), `half`는 덮을 반 너비, `seed`는 물결 위상.
+pub(super) fn draw_waterline(w: &World, feet: Vec2, half: f32, seed: f32) {
+    let deep = w
+        .room
+        .deep
+        .iter()
+        .any(|d| (feet.x - d.x).abs() <= 8.0 && (feet.y - 1.0 - d.y).abs() <= 8.0);
+    let (lip, rim) = if deep {
+        (WATER_LIP_DEEP, WATER_RIM_DEEP)
+    } else {
+        (WATER_LIP, WATER_RIM)
+    };
+    let t = w.time;
+    let (fx, fy) = (feet.x.round(), feet.y.round());
+    let half = half.round();
+    for i in -half as i32..=half as i32 {
+        let x = fx + i as f32;
+        // 물마루: 천천히 옆으로 흐르는 물결의 꼭대기만 밝다(KB — 물결 마루에만 빛).
+        let crest = (x * 0.55 + t * 1.6 + seed).sin() > 0.6;
+        draw_rectangle(x, fy - 1.0, 1.0, 1.0, if crest { FOAM } else { lip });
+        if i.abs() < half as i32 {
+            draw_rectangle(x, fy, 1.0, 1.0, rim);
+        }
+    }
+    // 양옆에서 밀려왔다 물러나는 거품 조각(길이 0..2, 양쪽이 엇갈린다).
+    for side in [-1.0f32, 1.0] {
+        let lap = ((t * 2.2 + seed + side).sin() * 1.5 + 1.0).round().max(0.0);
+        if lap > 0.0 {
+            let x0 = if side < 0.0 {
+                fx - half - lap
+            } else {
+                fx + half + 1.0
+            };
+            draw_rectangle(x0, fy - 1.0, lap, 1.0, FOAM);
+        }
+    }
+}
+
+/// 물에 잠긴 줄의 물빛(굽기 `terrain::water_px`의 얕은 MID·깊은 D_MID)과 그 아래 젖은 테(RIM·D_RIM).
+const WATER_LIP: Color = Color::new(46.0 / 255.0, 100.0 / 255.0, 118.0 / 255.0, 1.0);
+const WATER_LIP_DEEP: Color = Color::new(26.0 / 255.0, 62.0 / 255.0, 82.0 / 255.0, 1.0);
+const WATER_RIM: Color = Color::new(24.0 / 255.0, 44.0 / 255.0, 56.0 / 255.0, 1.0);
+const WATER_RIM_DEEP: Color = Color::new(14.0 / 255.0, 30.0 / 255.0, 42.0 / 255.0, 1.0);
 
 /// 숲 가장자리 나무(0344): 들판(2장)의 두꺼운 바깥 벽 중 바닥에 닿은 칸에 팩의 둥근 나무를 드문드문 세운다 —
 /// 잎 무늬 벽만으로는 납작했다(사장 ◆1 "디테일이 없음 — 에셋을 더 활용"). 밑동은 벽 칸 안이라 걷는 길을 막지 않는다.
@@ -452,10 +539,13 @@ const ROPE: Color = Color::new(0.86, 0.74, 0.46, 1.0);
 fn draw_cargo(w: &World, g: &crate::wild::Guard) {
     const SACKS: [(f32, f32); 4] = [(-6.0, -3.0), (5.0, -4.0), (-1.0, 1.0), (8.0, 2.0)];
     let c = g.at.round();
-    // 판자 깔개(가로 판 셋, 틈은 어둡게).
-    draw_rectangle(c.x - 14.0, c.y - 2.0, 28.0, 9.0, SACK_EDGE);
-    for i in 0..3 {
-        draw_rectangle(c.x - 13.0, c.y - 1.0 + i as f32 * 3.0, 26.0, 2.0, PLANK);
+    // 판자 깔개(가로 판 셋, 틈은 어둡게) — 그림(0382)이 있으면 그림.
+    let art = crate::art::draw_water2_art(crate::art::WATER2_PALLET, c + vec2(0.0, 7.0), false, 0);
+    if !art {
+        draw_rectangle(c.x - 14.0, c.y - 2.0, 28.0, 9.0, SACK_EDGE);
+        for i in 0..3 {
+            draw_rectangle(c.x - 13.0, c.y - 1.0 + i as f32 * 3.0, 26.0, 2.0, PLANK);
+        }
     }
     let shake = if g.shaken < 0.4 {
         ((w.time * 40.0).sin() * 1.5).round()
@@ -466,6 +556,16 @@ fn draw_cargo(w: &World, g: &crate::wild::Guard) {
     spots.sort_by(|a, b| a.1.total_cmp(&b.1));
     for (dx, dy) in spots {
         let p = vec2((c.x + dx + shake).round(), (c.y + dy).round());
+        if art
+            && crate::art::draw_water2_art(
+                crate::art::WATER2_SACK,
+                p + vec2(0.0, 4.0),
+                *dx > 0.0,
+                0,
+            )
+        {
+            continue;
+        }
         // 자루: 테두리 → 몸 → 밝은 어깨 → 묶은 끈 → 끈 위로 비죽 나온 도토리.
         draw_rectangle(p.x - 4.0, p.y - 4.0, 8.0, 8.0, SACK_EDGE);
         draw_rectangle(p.x - 5.0, p.y - 2.0, 10.0, 5.0, SACK_EDGE);
@@ -1344,6 +1444,9 @@ pub(super) fn draw_kit(w: &World, k: usize, at: Vec2) {
 /// 돌 둘. 수관 마을의 흥정에 쓰일 것(`regions.md`).
 pub(super) fn draw_branch_heap(feet: Vec2) {
     let c = feet.round();
+    if crate::art::draw_water2_art(crate::art::WATER2_HEAP, c + vec2(0.0, 3.0), false, 0) {
+        return;
+    }
     for dx in [-8.0, 7.0] {
         draw_rectangle(c.x + dx - 2.0, c.y + 1.0, 5.0, 3.0, BRANCH_DARK);
     }
@@ -2466,11 +2569,9 @@ pub(super) fn draw_lodge_ground(w: &World) {
         return;
     };
     for (c, ew) in &l.bridges {
-        draw_bridge(*c, *ew);
+        draw_bridge(w, *c, *ew);
     }
-    for c in &l.piles {
-        draw_pile(*c);
-    }
+    draw_piles(w, &l.piles);
     for tr in &l.trunks {
         draw_trunk(tr);
     }
@@ -2570,8 +2671,18 @@ pub(super) fn draw_pillar(w: &World, at: Vec2) {
 }
 
 /// 물 위의 다리 한 칸: 구른 쪽을 가로지르는 짧은 통나무 셋(통나무 길처럼 이어진다).
-fn draw_bridge(c: Vec2, ew: bool) {
+fn draw_bridge(w: &World, c: Vec2, ew: bool) {
     let c = c.round();
+    // 그림(0382)은 남북으로 누운 통나무 셋(마구리가 앞) — 동서로 굴렀을 때 그대로, 남북이면 돌려 눕힌다.
+    if crate::art::draw_water2_art(
+        crate::art::WATER2_BRIDGE,
+        c + vec2(0.0, 7.0),
+        false,
+        u8::from(!ew),
+    ) {
+        draw_waterline(w, c + vec2(0.0, 7.0), 6.0, c.x * 0.1);
+        return;
+    }
     for k in 0..3 {
         let o = -6.0 + k as f32 * 5.0;
         if ew {
@@ -2585,6 +2696,43 @@ fn draw_bridge(c: Vec2, ew: bool) {
             draw_rectangle(c.x - 8.0, c.y + o - 2.0, 2.0, 4.0, LOG_END);
         }
     }
+}
+
+/// 통나무 더미 칸들: 나란한 두 칸마다 둑 통나무 벽 그림 하나(`art::WATER2_DAM`, 0382), 짝이 없거나 그림이 없으면 칸마다 코드 그림.
+fn draw_piles(w: &World, cells: &[Vec2]) {
+    let mut left: Vec<Vec2> = cells.to_vec();
+    left.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    let mut i = 0;
+    while i < left.len() {
+        let c = left[i];
+        let pair = left
+            .get(i + 1)
+            .is_some_and(|n| n.y == c.y && (n.x - c.x - 16.0).abs() < 0.5);
+        if pair {
+            let mid = (c + vec2(8.0, 0.0)).round();
+            if crate::art::draw_water2_art(crate::art::WATER2_DAM, mid + vec2(0.0, 7.0), false, 0) {
+                if wet_near(w, mid) {
+                    draw_waterline(w, mid + vec2(0.0, 7.0), 14.0, mid.x * 0.1);
+                }
+                i += 2;
+                continue;
+            }
+        }
+        draw_pile(c);
+        i += 1;
+    }
+}
+
+/// 이 자리 곁(한 칸 안)에 물이 있는가: 물 칸이거나 다루네 마당의 물이 반 넘게 찼다.
+fn wet_near(w: &World, p: Vec2) -> bool {
+    let near = |c: &Vec2| (p.x - c.x).abs() <= 17.0 && (p.y - c.y).abs() <= 17.0;
+    w.room.water_cells().any(|c| near(&c))
+        || w.lodge.as_ref().is_some_and(|l| {
+            l.flood
+                .basins
+                .iter()
+                .any(|b| b.level() > 0.5 && b.cells.iter().any(near))
+        })
 }
 
 /// 통나무 더미 한 칸: 둘 깔고 하나 얹은 짧은 통나무(마구리가 보인다).
@@ -2602,6 +2750,9 @@ fn draw_pile(c: Vec2) {
 fn draw_trunk(tr: &crate::wild::Trunk) {
     let r = tr.rect();
     let ew = tr.dir.x.abs() > 0.5;
+    if draw_trunk_art(tr, ew) {
+        return;
+    }
     draw_rectangle(
         r.x.round(),
         r.y.round(),
@@ -2669,6 +2820,59 @@ fn draw_trunk(tr: &crate::wild::Trunk) {
     draw_circle(tip.x - 1.0, tip.y - 1.0, 7.0, leaf);
     draw_circle(tip.x - 3.0, tip.y - 3.0, 3.0, lit);
     draw_circle(tip.x + 3.0, tip.y + 1.0, 2.0, lit);
+}
+
+/// 쓰러진 나무 그림(`art::WATER2_TREE`, 0382 — 밑동이 왼쪽): 넘어간 쪽으로 돌린다(동 그대로·서 뒤집기·남 시계 방향·북 반대).
+/// 밑동 마구리 ~ 잎 끝이 옛 코드 그림의 자리(`Trunk::rect` 앞끝 ~ 잎 덩어리 끝)와 같다. 갓 넘어지면 들썩인다.
+fn draw_trunk_art(tr: &crate::wild::Trunk, ew: bool) -> bool {
+    use crate::art::{WATER2_BOX, WATER2_TREE};
+    let (_, len, tall) = WATER2_BOX[WATER2_TREE as usize];
+    let near = t::BEAVER_FELL_START - t::BEAVER_FELL_R * 0.6;
+    let mid = tr.from + tr.dir * (near + len * 0.5);
+    let (flip, quarter) = match (ew, tr.dir.x > 0.0, tr.dir.y > 0.0) {
+        (true, true, _) => (false, 0),
+        (true, false, _) => (true, 0),
+        (false, _, true) => (false, 1),
+        (false, _, false) => (false, 3),
+    };
+    let bob = if tr.age < 0.3 {
+        ((tr.age * 30.0).sin() * 1.5).round()
+    } else {
+        0.0
+    };
+    let bh = if ew { tall } else { len };
+    let feet = mid + vec2(0.0, (bh / 2.0).floor() + bob);
+    crate::art::draw_water2_art(WATER2_TREE, feet, flip, quarter)
+}
+
+/// 굴러오는 통나무 앞모습 그림(`art::WATER2_LOG_END`, 0382): 원본은 짧은 통나무라 위 껍질 띠(`LOG_END_BARK` 줄)를 늘여
+/// 옛 코드 그림의 길이(남북 `2 × hl + 2`)에 맞춘다 — 아래 마구리는 그대로. 구르는 것은 몇 px마다 좌우로 뒤집기 + 1px 들썩임.
+fn draw_log_end_art(c: Vec2, hl: f32, spin: f32) -> bool {
+    use crate::art::{WATER2_BOX, WATER2_LOG_END as END};
+    /// 위 둥근 끝(0..3) · 늘이는 껍질(3..6) · 마구리(6..) — 그림의 줄.
+    const LOG_END_BARK: (f32, f32) = (3.0, 6.0);
+    let (_, w, h) = WATER2_BOX[END as usize];
+    let flip = (spin * 0.4) as i32 % 2 == 1;
+    let bob = if spin.rem_euclid(4.0) < 2.0 {
+        0.0
+    } else {
+        -1.0
+    };
+    let left = c.x - (w / 2.0).floor();
+    let top = c.y - hl - 2.0 + bob;
+    let bottom = c.y + hl + bob;
+    let cap = LOG_END_BARK.0;
+    let end = h - LOG_END_BARK.1;
+    let stretch = (bottom - top + 1.0) - cap - end;
+    crate::art::draw_water2_band(END, (0.0, cap), vec2(left, top), cap, flip)
+        && crate::art::draw_water2_band(END, LOG_END_BARK, vec2(left, top + cap), stretch, flip)
+        && crate::art::draw_water2_band(
+            END,
+            (LOG_END_BARK.1, h),
+            vec2(left, top + cap + stretch),
+            end,
+            flip,
+        )
 }
 
 /// 비버네 집(3×2 칸): 잔가지·통나무를 쌓은 둥근 언덕 + 가운데 아래 문 구멍. 문틈의 작은 눈 셋은 가끔 깜박인다
@@ -2752,6 +2956,9 @@ pub(super) fn draw_lodge_logs(w: &World) {
 fn draw_log_upright(c: Vec2, spin: f32) {
     let c = c.round();
     let (hl, ht) = (t::BEAVER_LOG_HALF, t::BEAVER_LOG_R - 1.0);
+    if draw_log_end_art(c, hl, spin) {
+        return;
+    }
     draw_rectangle(
         c.x - ht - 1.0,
         c.y - hl + 2.0,

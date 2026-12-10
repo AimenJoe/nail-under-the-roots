@@ -114,6 +114,11 @@ eyes, purple threads or anything scary. Never blue as the main color.
     `Illust::WaterGate`(W-7을 만들 때 튼다). 콩이가 화면 높이의 절반 아래까지 내려와 대화창에 반쯤 걸린다 — W-7은 이 그림
     동안 내레이션 한 줄뿐이라 그대로 둔다(줄이 늘면 그때 판정).
 
+- 6-1·6-2·6-3·4-4 받음(2026-12-10, ✦ 지움 — **0382**): `water_big2_v1.png`·`water_small2_v1.png`·`kongi_step_v1.png`·`water_tooth_v2.png`
+  → `water2_ai.py`(64칸 열 장) → `assets/art/water2.png`. 쓰러진 나무·둑 통나무 벽·걷어 쌓은 가지·자루·짐 깔판·갈대 포기·통나무 끝·
+  물 위 다리·콩이 디딤돌 둘을 넣었다. **큰 배**(갑판이 싸우는 자리라 늘이면 점 크기가 섞인다)와 **장대**(비스듬한 1점 선)는 코드 그림 그대로.
+  이빨 v2는 끌 모양으로 읽힌다 — 부탁 물건·장신구를 만들 때 옮긴다.
+
 ### 4-4. 비버 이빨 조각 다시 → `sprites/water_tooth_v2.png`
 새 대화. 첨부: ① `sprites/ref/ref_hub_style.png`(그림체만).
 ```

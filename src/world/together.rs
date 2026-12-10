@@ -412,6 +412,7 @@ impl World {
 fn together_impact(juice: &mut Juice, p: Vec2, dir: Vec2, dust: Color) {
     juice.audio.play(sfx::Id::Impact);
     juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
+    juice.fx.push(shock(p, t::SHOCK_R, t::SHOCK_TIME));
     juice.fx.push(sheet(
         p + dir.normalize_or_zero() * 10.0,
         crate::vfx::Vfx::Impact,

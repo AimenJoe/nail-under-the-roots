@@ -677,6 +677,16 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 }
                 // 콩이(0371): 나루에선 서 있고, 둑 허리의 마지막 턱에선 몸을 말고 앉아 있다(디딤돌 — 공 칸).
                 crate::lore::Folk::Kongi if w.adv.region == Some(crate::wild::DAM) => {
+                    // 디딤돌 그림(0382): 곁에 서면 눌린 채 한쪽 눈을 뜬다(밟고 오를 참).
+                    let on = w.player.pos.distance(at) < t::KONGI_STEP_NEAR;
+                    let frame = if on {
+                        art::WATER2_STEP_ON
+                    } else {
+                        art::WATER2_STEP
+                    };
+                    if art::draw_water2_art(frame, at + vec2(0.0, 5.0), left, 0) {
+                        return;
+                    }
                     if let Some(c) = art.critter(art::frame::BALL, art::KONGI_BACK_ROW) {
                         let feet = vec2(at.x, (at.y - 9.0).round() + art::CRITTER_FOOT);
                         c.draw(feet, Vec2::ONE, left, WHITE);

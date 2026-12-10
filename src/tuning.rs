@@ -1016,6 +1016,21 @@ pub const TAL_QUICK_FUSE: f32 = 0.6;
 pub const TAL_QUICK_RADIUS: f32 = 13.0;
 // ---- 콩이(셋째 길의 보스, docs/decisions/0054) -----------------------------------------
 /// 구르기: 벽에 몇 번 튕기나(체력이 반 아래면 더). 튕길 때 플레이어 쪽으로 이만큼 꺾는다.
+/// 디딤돌 콩이(둑 허리 끝, 0382): 플레이어가 이만큼 가까이 서면 눌린 채 한쪽 눈을 뜬다(그림).
+pub const KONGI_STEP_NEAR: f32 = 22.0;
+/// 싸움의 빛(0382): 센 타·받아치기 터짐이 잠깐 켜는 놓인 빛 — 반지름·처음 세기(효과 길이 동안 제곱으로 꺼진다).
+/// 어둠을 걷고 곁의 몸에 그림자를 드리운다. 모닥불(80·0.95)보다 작고 약하게: 번쩍이 아니라 "둘레가 데워졌다".
+pub const IMPACT_LIGHT_R: f32 = 44.0;
+pub const IMPACT_LIGHT: f32 = 0.8;
+/// 물에 비친 모닥불(0382): 불 아래로 비치는 길이(px)와 조각 하나의 세기(더하기, 밤 짙기를 곱한다).
+pub const FIRE_REFLECT_REACH: f32 = 56.0;
+pub const FIRE_REFLECT: f32 = 0.30;
+/// 화면을 휘는 충격 고리(0382, 함께 치기): 다 퍼진 반지름·시간. 미는 폭은 `SHOCK_AMP` 점(정수로 끊는다 — 점 격자를 지킨다),
+/// 고리 두께 `SHOCK_WIDTH` — 기울기(폭 × 2.33 ÷ 두께)가 0.6쯤을 넘으면 그림이 찢어져 보인다(KB PoE 노트).
+pub const SHOCK_R: f32 = 46.0;
+pub const SHOCK_TIME: f32 = 0.32;
+pub const SHOCK_AMP: f32 = 2.0;
+pub const SHOCK_WIDTH: f32 = 8.0;
 pub const KONGI_BOUNCES: u32 = 2;
 pub const KONGI_BOUNCES_HURT: u32 = 4;
 pub const KONGI_BOUNCE_AIM: f32 = 0.3;

@@ -67,6 +67,9 @@ pub struct Art {
     /// 물가 숲의 것(`water.png`, M5) — 전역 칸(`WATER`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub water: Option<Texture2D>,
+    /// 물가 숲에 남은 것(`water2.png`, 0382) — 전역 칸(`WATER2`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub water2: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -414,6 +417,40 @@ pub const WATER_SIZE: [(f32, f32); 17] = [
     (22.0, 20.0),
 ];
 
+/// 물가 숲에 남은 코드 그림을 바꾼 것(0382, `assets/art/water2.png`, `tools/art/water2_ai.py`): 64칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const WATER2_CELL: f32 = 64.0;
+/// 쓰러진 나무(밑동이 왼쪽 — 다루가 넘긴 나무 `Trunk`).
+pub const WATER2_TREE: u32 = 0;
+/// 둑 통나무 벽(통나무 더미 `[` 두 칸).
+pub const WATER2_DAM: u32 = 1;
+/// 걷어 쌓은 가지 더미(풀린 뒤 둑 밑).
+pub const WATER2_HEAP: u32 = 2;
+/// 짐 자루·짐 깔개(나루의 짐 지키기).
+pub const WATER2_SACK: u32 = 3;
+pub const WATER2_PALLET: u32 = 4;
+/// 갈대 포기(못의 `|` 칸).
+pub const WATER2_REED: u32 = 5;
+/// 굴러오는 통나무 앞모습(남북으로 누워 동서로 구른다): 위 껍질 `WATER2_LOG_BARK` 줄을 늘여 길이를 맞춘다.
+pub const WATER2_LOG_END: u32 = 6;
+/// 통나무 다리(찬 물 한 칸).
+pub const WATER2_BRIDGE: u32 = 7;
+/// 디딤돌 콩이: 말린 채 · 밟혀 눌린 채(둑 허리 끝).
+pub const WATER2_STEP: u32 = 8;
+pub const WATER2_STEP_ON: u32 = 9;
+/// 칸마다 그림의 왼쪽 끝·너비·키(외곽선 포함, 칸 안 px). `water2_cells_match_the_sheet`가 시트와 견준다.
+pub const WATER2_BOX: [(f32, f32, f32); 10] = [
+    (2.0, 61.0, 26.0),
+    (16.0, 31.0, 15.0),
+    (21.0, 22.0, 14.0),
+    (26.0, 12.0, 11.0),
+    (18.0, 27.0, 11.0),
+    (25.0, 13.0, 20.0),
+    (26.0, 12.0, 14.0),
+    (24.0, 15.0, 14.0),
+    (22.0, 19.0, 17.0),
+    (22.0, 19.0, 16.0),
+];
+
 /// 마을 뒤편 뿌리 문(`assets/art/root_door.png`, `tools/art/root_door_ai.py`, 0341): 44칸 한 줄, 칸 바닥에 앉아 있다.
 pub const ROOT_DOOR_CELL: f32 = 44.0;
 pub const ROOT_DOOR_CLOSED: u32 = 0;
@@ -444,6 +481,8 @@ thread_local! {
     /// 햇볕 언덕의 것 그림의 약한 손잡이(주인은 `Art::hill`).
     static HILL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static WATER: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 물가 숲에 남은 것 그림의 약한 손잡이(주인은 `Art::water2`).
+    static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -596,6 +635,70 @@ pub fn has_hill_art() -> bool {
 /// 물가 숲의 것 그림(`water.png`)을 읽었나.
 pub fn has_water_art() -> bool {
     WATER.with(|t| t.borrow().is_some())
+}
+
+/// 물가 숲에 남은 것 그림(`water2.png`, 0382)의 한 칸 중 그림이 든 네모(시트 좌표) — `WATER2_BOX`로.
+fn water2_rect(frame: u32) -> Rect {
+    let (left, w, h) = WATER2_BOX[frame as usize];
+    Rect::new(frame as f32 * WATER2_CELL + left, WATER2_CELL - h, w, h)
+}
+
+/// 물가 숲에 남은 것 그림(`water2.png`, 0382): 발밑 `feet`(그림 아래 가운데)에, `quarter`번 90° 돌려(1 = 시계 방향).
+/// 돌릴 때도 가운데는 그대로 — 돈 그림의 아래 가운데가 `feet`. 그림이 없으면 false(코드 그림으로).
+pub fn draw_water2_art(frame: u32, feet: Vec2, flip: bool, quarter: u8) -> bool {
+    WATER2.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let r = water2_rect(frame);
+        let turned = quarter % 2 == 1;
+        let (bw, bh) = if turned { (r.h, r.w) } else { (r.w, r.h) };
+        // 돌아간 그림의 왼쪽 위(정수) → 돌리기 전 네모의 왼쪽 위(가운데가 같다).
+        let left = (feet.x - (bw / 2.0).floor()).round();
+        let top = (feet.y - bh + 1.0).round();
+        let cx = left + bw / 2.0;
+        let cy = top + bh / 2.0;
+        draw_texture_ex(
+            tex,
+            cx - r.w / 2.0,
+            cy - r.h / 2.0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(r)),
+                flip_x: flip,
+                rotation: quarter as f32 * std::f32::consts::FRAC_PI_2,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// `draw_water2_art`의 한 띠: 칸 그림의 `rows`(그림 위에서부터 줄) 띠를 `at`(왼쪽 위)에 `h` 높이로 늘여 그린다 — 구르는 통나무의
+/// 껍질을 길이만큼 늘이고(앞모습 원본은 짧다), 갈대를 줄마다 기울인다.
+pub fn draw_water2_band(frame: u32, rows: (f32, f32), at: Vec2, h: f32, flip: bool) -> bool {
+    WATER2.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let r = water2_rect(frame);
+        let src = Rect::new(r.x, r.y + rows.0, r.w, rows.1 - rows.0);
+        draw_texture_ex(
+            tex,
+            at.x.round(),
+            at.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(src)),
+                dest_size: Some(vec2(r.w, h)),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 굴의 것 그림(`den.png`)을 읽었나.
@@ -887,6 +990,7 @@ impl Art {
                 "art/camp.png",
                 "art/hill.png",
                 "art/water.png",
+                "art/water2.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -988,6 +1092,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         WATER.with(|c| *c.borrow_mut() = water.as_ref().map(|t| t.weak_clone()));
+        let water2 = crate::loading::texture("art/water2.png").await.ok();
+        if let Some(h) = &water2 {
+            h.set_filter(FilterMode::Nearest);
+        }
+        WATER2.with(|c| *c.borrow_mut() = water2.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -1084,6 +1193,7 @@ impl Art {
             camp,
             hill,
             water,
+            water2,
             root_door,
             den_img,
             sig,
@@ -1996,6 +2106,36 @@ mod tests {
             );
             assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
             assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 물가 숲에 남은 것 시트(`water2.png`, 0382): 열 칸, 모두 칸 맨 아랫줄에 앉고 자리·너비·키가 `WATER2_BOX` 그대로
+    /// (그리는 쪽 `water2_rect`가 이 자리를 잘라 쓴다).
+    #[test]
+    fn water2_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/water2.png"), None).unwrap();
+        let cell = WATER2_CELL as u32;
+        let n = WATER2_BOX.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for f in 0..WATER2_BOX.len() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            let r = water2_rect(f as u32);
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows[0] as f32, r.y, "칸 {f}의 키");
+            assert_eq!(rows.len() as f32, r.h, "칸 {f}의 키");
+            assert_eq!(
+                cols[0] as f32,
+                r.x - f as f32 * WATER2_CELL,
+                "칸 {f}의 왼쪽"
+            );
+            assert_eq!(cols.len() as f32, r.w, "칸 {f}의 너비");
         }
     }
 
