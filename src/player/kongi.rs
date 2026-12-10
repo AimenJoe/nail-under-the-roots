@@ -39,17 +39,24 @@ impl Player {
     }
 
     /// 몸을 편다. `held`: 정한 시간보다 더 말고 있던 초 — 그만큼 대기가 는다(등딱지 속에 숨어 지내지는 못한다).
-    /// 재주 펴며 밀기면 둘레를 민다.
     fn uncurl(&mut self, held: f32) -> Option<Strike> {
         self.burrow_cd = self.burrow_cd_full() + held * t::CURL_HOLD_CD;
         self.no_attack = self.no_attack.max(t::CURL_UNCURL);
         self.state = State::Free;
         self.events.push(Event::Uncurl);
+        Some(self.unroll_push())
+    }
+
+    /// 펴는 자리의 밀치기(0377): 다른 캐릭터의 회피처럼(0214 — 모모 착지·도토 도약) 피해 없이 곁의 적을 민다.
+    /// 재주 펴며 밀기면 그 센 밀기(피해 1·멈칫·더 넓게)가 대신한다(모모 "발 구르기"가 밀치기를 대신하는 것과 같다).
+    /// 제자리에서 말았다 펼 때도, 굴러 가다 펼 때도(`tick_run`).
+    pub(super) fn unroll_push(&mut self) -> Strike {
         if !self.talents.curl_push() {
-            return None;
+            self.events.push(Event::Shove);
+            return self.shove_strike();
         }
         self.swing_id += 1;
-        Some(Strike {
+        Strike {
             id: self.swing_id,
             kind: StrikeKind::Stomp,
             shape: Shape::Circle {
@@ -66,7 +73,7 @@ impl Player {
             burr: 0.0,
             crush: false,
             src: 0,
-        })
+        }
     }
 
     /// 말린 등딱지가 닿은 것을 튕겨 내는 중인가(0372): 웅크린 동안, 받아친 뒤 버티는 동안(재주 등딱지 버티기).
@@ -282,6 +289,52 @@ mod tests {
         p.update(&Actions::default(), &r, t::TICK_DT);
         assert!(matches!(p.state, State::Free), "떼면 선다 {:?}", p.state);
         assert!(p.burrow_cd > 0.0);
+    }
+
+    /// 펴는 자리의 밀치기(0377): 톡 말았다 펴도, 굴러 가다 펴도 피해 없는 밀치기(0214와 같은 타). 재주 펴며 밀기면 센 밀기.
+    #[test]
+    fn uncurl_shoves_and_the_push_talent_shoves_harder() {
+        let r = room();
+        let unroll = |p: &mut Player, act: &Actions| -> Strike {
+            for _ in 0..200 {
+                if let Some(s) = p.update(act, &r, t::TICK_DT) {
+                    return s;
+                }
+            }
+            panic!("펴는 자리의 타가 없다 {:?}", p.state);
+        };
+        let mut p = kongi();
+        p.update(&press_dodge(), &r, t::TICK_DT);
+        let s = unroll(&mut p, &Actions::default());
+        assert!(matches!(p.state, State::Free));
+        assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0));
+        assert!(
+            matches!(s.shape, Shape::Circle { center, r } if r == t::SHOVE_RADIUS && (center - p.pos).length() < 0.01)
+        );
+        assert!(p.events.contains(&Event::Shove));
+
+        // 굴러 가다 떼도.
+        let mut q = kongi();
+        let roll = Actions {
+            dodge_held: true,
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        };
+        q.update(&press_dodge(), &r, t::TICK_DT);
+        while !matches!(q.state, State::Run { .. }) {
+            q.update(&roll, &r, t::TICK_DT);
+        }
+        let s = unroll(&mut q, &Actions::default());
+        assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0));
+
+        // 재주 펴며 밀기(웅크리기 자리 B): 피해 1·더 넓게가 밀치기를 대신한다.
+        let mut w = kongi();
+        w.talents.pick[crate::talents::Slot::Burrow.index()] = 2;
+        w.update(&press_dodge(), &r, t::TICK_DT);
+        let s = unroll(&mut w, &Actions::default());
+        assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::TAL_PUSH_DAMAGE));
+        assert!(matches!(s.shape, Shape::Circle { r, .. } if r == t::TAL_PUSH_RADIUS));
+        assert!(!w.events.contains(&Event::Shove));
     }
 
     /// 굴러 박기: 게이지가 차면 공으로 굴러 가며 타격을 낸다. 벽에 닿으면 되비쳐 계속 구르고(스윙 번호가 바뀌어 같은 적을 다시

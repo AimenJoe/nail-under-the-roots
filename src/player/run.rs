@@ -53,10 +53,11 @@ impl Player {
             self.burrow_cd = self.burrow_cd_full();
             self.start_swing(0, a.aim, false);
         } else if !a.dodge_held && rolls {
-            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다.
+            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 펴는 자리에서 곁을 민다(0377).
             self.burrow_cd = self.burrow_cd_full();
             self.state = State::Free;
             self.events.push(Event::Uncurl);
+            return Some(self.unroll_push());
         } else if !a.dodge_held {
             if time >= t::RUN_MIN {
                 self.start_jump();
