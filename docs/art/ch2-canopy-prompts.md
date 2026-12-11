@@ -149,6 +149,12 @@ Never draw brown or green as the main color.
 - 4-1 → `sprites/canopy_big_v1.png`: 다섯 다 프롬프트대로(집·넘어진 바구니와 줄 똬리·옛 승강대 틀·새 바구니·둥지). `canopy_ai.py`로 옮기는 것은 아직.
 - 4-3 → `sprites/canopy_small_v1.png`: 다섯 다 프롬프트대로(쇠고리·병뚜껑·씨앗 꼬리표·방울·까치 고리). 씨앗 꼬리표는 밝은 갈색이라 나무껍질 위에서 읽히는지는 옮길 때 본다.
 - 5 → `illust/canopy_top.png`: 언덕·물빛·둥근 터·구석의 둥지가 다 있다. `ai_illust.py`로 옮기는 것은 아직.
+- 3-1~3-4 하미 넷(같은 날, ✦ 지움): 시트 `sprites/hami_v1.png`(여섯 칸 다 프롬프트대로 — 놀람·활공에서 비막이 넓게 펴진다),
+  걷기 영상 `sprites/hami_walk_v1.gif`(30칸, 제자리 걸음 — 첫 칸 그림 없이 만들었지만 시트와 같은 몸이다, 영상은 ✦가 남은 채 두고
+  `walk_ai.CLIPS`의 상자로 피한다), 캐릭터 시트 `sheets/hami.png`, 초상화 넷 `sheets/hami_portraits_v1.png`.
+  귀 끝 흰 털은 캐릭터 시트·초상화에만 작게 있고 게임 시트 크기에서는 안 보인다 — 어른 티는 말투로 충분해 다시 받지 않는다.
+  초상화는 고친 그림(n 1.91)이라 메우기가 밧줄 끝 외곽선을 번지게 해서 `strip_logo.py` `BLEND_ONLY`에 넣었다(바탕에 옅은 별 자국이 남는다 — 초상화 바탕은 잘라 낸다).
+  게임에 옮기는 것(`neighbors_ai.py`·`ai_portraits.py`)은 아직.
 - **4-2 `canopy_rope_v1.png`(다리와 연결 자리 다섯)는 아직 안 왔다.**
 - 1 잡몹 셋은 2026-12-11 챕터2 작업 중에 받았으나 레포에 올라가지 않았다 — 그 작업을 이어 할 때 다시 받는다.
 
@@ -162,7 +168,7 @@ Never draw brown or green as the main color.
 ## 3. 2단계 시트(고른 안으로)
 **프롬프트는 칸마다 통째로 복사해 붙인다** — 다른 칸을 고쳐 쓰라는 칸은 없다. 칸마다 새 대화, 첨부는 적힌 차례대로.
 
-### 3-1. 하미 시트 → `sprites/hami_v1.png`
+### 3-1. 하미 시트 → `sprites/hami_v1.png` — **받음(2026-12-11)**
 게임 칸 32(키 약 26px). 새 대화. 첨부: ① `sprites/ref/ref_hami_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
 ```
 Redraw the flying squirrel from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of
@@ -184,7 +190,7 @@ Row 2: (1) sighing: eyes half closed, shoulders and ears dropped, tail drooping;
        legs stretched out wide, the membrane spread flat like a square kite, the tail streaming behind.
 ```
 
-### 3-2. 하미 걷기 영상 → `sprites/hami_walk_v1.gif`
+### 3-2. 하미 걷기 영상 → `sprites/hami_walk_v1.gif` — **받음(2026-12-11)**
 새 대화(영상). 첫 칸으로 넣을 그림: `sprites/ref/ref_hami_walk_first.png`(3-1에서 받은 시트의 서기 칸을 마젠타 16:9 판 가운데에 두 배로 — 시트가 오면 Claude가 만든다).
 ```
 Keep the camera fixed. Keep the flying squirrel's size, proportions, colors and pixel art style exactly as in the
@@ -194,7 +200,7 @@ gently behind. Plain magenta background, no camera movement, no zoom, no extra o
 3 seconds, a smooth loop.
 ```
 
-### 3-3. 하미 캐릭터 시트 → `sheets/hami.png`
+### 3-3. 하미 캐릭터 시트 → `sheets/hami.png` — **받음(2026-12-11)**
 새 대화. 첨부: ① `sprites/ref/ref_hami_pick.png` ② `sheets/popo.png`(그림체만).
 ```
 Create a character reference sheet for a cozy pixel-art game: the flying squirrel from the first attached image,
@@ -210,7 +216,7 @@ design only from the first image. Never brown or green as the main color. A clea
 labels or color swatches. Aspect ratio 16:9.
 ```
 
-### 3-4. 하미 초상화 넷 → `sheets/hami_portraits_v1.png`
+### 3-4. 하미 초상화 넷 → `sheets/hami_portraits_v1.png` — **받음(2026-12-11)**
 새 대화. 첨부: ① 3-3에서 받은 `sheets/hami.png` 하나만.
 ```
 Using the attached character sheet of Hami, create a 2x2 grid of four dialogue portraits of the same character for

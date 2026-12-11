@@ -40,7 +40,7 @@ FILL_A = 0.03                   # 메울 자리: 별 몸(a가 이보다 큰 곳)
 EDGE = 1024 - (863 + CENTER)    # 1024² 원본의 오른쪽·아래 가장자리에서 별 가운데까지
 FILL_ABOVE = 1.4
 # 고친 그림이지만 메우지 않고 되돌리기만 하는 원본(sources/ai 기준 경로, 확장자 없이): 무늬 위에서 메우기가 덩어리져 보였다.
-BLEND_ONLY = {'illust/mother_burrow', 'sheets/kongi'}
+BLEND_ONLY = {'illust/mother_burrow', 'sheets/kongi', 'sheets/hami_portraits_v1'}   # 하미 초상화: 메우면 밧줄 끝 외곽선이 번졌다(2026-12-11)
 # 늘 메우는 원본(이름 앞부분): 실의 기억(0273)은 오른쪽 아래가 늘 빈 흙이라 메우기가 보이지 않는다. 고친 판은 n이
 # FILL_ABOVE 아래로 나와도(1.09) 모델이 다시 그린 ✦ 자국이 게임 그림의 어두운 흙에 남았다.
 FILL_ALWAYS = ('illust/mem_',)
