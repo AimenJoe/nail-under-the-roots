@@ -2186,4 +2186,41 @@ mod tests {
         }
         set_device(Device::Keys);
     }
+
+    /// 0388(QA 2차): 다시 붙일 수 있는 키(`KEYS`)는 웹에서도 모두 잡힌다. 번들(web/mq_js_bundle.js = miniquad js/gl.js)이
+    /// `e.code`를 고른 숫자가 wasm 표(third_party/miniquad/src/native/wasm/keycodes.rs)에 그 키로 있어야 한다.
+    /// 전엔 "Slash"=189·"Quote"=222를 표가 몰라 웹에서 `/`·`'`가 Unknown이었다(다시 붙이기에도, 붙여 둔 동작에도 안 잡힘).
+    #[test]
+    fn web_bundle_sends_codes_the_wasm_table_knows() {
+        let bundle = include_str!("../web/mq_js_bundle.js");
+        let table = include_str!("../third_party/miniquad/src/native/wasm/keycodes.rs");
+        let mut bad = Vec::new();
+        for (key, label) in KEYS {
+            let name = format!("{key:?}");
+            let code = match key {
+                KeyCode::Apostrophe => "Quote".to_string(),
+                KeyCode::LeftShift => "ShiftLeft".to_string(),
+                KeyCode::RightShift => "ShiftRight".to_string(),
+                KeyCode::LeftControl => "ControlLeft".to_string(),
+                KeyCode::LeftAlt => "AltLeft".to_string(),
+                _ if name.len() == 1 => format!("Key{name}"),
+                _ if name.len() == 4 && name.starts_with("Key") => format!("Digit{}", &name[3..]),
+                _ => name.clone(),
+            };
+            let pat = format!("case\"{code}\":return ");
+            let Some(at) = bundle.find(&pat) else {
+                bad.push(format!("{label}: 번들에 {code} 없음"));
+                continue;
+            };
+            let num: String = bundle[at + pat.len()..]
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            let arm = format!("{num} => KeyCode::{name},");
+            if !table.contains(&arm) {
+                bad.push(format!("{label} ({code} -> {num}): wasm 표에 `{arm}` 없음"));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
 }

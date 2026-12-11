@@ -84,6 +84,10 @@ pub fn translate_keycode(keycode: i32) -> KeyCode {
         92 => KeyCode::Backslash,
         93 => KeyCode::RightBracket,
         96 => KeyCode::Apostrophe,
+        // nail(0388): 번들(js/gl.js `into_sapp_keycode`)이 "Slash"·"Quote"를 DOM keyCode(189·222)로 보낸다. 원본 표는 47·39만 알아
+        // 웹에서 `/`·`'`가 Unknown이 됐다. 번들은 상류 그대로 두고 여기서 받는다.
+        189 => KeyCode::Slash,
+        222 => KeyCode::Apostrophe,
         256 => KeyCode::Escape,
         257 => KeyCode::Enter,
         258 => KeyCode::Tab,
