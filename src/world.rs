@@ -943,6 +943,7 @@ impl World {
         let ppos = self.player.pos;
         let mut got = Vec::new();
         let pull = t::LOOT_MAGNET_MAX_SPEED * dt;
+        let room = &self.room;
         self.pickups.retain_mut(|p| {
             p.age += dt;
             // 막 떨어진 것은 잠깐 줍지 않는다(떨어지는 걸 보게, 떨어진 것과 같은 규칙).
@@ -952,7 +953,10 @@ impl World {
             let to = ppos - p.pos;
             let d = to.length();
             if d < t::LOOT_MAGNET_RADIUS && d > 0.0 {
+                // 반딧불처럼 벽에 막힌다(0388) — 전에는 벽을 보지 않고 곧게 끌려와 한 칸 벽 너머의 무기가 벽을 뚫고 주워졌다.
+                let from = p.pos;
                 p.pos += to / d * pull.min(d);
+                room.sweep_circle(from, &mut p.pos, 2.0);
             }
             if (p.pos - ppos).length() <= t::PICKUP_RADIUS {
                 got.push((p.pos, p.item));
