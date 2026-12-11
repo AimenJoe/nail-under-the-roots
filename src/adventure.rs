@@ -684,8 +684,9 @@ impl World {
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
         }
+        // 야영 물건(모닥불·좌판·지도 돌·표지·끈 막대)은 싸움 중에 쓰지 않는다(사장 "전부 막기", 0390) — 모닥불이면 끝없는 회복·저장이었다.
         if let Some((i, th)) = self.camp_near() {
-            return Some(Interact::Camp(i, th));
+            return (!self.threatened()).then_some(Interact::Camp(i, th));
         }
         // 2장 들판(0342): 사람에게 말 걸기, 읽을 것(포포가 읽는 동안은 없다).
         if self.adv.place == Place::Wild {
@@ -697,7 +698,8 @@ impl World {
             if self.keeper_calm_at().is_some_and(near) {
                 return Some(Interact::Meet(crate::lore::Folk::Dudu));
             }
-            if self.reading.is_none_or(|r| r.told) {
+            // 싸움 중에는 읽지 않는다(0390): 포포가 다 만질 때까지 손이 묶인다.
+            if self.reading.is_none_or(|r| r.told) && !self.threatened() {
                 if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
                     return Some(Interact::Read(i));
                 }
@@ -1691,6 +1693,8 @@ impl World {
         self.player.pos = self.adv.save_pos;
         self.player.prev_pos = self.player.pos;
         if wild {
+            // 허공에 가라앉다 쓰러졌으면 그 가라앉기는 끝났다(0390): 쉰 자리에서 깬 뒤 밑동으로 떨어지지 않게.
+            self.air_fall = None;
             self.wild_respawn();
         }
         self.cave_woke();
@@ -1710,6 +1714,17 @@ impl World {
             (|s| s.toast_fall_root, 3.5)
         });
         self.snap_cam();
+    }
+
+    /// 싸움 중이라 곁의 일(읽기·야영 물건)을 공격 버튼에 주지 않는가(3차 QA, 0390): `fighting`이거나, 깨어난 적이
+    /// 쫓아올 거리(`ENEMY_AGGRO_RADIUS`) 안에 있다 — 들판의 적은 방에 갇히지 않아 `fighting`이 모른다.
+    pub fn threatened(&self) -> bool {
+        let p = self.player.pos;
+        self.fighting()
+            || self
+                .enemies
+                .iter()
+                .any(|e| e.alive && !e.asleep && e.pos.distance(p) < t::ENEMY_AGGRO_RADIUS)
     }
 
     /// 싸움 한가운데인가: 문이 잠긴 방이거나, 열린 싸움방(0321)의 적에게 쫓기고 있다. 이어하기 저장은 이때를 피한다.

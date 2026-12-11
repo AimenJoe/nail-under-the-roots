@@ -354,6 +354,8 @@ pub struct World {
     pub biome_by_wave: bool,
     pub wave: u32,
     pub time: f32,
+    /// 이 지역에 들어선 시각(`time` 기준, 0390). `take_way`는 시계를 옮기니(그림이 이어지게) "들어선 지"는 이것으로 잰다.
+    pub here_since: f32,
     /// 이번 틱의 공격 히트박스(디버그 표시용).
     pub last_strike: Option<Strike>,
     respawn_timer: f32,
@@ -513,6 +515,7 @@ impl World {
             biome_by_wave: true,
             wave: 0,
             time: 0.0,
+            here_since: 0.0,
             last_strike: None,
             respawn_timer: t::WAVE_RESPAWN_DELAY,
             run_rumble: false,
@@ -583,6 +586,13 @@ impl World {
             a
         };
         // 포포가 읽는 동안(0342)은 곁에 서서 기다린다 — 만지기가 끝나면(말이 열린다) 다시 움직인다.
+        // 그 사이 적이 깨어 다가오면 읽기를 그만둔다(0390): 서서 맞지 않게.
+        if self.reading.is_some_and(|r| !r.told) && self.threatened() {
+            self.reading = None;
+            if let Some(n) = self.npc.as_ref() {
+                self.trail.rejoin(n.pos);
+            }
+        }
         let a = if self.reading.is_some_and(|r| !r.told) {
             &still
         } else {

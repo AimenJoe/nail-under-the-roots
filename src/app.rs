@@ -590,8 +590,6 @@ pub struct App {
     village_ui: village_menu::VillageUi,
     /// 걷는 지도가 열려 있으면 그 상태(`Scene::Atlas`).
     atlas: Option<atlas::AtlasUi>,
-    /// 마지막으로 물건을 쓴 야영 자리(지역 안 몇째, `World::camps`, 0356) — 건너가기가 여기서 다음 자리를 센다.
-    rest_camp: usize,
     /// 재주 창 커서(자리, 갈래).
     tree_cursor: (usize, usize),
     /// 일시정지 재주 탭의 고른 칸(줄, 칸, 0247).
@@ -797,7 +795,6 @@ impl App {
             after_cutscene: AfterCut::Game,
             village_ui: Default::default(),
             atlas: None,
-            rest_camp: 0,
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_fans: Vec::new(),

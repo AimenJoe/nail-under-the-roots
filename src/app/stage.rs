@@ -1246,7 +1246,7 @@ impl App {
             Interact::Camp(_, CampThing::Map) => s.ia_map,
             Interact::Camp(_, CampThing::Sign) => s.ia_home,
             // 갈 자리가 아직 없으면 막대를 살펴보기(쓰면 알림).
-            Interact::Camp(_, CampThing::Hop) if self.hop_target().is_some() => s.ia_hop,
+            Interact::Camp(k, CampThing::Hop) if self.hop_target(k).is_some() => s.ia_hop,
             Interact::Camp(_, CampThing::Hop) => s.ia_look,
             Interact::Cave => s.ia_cave,
             Interact::RootDoor => s.ia_out,
@@ -1264,8 +1264,8 @@ impl App {
         };
         // 건너가기 막대는 갈 자리 이름까지(0356 — 없으면 막대만).
         let hop = match i {
-            Interact::Camp(_, CampThing::Hop) => self
-                .hop_target()
+            Interact::Camp(k, CampThing::Hop) => self
+                .hop_target(k)
                 .and_then(|c| {
                     let site = w.adv.region.and_then(crate::atlas::site_of_region)?;
                     crate::errands::camp_name(site, c)

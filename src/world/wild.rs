@@ -567,10 +567,13 @@ impl World {
         next.assist = self.assist;
         next.tell_mul = self.tell_mul;
         next.time = self.time;
+        next.here_since = self.time;
         next.adv.fade = self.adv.fade;
         next.adv.dig_winked = self.adv.dig_winked;
         next.adv.facts = std::mem::take(&mut self.adv.facts);
         next.adv.lore = self.adv.lore;
+        // 한 수다는 건너도 한 수다다(0357·0390): 새 월드의 빈 목록이면 이미 한 수다가 다시 나왔다.
+        next.chatter.said = std::mem::take(&mut self.chatter.said);
         // 물벽에 떠밀려 왔다(W-3 `Cue::Wash`): 닿았다고 알린다 — 앱이 `jam`을 끝내고(통나무 더미도 걷힌다) 장면을 튼다.
         if std::mem::take(&mut self.washing) {
             next.adv
@@ -578,6 +581,13 @@ impl World {
                 .push(crate::adventure::AdvEvent::Venture(Fact::Washed));
         }
         next.apply_facts();
+        // 밤은 들어선 그 자리의 밤으로 바로(0390): 밤에서 밤으로 건너며 낮으로 번쩍이지 않게.
+        next.night = if crate::lore::night_at(crate::lore::site_of(next.adv.region), &next.adv.lore)
+        {
+            1.0
+        } else {
+            0.0
+        };
         next.player.pos = at;
         next.player.prev_pos = at;
         // 건너온 길목: 포포는 그쪽(플레이어 뒤)에서 따라 들어오고, 그 길목으로는 앞서 가지 않는다.
@@ -617,7 +627,7 @@ impl World {
         } else {
             0.0
         };
-        if self.time <= dt * 2.0 {
+        if self.time - self.here_since <= dt * 2.0 {
             self.night = goal;
         } else {
             let step = dt / t::NIGHT_FADE;

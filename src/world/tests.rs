@@ -2542,3 +2542,254 @@ fn weapon_pickup_is_not_pulled_through_a_wall() {
     }
     assert_eq!(w.inv.gifts.len(), before + 1, "같은 쪽 무기는 주워진다");
 }
+
+// ---- 3차 QA 2장(0390) ----
+
+/// 3차 QA: 깨어난 적이 붙어 있는데 공격 버튼이 '읽기'가 되어(0342) 포포가 다 만질 때까지 약 2.75초 굳었다.
+#[test]
+fn qa_reading_does_not_freeze_the_player_in_a_fight() {
+    let mut w = World::wild(crate::wild::HILL_FULL, None);
+    w.adv.lore = crate::lore::Lore::of(&crate::profile::Profile::default());
+    w.enemies.clear();
+    let (i, q) = *w.reads_here().first().expect("언덕엔 읽을 것이 있다");
+    w.player.pos = q + vec2(0.0, 6.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Read(i)),
+        "조용할 때는 읽기가 된다"
+    );
+    let mut e = Enemy::new(Kind::FieldMouse, w.player.pos + vec2(14.0, 0.0));
+    e.asleep = false;
+    w.enemies.push(e);
+    w.tick(&Actions::default());
+    assert_ne!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Read(i)),
+        "깨어난 적이 붙어 있는데 공격 버튼이 '읽기'가 된다"
+    );
+    // 이미 읽기 시작했어도 맞으면 손을 놓는다.
+    w.enemies.clear();
+    w.begin_read(i);
+    let mut e = Enemy::new(Kind::FieldMouse, w.player.pos + vec2(14.0, 0.0));
+    e.asleep = false;
+    w.enemies.push(e);
+    let from = w.player.pos;
+    let left = Actions {
+        move_dir: vec2(-1.0, 0.0),
+        ..Default::default()
+    };
+    for _ in 0..60 {
+        w.tick(&left);
+    }
+    let moved = w.player.pos.distance(from);
+    assert!(
+        moved > 20.0,
+        "싸움 중 읽기 동안 1초 내내 움직이지 못했다({moved}px)"
+    );
+}
+
+/// 3차 QA: 야영 물건(모닥불·좌판·지도 돌·마을 표지, 0356)이 싸움 중에도 공격 버튼으로 쓰였다 — 모닥불이면 무제한 회복·저장.
+/// 사장 "전부 막기"(2026-12-11).
+#[test]
+fn qa_camp_things_are_not_offered_mid_fight() {
+    let mut w = World::wild(crate::wild::HILL_FULL, None);
+    w.adv.lore = crate::lore::Lore::of(&crate::profile::Profile::default());
+    let mut things = Vec::new();
+    for k in 0..w.camps().len() {
+        for (th, q) in w.camp_things(k) {
+            things.push((th, q));
+        }
+    }
+    assert!(
+        things.iter().any(|(th, _)| *th == CampThing::Fire),
+        "언덕엔 모닥불이 있다"
+    );
+    for (th, q) in things {
+        w.enemies.clear();
+        w.player.pos = q + vec2(0.0, 10.0);
+        w.player.prev_pos = w.player.pos;
+        w.tick(&Actions::default());
+        let calm = w.interactable();
+        let mut e = Enemy::new(Kind::FieldMouse, w.player.pos + vec2(14.0, 0.0));
+        e.asleep = false;
+        w.enemies.push(e);
+        w.tick(&Actions::default());
+        let ia = w.interactable();
+        assert!(
+            !matches!(ia, Some(crate::adventure::Interact::Camp(..))),
+            "{th:?}: 깨어난 적이 붙어 있는데 공격 버튼이 야영 물건 쓰기가 된다: {ia:?} (조용할 때 {calm:?})"
+        );
+    }
+}
+
+/// 3차 QA: 길목을 건너면(`take_way`) 월드를 새로 지으며 이미 한 수다 목록(0357)이 비어 같은 수다가 다시 나왔다.
+#[test]
+fn qa_said_banter_survives_crossing_a_way() {
+    use crate::adventure::AdvEvent;
+    let mut w = World::wild(crate::wild::VERGE, None);
+    w.adv.lore = crate::lore::Lore::of(&crate::profile::Profile::default());
+    w.chatter.said = crate::banter::BANTERS.iter().map(|b| b.id).collect();
+    w.adv.way = Some(crate::wild::Way {
+        mark: ' ',
+        to: crate::wild::Spot::Region(crate::wild::HILL_FULL),
+        arrive: Some('1'),
+    });
+    w.take_way();
+    w.enemies.clear();
+    let mut replayed = Vec::new();
+    for _ in 0..((t::BANTER_ARRIVE + 12.0) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        if let Some(n) = w.chatter.now {
+            if !replayed.contains(&n.id) {
+                replayed.push(n.id);
+            }
+        }
+        for e in w.adv.events.drain(..) {
+            if let AdvEvent::Banter(id) = e {
+                if !replayed.contains(&id) {
+                    replayed.push(id);
+                }
+            }
+        }
+    }
+    assert!(
+        !w.chatter.said.is_empty(),
+        "길목을 건너자 이미 한 수다 목록이 비었다"
+    );
+    assert!(
+        replayed.is_empty(),
+        "이미 한 수다가 다시 나왔다: {replayed:?}"
+    );
+}
+
+/// 3차 QA: `take_way`가 월드 시계를 옮겨, 밑동에 닿은 첫 틱에 C-1이 떴다(1.2초를 기다리지 않음).
+#[test]
+fn qa_canopy_arrival_waits_after_a_real_crossing() {
+    use crate::adventure::AdvEvent;
+    let mut p = crate::profile::Profile::default();
+    let v = crate::ventures::get("pillar").unwrap();
+    crate::ventures::start(&mut p, v);
+    assert!(crate::ventures::finish(&mut p, v));
+    let mut w = World::wild(crate::wild::TRUNK, Some('1'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.time = 600.0;
+    w.adv.way = Some(crate::wild::Way {
+        mark: ' ',
+        to: crate::wild::Spot::Region(crate::wild::CANOPY_ROOT),
+        arrive: Some('3'),
+    });
+    w.take_way();
+    w.tick(&Actions::default());
+    assert!(
+        !w.adv.events.contains(&AdvEvent::CanopyArrive),
+        "닿자마자(첫 틱) C-1이 떴다 — 둘레를 볼 틈 {}초가 없다",
+        t::CANOPY_ARRIVE_WAIT
+    );
+    let mut seen = false;
+    for _ in 0..((t::CANOPY_ARRIVE_WAIT + 0.5) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        seen |= w.adv.events.contains(&AdvEvent::CanopyArrive);
+    }
+    assert!(seen, "기다린 뒤에는 C-1이 뜬다");
+}
+
+/// 3차 QA: 밤인 물가 숲 지역끼리 건너면 낮으로 번쩍였다가 다시 어두워졌다.
+#[test]
+fn qa_night_holds_across_a_way_between_night_regions() {
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    crate::ventures::start(&mut p, crate::ventures::get("ferry").unwrap());
+    let lore = crate::lore::Lore::of(&p);
+    let mut w = World::wild(crate::wild::DAM, None);
+    w.adv.lore = lore;
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert!(w.night > 0.99, "나루의 밤: 둑도 밤이다 {}", w.night);
+    w.time = 300.0;
+    w.adv.way = Some(crate::wild::Way {
+        mark: ' ',
+        to: crate::wild::Spot::Region(crate::wild::WATERWOOD),
+        arrive: Some('7'),
+    });
+    w.take_way();
+    w.tick(&Actions::default());
+    assert!(
+        w.night > 0.99,
+        "밤인 지역에서 밤인 지역으로 건넜는데 밝아졌다 night={}",
+        w.night
+    );
+}
+
+/// 3차 QA: 허공에 가라앉는 동안 쓰러져 다시 서면 가라앉기가 남아, 쉰 자리에서 깬 뒤에도 밑동으로 떨어졌다.
+#[test]
+fn qa_respawn_clears_a_pending_air_fall() {
+    use crate::adventure::Transition;
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    let camp = w.player.pos;
+    w.adv.save_pos = camp;
+    let air = *w.room.air.first().unwrap();
+    w.player.pos = air;
+    w.player.prev_pos = air;
+    for _ in 0..5 {
+        w.tick(&Actions::default());
+    }
+    assert!(w.air_fall.is_some());
+    w.player.hp = 0;
+    w.respawn_at_save();
+    assert!(w.air_fall.is_none(), "다시 섰는데 가라앉는 중이 남았다");
+    for _ in 0..((t::AIR_FALL_SINK + 0.3) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.adv
+            .fade
+            .as_ref()
+            .is_none_or(|f| f.kind != Transition::Climb(-2)),
+        "쉰 자리에서 깬 뒤 밑동으로 떨어졌다"
+    );
+}
+
+/// 3차 QA: 함께 치기(차기)가 벽 너머의 적도 쳤다.
+#[test]
+fn qa_together_kick_does_not_reach_through_walls() {
+    let mut w = World::wild(crate::wild::HILL, None);
+    w.enemies.clear();
+    w.no_damage = true;
+    // 서 있을 수 있는 자리 곁에 벽이 있고, 벽 너머(같은 단·서 있을 수 있는 자리)가 있는 곳을 찾는다.
+    let mut found = None;
+    'find: for cy in 2..40 {
+        for cx in 2..60 {
+            let p = crate::map::cell_center(cx, cy);
+            if w.room.is_solid(p, 5.0) {
+                continue;
+            }
+            for k in 0..16 {
+                let a = k as f32 / 16.0 * std::f32::consts::TAU;
+                let q = p + vec2(a.cos(), a.sin()) * 28.0;
+                if !w.room.is_solid(q, 5.0) && w.room.same_level(p, q) && !w.room.clear_line(p, q) {
+                    found = Some((p, q));
+                    break 'find;
+                }
+            }
+        }
+    }
+    let (p, q) = found.expect("언덕에는 벽 너머 자리가 있다");
+    w.player.pos = p;
+    w.player.prev_pos = p;
+    let behind = Some(q);
+    let q = behind.unwrap();
+    let mut e = Enemy::new(Kind::FieldMouse, q);
+    e.knotted = true;
+    w.enemies.push(e);
+    let hp0 = w.enemies[0].hp;
+    let mut deaths = Vec::new();
+    w.together_kick(p, (q - p).normalize(), &mut deaths);
+    assert_eq!(w.enemies[0].hp, hp0, "벽 너머 적을 찼다");
+}

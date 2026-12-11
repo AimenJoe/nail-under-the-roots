@@ -39,7 +39,7 @@ impl World {
                 if fall == Stage::NotYet && self.adv.lore.stage("pillar") == Stage::Done =>
             {
                 // 닿자마자가 아니라 둘레를 한 번 볼 틈을 두고(밝아진 뒤 잠깐).
-                let near = self.time > t::CANOPY_ARRIVE_WAIT;
+                let near = self.time - self.here_since > t::CANOPY_ARRIVE_WAIT;
                 if near {
                     self.canopy_told = true;
                     self.adv
