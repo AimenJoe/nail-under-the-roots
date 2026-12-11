@@ -48,7 +48,13 @@ impl App {
         if let Some(line) = INTRO_LINES.get(idx).map(|f| tr(*f)) {
             let p = (self.intro_t - idx as f32 * INTRO_LINE_TIME) / INTRO_LINE_TIME;
             let a = (p * 4.0).min(1.0) * ((1.0 - p) * 4.0).min(1.0);
-            ui.text_center(line, 160.0, 84.0, FONT_PX, Color::new(0.92, 0.86, 0.76, a));
+            // 화면 폭(양옆 12px)에서 감싸 가운데로(0389: 일본어·독일어·프랑스어 셋째 줄이 한 줄로 화면 밖까지 나갔다).
+            let lines = ui::wrap_n(ui, line, 296.0, FONT_PX, 3);
+            let y0 = 84.0 - (lines.len() as f32 - 1.0) * 6.5;
+            for (k, l) in lines.iter().enumerate() {
+                let c = Color::new(0.92, 0.86, 0.76, a);
+                ui.text_center(l, 160.0, y0 + k as f32 * 13.0, FONT_PX, c);
+            }
         }
         let hint = vfill(i18n::s().skip_hint, &[Verb::Confirm]);
         ui.text_center(&hint, 160.0, 160.0, FONT_PX, ui::TEXT_DIM);
@@ -230,9 +236,8 @@ impl App {
             let e = &scenario::LIST[i];
             let dx = panel.x + 134.0;
             ui.text(e.name, dx, ly + 2.0, FONT_PX, ui::ACCENT);
-            for (k, l) in ui::wrap(ui, e.desc, panel.right() - dx - 6.0, FONT_PX)
+            for (k, l) in ui::wrap_n(ui, e.desc, panel.right() - dx - 6.0, FONT_PX, 7)
                 .iter()
-                .take(7)
                 .enumerate()
             {
                 ui.text(l, dx, ly + 18.0 + k as f32 * 13.0, FONT_PX, ui::TEXT);

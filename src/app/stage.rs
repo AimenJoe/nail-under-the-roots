@@ -710,9 +710,8 @@ impl App {
         if let Some(&at) = sel {
             let (name, desc) = node_text(Some(r.node(at).kind), r.is_final());
             ui.text(tr(name), info.x + 6.0, info.y + 3.0, FONT_PX, ui::ACCENT);
-            for (k, l) in ui::wrap(ui, tr(desc), info.w - 12.0, FONT_PX)
+            for (k, l) in ui::wrap_n(ui, tr(desc), info.w - 12.0, FONT_PX, 2)
                 .iter()
-                .take(2)
                 .enumerate()
             {
                 ui.text(
@@ -918,9 +917,8 @@ impl App {
         self.renderer.draw_portrait(ui, face, frame);
         let say = self.shop_msg.map(|m| tr(m.text)).unwrap_or(s.shop_hi);
         let tx = face.right() + 6.0;
-        for (k, l) in ui::wrap(ui, say, panel.right() - tx - 6.0, FONT_PX)
+        for (k, l) in ui::wrap_n(ui, say, panel.right() - tx - 6.0, FONT_PX, 3)
             .iter()
-            .take(3)
             .enumerate()
         {
             ui.text(l, tx, face.y + 2.0 + k as f32 * 12.0, FONT_PX, ui::TEXT);
@@ -961,9 +959,8 @@ impl App {
         // 고른 물건 설명
         if let Some(ware) = wares.get(self.shop_cursor) {
             let y = list_y + wares.len() as f32 * row_h + 3.0;
-            for (k, l) in ui::wrap(ui, tr(ware.desc()), panel.w - 16.0, FONT_PX)
+            for (k, l) in ui::wrap_n(ui, tr(ware.desc()), panel.w - 16.0, FONT_PX, 2)
                 .iter()
-                .take(2)
                 .enumerate()
             {
                 ui.text(l, panel.x + 8.0, y + k as f32 * 11.0, FONT_PX, ui::TEXT_DIM);
@@ -1050,12 +1047,12 @@ impl App {
         ui.rect(panel, ui::DIM_OVERLAY);
         // 물음은 세 줄까지(긴 언어), 창 높이가 줄 수를 따른다 — 두 줄이면 예전 가게 창과 같은 62px.
         let w = panel.w - 52.0;
-        let lines = ui::wrap(ui, q, w - 12.0, FONT_PX);
-        let n = lines.len().clamp(1, 3);
+        let lines = ui::wrap_n(ui, q, w - 12.0, FONT_PX, 3);
+        let n = lines.len().max(1);
         let h = 38.0 + n as f32 * 12.0;
         let b = Rect::new(panel.x + 26.0, panel.center().y - h / 2.0 + 4.0, w, h);
         ui.panel(b, None);
-        for (k, l) in lines.iter().take(n).enumerate() {
+        for (k, l) in lines.iter().enumerate() {
             ui.text_center(
                 l,
                 b.center().x,

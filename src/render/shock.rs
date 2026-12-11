@@ -24,8 +24,13 @@ pub(super) fn shock_material() -> Option<Material> {
     }"#;
     // 렌더 타깃 점 좌표 q(위가 0)에서 고리마다 미는 양을 더하고, 정수로 끊어 그 자리에서 읽는다.
     // 모양은 x·e^(-x²)(x = (거리 - 반지름) / 두께): 고리 안쪽은 밖으로, 바깥쪽은 안으로 — 고리에 그림이 모인다.
+    // highp는 GLES2 조각 셰이더에서 선택 사항이라, 없는 기기에서는 컴파일이 실패해 효과가 통째로 빠졌다(0389) — 있으면 highp, 없으면 mediump.
     const FRAGMENT: &str = r#"#version 100
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
+    #else
+    precision mediump float;
+    #endif
     varying vec2 uv;
     uniform sampler2D Texture;
     uniform vec2 Size;
