@@ -868,7 +868,26 @@ impl App {
 
     /// 런을 멈추고 나간다(타이틀로·창 닫기, 0264): 반딧불은 마을로(0259), 기록은 늘, 런은 이어하기에.
     /// 전에는 반딧불이 0이면 기록을 적지 않아 그 사이의 통계·처음 본 이웃이 타이틀로 나가며 사라질 수 있었다.
+    /// 쓰러진 채 나가면(0387) 쓰러짐을 먼저 치른다 — 확인을 눌러 다시 설 때와 같은 갈림(`flow::fall`): 실뿌리가 다 감기는
+    /// 쓰러짐이면 런이 끝나고, 아니면 저장 지점에서 다시 선 뒤 적는다. 전에는 쓰러진 동안 이어하기를 적지 않아, 쓰러지기 전
+    /// 글(실뿌리·반딧불)이 남아 목숨이 안 깎이고 맡긴 반딧불이 이어할 때 한 번 더 생겼다.
     pub(super) fn suspend_run(&mut self) {
+        if self.recording() && self.dream.is_none() && !self.world.player.is_alive() {
+            let fall = flow::fall(
+                self.current,
+                self.world.adv.place == crate::adventure::Place::Arena,
+                false,
+                self.world.run_over(),
+            );
+            match fall {
+                flow::Fall::RunLost { .. } => {
+                    self.lose_run(false);
+                    return;
+                }
+                flow::Fall::Respawn { .. } => self.world.settle_fall(),
+                flow::Fall::Restart => {}
+            }
+        }
         self.bank_glowbugs();
         if self.recording() {
             self.save_profile();

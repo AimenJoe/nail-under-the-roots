@@ -1300,12 +1300,15 @@ impl World {
             };
             // 겹친 만큼을 반반 나눠 밀린다. 보스는 밀리지 않고 플레이어가 막힌다.
             let overlap = min - dist2.sqrt();
+            // 보스와 겹치면 플레이어 몫이 한 칸 가까이(몸 반지름 둘의 합까지) 되어, 한 번에 옮기고 밀면 벽 속에 박히거나
+            // 한 칸 벽 너머로 나갔다 — 넉백처럼 나눠 옮긴다(`sweep_circle`, 0381과 같은 계열, 0387).
             let share = if e.is_boss() { 0.0 } else { 0.5 };
+            let (e_from, p_from) = (e.pos, pp);
             e.pos += dir * overlap * share;
             pp -= dir * overlap * (1.0 - share);
             let r = e.radius();
-            self.room.resolve_circle(&mut e.pos, r);
-            self.room.resolve_circle(&mut pp, pr);
+            self.room.sweep_circle(e_from, &mut e.pos, r);
+            self.room.sweep_circle(p_from, &mut pp, pr);
         }
         self.player.pos = pp;
     }

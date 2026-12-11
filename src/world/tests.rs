@@ -1205,6 +1205,181 @@ fn parry_turns_to_the_soonest_blow_in_reach() {
     );
 }
 
+/// 벽 박힘 시험의 작은 방 셋(2차 QA): 가운데 세로벽 · 가로벽 · 한 칸 틈이 있는 꺾인 벽.
+const LODGE_ROOMS: [[&str; 8]; 3] = [
+    [
+        "############",
+        "#..........#",
+        "#.....#....#",
+        "#.....#....#",
+        "#.....#....#",
+        "#.....#....#",
+        "#..........#",
+        "############",
+    ],
+    [
+        "############",
+        "#..........#",
+        "#..........#",
+        "#..######..#",
+        "#..........#",
+        "#..........#",
+        "#..........#",
+        "############",
+    ],
+    [
+        "############",
+        "#..........#",
+        "#....##....#",
+        "#....#.....#",
+        "#.....#....#",
+        "#....##....#",
+        "#..........#",
+        "############",
+    ],
+];
+
+fn lodge_room(rows: &[&str; 8]) -> crate::room::Room {
+    let pm = crate::map::parse(rows);
+    crate::room::Room::from_grid(pm.grid, pm.props, pm.spawn_points)
+}
+
+/// 보스와 겹친 플레이어(2차 QA, 0387): 보스는 밀리지 않아 플레이어가 겹친 만큼(몸 반지름 둘의 합까지, 모모 11 + 6) 한 번에
+/// 밀렸다(`push_enemies_from_player`) — 벽 쪽이면 벽 속에 박히거나 한 칸 벽 너머로 나갔다. 이제 넉백처럼 나눠 옮긴다.
+#[test]
+fn boss_overlap_push_never_puts_player_in_or_through_a_wall() {
+    let mut bad = Vec::new();
+    let mut checked = 0;
+    for rows in &LODGE_ROOMS {
+        let room = lodge_room(rows);
+        let mut w = World::new();
+        w.room = lodge_room(rows);
+        for kind in [Kind::Momo, Kind::Chief, Kind::Mumu] {
+            for sx in 0..40 {
+                for sy in 0..30 {
+                    let pp = vec2(1.5 * 16.0 + sx as f32 * 4.0, 1.5 * 16.0 + sy as f32 * 3.0);
+                    if room.is_solid(pp, t::PLAYER_RADIUS) {
+                        continue;
+                    }
+                    for a in 0..16 {
+                        for off in [0.5f32, 3.0, 6.0] {
+                            let ang = a as f32 * std::f32::consts::TAU / 16.0 + 0.1;
+                            w.enemies.clear();
+                            w.player.pos = pp;
+                            w.player.state = crate::player::State::Free;
+                            let mut e = Enemy::new(kind, pp + vec2(ang.cos(), ang.sin()) * off);
+                            e.asleep = false;
+                            w.enemies.push(e);
+                            w.push_enemies_from_player();
+                            checked += 1;
+                            // 다음 틱의 플레이어 충돌(움직임 0 → resolve 한 번)까지.
+                            let mut q = w.player.pos;
+                            w.room.resolve_circle(&mut q, t::PLAYER_RADIUS);
+                            let crossed = (1..20)
+                                .any(|i| w.room.is_solid(pp + (q - pp) * (i as f32 / 20.0), 0.5));
+                            if w.room.is_solid(q, t::PLAYER_RADIUS - 0.5) || crossed {
+                                bad.push((kind, pp, a, off, q));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0);
+    assert!(
+        bad.is_empty(),
+        "{}/{checked} 벽 안·너머, 예: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
+}
+
+/// 같은 겹침 밀기를 실제 굴(보스 방·잠긴 싸움방)에서(2차 QA, 0387): 보스와 겹친 플레이어가 벽 안에 남거나
+/// 벽 너머 옆 방·통로로 나가지 않는다. 고치기 전에는 1,737,600번 중 13,264번.
+#[test]
+fn boss_overlap_push_in_real_dens() {
+    use crate::dungeon::{generate, room_rect, Params, RoomKind};
+    use crate::map::{Cell, TILE};
+    let (mut inwall, mut escaped, mut checked) = (0, 0, 0);
+    let mut ex = Vec::new();
+    for seed in 1..10u64 {
+        for (boss, biome) in [
+            (Kind::Momo, Biome::Meadow),
+            (Kind::Chief, Biome::Roots),
+            (Kind::Mumu, Biome::Water),
+        ] {
+            let prm = Params {
+                boss: Some(boss),
+                biome,
+                ..Params::classic(3)
+            };
+            let (d, mut room) = generate(seed, &prm);
+            room.set_doors_locked(true);
+            let mut w = World::new();
+            w.room = room;
+            for r in d
+                .rooms
+                .iter()
+                .filter(|r| matches!(r.kind, RoomKind::Boss | RoomKind::Combat))
+            {
+                let area = room_rect(r.at);
+                let g = w.room.grid.as_ref().unwrap();
+                let mut spots = Vec::new();
+                for y in (area.y / TILE) as usize..(area.bottom() / TILE) as usize {
+                    for x in (area.x / TILE) as usize..(area.right() / TILE) as usize {
+                        if g.get(x, y) != Cell::Wall {
+                            for (fx, fy) in [
+                                (4.0, 4.0),
+                                (8.0, 8.0),
+                                (12.0, 12.0),
+                                (4.0, 12.0),
+                                (12.0, 4.0),
+                            ] {
+                                spots.push(vec2(x as f32 * TILE + fx, y as f32 * TILE + fy));
+                            }
+                        }
+                    }
+                }
+                for pp in spots {
+                    if w.room.is_solid(pp, t::PLAYER_RADIUS) {
+                        continue;
+                    }
+                    for a in 0..16 {
+                        let ang = a as f32 * std::f32::consts::TAU / 16.0 + 0.1;
+                        w.enemies.clear();
+                        w.player.pos = pp;
+                        w.player.state = crate::player::State::Free;
+                        let mut e = Enemy::new(boss, pp + vec2(ang.cos(), ang.sin()) * 0.5);
+                        e.asleep = false;
+                        w.enemies.push(e);
+                        w.push_enemies_from_player();
+                        let mut q = w.player.pos;
+                        w.room.resolve_circle(&mut q, t::PLAYER_RADIUS);
+                        checked += 1;
+                        if w.room.is_solid(q, t::PLAYER_RADIUS - 0.5) {
+                            inwall += 1;
+                            ex.push((seed, boss, pp, q));
+                        } else if !area.contains(q)
+                            && (1..20)
+                                .any(|i| w.room.is_solid(pp + (q - pp) * (i as f32 / 20.0), 0.5))
+                        {
+                            escaped += 1;
+                            ex.push((seed, boss, pp, q));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 1000);
+    assert!(
+        inwall + escaped == 0,
+        "{checked}번 중 벽 안 {inwall}·방 밖 {escaped}, 예: {:?}",
+        &ex[..ex.len().min(6)]
+    );
+}
+
 /// 바닥 무기·장신구의 자석(2차 QA, 0388): 자석 거리(44px) 안이어도 벽을 뚫고 끌려오지 않는다 — 반딧불(`Loot`)처럼 벽에 막힌다.
 /// 전에는 한 칸 두께 벽 너머의 무기가 벽을 지나 곧게 와서 주워졌다. 같은 쪽의 무기는 그대로 끌려와 주워진다.
 #[test]

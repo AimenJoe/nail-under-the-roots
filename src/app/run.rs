@@ -1,7 +1,6 @@
 //! 쉼터부터 이어하기(docs/decisions/0080): 진행 중인 런을 쉼터에서 적고(`suspend.rs` 형식), 타이틀의 이어하기로 되돌린다.
 
 use super::{App, Inventory, Item, Scene, Tally};
-use crate::adventure::Place;
 use crate::equipment::Character;
 use crate::items::Consumable;
 use crate::profile;
@@ -96,14 +95,9 @@ impl App {
     }
 
     /// 지금 런을 적는다(첫 시작 런만, 0080): 쉼터를 지난 런이면 쉼터·굴 어디서든(0259) — 자리는 마지막 쉼터, 길은 지난 칸까지,
-    /// 재화·가방은 지금 것. 가장 깊은 곳·필드(쉼터 전)·쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    /// 재화·가방은 지금 것. 적을 수 있는 때는 `World::can_checkpoint` 한 곳.
     pub(super) fn checkpoint_run(&mut self) {
-        let w = &self.world;
-        if !self.recording()
-            || w.adv.home != Place::Camp
-            || !matches!(w.adv.place, Place::Camp | Place::Dungeon)
-            || !w.player.is_alive()
-        {
+        if !self.recording() || !self.world.can_checkpoint() {
             return;
         }
         let r = self.capture_run();
