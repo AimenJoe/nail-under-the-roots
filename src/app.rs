@@ -1009,8 +1009,9 @@ impl App {
             (self.letterbox - step).max(target)
         };
         let heard = self.music_track();
-        self.music.update(heard.music, heard.ducked, dt);
-        self.amb.update(heard.ambience, heard.ducked, dt);
+        let boss_here = self.dream.is_some() || self.world.enemies.iter().any(|e| e.is_boss());
+        self.music.update(heard.music, heard.ducked, boss_here, dt);
+        self.amb.update(heard.ambience, heard.ducked, false, dt);
         // PC에서 창을 닫으면(0264): 끄기 전에 타이틀로 나갈 때처럼 런을 적는다(`App::new`의 `prevent_quit`).
         if crate::DESKTOP && macroquad::input::is_quit_requested() {
             if self.scene.layer() == Layer::World {
@@ -2270,10 +2271,7 @@ impl App {
         let panel = Rect::new(36.0, 6.0, 248.0, 160.0);
         ui.panel(panel, Some(s.knot_title));
         let mut y = panel.y + 20.0;
-        for l in ui::wrap(ui, s.knot_intro, panel.w - 16.0, FONT_PX)
-            .iter()
-            .take(2)
-        {
+        for l in ui::wrap_n(ui, s.knot_intro, panel.w - 16.0, FONT_PX, 2).iter() {
             ui.text(l, panel.x + 8.0, y, FONT_PX, ui::TEXT_DIM);
             y += 13.0;
         }
@@ -2318,9 +2316,8 @@ impl App {
         } else {
             s.knot_locked
         };
-        for (i, l) in ui::wrap(ui, note, panel.w - 16.0, FONT_PX)
+        for (i, l) in ui::wrap_n(ui, note, panel.w - 16.0, FONT_PX, 2)
             .iter()
-            .take(2)
             .enumerate()
         {
             ui.text(
@@ -2630,8 +2627,8 @@ impl App {
             let note = ui.fit(&note, r.w - 36.0, FONT_PX);
             ui.text(&note, r.x + 10.0, r.bottom() - 15.0, FONT_PX, ui::ACCENT);
         }
-        let lines = ui::wrap(ui, desc, r.right() - icon.right() - 16.0, FONT_PX);
-        for (i, l) in lines.iter().take(rows).enumerate() {
+        let lines = ui::wrap_n(ui, desc, r.right() - icon.right() - 16.0, FONT_PX, rows);
+        for (i, l) in lines.iter().enumerate() {
             ui.text(
                 l,
                 icon.right() + 8.0,

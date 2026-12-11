@@ -63,6 +63,15 @@ class QuadSurface
     public void surfaceCreated(SurfaceHolder holder) {
         Log.i("SAPP", "surfaceCreated");
         Surface surface = holder.getSurface();
+        // nail-under-the-roots 패치(docs/decisions/0389): 120Hz 폰에서 120번씩 그리지 않게 60을 바란다고 알린다(Android 11+).
+        // 힌트일 뿐이라 화면이 120에 남을 수 있다 — 게임은 프레임 시간(dt)으로 움직여 어느 쪽이든 같다.
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                surface.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            } catch (Exception e) {
+                Log.w("SAPP", "setFrameRate: " + e);
+            }
+        }
         QuadNative.surfaceOnSurfaceCreated(surface);
     }
 
@@ -300,6 +309,26 @@ public class MainActivity extends Activity {
         setContentView(layout);
 
         QuadNative.activityOnCreate(this);
+
+        // nail-under-the-roots 패치(docs/decisions/0389): Android 16 + targetSdk 36은 뒤로를 키(KEYCODE_BACK)로 주지 않고
+        // 콜백으로만 준다 — 콜백이 없으면 시스템이 앱을 닫는다. 콜백에서 같은 뒤로 키를 눌렀다 뗀다(웹 셸 android-web과 같은 길).
+        // 13~15는 매니페스트에 enableOnBackInvokedCallback이 없어 콜백이 불리지 않고 예전처럼 키로 온다(두 번 오지 않는다).
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new android.window.OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        QuadNative.surfaceOnKeyDown(KeyEvent.KEYCODE_BACK, false);
+                        view.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                QuadNative.surfaceOnKeyUp(KeyEvent.KEYCODE_BACK);
+                            }
+                        }, 60);
+                    }
+                });
+        }
 
         //% MAIN_ACTIVITY_ON_CREATE
     }
