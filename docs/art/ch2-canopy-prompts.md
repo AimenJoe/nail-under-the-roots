@@ -155,6 +155,11 @@ Never draw brown or green as the main color.
   귀 끝 흰 털은 캐릭터 시트·초상화에만 작게 있고 게임 시트 크기에서는 안 보인다 — 어른 티는 말투로 충분해 다시 받지 않는다.
   초상화는 고친 그림(n 1.91)이라 메우기가 밧줄 끝 외곽선을 번지게 해서 `strip_logo.py` `BLEND_ONLY`에 넣었다(바탕에 옅은 별 자국이 남는다 — 초상화 바탕은 잘라 낸다).
   게임에 옮기는 것(`neighbors_ai.py`·`ai_portraits.py`)은 아직.
+- 3-5~3-8 마리·모리 넷(같은 날, ✦ 지움): 시트 `sprites/magpie_v1.png`(마리)·`magpie_v1b.png`(모리) 아홉 칸씩, 캐릭터 시트 `sheets/magpies.png`,
+  초상화 넷 `sheets/magpie_portraits_v1.png`. 36px로 줄여도 쇠고리·병뚜껑으로 둘이 갈린다. 병뚜껑은 시트에서 밀짚빛 모자처럼 보이지만(초상화에서는 톱니 뚜껑) 표시로는 충분하다.
+  **아홉째 칸(다침)만 둘 다 왼쪽을 본다** — 다시 받지 않고 옮길 때 좌우를 뒤집는다. 셋째 칸(깡충)은 발이 땅에 닿아 있어 걷기로 쓴다.
+  초상화는 별이 둘이었다(제자리 하나 + 오른쪽 아래 끝에 하나 더). 제자리 것은 `strip_logo.py`로, 끝의 것은 칸 바탕(고른 빛)이라 바탕색으로 메웠다.
+  게임에 옮기는 것(`mobs_ai.py` 또는 주인용 표·`ai_portraits.py`)은 아직.
 - **4-2 `canopy_rope_v1.png`(다리와 연결 자리 다섯)는 아직 안 왔다.**
 - 1 잡몹 셋은 2026-12-11 챕터2 작업 중에 받았으나 레포에 올라가지 않았다 — 그 작업을 이어 할 때 다시 받는다.
 
@@ -233,7 +238,7 @@ panels, no borders, no text, no labels. Keep the character's design, colors and 
 sheet. Aspect ratio 1:1.
 ```
 
-### 3-5. 마리 시트 → `sprites/magpie_v1.png`
+### 3-5. 마리 시트 → `sprites/magpie_v1.png` — **받음(2026-12-11)**
 게임 칸 48(키 약 36px). 주인 싸움의 수는 `docs/chapter-2/regions.md` "주인 — 까치 내외 마리와 모리". 새 대화. 첨부: ① `sprites/ref/ref_magpie_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
 ```
 Redraw the LEFT magpie from the first attached image (the one wearing a bent iron ring around its neck) as a pixel
@@ -257,7 +262,7 @@ Row 3: (1) carrying: flying, wings spread, a small bent iron ring held in its fe
        ruffled, eyes squeezed shut.
 ```
 
-### 3-6. 모리 시트 → `sprites/magpie_v1b.png`
+### 3-6. 모리 시트 → `sprites/magpie_v1b.png` — **받음(2026-12-11)**
 새 대화. 첨부: ① 3-5에서 받은 `sprites/magpie_v1.png` ② `sprites/ref/ref_magpie_pick.png`.
 ```
 Using the first attached sprite sheet (same size, same pixel block size, same colors, same outline and the same nine
@@ -272,7 +277,7 @@ sheen on the wings and long tail, strong black beak, round dark eyes with a whit
 no ground, no nest, no effects, no motion lines, side view facing RIGHT, the frames in the same order as the sheet.
 ```
 
-### 3-7. 마리와 모리 캐릭터 시트 → `sheets/magpies.png`
+### 3-7. 마리와 모리 캐릭터 시트 → `sheets/magpies.png` — **받음(2026-12-11)**
 새 대화. 첨부: ① `sprites/ref/ref_magpie_pick.png` ② `sheets/popo.png`(그림체만).
 ```
 Create a character reference sheet for a cozy pixel-art game: the two magpies from the first attached image, each
@@ -288,7 +293,7 @@ Take the magpies' design only from the first image. Never brown or green as the 
 with no title, labels or color swatches. Aspect ratio 16:9.
 ```
 
-### 3-8. 마리와 모리 초상화 넷 → `sheets/magpie_portraits_v1.png`
+### 3-8. 마리와 모리 초상화 넷 → `sheets/magpie_portraits_v1.png` — **받음(2026-12-11)**
 새 대화. 첨부: ① 3-7에서 받은 `sheets/magpies.png` 하나만.
 ```
 Using the attached character sheet of the two magpies, create a 2x2 grid of four dialogue portraits for the same
