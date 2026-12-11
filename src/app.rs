@@ -1997,9 +1997,8 @@ impl App {
                 self.draw_cutscene(&ui);
             }
             Scene::Settings { back } => {
+                // 일시정지에서 온 설정도 일시정지처럼 HUD 없이(0388).
                 if back == Back::Pause {
-                    self.renderer
-                        .draw_hud(&ui, &self.world, self.input.gamepad_count);
                     ui.dim();
                 }
                 self.draw_settings(&ui);
@@ -2083,8 +2082,7 @@ impl App {
                 }
             }
             Scene::Pause => {
-                self.renderer
-                    .draw_hud(&ui, &self.world, self.input.gamepad_count);
+                // HUD는 그리지 않는다(0388, 가게와 같은 까닭): 창 테두리가 HUD 숫자와 퀵 슬롯을 반쯤 덮었다.
                 ui.dim();
                 self.draw_pause(&ui);
             }
