@@ -1061,6 +1061,25 @@ impl World {
         self.start_fade(Transition::Respawn);
     }
 
+    /// 쓰러진 채 런을 멈출 때(타이틀로·창 닫기, 0387): 깨어나는 전환 없이 쓰러짐을 바로 치른다 — 실뿌리 하나·길 새로 짜기·
+    /// 저장 지점에서 다시 섬. 앱이 그 뒤에 이어하기를 적는다. 전에는 쓰러진 동안 이어하기를 적지 않아(`can_checkpoint`)
+    /// 쓰러지기 전 글이 남았다 — 실뿌리가 풀리고, 그 글의 반딧불이 마을로 맡긴 것과 겹쳐 둘이 되었다.
+    pub fn settle_fall(&mut self) {
+        if self.player.is_alive() {
+            return;
+        }
+        self.adv.fade = None;
+        self.respawn_at_save();
+    }
+
+    /// 지금 런을 이어하기에 적을 수 있나(0080·0259): 쉼터를 지난 런의 쉼터·굴에서, 살아 있을 때.
+    /// 가장 깊은 곳·필드(쉼터 전)·쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    pub fn can_checkpoint(&self) -> bool {
+        self.adv.home == Place::Camp
+            && matches!(self.adv.place, Place::Camp | Place::Dungeon)
+            && self.player.is_alive()
+    }
+
     fn touch_save(&mut self) -> bool {
         // 저장 지점 칸 가운데.
         let at = (self.player.pos / 16.0).floor() * 16.0 + vec2(8.0, 8.0);
@@ -2500,6 +2519,95 @@ mod tests {
             "포포의 응원도 주인을 건너뛰게 하지 않는다(0256)"
         );
         assert_eq!(w.adv.falls, t::RUN_LIVES - 1, "도움 모드에서는 세지 않는다");
+    }
+
+    /// 쓰러진 채 런을 멈춘다(타이틀로·창 닫기, 2차 QA, 0387): 쓰러진 동안에는 이어하기를 적을 수 없고, `settle_fall`이
+    /// 쓰러짐을 치른 뒤(실뿌리 하나, 저장 지점에서 다시 섬)에는 적을 수 있다 — 앱은 그 뒤에 적는다. 다시 서려는 전환이
+    /// 시작된 뒤에 나가도 한 번만 센다.
+    #[test]
+    fn leaving_while_fallen_pays_the_fall_first() {
+        let mut w = World::camp_start(1);
+        assert!(w.can_checkpoint());
+        w.inv.glowbugs = 7;
+        w.player.hp = 1;
+        w.player.take_damage(w.player.pos + vec2(10.0, 0.0), 5);
+        assert!(!w.player.is_alive());
+        assert!(!w.can_checkpoint(), "쓰러진 동안은 적지 않는다");
+        w.settle_fall();
+        assert!(w.player.is_alive());
+        assert!(w.can_checkpoint(), "치른 뒤에는 적을 수 있다");
+        assert_eq!(w.adv.falls, 1, "실뿌리 하나");
+        assert_eq!(
+            w.inv.glowbugs, 7,
+            "들고 있던 반딧불은 그대로(맡기기는 앱이)"
+        );
+        assert!(w.adv.fade.is_none());
+        // 살아 있으면 아무것도 하지 않는다.
+        w.settle_fall();
+        assert_eq!(w.adv.falls, 1);
+        // 확인을 눌러 깨어나는 전환이 시작된 뒤에 나가도 한 번만.
+        w.player.hp = 0;
+        w.player.state = crate::player::State::Dead;
+        assert!(!w.player.is_alive());
+        w.begin_respawn();
+        w.settle_fall();
+        assert_eq!(w.adv.falls, 2);
+        let idle = crate::input::Actions::default();
+        for _ in 0..400 {
+            w.tick(&idle);
+        }
+        assert_eq!(w.adv.falls, 2, "전환이 끝나도 다시 세지 않는다");
+    }
+
+    /// 쓰러진 뒤 다시 서려고 누른 확인(2차 QA, 0387): 키보드 확인은 공격 키(0280), 패드 확인 A는 기본 회피 버튼이라 같은 틱에
+    /// 공격·회피 버퍼에도 들어간다. 쓰러진 동안에도 버퍼에 담고 전환 동안 로직이 멈춰, 깨어난 첫 틱에 휘두르거나 굴렀다.
+    fn wake_after_restart_press(attack: bool, dodge: bool) -> Vec<crate::player::State> {
+        let mut w = World::field();
+        w.enemies.clear();
+        w.player.hp = 1;
+        w.player.take_damage(w.player.pos + vec2(10.0, 0.0), 5);
+        assert!(!w.player.is_alive());
+        let idle = crate::input::Actions::default();
+        for _ in 0..30 {
+            w.tick(&idle);
+        }
+        // 앱: 잠금이 풀린 뒤 확인을 누른 틱 — 이 입력도 월드 틱에 들어간 뒤 begin_respawn.
+        let press = crate::input::Actions {
+            attack,
+            dodge,
+            confirm: true,
+            ..Default::default()
+        };
+        w.tick(&press);
+        w.begin_respawn();
+        let mut seen = Vec::new();
+        for _ in 0..400 {
+            w.tick(&idle);
+            if w.adv.fade.is_none() && w.player.is_alive() && seen.len() < 30 {
+                seen.push(w.player.state);
+            }
+        }
+        assert!(w.player.is_alive());
+        seen
+    }
+
+    #[test]
+    fn restart_press_does_not_swing_or_dodge_after_waking() {
+        use crate::player::State;
+        let calm = wake_after_restart_press(false, false);
+        assert!(calm.iter().all(|s| *s == State::Free), "{calm:?}");
+        let kb = wake_after_restart_press(true, false);
+        assert!(
+            kb.iter().all(|s| *s == State::Free),
+            "키보드 확인(공격 키)으로 다시 서면 깨어나자마자 휘두른다: {:?}",
+            &kb[..4]
+        );
+        let pad = wake_after_restart_press(false, true);
+        assert!(
+            pad.iter().all(|s| *s == State::Free),
+            "패드 확인(회피 버튼)으로 다시 서면 깨어나자마자 구른다: {:?}",
+            &pad[..4]
+        );
     }
 
     #[test]

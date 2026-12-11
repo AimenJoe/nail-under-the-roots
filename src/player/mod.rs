@@ -702,6 +702,13 @@ impl Player {
         self.item_cd = t::ITEM_COOLDOWN;
         self.vel = Vec2::ZERO;
         self.combo_timer = 0.0;
+        // 쓰러져 있는 동안 눌린 것은 버린다(0387): 다시 서려고 누른 확인이 키보드는 공격 키(0280), 패드는 기본 회피 버튼이라
+        // 버퍼에 남아 깨어나자마자 휘두르거나 굴렀다(전환 동안 로직이 멈춰 버퍼가 줄지 않는다).
+        self.attack_buf = 0.0;
+        self.dodge_buf = 0.0;
+        self.special_buf = 0.0;
+        self.item_buf = 0.0;
+        self.queued = None;
     }
 
     /// 콤보가 이어지는 중인가(0174): 스윙·강공격 중이거나, 서서 콤보 창이 열려 있거나(눌러 둔 타가 있으면 창이 닫혀도).
