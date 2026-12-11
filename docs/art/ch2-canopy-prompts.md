@@ -157,10 +157,10 @@ Never draw brown or green as the main color.
   게임에 옮기는 것(`neighbors_ai.py`·`ai_portraits.py`)은 아직.
 - 3-5~3-8 마리·모리 넷(같은 날, ✦ 지움): 시트 `sprites/magpie_v1.png`(마리)·`magpie_v1b.png`(모리) 아홉 칸씩, 캐릭터 시트 `sheets/magpies.png`,
   초상화 넷 `sheets/magpie_portraits_v1.png`. 36px로 줄여도 쇠고리·병뚜껑으로 둘이 갈린다. 병뚜껑은 시트에서 밀짚빛 모자처럼 보이지만(초상화에서는 톱니 뚜껑) 표시로는 충분하다.
-  **아홉째 칸(다침)만 둘 다 왼쪽을 본다** — 다시 받지 않고 옮길 때 좌우를 뒤집는다. 셋째 칸(깡충)은 발이 땅에 닿아 있어 걷기로 쓴다.
+  아홉째 칸(다침)만 둘 다 왼쪽을 보고 와서, 명진 말대로 원본에서 그 칸만 좌우를 뒤집었다(2026-12-11). 이제 아홉 칸 다 오른쪽을 본다. 셋째 칸(깡충)은 발이 땅에 닿아 있어 걷기로 쓴다.
   초상화는 별이 둘이었다(제자리 하나 + 오른쪽 아래 끝에 하나 더). 제자리 것은 `strip_logo.py`로, 끝의 것은 칸 바탕(고른 빛)이라 바탕색으로 메웠다.
   게임에 옮기는 것(`mobs_ai.py` 또는 주인용 표·`ai_portraits.py`)은 아직.
-- **4-2 `canopy_rope_v1.png`(다리와 연결 자리 다섯)는 아직 안 왔다.**
+- 4-2 → `sprites/canopy_rope_v1.png`(같은 날, ✦ 지움): 다섯 다 프롬프트대로(가로 다리·세로 다리·말뚝 풀림·묶임·막힌 속길). 세로 다리는 사다리처럼 보인다. `canopy_ai.py`로 옮기는 것은 아직.
 - 1 잡몹 셋은 2026-12-11 챕터2 작업 중에 받았으나 레포에 올라가지 않았다 — 그 작업을 이어 할 때 다시 받는다.
 
 ### 고른 안(Claude 정함 2026-12-11 — 0331, 게임 크기 시안으로)
@@ -350,7 +350,7 @@ IMPORTANT: draw ONLY the objects. No ground, no branches, no leaves around them,
    short lengths of cream rope and two small shiny bottle caps woven into the sticks, a deep dark hollow in the middle.
 ```
 
-### 4-2. 다리와 연결 자리 다섯 → `sprites/canopy_rope_v1.png`
+### 4-2. 다리와 연결 자리 다섯 → `sprites/canopy_rope_v1.png` — **받음(2026-12-11)**
 ```
 Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
 BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
