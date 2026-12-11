@@ -66,7 +66,8 @@ impl App {
             .iter()
             .map(|&i| ui.text_w(tr(TOPICS[i].title), FONT_PX) + 8.0 + arrows + dot_w)
             .fold(80.0, f32::max)
-            .min(118.0);
+            // 0389: 118이면 영어·프랑스어·포르투갈어·러시아어 제목까지 "…"로 끊겼다. 더 긴 제목(독일어 등)은 오른쪽에 다 나온다.
+            .min(132.0);
         let cursor = self.help_cursor.min(n - 1);
         let first = self.help_view.window(cursor, n, fits, row_h);
         let ax = c.x + list_w - arrow_w;
@@ -113,7 +114,13 @@ impl App {
         let t = &TOPICS[vis[cursor]];
         let x = c.x + list_w + 8.0;
         let w = c.right() - x;
-        ui.text(tr(t.title), x, c.y, FONT_PX, ui::ACCENT);
+        ui.text(
+            &ui.fit(tr(t.title), w, FONT_PX),
+            x,
+            c.y,
+            FONT_PX,
+            ui::ACCENT,
+        );
         // 힌트 그림(0180): 제목 아래, 설명 위. 그 기능의 한 장면이 되풀이된다.
         let pic = Rect::new(x, c.y + FONT_PX + 2.0, (w - 2.0).min(PIC_W), PIC_H);
         self.renderer

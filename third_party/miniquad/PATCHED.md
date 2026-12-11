@@ -30,3 +30,11 @@ miniquad를 올릴 때는 새 원본을 받아 같은 패치를 다시 넣는다
   게임은 `src/safe_area.rs`가 dpi로 나눠 HUD·터치 버튼만 비킨다.
 - 웹 `/`·`'`(0388): `src/native/wasm/keycodes.rs` `translate_keycode`에 `189 => Slash`, `222 => Apostrophe`. 번들(`js/gl.js`·`web/mq_js_bundle.js`)이
   `e.code` "Slash"·"Quote"를 189·222로 보내는데 원본 표는 47·39만 알아 `Unknown`이 됐다. 번들은 고치지 않는다(web/README.md). 게임 시험 `web_bundle_sends_codes_the_wasm_table_knows`가 본다.
+- 내려갈 때 저장(0389): iOS `src/native/ios.rs` — 원본은 `applicationWillResignActive`의 Pause에 고리만 멈춰 앱이 최소화 사건을 못 받았다
+  (일시정지 창·저장 없이 내려감). 첫 Pause에 `window_minimized_event`를 넘기고 `MainThreadState::pause_frames` 두 프레임을 더 그린 뒤 멈춘다.
+  새로 단 `applicationDidEnterBackground:`(두 번째 Pause)는 남은 프레임을 기다리지 않고 바로 멈춘다. Resume은 `window_restored_event`도 넘긴다.
+  웹 `src/native/wasm.rs` `focus(false)`: 사건 뒤 `update`·`draw`를 한 번 바로 돌린다 — 숨은 탭은 rAF가 멈춰 저장이 탭을 다시 열 때까지 밀렸다.
+- Android 16 뒤로(0389): `java/MainActivity.java` `onCreate`가 Android 13+에서 `OnBackInvokedCallback`을 걸어
+  `surfaceOnKeyDown/Up(KEYCODE_BACK)`을 보낸다. targetSdk 36 + Android 16은 뒤로를 키로 주지 않아, 없으면 앱이 닫혔다.
+- 60Hz 힌트(0389): `java/MainActivity.java` `surfaceCreated`가 Android 11+에서 `Surface.setFrameRate(60, DEFAULT)`를 건다
+  (120Hz 폰 발열·배터리, 3차 QA). 힌트라 기기가 120에 남을 수 있다. iOS는 원래 `setPreferredFramesPerSecond:60`.
