@@ -627,10 +627,12 @@ impl Enemy {
         let sp = self.sp();
         if sp.behavior == Behavior::Dummy {
             // 허수아비: 넉백만 받고 제자리로 돌아오지 않는다. 경직은 즉시 푼다.
+            // 강타 넉백은 한 틱에 몸 반지름보다 멀리 갈 수 있어 나눠 옮긴다(0381) — 안 그러면 벽에 박혔다.
+            let from = self.pos;
             self.pos += self.vel * dt;
             combat::apply_friction(&mut self.vel, dt);
             let r = self.radius();
-            room.resolve_circle(&mut self.pos, r);
+            room.sweep_circle(from, &mut self.pos, r);
             return;
         }
         let to_player = player_pos - self.pos;
@@ -648,11 +650,12 @@ impl Enemy {
             }
         }
         if self.asleep || self.wake_delay > 0.0 {
-            // 자는 동안은 넉백만.
+            // 자는 동안은 넉백만(벽에 박히지 않게 나눠 옮긴다, 0381).
+            let from = self.pos;
             self.pos += self.vel * dt;
             combat::apply_friction(&mut self.vel, dt);
             let r = self.radius();
-            room.resolve_circle(&mut self.pos, r);
+            room.sweep_circle(from, &mut self.pos, r);
             return;
         }
         if self.is_boss() && !self.roused && self.alive && self.hurt_half() {
@@ -2083,6 +2086,94 @@ mod tests {
         assert_eq!(e.hp, FIELD_HP - 1);
         assert_eq!(e.poison, 0.0);
         assert!(e.alive);
+    }
+    /// 허수아비와 자는 적도 강타 넉백에 벽에 박히지 않는다(0381) — 0381은 깬 적의 갈래만 나눠 옮겼고,
+    /// 허수아비(r=7)·자는 적 갈래는 한 번에 옮기고 밀어서 비스듬히 맞으면 벽 네모 사이에 박혔다.
+    /// 방 셋(기둥·가로 한 칸 벽·들쭉날쭉 덩어리) × 시작 자리 × 16방향 × 속도 넷.
+    #[test]
+    fn dummy_and_sleeper_knockback_never_lodges() {
+        let rooms = [
+            [
+                "############",
+                "#..........#",
+                "#.....#....#",
+                "#.....#....#",
+                "#.....#....#",
+                "#.....#....#",
+                "#..........#",
+                "############",
+            ],
+            [
+                "############",
+                "#..........#",
+                "#..........#",
+                "#..######..#",
+                "#..........#",
+                "#..........#",
+                "#..........#",
+                "############",
+            ],
+            [
+                "############",
+                "#..........#",
+                "#....##....#",
+                "#....#.....#",
+                "#.....#....#",
+                "#....##....#",
+                "#..........#",
+                "############",
+            ],
+        ];
+        let dt = 1.0 / 60.0;
+        let mut bad = Vec::new();
+        let mut checked = 0;
+        for rows in rooms {
+            let p = crate::map::parse(&rows);
+            let room = Room::from_grid(p.grid, p.props, p.spawn_points);
+            for (kind, asleep) in [(Kind::Dummy, false), (Kind::FieldMouse, true)] {
+                for speed in [400.0f32, 560.0, 800.0, 1100.0] {
+                    for sx in 0..24 {
+                        for sy in 0..24 {
+                            let start =
+                                vec2(1.5 * 16.0 + sx as f32 * 7.0, 1.5 * 16.0 + sy as f32 * 4.5);
+                            let mut e = Enemy::new(kind, start);
+                            let r = e.radius();
+                            if room.is_solid(start, r) {
+                                continue;
+                            }
+                            for a in 0..16 {
+                                let ang = a as f32 * std::f32::consts::TAU / 16.0;
+                                e.pos = start;
+                                e.asleep = asleep;
+                                e.vel = vec2(ang.cos(), ang.sin()) * speed;
+                                let (mut pr, mut ev) = (Vec::new(), Vec::new());
+                                for _ in 0..40 {
+                                    e.update(
+                                        vec2(-999.0, -999.0),
+                                        false,
+                                        &room,
+                                        dt,
+                                        &mut pr,
+                                        &mut ev,
+                                    );
+                                }
+                                checked += 1;
+                                if room.is_solid(e.pos, r - 0.5) {
+                                    bad.push((kind, speed, start, a, e.pos));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 0);
+        assert!(
+            bad.is_empty(),
+            "{}/{checked} 벽에 박힘, 처음 몇: {:?}",
+            bad.len(),
+            &bad[..bad.len().min(5)]
+        );
     }
 }
 
