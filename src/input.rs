@@ -995,6 +995,9 @@ impl TouchOverlay {
     }
 }
 
+/// 버튼 크기를 정하는 짧은 변의 상한(논리 px = pt·dp, 0389).
+const TOUCH_SIZE_CAP: f32 = 500.0;
+
 /// 버튼 배치(논리 px). 화면 짧은 변 기준으로 손가락 크기에 맞춘다.
 /// 노치·홈 막대 쪽은 안전 영역(`safe_area`) 안쪽에 — 그리는 자리와 누르는 자리가 같은 배치를 쓴다.
 fn touch_layout() -> TouchOverlay {
@@ -1010,7 +1013,9 @@ fn touch_layout() -> TouchOverlay {
 /// 공격은 가장 자주 누르는 버튼이라 엄지 크기(지름 ≈ 짧은 변의 27%, 가로 폰에서 약 100pt)로 —
 /// 예전엔 굴파기와 같은 크기(약 70pt)라 작다는 피드백(2026-10-25). 플랫폼 최소 터치 크기(44pt·48dp)는 바닥일 뿐이다.
 fn layout_for(w: f32, h: f32) -> TouchOverlay {
-    let u = w.min(h);
+    // 짧은 변 기준은 폰 크기까지만(0389): 태블릿(iPad 가로 짧은 변 ≈ 776pt)에서는 공격 지름이 200pt를 넘어 엄지보다 컸다.
+    // 500pt면 공격 지름 135pt·스틱 반지름 70pt — 큰 폰(짧은 변 ≈ 430pt)까지는 예전과 같다.
+    let u = w.min(h).min(TOUCH_SIZE_CAP);
     let r = u * 0.09;
     let atk_r = r * 1.5;
     let dig_r = r * 1.1;
@@ -1132,10 +1137,8 @@ impl Input {
         let (pad, count) = self.read_gamepads();
         self.gamepad_count = count;
         // 안내 글: 패드를 만지면 패드 이름, 키를 누르면 키 이름, 화면을 만지면 터치 글.
-        if pad.move_dir != Vec2::ZERO || any_edge(&pad) {
-            set_device(Device::Pad);
-        } else if kb.move_dir != Vec2::ZERO || any_edge(&kb) {
-            set_device(Device::Keys);
+        if let Some(d) = device_from(device(), handheld(), &pad, &kb) {
+            set_device(d);
         }
         let touch = self.read_touch();
         if self.touch.active
@@ -1592,6 +1595,29 @@ fn read_keyboard(socd: &mut [i8; 2]) -> Actions {
 
 /// 이동을 뺀 눌림이 하나라도 있나(안내 글 장치 판정).
 /// 장치를 바꾸는 누름: 게임 동작·메뉴 동사·메뉴 탐색 한 칸(D패드·화살표 톡). 스틱·이동 축은 따로 본다.
+/// 패드·키 입력이 안내 글 장치를 어디로 바꾸나(없으면 그대로).
+/// 손에 드는 기기에서 터치 중에 뒤로만 온 것(Android 기기 뒤로·토스 뒤로 = Esc, 0389)은 손가락으로 누른 시스템 버튼이라 터치 글을 지킨다.
+fn device_from(cur: Device, handheld: bool, pad: &Actions, kb: &Actions) -> Option<Device> {
+    let keep_touch = |a: &Actions| handheld && cur == Device::Touch && only_back(a);
+    if pad.move_dir != Vec2::ZERO || any_edge(pad) {
+        (!keep_touch(pad)).then_some(Device::Pad)
+    } else if kb.move_dir != Vec2::ZERO || any_edge(kb) {
+        (!keep_touch(kb)).then_some(Device::Keys)
+    } else {
+        None
+    }
+}
+
+/// 뒤로(취소·메뉴)만 눌렸나 — 움직임도 다른 버튼도 없이.
+fn only_back(a: &Actions) -> bool {
+    let rest = Actions {
+        cancel: false,
+        menu: false,
+        ..*a
+    };
+    (a.cancel || a.menu) && a.move_dir == Vec2::ZERO && !any_edge(&rest)
+}
+
 fn any_edge(a: &Actions) -> bool {
     a.attack
         || a.dodge
@@ -1801,6 +1827,37 @@ mod tests {
         assert_eq!(socd_axis(true, true, true, true, &mut last), 0.0);
     }
     use super::*;
+
+    /// 3차 QA(0389): 토스·Android 뒤로가 터치 안내를 키·패드 이름으로 바꾸던 것.
+    #[test]
+    fn qa_system_back_keeps_touch_hints_on_handhelds() {
+        let none = Actions::default();
+        let back = Actions {
+            cancel: true,
+            menu: true,
+            ..Actions::default()
+        };
+        let attack = Actions {
+            attack: true,
+            ..Actions::default()
+        };
+        assert_eq!(device_from(Device::Touch, true, &none, &back), None);
+        assert_eq!(device_from(Device::Touch, true, &back, &none), None);
+        // 다른 키나 데스크톱은 전처럼 바꾼다.
+        assert_eq!(
+            device_from(Device::Touch, true, &none, &attack),
+            Some(Device::Keys)
+        );
+        assert_eq!(
+            device_from(Device::Touch, false, &none, &back),
+            Some(Device::Keys)
+        );
+        assert_eq!(
+            device_from(Device::Pad, true, &none, &back),
+            Some(Device::Keys)
+        );
+        assert_eq!(device_from(Device::Keys, true, &none, &none), None);
+    }
 
     /// `Pad` 선언 순서 = `PADS` 순서(`PadFrame`이 `p as usize`로 칸을 찾는다, 0288).
     #[test]
@@ -2123,8 +2180,8 @@ mod tests {
                 .unwrap();
             assert!(l.buttons.iter().all(|b| b.radius <= atk.radius), "{w}x{h}");
             assert!(
-                atk.radius * 2.0 >= 0.25 * w.min(h),
-                "공격 지름은 짧은 변의 25% 이상"
+                atk.radius * 2.0 >= 0.25 * w.min(h).min(TOUCH_SIZE_CAP),
+                "공격 지름은 짧은 변(상한까지)의 25% 이상"
             );
             for (i, a) in l.buttons.iter().enumerate() {
                 assert!(
@@ -2222,5 +2279,30 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    /// 3차 QA: 태블릿에서 버튼이 엄지보다 커지지 않는다(iPad 10.9" 가로, 안전 영역을 뺀 크기).
+    #[test]
+    fn qa_touch_buttons_have_a_size_cap_on_tablets() {
+        let o = layout_for(1180.0 - 32.0, 820.0 - 44.0);
+        let atk = o
+            .buttons
+            .iter()
+            .find(|b| b.kind == TouchKind::Attack)
+            .unwrap();
+        assert!(
+            atk.radius * 2.0 <= 140.0 && o.stick_radius <= 90.0,
+            "tablet attack diameter {:.0}pt, stick radius {:.0}pt",
+            atk.radius * 2.0,
+            o.stick_radius
+        );
+        // 폰은 그대로(가로 844×390).
+        let phone = layout_for(844.0, 390.0);
+        let p_atk = phone
+            .buttons
+            .iter()
+            .find(|b| b.kind == TouchKind::Attack)
+            .unwrap();
+        assert!((p_atk.radius * 2.0 - 390.0 * 0.27).abs() < 0.5);
     }
 }

@@ -455,21 +455,9 @@ impl App {
         let settings_hint = if row_at(self.settings_cursor) == Row::HomeScreen {
             s.set_home_d.to_string()
         } else {
-            vfill(s.settings_hint, &[Verb::Change, Verb::Back])
+            vfill(settings_hint(), &[Verb::Change, Verb::Back])
         };
-        for (i, l) in ui::wrap(ui, &settings_hint, 300.0, FONT_PX)
-            .iter()
-            .take(2)
-            .enumerate()
-        {
-            ui.text_center(
-                l,
-                160.0,
-                panel.bottom() + 1.0 + i as f32 * 12.0,
-                FONT_PX,
-                ui::TEXT_DIM,
-            );
-        }
+        draw_bottom_hint(ui, &settings_hint, panel.bottom());
     }
 
     /// 포포의 응원 창(0256): 위아래로 항목, 좌우로 값, 바꾸면 바로 기록에 쓰고 월드에 넣는다. 뒤로·닫기로 설정.
@@ -561,11 +549,11 @@ impl App {
         ui.line(vec2(x + 4.0, ly), vec2(x + w - 4.0, ly), GROUP_LINE);
         y += SETTING_GAP + 2.0;
         let desc = rows[self.assist_cursor.min(rows.len() - 1)].2;
-        let lines = ui::wrap(ui, desc, w - 8.0, FONT_PX);
         let room = ((panel.bottom() - 3.0 - y) / (FONT_PX + 1.0))
             .floor()
             .max(1.0) as usize;
-        for (k, l) in lines.iter().take(room).enumerate() {
+        let lines = ui::wrap_n(ui, desc, w - 8.0, FONT_PX, room);
+        for (k, l) in lines.iter().enumerate() {
             ui.text(
                 l,
                 x + 4.0,
@@ -574,30 +562,20 @@ impl App {
                 ui::TEXT_DIM,
             );
         }
-        let hint = vfill(s.settings_hint, &[Verb::Change, Verb::Back]);
-        for (i, l) in ui::wrap(ui, &hint, 300.0, FONT_PX)
-            .iter()
-            .take(2)
-            .enumerate()
-        {
-            ui.text_center(
-                l,
-                160.0,
-                panel.bottom() + 1.0 + i as f32 * 12.0,
-                FONT_PX,
-                ui::TEXT_DIM,
-            );
-        }
+        let hint = vfill(settings_hint(), &[Verb::Change, Verb::Back]);
+        draw_bottom_hint(ui, &hint, panel.bottom());
     }
 
     /// 조작 설정 화면: 줄 이름 | 키보드 | 패드 표. 고른 칸 강조, 기다리는 중이면 "누르세요… 5"(이동은 앞에 화살표).
     pub(super) fn draw_controls(&mut self, ui: &Ui) {
         use crate::input::{self, ACTS};
         let s = i18n::s();
-        let panel = Rect::new(28.0, 2.0, 264.0, 154.0);
+        // 0389: 안내 줄이 창 테두리에 걸치고(중국어·일본어 글자가 높다) 고정 키 줄이 두 줄로 화면 밖까지 갔다 —
+        // 줄 높이 12, 창을 넓고 길게, 안내는 창 안 맨 아래, 고정 키는 창 밑 한 줄.
+        let panel = Rect::new(20.0, 2.0, 280.0, 165.0);
         ui.panel(panel, Some(s.set_controls));
         let b = input::bindings();
-        let row_h = FONT_PX + 0.5;
+        let row_h = FONT_PX;
         let name_w = 110.0;
         let col_w = (panel.w - 12.0 - name_w) / 2.0;
         let x0 = panel.x + 6.0;
@@ -705,14 +683,34 @@ impl App {
         }
         // 안내: 바꾸는 법은 패널 안 아래, 고정된 키는 패널 밖(두 줄까지).
         let hint = ui.fit(s.ctl_hint, panel.w - 4.0, FONT_PX);
-        ui.text_center(&hint, 160.0, panel.bottom() - 12.0, FONT_PX, ui::TEXT_DIM);
-        // 두 줄이면 둘째 줄 아래가 화면(180) 밖으로 잘렸다: 창 바로 밑에서 10px 간격(0089).
-        let mut y = panel.bottom();
-        // 이동은 위 줄에서 바꾸고 화살표는 늘 움직이니 고정 안내에서 뺐다(0283).
-        for l in ui::wrap(ui, s.ctl_fixed, 312.0, FONT_PX).iter().take(2) {
-            ui.text_center(l, 160.0, y, FONT_PX, ui::TEXT_DIM);
-            y += 11.0;
-        }
+        ui.text_center(&hint, 160.0, panel.bottom() - 14.0, FONT_PX, ui::TEXT_DIM);
+        // 이동은 위 줄에서 바꾸고 화살표는 늘 움직이니 고정 안내에서 뺐다(0283). 화면 바닥(180)까지 한 줄.
+        let fixed = ui.fit(s.ctl_fixed, 312.0, FONT_PX);
+        ui.text_center(&fixed, 160.0, panel.bottom() + 1.0, FONT_PX, ui::TEXT_DIM);
+    }
+}
+
+/// 설정 창 아래 안내(0389): "웹에서는 이 브라우저에 저장"은 웹판에만 — 데스크톱·앱에서도 보였고, 이 말 때문에
+/// 일본어·프랑스어·스페인어·러시아어가 두 줄이 되어 둘째 줄이 화면 아래에 걸렸다.
+fn settings_hint() -> &'static str {
+    let s = i18n::s();
+    if cfg!(target_arch = "wasm32") {
+        s.settings_hint_web
+    } else {
+        s.settings_hint
+    }
+}
+
+/// 창 바로 밑 안내 두 줄까지: 두 줄이면 줄 간격 11px로 붙여 화면(180) 안에 든다(조작 설정의 고정 키 줄과 같게, 0089).
+fn draw_bottom_hint(ui: &Ui, text: &str, top: f32) {
+    let lines = ui::wrap_n(ui, text, 300.0, FONT_PX, 2);
+    let (y0, gap) = if lines.len() > 1 {
+        (top, 11.0)
+    } else {
+        (top + 1.0, 12.0)
+    };
+    for (i, l) in lines.iter().enumerate() {
+        ui.text_center(l, 160.0, y0 + i as f32 * gap, FONT_PX, ui::TEXT_DIM);
     }
 }
 
