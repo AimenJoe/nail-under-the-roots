@@ -120,6 +120,52 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### 2026-12-11 — 1.0.8 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.7-c66e3b0)
+    Version 1.0.8: light effects in fights and a round of fixes.
+    Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: heavy hits and parries now leave a brief soft light where they land; enemies are the same cute animals and there is no blood or gore. The IARC answers are unchanged.
+
+    - Visuals: heavy hits and parries briefly light up their surroundings; water under campfires and glowing mushrooms reflects light; two bosses' shockwaves slightly bend the screen (follows the screen-shake setting).
+    - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
+    - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
+    - Saving: the game pauses and saves when the app is sent to the background.
+    - Interface: floor items are no longer pulled through walls; the pickup panel no longer covers the character; the HUD hides while paused.
+    - No new enemies, characters, currencies or purchases.
+
+#### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.0.8 — Light in the Fight
+
+    Light
+    - Heavy hits and parries leave a brief light where they land, brightening dark burrows and casting shadows.
+    - Water under campfires and glowing mushrooms catches the light.
+    - Clover's and Mumu's shockwaves gently bend the screen (follows the shake setting).
+
+    Fixes
+    - Hard knockback no longer pushes enemies, training dummies, sleeping foes or you into or through walls.
+    - Dizzy enemies show three circling stars.
+    - Leaving or closing the game while fallen settles the fall first; the key pressed to get back up no longer swings or dodges.
+    - Text that ran past its box in some languages now fits or ends with "…", and several screens got tidier layouts.
+    - The game pauses and saves when you switch away from it.
+    - Weapons and charms on the floor are no longer pulled through walls, the pickup panel no longer covers your character, and the HUD hides while paused.
+
+한국어:
+
+    버전 1.0.8 — 싸움의 빛
+
+    빛
+    - 센 타와 받아치기가 터지는 자리에 잠깐 빛이 놓여 어두운 굴을 밝히고 그림자를 드리웁니다.
+    - 모닥불·야광버섯 아래 물에 빛이 비칩니다.
+    - 토끼풀·무무의 충격파가 지나가면 화면이 살짝 굽습니다(설정의 흔들림을 따릅니다).
+
+    고침
+    - 강타에 밀려난 적·허수아비·자는 적, 그리고 내 몸이 벽에 박히거나 벽 너머로 나가던 것을 고쳤습니다.
+    - 어질어질한 적의 머리 위로 별 셋이 돕니다.
+    - 쓰러진 채 나가거나 창을 닫아도 쓰러짐을 먼저 치르고, 다시 서려고 누른 키가 휘두르기·구르기로 나가지 않습니다.
+    - 여러 언어에서 칸을 넘던 글이 맞게 들어가거나 …로 끝나고, 여러 화면의 글 자리를 다듬었습니다.
+    - 다른 창으로 나가면 게임이 멈추고 저장합니다.
+    - 바닥의 무기·장신구가 벽을 뚫고 끌려오지 않고, 얻은 것 창이 몸을 가리지 않으며, 일시정지 중에는 체력·게이지 표시를 감춥니다.
+
 ### 2026-12-10 — 1.0.7 (빌드 `1.0.7-c66e3b0-windows`·`-macos`, 2026-12-10 store-deploy 실행 run 48503088557 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.6-095c54f. 소개 글의 "골라 플레이"에 콩이를 넣었다 — 포털에 옮겨 붙일 것)
     Version 1.0.7: a fourth playable character, Kongi the armadillo.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the new character fights the same cute animal enemies with headbutts and by rolling into them, using the same stylized hit effects as before. There is no blood or gore; the IARC answers are unchanged.

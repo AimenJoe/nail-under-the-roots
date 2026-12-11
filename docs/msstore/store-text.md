@@ -41,6 +41,10 @@
 - EN: Edge to edge, burrow maps and light. The game now fills 16:10, 4:3 and ultrawide screens without black borders, with pixels still crisp. Enemies flash and chime just before they strike, floor warnings stand out on any ground, and root hearts from Path Keepers stay for the next run. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open.
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
+### 이 버전의 새로운 기능 (1.0.8 — 앞 판을 아직 내지 않았으면 그 글 끝에 이 문장을 붙여 1.0.8로 낸다)
+- EN: Light in the fight: heavy hits and parries briefly light up dark burrows, knockback no longer pushes anyone into walls, cut-off text in several languages now fits, and the game saves when you switch away.
+- KO: 싸움의 빛: 센 타와 받아치기가 어두운 굴을 잠깐 밝히고, 넉백에 밀린 몸이 벽에 박히지 않으며, 여러 언어에서 잘리던 글을 고치고, 다른 창으로 나가면 저장한다.
+
 ### 이 버전의 새로운 기능 (1.0.7 — 앞 판을 아직 내지 않았으면 그 글 끝에 이 문장을 붙여 1.0.7로 낸다)
 - EN: A fourth playable hero: wake Kongi the armadillo on the third path, then pick Kongi in the village — headbutts, a curl that bounces attacks back and a Rolling Ram special, with five helmets, three charms, two journal goals and an ending of Kongi's own.
 - KO: 넷째 캐릭터 콩이: 셋째 길에서 깨우면 마을에서 골라 데려간다 — 박치기, 공격을 튕겨 내는 웅크리기, 벽에 튕기는 굴러 박기, 투구 다섯·장신구 셋·저널 둘·콩이만의 끝 장면.
