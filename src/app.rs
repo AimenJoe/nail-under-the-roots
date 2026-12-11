@@ -2016,9 +2016,8 @@ impl App {
                 self.draw_cutscene(&ui);
             }
             Scene::Settings { back } => {
+                // 일시정지에서 온 설정도 일시정지처럼 HUD 없이(0388).
                 if back == Back::Pause {
-                    self.renderer
-                        .draw_hud(&ui, &self.world, self.input.gamepad_count);
                     ui.dim();
                 }
                 self.draw_settings(&ui);
@@ -2102,8 +2101,7 @@ impl App {
                 }
             }
             Scene::Pause => {
-                self.renderer
-                    .draw_hud(&ui, &self.world, self.input.gamepad_count);
+                // HUD는 그리지 않는다(0388, 가게와 같은 까닭): 창 테두리가 HUD 숫자와 퀵 슬롯을 반쯤 덮었다.
                 ui.dim();
                 self.draw_pause(&ui);
             }
@@ -2566,9 +2564,13 @@ impl App {
             Card::Found(Found::Petal) => (s.gift_found, s.petal_name, s.petal_desc),
         };
         let k = (g.t / 0.2).min(1.0);
-        let r = Rect::new(56.0, 42.0 + (1.0 - k) * 8.0, 208.0, 86.0);
+        let at = gift_card_rect(
+            render::body_rect(&self.world),
+            render::quick_slots_right(ui, &self.world),
+        );
+        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h);
         ui.panel(r, None);
-        ui.text_center(title, 160.0, r.y + 5.0, FONT_PX, ui::ACCENT);
+        ui.text_center(title, r.x + r.w / 2.0, r.y + 5.0, FONT_PX, ui::ACCENT);
         let icon = Rect::new(r.x + 10.0, r.y + 22.0, 22.0, 22.0);
         ui.rect(icon, ui::PANEL_LIGHT);
         ui.rect_lines(icon, ui::BORDER);
@@ -2764,6 +2766,39 @@ impl App {
 mod bag_tests {
     use super::*;
 
+    /// 0388(QA 2차): 획득 창은 플레이어 몸을 덮지 않는다. 카메라가 가운데 둔 몸(발 160,90)이면 아래 끝으로 가서
+    /// 발밑보다 아래, 퀵 칸 오른쪽에 선다. 몸이 아래쪽이면 위 끝, 덮지 않으면 늘 자리 그대로.
+    #[test]
+    fn gift_card_keeps_off_the_player() {
+        let body = |x: f32, y: f32| Some(Rect::new(x - 9.0, y - 24.0, 18.0, 28.0));
+        let usual = gift_card_rect(None, 90.0);
+        assert_eq!((usual.x, usual.y), (56.0, 42.0));
+        // 가운데: 아래 끝, 발(90)보다 아래, 퀵 칸(90까지)을 비킨다.
+        let r = gift_card_rect(body(160.0, 90.0), 90.0);
+        assert!(
+            r.y >= 90.0 && r.x >= 94.0 && r.bottom() <= t::VIEW_H && r.right() <= t::VIEW_W,
+            "{r:?}"
+        );
+        // 아래쪽 몸: 위 끝, 몸과 겹치지 않는다.
+        let r = gift_card_rect(body(160.0, 140.0), 90.0);
+        assert!(
+            r.y < 42.0 && r.intersect(body(160.0, 140.0).unwrap()).is_none(),
+            "{r:?}"
+        );
+        // 덮지 않는 자리: 늘 자리.
+        let r = gift_card_rect(body(20.0, 90.0), 90.0);
+        assert_eq!((r.x, r.y), (56.0, 42.0));
+        // 화면 어디에 서 있든, 늘 자리보다 몸을 더 덮지는 않는다.
+        let cover = |r: Rect, b: Rect| r.intersect(b).map_or(0.0, |i| i.w * i.h);
+        for y in (20..=176).step_by(4) {
+            for x in (20..=300).step_by(10) {
+                let b = body(x as f32, y as f32).unwrap();
+                let r = gift_card_rect(Some(b), 90.0);
+                assert!(cover(r, b) <= cover(usual, b), "({x},{y}) {r:?}");
+            }
+        }
+    }
+
     /// 저장은 한 곳(0269 R31 → 0307 R43): 앱 코드에서 지금 기록을 슬롯에 쓰는 호출은 `App::write` 안 하나뿐이다.
     /// 다른 곳에서 바로 쓰면 상점 업적 맞추기가 그 저장에서 빠진다 — `self.write_profile()`(런 중이면 `save_profile()`)을 부른다.
     /// (다른 슬롯을 비우는 `save_slot`·이어하기 칸 `save_run`은 다른 일이라 세지 않는다.)
@@ -2858,6 +2893,31 @@ fn page_lines(lines: &[String], d: &cutscene::Dialogue) -> Vec<(String, String)>
 }
 
 /// 가방 밖 획득물의 창 아이콘(22×22 칸 가운데). 부탁 물건은 바닥 그림과 같은 모양을 두 배로.
+/// 획득 창 자리(0388, QA 2차 "획득 팝업이 플레이어를 가려요" — 창이 뜬 동안 월드가 멈춰 몸이 창 밑에 갇혔다).
+/// 늘 자리(가운데 위)가 플레이어 몸(`body`, 화면 논리 좌표)을 덮지 않으면 그대로. 덮으면 화면 위 끝과 아래 끝 중
+/// 몸을 덜 덮는 쪽 — 카메라가 플레이어를 가운데 두는 흔한 경우엔 아래 끝(발밑 아래)이다. 아래 끝 창은 왼쪽 아래
+/// 퀵 칸(오른쪽 끝 `quick_right`)을 비켜 오른쪽으로 민다.
+fn gift_card_rect(body: Option<Rect>, quick_right: f32) -> Rect {
+    const W: f32 = 208.0;
+    const H: f32 = 86.0;
+    let usual = Rect::new(56.0, 42.0, W, H);
+    let Some(b) = body else {
+        return usual;
+    };
+    let cover = |r: Rect| r.intersect(b).map_or(0.0, |i| i.w * i.h);
+    if cover(usual) == 0.0 {
+        return usual;
+    }
+    let top = Rect::new(56.0, 14.0, W, H);
+    let low_x = (quick_right + 4.0).clamp(56.0, t::VIEW_W - W - 2.0);
+    let low = Rect::new(low_x, t::VIEW_H - H - 1.0, W, H);
+    if cover(top) <= cover(low) {
+        top
+    } else {
+        low
+    }
+}
+
 fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     use crate::world::Found;
     let c = r.center();

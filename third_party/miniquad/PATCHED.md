@@ -28,3 +28,5 @@ miniquad를 올릴 때는 새 원본을 받아 같은 패치를 다시 넣는다
   `java/MainActivity.java` `ResizingLayout.onApplyWindowInsets`(Android 11+)가 시스템 막대 여백이 아직 덮지 않은 컷아웃 폭을
   `java/QuadNative.java` `surfaceOnSafeInsets`로 넘기고, `src/native/android.rs`의 JNI 진입점 + `pub fn safe_insets()`(기기 px)가 받는다.
   게임은 `src/safe_area.rs`가 dpi로 나눠 HUD·터치 버튼만 비킨다.
+- 웹 `/`·`'`(0388): `src/native/wasm/keycodes.rs` `translate_keycode`에 `189 => Slash`, `222 => Apostrophe`. 번들(`js/gl.js`·`web/mq_js_bundle.js`)이
+  `e.code` "Slash"·"Quote"를 189·222로 보내는데 원본 표는 47·39만 알아 `Unknown`이 됐다. 번들은 고치지 않는다(web/README.md). 게임 시험 `web_bundle_sends_codes_the_wasm_table_knows`가 본다.

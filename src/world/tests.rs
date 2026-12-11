@@ -1379,3 +1379,49 @@ fn boss_overlap_push_in_real_dens() {
         &ex[..ex.len().min(6)]
     );
 }
+
+/// 바닥 무기·장신구의 자석(2차 QA, 0388): 자석 거리(44px) 안이어도 벽을 뚫고 끌려오지 않는다 — 반딧불(`Loot`)처럼 벽에 막힌다.
+/// 전에는 한 칸 두께 벽 너머의 무기가 벽을 지나 곧게 와서 주워졌다. 같은 쪽의 무기는 그대로 끌려와 주워진다.
+#[test]
+fn weapon_pickup_is_not_pulled_through_a_wall() {
+    let rows = [
+        "############",
+        "#..........#",
+        "#..........#",
+        "#..######..#",
+        "#..........#",
+        "#..........#",
+        "#..........#",
+        "############",
+    ];
+    let pm = crate::map::parse(&rows);
+    let mut w = World::new();
+    w.room = crate::room::Room::from_grid(pm.grid, pm.props, pm.spawn_points);
+    w.enemies.clear();
+    // 가로벽: y 48..64, x 48..144. 플레이어는 벽 위, 무기는 벽 아래(28px 떨어짐).
+    w.player.pos = vec2(96.0, 40.0);
+    w.pickups.clear();
+    w.pickups
+        .push(Pickup::new(vec2(96.0, 68.0), Gift::Charm(0)));
+    let before = w.inv.gifts.len();
+    for _ in 0..120 {
+        w.tick_pickups(t::TICK_DT);
+    }
+    assert_eq!(
+        w.inv.gifts.len(),
+        before,
+        "벽 너머 무기가 벽을 뚫고 와 주워졌다"
+    );
+    assert!(
+        !w.room.is_solid(w.pickups[0].pos, 1.0),
+        "벽 안에 들지 않는다"
+    );
+    // 같은 쪽이면 끌려와 주워진다.
+    w.pickups.clear();
+    w.pickups
+        .push(Pickup::new(vec2(96.0 + 30.0, 30.0), Gift::Charm(0)));
+    for _ in 0..120 {
+        w.tick_pickups(t::TICK_DT);
+    }
+    assert_eq!(w.inv.gifts.len(), before + 1, "같은 쪽 무기는 주워진다");
+}
