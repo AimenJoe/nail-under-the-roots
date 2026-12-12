@@ -128,7 +128,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
     - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
     - Saving: the game pauses and saves when the app is sent to the background.
-    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
+    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
     - No new enemies, characters, currencies or purchases.
 
 #### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -149,6 +149,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - The game pauses and saves when you switch away from it.
     - Weapons and charms on the floor are no longer pulled through walls, and the HUD hides while paused.
     - The smoke from a defeated enemy is see-through and clears faster, so it no longer hides the fight.
+    - A successful parry flashes less: a fainter burst, one ring, fewer sparks and a softer light.
     - In the tutorial, the first weapon lands a few steps away and the training dummy stands apart from it.
 
 한국어:
@@ -168,6 +169,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - 다른 창으로 나가면 게임이 멈추고 저장합니다.
     - 바닥의 무기·장신구가 벽을 뚫고 끌려오지 않고, 일시정지 중에는 체력·게이지 표시를 감춥니다.
     - 쓰러진 적에게서 피는 연기가 반쯤 비치고 빨리 흩어져 싸움을 가리지 않습니다.
+    - 받아치기에 성공했을 때의 반짝임·고리·불똥·빛을 덜어 냈습니다.
     - 튜토리얼의 첫 무기가 몇 걸음 떨어진 곳에 떨어지고, 허수아비도 그 자리에서 떨어져 섭니다.
 
 ### 2026-12-10 — 1.0.7 (빌드 `1.0.7-c66e3b0-windows`·`-macos`, 2026-12-10 store-deploy 실행 run 48503088557 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.6-095c54f. 소개 글의 "골라 플레이"에 콩이를 넣었다 — 포털에 옮겨 붙일 것)

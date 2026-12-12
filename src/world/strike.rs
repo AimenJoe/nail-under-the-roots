@@ -720,13 +720,14 @@ impl World {
             .feel
             .add_trauma(crate::lab::tun(crate::lab::K::PARRY_SHAKE));
         let p = self.player.pos + self.player.facing * 8.0;
-        self.juice.fx.push(ring(p, 2.0, 18.0, 0.22, WHITE));
-        self.juice.fx.push(ring(p, 2.0, 10.0, 0.15, PROJECTILE));
+        // 덜어 낸 받아치기(0394, 실기기 "패링 성공 이펙트도 과해"): 고리 둘 → 하나(18 → 14px), 불똥 10 → 5,
+        // 반짝 터짐은 반쯤 비치게(`Vfx::alpha`), 싸움의 빛은 센 타의 반(`render::lights`). 히트스톱·흔들림은 손맛이라 그대로.
+        self.juice.fx.push(ring(p, 2.0, 14.0, 0.2, WHITE));
         // 받아치기의 차가운 반짝 터짐(0346): 드문 순간이라 32px 그림.
         self.juice
             .fx
             .push(sheet(p, crate::vfx::Vfx::Parry, 0, false));
-        burst(&mut self.juice.fx, p, 10, WHITE, 120.0);
+        burst(&mut self.juice.fx, p, 5, WHITE, 100.0);
         self.juice.audio.play(sfx::Id::Parry);
         self.juice.toast = Some((|s| s.toast_parry, 0.8));
     }

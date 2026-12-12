@@ -1425,3 +1425,32 @@ fn weapon_pickup_is_not_pulled_through_a_wall() {
     }
     assert_eq!(w.inv.gifts.len(), before + 1, "같은 쪽 무기는 주워진다");
 }
+
+/// 덜어 낸 받아치기(0394): 성공 한 번에 고리 하나, 불똥 다섯, 반짝 터짐 하나 — 예전엔 고리 둘·불똥 열.
+#[test]
+fn parry_feedback_is_light() {
+    let mut w = World::new();
+    w.juice.fx.clear();
+    w.parry_feedback();
+    let rings = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Ring { .. }))
+        .count();
+    let sparks = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
+        .count();
+    let sheets = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Sheet { .. }))
+        .count();
+    assert_eq!((rings, sparks, sheets), (1, 5, 1));
+    assert!(t::PARRY_LIGHT_MUL <= 0.5);
+    assert!(w.juice.audio.played(sfx::Id::Parry));
+}
