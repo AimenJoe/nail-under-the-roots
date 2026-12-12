@@ -1571,3 +1571,62 @@ fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
         "센 타는 여전히 둘레를 밝힌다"
     );
 }
+
+/// 쓰러뜨린 강타도 벽 쿵(0401, 사장 "벽꽝 한번도 못봄"): 강타가 잡몹을 한 방에 쓰러뜨려 살아 날아가야 나는 벽 쿵이 안 났다.
+/// 벽 곁에서 쓰러뜨리면 몸을 벽까지 옮겨 벽 쿵(충격 그림이 벽 면에)과 함께 쓰러지고, 벽에서 멀면 그 자리에서 그냥 쓰러진다.
+#[test]
+fn heavy_kill_near_the_wall_still_slams() {
+    for (gap, want) in [(16.0f32, true), (120.0, false)] {
+        let mut w = World::new();
+        w.enemies.clear();
+        let x0 = w.room.inner.x;
+        let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, w.player.pos.y));
+        e.pos.x = x0 + e.radius() + gap;
+        let (at, r) = (e.pos, e.radius());
+        w.enemies.push(e);
+        w.juice.fx.clear();
+        let s = crate::combat::Strike {
+            id: 7,
+            kind: crate::combat::StrikeKind::Heavy,
+            shape: crate::combat::Shape::Circle {
+                center: at,
+                r: 12.0,
+            },
+            damage: 99,
+            knockback: 205.0 * 1.7,
+            stun: 0.85,
+            hitstop: 0.0,
+            shake: 0.0,
+            finisher: true,
+            poison: 0.0,
+            crush: false,
+            src: 0,
+        };
+        let mut deaths = Vec::new();
+        w.resolve_strike(s, at + vec2(10.0, 0.0), vec2(-1.0, 0.0), false, &mut deaths);
+        assert_eq!(deaths.len(), 1, "쓰러진다");
+        let sheet = w.juice.fx.iter().find(|f| {
+            matches!(
+                f.kind,
+                FxKind::Sheet {
+                    vfx: crate::vfx::Vfx::Impact,
+                    ..
+                }
+            )
+        });
+        assert_eq!(sheet.is_some(), want, "벽에서 {gap}px");
+        if want {
+            assert!(
+                (sheet.unwrap().pos.x - crate::vfx::IMPACT_FRONT - x0).abs() < 1.5,
+                "충격 그림이 벽 면에"
+            );
+            assert!(
+                (deaths[0].0.x - (x0 + r)).abs() < 1.5,
+                "몸이 벽까지 밀려 거기서 쓰러진다 {:?}",
+                deaths[0].0
+            );
+        } else {
+            assert_eq!(deaths[0].0, at, "멀면 맞은 자리에서");
+        }
+    }
+}

@@ -51,6 +51,13 @@ pub enum Kind {
     Mumu,
 }
 
+/// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
+/// 얕게 스치기만 하면 아니다. `out`은 벽이 밀어낸 쪽(벽의 바깥).
+fn wall_slams(before: Vec2, out: Vec2) -> bool {
+    let into = -before.dot(out);
+    into >= t::WALL_SLAM_SPEED && into >= t::WALL_SLAM_ANGLE * before.length()
+}
+
 impl Kind {
     pub fn species(self) -> &'static Species {
         species::of(self)
@@ -753,11 +760,7 @@ impl Enemy {
             // 벽을 향한 빠르기만 센다(0396, 사장 "그냥 강타 맞아도 벽꽝처럼"): 벽을 따라 미끄러지며 스치기만 해도
             // 전체 빠르기로 쿵이 났다(15°로 스쳐도 피해 +1·멈춤·파편).
             // 0399: 빠르기 문턱은 낮추고(넉백이 마찰로 줄어 벽 가까이만 쿵이 났다) 스침은 각도로 거른다.
-            let into = -before.dot(out);
-            if hit_wall
-                && into >= t::WALL_SLAM_SPEED
-                && into >= t::WALL_SLAM_ANGLE * before.length()
-            {
+            if hit_wall && wall_slams(before, out) {
                 let dmg = self.slam;
                 self.slam = 0;
                 self.slammed = true;
@@ -776,6 +779,30 @@ impl Enemy {
 
     fn idle_state(&self) -> State {
         idle_of(self.sp().behavior)
+    }
+
+    /// 쓰러뜨린 센 타의 벽 쿵(0401): 지금 넉백으로 `WALL_SLAM_KILL_TIME`초 안에 벽에 박히면 닿은 몸 자리와 벽의 바깥.
+    /// 산 적의 `after_think`와 같은 셈(빠르기·마찰·벽 미끄러짐·`wall_slams`)을 미리 돌린다 — 쓰러진 적은 그 틱에 치워져
+    /// 날아가지 않으니, 월드가 몸을 벽까지 옮겨 거기서 쓰러뜨린다.
+    pub fn slam_ahead(&self, room: &Room) -> Option<(Vec2, Vec2)> {
+        let r = self.radius();
+        let (mut pos, mut vel) = (self.pos, self.vel);
+        let mut left = t::WALL_SLAM_KILL_TIME;
+        while left > 0.0 && vel.length() >= 20.0 {
+            let before = vel;
+            let from = pos;
+            pos += vel * t::TICK_DT;
+            combat::apply_friction(&mut vel, t::TICK_DT);
+            let meant = pos;
+            if room.sweep_circle(from, &mut pos, r) {
+                let out = (pos - meant).normalize_or_zero();
+                if wall_slams(before, out) {
+                    return Some((pos, out));
+                }
+            }
+            left -= t::TICK_DT;
+        }
+        None
     }
 
     /// 발 구르기 예고(0165): 반 아래면 짧다. 실뜨기 배율은 그대로. 무무의 꼬리 내리치기(0275 P5)도 같은 상태.

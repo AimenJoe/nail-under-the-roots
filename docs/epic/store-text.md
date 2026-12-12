@@ -128,7 +128,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
     - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
     - Saving: the game pauses and saves when the app is sent to the background.
-    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; wall-impact effects appear where the body meets the wall, grazing a wall no longer counts as a wall slam, and wall slams now burst with the white impact while heavy hits throw an earthy shock; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
+    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; wall-impact effects appear where the body meets the wall, grazing a wall no longer counts as a wall slam, and wall slams now burst with the white impact while heavy hits throw an earthy shock; a heavy hit that defeats an enemy near a wall now slams it into the wall too; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
     - No new enemies, characters, currencies or purchases.
 
 #### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -153,6 +153,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - When an enemy is knocked into a wall or Kongi rolls off one, the debris bursts where it meets the wall.
     - An enemy that only grazes a wall while flying no longer takes wall-slam damage.
     - Wall slams now burst with the white impact from the wall, and heavy hits throw an earthy shock of dirt, so the two no longer look alike.
+    - A heavy hit that defeats an enemy near a wall now carries it into the wall for a wall slam.
     - In the tutorial, the first weapon lands a few steps away and the training dummy stands apart from it.
 
 한국어:
@@ -176,6 +177,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - 적이 벽에 박히거나 콩이가 굴러 벽에 튕길 때 파편이 벽에 닿은 자리에서 튑니다.
     - 날아가던 적이 벽을 스치기만 해도 벽 쿵 피해를 받던 것을 고쳤습니다.
     - 벽 쿵은 흰 충격이 벽에서 터지고, 강타는 흙빛 충격으로 바뀌어 둘이 다르게 보입니다.
+    - 강타로 쓰러뜨린 적도 벽 가까이면 벽까지 밀려 벽 쿵과 함께 쓰러집니다.
     - 튜토리얼의 첫 무기가 몇 걸음 떨어진 곳에 떨어지고, 허수아비도 그 자리에서 떨어져 섭니다.
 
 ### 2026-12-10 — 1.0.7 (빌드 `1.0.7-c66e3b0-windows`·`-macos`, 2026-12-10 store-deploy 실행 run 48503088557 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.6-095c54f. 소개 글의 "골라 플레이"에 콩이를 넣었다 — 포털에 옮겨 붙일 것)
