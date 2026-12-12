@@ -60,6 +60,50 @@ pub(super) fn enemy_down(
     unravel(fx, e.pos, e.radius());
 }
 
+/// 벽 쿵의 연출(0168): `at`은 몸이 벽에 닿은 자리(벽 면), `n`은 벽의 바깥(벽에서 방 안쪽). 소리·멈춤·흔들림과 함께.
+/// 닿은 자리(0395, 실기기 "벽에 튕겼을때의 이펙트도 좀 위치가 어색해"): 몸 가운데가 아니라 벽 면에서 터지고,
+/// 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
+pub(super) fn wall_slam_burst(juice: &mut super::Juice, dust: Color, at: Vec2, n: Vec2) {
+    juice.audio.play(sfx::Id::WallHit);
+    juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
+    juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
+    // 예전 센 타의 충격을 벽에서(0398, 0397의 흙·돌만을 바꿈): 흰 고리·파란 충격 그림(벽 바깥쪽으로)·흰 불똥·흙·돌 조각·먼지.
+    juice.fx.push(ring(at, 3.0, 22.0, 0.2, WHITE));
+    // 충격 그림은 화살이 오른쪽, 터지는 면(점 동그라미)이 가운데에서 `IMPACT_FRONT`px 앞이고 조각은 뒤로 튄다(0400,
+    // 사장 "벽에 저 동그라미가 붙어서 표시되어야"): 벽을 향해 돌려 동그라미를 벽 면에, 조각은 벽 바깥으로.
+    juice.fx.push(sheet(
+        at + n * crate::vfx::IMPACT_FRONT,
+        crate::vfx::Vfx::Impact,
+        crate::vfx::quarter(-n),
+        false,
+    ));
+    spray(&mut juice.fx, at, n, 8, WHITE, 200.0);
+    chips(&mut juice.fx, at, n, 4, DIRT, 90.0);
+    chips(&mut juice.fx, at, n, 2, ROCK, 80.0);
+    puff(&mut juice.fx, at, 3, dust, 6.0, 0.4);
+}
+
+/// 쓰러뜨린 센 타의 벽 쿵(0401): 몸이 곧 벽에 박힐 넉백이면 벽까지 옮기고(지나온 길에 먼지) 거기서 벽 쿵.
+/// 쓰러뜨리기(`enemy_down`)는 부르는 쪽이 — 옮긴 자리에서 연기가 오른다.
+fn carry_to_wall(juice: &mut super::Juice, dust: Color, room: &crate::room::Room, e: &mut Enemy) {
+    let Some((to, n)) = e.slam_ahead(room) else {
+        return;
+    };
+    for k in 1..=2 {
+        puff(
+            &mut juice.fx,
+            e.pos.lerp(to, k as f32 / 3.0),
+            1,
+            dust,
+            3.0,
+            0.3,
+        );
+    }
+    e.pos = to;
+    e.vel = Vec2::ZERO;
+    wall_slam_burst(juice, dust, to - n * e.radius(), n);
+}
+
 impl World {
     /// 볼링(0267): 날려 보낸 적(`Enemy::launched`)이 빠르게 날다 다른 적에 닿으면 그 적을 친다. 맞은 적도 날아가
     /// 다음 적을 칠 수 있고(공은 `BOWL_KEEP`배로 느려진다), 벽에 박히면 벽 쿵. 타격 규칙은 적이 정한다(`Enemy::receive`).
@@ -118,6 +162,7 @@ impl World {
                     self.juice.fx.push(ring(mid, 3.0, 14.0, 0.18, WHITE));
                     spray(&mut self.juice.fx, mid, dir, 5, WHITE, 150.0);
                     if !b.alive {
+                        carry_to_wall(&mut self.juice, self.biome.dust(), &self.room, b);
                         enemy_down(
                             &mut self.juice.fx,
                             &mut self.juice.audio,
@@ -157,27 +202,12 @@ impl World {
         // 벽 쿵(0168): 강공격에 날아가다 벽에 박힌 적.
         for e in self.enemies.iter_mut().filter(|e| e.slammed) {
             e.slammed = false;
-            self.juice.audio.play(sfx::Id::WallHit);
-            self.juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
-            self.juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
-            // 닿은 자리(0395, 실기기 "벽에 튕겼을때의 이펙트도 좀 위치가 어색해"): 몸 가운데가 아니라 벽 면에서 터지고,
-            // 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
-            let n = e.slam_wall;
-            let at = e.pos - n * e.radius();
-            // 예전 센 타의 충격을 벽에서(0398, 0397의 흙·돌만을 바꿈): 흰 고리·파란 충격 그림(벽 바깥쪽으로)·흰 불똥·흙·돌 조각·먼지.
-            self.juice.fx.push(ring(at, 3.0, 22.0, 0.2, WHITE));
-            // 충격 그림은 화살이 오른쪽, 터지는 면(점 동그라미)이 가운데에서 `IMPACT_FRONT`px 앞이고 조각은 뒤로 튄다(0400,
-            // 사장 "벽에 저 동그라미가 붙어서 표시되어야"): 벽을 향해 돌려 동그라미를 벽 면에, 조각은 벽 바깥으로.
-            self.juice.fx.push(sheet(
-                at + n * crate::vfx::IMPACT_FRONT,
-                crate::vfx::Vfx::Impact,
-                crate::vfx::quarter(-n),
-                false,
-            ));
-            spray(&mut self.juice.fx, at, n, 8, WHITE, 200.0);
-            chips(&mut self.juice.fx, at, n, 4, DIRT, 90.0);
-            chips(&mut self.juice.fx, at, n, 2, ROCK, 80.0);
-            puff(&mut self.juice.fx, at, 3, self.biome.dust(), 6.0, 0.4);
+            wall_slam_burst(
+                &mut self.juice,
+                self.biome.dust(),
+                e.pos - e.slam_wall * e.radius(),
+                e.slam_wall,
+            );
             if !e.alive {
                 enemy_down(
                     &mut self.juice.fx,
@@ -346,6 +376,10 @@ impl World {
                 } else {
                     if s.kind == crate::combat::StrikeKind::Emerge {
                         self.stats.emerge_kills += 1;
+                    }
+                    // 쓰러뜨린 강타·날려 보내기도 벽에 박히면 벽 쿵(0401): 산 적만 나던 벽 쿵이 실제 플레이에선 거의 안 났다.
+                    if s.kind == crate::combat::StrikeKind::Heavy || launch {
+                        carry_to_wall(&mut self.juice, self.biome.dust(), &self.room, e);
                     }
                     enemy_down(
                         &mut self.juice.fx,

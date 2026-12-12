@@ -262,6 +262,10 @@ pub const HEAVY_READY_FLASH: f32 = 0.03;
 pub const WALL_SLAM_DAMAGE: i32 = 1;
 pub const WALL_SLAM_SPEED: f32 = 30.0;
 pub const WALL_SLAM_ANGLE: f32 = 0.4;
+/// 쓰러뜨린 센 타도 벽 쿵(0401, 사장 "벽꽝 한번도 못봄"): 강타가 잡몹을 거의 한 방에 쓰러뜨려, 살아서 날아가야 나는 벽 쿵이
+/// 실제 플레이에서는 나지 않았다. 쓰러진 몸이 이 초 안에 벽에 박힐 넉백이면 몸을 벽까지 옮겨 벽 쿵과 함께 쓰러뜨린다
+/// (두더지 강타로 벽에서 약 50px 안쪽 — 더 멀면 한 번에 옮기는 거리가 커 어색하다).
+pub const WALL_SLAM_KILL_TIME: f32 = 0.25;
 /// 볼링(0267, 모모): 마무리 차기·강타에 맞은 적이 `LAUNCH_TIME`초 동안 `LAUNCH_MIN_SPEED`보다 빠르게 날면 부딪는 적을 친다 —
 /// 피해 `BOWL_DAMAGE`, 공이 날던 쪽으로 `BOWL_KNOCK`(맞은 적도 날아가 다음 적을 칠 수 있다), 공은 `BOWL_KEEP`배로 느려진다.
 pub const LAUNCH_TIME: f32 = 0.45;
