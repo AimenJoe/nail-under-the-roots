@@ -128,7 +128,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
     - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
     - Saving: the game pauses and saves when the app is sent to the background.
-    - Interface: floor items are no longer pulled through walls; the pickup panel no longer covers the character; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
+    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
     - No new enemies, characters, currencies or purchases.
 
 #### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -147,7 +147,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Leaving or closing the game while fallen settles the fall first; the key pressed to get back up no longer swings or dodges.
     - Text that ran past its box in some languages now fits or ends with "…", and several screens got tidier layouts.
     - The game pauses and saves when you switch away from it.
-    - Weapons and charms on the floor are no longer pulled through walls, the pickup panel no longer covers your character, and the HUD hides while paused.
+    - Weapons and charms on the floor are no longer pulled through walls, and the HUD hides while paused.
     - The smoke from a defeated enemy is see-through and clears faster, so it no longer hides the fight.
     - In the tutorial, the first weapon lands a few steps away and the training dummy stands apart from it.
 
@@ -166,7 +166,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - 쓰러진 채 나가거나 창을 닫아도 쓰러짐을 먼저 치르고, 다시 서려고 누른 키가 휘두르기·구르기로 나가지 않습니다.
     - 여러 언어에서 칸을 넘던 글이 맞게 들어가거나 …로 끝나고, 여러 화면의 글 자리를 다듬었습니다.
     - 다른 창으로 나가면 게임이 멈추고 저장합니다.
-    - 바닥의 무기·장신구가 벽을 뚫고 끌려오지 않고, 얻은 것 창이 몸을 가리지 않으며, 일시정지 중에는 체력·게이지 표시를 감춥니다.
+    - 바닥의 무기·장신구가 벽을 뚫고 끌려오지 않고, 일시정지 중에는 체력·게이지 표시를 감춥니다.
     - 쓰러진 적에게서 피는 연기가 반쯤 비치고 빨리 흩어져 싸움을 가리지 않습니다.
     - 튜토리얼의 첫 무기가 몇 걸음 떨어진 곳에 떨어지고, 허수아비도 그 자리에서 떨어져 섭니다.
 
