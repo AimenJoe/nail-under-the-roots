@@ -255,7 +255,8 @@ pub const KICK_DECAY: f32 = 22.0;
 /// 강공격이 맞은 순간·다 모인 순간의 흰 번쩍(초, 흔들림 설정을 따른다).
 pub const HEAVY_HIT_FLASH: f32 = 0.04;
 pub const HEAVY_READY_FLASH: f32 = 0.03;
-/// 벽 쿵(0168): 강공격 넉백으로 이 속도(px/s) 넘게 벽에 박히면 피해 +1 + 파편 + 긴 멈춤.
+/// 벽 쿵(0168): 강공격 넉백으로 벽을 향해 이 속도(px/s) 넘게 박히면 피해 +1 + 파편 + 긴 멈춤.
+/// 벽을 향한 몫만 센다(0396) — 벽을 따라 스치는 것은 쿵이 아니다.
 pub const WALL_SLAM_DAMAGE: i32 = 1;
 pub const WALL_SLAM_SPEED: f32 = 120.0;
 /// 볼링(0267, 모모): 마무리 차기·강타에 맞은 적이 `LAUNCH_TIME`초 동안 `LAUNCH_MIN_SPEED`보다 빠르게 날면 부딪는 적을 친다 —
