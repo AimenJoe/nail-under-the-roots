@@ -916,12 +916,16 @@ impl Enemy {
         let hit_wall = room.sweep_circle(from, &mut self.pos, r);
         // 벽 쿵(0168): 강공격 넉백으로 날아가다 벽에 박히면 한 번 더 아프고 튕긴다.
         if self.slam > 0 {
-            if hit_wall && before.length() >= t::WALL_SLAM_SPEED {
+            // 벽이 밀어낸 쪽이 벽의 바깥(0395) — 날아온 쪽(대각선이면 벽과 어긋난다)이 아니라.
+            let out = (self.pos - meant).normalize_or_zero();
+            // 벽을 향한 빠르기만 센다(0396, 사장 "그냥 강타 맞아도 벽꽝처럼"): 벽을 따라 미끄러지며 스치기만 해도
+            // 전체 빠르기로 쿵이 났다(15°로 스쳐도 피해 +1·멈춤·파편).
+            let into = -before.dot(out);
+            if hit_wall && into >= t::WALL_SLAM_SPEED {
                 let dmg = self.slam;
                 self.slam = 0;
                 self.slammed = true;
-                // 벽이 밀어낸 쪽이 벽의 바깥(0395) — 날아온 쪽(대각선이면 벽과 어긋난다)이 아니라.
-                self.slam_wall = (self.pos - meant).normalize_or(-before.normalize_or_zero());
+                self.slam_wall = out;
                 let back = -before.normalize_or_zero();
                 let stun = match self.state {
                     State::Stunned { time } => time.max(0.4),
@@ -1708,6 +1712,34 @@ mod tests {
         }
         assert!(e.slammed, "대각선도 박힌다");
         assert!(e.slam_wall.x > 0.99, "대각선 {:?}", e.slam_wall);
+        // 벽 곁에서 벽을 따라·바깥으로·얕게 스치며 날아가면 쿵이 아니다(0396) — 벽을 향한 빠르기가 `WALL_SLAM_SPEED`를 넘어야.
+        for (dx, dir, want) in [
+            (0.0, vec2(1.0, 0.0), false),
+            (0.0, vec2(0.0, -1.0), false),
+            (0.0, vec2(-0.27, -0.96), false),
+            (3.0, vec2(-0.27, -0.96), false),
+            (0.0, vec2(-0.5, -0.87), true),
+            (12.0, vec2(-1.0, 0.0), true),
+        ] {
+            let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, 100.0));
+            e.pos.x = room.inner.x + e.radius() + dx;
+            e.hurt(0, dir.normalize(), 400.0, 0.5);
+            e.slam = 1;
+            let mut got = false;
+            for _ in 0..20 {
+                e.update(
+                    vec2(300.0, 100.0),
+                    true,
+                    &room,
+                    t::TICK_DT,
+                    &mut pr,
+                    &mut ev,
+                );
+                got |= e.slammed;
+                e.slammed = false;
+            }
+            assert_eq!(got, want, "벽 곁 {dx}px에서 {dir:?}로");
+        }
         let mut e = make(400.0, 0);
         let hp = e.hp;
         for _ in 0..6 {
