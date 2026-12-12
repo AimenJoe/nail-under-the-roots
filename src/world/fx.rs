@@ -24,6 +24,9 @@ pub enum FxKind {
         z: f32,
         vz: f32,
     },
+    /// 보이지 않는 잠깐의 빛(0398): 그림 없이 둘레만 밝힌다 — 센 타가 충격 그림을 벽 쿵에 넘긴 뒤에도 어두운 굴을 밝히게.
+    /// 빛은 `render/lights.rs impact_lights`가 읽는다.
+    Flash,
     /// 반짝임(0081): 십자 빛이 커졌다 줄어든다(주운 것·상자).
     Glint {
         color: Color,
@@ -178,6 +181,17 @@ pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx
         time: 0.0,
         dur: vfx.dur(),
         kind: FxKind::Sheet { vfx, turn, flip },
+    }
+}
+
+/// 잠깐의 빛(0398, `FxKind::Flash`).
+pub(super) fn flash(pos: Vec2, dur: f32) -> Fx {
+    Fx {
+        pos,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur,
+        kind: FxKind::Flash,
     }
 }
 
@@ -339,6 +353,7 @@ impl World {
                 if matches!(
                     self.juice.fx[i].kind,
                     FxKind::Ring { .. }
+                        | FxKind::Flash
                         | FxKind::Wreck { .. }
                         | FxKind::Sheet {
                             vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
