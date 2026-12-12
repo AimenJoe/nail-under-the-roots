@@ -266,6 +266,8 @@ pub struct Player {
     pub shield: bool,
     /// 다음 틱에 도토리를 던진다(도토 되던지기 0263 — 받아치기는 월드가 틱 뒤에 알려 준다).
     toss_next: bool,
+    /// 콩이 굴러 박기가 마지막으로 튕긴 벽의 바깥쪽(벽 면에서 몸 쪽, 0395). 월드가 닿은 자리에 흙을 튀긴다.
+    pub wall_normal: Vec2,
     item_buf: f32,
     /// 다음 패링 창이 열릴 수 있기까지. 지금 스윙에 창이 있나는 `parry_open`.
     parry_cd: f32,
@@ -344,6 +346,7 @@ impl Player {
             guard: 0.0,
             shield: false,
             toss_next: false,
+            wall_normal: Vec2::ZERO,
             item_buf: 0.0,
             parry_cd: 0.0,
             parry_open: false,
@@ -702,6 +705,13 @@ impl Player {
         self.item_cd = t::ITEM_COOLDOWN;
         self.vel = Vec2::ZERO;
         self.combo_timer = 0.0;
+        // 쓰러져 있는 동안 눌린 것은 버린다(0387): 다시 서려고 누른 확인이 키보드는 공격 키(0280), 패드는 기본 회피 버튼이라
+        // 버퍼에 남아 깨어나자마자 휘두르거나 굴렀다(전환 동안 로직이 멈춰 버퍼가 줄지 않는다).
+        self.attack_buf = 0.0;
+        self.dodge_buf = 0.0;
+        self.special_buf = 0.0;
+        self.item_buf = 0.0;
+        self.queued = None;
     }
 
     /// 콤보가 이어지는 중인가(0174): 스윙·강공격 중이거나, 서서 콤보 창이 열려 있거나(눌러 둔 타가 있으면 창이 닫혀도).
@@ -993,11 +1003,12 @@ impl Player {
         self.special_buf = (self.special_buf - dt).max(0.0);
         self.item_buf = (self.item_buf - dt).max(0.0);
 
+        let from = self.pos;
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
         let before = self.pos;
-        let bumped = room.resolve_circle(&mut self.pos, r);
+        let bumped = room.sweep_circle(from, &mut self.pos, r);
         if bumped {
             self.roll_wall(self.pos - before);
         }

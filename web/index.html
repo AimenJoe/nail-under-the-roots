@@ -22,6 +22,9 @@
     /* 캔버스의 기기 픽셀 수는 CSS 크기 × devicePixelRatio를 내림한 것이라 화면 칸과 1px쯤 어긋난다(dpr 2.625 등) — 브라우저가 그 차이를
        부드럽게 늘이면 모든 점의 가장자리가 흐려진다. 가장 가까운 픽셀로(0325). */
     #glcanvas { image-rendering: pixelated; }
+    /* 캔버스는 키를 받으려고 포커스를 쥔다(tabindex) — 키·패드로 움직이면 브라우저가 포커스 테두리를 그려 WebView 셸에서 화면 위·왼쪽에
+       선이 보였다(◆4 사장). 테두리는 없다. */
+    #glcanvas:focus, #glcanvas:focus-visible { outline: none; }
     /* 로딩 화면(docs/decisions/0028): 글 없이 걷는 Naïl + 막대. 첫 프레임이 그려지면 걷는다. 색은 게임 팔레트. */
     #loading { position: absolute; inset: 0; z-index: 2; background: #1f1724; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 20px; transition: opacity .25s; }
@@ -33,6 +36,19 @@
     #loading .bar { width: 160px; height: 8px; border: 2px solid #5c4a3c; padding: 2px; background: #140e18; }
     #loading .fill { height: 100%; width: 0%; background: #e6b578; transition: width .15s; }
     @media (prefers-reduced-motion: reduce) { #loading .mole { animation: none; background-position: -192px 0; } }
+    /* 켜지 못할 때(0385): 0028의 "글 없는 로딩"은 켜지는 동안만이다. 게임이 켜지지 못하면 i18n.rs(0013)에 닿지 못하니 여기서만 짧은 글을 쓴다
+       — fail = 못 켬(WebGL 없음·시작 오류, 막대 붉게·Naïl 멈춤), slow = 오래 멈춰 있음(막대는 그대로 두고 글만). */
+    #loading .note { display: none; max-width: 22em; margin: 0 24px; text-align: center; color: #e6d3bd;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-user-select: text; user-select: text; }
+    #loading.fail .note, #loading.slow .note { display: block; }
+    #loading .note p { margin: 0 0 8px; }
+    #loading .note .why { color: #a8927d; font-size: 13px; margin-bottom: 14px; }
+    #loading .note button, #loading .note a { display: inline-block; margin: 4px 6px; padding: 8px 14px; border: 2px solid #5c4a3c;
+      background: #140e18; color: #e6b578; font: inherit; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+    #loading .note button:focus-visible, #loading .note a:focus-visible { outline: 2px solid #e6b578; outline-offset: 2px; }
+    #loading.fail .mole { animation: none; background-position: -192px 0; filter: grayscale(1); }
+    #loading.fail .fill { background: #b04848; }
     /* 세로로 든 터치 기기(0269): 글 없는 회전 그림 — 폰이 세로에서 가로로 돈다. 누르면 이번 창에서는 세로로 계속. */
     #rotate { position: absolute; inset: 0; z-index: 3; background: rgba(20,14,24,.92); display: none;
       align-items: center; justify-content: center; cursor: pointer; }
@@ -60,24 +76,76 @@
   <div id="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <div class="mole"></div>
     <div class="bar"><div class="fill"></div></div>
+    <div class="note" role="alert"><p class="head"></p><p class="why"></p>
+      <button type="button" class="retry"></button><a class="other"></a></div>
   </div>
   <!-- 로딩 진행: 0~60% = nail.wasm 받은 바이트(fetch를 감싸 센다), 60~100% = 게임이 알려 주는 준비 단계(src/loading.rs).
-       압축 전송이면 Content-Length가 실제보다 작을 수 있어 받은 양으로 추정하고 95%에서 멈춘다. -->
+       압축 전송이면 Content-Length가 실제보다 작을 수 있어 받은 양으로 추정하고 95%에서 멈춘다.
+       켜지 못할 때의 안내(0385): WebGL이 없으면 wasm을 띄우지 않고 바로 알린다(번들의 영어 alert 대신), 시작 오류면 막대를 붉게 + 안내,
+       막대가 STALL_MS 동안 그대로면 "오래 걸린다"만 알리고 계속 기다린다(느린 폰의 첫 셰이더 굽기도 있어 실패로 보지 않는다). -->
   <script>
     (function () {
-      var box = document.getElementById("loading"), fill = box.querySelector(".fill");
-      var wasmPart = 0, stepPart = 0;
+      var box = document.getElementById("loading"), fill = box.querySelector(".fill"), note = box.querySelector(".note");
+      var wasmPart = 0, stepPart = 0, live = true, stall = 0;
+      var STALL_MS = 20000;
+      // 글은 둘만(소개 페이지와 같은 한국어·영어, 0385). 게임 안의 11개 언어는 i18n.rs에 있고 여기선 닿지 못한다.
+      var ko = /^ko\b/i.test(navigator.language || "");
+      var T = ko ? {
+        fail: "이 브라우저에서는 게임을 켜지 못했어요.",
+        noGl: "그래픽(WebGL)을 쓸 수 없는 브라우저예요. 브라우저 설정에서 하드웨어 가속을 켜거나 다른 브라우저(Chrome·Edge·Firefox·Safari)로 열어 보세요.",
+        error: "다시 시도해 보고, 그래도 안 되면 다른 브라우저나 PC·Android 판으로 해 보세요.",
+        slow: "생각보다 오래 걸리고 있어요.",
+        slowWhy: "조금 더 기다리거나 다시 시도해 보세요. 계속 멈춰 있으면 다른 브라우저나 PC·Android 판으로 해 보세요.",
+        retry: "다시 시도", other: "다른 방법으로 하기", href: "https://nail.beardworks.io/#play"
+      } : {
+        fail: "The game couldn't start in this browser.",
+        noGl: "This browser can't use graphics (WebGL). Turn on hardware acceleration in the browser settings, or open the game in another browser (Chrome, Edge, Firefox, Safari).",
+        error: "Try again. If it still won't start, use another browser or the PC or Android version.",
+        slow: "This is taking longer than usual.",
+        slowWhy: "Wait a little longer or try again. If it stays stuck, use another browser or the PC or Android version.",
+        retry: "Try again", other: "Other ways to play", href: "https://nail.beardworks.io/en/#play"
+      };
+      note.querySelector(".retry").textContent = T.retry;
+      note.querySelector(".retry").onclick = function () { location.reload(); };
+      var other = note.querySelector(".other");
+      other.textContent = T.other; other.href = T.href; other.target = "_blank"; other.rel = "noopener";
+      function say(kind, head, why) {
+        if (!live || box.classList.contains("fail")) return;
+        box.classList.remove("slow"); box.classList.add(kind);
+        note.querySelector(".head").textContent = head;
+        note.querySelector(".why").textContent = why;
+        if (kind === "fail") { live = false; clearTimeout(stall); }
+      }
+      function fail(why) { say("fail", T.fail, why || T.error); }
+      // 막대가 움직일 때마다 다시 잰다. 늦게라도 움직이면 "오래 걸린다"는 걷는다.
+      function watchStall() {
+        clearTimeout(stall); box.classList.remove("slow");
+        stall = setTimeout(function () { say("slow", T.slow, T.slowWhy); }, STALL_MS);
+      }
       function show() {
         var p = Math.min(1, wasmPart * 0.6 + stepPart * 0.4);
         fill.style.width = (p * 100).toFixed(1) + "%";
         box.setAttribute("aria-valuenow", Math.round(p * 100));
+        if (live) watchStall();
+      }
+      // WebGL 먼저 보기: 번들은 WebGL 1을 쓴다(없으면 2). 둘 다 없으면 wasm을 띄우지 않는다(nail-host.js가 __nailNoGl을 본다).
+      var gl = null;
+      try { var c = document.createElement("canvas"); gl = c.getContext("webgl") || c.getContext("webgl2"); } catch (e) {}
+      if (gl) {
+        var lose = gl.getExtension && gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+      } else {
+        window.__nailNoGl = true;
+        fail(T.noGl);
+        // 포커스는 여기서만 "다시 시도"로 — 다른 실패는 잘못 잡은 것일 수 있어(곧 ready가 걷는다), 그사이 누른 확인 키가 새로 고치지 않게.
+        note.querySelector(".retry").focus();
       }
       var origFetch = window.fetch.bind(window);
       window.fetch = function (input, init) {
         var url = typeof input === "string" ? input : (input && input.url) || "";
         if (!/nail\.wasm(\?|$)/.test(url)) return origFetch(input, init);
         return origFetch(input, init).then(function (res) {
-          if (!res.ok || !res.body || !window.ReadableStream) { wasmPart = 1; show(); return res; }
+          if (!res.ok) { fail(); return res; }
+          if (!res.body || !window.ReadableStream) { wasmPart = 1; show(); return res; }
           var total = parseInt(res.headers.get("Content-Length"), 10) || 900000, got = 0, reader = res.body.getReader(), chunks = [];
           function pump() {
             return reader.read().then(function (r) {
@@ -88,11 +156,24 @@
             });
           }
           return pump();
-        });
+        }, function (e) { fail(); throw e; });
       };
+      // 번들은 wasm 컴파일·시작 실패를 console.error(Error)로만 알린다(Knellroot 0062와 같은 꼴). 첫 프레임 전에 오면 못 켠 것.
+      var realError = console.error;
+      console.error = function (e) { if (live && e instanceof Error) fail(); return realError.apply(console, arguments); };
       window.__nailLoading = {
         step: function (done, all) { wasmPart = 1; stepPart = all ? done / all : 1; show(); },
+        // 첫 프레임 전의 패닉은 잡히지 않은 오류로 온다 — 번들을 읽은 뒤에 듣는다(번들 끝의 알려진 잡음
+        // register_plugin ReferenceError는 읽는 그때 나서 세지 않는다).
+        watch: function () {
+          window.addEventListener("error", function () { if (live) fail(); });
+          window.addEventListener("unhandledrejection", function () { if (live) fail(); });
+          if (live) watchStall();
+        },
+        fail: fail,
         ready: function () {
+          // 첫 프레임을 그렸으면 켜진 것 — 앞서 붉게 알렸어도(잘못 잡은 오류) 걷는다.
+          live = false; clearTimeout(stall); box.classList.remove("slow");
           wasmPart = 1; stepPart = 1; show();
           box.classList.add("done");
           setTimeout(function () { box.remove(); }, 400);

@@ -644,7 +644,13 @@ impl App {
         let (cur_r, cur_c) = cursor;
         let (path_n, path_cost) = self.tree_path(ch, cur_r, cur_c);
         let path_line = || {
-            let mut l = fill(s.tree_path, &[&path_n, &path_cost]);
+            // 한 칸이면 단수(0389: "1 steps"·"1 Felder").
+            let path = if path_n == 1 {
+                s.tree_path_one
+            } else {
+                s.tree_path
+            };
+            let mut l = fill(path, &[&path_n, &path_cost]);
             if have < path_cost {
                 l = format!("{l} · {}", fill(s.tree_short, &[&(path_cost - have)]));
             }
@@ -691,10 +697,13 @@ impl App {
             ui.text_right(&tag, r.right(), r.y, FONT_PX, col);
         }
         // 설명은 칸이 허락하는 만큼(이름 줄·상태 줄을 빼고 2~4줄), 상태 줄은 그 아래 같은 자리.
-        // 고르기 칸은 설명 한 줄을 "둘 중 하나 · 옆 칸: 이름"에 내준다.
-        let mut lines = (((r.h - 13.0 - 14.0) / 12.0).floor() as usize).clamp(2, 4);
+        // 고르기 칸의 "둘 중 하나 · 옆 칸: 이름"은 설명이 다 들어가고 남는 줄에만(0389: 일시정지 재주 탭은 두 줄뿐이라
+        // 이 줄이 설명 한 줄을 가져가 독일어·러시아어 설명이 첫 줄에서 끊겼다 — 짝 칸은 나무에서 바로 옆에 보인다).
+        let rows = (((r.h - 13.0 - 14.0) / 12.0).floor() as usize).clamp(2, 4);
+        let full = ui::wrap(ui, desc, r.w, FONT_PX);
+        let other = other.filter(|_| full.len() < rows);
+        let lines = rows - other.is_some() as usize;
         if let Some(o) = &other {
-            lines -= 1;
             let l = ui.fit(&fill(s.tree_pick_other, &[o]), r.w, FONT_PX);
             ui.text(
                 &l,
@@ -704,15 +713,11 @@ impl App {
                 ui::TEXT_DIM,
             );
         }
-        for (k, l) in ui::wrap(ui, desc, r.w, FONT_PX)
-            .iter()
-            .take(lines)
-            .enumerate()
-        {
+        for (k, l) in ui::wrap_n(ui, desc, r.w, FONT_PX, lines).iter().enumerate() {
             ui.text(l, r.x, r.y + 13.0 + k as f32 * 12.0, FONT_PX, ui::TEXT);
         }
         let state = ui.fit(&state, r.w, FONT_PX);
-        let sy = r.y + 15.0 + (lines + other.is_some() as usize) as f32 * 12.0;
+        let sy = r.y + 15.0 + rows as f32 * 12.0;
         ui.text(&state, r.x, sy, FONT_PX, ui::ACCENT);
     }
 

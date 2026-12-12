@@ -1432,8 +1432,10 @@ pub(super) fn draw_fx(w: &World) {
                 );
             }
             // 팩 효과 그림(0346): 칸 차례대로 한 번. 그림이 없으면 같은 자리의 코드 고리·불똥만 남는다.
+            // 연기는 반쯤 비친다(0391).
             FxKind::Sheet { vfx, turn, flip } => {
-                crate::vfx::draw(vfx, f.time, pos, turn, flip, false, WHITE);
+                let tint = Color::new(1.0, 1.0, 1.0, vfx.alpha());
+                crate::vfx::draw(vfx, f.time, pos, turn, flip, false, tint);
             }
             FxKind::Spark { color } => {
                 let s = if p < 0.5 { 2.0 } else { 1.0 };
@@ -1472,6 +1474,7 @@ pub(super) fn draw_fx(w: &World) {
                 );
             }
             // 반짝임: 십자가 커졌다 줄어든다(팔 길이 0→2→0, 가운데는 흰 점).
+            FxKind::Flash => {}
             FxKind::Glint { color } => {
                 if f.time < 0.0 {
                     continue;

@@ -24,6 +24,9 @@ pub enum FxKind {
         z: f32,
         vz: f32,
     },
+    /// 보이지 않는 잠깐의 빛(0398): 그림 없이 둘레만 밝힌다 — 센 타가 충격 그림을 벽 쿵에 넘긴 뒤에도 어두운 굴을 밝히게.
+    /// 빛은 `render/lights.rs impact_lights`가 읽는다.
+    Flash,
     /// 반짝임(0081): 십자 빛이 커졌다 줄어든다(주운 것·상자).
     Glint {
         color: Color,
@@ -181,6 +184,30 @@ pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx
     }
 }
 
+/// 팩 효과 그림의 앞 `frames`칸만(0403): 센 타의 맞는 순간 — 충격 그림의 꽉 찬 흰·파란 터짐(앞 세 칸)만 보이고, 점 동그라미·
+/// 흩어지는 조각(뒤 칸)은 벽 쿵 몫으로 남긴다. 길이를 앞 칸까지로 잘라 거기서 끝난다.
+pub(crate) fn sheet_head(pos: Vec2, vfx: crate::vfx::Vfx, frames: u32, turn: u8) -> Fx {
+    let sp = vfx.spec();
+    Fx {
+        dur: frames.min(sp.frames) as f32 / sp.fps,
+        ..sheet(pos, vfx, turn, false)
+    }
+}
+
+/// 센 타의 타격 그림 — 맞는 순간에 보이는 충격 그림 칸 수(0403, 7칸 가운데 앞 3 = 0.125초).
+pub(crate) const HEAVY_POP_FRAMES: u32 = 3;
+
+/// 잠깐의 빛(0398, `FxKind::Flash`).
+pub(super) fn flash(pos: Vec2, dur: f32) -> Fx {
+    Fx {
+        pos,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur,
+        kind: FxKind::Flash,
+    }
+}
+
 /// 효과가 이만큼 넘으면 먼지 같은 꾸밈 효과는 건너뛴다(타격 효과는 그대로).
 pub(super) const FX_SOFT_CAP: usize = 300;
 pub(super) const STEP_DUST_EVERY: f32 = 12.0;
@@ -218,6 +245,26 @@ pub(crate) fn clods(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: 
                 color,
                 z: 2.0,
                 vz: rand::gen_range(70.0, 130.0),
+            },
+        });
+    }
+}
+
+/// 벽에서 떨어져 나오는 흙·돌 조각(0397): `clods`처럼 튀어 올랐다 떨어지되, 벽 바깥쪽(`dir`) 반원으로만 날아간다.
+pub(super) fn chips(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, color: Color, speed: f32) {
+    let base = dir.y.atan2(dir.x);
+    for _ in 0..n {
+        let ang = base + rand::gen_range(-1.2, 1.2);
+        let sp = rand::gen_range(0.5, 1.0) * speed;
+        fx.push(Fx {
+            pos,
+            vel: vec2(ang.cos(), ang.sin()) * sp,
+            time: 0.0,
+            dur: rand::gen_range(0.4, 0.6),
+            kind: FxKind::Clod {
+                color,
+                z: 4.0,
+                vz: rand::gen_range(60.0, 110.0),
             },
         });
     }
@@ -319,6 +366,7 @@ impl World {
                 if matches!(
                     self.juice.fx[i].kind,
                     FxKind::Ring { .. }
+                        | FxKind::Flash
                         | FxKind::Wreck { .. }
                         | FxKind::Sheet {
                             vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,

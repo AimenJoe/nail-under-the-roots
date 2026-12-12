@@ -1204,3 +1204,547 @@ fn parry_turns_to_the_soonest_blow_in_reach() {
         w.player.facing
     );
 }
+
+/// 벽 박힘 시험의 작은 방 셋(2차 QA): 가운데 세로벽 · 가로벽 · 한 칸 틈이 있는 꺾인 벽.
+const LODGE_ROOMS: [[&str; 8]; 3] = [
+    [
+        "############",
+        "#..........#",
+        "#.....#....#",
+        "#.....#....#",
+        "#.....#....#",
+        "#.....#....#",
+        "#..........#",
+        "############",
+    ],
+    [
+        "############",
+        "#..........#",
+        "#..........#",
+        "#..######..#",
+        "#..........#",
+        "#..........#",
+        "#..........#",
+        "############",
+    ],
+    [
+        "############",
+        "#..........#",
+        "#....##....#",
+        "#....#.....#",
+        "#.....#....#",
+        "#....##....#",
+        "#..........#",
+        "############",
+    ],
+];
+
+fn lodge_room(rows: &[&str; 8]) -> crate::room::Room {
+    let pm = crate::map::parse(rows);
+    crate::room::Room::from_grid(pm.grid, pm.props, pm.spawn_points)
+}
+
+/// 보스와 겹친 플레이어(2차 QA, 0387): 보스는 밀리지 않아 플레이어가 겹친 만큼(몸 반지름 둘의 합까지, 모모 11 + 6) 한 번에
+/// 밀렸다(`push_enemies_from_player`) — 벽 쪽이면 벽 속에 박히거나 한 칸 벽 너머로 나갔다. 이제 넉백처럼 나눠 옮긴다.
+#[test]
+fn boss_overlap_push_never_puts_player_in_or_through_a_wall() {
+    let mut bad = Vec::new();
+    let mut checked = 0;
+    for rows in &LODGE_ROOMS {
+        let room = lodge_room(rows);
+        let mut w = World::new();
+        w.room = lodge_room(rows);
+        for kind in [Kind::Momo, Kind::Chief, Kind::Mumu] {
+            for sx in 0..40 {
+                for sy in 0..30 {
+                    let pp = vec2(1.5 * 16.0 + sx as f32 * 4.0, 1.5 * 16.0 + sy as f32 * 3.0);
+                    if room.is_solid(pp, t::PLAYER_RADIUS) {
+                        continue;
+                    }
+                    for a in 0..16 {
+                        for off in [0.5f32, 3.0, 6.0] {
+                            let ang = a as f32 * std::f32::consts::TAU / 16.0 + 0.1;
+                            w.enemies.clear();
+                            w.player.pos = pp;
+                            w.player.state = crate::player::State::Free;
+                            let mut e = Enemy::new(kind, pp + vec2(ang.cos(), ang.sin()) * off);
+                            e.asleep = false;
+                            w.enemies.push(e);
+                            w.push_enemies_from_player();
+                            checked += 1;
+                            // 다음 틱의 플레이어 충돌(움직임 0 → resolve 한 번)까지.
+                            let mut q = w.player.pos;
+                            w.room.resolve_circle(&mut q, t::PLAYER_RADIUS);
+                            let crossed = (1..20)
+                                .any(|i| w.room.is_solid(pp + (q - pp) * (i as f32 / 20.0), 0.5));
+                            if w.room.is_solid(q, t::PLAYER_RADIUS - 0.5) || crossed {
+                                bad.push((kind, pp, a, off, q));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0);
+    assert!(
+        bad.is_empty(),
+        "{}/{checked} 벽 안·너머, 예: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
+}
+
+/// 같은 겹침 밀기를 실제 굴(보스 방·잠긴 싸움방)에서(2차 QA, 0387): 보스와 겹친 플레이어가 벽 안에 남거나
+/// 벽 너머 옆 방·통로로 나가지 않는다. 고치기 전에는 1,737,600번 중 13,264번.
+#[test]
+fn boss_overlap_push_in_real_dens() {
+    use crate::dungeon::{generate, room_rect, Params, RoomKind};
+    use crate::map::{Cell, TILE};
+    let (mut inwall, mut escaped, mut checked) = (0, 0, 0);
+    let mut ex = Vec::new();
+    for seed in 1..10u64 {
+        for (boss, biome) in [
+            (Kind::Momo, Biome::Meadow),
+            (Kind::Chief, Biome::Roots),
+            (Kind::Mumu, Biome::Water),
+        ] {
+            let prm = Params {
+                boss: Some(boss),
+                biome,
+                ..Params::classic(3)
+            };
+            let (d, mut room) = generate(seed, &prm);
+            room.set_doors_locked(true);
+            let mut w = World::new();
+            w.room = room;
+            for r in d
+                .rooms
+                .iter()
+                .filter(|r| matches!(r.kind, RoomKind::Boss | RoomKind::Combat))
+            {
+                let area = room_rect(r.at);
+                let g = w.room.grid.as_ref().unwrap();
+                let mut spots = Vec::new();
+                for y in (area.y / TILE) as usize..(area.bottom() / TILE) as usize {
+                    for x in (area.x / TILE) as usize..(area.right() / TILE) as usize {
+                        if g.get(x, y) != Cell::Wall {
+                            for (fx, fy) in [
+                                (4.0, 4.0),
+                                (8.0, 8.0),
+                                (12.0, 12.0),
+                                (4.0, 12.0),
+                                (12.0, 4.0),
+                            ] {
+                                spots.push(vec2(x as f32 * TILE + fx, y as f32 * TILE + fy));
+                            }
+                        }
+                    }
+                }
+                for pp in spots {
+                    if w.room.is_solid(pp, t::PLAYER_RADIUS) {
+                        continue;
+                    }
+                    for a in 0..16 {
+                        let ang = a as f32 * std::f32::consts::TAU / 16.0 + 0.1;
+                        w.enemies.clear();
+                        w.player.pos = pp;
+                        w.player.state = crate::player::State::Free;
+                        let mut e = Enemy::new(boss, pp + vec2(ang.cos(), ang.sin()) * 0.5);
+                        e.asleep = false;
+                        w.enemies.push(e);
+                        w.push_enemies_from_player();
+                        let mut q = w.player.pos;
+                        w.room.resolve_circle(&mut q, t::PLAYER_RADIUS);
+                        checked += 1;
+                        if w.room.is_solid(q, t::PLAYER_RADIUS - 0.5) {
+                            inwall += 1;
+                            ex.push((seed, boss, pp, q));
+                        } else if !area.contains(q)
+                            && (1..20)
+                                .any(|i| w.room.is_solid(pp + (q - pp) * (i as f32 / 20.0), 0.5))
+                        {
+                            escaped += 1;
+                            ex.push((seed, boss, pp, q));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 1000);
+    assert!(
+        inwall + escaped == 0,
+        "{checked}번 중 벽 안 {inwall}·방 밖 {escaped}, 예: {:?}",
+        &ex[..ex.len().min(6)]
+    );
+}
+
+/// 바닥 무기·장신구의 자석(2차 QA, 0388): 자석 거리(44px) 안이어도 벽을 뚫고 끌려오지 않는다 — 반딧불(`Loot`)처럼 벽에 막힌다.
+/// 전에는 한 칸 두께 벽 너머의 무기가 벽을 지나 곧게 와서 주워졌다. 같은 쪽의 무기는 그대로 끌려와 주워진다.
+#[test]
+fn weapon_pickup_is_not_pulled_through_a_wall() {
+    let rows = [
+        "############",
+        "#..........#",
+        "#..........#",
+        "#..######..#",
+        "#..........#",
+        "#..........#",
+        "#..........#",
+        "############",
+    ];
+    let pm = crate::map::parse(&rows);
+    let mut w = World::new();
+    w.room = crate::room::Room::from_grid(pm.grid, pm.props, pm.spawn_points);
+    w.enemies.clear();
+    // 가로벽: y 48..64, x 48..144. 플레이어는 벽 위, 무기는 벽 아래(28px 떨어짐).
+    w.player.pos = vec2(96.0, 40.0);
+    w.pickups.clear();
+    w.pickups
+        .push(Pickup::new(vec2(96.0, 68.0), Gift::Charm(0)));
+    let before = w.inv.gifts.len();
+    for _ in 0..120 {
+        w.tick_pickups(t::TICK_DT);
+    }
+    assert_eq!(
+        w.inv.gifts.len(),
+        before,
+        "벽 너머 무기가 벽을 뚫고 와 주워졌다"
+    );
+    assert!(
+        !w.room.is_solid(w.pickups[0].pos, 1.0),
+        "벽 안에 들지 않는다"
+    );
+    // 같은 쪽이면 끌려와 주워진다.
+    w.pickups.clear();
+    w.pickups
+        .push(Pickup::new(vec2(96.0 + 30.0, 30.0), Gift::Charm(0)));
+    for _ in 0..120 {
+        w.tick_pickups(t::TICK_DT);
+    }
+    assert_eq!(w.inv.gifts.len(), before + 1, "같은 쪽 무기는 주워진다");
+}
+
+/// 덜어 낸 받아치기(0394): 성공 한 번에 고리 하나, 불똥 다섯, 반짝 터짐 하나 — 예전엔 고리 둘·불똥 열.
+#[test]
+fn parry_feedback_is_light() {
+    let mut w = World::new();
+    w.juice.fx.clear();
+    w.parry_feedback();
+    let rings = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Ring { .. }))
+        .count();
+    let sparks = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
+        .count();
+    let sheets = w
+        .juice
+        .fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Sheet { .. }))
+        .count();
+    assert_eq!((rings, sparks, sheets), (1, 5, 1));
+    assert!(t::PARRY_LIGHT_MUL <= 0.5);
+    assert!(w.juice.audio.played(sfx::Id::Parry));
+}
+
+/// 벽 쿵의 파편은 벽에 닿은 자리에서(0395): 대각선으로 날아와 왼쪽 벽에 박혀도 고리는 벽 면에, 불똥은 벽에서 바깥(오른쪽)으로.
+#[test]
+fn wall_slam_bursts_where_the_body_meets_the_wall() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let x0 = w.room.inner.x;
+    let mut e = Enemy::new(Kind::FieldMouse, vec2(x0 + 12.0, w.player.pos.y));
+    e.hurt(0, vec2(-1.0, 0.6).normalize(), 400.0, 0.5);
+    e.slam = 1;
+    w.enemies.push(e);
+    w.juice.fx.clear();
+    let mut seen = false;
+    for _ in 0..8 {
+        w.tick(&Actions::default());
+        if w.enemies.iter().any(|e| e.slam_wall != Vec2::ZERO) {
+            // 예전 센 타의 충격을 벽에서(0398): 흰 고리·충격 그림이 벽 면에, 그림·불똥은 벽 바깥쪽(오른쪽)으로.
+            let ring = w
+                .juice
+                .fx
+                .iter()
+                .find(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE))
+                .expect("벽 쿵의 흰 고리");
+            assert!(
+                ring.pos.x <= x0 + 1.0,
+                "고리가 벽 면에 {} (벽 {x0})",
+                ring.pos.x
+            );
+            let sheet = w
+                .juice
+                .fx
+                .iter()
+                .find(|f| {
+                    matches!(
+                        f.kind,
+                        FxKind::Sheet {
+                            vfx: crate::vfx::Vfx::Impact,
+                            ..
+                        }
+                    )
+                })
+                .expect("벽 쿵의 충격 그림");
+            // 충격 그림은 벽을 향하고(왼쪽 벽이면 화살이 왼쪽 = 2) 터지는 면이 벽 면에 붙는다(0400).
+            assert!(
+                matches!(sheet.kind, FxKind::Sheet { turn: 2, .. }),
+                "충격 그림은 벽을 향한다"
+            );
+            let front = sheet.pos.x - crate::vfx::IMPACT_FRONT;
+            assert!(
+                (front - x0).abs() <= 1.5,
+                "터지는 면이 벽 면에 {front} (벽 {x0})"
+            );
+            let sparks: Vec<_> = w
+                .juice
+                .fx
+                .iter()
+                .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
+                .collect();
+            assert!(!sparks.is_empty());
+            assert!(
+                sparks.iter().all(|s| s.vel.x > 0.0),
+                "불똥은 벽에서 바깥으로"
+            );
+            seen = true;
+            break;
+        }
+    }
+    assert!(seen, "벽 쿵이 났다");
+}
+
+/// 센 타는 흙 충격(0398): 흙빛 고리와 보이지 않는 빛을 두고, 맞는 순간만 예전처럼 흰 고리 + 충격 그림 앞 세 칸(0403, 방향은 반대).
+/// 충격 그림을 끝까지(점 동그라미·흩어지는 조각) 그리는 건 벽 쿵 몫이다.
+#[test]
+fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let at = w.player.pos + vec2(14.0, 0.0);
+    w.enemies.push(Enemy::new(Kind::FieldMouse, at));
+    w.juice.fx.clear();
+    let s = crate::combat::Strike {
+        id: 7,
+        kind: crate::combat::StrikeKind::Heavy,
+        shape: crate::combat::Shape::Circle {
+            center: at,
+            r: 12.0,
+        },
+        damage: 1,
+        knockback: 60.0,
+        stun: 0.3,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+    };
+    w.apply_strike(Some(s), &mut Vec::new());
+    let fx = &w.juice.fx;
+    let impact = crate::vfx::Vfx::Impact;
+    let heads: Vec<f32> = fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Sheet { vfx, .. } if vfx == impact))
+        .map(|f| f.dur)
+        .collect();
+    // 오른쪽으로 민 타: 터지는 면이 내 쪽(왼쪽, 넷째 4분의 1 = 2)을 보고 살은 미는 쪽(오른쪽)으로 뻗는다(0403 "방향이 반전").
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Sheet { vfx, turn: 2, .. } if vfx == impact)),
+        "충격 그림이 미는 쪽으로 뻗는다"
+    );
+    assert_eq!(heads.len(), 1, "맞는 순간의 충격 그림 하나");
+    assert!(
+        (heads[0] - HEAVY_POP_FRAMES as f32 / impact.spec().fps).abs() < 1e-4
+            && heads[0] < impact.dur(),
+        "앞 칸만 — 끝까지는 벽 쿵 몫: {heads:?}"
+    );
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE)),
+        "맞는 순간의 흰 고리"
+    );
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == DIRT)),
+        "흙빛 고리"
+    );
+    assert!(
+        fx.iter().any(|f| matches!(f.kind, FxKind::Flash)),
+        "센 타는 여전히 둘레를 밝힌다"
+    );
+}
+
+/// 쓰러뜨린 강타도 벽 쿵(0401, 사장 "벽꽝 한번도 못봄"): 강타가 잡몹을 한 방에 쓰러뜨려 살아 날아가야 나는 벽 쿵이 안 났다.
+/// 콤보 마무리 타도 같다(0402).
+/// 벽 곁에서 쓰러뜨리면 몸을 벽까지 옮겨 벽 쿵(충격 그림이 벽 면에)과 함께 쓰러지고, 벽에서 멀면 그 자리에서 그냥 쓰러진다.
+#[test]
+fn heavy_kill_near_the_wall_still_slams() {
+    for (gap, want, kind) in [
+        (16.0f32, true, crate::combat::StrikeKind::Heavy),
+        (120.0, false, crate::combat::StrikeKind::Heavy),
+        // 콤보 마무리 타도(0402).
+        (16.0, true, crate::combat::StrikeKind::Claw(2)),
+    ] {
+        let mut w = World::new();
+        w.enemies.clear();
+        let x0 = w.room.inner.x;
+        let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, w.player.pos.y));
+        e.pos.x = x0 + e.radius() + gap;
+        let (at, r) = (e.pos, e.radius());
+        w.enemies.push(e);
+        w.juice.fx.clear();
+        let s = crate::combat::Strike {
+            id: 7,
+            kind,
+            shape: crate::combat::Shape::Circle {
+                center: at,
+                r: 12.0,
+            },
+            damage: 99,
+            knockback: 205.0 * 1.7,
+            stun: 0.85,
+            hitstop: 0.0,
+            shake: 0.0,
+            finisher: true,
+            poison: 0.0,
+            crush: false,
+            src: 0,
+        };
+        let mut deaths = Vec::new();
+        w.resolve_strike(s, at + vec2(10.0, 0.0), vec2(-1.0, 0.0), false, &mut deaths);
+        assert_eq!(deaths.len(), 1, "쓰러진다");
+        // 벽 쿵의 충격 그림은 끝까지 그린다(맞는 순간의 앞 세 칸, 0403과 구별).
+        let sheet = w.juice.fx.iter().find(|f| {
+            matches!(
+                f.kind,
+                FxKind::Sheet {
+                    vfx: crate::vfx::Vfx::Impact,
+                    ..
+                }
+            ) && f.dur >= crate::vfx::Vfx::Impact.dur() - 1e-3
+        });
+        assert_eq!(sheet.is_some(), want, "{kind:?} 벽에서 {gap}px");
+        if want {
+            assert!(
+                (sheet.unwrap().pos.x - crate::vfx::IMPACT_FRONT - x0).abs() < 1.5,
+                "충격 그림이 벽 면에"
+            );
+            assert!(
+                (deaths[0].0.x - (x0 + r)).abs() < 1.5,
+                "몸이 벽까지 밀려 거기서 쓰러진다 {:?}",
+                deaths[0].0
+            );
+        } else {
+            assert_eq!(deaths[0].0, at, "멀면 맞은 자리에서");
+        }
+    }
+}
+
+/// 벽 쿵이 걸린 타(강타·콤보 마무리, 0402)에 벽 곁·구석·기둥 옆에서 어느 쪽으로 맞아도(사장 "벽에 끼이는 버그 다시 발생하지 않도록"):
+/// 산 적은 날아가 벽 쿵으로 튕긴 뒤에도 벽 속에 남거나 벽 너머로 나가지 않고, 쓰러뜨린 적을 벽까지 옮길 때(0401)도
+/// 옮긴 자리가 벽 밖이고 지나온 길이 벽을 넘지 않는다. 1px 안쪽은 봐준다 — 큰 몸(우두머리)이 강타에 기둥 모서리로
+/// 밀리면 몇 틱 1px 못 되게 걸쳤다가 스스로 빠져나온다(벽 쿵 전부터 있던 모서리 밀어내기, 눈에 안 보임).
+#[test]
+fn slam_strikes_never_put_an_enemy_in_or_through_a_wall() {
+    let mut bad = Vec::new();
+    let mut checked = 0;
+    let mut slams = 0;
+    let (mut pr, mut ev) = (Vec::new(), Vec::new());
+    for rows in &LODGE_ROOMS {
+        let room = lodge_room(rows);
+        for kind in [Kind::FieldMouse, Kind::SewerRat, Kind::Chief] {
+            for sx in 0..30 {
+                for sy in 0..20 {
+                    let at = vec2(1.0 * 16.0 + sx as f32 * 5.0, 1.0 * 16.0 + sy as f32 * 5.0);
+                    let probe = Enemy::new(kind, at);
+                    let r = probe.radius();
+                    if room.is_solid(at, r) {
+                        continue;
+                    }
+                    for a in 0..12 {
+                        let ang = a as f32 * std::f32::consts::TAU / 12.0 + 0.13;
+                        let dir = vec2(ang.cos(), ang.sin());
+                        for (claw, knock) in [(false, 400.0f32 * 1.7), (true, 400.0)] {
+                            let s = crate::combat::Strike {
+                                id: 9,
+                                kind: if claw {
+                                    crate::combat::StrikeKind::Claw(2)
+                                } else {
+                                    crate::combat::StrikeKind::Heavy
+                                },
+                                shape: crate::combat::Shape::Circle { center: at, r: 4.0 },
+                                damage: 0,
+                                knockback: knock,
+                                stun: 0.85,
+                                hitstop: 0.0,
+                                shake: 0.0,
+                                finisher: true,
+                                poison: 0.0,
+                                crush: false,
+                                src: 0,
+                            };
+                            // 산 적: 날아가 박히고 튕긴 뒤까지.
+                            let mut e = Enemy::new(kind, at);
+                            e.asleep = false;
+                            e.receive(&s, at - dir * 6.0, dir);
+                            checked += 1;
+                            for _ in 0..90 {
+                                let from = e.pos;
+                                e.update(
+                                    at - dir * 40.0,
+                                    true,
+                                    &room,
+                                    t::TICK_DT,
+                                    &mut pr,
+                                    &mut ev,
+                                );
+                                slams += i32::from(e.slammed);
+                                e.slammed = false;
+                                let crossed = (1..10).any(|i| {
+                                    room.is_solid(from + (e.pos - from) * (i as f32 / 10.0), 0.5)
+                                });
+                                if room.is_solid(e.pos, r - 1.0) || crossed {
+                                    bad.push(("산", kind, at, a, claw, e.pos));
+                                    break;
+                                }
+                            }
+                            pr.clear();
+                            ev.clear();
+                            // 쓰러뜨린 적: 벽까지 옮길 자리.
+                            let mut e = Enemy::new(kind, at);
+                            e.hurt(0, dir, knock * e.sp().knock_mul, 0.85);
+                            e.vel = dir * knock * e.sp().knock_mul;
+                            if let Some((to, _)) = e.slam_ahead(&room) {
+                                let crossed = (1..20).any(|i| {
+                                    room.is_solid(at + (to - at) * (i as f32 / 20.0), 0.5)
+                                });
+                                if room.is_solid(to, r - 1.0) || crossed {
+                                    bad.push(("쓰러짐", kind, at, a, claw, to));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0 && slams > 0, "{checked} {slams}");
+    assert!(
+        bad.is_empty(),
+        "{}/{checked} 벽 안·너머, 예: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
+}

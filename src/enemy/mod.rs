@@ -51,6 +51,13 @@ pub enum Kind {
     Mumu,
 }
 
+/// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
+/// 얕게 스치기만 하면 아니다. `out`은 벽이 밀어낸 쪽(벽의 바깥).
+fn wall_slams(before: Vec2, out: Vec2) -> bool {
+    let into = -before.dot(out);
+    into >= t::WALL_SLAM_SPEED && into >= t::WALL_SLAM_ANGLE * before.length()
+}
+
 impl Kind {
     pub fn species(self) -> &'static Species {
         species::of(self)
@@ -190,6 +197,8 @@ pub struct Enemy {
     pub slam: i32,
     /// 이번 틱에 벽에 박혔다(월드가 소리·파편을 낸다).
     pub slammed: bool,
+    /// 박힌 벽의 바깥쪽(벽 면에서 몸 쪽, 단위 벡터, 0395). 월드는 `pos - slam_wall × 반지름`(닿은 자리)에서 파편을 낸다.
+    pub slam_wall: Vec2,
     /// 볼링(0267): 모모의 마무리 차기·강타에 날려 가는 남은 시간. 이 동안 빠르게 날면 부딪는 적을 친다(`World::bowl`).
     pub launched: f32,
     /// 볼링에 다시 맞기까지(같은 공에 몇 번씩 맞지 않게, 공 자신도 되받지 않게).
@@ -363,6 +372,7 @@ impl Enemy {
             died_of_poison: false,
             slam: 0,
             slammed: false,
+            slam_wall: Vec2::ZERO,
             launched: 0.0,
             bowl_cd: 0.0,
             thorn_cd: 0.0,
@@ -627,10 +637,12 @@ impl Enemy {
         let sp = self.sp();
         if sp.behavior == Behavior::Dummy {
             // 허수아비: 넉백만 받고 제자리로 돌아오지 않는다. 경직은 즉시 푼다.
+            // 강타 넉백은 한 틱에 몸 반지름보다 멀리 갈 수 있어 나눠 옮긴다(0381) — 안 그러면 벽에 박혔다.
+            let from = self.pos;
             self.pos += self.vel * dt;
             combat::apply_friction(&mut self.vel, dt);
             let r = self.radius();
-            room.resolve_circle(&mut self.pos, r);
+            room.sweep_circle(from, &mut self.pos, r);
             return;
         }
         let to_player = player_pos - self.pos;
@@ -648,11 +660,12 @@ impl Enemy {
             }
         }
         if self.asleep || self.wake_delay > 0.0 {
-            // 자는 동안은 넉백만.
+            // 자는 동안은 넉백만(벽에 박히지 않게 나눠 옮긴다, 0381).
+            let from = self.pos;
             self.pos += self.vel * dt;
             combat::apply_friction(&mut self.vel, dt);
             let r = self.radius();
-            room.resolve_circle(&mut self.pos, r);
+            room.sweep_circle(from, &mut self.pos, r);
             return;
         }
         if self.is_boss() && !self.roused && self.alive && self.hurt_half() {
@@ -734,16 +747,24 @@ impl Enemy {
         self.launched = (self.launched - dt).max(0.0);
         self.bowl_cd = (self.bowl_cd - dt).max(0.0);
         let before = self.vel;
+        let from = self.pos;
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
-        let hit_wall = room.resolve_circle(&mut self.pos, r);
+        let meant = self.pos;
+        let hit_wall = room.sweep_circle(from, &mut self.pos, r);
         // 벽 쿵(0168): 강공격 넉백으로 날아가다 벽에 박히면 한 번 더 아프고 튕긴다.
         if self.slam > 0 {
-            if hit_wall && before.length() >= t::WALL_SLAM_SPEED {
+            // 벽이 밀어낸 쪽이 벽의 바깥(0395) — 날아온 쪽(대각선이면 벽과 어긋난다)이 아니라.
+            let out = (self.pos - meant).normalize_or_zero();
+            // 벽을 향한 빠르기만 센다(0396, 사장 "그냥 강타 맞아도 벽꽝처럼"): 벽을 따라 미끄러지며 스치기만 해도
+            // 전체 빠르기로 쿵이 났다(15°로 스쳐도 피해 +1·멈춤·파편).
+            // 0399: 빠르기 문턱은 낮추고(넉백이 마찰로 줄어 벽 가까이만 쿵이 났다) 스침은 각도로 거른다.
+            if hit_wall && wall_slams(before, out) {
                 let dmg = self.slam;
                 self.slam = 0;
                 self.slammed = true;
+                self.slam_wall = out;
                 let back = -before.normalize_or_zero();
                 let stun = match self.state {
                     State::Stunned { time } => time.max(0.4),
@@ -758,6 +779,30 @@ impl Enemy {
 
     fn idle_state(&self) -> State {
         idle_of(self.sp().behavior)
+    }
+
+    /// 쓰러뜨린 센 타의 벽 쿵(0401): 지금 넉백으로 `WALL_SLAM_KILL_TIME`초 안에 벽에 박히면 닿은 몸 자리와 벽의 바깥.
+    /// 산 적의 `after_think`와 같은 셈(빠르기·마찰·`wall_slams`)을 미리 돌린다 — 쓰러진 적은 그 틱에 치워져
+    /// 날아가지 않으니, 월드가 몸을 벽까지 옮겨 거기서 쓰러뜨린다. 처음 닿는 벽에 곧게 박힐 때만.
+    pub fn slam_ahead(&self, room: &Room) -> Option<(Vec2, Vec2)> {
+        let r = self.radius();
+        let (mut pos, mut vel) = (self.pos, self.vel);
+        let mut left = t::WALL_SLAM_KILL_TIME;
+        while left > 0.0 && vel.length() >= 20.0 {
+            let before = vel;
+            let from = pos;
+            pos += vel * t::TICK_DT;
+            combat::apply_friction(&mut vel, t::TICK_DT);
+            let meant = pos;
+            if room.sweep_circle(from, &mut pos, r) {
+                let out = (pos - meant).normalize_or_zero();
+                // 먼저 벽을 스치고 미끄러져 돌아가 박히는 길이면 옮기지 않는다 — 곧게 날아가 박힐 때만(모서리를 돌아
+                // 한 번에 옮기면 벽을 건너뛴 것처럼 보인다).
+                return wall_slams(before, out).then_some((pos, out));
+            }
+            left -= t::TICK_DT;
+        }
+        None
     }
 
     /// 발 구르기 예고(0165): 반 아래면 짧다. 실뜨기 배율은 그대로. 무무의 꼬리 내리치기(0275 P5)도 같은 상태.
@@ -917,8 +962,8 @@ impl Enemy {
         if s.poison > 0.0 && self.alive {
             self.apply_poison(s.poison);
         }
-        // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더.
-        if matches!(s.kind, StrikeKind::Heavy | StrikeKind::Bowl) && self.alive {
+        // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더. 콤보 마무리 타도(0402).
+        if s.slams_wall() && self.alive {
             self.slam = t::WALL_SLAM_DAMAGE;
         }
         Struck::Hit { dir, broke_guard }
@@ -1261,6 +1306,78 @@ mod tests {
             "월드가 소리·파편을 낼 표시, 한 번만"
         );
         assert!(e.vel.x > 0.0, "벽에서 튕긴다 {:?}", e.vel);
+        assert!(
+            e.slam_wall.x > 0.99,
+            "왼쪽 벽의 바깥은 오른쪽 {:?}",
+            e.slam_wall
+        );
+        // 대각선으로 날아와 박혀도(0395) 벽의 바깥은 벽에 곧게 — 날아온 쪽이 아니다.
+        let mut e = Enemy::new(Kind::FieldMouse, vec2(room.inner.x + 12.0, 100.0));
+        e.hurt(0, vec2(-1.0, 0.6).normalize(), 400.0, 0.5);
+        e.slam = 1;
+        for _ in 0..6 {
+            e.update(
+                vec2(300.0, 100.0),
+                true,
+                &room,
+                t::TICK_DT,
+                &mut pr,
+                &mut ev,
+            );
+        }
+        assert!(e.slammed, "대각선도 박힌다");
+        assert!(e.slam_wall.x > 0.99, "대각선 {:?}", e.slam_wall);
+        // 벽 곁에서 벽을 따라·바깥으로·얕게 스치며 날아가면 쿵이 아니다(0396) — 벽을 향한 빠르기가 `WALL_SLAM_SPEED`를 넘어야.
+        for (dx, dir, want) in [
+            (0.0, vec2(1.0, 0.0), false),
+            (0.0, vec2(0.0, -1.0), false),
+            (0.0, vec2(-0.27, -0.96), false),
+            (3.0, vec2(-0.27, -0.96), false),
+            (0.0, vec2(-0.5, -0.87), true),
+            (12.0, vec2(-1.0, 0.0), true),
+        ] {
+            let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, 100.0));
+            e.pos.x = room.inner.x + e.radius() + dx;
+            e.hurt(0, dir.normalize(), 400.0, 0.5);
+            e.slam = 1;
+            let mut got = false;
+            for _ in 0..20 {
+                e.update(
+                    vec2(300.0, 100.0),
+                    true,
+                    &room,
+                    t::TICK_DT,
+                    &mut pr,
+                    &mut ev,
+                );
+                got |= e.slammed;
+                e.slammed = false;
+            }
+            assert_eq!(got, want, "벽 곁 {dx}px에서 {dir:?}로");
+        }
+        // 강타 넉백은 마찰로 줄어 벽에 닿을 때 느리다(0399): 0396의 120 문턱으로는 벽에서 25px 안쪽만 쿵이었다.
+        // 두더지 강타(마무리 205 × 1.7)로 벽에서 32px 떨어진 적을 곧게·40°로 쳐도 쿵.
+        for (gap, deg) in [(32.0f32, 0.0f32), (20.0, 40.0)] {
+            let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, 100.0));
+            e.pos.x = room.inner.x + e.radius() + gap;
+            let a = deg.to_radians();
+            e.hurt(0, vec2(-a.cos(), a.sin()), 205.0 * 1.7, 0.85);
+            e.slam = 1;
+            let mut got = false;
+            for _ in 0..60 {
+                e.update(
+                    vec2(300.0, 100.0),
+                    true,
+                    &room,
+                    t::TICK_DT,
+                    &mut pr,
+                    &mut ev,
+                );
+                got |= e.slammed;
+                e.slammed = false;
+            }
+            assert!(got, "벽에서 {gap}px, {deg}°로 친 강타는 벽 쿵");
+        }
         let mut e = make(400.0, 0);
         let hp = e.hp;
         for _ in 0..6 {
@@ -2082,6 +2199,94 @@ mod tests {
         assert_eq!(e.hp, FIELD_HP - 1);
         assert_eq!(e.poison, 0.0);
         assert!(e.alive);
+    }
+    /// 허수아비와 자는 적도 강타 넉백에 벽에 박히지 않는다(0381) — 0381은 깬 적의 갈래만 나눠 옮겼고,
+    /// 허수아비(r=7)·자는 적 갈래는 한 번에 옮기고 밀어서 비스듬히 맞으면 벽 네모 사이에 박혔다.
+    /// 방 셋(기둥·가로 한 칸 벽·들쭉날쭉 덩어리) × 시작 자리 × 16방향 × 속도 넷.
+    #[test]
+    fn dummy_and_sleeper_knockback_never_lodges() {
+        let rooms = [
+            [
+                "############",
+                "#..........#",
+                "#.....#....#",
+                "#.....#....#",
+                "#.....#....#",
+                "#.....#....#",
+                "#..........#",
+                "############",
+            ],
+            [
+                "############",
+                "#..........#",
+                "#..........#",
+                "#..######..#",
+                "#..........#",
+                "#..........#",
+                "#..........#",
+                "############",
+            ],
+            [
+                "############",
+                "#..........#",
+                "#....##....#",
+                "#....#.....#",
+                "#.....#....#",
+                "#....##....#",
+                "#..........#",
+                "############",
+            ],
+        ];
+        let dt = 1.0 / 60.0;
+        let mut bad = Vec::new();
+        let mut checked = 0;
+        for rows in rooms {
+            let p = crate::map::parse(&rows);
+            let room = Room::from_grid(p.grid, p.props, p.spawn_points);
+            for (kind, asleep) in [(Kind::Dummy, false), (Kind::FieldMouse, true)] {
+                for speed in [400.0f32, 560.0, 800.0, 1100.0] {
+                    for sx in 0..24 {
+                        for sy in 0..24 {
+                            let start =
+                                vec2(1.5 * 16.0 + sx as f32 * 7.0, 1.5 * 16.0 + sy as f32 * 4.5);
+                            let mut e = Enemy::new(kind, start);
+                            let r = e.radius();
+                            if room.is_solid(start, r) {
+                                continue;
+                            }
+                            for a in 0..16 {
+                                let ang = a as f32 * std::f32::consts::TAU / 16.0;
+                                e.pos = start;
+                                e.asleep = asleep;
+                                e.vel = vec2(ang.cos(), ang.sin()) * speed;
+                                let (mut pr, mut ev) = (Vec::new(), Vec::new());
+                                for _ in 0..40 {
+                                    e.update(
+                                        vec2(-999.0, -999.0),
+                                        false,
+                                        &room,
+                                        dt,
+                                        &mut pr,
+                                        &mut ev,
+                                    );
+                                }
+                                checked += 1;
+                                if room.is_solid(e.pos, r - 0.5) {
+                                    bad.push((kind, speed, start, a, e.pos));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 0);
+        assert!(
+            bad.is_empty(),
+            "{}/{checked} 벽에 박힘, 처음 몇: {:?}",
+            bad.len(),
+            &bad[..bad.len().min(5)]
+        );
     }
 }
 

@@ -457,9 +457,8 @@ impl App {
             }
         };
         let tx = face.right() + 6.0;
-        for (k, l) in ui::wrap(ui, &say, PANEL.right() - tx - 6.0, FONT_PX)
+        for (k, l) in ui::wrap_n(ui, &say, PANEL.right() - tx - 6.0, FONT_PX, 3)
             .iter()
-            .take(3)
             .enumerate()
         {
             ui.text(l, tx, face.y + 1.0 + k as f32 * 12.0, FONT_PX, ui::TEXT);
@@ -559,9 +558,8 @@ impl App {
         ui.rect_lines(art, ui::BORDER);
         let tx = art.right() + 6.0;
         let mut y = r.y + 2.0;
-        let names = ui::wrap(ui, name, r.right() - tx, FONT_PX);
-        let names = &names[..names.len().min(2)];
-        for l in names {
+        let names = ui::wrap_n(ui, name, r.right() - tx, FONT_PX, 2);
+        for l in &names {
             ui.text(l, tx, y, FONT_PX, ui::ACCENT);
             y += 12.0;
         }
@@ -577,7 +575,7 @@ impl App {
         }
         let mut y = art.bottom() + 4.0;
         let fits = ((r.bottom() - y) / 12.0).floor().max(1.0) as usize;
-        for l in ui::wrap(ui, info, r.w, FONT_PX).iter().take(fits) {
+        for l in ui::wrap_n(ui, info, r.w, FONT_PX, fits).iter() {
             ui.text(l, r.x, y, FONT_PX, ui::TEXT);
             y += 12.0;
         }
@@ -637,9 +635,8 @@ impl App {
             .floor()
             .max(0.0) as usize
             + 1;
-        for (k, l) in ui::wrap(ui, &stock, detail.w, FONT_PX)
+        for (k, l) in ui::wrap_n(ui, &stock, detail.w, FONT_PX, room.min(2))
             .iter()
-            .take(room.min(2))
             .enumerate()
         {
             ui.text(l, detail.x, y + k as f32 * 12.0, FONT_PX, ui::TEXT_DIM);
@@ -664,11 +661,7 @@ impl App {
         } else {
             packed.join(" · ")
         };
-        for (k, l) in ui::wrap(ui, &line, list.w, FONT_PX)
-            .iter()
-            .take(3)
-            .enumerate()
-        {
+        for (k, l) in ui::wrap_n(ui, &line, list.w, FONT_PX, 3).iter().enumerate() {
             ui.text(l, list.x, ny + 13.0 + k as f32 * 12.0, FONT_PX, ui::TEXT);
         }
         let p = &PACK[i];

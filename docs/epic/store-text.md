@@ -120,6 +120,68 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### 2026-12-12 — 1.0.8 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.7-c66e3b0)
+    Version 1.0.8: light effects in fights and a round of fixes.
+    Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: heavy hits and parries now leave a brief soft light where they land; enemies are the same cute animals and there is no blood or gore. The IARC answers are unchanged.
+
+    - Visuals: heavy hits and parries briefly light up their surroundings; water under campfires and glowing mushrooms reflects light; two bosses' shockwaves slightly bend the screen (follows the screen-shake setting).
+    - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
+    - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
+    - Saving: the game pauses and saves when the app is sent to the background.
+    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; wall-impact effects appear where the body meets the wall, grazing a wall no longer counts as a wall slam, wall slams burst with the full white impact while heavy hits and finishers burst a short white strike effect forward and add an earthy shock; combo finishers now wall slam too, and a heavy hit or finisher that defeats an enemy near a wall slams it into the wall; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
+    - No new enemies, characters, currencies or purchases.
+
+#### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.0.8 — Light in the Fight
+
+    Light
+    - Heavy hits and parries leave a brief light where they land, brightening dark burrows and casting shadows.
+    - Water under campfires and glowing mushrooms catches the light.
+    - Clover's and Mumu's shockwaves gently bend the screen (follows the shake setting).
+
+    Fixes
+    - Hard knockback no longer pushes enemies, training dummies, sleeping foes or you into or through walls.
+    - Dizzy enemies show three circling stars.
+    - Leaving or closing the game while fallen settles the fall first; the key pressed to get back up no longer swings or dodges.
+    - Text that ran past its box in some languages now fits or ends with "…", and several screens got tidier layouts.
+    - The game pauses and saves when you switch away from it.
+    - Weapons and charms on the floor are no longer pulled through walls, and the HUD hides while paused.
+    - The smoke from a defeated enemy is see-through and clears faster, so it no longer hides the fight.
+    - A successful parry flashes less: a fainter burst, one ring, fewer sparks and a softer light.
+    - When an enemy is knocked into a wall or Kongi rolls off one, the debris bursts where it meets the wall.
+    - An enemy that only grazes a wall while flying no longer takes wall-slam damage.
+    - Wall slams now burst with the full white impact from the wall, while heavy hits add an earthy shock of dirt, so the two no longer look alike.
+    - Heavy hits and combo finishers burst a white strike effect forward from where they land, so they read clearly again.
+    - Combo finishers now cause wall slams too, and a heavy hit or finisher that defeats an enemy near a wall carries it into the wall.
+    - In the tutorial, the first weapon lands a few steps away and the training dummy stands apart from it.
+
+한국어:
+
+    버전 1.0.8 — 싸움의 빛
+
+    빛
+    - 센 타와 받아치기가 터지는 자리에 잠깐 빛이 놓여 어두운 굴을 밝히고 그림자를 드리웁니다.
+    - 모닥불·야광버섯 아래 물에 빛이 비칩니다.
+    - 토끼풀·무무의 충격파가 지나가면 화면이 살짝 굽습니다(설정의 흔들림을 따릅니다).
+
+    고침
+    - 강타에 밀려난 적·허수아비·자는 적, 그리고 내 몸이 벽에 박히거나 벽 너머로 나가던 것을 고쳤습니다.
+    - 어질어질한 적의 머리 위로 별 셋이 돕니다.
+    - 쓰러진 채 나가거나 창을 닫아도 쓰러짐을 먼저 치르고, 다시 서려고 누른 키가 휘두르기·구르기로 나가지 않습니다.
+    - 여러 언어에서 칸을 넘던 글이 맞게 들어가거나 …로 끝나고, 여러 화면의 글 자리를 다듬었습니다.
+    - 다른 창으로 나가면 게임이 멈추고 저장합니다.
+    - 바닥의 무기·장신구가 벽을 뚫고 끌려오지 않고, 일시정지 중에는 체력·게이지 표시를 감춥니다.
+    - 쓰러진 적에게서 피는 연기가 반쯤 비치고 빨리 흩어져 싸움을 가리지 않습니다.
+    - 받아치기에 성공했을 때의 반짝임·고리·불똥·빛을 덜어 냈습니다.
+    - 적이 벽에 박히거나 콩이가 굴러 벽에 튕길 때 파편이 벽에 닿은 자리에서 튑니다.
+    - 날아가던 적이 벽을 스치기만 해도 벽 쿵 피해를 받던 것을 고쳤습니다.
+    - 벽 쿵은 흰 충격이 벽에서 끝까지 터지고, 강타에는 흙빛 충격이 더해져 둘이 다르게 보입니다.
+    - 강타·콤보 마무리 타가 맞는 순간 흰 타격 그림이 미는 쪽으로 터져 잘 보입니다.
+    - 콤보 마무리 타도 벽 쿵을 내고, 강타·마무리 타로 쓰러뜨린 적도 벽 가까이면 벽까지 밀려 벽 쿵과 함께 쓰러집니다.
+    - 튜토리얼의 첫 무기가 몇 걸음 떨어진 곳에 떨어지고, 허수아비도 그 자리에서 떨어져 섭니다.
+
 ### 2026-12-10 — 1.0.7 (빌드 `1.0.7-c66e3b0-windows`·`-macos`, 2026-12-10 store-deploy 실행 run 48503088557 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.6-095c54f. 소개 글의 "골라 플레이"에 콩이를 넣었다 — 포털에 옮겨 붙일 것)
     Version 1.0.7: a fourth playable character, Kongi the armadillo.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the new character fights the same cute animal enemies with headbutts and by rolling into them, using the same stylized hit effects as before. There is no blood or gore; the IARC answers are unchanged.

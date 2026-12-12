@@ -255,9 +255,17 @@ pub const KICK_DECAY: f32 = 22.0;
 /// 강공격이 맞은 순간·다 모인 순간의 흰 번쩍(초, 흔들림 설정을 따른다).
 pub const HEAVY_HIT_FLASH: f32 = 0.04;
 pub const HEAVY_READY_FLASH: f32 = 0.03;
-/// 벽 쿵(0168): 강공격 넉백으로 이 속도(px/s) 넘게 벽에 박히면 피해 +1 + 파편 + 긴 멈춤.
+/// 벽 쿵(0168): 강공격 넉백으로 벽을 향해 이 속도(px/s) 넘게 박히면 피해 +1 + 파편 + 긴 멈춤.
+/// 벽을 향한 몫만 센다(0396) — 벽을 따라 스치는 것은 쿵이 아니다. 스침은 빠르기가 아니라 각도로 가른다(0399):
+/// 벽을 향한 몫이 전체 빠르기의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야. 0396의 120은 넉백이 마찰로 줄어 벽에서 25px 안쪽만 쿵이 났고
+/// 보스(넉백 0.45배)는 거의 안 났다(실기기 "벽꽝으로 쓰려던 효과는 아예 안보이는데?").
 pub const WALL_SLAM_DAMAGE: i32 = 1;
-pub const WALL_SLAM_SPEED: f32 = 120.0;
+pub const WALL_SLAM_SPEED: f32 = 30.0;
+pub const WALL_SLAM_ANGLE: f32 = 0.4;
+/// 쓰러뜨린 센 타도 벽 쿵(0401, 사장 "벽꽝 한번도 못봄"): 강타가 잡몹을 거의 한 방에 쓰러뜨려, 살아서 날아가야 나는 벽 쿵이
+/// 실제 플레이에서는 나지 않았다. 쓰러진 몸이 이 초 안에 벽에 박힐 넉백이면 몸을 벽까지 옮겨 벽 쿵과 함께 쓰러뜨린다
+/// (두더지 강타로 벽에서 약 50px 안쪽 — 더 멀면 한 번에 옮기는 거리가 커 어색하다).
+pub const WALL_SLAM_KILL_TIME: f32 = 0.25;
 /// 볼링(0267, 모모): 마무리 차기·강타에 맞은 적이 `LAUNCH_TIME`초 동안 `LAUNCH_MIN_SPEED`보다 빠르게 날면 부딪는 적을 친다 —
 /// 피해 `BOWL_DAMAGE`, 공이 날던 쪽으로 `BOWL_KNOCK`(맞은 적도 날아가 다음 적을 칠 수 있다), 공은 `BOWL_KEEP`배로 느려진다.
 pub const LAUNCH_TIME: f32 = 0.45;
@@ -1002,6 +1010,19 @@ pub const TAL_QUICK_FUSE: f32 = 0.6;
 pub const TAL_QUICK_RADIUS: f32 = 13.0;
 // ---- 콩이(셋째 길의 보스, docs/decisions/0054) -----------------------------------------
 /// 구르기: 벽에 몇 번 튕기나(체력이 반 아래면 더). 튕길 때 플레이어 쪽으로 이만큼 꺾는다.
+/// 싸움의 빛(0383): 센 타·받아치기 터짐이 잠깐 켜는 놓인 빛 — 반지름·처음 세기(효과 길이 동안 제곱으로 꺼진다).
+/// 어둠을 걷고 곁의 몸에 그림자를 드리운다. 모닥불(80·0.95)보다 작고 약하게: 번쩍이 아니라 "둘레가 데워졌다".
+pub const IMPACT_LIGHT_R: f32 = 44.0;
+pub const IMPACT_LIGHT: f32 = 0.8;
+/// 받아치기 터짐의 빛은 센 타의 이만큼(0394).
+pub const PARRY_LIGHT_MUL: f32 = 0.5;
+/// 물에 비친 모닥불(0383): 불 아래로 비치는 길이(px)와 조각 하나의 세기(더하기, 밤 짙기를 곱한다).
+pub const FIRE_REFLECT_REACH: f32 = 56.0;
+pub const FIRE_REFLECT: f32 = 0.30;
+/// 화면을 휘는 충격 고리(0383): 미는 폭은 `SHOCK_AMP` 점(정수로 끊는다 — 점 격자를 지킨다),
+/// 고리 두께 `SHOCK_WIDTH` — 기울기(폭 × 2.33 ÷ 두께)가 0.6쯤을 넘으면 그림이 찢어져 보인다(KB PoE 노트).
+pub const SHOCK_AMP: f32 = 2.0;
+pub const SHOCK_WIDTH: f32 = 8.0;
 pub const KONGI_BOUNCES: u32 = 2;
 pub const KONGI_BOUNCES_HURT: u32 = 4;
 pub const KONGI_BOUNCE_AIM: f32 = 0.3;

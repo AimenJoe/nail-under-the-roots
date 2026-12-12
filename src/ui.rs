@@ -542,6 +542,43 @@ pub fn wrap(ui: &Ui, s: &str, max_w: f32, size: f32) -> Vec<String> {
     wrap_with(s, max_w, |t| ui.text_w(t, size))
 }
 
+/// 많아야 `n`줄로 감싼다. 더 길면 마지막 줄 끝을 "…"로 끊는다(0389: 말없이 자르지 않는다 — 3차 QA에서
+/// `wrap(..).take(n)`이 독일어·러시아어 설명을 문장 한가운데서 표시 없이 끊었다). 개발 판 F3 검사는 끊긴 글을 알린다.
+pub fn wrap_n(ui: &Ui, s: &str, max_w: f32, size: f32, n: usize) -> Vec<String> {
+    let lines = wrap(ui, s, max_w, size);
+    if lines.len() <= n {
+        return lines;
+    }
+    #[cfg(feature = "dev")]
+    check::cut(s, max_w);
+    clamp_lines(lines, n, max_w, |t| ui.text_w(t, size))
+}
+
+/// 감싼 줄을 `n`줄로 줄이고, 줄인 것이 있으면 마지막 줄을 "…"로 끝낸다(줄 폭 안에서). 폰트 없이 시험한다.
+pub fn clamp_lines(
+    mut lines: Vec<String>,
+    n: usize,
+    max_w: f32,
+    measure: impl Fn(&str) -> f32,
+) -> Vec<String> {
+    if lines.len() <= n {
+        return lines;
+    }
+    lines.truncate(n);
+    if let Some(last) = lines.last_mut() {
+        let mut cut: Vec<char> = last.chars().collect();
+        loop {
+            let t = cut.iter().collect::<String>().trim_end().to_string() + "…";
+            if cut.is_empty() || measure(&t) <= max_w {
+                *last = t;
+                break;
+            }
+            cut.pop();
+        }
+    }
+    lines
+}
+
 /// 한자·가나·전각 문장부호: 이 글자 앞뒤에서는 띄어쓰기 없이도 줄을 바꿀 수 있다.
 fn is_cjk(c: char) -> bool {
     matches!(c as u32, 0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF)
@@ -726,6 +763,24 @@ impl ListView {
 #[cfg(test)]
 mod tests {
     use super::ListView;
+
+    /// 0389: 줄 수를 넘는 글은 마지막 줄을 "…"로 끝낸다(말없이 끊지 않는다), 맞으면 그대로, 줄 폭은 지킨다.
+    #[test]
+    fn clamped_wrap_ends_with_an_ellipsis() {
+        let w = |t: &str| t.chars().count() as f32;
+        let lines = super::wrap_with("aaa bbb ccc ddd", 7.0, w);
+        assert_eq!(lines, vec!["aaa bbb", "ccc ddd"]);
+        assert_eq!(
+            super::clamp_lines(lines.clone(), 2, 7.0, w),
+            lines,
+            "맞으면 그대로"
+        );
+        let one = super::clamp_lines(lines.clone(), 1, 7.0, w);
+        assert_eq!(one, vec!["aaa bb…"], "줄 폭 안에서 …로 끝낸다");
+        let wide = super::clamp_lines(lines, 1, 20.0, w);
+        assert_eq!(wide, vec!["aaa bbb…"], "자리가 있으면 줄 끝에 …만 붙인다");
+        assert!(super::clamp_lines(vec!["x".into()], 0, 7.0, w).is_empty());
+    }
 
     /// 끌어 굴리기(0199): 줄 높이만큼 끌면 한 줄, 끝에서 멈추고, 커서는 창 안으로 온다. 키 커서는 창이 따라간다.
     #[test]

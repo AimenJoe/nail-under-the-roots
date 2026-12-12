@@ -181,6 +181,7 @@ impl Player {
         if dir.dot(n) >= 0.0 {
             return;
         }
+        self.wall_normal = n;
         self.events.push(Event::RollWall);
         if left == 0 {
             self.vel = n * 60.0;
@@ -358,6 +359,8 @@ mod tests {
             let s = p.update(&Actions::default(), &r, t::TICK_DT);
             if p.events.contains(&Event::RollWall) {
                 walls += 1;
+                // 튕긴 벽의 바깥(0395): 단위 벡터, 굴러가던 쪽과 마주한다(월드가 닿은 자리에 흙을 튀긴다).
+                assert!((p.wall_normal.length() - 1.0).abs() < 1e-3);
             }
             if let Some(s) = s {
                 assert_eq!(s.kind, StrikeKind::Roll);

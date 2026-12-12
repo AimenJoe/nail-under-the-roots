@@ -60,6 +60,50 @@ pub(super) fn enemy_down(
     unravel(fx, e.pos, e.radius());
 }
 
+/// 벽 쿵의 연출(0168): `at`은 몸이 벽에 닿은 자리(벽 면), `n`은 벽의 바깥(벽에서 방 안쪽). 소리·멈춤·흔들림과 함께.
+/// 닿은 자리(0395, 실기기 "벽에 튕겼을때의 이펙트도 좀 위치가 어색해"): 몸 가운데가 아니라 벽 면에서 터지고,
+/// 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
+pub(super) fn wall_slam_burst(juice: &mut super::Juice, dust: Color, at: Vec2, n: Vec2) {
+    juice.audio.play(sfx::Id::WallHit);
+    juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
+    juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
+    // 예전 센 타의 충격을 벽에서(0398, 0397의 흙·돌만을 바꿈): 흰 고리·파란 충격 그림(벽 바깥쪽으로)·흰 불똥·흙·돌 조각·먼지.
+    juice.fx.push(ring(at, 3.0, 22.0, 0.2, WHITE));
+    // 충격 그림은 화살이 오른쪽, 터지는 면(점 동그라미)이 가운데에서 `IMPACT_FRONT`px 앞이고 조각은 뒤로 튄다(0400,
+    // 사장 "벽에 저 동그라미가 붙어서 표시되어야"): 벽을 향해 돌려 동그라미를 벽 면에, 조각은 벽 바깥으로.
+    juice.fx.push(sheet(
+        at + n * crate::vfx::IMPACT_FRONT,
+        crate::vfx::Vfx::Impact,
+        crate::vfx::quarter(-n),
+        false,
+    ));
+    spray(&mut juice.fx, at, n, 8, WHITE, 200.0);
+    chips(&mut juice.fx, at, n, 4, DIRT, 90.0);
+    chips(&mut juice.fx, at, n, 2, ROCK, 80.0);
+    puff(&mut juice.fx, at, 3, dust, 6.0, 0.4);
+}
+
+/// 쓰러뜨린 센 타의 벽 쿵(0401): 몸이 곧 벽에 박힐 넉백이면 벽까지 옮기고(지나온 길에 먼지) 거기서 벽 쿵.
+/// 쓰러뜨리기(`enemy_down`)는 부르는 쪽이 — 옮긴 자리에서 연기가 오른다.
+fn carry_to_wall(juice: &mut super::Juice, dust: Color, room: &crate::room::Room, e: &mut Enemy) {
+    let Some((to, n)) = e.slam_ahead(room) else {
+        return;
+    };
+    for k in 1..=2 {
+        puff(
+            &mut juice.fx,
+            e.pos.lerp(to, k as f32 / 3.0),
+            1,
+            dust,
+            3.0,
+            0.3,
+        );
+    }
+    e.pos = to;
+    e.vel = Vec2::ZERO;
+    wall_slam_burst(juice, dust, to - n * e.radius(), n);
+}
+
 impl World {
     /// 볼링(0267): 날려 보낸 적(`Enemy::launched`)이 빠르게 날다 다른 적에 닿으면 그 적을 친다. 맞은 적도 날아가
     /// 다음 적을 칠 수 있고(공은 `BOWL_KEEP`배로 느려진다), 벽에 박히면 벽 쿵. 타격 규칙은 적이 정한다(`Enemy::receive`).
@@ -117,6 +161,7 @@ impl World {
                     self.juice.fx.push(ring(mid, 3.0, 14.0, 0.18, WHITE));
                     spray(&mut self.juice.fx, mid, dir, 5, WHITE, 150.0);
                     if !b.alive {
+                        carry_to_wall(&mut self.juice, self.biome.dust(), &self.room, b);
                         enemy_down(
                             &mut self.juice.fx,
                             &mut self.juice.audio,
@@ -156,13 +201,12 @@ impl World {
         // 벽 쿵(0168): 강공격에 날아가다 벽에 박힌 적.
         for e in self.enemies.iter_mut().filter(|e| e.slammed) {
             e.slammed = false;
-            self.juice.audio.play(sfx::Id::WallHit);
-            self.juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
-            self.juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
-            let back = e.vel.normalize_or_zero();
-            self.juice.fx.push(ring(e.pos, 3.0, 18.0, 0.2, WHITE));
-            spray(&mut self.juice.fx, e.pos, back, 6, WHITE, 160.0);
-            clods(&mut self.juice.fx, e.pos - back * e.radius(), 5, DIRT, 90.0);
+            wall_slam_burst(
+                &mut self.juice,
+                self.biome.dust(),
+                e.pos - e.slam_wall * e.radius(),
+                e.slam_wall,
+            );
             if !e.alive {
                 enemy_down(
                     &mut self.juice.fx,
@@ -293,6 +337,10 @@ impl World {
                     if s.kind == crate::combat::StrikeKind::Emerge {
                         self.stats.emerge_kills += 1;
                     }
+                    // 쓰러뜨린 강타·콤보 마무리(0402)·날려 보내기도 벽에 박히면 벽 쿵(0401): 산 적만 나던 벽 쿵이 실제 플레이에선 거의 안 났다.
+                    if s.slams_wall() || launch {
+                        carry_to_wall(&mut self.juice, self.biome.dust(), &self.room, e);
+                    }
                     enemy_down(
                         &mut self.juice.fx,
                         &mut self.juice.audio,
@@ -310,17 +358,26 @@ impl World {
             }
             if let Some((p, dir)) = impact_at {
                 self.juice.audio.play(sfx::Id::Impact);
+                // 흙 충격(0398, 사장 "강타 이펙트가 벽꽝에 더 어울림.. 강타는 다른 효과"): 파란 충격 그림·흰 고리는 벽 쿵으로 넘기고,
+                // 센 타는 흙빛 고리 + 민 쪽으로 흩뿌리는 흙 + 먼지, 불똥은 조금. 빛은 그대로(보이지 않는 `flash`).
+                // 타격 그림(0403, 사장 "이건 피격이 아니고, 타격 그림으로 지정" — 맞은 적의 반응이 아니라 내 타가 내는 그림, 맞았을 때만):
+                // 맞는 순간은 예전 충격(0403, 사장 "기존 강타, 콤보 마지막타의 효과중 초기부분만 그대로 다시 살릴까? 피격 효과가
+                // 지금은 또 잘 안보이네"): 흰 고리와 충격 그림의 앞 세 칸(꽉 찬 터짐, 0.125초). 점 동그라미부터는 벽 쿵만.
+                // 방향은 예전과 반대(사장 "방향이 반전되어야해"): 그림의 터지는 면을 맞은 자리에 두고 살이 미는 쪽으로 뻗는다 —
+                // 예전엔 살이 치는 쪽(내 쪽)으로 뻗어 날아오는 것처럼 보였다. 벽 쿵(벽 면에 터지는 면)과 같은 놓기.
+                let d = dir.normalize_or_zero();
                 self.juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
-                // 센 타의 충격 그림(0346): 민 쪽으로 터진다. 그림의 왼쪽 끝이 맞은 자리에 오게 반 칸 민다.
-                self.juice.fx.push(sheet(
-                    p + dir.normalize_or_zero() * 10.0,
+                self.juice.fx.push(sheet_head(
+                    p + d * crate::vfx::IMPACT_FRONT,
                     crate::vfx::Vfx::Impact,
-                    crate::vfx::quarter(dir),
-                    false,
+                    HEAVY_POP_FRAMES,
+                    crate::vfx::quarter(-d),
                 ));
-                spray(&mut self.juice.fx, p, dir, 8, WHITE, 200.0);
-                clods(&mut self.juice.fx, p, 6, DIRT, 90.0);
-                puff(&mut self.juice.fx, p, 3, self.biome.dust(), 6.0, 0.4);
+                self.juice.fx.push(flash(p, crate::vfx::Vfx::Impact.dur()));
+                self.juice.fx.push(ring(p, 3.0, 18.0, 0.22, DIRT));
+                spray(&mut self.juice.fx, p, dir, 5, WHITE, 170.0);
+                chips(&mut self.juice.fx, p, dir, 7, DIRT, 120.0);
+                puff(&mut self.juice.fx, p, 4, self.biome.dust(), 7.0, 0.45);
             }
             if s.kind == crate::combat::StrikeKind::Emerge {
                 let k = 1.0 + (t::EMERGE_CHARGE_RADIUS - 1.0) * self.player.burrow_charge();
@@ -720,13 +777,14 @@ impl World {
             .feel
             .add_trauma(crate::lab::tun(crate::lab::K::PARRY_SHAKE));
         let p = self.player.pos + self.player.facing * 8.0;
-        self.juice.fx.push(ring(p, 2.0, 18.0, 0.22, WHITE));
-        self.juice.fx.push(ring(p, 2.0, 10.0, 0.15, PROJECTILE));
+        // 덜어 낸 받아치기(0394, 실기기 "패링 성공 이펙트도 과해"): 고리 둘 → 하나(18 → 14px), 불똥 10 → 5,
+        // 반짝 터짐은 반쯤 비치게(`Vfx::alpha`), 싸움의 빛은 센 타의 반(`render::lights`). 히트스톱·흔들림은 손맛이라 그대로.
+        self.juice.fx.push(ring(p, 2.0, 14.0, 0.2, WHITE));
         // 받아치기의 차가운 반짝 터짐(0346): 드문 순간이라 32px 그림.
         self.juice
             .fx
             .push(sheet(p, crate::vfx::Vfx::Parry, 0, false));
-        burst(&mut self.juice.fx, p, 10, WHITE, 120.0);
+        burst(&mut self.juice.fx, p, 5, WHITE, 100.0);
         self.juice.audio.play(sfx::Id::Parry);
         self.juice.toast = Some((|s| s.toast_parry, 0.8));
     }

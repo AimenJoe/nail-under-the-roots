@@ -48,7 +48,13 @@ impl App {
         if let Some(line) = INTRO_LINES.get(idx).map(|f| tr(*f)) {
             let p = (self.intro_t - idx as f32 * INTRO_LINE_TIME) / INTRO_LINE_TIME;
             let a = (p * 4.0).min(1.0) * ((1.0 - p) * 4.0).min(1.0);
-            ui.text_center(line, 160.0, 84.0, FONT_PX, Color::new(0.92, 0.86, 0.76, a));
+            // 화면 폭(양옆 12px)에서 감싸 가운데로(0389: 일본어·독일어·프랑스어 셋째 줄이 한 줄로 화면 밖까지 나갔다).
+            let lines = ui::wrap_n(ui, line, 296.0, FONT_PX, 3);
+            let y0 = 84.0 - (lines.len() as f32 - 1.0) * 6.5;
+            for (k, l) in lines.iter().enumerate() {
+                let c = Color::new(0.92, 0.86, 0.76, a);
+                ui.text_center(l, 160.0, y0 + k as f32 * 13.0, FONT_PX, c);
+            }
         }
         let hint = vfill(i18n::s().skip_hint, &[Verb::Confirm]);
         ui.text_center(&hint, 160.0, 160.0, FONT_PX, ui::TEXT_DIM);
@@ -139,13 +145,33 @@ impl App {
             &[Verb::Pick, Verb::Confirm],
         );
         // 알림이 있으면 조작 안내 자리에.
-        match note {
-            Some(n) => ui.text_center(tr(n), 160.0, 153.0, FONT_PX, ui::ACCENT),
-            None => ui.text_center(&hint, 160.0, 153.0, FONT_PX, ui::TEXT_DIM),
-        }
-        ui.text(s.copyright, 4.0, 166.0, FONT_PX, ui::TEXT_DIM);
+        let line: &str = match note {
+            Some(n) => tr(n),
+            None => &hint,
+        };
         let room = 312.0 - ui.text_w(s.copyright, FONT_PX) - 12.0;
         let version = ui.fit(&fill(s.version, &[&build_label()]), room, FONT_PX);
+        // 아래 글 뒤 그늘(0388): 굴 그림 위에서 안내·저작권·판 글이 그림과 겹쳐 읽기 어려웠다(2차 QA). 메뉴처럼 둥글게.
+        let glyph_h = FONT_PX * ui::GLYPH_TOP;
+        let line_w = ui.text_w(line, FONT_PX);
+        let version_w = ui.text_w(&version, FONT_PX);
+        for r in [
+            Rect::new(160.0 - line_w / 2.0, 153.0, line_w, glyph_h),
+            Rect::new(4.0, 166.0, ui.text_w(s.copyright, FONT_PX), glyph_h),
+            Rect::new(316.0 - version_w, 166.0, version_w, glyph_h),
+        ] {
+            // 글 줄이 얇아 얼룩이 옅게 깔리니 두 번 겹친다.
+            for _ in 0..2 {
+                self.renderer.draw_soft_shade(ui, r, 0.8);
+            }
+        }
+        let c = if note.is_some() {
+            ui::ACCENT
+        } else {
+            ui::TEXT_DIM
+        };
+        ui.text_center(line, 160.0, 153.0, FONT_PX, c);
+        ui.text(s.copyright, 4.0, 166.0, FONT_PX, ui::TEXT_DIM);
         ui.text_right(&version, 316.0, 166.0, FONT_PX, ui::TEXT_DIM);
     }
 
@@ -210,9 +236,8 @@ impl App {
             let e = &scenario::LIST[i];
             let dx = panel.x + 134.0;
             ui.text(e.name, dx, ly + 2.0, FONT_PX, ui::ACCENT);
-            for (k, l) in ui::wrap(ui, e.desc, panel.right() - dx - 6.0, FONT_PX)
+            for (k, l) in ui::wrap_n(ui, e.desc, panel.right() - dx - 6.0, FONT_PX, 7)
                 .iter()
-                .take(7)
                 .enumerate()
             {
                 ui.text(l, dx, ly + 18.0 + k as f32 * 13.0, FONT_PX, ui::TEXT);

@@ -868,7 +868,26 @@ impl App {
 
     /// 런을 멈추고 나간다(타이틀로·창 닫기, 0264): 반딧불은 마을로(0259), 기록은 늘, 런은 이어하기에.
     /// 전에는 반딧불이 0이면 기록을 적지 않아 그 사이의 통계·처음 본 이웃이 타이틀로 나가며 사라질 수 있었다.
+    /// 쓰러진 채 나가면(0387) 쓰러짐을 먼저 치른다 — 확인을 눌러 다시 설 때와 같은 갈림(`flow::fall`): 실뿌리가 다 감기는
+    /// 쓰러짐이면 런이 끝나고, 아니면 저장 지점에서 다시 선 뒤 적는다. 전에는 쓰러진 동안 이어하기를 적지 않아, 쓰러지기 전
+    /// 글(실뿌리·반딧불)이 남아 목숨이 안 깎이고 맡긴 반딧불이 이어할 때 한 번 더 생겼다.
     pub(super) fn suspend_run(&mut self) {
+        if self.recording() && self.dream.is_none() && !self.world.player.is_alive() {
+            let fall = flow::fall(
+                self.current,
+                self.world.adv.place == crate::adventure::Place::Arena,
+                false,
+                self.world.run_over(),
+            );
+            match fall {
+                flow::Fall::RunLost { .. } => {
+                    self.lose_run(false);
+                    return;
+                }
+                flow::Fall::Respawn { .. } => self.world.settle_fall(),
+                flow::Fall::Restart => {}
+            }
+        }
         self.bank_glowbugs();
         if self.recording() {
             self.save_profile();
@@ -967,8 +986,9 @@ impl App {
             (self.letterbox - step).max(target)
         };
         let heard = self.music_track();
-        self.music.update(heard.music, heard.ducked, dt);
-        self.amb.update(heard.ambience, heard.ducked, dt);
+        let boss_here = self.dream.is_some() || self.world.enemies.iter().any(|e| e.is_boss());
+        self.music.update(heard.music, heard.ducked, boss_here, dt);
+        self.amb.update(heard.ambience, heard.ducked, false, dt);
         // PC에서 창을 닫으면(0264): 끄기 전에 타이틀로 나갈 때처럼 런을 적는다(`App::new`의 `prevent_quit`).
         if crate::DESKTOP && macroquad::input::is_quit_requested() {
             if self.scene.layer() == Layer::World {
@@ -1997,9 +2017,8 @@ impl App {
                 self.draw_cutscene(&ui);
             }
             Scene::Settings { back } => {
+                // 일시정지에서 온 설정도 일시정지처럼 HUD 없이(0388).
                 if back == Back::Pause {
-                    self.renderer
-                        .draw_hud(&ui, &self.world, self.input.gamepad_count);
                     ui.dim();
                 }
                 self.draw_settings(&ui);
@@ -2083,8 +2102,7 @@ impl App {
                 }
             }
             Scene::Pause => {
-                self.renderer
-                    .draw_hud(&ui, &self.world, self.input.gamepad_count);
+                // HUD는 그리지 않는다(0388, 가게와 같은 까닭): 창 테두리가 HUD 숫자와 퀵 슬롯을 반쯤 덮었다.
                 ui.dim();
                 self.draw_pause(&ui);
             }
@@ -2214,10 +2232,7 @@ impl App {
         let panel = Rect::new(36.0, 6.0, 248.0, 160.0);
         ui.panel(panel, Some(s.knot_title));
         let mut y = panel.y + 20.0;
-        for l in ui::wrap(ui, s.knot_intro, panel.w - 16.0, FONT_PX)
-            .iter()
-            .take(2)
-        {
+        for l in ui::wrap_n(ui, s.knot_intro, panel.w - 16.0, FONT_PX, 2).iter() {
             ui.text(l, panel.x + 8.0, y, FONT_PX, ui::TEXT_DIM);
             y += 13.0;
         }
@@ -2262,9 +2277,8 @@ impl App {
         } else {
             s.knot_locked
         };
-        for (i, l) in ui::wrap(ui, note, panel.w - 16.0, FONT_PX)
+        for (i, l) in ui::wrap_n(ui, note, panel.w - 16.0, FONT_PX, 2)
             .iter()
-            .take(2)
             .enumerate()
         {
             ui.text(
@@ -2547,9 +2561,10 @@ impl App {
             Card::Found(Found::Petal) => (s.gift_found, s.petal_name, s.petal_desc),
         };
         let k = (g.t / 0.2).min(1.0);
-        let r = Rect::new(56.0, 42.0 + (1.0 - k) * 8.0, 208.0, 86.0);
+        let at = gift_card_rect();
+        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h);
         ui.panel(r, None);
-        ui.text_center(title, 160.0, r.y + 5.0, FONT_PX, ui::ACCENT);
+        ui.text_center(title, r.x + r.w / 2.0, r.y + 5.0, FONT_PX, ui::ACCENT);
         let icon = Rect::new(r.x + 10.0, r.y + 22.0, 22.0, 22.0);
         ui.rect(icon, ui::PANEL_LIGHT);
         ui.rect_lines(icon, ui::BORDER);
@@ -2570,8 +2585,8 @@ impl App {
             let note = ui.fit(&note, r.w - 36.0, FONT_PX);
             ui.text(&note, r.x + 10.0, r.bottom() - 15.0, FONT_PX, ui::ACCENT);
         }
-        let lines = ui::wrap(ui, desc, r.right() - icon.right() - 16.0, FONT_PX);
-        for (i, l) in lines.iter().take(rows).enumerate() {
+        let lines = ui::wrap_n(ui, desc, r.right() - icon.right() - 16.0, FONT_PX, rows);
+        for (i, l) in lines.iter().enumerate() {
             ui.text(
                 l,
                 icon.right() + 8.0,
@@ -2745,6 +2760,14 @@ impl App {
 mod bag_tests {
     use super::*;
 
+    /// 획득 창은 늘 화면 가운데(0393, 사장 2026-12-12 "가운데로") — 0388의 몸 피하기를 되돌렸다.
+    #[test]
+    fn gift_card_sits_in_the_middle() {
+        let r = gift_card_rect();
+        assert_eq!(r.x + r.w / 2.0, t::VIEW_W / 2.0);
+        assert!(r.y > 0.0 && r.bottom() < t::VIEW_H);
+    }
+
     /// 저장은 한 곳(0269 R31 → 0307 R43): 앱 코드에서 지금 기록을 슬롯에 쓰는 호출은 `App::write` 안 하나뿐이다.
     /// 다른 곳에서 바로 쓰면 상점 업적 맞추기가 그 저장에서 빠진다 — `self.write_profile()`(런 중이면 `save_profile()`)을 부른다.
     /// (다른 슬롯을 비우는 `save_slot`·이어하기 칸 `save_run`은 다른 일이라 세지 않는다.)
@@ -2839,6 +2862,12 @@ fn page_lines(lines: &[String], d: &cutscene::Dialogue) -> Vec<(String, String)>
 }
 
 /// 가방 밖 획득물의 창 아이콘(22×22 칸 가운데). 부탁 물건은 바닥 그림과 같은 모양을 두 배로.
+/// 획득 창 자리: 늘 화면 가운데 위(0393). 0388은 플레이어 몸을 덮으면 화면 위·아래 끝으로 비켰는데, 카메라가 몸을
+/// 가운데 두니 거의 늘 아래로 내려가 "가운데가 아니다"로 읽혔다(사장 2026-12-12 "가운데로"). 창이 떠 있는 동안은 월드가 멈춘다.
+fn gift_card_rect() -> Rect {
+    Rect::new(56.0, 42.0, 208.0, 86.0)
+}
+
 fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     use crate::world::Found;
     let c = r.center();

@@ -250,10 +250,19 @@ thread_local! {
 
 /// 플레이어 몸(발밑에서 위로 그림 높이만큼)의 화면 칸을 적어 둔다(0327). 월드 → 화면은 말풍선과 같은 셈.
 pub(super) fn note_body(base: &Ui, w: &World) {
+    let r = body_rect(w).map(|r| {
+        let a = base.px(vec2(r.x, r.y));
+        Rect::new(a.x, a.y, r.w * base.scale, r.h * base.scale)
+    });
+    BODY.with(|b| b.set(r));
+}
+
+/// 플레이어 몸이 덮는 칸(화면 논리 좌표, 시야 320×180 기준). 쓰러져 있으면 없음.
+pub fn body_rect(w: &World) -> Option<Rect> {
     let p = w.player.pos - w.adv.cam - crate::view::margin();
-    let a = base.px(vec2(p.x - 9.0, p.y - 24.0));
-    let r = Rect::new(a.x, a.y, 18.0 * base.scale, 28.0 * base.scale);
-    BODY.with(|b| b.set(w.player.is_alive().then_some(r)));
+    w.player
+        .is_alive()
+        .then(|| Rect::new(p.x - 9.0, p.y - 24.0, 18.0, 28.0))
 }
 
 /// HUD 조각 `r`(이 `ui`의 논리 좌표)이 플레이어 몸에서 얼마나 떨어졌나에 따른 불투명도(0327, 사장 2026-12-03 "주인공이 HUD 근처로
@@ -308,8 +317,8 @@ pub(super) fn draw_minimap(ui: &Ui, w: &World) {
 
 /// 퀵 슬롯(0091): 칸 22px·아이콘 2배, 고른 칸은 두꺼운 금빛 테두리, 안 고른 칸은 흐리게.
 /// 저절로 바뀐 칸(`Bag::flash`)은 하얗게 깜빡인다. 수는 테두리 글자로 칸 오른쪽 아래.
-pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
-    use crate::items::Consumable;
+/// 왼쪽 아래 퀵 칸 바탕판(붙인 `ui`의 논리 좌표)과 그 안의 자리: (판, x0, y0, 칸 크기, 틈, 안내 글, 안내 x).
+fn quick_layout(ui: &Ui, w: &World) -> (Rect, f32, f32, f32, f32, String, f32) {
     let (x0, y0, size, gap) = (5.0 + deny_shake(w.juice.deny[1]), 153.0, 22.0, 3.0);
     let hint = crate::i18n::fill(
         crate::i18n::s().quick_hint,
@@ -320,6 +329,12 @@ pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
     let hx = x0 + 2.0 * (size + gap) + 2.0;
     let hw = ui.text_w(&hint, crate::ui::FONT_PX);
     let plate = Rect::new(x0 - 3.0, y0 - 3.0, hx + hw + 4.0 - (x0 - 3.0), size + 6.0);
+    (plate, x0, y0, size, gap, hint, hx)
+}
+
+pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
+    use crate::items::Consumable;
+    let (plate, x0, y0, size, gap, hint, hx) = quick_layout(ui, w);
     let ui = &ui.faded(near_fade(ui, plate));
     hud_plate(ui, plate);
     let out = ui.with_outline();
