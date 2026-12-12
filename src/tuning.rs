@@ -1028,6 +1028,8 @@ pub const KONGI_STEP_NEAR: f32 = 22.0;
 /// 어둠을 걷고 곁의 몸에 그림자를 드리운다. 모닥불(80·0.95)보다 작고 약하게: 번쩍이 아니라 "둘레가 데워졌다".
 pub const IMPACT_LIGHT_R: f32 = 44.0;
 pub const IMPACT_LIGHT: f32 = 0.8;
+/// 받아치기 터짐의 빛은 센 타의 이만큼(0394).
+pub const PARRY_LIGHT_MUL: f32 = 0.5;
 /// 물에 비친 모닥불(0383): 불 아래로 비치는 길이(px)와 조각 하나의 세기(더하기, 밤 짙기를 곱한다).
 pub const FIRE_REFLECT_REACH: f32 = 56.0;
 pub const FIRE_REFLECT: f32 = 0.30;

@@ -9,6 +9,8 @@ use macroquad::prelude::*;
 
 /// 쓰러짐의 연기를 비춰 그리는 세기(0391).
 const SMOKE_ALPHA: f32 = 0.45;
+/// 받아치기 반짝 터짐의 비침(0394): 처음 두 칸이 꽉 찬 흰 원이라 맞선 두 몸을 다 덮었다.
+const PARRY_ALPHA: f32 = 0.55;
 
 /// 팩 폴더(assets 기준). 팩 압축 안의 경로 그대로.
 const GIGA: &str = "vendor/gigapack/Super Pixel Effects Gigapack (Free Version)/spritesheet";
@@ -97,10 +99,11 @@ impl Vfx {
         }
     }
 
-    /// 얼마나 비춰 그리나(0391). 쓰러짐의 연기만 반쯤 — 흰 덩어리가 곁의 몸과 바닥을 가렸다.
+    /// 얼마나 비춰 그리나(0391). 쓰러짐의 연기와 받아치기 터짐(0394)만 반쯤 — 흰 덩어리가 곁의 몸과 바닥을 가렸다.
     pub fn alpha(self) -> f32 {
         match self {
             Vfx::Smoke => SMOKE_ALPHA,
+            Vfx::Parry => PARRY_ALPHA,
             _ => 1.0,
         }
     }
@@ -267,12 +270,14 @@ mod tests {
         }
     }
 
-    /// 쓰러짐의 연기는 둘레를 가리지 않는다(0391): 반쯤 비치고, 반 초 안에 흩어진다. 다른 그림은 그대로 짙다.
+    /// 쓰러짐의 연기는 둘레를 가리지 않는다(0391): 반쯤 비치고, 반 초 안에 흩어진다.
+    /// 받아치기 터짐도 반쯤 비친다(0394). 다른 그림은 그대로 짙다.
     #[test]
     fn kill_smoke_is_see_through_and_short() {
         assert!(Vfx::Smoke.alpha() <= 0.5);
         assert!(Vfx::Smoke.dur() <= 0.5, "{}", Vfx::Smoke.dur());
-        for v in [Vfx::Impact, Vfx::Parry, Vfx::Dizzy, Vfx::Sap] {
+        assert!(Vfx::Parry.alpha() <= 0.6);
+        for v in [Vfx::Impact, Vfx::Dizzy, Vfx::Sap] {
             assert_eq!(v.alpha(), 1.0, "{v:?}");
         }
     }

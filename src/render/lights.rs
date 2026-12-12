@@ -561,11 +561,17 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
 pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_ {
     w.juice.fx.iter().filter_map(|f| match f.kind {
         world::FxKind::Sheet {
-            vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
+            vfx: v @ (crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry),
             ..
         } => {
             let left = (1.0 - f.time / f.dur.max(0.01)).clamp(0.0, 1.0);
-            Some((f.pos, left * left))
+            // 받아치기는 센 타의 반만 밝힌다(0394) — 반짝 터짐 위에 빛까지 겹쳐 과했다.
+            let k = if v == crate::vfx::Vfx::Parry {
+                t::PARRY_LIGHT_MUL
+            } else {
+                1.0
+            };
+            Some((f.pos, left * left * k))
         }
         _ => None,
     })
