@@ -573,6 +573,11 @@ pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_
             };
             Some((f.pos, left * left * k))
         }
+        // 센 타의 빛(0398): 충격 그림은 벽 쿵으로 갔고, 센 타는 그림 없는 빛만 둔다.
+        world::FxKind::Flash => {
+            let left = (1.0 - f.time / f.dur.max(0.01)).clamp(0.0, 1.0);
+            Some((f.pos, left * left))
+        }
         _ => None,
     })
 }

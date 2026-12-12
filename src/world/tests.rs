@@ -2838,29 +2838,99 @@ fn wall_slam_bursts_where_the_body_meets_the_wall() {
     for _ in 0..8 {
         w.tick(&Actions::default());
         if w.enemies.iter().any(|e| e.slam_wall != Vec2::ZERO) {
-            // 흰빛 없이 흙·돌만(0397): 흰 고리·흰 불똥이 없어 강타와 다르게 보인다.
-            assert!(
-                !w.juice.fx.iter().any(|f| matches!(
-                    f.kind,
-                    FxKind::Ring { color, .. } | FxKind::Spark { color } if color == WHITE
-                )),
-                "벽 쿵에 흰빛이 없다"
-            );
-            let bits: Vec<_> = w
+            // 예전 센 타의 충격을 벽에서(0398): 흰 고리·충격 그림이 벽 면에, 그림·불똥은 벽 바깥쪽(오른쪽)으로.
+            let ring = w
                 .juice
                 .fx
                 .iter()
-                .filter(|f| {
-                    matches!(f.kind, FxKind::Spark { color } | FxKind::Clod { color, .. } if color == ROCK || color == DIRT)
+                .find(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE))
+                .expect("벽 쿵의 흰 고리");
+            assert!(
+                ring.pos.x <= x0 + 1.0,
+                "고리가 벽 면에 {} (벽 {x0})",
+                ring.pos.x
+            );
+            let sheet = w
+                .juice
+                .fx
+                .iter()
+                .find(|f| {
+                    matches!(
+                        f.kind,
+                        FxKind::Sheet {
+                            vfx: crate::vfx::Vfx::Impact,
+                            ..
+                        }
+                    )
                 })
+                .expect("벽 쿵의 충격 그림");
+            assert!(
+                matches!(sheet.kind, FxKind::Sheet { turn: 0, .. }),
+                "충격 그림은 벽 바깥쪽을 향한다"
+            );
+            let sparks: Vec<_> = w
+                .juice
+                .fx
+                .iter()
+                .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
                 .collect();
-            assert!(bits.len() >= 8, "흙·돌 조각 {}개", bits.len());
-            // 닿은 자리(0395): 벽 면에서, 벽 바깥쪽으로 튄다.
-            assert!(bits.iter().all(|f| f.pos.x <= x0 + 2.0), "조각은 벽 면에서");
-            assert!(bits.iter().all(|f| f.vel.x > 0.0), "조각은 벽에서 바깥으로");
+            assert!(!sparks.is_empty());
+            assert!(
+                sparks.iter().all(|s| s.vel.x > 0.0),
+                "불똥은 벽에서 바깥으로"
+            );
             seen = true;
             break;
         }
     }
     assert!(seen, "벽 쿵이 났다");
+}
+
+/// 센 타는 흙 충격(0398): 파란 충격 그림·흰 고리는 벽 쿵 몫이고, 센 타는 흙빛 고리와 보이지 않는 빛을 둔다.
+#[test]
+fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let at = w.player.pos + vec2(14.0, 0.0);
+    w.enemies.push(Enemy::new(Kind::FieldMouse, at));
+    w.juice.fx.clear();
+    let s = crate::combat::Strike {
+        id: 7,
+        kind: crate::combat::StrikeKind::Heavy,
+        shape: crate::combat::Shape::Circle {
+            center: at,
+            r: 12.0,
+        },
+        damage: 1,
+        knockback: 60.0,
+        stun: 0.3,
+        hitstop: 0.0,
+        shake: 0.0,
+        finisher: false,
+        poison: 0.0,
+        crush: false,
+        src: 0,
+        burr: 0.0,
+    };
+    w.apply_strike(Some(s), &mut Vec::new());
+    let fx = &w.juice.fx;
+    assert!(
+        !fx.iter().any(|f| matches!(
+            f.kind,
+            FxKind::Sheet {
+                vfx: crate::vfx::Vfx::Impact,
+                ..
+            }
+        )),
+        "센 타에는 충격 그림이 없다"
+    );
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == DIRT)),
+        "흙빛 고리"
+    );
+    assert!(
+        fx.iter().any(|f| matches!(f.kind, FxKind::Flash)),
+        "센 타는 여전히 둘레를 밝힌다"
+    );
 }

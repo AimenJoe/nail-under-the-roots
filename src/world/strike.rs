@@ -164,11 +164,18 @@ impl World {
             // 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
             let n = e.slam_wall;
             let at = e.pos - n * e.radius();
-            // 흰빛 없이 흙·돌만(0397, 명진 "바꾸기"): 강타의 흰 고리·흰 불똥과 겹쳐 보여 벽 쿵인지 알기 어려웠다.
-            chips(&mut self.juice.fx, at, n, 5, DIRT, 110.0);
-            chips(&mut self.juice.fx, at, n, 3, ROCK, 90.0);
-            spray(&mut self.juice.fx, at, n, 4, ROCK, 100.0);
-            puff(&mut self.juice.fx, at, 2, self.biome.dust(), 5.0, 0.35);
+            // 예전 센 타의 충격을 벽에서(0398, 0397의 흙·돌만을 바꿈): 흰 고리·파란 충격 그림(벽 바깥쪽으로)·흰 불똥·흙·돌 조각·먼지.
+            self.juice.fx.push(ring(at, 3.0, 22.0, 0.2, WHITE));
+            self.juice.fx.push(sheet(
+                at + n * 10.0,
+                crate::vfx::Vfx::Impact,
+                crate::vfx::quarter(n),
+                false,
+            ));
+            spray(&mut self.juice.fx, at, n, 8, WHITE, 200.0);
+            chips(&mut self.juice.fx, at, n, 4, DIRT, 90.0);
+            chips(&mut self.juice.fx, at, n, 2, ROCK, 80.0);
+            puff(&mut self.juice.fx, at, 3, self.biome.dust(), 6.0, 0.4);
             if !e.alive {
                 enemy_down(
                     &mut self.juice.fx,
@@ -358,17 +365,13 @@ impl World {
             }
             if let Some((p, dir)) = impact_at {
                 self.juice.audio.play(sfx::Id::Impact);
-                self.juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
-                // 센 타의 충격 그림(0346): 민 쪽으로 터진다. 그림의 왼쪽 끝이 맞은 자리에 오게 반 칸 민다.
-                self.juice.fx.push(sheet(
-                    p + dir.normalize_or_zero() * 10.0,
-                    crate::vfx::Vfx::Impact,
-                    crate::vfx::quarter(dir),
-                    false,
-                ));
-                spray(&mut self.juice.fx, p, dir, 8, WHITE, 200.0);
-                clods(&mut self.juice.fx, p, 6, DIRT, 90.0);
-                puff(&mut self.juice.fx, p, 3, self.biome.dust(), 6.0, 0.4);
+                // 흙 충격(0398, 사장 "강타 이펙트가 벽꽝에 더 어울림.. 강타는 다른 효과"): 파란 충격 그림·흰 고리는 벽 쿵으로 넘기고,
+                // 센 타는 흙빛 고리 + 민 쪽으로 흩뿌리는 흙 + 먼지, 불똥은 조금. 빛은 그대로(보이지 않는 `flash`).
+                self.juice.fx.push(flash(p, crate::vfx::Vfx::Impact.dur()));
+                self.juice.fx.push(ring(p, 3.0, 18.0, 0.22, DIRT));
+                spray(&mut self.juice.fx, p, dir, 5, WHITE, 170.0);
+                chips(&mut self.juice.fx, p, dir, 7, DIRT, 120.0);
+                puff(&mut self.juice.fx, p, 4, self.biome.dust(), 7.0, 0.45);
             }
             if s.kind == crate::combat::StrikeKind::Emerge {
                 let k = 1.0 + (t::EMERGE_CHARGE_RADIUS - 1.0) * self.player.burrow_charge();

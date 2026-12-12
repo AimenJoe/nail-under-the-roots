@@ -1589,6 +1589,7 @@ pub(super) fn draw_fx(w: &World) {
                 );
             }
             // 반짝임: 십자가 커졌다 줄어든다(팔 길이 0→2→0, 가운데는 흰 점).
+            FxKind::Flash => {}
             FxKind::Glint { color } => {
                 if f.time < 0.0 {
                     continue;
