@@ -360,14 +360,17 @@ impl World {
                 self.juice.audio.play(sfx::Id::Impact);
                 // 흙 충격(0398, 사장 "강타 이펙트가 벽꽝에 더 어울림.. 강타는 다른 효과"): 파란 충격 그림·흰 고리는 벽 쿵으로 넘기고,
                 // 센 타는 흙빛 고리 + 민 쪽으로 흩뿌리는 흙 + 먼지, 불똥은 조금. 빛은 그대로(보이지 않는 `flash`).
-                // 맞는 순간은 예전 그대로(0403, 사장 "기존 강타, 콤보 마지막타의 효과중 초기부분만 그대로 다시 살릴까? 피격 효과가
+                // 맞는 순간은 예전 충격(0403, 사장 "기존 강타, 콤보 마지막타의 효과중 초기부분만 그대로 다시 살릴까? 피격 효과가
                 // 지금은 또 잘 안보이네"): 흰 고리와 충격 그림의 앞 세 칸(꽉 찬 터짐, 0.125초). 점 동그라미부터는 벽 쿵만.
+                // 방향은 예전과 반대(사장 "방향이 반전되어야해"): 그림의 터지는 면을 맞은 자리에 두고 살이 미는 쪽으로 뻗는다 —
+                // 예전엔 살이 치는 쪽(내 쪽)으로 뻗어 날아오는 것처럼 보였다. 벽 쿵(벽 면에 터지는 면)과 같은 놓기.
+                let d = dir.normalize_or_zero();
                 self.juice.fx.push(ring(p, 3.0, 22.0, 0.2, WHITE));
                 self.juice.fx.push(sheet_head(
-                    p + dir.normalize_or_zero() * 10.0,
+                    p + d * crate::vfx::IMPACT_FRONT,
                     crate::vfx::Vfx::Impact,
                     HEAVY_POP_FRAMES,
-                    crate::vfx::quarter(dir),
+                    crate::vfx::quarter(-d),
                 ));
                 self.juice.fx.push(flash(p, crate::vfx::Vfx::Impact.dur()));
                 self.juice.fx.push(ring(p, 3.0, 18.0, 0.22, DIRT));

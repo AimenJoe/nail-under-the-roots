@@ -1524,7 +1524,7 @@ fn wall_slam_bursts_where_the_body_meets_the_wall() {
     assert!(seen, "벽 쿵이 났다");
 }
 
-/// 센 타는 흙 충격(0398): 흙빛 고리와 보이지 않는 빛을 두고, 맞는 순간만 예전처럼 흰 고리 + 충격 그림 앞 세 칸(0403).
+/// 센 타는 흙 충격(0398): 흙빛 고리와 보이지 않는 빛을 두고, 맞는 순간만 예전처럼 흰 고리 + 충격 그림 앞 세 칸(0403, 방향은 반대).
 /// 충격 그림을 끝까지(점 동그라미·흩어지는 조각) 그리는 건 벽 쿵 몫이다.
 #[test]
 fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
@@ -1558,6 +1558,12 @@ fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
         .filter(|f| matches!(f.kind, FxKind::Sheet { vfx, .. } if vfx == impact))
         .map(|f| f.dur)
         .collect();
+    // 오른쪽으로 민 타: 터지는 면이 내 쪽(왼쪽, 넷째 4분의 1 = 2)을 보고 살은 미는 쪽(오른쪽)으로 뻗는다(0403 "방향이 반전").
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Sheet { vfx, turn: 2, .. } if vfx == impact)),
+        "충격 그림이 미는 쪽으로 뻗는다"
+    );
     assert_eq!(heads.len(), 1, "맞는 순간의 충격 그림 하나");
     assert!(
         (heads[0] - HEAVY_POP_FRAMES as f32 / impact.spec().fps).abs() < 1e-4
