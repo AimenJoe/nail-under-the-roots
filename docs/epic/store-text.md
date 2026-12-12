@@ -120,7 +120,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### 2026-12-12 — 1.0.8 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.7-c66e3b0)
+### 2026-12-12 — 1.0.8 (빌드 `1.0.8-5504e50-windows`·`-macos`, 2026-12-12 store-deploy 실행 run 48957351468 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.7-c66e3b0)
     Version 1.0.8: light effects in fights and a round of fixes.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: heavy hits and parries now leave a brief soft light where they land; enemies are the same cute animals and there is no blood or gore. The IARC answers are unchanged.
 
