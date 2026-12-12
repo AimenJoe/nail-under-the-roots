@@ -295,6 +295,26 @@ pub(crate) fn splash(fx: &mut Vec<Fx>, pos: Vec2, n: usize, speed: f32) {
 /// 물 튀김·물 고리의 색: 밝은 물빛(불투명 — 바닥 위에서 탁해지지 않게).
 pub(crate) const SPLASH: Color = Color::new(0.80, 0.93, 1.0, 1.0);
 
+/// 벽에서 떨어져 나오는 흙·돌 조각(0397): `clods`처럼 튀어 올랐다 떨어지되, 벽 바깥쪽(`dir`) 반원으로만 날아간다.
+pub(super) fn chips(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, color: Color, speed: f32) {
+    let base = dir.y.atan2(dir.x);
+    for _ in 0..n {
+        let ang = base + rand::gen_range(-1.2, 1.2);
+        let sp = rand::gen_range(0.5, 1.0) * speed;
+        fx.push(Fx {
+            pos,
+            vel: vec2(ang.cos(), ang.sin()) * sp,
+            time: 0.0,
+            dur: rand::gen_range(0.4, 0.6),
+            kind: FxKind::Clod {
+                color,
+                z: 4.0,
+                vz: rand::gen_range(60.0, 110.0),
+            },
+        });
+    }
+}
+
 /// 맞은 쪽(`dir`)으로 퍼지는 불똥.
 pub(super) fn spray(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, color: Color, speed: f32) {
     let base = dir.y.atan2(dir.x);
