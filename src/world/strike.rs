@@ -160,10 +160,13 @@ impl World {
             self.juice.audio.play(sfx::Id::WallHit);
             self.juice.feel.add_hitstop(t::WALL_SLAM_HITSTOP);
             self.juice.feel.add_trauma(t::WALL_SLAM_SHAKE);
-            let back = e.vel.normalize_or_zero();
-            self.juice.fx.push(ring(e.pos, 3.0, 18.0, 0.2, WHITE));
-            spray(&mut self.juice.fx, e.pos, back, 6, WHITE, 160.0);
-            clods(&mut self.juice.fx, e.pos - back * e.radius(), 5, DIRT, 90.0);
+            // 닿은 자리(0395, 실기기 "벽에 튕겼을때의 이펙트도 좀 위치가 어색해"): 몸 가운데가 아니라 벽 면에서 터지고,
+            // 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
+            let n = e.slam_wall;
+            let at = e.pos - n * e.radius();
+            self.juice.fx.push(ring(at, 2.0, 12.0, 0.18, WHITE));
+            spray(&mut self.juice.fx, at, n, 6, WHITE, 140.0);
+            clods(&mut self.juice.fx, at, 5, DIRT, 90.0);
             if !e.alive {
                 enemy_down(
                     &mut self.juice.fx,

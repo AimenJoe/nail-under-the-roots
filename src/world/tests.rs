@@ -2822,3 +2822,42 @@ fn parry_feedback_is_light() {
     assert!(t::PARRY_LIGHT_MUL <= 0.5);
     assert!(w.juice.audio.played(sfx::Id::Parry));
 }
+
+/// 벽 쿵의 파편은 벽에 닿은 자리에서(0395): 대각선으로 날아와 왼쪽 벽에 박혀도 고리는 벽 면에, 불똥은 벽에서 바깥(오른쪽)으로.
+#[test]
+fn wall_slam_bursts_where_the_body_meets_the_wall() {
+    let mut w = World::new();
+    w.enemies.clear();
+    let x0 = w.room.inner.x;
+    let mut e = Enemy::new(Kind::FieldMouse, vec2(x0 + 12.0, w.player.pos.y));
+    e.hurt(0, vec2(-1.0, 0.6).normalize(), 400.0, 0.5);
+    e.slam = 1;
+    w.enemies.push(e);
+    w.juice.fx.clear();
+    let mut seen = false;
+    for _ in 0..8 {
+        w.tick(&Actions::default());
+        if let Some(f) = w
+            .juice
+            .fx
+            .iter()
+            .find(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE))
+        {
+            assert!(f.pos.x <= x0 + 1.0, "고리가 벽 면에 {} (벽 {x0})", f.pos.x);
+            let sparks: Vec<_> = w
+                .juice
+                .fx
+                .iter()
+                .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
+                .collect();
+            assert!(!sparks.is_empty());
+            assert!(
+                sparks.iter().all(|s| s.vel.x > 0.0),
+                "불똥은 벽에서 바깥으로"
+            );
+            seen = true;
+            break;
+        }
+    }
+    assert!(seen, "벽 쿵이 났다");
+}

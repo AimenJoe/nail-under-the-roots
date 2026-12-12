@@ -1082,13 +1082,15 @@ impl World {
                     burst(&mut self.juice.fx, p, 10, DIRT, 110.0);
                     self.juice.feel.add_trauma(t::ROLL_SHAKE);
                 }
+                // 굴러 박기가 벽에 튕김(0395): 몸 가운데가 아니라 벽에 닿은 자리에서, 흙은 벽에서 바깥으로.
                 player::Event::RollWall => {
                     self.stats.slams += 1;
-                    let p = self.player.pos;
+                    let n = self.player.wall_normal;
+                    let p = self.player.pos - n * self.player.radius();
                     self.juice.audio.play(sfx::Id::WallHit);
                     self.juice.feel.add_trauma(t::ROLL_WALL_SHAKE);
-                    self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, DIRT));
-                    burst(&mut self.juice.fx, p, 12, DIRT, 120.0);
+                    self.juice.fx.push(ring(p, 2.0, 12.0, 0.18, DIRT));
+                    spray(&mut self.juice.fx, p, n, 10, DIRT, 120.0);
                     clods(&mut self.juice.fx, p, 4, DIRT, 90.0);
                 }
                 // 등딱지 튕김은 맞기 판정(플레이어 틱 뒤)에서 월드가 바로 소리·효과를 낸다(`shell_bounce`).
