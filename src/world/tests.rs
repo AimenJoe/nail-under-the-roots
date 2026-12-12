@@ -1496,9 +1496,15 @@ fn wall_slam_bursts_where_the_body_meets_the_wall() {
                     )
                 })
                 .expect("벽 쿵의 충격 그림");
+            // 충격 그림은 벽을 향하고(왼쪽 벽이면 화살이 왼쪽 = 2) 터지는 면이 벽 면에 붙는다(0400).
             assert!(
-                matches!(sheet.kind, FxKind::Sheet { turn: 0, .. }),
-                "충격 그림은 벽 바깥쪽을 향한다"
+                matches!(sheet.kind, FxKind::Sheet { turn: 2, .. }),
+                "충격 그림은 벽을 향한다"
+            );
+            let front = sheet.pos.x - crate::vfx::IMPACT_FRONT;
+            assert!(
+                (front - x0).abs() <= 1.5,
+                "터지는 면이 벽 면에 {front} (벽 {x0})"
             );
             let sparks: Vec<_> = w
                 .juice
