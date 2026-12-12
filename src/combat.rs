@@ -98,6 +98,12 @@ pub struct Strike {
 }
 
 impl Strike {
+    /// 벽 쿵을 거는 타(0168·0402): 강타·볼링, 그리고 콤보 마무리 발톱 타(사장 "콤보 막타에도 밀리는 효과 넣어서 벽꽝 유발").
+    pub fn slams_wall(&self) -> bool {
+        matches!(self.kind, StrikeKind::Heavy | StrikeKind::Bowl)
+            || (self.finisher && matches!(self.kind, StrikeKind::Claw(_)))
+    }
+
     /// 게이지를 버는 단위 번호.
     pub fn sp_key(&self) -> u32 {
         if self.src != 0 {

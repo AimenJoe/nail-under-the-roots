@@ -2942,10 +2942,16 @@ fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
 }
 
 /// 쓰러뜨린 강타도 벽 쿵(0401, 사장 "벽꽝 한번도 못봄"): 강타가 잡몹을 한 방에 쓰러뜨려 살아 날아가야 나는 벽 쿵이 안 났다.
+/// 콤보 마무리 타도 같다(0402).
 /// 벽 곁에서 쓰러뜨리면 몸을 벽까지 옮겨 벽 쿵(충격 그림이 벽 면에)과 함께 쓰러지고, 벽에서 멀면 그 자리에서 그냥 쓰러진다.
 #[test]
 fn heavy_kill_near_the_wall_still_slams() {
-    for (gap, want) in [(16.0f32, true), (120.0, false)] {
+    for (gap, want, kind) in [
+        (16.0f32, true, crate::combat::StrikeKind::Heavy),
+        (120.0, false, crate::combat::StrikeKind::Heavy),
+        // 콤보 마무리 타도(0402).
+        (16.0, true, crate::combat::StrikeKind::Claw(2)),
+    ] {
         let mut w = World::new();
         w.enemies.clear();
         let x0 = w.room.inner.x;
@@ -2956,7 +2962,7 @@ fn heavy_kill_near_the_wall_still_slams() {
         w.juice.fx.clear();
         let s = crate::combat::Strike {
             id: 7,
-            kind: crate::combat::StrikeKind::Heavy,
+            kind,
             shape: crate::combat::Shape::Circle {
                 center: at,
                 r: 12.0,
@@ -2984,7 +2990,7 @@ fn heavy_kill_near_the_wall_still_slams() {
                 }
             )
         });
-        assert_eq!(sheet.is_some(), want, "벽에서 {gap}px");
+        assert_eq!(sheet.is_some(), want, "{kind:?} 벽에서 {gap}px");
         if want {
             assert!(
                 (sheet.unwrap().pos.x - crate::vfx::IMPACT_FRONT - x0).abs() < 1.5,
@@ -2999,4 +3005,102 @@ fn heavy_kill_near_the_wall_still_slams() {
             assert_eq!(deaths[0].0, at, "멀면 맞은 자리에서");
         }
     }
+}
+
+/// 벽 쿵이 걸린 타(강타·콤보 마무리, 0402)에 벽 곁·구석·기둥 옆에서 어느 쪽으로 맞아도(사장 "벽에 끼이는 버그 다시 발생하지 않도록"):
+/// 산 적은 날아가 벽 쿵으로 튕긴 뒤에도 벽 속에 남거나 벽 너머로 나가지 않고, 쓰러뜨린 적을 벽까지 옮길 때(0401)도
+/// 옮긴 자리가 벽 밖이고 지나온 길이 벽을 넘지 않는다. 1px 안쪽은 봐준다 — 큰 몸(우두머리)이 강타에 기둥 모서리로
+/// 밀리면 몇 틱 1px 못 되게 걸쳤다가 스스로 빠져나온다(벽 쿵 전부터 있던 모서리 밀어내기, 눈에 안 보임).
+#[test]
+fn slam_strikes_never_put_an_enemy_in_or_through_a_wall() {
+    let mut bad = Vec::new();
+    let mut checked = 0;
+    let mut slams = 0;
+    let (mut pr, mut ev) = (Vec::new(), Vec::new());
+    for rows in &LODGE_ROOMS {
+        let room = lodge_room(rows);
+        for kind in [Kind::FieldMouse, Kind::SewerRat, Kind::Chief] {
+            for sx in 0..30 {
+                for sy in 0..20 {
+                    let at = vec2(1.0 * 16.0 + sx as f32 * 5.0, 1.0 * 16.0 + sy as f32 * 5.0);
+                    let probe = Enemy::new(kind, at);
+                    let r = probe.radius();
+                    if room.is_solid(at, r) {
+                        continue;
+                    }
+                    for a in 0..12 {
+                        let ang = a as f32 * std::f32::consts::TAU / 12.0 + 0.13;
+                        let dir = vec2(ang.cos(), ang.sin());
+                        for (claw, knock) in [(false, 400.0f32 * 1.7), (true, 400.0)] {
+                            let s = crate::combat::Strike {
+                                id: 9,
+                                kind: if claw {
+                                    crate::combat::StrikeKind::Claw(2)
+                                } else {
+                                    crate::combat::StrikeKind::Heavy
+                                },
+                                shape: crate::combat::Shape::Circle { center: at, r: 4.0 },
+                                damage: 0,
+                                knockback: knock,
+                                stun: 0.85,
+                                hitstop: 0.0,
+                                shake: 0.0,
+                                finisher: true,
+                                poison: 0.0,
+                                burr: 0.0,
+                                crush: false,
+                                src: 0,
+                            };
+                            // 산 적: 날아가 박히고 튕긴 뒤까지.
+                            let mut e = Enemy::new(kind, at);
+                            e.asleep = false;
+                            e.receive(&s, at - dir * 6.0, dir);
+                            checked += 1;
+                            for _ in 0..90 {
+                                let from = e.pos;
+                                e.update(
+                                    at - dir * 40.0,
+                                    true,
+                                    &room,
+                                    t::TICK_DT,
+                                    &mut pr,
+                                    &mut ev,
+                                );
+                                slams += i32::from(e.slammed);
+                                e.slammed = false;
+                                let crossed = (1..10).any(|i| {
+                                    room.is_solid(from + (e.pos - from) * (i as f32 / 10.0), 0.5)
+                                });
+                                if room.is_solid(e.pos, r - 1.0) || crossed {
+                                    bad.push(("산", kind, at, a, claw, e.pos));
+                                    break;
+                                }
+                            }
+                            pr.clear();
+                            ev.clear();
+                            // 쓰러뜨린 적: 벽까지 옮길 자리.
+                            let mut e = Enemy::new(kind, at);
+                            e.hurt(0, dir, knock * e.sp().knock_mul, 0.85);
+                            e.vel = dir * knock * e.sp().knock_mul;
+                            if let Some((to, _)) = e.slam_ahead(&room) {
+                                let crossed = (1..20).any(|i| {
+                                    room.is_solid(at + (to - at) * (i as f32 / 20.0), 0.5)
+                                });
+                                if room.is_solid(to, r - 1.0) || crossed {
+                                    bad.push(("쓰러짐", kind, at, a, claw, to));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0 && slams > 0, "{checked} {slams}");
+    assert!(
+        bad.is_empty(),
+        "{}/{checked} 벽 안·너머, 예: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
 }

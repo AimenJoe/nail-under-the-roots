@@ -950,8 +950,8 @@ impl Enemy {
     }
 
     /// 쓰러뜨린 센 타의 벽 쿵(0401): 지금 넉백으로 `WALL_SLAM_KILL_TIME`초 안에 벽에 박히면 닿은 몸 자리와 벽의 바깥.
-    /// 산 적의 `after_think`와 같은 셈(빠르기·마찰·벽 미끄러짐·`wall_slams`)을 미리 돌린다 — 쓰러진 적은 그 틱에 치워져
-    /// 날아가지 않으니, 월드가 몸을 벽까지 옮겨 거기서 쓰러뜨린다.
+    /// 산 적의 `after_think`와 같은 셈(빠르기·마찰·`wall_slams`)을 미리 돌린다 — 쓰러진 적은 그 틱에 치워져
+    /// 날아가지 않으니, 월드가 몸을 벽까지 옮겨 거기서 쓰러뜨린다. 처음 닿는 벽에 곧게 박힐 때만.
     pub fn slam_ahead(&self, room: &Room) -> Option<(Vec2, Vec2)> {
         let r = self.radius();
         let (mut pos, mut vel) = (self.pos, self.vel);
@@ -964,9 +964,9 @@ impl Enemy {
             let meant = pos;
             if room.sweep_circle(from, &mut pos, r) {
                 let out = (pos - meant).normalize_or_zero();
-                if wall_slams(before, out) {
-                    return Some((pos, out));
-                }
+                // 먼저 벽을 스치고 미끄러져 돌아가 박히는 길이면 옮기지 않는다 — 곧게 날아가 박힐 때만(모서리를 돌아
+                // 한 번에 옮기면 벽을 건너뛴 것처럼 보인다).
+                return wall_slams(before, out).then_some((pos, out));
             }
             left -= t::TICK_DT;
         }
@@ -1199,8 +1199,8 @@ impl Enemy {
         if s.burr > 0.0 && self.alive {
             self.burr = self.burr.max(s.burr);
         }
-        // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더.
-        if matches!(s.kind, StrikeKind::Heavy | StrikeKind::Bowl) && self.alive {
+        // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더. 콤보 마무리 타도(0402).
+        if s.slams_wall() && self.alive {
             self.slam = t::WALL_SLAM_DAMAGE;
         }
         Struck::Hit { dir, broke_guard }
