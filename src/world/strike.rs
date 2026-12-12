@@ -166,10 +166,12 @@ impl World {
             let at = e.pos - n * e.radius();
             // 예전 센 타의 충격을 벽에서(0398, 0397의 흙·돌만을 바꿈): 흰 고리·파란 충격 그림(벽 바깥쪽으로)·흰 불똥·흙·돌 조각·먼지.
             self.juice.fx.push(ring(at, 3.0, 22.0, 0.2, WHITE));
+            // 충격 그림은 화살이 오른쪽, 터지는 면(점 동그라미)이 가운데에서 `IMPACT_FRONT`px 앞이고 조각은 뒤로 튄다(0400,
+            // 사장 "벽에 저 동그라미가 붙어서 표시되어야"): 벽을 향해 돌려 동그라미를 벽 면에, 조각은 벽 바깥으로.
             self.juice.fx.push(sheet(
-                at + n * 10.0,
+                at + n * crate::vfx::IMPACT_FRONT,
                 crate::vfx::Vfx::Impact,
-                crate::vfx::quarter(n),
+                crate::vfx::quarter(-n),
                 false,
             ));
             spray(&mut self.juice.fx, at, n, 8, WHITE, 200.0);

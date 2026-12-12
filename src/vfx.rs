@@ -213,6 +213,9 @@ pub fn draw(v: Vfx, t: f32, c: Vec2, turn: u8, flip: bool, looped: bool, tint: C
     })
 }
 
+/// 충격 그림(Impact)의 터지는 면(점 동그라미)이 칸 가운데에서 화살 쪽으로 떨어진 거리(px, 32px 칸의 x≈27 — 0400).
+pub const IMPACT_FRONT: f32 = 11.0;
+
 /// 방향을 직각 넷 중 가까운 것으로(오른쪽 0, 아래 1, 왼쪽 2, 위 3 — 시계 방향 4분의 1 바퀴 수).
 pub fn quarter(dir: Vec2) -> u8 {
     if dir.x.abs() >= dir.y.abs() {
