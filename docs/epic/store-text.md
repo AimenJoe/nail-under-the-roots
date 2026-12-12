@@ -128,7 +128,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Fixes: knockback no longer pushes characters into or through walls; dizzy enemies show three circling stars; leaving while fallen settles the fall first; the key used to get back up no longer triggers an attack.
     - Text: lines that ran past their box in some languages now fit or end with an ellipsis; tidier intro, settings, controls, status and help screens.
     - Saving: the game pauses and saves when the app is sent to the background.
-    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; wall-impact effects appear where the body meets the wall, grazing a wall no longer counts as a wall slam, and wall slams now burst with the white impact while heavy hits throw an earthy shock; combo finishers now wall slam too, and a heavy hit or finisher that defeats an enemy near a wall slams it into the wall; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
+    - Interface: floor items are no longer pulled through walls; the HUD hides while paused; the smoke from a defeated enemy is now see-through and clears faster; the parry effect is toned down; wall-impact effects appear where the body meets the wall, grazing a wall no longer counts as a wall slam, wall slams burst with the full white impact while heavy hits and finishers flash a short white impact and add an earthy shock; combo finishers now wall slam too, and a heavy hit or finisher that defeats an enemy near a wall slams it into the wall; the tutorial's first weapon lands a few steps away so it is picked up on purpose.
     - No new enemies, characters, currencies or purchases.
 
 #### 1.0.8 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -152,7 +152,8 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - A successful parry flashes less: a fainter burst, one ring, fewer sparks and a softer light.
     - When an enemy is knocked into a wall or Kongi rolls off one, the debris bursts where it meets the wall.
     - An enemy that only grazes a wall while flying no longer takes wall-slam damage.
-    - Wall slams now burst with the white impact from the wall, and heavy hits throw an earthy shock of dirt, so the two no longer look alike.
+    - Wall slams now burst with the full white impact from the wall, while heavy hits add an earthy shock of dirt, so the two no longer look alike.
+    - Heavy hits and combo finishers flash a white impact the moment they land, so they read clearly again.
     - Combo finishers now cause wall slams too, and a heavy hit or finisher that defeats an enemy near a wall carries it into the wall.
     - In the tutorial, the first weapon lands a few steps away and the training dummy stands apart from it.
 
@@ -176,7 +177,8 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - 받아치기에 성공했을 때의 반짝임·고리·불똥·빛을 덜어 냈습니다.
     - 적이 벽에 박히거나 콩이가 굴러 벽에 튕길 때 파편이 벽에 닿은 자리에서 튑니다.
     - 날아가던 적이 벽을 스치기만 해도 벽 쿵 피해를 받던 것을 고쳤습니다.
-    - 벽 쿵은 흰 충격이 벽에서 터지고, 강타는 흙빛 충격으로 바뀌어 둘이 다르게 보입니다.
+    - 벽 쿵은 흰 충격이 벽에서 끝까지 터지고, 강타에는 흙빛 충격이 더해져 둘이 다르게 보입니다.
+    - 강타·콤보 마무리 타가 맞는 순간 흰 충격이 터져 잘 보입니다.
     - 콤보 마무리 타도 벽 쿵을 내고, 강타·마무리 타로 쓰러뜨린 적도 벽 가까이면 벽까지 밀려 벽 쿵과 함께 쓰러집니다.
     - 튜토리얼의 첫 무기가 몇 걸음 떨어진 곳에 떨어지고, 허수아비도 그 자리에서 떨어져 섭니다.
 
