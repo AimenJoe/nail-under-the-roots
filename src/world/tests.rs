@@ -1524,7 +1524,8 @@ fn wall_slam_bursts_where_the_body_meets_the_wall() {
     assert!(seen, "벽 쿵이 났다");
 }
 
-/// 센 타는 흙 충격(0398): 파란 충격 그림·흰 고리는 벽 쿵 몫이고, 센 타는 흙빛 고리와 보이지 않는 빛을 둔다.
+/// 센 타는 흙 충격(0398): 흙빛 고리와 보이지 않는 빛을 두고, 맞는 순간만 예전처럼 흰 고리 + 충격 그림 앞 세 칸(0403).
+/// 충격 그림을 끝까지(점 동그라미·흩어지는 조각) 그리는 건 벽 쿵 몫이다.
 #[test]
 fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
     let mut w = World::new();
@@ -1551,15 +1552,22 @@ fn heavy_hit_leaves_an_earthy_shock_not_the_wall_slam_burst() {
     };
     w.apply_strike(Some(s), &mut Vec::new());
     let fx = &w.juice.fx;
+    let impact = crate::vfx::Vfx::Impact;
+    let heads: Vec<f32> = fx
+        .iter()
+        .filter(|f| matches!(f.kind, FxKind::Sheet { vfx, .. } if vfx == impact))
+        .map(|f| f.dur)
+        .collect();
+    assert_eq!(heads.len(), 1, "맞는 순간의 충격 그림 하나");
     assert!(
-        !fx.iter().any(|f| matches!(
-            f.kind,
-            FxKind::Sheet {
-                vfx: crate::vfx::Vfx::Impact,
-                ..
-            }
-        )),
-        "센 타에는 충격 그림이 없다"
+        (heads[0] - HEAVY_POP_FRAMES as f32 / impact.spec().fps).abs() < 1e-4
+            && heads[0] < impact.dur(),
+        "앞 칸만 — 끝까지는 벽 쿵 몫: {heads:?}"
+    );
+    assert!(
+        fx.iter()
+            .any(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE)),
+        "맞는 순간의 흰 고리"
     );
     assert!(
         fx.iter()
@@ -1611,6 +1619,7 @@ fn heavy_kill_near_the_wall_still_slams() {
         let mut deaths = Vec::new();
         w.resolve_strike(s, at + vec2(10.0, 0.0), vec2(-1.0, 0.0), false, &mut deaths);
         assert_eq!(deaths.len(), 1, "쓰러진다");
+        // 벽 쿵의 충격 그림은 끝까지 그린다(맞는 순간의 앞 세 칸, 0403과 구별).
         let sheet = w.juice.fx.iter().find(|f| {
             matches!(
                 f.kind,
@@ -1618,7 +1627,7 @@ fn heavy_kill_near_the_wall_still_slams() {
                     vfx: crate::vfx::Vfx::Impact,
                     ..
                 }
-            )
+            ) && f.dur >= crate::vfx::Vfx::Impact.dur() - 1e-3
         });
         assert_eq!(sheet.is_some(), want, "{kind:?} 벽에서 {gap}px");
         if want {

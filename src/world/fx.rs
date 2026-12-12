@@ -184,6 +184,19 @@ pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx
     }
 }
 
+/// 팩 효과 그림의 앞 `frames`칸만(0403): 센 타의 맞는 순간 — 충격 그림의 꽉 찬 흰·파란 터짐(앞 세 칸)만 보이고, 점 동그라미·
+/// 흩어지는 조각(뒤 칸)은 벽 쿵 몫으로 남긴다. 길이를 앞 칸까지로 잘라 거기서 끝난다.
+pub(crate) fn sheet_head(pos: Vec2, vfx: crate::vfx::Vfx, frames: u32, turn: u8) -> Fx {
+    let sp = vfx.spec();
+    Fx {
+        dur: frames.min(sp.frames) as f32 / sp.fps,
+        ..sheet(pos, vfx, turn, false)
+    }
+}
+
+/// 센 타의 맞는 순간에 보이는 충격 그림 칸 수(0403, 7칸 가운데 앞 3 = 0.125초).
+pub(crate) const HEAVY_POP_FRAMES: u32 = 3;
+
 /// 잠깐의 빛(0398, `FxKind::Flash`).
 pub(super) fn flash(pos: Vec2, dur: f32) -> Fx {
     Fx {
