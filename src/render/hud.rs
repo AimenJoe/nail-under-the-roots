@@ -436,13 +436,6 @@ fn quick_layout(ui: &Ui, w: &World) -> (Rect, f32, f32, f32, f32, String, f32) {
     (plate, x0, y0, size, gap, hint, hx)
 }
 
-/// 퀵 칸 바탕판의 오른쪽 끝(`base`의 논리 좌표, 붙이기 전 시야 기준). 아래로 내려간 획득 창이 이것을 비킨다(0388).
-pub fn quick_slots_right(base: &Ui, w: &World) -> f32 {
-    let ui = base.pin(-1, 1);
-    let (plate, ..) = quick_layout(&ui, w);
-    (ui.px(vec2(plate.right(), 0.0)).x - base.ox) / base.scale
-}
-
 pub(super) fn draw_quick_slots(ui: &Ui, w: &World) {
     use crate::items::Consumable;
     let (plate, x0, y0, size, gap, hint, hx) = quick_layout(ui, w);
