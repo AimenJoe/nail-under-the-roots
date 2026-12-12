@@ -163,9 +163,11 @@ impl World {
             // 불똥은 벽에서 바깥으로 튄다. 예전엔 고리가 몸 가운데, 불똥은 튕기는 속도 쪽(무거운 적은 속도가 0이라 늘 오른쪽).
             let n = e.slam_wall;
             let at = e.pos - n * e.radius();
-            self.juice.fx.push(ring(at, 2.0, 12.0, 0.18, WHITE));
-            spray(&mut self.juice.fx, at, n, 6, WHITE, 140.0);
-            clods(&mut self.juice.fx, at, 5, DIRT, 90.0);
+            // 흰빛 없이 흙·돌만(0397, 명진 "바꾸기"): 강타의 흰 고리·흰 불똥과 겹쳐 보여 벽 쿵인지 알기 어려웠다.
+            chips(&mut self.juice.fx, at, n, 5, DIRT, 110.0);
+            chips(&mut self.juice.fx, at, n, 3, ROCK, 90.0);
+            spray(&mut self.juice.fx, at, n, 4, ROCK, 100.0);
+            puff(&mut self.juice.fx, at, 2, self.biome.dust(), 5.0, 0.35);
             if !e.alive {
                 enemy_down(
                     &mut self.juice.fx,

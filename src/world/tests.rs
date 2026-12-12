@@ -1469,24 +1469,27 @@ fn wall_slam_bursts_where_the_body_meets_the_wall() {
     let mut seen = false;
     for _ in 0..8 {
         w.tick(&Actions::default());
-        if let Some(f) = w
-            .juice
-            .fx
-            .iter()
-            .find(|f| matches!(f.kind, FxKind::Ring { color, .. } if color == WHITE))
-        {
-            assert!(f.pos.x <= x0 + 1.0, "고리가 벽 면에 {} (벽 {x0})", f.pos.x);
-            let sparks: Vec<_> = w
+        if w.enemies.iter().any(|e| e.slam_wall != Vec2::ZERO) {
+            // 흰빛 없이 흙·돌만(0397): 흰 고리·흰 불똥이 없어 강타와 다르게 보인다.
+            assert!(
+                !w.juice.fx.iter().any(|f| matches!(
+                    f.kind,
+                    FxKind::Ring { color, .. } | FxKind::Spark { color } if color == WHITE
+                )),
+                "벽 쿵에 흰빛이 없다"
+            );
+            let bits: Vec<_> = w
                 .juice
                 .fx
                 .iter()
-                .filter(|f| matches!(f.kind, FxKind::Spark { .. }))
+                .filter(|f| {
+                    matches!(f.kind, FxKind::Spark { color } | FxKind::Clod { color, .. } if color == ROCK || color == DIRT)
+                })
                 .collect();
-            assert!(!sparks.is_empty());
-            assert!(
-                sparks.iter().all(|s| s.vel.x > 0.0),
-                "불똥은 벽에서 바깥으로"
-            );
+            assert!(bits.len() >= 8, "흙·돌 조각 {}개", bits.len());
+            // 닿은 자리(0395): 벽 면에서, 벽 바깥쪽으로 튄다.
+            assert!(bits.iter().all(|f| f.pos.x <= x0 + 2.0), "조각은 벽 면에서");
+            assert!(bits.iter().all(|f| f.vel.x > 0.0), "조각은 벽에서 바깥으로");
             seen = true;
             break;
         }
