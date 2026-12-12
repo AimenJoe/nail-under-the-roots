@@ -752,8 +752,12 @@ impl Enemy {
             let out = (self.pos - meant).normalize_or_zero();
             // 벽을 향한 빠르기만 센다(0396, 사장 "그냥 강타 맞아도 벽꽝처럼"): 벽을 따라 미끄러지며 스치기만 해도
             // 전체 빠르기로 쿵이 났다(15°로 스쳐도 피해 +1·멈춤·파편).
+            // 0399: 빠르기 문턱은 낮추고(넉백이 마찰로 줄어 벽 가까이만 쿵이 났다) 스침은 각도로 거른다.
             let into = -before.dot(out);
-            if hit_wall && into >= t::WALL_SLAM_SPEED {
+            if hit_wall
+                && into >= t::WALL_SLAM_SPEED
+                && into >= t::WALL_SLAM_ANGLE * before.length()
+            {
                 let dmg = self.slam;
                 self.slam = 0;
                 self.slammed = true;
@@ -1323,6 +1327,29 @@ mod tests {
                 e.slammed = false;
             }
             assert_eq!(got, want, "벽 곁 {dx}px에서 {dir:?}로");
+        }
+        // 강타 넉백은 마찰로 줄어 벽에 닿을 때 느리다(0399): 0396의 120 문턱으로는 벽에서 25px 안쪽만 쿵이었다.
+        // 두더지 강타(마무리 205 × 1.7)로 벽에서 32px 떨어진 적을 곧게·40°로 쳐도 쿵.
+        for (gap, deg) in [(32.0f32, 0.0f32), (20.0, 40.0)] {
+            let mut e = Enemy::new(Kind::FieldMouse, vec2(0.0, 100.0));
+            e.pos.x = room.inner.x + e.radius() + gap;
+            let a = deg.to_radians();
+            e.hurt(0, vec2(-a.cos(), a.sin()), 205.0 * 1.7, 0.85);
+            e.slam = 1;
+            let mut got = false;
+            for _ in 0..60 {
+                e.update(
+                    vec2(300.0, 100.0),
+                    true,
+                    &room,
+                    t::TICK_DT,
+                    &mut pr,
+                    &mut ev,
+                );
+                got |= e.slammed;
+                e.slammed = false;
+            }
+            assert!(got, "벽에서 {gap}px, {deg}°로 친 강타는 벽 쿵");
         }
         let mut e = make(400.0, 0);
         let hp = e.hp;

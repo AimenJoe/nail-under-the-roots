@@ -256,9 +256,12 @@ pub const KICK_DECAY: f32 = 22.0;
 pub const HEAVY_HIT_FLASH: f32 = 0.04;
 pub const HEAVY_READY_FLASH: f32 = 0.03;
 /// 벽 쿵(0168): 강공격 넉백으로 벽을 향해 이 속도(px/s) 넘게 박히면 피해 +1 + 파편 + 긴 멈춤.
-/// 벽을 향한 몫만 센다(0396) — 벽을 따라 스치는 것은 쿵이 아니다.
+/// 벽을 향한 몫만 센다(0396) — 벽을 따라 스치는 것은 쿵이 아니다. 스침은 빠르기가 아니라 각도로 가른다(0399):
+/// 벽을 향한 몫이 전체 빠르기의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야. 0396의 120은 넉백이 마찰로 줄어 벽에서 25px 안쪽만 쿵이 났고
+/// 보스(넉백 0.45배)는 거의 안 났다(실기기 "벽꽝으로 쓰려던 효과는 아예 안보이는데?").
 pub const WALL_SLAM_DAMAGE: i32 = 1;
-pub const WALL_SLAM_SPEED: f32 = 120.0;
+pub const WALL_SLAM_SPEED: f32 = 30.0;
+pub const WALL_SLAM_ANGLE: f32 = 0.4;
 /// 볼링(0267, 모모): 마무리 차기·강타에 맞은 적이 `LAUNCH_TIME`초 동안 `LAUNCH_MIN_SPEED`보다 빠르게 날면 부딪는 적을 친다 —
 /// 피해 `BOWL_DAMAGE`, 공이 날던 쪽으로 `BOWL_KNOCK`(맞은 적도 날아가 다음 적을 칠 수 있다), 공은 `BOWL_KEEP`배로 느려진다.
 pub const LAUNCH_TIME: f32 = 0.45;
