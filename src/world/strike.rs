@@ -337,8 +337,8 @@ impl World {
                     if s.kind == crate::combat::StrikeKind::Emerge {
                         self.stats.emerge_kills += 1;
                     }
-                    // 쓰러뜨린 강타·날려 보내기도 벽에 박히면 벽 쿵(0401): 산 적만 나던 벽 쿵이 실제 플레이에선 거의 안 났다.
-                    if s.kind == crate::combat::StrikeKind::Heavy || launch {
+                    // 쓰러뜨린 강타·콤보 마무리(0402)·날려 보내기도 벽에 박히면 벽 쿵(0401): 산 적만 나던 벽 쿵이 실제 플레이에선 거의 안 났다.
+                    if s.slams_wall() || launch {
                         carry_to_wall(&mut self.juice, self.biome.dust(), &self.room, e);
                     }
                     enemy_down(
