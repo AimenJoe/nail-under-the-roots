@@ -238,7 +238,7 @@ pub(crate) fn sheet_head(pos: Vec2, vfx: crate::vfx::Vfx, frames: u32, turn: u8)
     }
 }
 
-/// 센 타의 맞는 순간에 보이는 충격 그림 칸 수(0403, 7칸 가운데 앞 3 = 0.125초).
+/// 센 타의 타격 그림 — 맞는 순간에 보이는 충격 그림 칸 수(0403, 7칸 가운데 앞 3 = 0.125초).
 pub(crate) const HEAVY_POP_FRAMES: u32 = 3;
 
 /// 잠깐의 빛(0398, `FxKind::Flash`).
