@@ -266,6 +266,8 @@ pub struct Player {
     pub shield: bool,
     /// 다음 틱에 도토리를 던진다(도토 되던지기 0263 — 받아치기는 월드가 틱 뒤에 알려 준다).
     toss_next: bool,
+    /// 콩이 굴러 박기가 마지막으로 튕긴 벽의 바깥쪽(벽 면에서 몸 쪽, 0395). 월드가 닿은 자리에 흙을 튀긴다.
+    pub wall_normal: Vec2,
     item_buf: f32,
     /// 다음 패링 창이 열릴 수 있기까지. 지금 스윙에 창이 있나는 `parry_open`.
     parry_cd: f32,
@@ -344,6 +346,7 @@ impl Player {
             guard: 0.0,
             shield: false,
             toss_next: false,
+            wall_normal: Vec2::ZERO,
             item_buf: 0.0,
             parry_cd: 0.0,
             parry_open: false,

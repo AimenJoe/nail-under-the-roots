@@ -190,6 +190,8 @@ pub struct Enemy {
     pub slam: i32,
     /// 이번 틱에 벽에 박혔다(월드가 소리·파편을 낸다).
     pub slammed: bool,
+    /// 박힌 벽의 바깥쪽(벽 면에서 몸 쪽, 단위 벡터, 0395). 월드는 `pos - slam_wall × 반지름`(닿은 자리)에서 파편을 낸다.
+    pub slam_wall: Vec2,
     /// 볼링(0267): 모모의 마무리 차기·강타에 날려 가는 남은 시간. 이 동안 빠르게 날면 부딪는 적을 친다(`World::bowl`).
     pub launched: f32,
     /// 볼링에 다시 맞기까지(같은 공에 몇 번씩 맞지 않게, 공 자신도 되받지 않게).
@@ -363,6 +365,7 @@ impl Enemy {
             died_of_poison: false,
             slam: 0,
             slammed: false,
+            slam_wall: Vec2::ZERO,
             launched: 0.0,
             bowl_cd: 0.0,
             thorn_cd: 0.0,
@@ -741,6 +744,7 @@ impl Enemy {
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
+        let meant = self.pos;
         let hit_wall = room.sweep_circle(from, &mut self.pos, r);
         // 벽 쿵(0168): 강공격 넉백으로 날아가다 벽에 박히면 한 번 더 아프고 튕긴다.
         if self.slam > 0 {
@@ -748,6 +752,8 @@ impl Enemy {
                 let dmg = self.slam;
                 self.slam = 0;
                 self.slammed = true;
+                // 벽이 밀어낸 쪽이 벽의 바깥(0395) — 날아온 쪽(대각선이면 벽과 어긋난다)이 아니라.
+                self.slam_wall = (self.pos - meant).normalize_or(-before.normalize_or_zero());
                 let back = -before.normalize_or_zero();
                 let stun = match self.state {
                     State::Stunned { time } => time.max(0.4),
@@ -1265,6 +1271,27 @@ mod tests {
             "월드가 소리·파편을 낼 표시, 한 번만"
         );
         assert!(e.vel.x > 0.0, "벽에서 튕긴다 {:?}", e.vel);
+        assert!(
+            e.slam_wall.x > 0.99,
+            "왼쪽 벽의 바깥은 오른쪽 {:?}",
+            e.slam_wall
+        );
+        // 대각선으로 날아와 박혀도(0395) 벽의 바깥은 벽에 곧게 — 날아온 쪽이 아니다.
+        let mut e = Enemy::new(Kind::FieldMouse, vec2(room.inner.x + 12.0, 100.0));
+        e.hurt(0, vec2(-1.0, 0.6).normalize(), 400.0, 0.5);
+        e.slam = 1;
+        for _ in 0..6 {
+            e.update(
+                vec2(300.0, 100.0),
+                true,
+                &room,
+                t::TICK_DT,
+                &mut pr,
+                &mut ev,
+            );
+        }
+        assert!(e.slammed, "대각선도 박힌다");
+        assert!(e.slam_wall.x > 0.99, "대각선 {:?}", e.slam_wall);
         let mut e = make(400.0, 0);
         let hp = e.hp;
         for _ in 0..6 {
