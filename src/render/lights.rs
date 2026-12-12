@@ -560,10 +560,11 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
 /// 그림이 없는 판에서도 같은 자리에 같은 빛이 서도록 그림이 아니라 효과 목록을 본다. 짧게(효과 길이) 확 꺼진다.
 pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_ {
     w.juice.fx.iter().filter_map(|f| match f.kind {
+        // 센 타의 앞 칸만 쓴 충격 그림(0403)은 빛을 더하지 않는다 — 같은 자리의 `Flash`가 이미 밝힌다.
         world::FxKind::Sheet {
             vfx: v @ (crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry),
             ..
-        } => {
+        } if f.dur >= v.dur() - 1e-3 => {
             let left = (1.0 - f.time / f.dur.max(0.01)).clamp(0.0, 1.0);
             // 받아치기는 센 타의 반만 밝힌다(0394) — 반짝 터짐 위에 빛까지 겹쳐 과했다.
             let k = if v == crate::vfx::Vfx::Parry {
