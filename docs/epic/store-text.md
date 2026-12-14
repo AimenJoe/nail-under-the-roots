@@ -120,7 +120,50 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### 2026-12-12 — 1.0.8 (빌드는 배포 뒤 store-deploy epic으로 — 앞 빌드 1.0.7-c66e3b0)
+### 2026-12-14 — 1.0.9 (빌드는 store-deploy 실행 뒤 적는다 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.8-5504e50)
+    Version 1.0.9: neighbor requests can be taken on together, and a few fixes.
+    Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
+
+    - Requests: several village neighbors' requests can be open at the same time; each run places one unfound request item that fits that burrow's area; a run played as the neighbor who asked never holds that neighbor's own item.
+    - Characters: Susu also waits by the village campfire while Susu's request is due or open, so it can be finished without returning to the first camp.
+    - Fixes: continuing a run in the middle of a path no longer shows the camp's "HP is full" notice inside the burrow; Doto and Kongi come up head first when rising to the village after an ending.
+    - Interface: the album's full view flips between seen pictures and closes with confirm or back; touch devices get their own album hints and the arrow buttons scroll the list; help text explains the new request rules in all eleven languages.
+    - No new enemies, characters, items, currencies or purchases.
+
+#### 1.0.9 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.0.9 — Favors Side by Side
+
+    Neighbor requests
+    - You can take on several neighbors' requests at once, so one that drags on no longer holds up the others or their journal goals.
+    - Each run places one item you still need to find, picked to fit that burrow's area, so a request tied to another area no longer blocks the rest.
+    - A run played as the neighbor who asked never holds that neighbor's own item.
+    - Susu also waits by the village campfire while Susu's request is due or open, so you can finish it without going back to the first camp.
+
+    Fixes
+    - Continuing a run in the middle of a path no longer carries the camp's "HP is full" notice into the burrow.
+    - In the album's full view, left and right flip through the pictures you've seen, and confirm or back closes it.
+    - The album has its own touch hints, and the ▲▼ buttons scroll the list.
+    - Doto and Kongi now come up head first when they rise to the village after an ending.
+
+한국어:
+
+    버전 1.0.9 — 이웃의 부탁 여럿
+
+    이웃의 부탁
+    - 이웃의 부탁을 여럿 함께 들어 둘 수 있어, 한 부탁이 늘어져도 다른 부탁과 그 저널 목표가 기다리지 않습니다.
+    - 런마다 아직 못 찾은 물건 하나가 그 굴 지대에 맞게 놓여, 다른 지대에 정해진 부탁이 뒤의 부탁을 막지 않습니다.
+    - 부탁한 이웃 자신으로 걷는 런에는 그 이웃의 물건이 놓이지 않습니다.
+    - 수수의 부탁을 들을 차례이거나 열린 동안 수수가 마을 모닥불 곁에도 서서, 첫 쉼터로 돌아가지 않아도 부탁을 끝낼 수 있습니다.
+
+    고침
+    - 길 가운데서 이어할 때 쉼터의 "체력이 가득 찼다" 알림이 굴까지 따라오던 것을 고쳤습니다.
+    - 앨범 크게 보기에서 ←→로 본 그림끼리 넘기고, 확인·뒤로로 닫습니다.
+    - 앨범에 터치 기기용 안내가 따로 생겼고, ▲▼ 단추는 목록을 굴립니다.
+    - 엔딩 뒤 마을로 올라올 때 도토·콩이가 머리부터 올라옵니다.
+
+### 2026-12-12 — 1.0.8 (빌드 `1.0.8-5504e50-windows`·`-macos`, 2026-12-12 store-deploy 실행 run 48957351468 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.7-c66e3b0)
     Version 1.0.8: light effects in fights and a round of fixes.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: heavy hits and parries now leave a brief soft light where they land; enemies are the same cute animals and there is no blood or gore. The IARC answers are unchanged.
 
