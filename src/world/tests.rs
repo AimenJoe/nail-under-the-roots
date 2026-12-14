@@ -2321,3 +2321,126 @@ fn stepping_into_the_air_falls_to_the_root() {
         "밑동의 잎 더미로"
     );
 }
+
+/// 수관 마을 잡몹(0385): 줄기 속엔 송충이가 천장에 매달려(맞지 않는다) 있고, 가지 층엔 말벌 셋·하늘소 셋.
+#[test]
+fn canopy_mobs_sit_on_their_layers() {
+    let trunk = World::wild(crate::wild::TRUNK, Some('1'));
+    let cats: Vec<_> = trunk
+        .enemies
+        .iter()
+        .filter(|e| e.kind == Kind::Caterpillar)
+        .collect();
+    assert!(cats.len() >= 6, "송충이 떼");
+    assert!(cats.iter().all(|e| e.hanging() && !e.hittable()));
+    let boughs = World::wild(crate::wild::BOUGHS, Some('1'));
+    let n = |k| boughs.enemies.iter().filter(|e| e.kind == k).count();
+    assert_eq!((n(Kind::Wasp), n(Kind::Longhorn)), (3, 3));
+    // 다른 지역에서 같은 글자는 잡몹이 아니다(자리 안의 뜻).
+    let hill = World::wild(crate::wild::HILL_FULL, None);
+    assert!(hill
+        .enemies
+        .iter()
+        .all(|e| !matches!(e.kind, Kind::Caterpillar | Kind::Wasp | Kind::Longhorn)));
+}
+
+/// 송충이(0385): 곁에 오면 실을 타고 떨어진다 — 떨어지는 동안은 안 맞고, 내려앉으면 맞는다.
+#[test]
+fn caterpillar_drops_on_its_thread_when_you_pass_under() {
+    let mut w = World::wild(crate::wild::TRUNK, Some('1'));
+    w.no_damage = true;
+    let i = w
+        .enemies
+        .iter()
+        .position(|e| e.kind == Kind::Caterpillar)
+        .unwrap();
+    let at = w.enemies[i].pos;
+    w.enemies.retain(|e| e.pos == at);
+    w.player.pos = at + vec2(t::CATER_DROP_NEAR - 8.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    w.tick(&Actions::default());
+    let e = &w.enemies[0];
+    assert!(!e.hanging(), "깼다");
+    assert!(e.arriving().is_some() && !e.hittable(), "떨어지는 중");
+    for _ in 0..((t::CATER_DROP_TIME + 0.1) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(w.enemies[0].hittable(), "내려앉았다");
+}
+
+/// 말벌(0385): 셋이 번갈아 — 한 번에 하나만 겨누거나 찌르고, 시간이 지나면 둘 이상이 찔렀다.
+#[test]
+fn wasps_take_turns() {
+    use crate::enemy::State;
+    let mut w = World::wild(crate::wild::BOUGHS, Some('2'));
+    w.no_damage = true;
+    w.enemies.retain(|e| e.kind == Kind::Wasp);
+    // 개발 자리 `2`는 둥지에서 열두 칸 서쪽 — 둥지 곁으로 옮겨 깨운다.
+    w.player.pos = w.enemies[0].pos + vec2(-40.0, 0.0);
+    let mut struck = std::collections::BTreeSet::new();
+    for _ in 0..(12.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        let busy: Vec<_> = w
+            .enemies
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| matches!(e.state, State::Windup { .. } | State::Charge { .. }))
+            .map(|(i, _)| i)
+            .collect();
+        assert!(busy.len() <= 1, "한 번에 하나: {busy:?}");
+        struck.extend(busy);
+    }
+    assert!(struck.len() >= 2, "번갈아 찔렀다: {struck:?}");
+}
+
+/// 하늘소(0385): 머리로 밀면 3칸쯤 밀려나고, 뒤에서 친 타는 두 배.
+#[test]
+fn longhorn_shoves_three_cells_and_its_rear_is_soft() {
+    use crate::combat::{Shape, StrikeKind};
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.enemies.clear();
+    let start = w.player.pos;
+    let mut e = Enemy::new(Kind::Longhorn, start + vec2(28.0, 0.0));
+    e.facing = vec2(-1.0, 0.0);
+    w.enemies.push(e);
+    let hp = w.player.hp;
+    let mut hit_at = None;
+    for _ in 0..(4.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        if hit_at.is_none() && w.player.hp < hp {
+            hit_at = Some(w.player.pos);
+        }
+    }
+    let at = hit_at.expect("밀렸다");
+    let pushed = at.x - w.player.pos.x;
+    assert!(pushed > 36.0, "3칸쯤: {pushed}");
+    // 뒤가 약점.
+    let blow = |w: &mut World, from: Vec2| {
+        w.enemies.clear();
+        let mut e = Enemy::new(Kind::Longhorn, w.player.pos + vec2(40.0, 0.0));
+        e.facing = vec2(-1.0, 0.0);
+        let (at, hp) = (e.pos, e.hp);
+        w.enemies.push(e);
+        let s = Strike {
+            id: 9,
+            kind: StrikeKind::Claw(0),
+            shape: Shape::Circle { center: at, r: 8.0 },
+            damage: 1,
+            knockback: 0.0,
+            stun: 0.0,
+            hitstop: 0.0,
+            shake: 0.0,
+            finisher: false,
+            poison: 0.0,
+            burr: 0.0,
+            crush: false,
+            src: 0,
+        };
+        let mut deaths = Vec::new();
+        w.resolve_strike(s, at + from, vec2(1.0, 0.0), false, &mut deaths);
+        hp - w.enemies[0].hp
+    };
+    assert_eq!(blow(&mut w, vec2(-12.0, 0.0)), 1, "앞");
+    assert_eq!(blow(&mut w, vec2(12.0, 0.0)), t::LONGHORN_REAR_MUL, "뒤");
+}

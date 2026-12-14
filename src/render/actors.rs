@@ -1812,6 +1812,13 @@ pub(super) fn draw_enemy(
     }
     // 2장 잡몹만의 칸(M4-3): 풍뎅이 뒤집힘·호박벌 박힘(`State::Down`), 숨은 작은 거미(자는 동안).
     let special = art.is_some_and(|a| a.has_special(sp.sheet_row));
+    // 하늘소(0385): 민 뒤 쉬는 동안은 돌아서 뒤를 드러낸 칸 — 약점이 보인다.
+    if special
+        && e.kind == crate::enemy::Kind::Longhorn
+        && matches!(e.state, enemy::State::Rest { .. })
+    {
+        frame = F::SPECIAL;
+    }
     if special && matches!(e.state, enemy::State::Down { .. }) {
         frame = F::SPECIAL;
         // 버둥댄다: 좌우로 1px.
@@ -1876,6 +1883,31 @@ pub(super) fn draw_enemy(
     }
     if diver && e.asleep {
         // 잠긴 물방개는 자는 Z 없이 기다린다(물 위의 등만).
+    } else if special
+        && e.kind == crate::enemy::Kind::Caterpillar
+        && (e.hanging() || matches!(e.arriving(), Some((enemy::Entry::Drop, _))))
+    {
+        // 송충이(0385): 천장에서 실에 늘어져 있다가 떨어진다 — 늘어진 칸, 실은 화면 위로. 떨어지는 동안 실은 옅어진다.
+        frame = F::SPECIAL;
+        let (lift, fade) = match e.arriving() {
+            Some((_, k)) => (e.height(), 1.0 - k),
+            None => (t::CATER_HANG, 1.0),
+        };
+        if e.hanging() {
+            pos.y -= lift.round();
+            // 실 끝에서 살랑 흔들린다.
+            pos.x += ((time * 1.6 + e.pos.y * 0.05).sin() * 0.8).round();
+        }
+        if marks && !shadow_pass() {
+            let top = pos.y - 18.0;
+            draw_rectangle(
+                pos.x.round(),
+                top - 140.0,
+                1.0,
+                140.0,
+                Color::new(0.96, 0.93, 0.82, 0.85 * fade),
+            );
+        }
     } else if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
         // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
         frame = F::SPECIAL;

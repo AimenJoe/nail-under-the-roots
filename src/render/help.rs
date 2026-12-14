@@ -172,6 +172,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Seeps => pic_seeps(c),
         Pic::Boat => pic_boat(c),
         Pic::Sluice => pic_sluice(c),
+        Pic::Longhorn => pic_longhorn(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1412,6 +1413,80 @@ fn pic_diver(c: PicCtx) {
         } else {
             dizzy(bug + vec2(0.0, 2.0), time);
         }
+    }
+}
+
+/// 하늘소(0385): 앞에서 맞선 Naïl이 들이받혀 밀려나고 → 하늘소가 숨을 고르며 등을 보이는 틈에 다가가 등을 친다
+/// (센 발톱 자국 둘 = 두 배) → 하늘소가 느리게 돌아선다.
+fn pic_longhorn(c: PicCtx) {
+    let PicCtx {
+        art,
+        time,
+        mid,
+        y,
+        mark,
+        ..
+    } = c;
+    let ph = time % 4.0;
+    let horn = vec2(mid + 8.0, y - 1.0);
+    let near = vec2(mid - 14.0, y);
+    let far = vec2(mid - 34.0, y);
+    if ph < 1.3 {
+        // 머리를 낮추고(0.7초) 들이받는다 — Naïl이 멀리 밀려난다.
+        let lunge = ((ph - 0.7) / 0.15).clamp(0.0, 1.0);
+        let back = ((ph - 0.8) / 0.35).clamp(0.0, 1.0);
+        let k = 1.0 - (1.0 - back) * (1.0 - back);
+        let frame = if ph < 0.7 { F::CROUCH } else { F::STRIKE };
+        critter(
+            art,
+            Kind::Longhorn,
+            frame,
+            horn - vec2(6.0 * lunge, 0.0),
+            true,
+            WHITE,
+        );
+        nail(
+            art,
+            if back > 0.0 { 9 } else { 5 },
+            1,
+            near.lerp(far, k),
+            false,
+        );
+    } else if ph < 2.4 {
+        // 숨을 고르며 등을 보인다 — Naïl이 다가간다.
+        let k = ((ph - 1.5) / 0.6).clamp(0.0, 1.0);
+        critter(art, Kind::Longhorn, F::SPECIAL, horn, true, WHITE);
+        nail(art, 5, 1, far.lerp(near, k), false);
+    } else if ph < 3.2 {
+        // 등을 친다: 센 자국 둘, 하늘소는 맞은 칸.
+        let k = ((ph - 2.4) / 0.35).min(1.0);
+        let hit = ph < 2.9;
+        nail(art, if hit { 0 } else { 5 }, 1, near, false);
+        critter(
+            art,
+            Kind::Longhorn,
+            if hit { F::HURT } else { F::SPECIAL },
+            horn,
+            true,
+            WHITE,
+        );
+        if k < 1.0 {
+            for side in [1.0, -1.0] {
+                actors::draw_claw_marks(
+                    near + vec2(4.0, 0.0),
+                    vec2(1.0, 0.0),
+                    16.0,
+                    k,
+                    true,
+                    mark,
+                    side,
+                );
+            }
+        }
+    } else {
+        // 느리게 돌아선다.
+        critter(art, Kind::Longhorn, F::IDLE, horn, true, WHITE);
+        nail(art, 5, 1, near, false);
     }
 }
 

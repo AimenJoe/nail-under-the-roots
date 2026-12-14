@@ -94,6 +94,11 @@ fn pond(p: &Profile) -> bool {
     crate::ventures::done(p, "ferry")
 }
 
+/// 수관 마을(0384·0385): 하미를 만나 `fall`이 시작되면 — 하늘소는 가지 층에.
+fn canopy(p: &Profile) -> bool {
+    crate::ventures::stage(p, "fall") >= crate::ventures::Stage::Doing
+}
+
 /// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
 fn weir(p: &Profile) -> bool {
     crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
@@ -164,9 +169,10 @@ pub enum Pic {
     /// 나룻배(0367): 물 위로 배를 몰아 기슭의 말뚝까지 → 내려선다.
     Boat,
     Sluice,
+    Longhorn,
 }
 
-pub const TOPICS: [Topic; 39] = [
+pub const TOPICS: [Topic; 40] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -457,6 +463,14 @@ pub const TOPICS: [Topic; 39] = [
         body: |s| s.h_sluice_d,
         pic: Pic::Sluice,
         gate: Some(weir),
+    },
+    // 하늘소(0385): 들이받아 멀리 밀고, 등은 두 배 — 돌아서 치거나 쉬는 틈에.
+    Topic {
+        id: "longhorn",
+        title: |s| s.h_longhorn,
+        body: |s| s.h_longhorn_d,
+        pic: Pic::Longhorn,
+        gate: Some(canopy),
     },
 ];
 

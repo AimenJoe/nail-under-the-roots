@@ -22,7 +22,15 @@ impl Enemy {
         let dir_to_player = c.dir_to_player;
         let sp = self.sp();
         if player_targetable {
-            self.facing = dir_to_player;
+            if self.kind == Kind::Longhorn {
+                // 하늘소(0385): 느리게 돌아선다 — 옆·뒤로 돌아 들 틈. 앞을 본 뒤에야 다가와 민다.
+                self.facing = turn_toward(self.facing, dir_to_player, t::LONGHORN_TURN * dt);
+                if self.facing.dot(dir_to_player) < 0.9 {
+                    return;
+                }
+            } else {
+                self.facing = dir_to_player;
+            }
             if dist < sp.trigger {
                 if sp.behavior == Behavior::Darter {
                     self.chain = t::SHREW_BITES - 1;
@@ -89,7 +97,10 @@ impl Enemy {
             self.facing = new_dir;
             events.push(Event::WallHit);
             self.state = State::Charge { time, dir: new_dir };
-        } else if hit_wall && matches!(sp.behavior, Behavior::Beetle | Behavior::Bumble) {
+        } else if hit_wall
+            && (matches!(sp.behavior, Behavior::Beetle | Behavior::Bumble)
+                || self.kind == Kind::Wasp)
+        {
             // 풍뎅이는 벽에 박으면 뒤집히고, 호박벌은 박힌다(M4-3).
             self.state = State::Down {
                 time: self.down_time(),
@@ -178,4 +189,22 @@ impl Enemy {
         self.fire_cd = sp.fire_every;
         self.state = State::Rest { time: sp.rest };
     }
+}
+
+/// `from`을 `to` 쪽으로 많아야 `step` 라디안 돌린다(둘 다 단위 벡터, 0이면 `to`).
+fn turn_toward(from: Vec2, to: Vec2, step: f32) -> Vec2 {
+    if from == Vec2::ZERO {
+        return to;
+    }
+    let a = from.y.atan2(from.x);
+    let b = to.y.atan2(to.x);
+    let mut d = b - a;
+    while d > std::f32::consts::PI {
+        d -= std::f32::consts::TAU;
+    }
+    while d < -std::f32::consts::PI {
+        d += std::f32::consts::TAU;
+    }
+    let a = a + d.clamp(-step, step);
+    vec2(a.cos(), a.sin())
 }

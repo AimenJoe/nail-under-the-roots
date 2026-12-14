@@ -18,10 +18,26 @@ fn nest_of(p: &crate::map::Parsed) -> Option<Nest> {
         .map(|&(_, at)| Nest { at, woke: false })
 }
 
-fn wild_foes(p: &crate::map::Parsed) -> Vec<Enemy> {
+fn wild_foes(p: &crate::map::Parsed, region: usize) -> Vec<Enemy> {
+    // 수관 마을 층이면 그 층의 잡몹 글자(0385)도.
+    let canopy: Vec<(Kind, Vec2)> = if wild::layer_of(Some(region)).is_some() {
+        p.marks
+            .iter()
+            .filter_map(|(m, at)| {
+                wild::CANOPY_MOBS
+                    .iter()
+                    .find(|(c, _)| c == m)
+                    .map(|&(_, k)| (k, *at))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     p.enemies
         .iter()
-        .map(|&(kind, pos)| {
+        .copied()
+        .chain(canopy)
+        .map(|(kind, pos)| {
             let mut e = Enemy::new(kind, pos);
             e.asleep = true;
             e.leash = Some(wild::Leash::new(pos, e.hp));
@@ -68,7 +84,7 @@ impl World {
         let at = start
             .and_then(|c| p.marks.iter().find(|(m, _)| *m == c).map(|(_, at)| *at))
             .unwrap_or(p.start);
-        let foes = wild_foes(&p);
+        let foes = wild_foes(&p, region);
         let nest = nest_of(&p);
         let mut w = World::empty();
         w.room = Room::from_grid(p.grid, p.props, p.spawn_points);
@@ -389,7 +405,7 @@ impl World {
             return;
         };
         let p = crate::map::parse(REGIONS[region].rows);
-        self.enemies = wild_foes(&p);
+        self.enemies = wild_foes(&p, region);
         self.room.webs = spider_webs(&self.room, &self.enemies);
         self.guard = guard_of(region, &p.marks);
         // 섬의 구멍은 쓰러지면 처음부터(지키기처럼, S1 "쓰러짐의 값") — 메운 흙도 씻겨 나갔다.
@@ -679,6 +695,9 @@ impl World {
                 || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
+            } else if e.kind == Kind::Caterpillar {
+                // 송충이(0385)는 곁에 와야 떨어진다(매달린 자리 바로 밑을 지날 때).
+                t::CATER_DROP_NEAR
             } else {
                 wake
             };
@@ -688,6 +707,45 @@ impl World {
                 && e.pos.distance(pp) < t::SPIDER_SENSE_R
             {
                 e.wake_now();
+            }
+        }
+        self.wasp_turns();
+    }
+
+    /// 말벌은 번갈아 찌른다(0385, `regions.md` "셋이 번갈아"): 하나가 겨누거나 찌르는 동안 다른 말벌은 겨누지 않고 돈다.
+    /// 같은 틱에 둘이 차례가 되면 먼저 센 하나만.
+    fn wasp_turns(&mut self) {
+        use crate::enemy::State;
+        // 하나가 깨면 곁의 무리도 깬다.
+        let awake: Vec<Vec2> = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && e.kind == Kind::Wasp && !e.asleep)
+            .map(|e| e.pos)
+            .collect();
+        for e in self
+            .enemies
+            .iter_mut()
+            .filter(|e| e.kind == Kind::Wasp && e.asleep)
+        {
+            if awake.iter().any(|a| a.distance(e.pos) < t::WASP_RALLY) {
+                e.wake_now();
+            }
+        }
+        let mut busy = self.enemies.iter().any(|e| {
+            e.alive
+                && e.kind == Kind::Wasp
+                && matches!(e.state, State::Windup { .. } | State::Charge { .. })
+        });
+        for e in self
+            .enemies
+            .iter_mut()
+            .filter(|e| e.alive && e.kind == Kind::Wasp && matches!(e.state, State::Keep))
+        {
+            if busy {
+                e.hold_turn(t::WASP_TURN_GAP);
+            } else if e.turn_due(t::TICK_DT * 1.5) {
+                busy = true;
             }
         }
     }

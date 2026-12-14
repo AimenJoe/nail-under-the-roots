@@ -729,6 +729,70 @@ pub static DIVING_BEETLE: Species = Species {
     ..BASE
 };
 
+/// 2장 송충이(0385, `regions.md` 수관 마을 "송충이 떼 — 체력 1, 줄기 속 천장에서 실을 타고 내려온다"): 개미처럼 작은 돌격이되
+/// 더 느리고 더 짧게 문다. 지도에 놓인 송충이는 천장에 매달려 자다가(그림은 실에 늘어진 칸) 가까이 오면 떨어진다(`Entry::Drop`).
+pub static CATERPILLAR: Species = Species {
+    name: |s| s.mob_caterpillar,
+    hp: 1,
+    radius: 4.0,
+    speed: 30.0,
+    trigger: 26.0,
+    windup: 0.4,
+    dash_speed: 140.0,
+    dash_time: 0.16,
+    rest: 0.5,
+    wall_rest: 0.6,
+    glowbugs: (1, 1),
+    seed_chance: 0.03,
+    color: Color::new(0.98, 0.72, 0.28, 1.0),
+    sheet_row: crate::art::CATERPILLAR_ROW,
+    ..BASE
+};
+
+/// 2장 말벌(0385, "체력 3, 난다, 침 돌진(띠), 셋이 번갈아"): 박쥐와 같은 날아 도는 손(`Behavior::Swooper`)이되 더 빠르게
+/// 곧게 찌른다. 벽에 박으면 침이 껍질에 박혀 `WASP_STUCK`초(그동안 땅에 있다 — 솟구치기도 닿는다). 번갈아는 월드가(`World::wasp_turns`).
+pub static WASP: Species = Species {
+    name: |s| s.mob_wasp,
+    behavior: Behavior::Swooper,
+    hp: 3,
+    radius: 5.0,
+    speed: 64.0,
+    knock_mul: 1.0,
+    windup: 0.5,
+    dash_speed: 270.0,
+    dash_time: 0.42,
+    rest: 0.5,
+    wall_rest: 0.5,
+    keep: (44.0, 80.0),
+    fire_every: 1.2,
+    glowbugs: (1, 2),
+    seed_chance: 0.06,
+    color: Color::new(0.96, 0.78, 0.22, 1.0),
+    sheet_row: crate::art::WASP_ROW,
+    ..BASE
+};
+
+/// 2장 하늘소(0385, "체력 6, 뿔로 민다 — 맞으면 3칸 밀린다(벼랑으로), 느리다, 뒤가 약점"): 느리게 돌아서고(`LONGHORN_TURN`)
+/// 머리로 짧게 밀어 온다. 민 뒤에는 오래 쉬며 뒤를 드러낸다(그림 칸 8) — 뒤에서 친 타는 `LONGHORN_REAR_MUL`배. 무거워 덜 밀린다.
+pub static LONGHORN: Species = Species {
+    name: |s| s.mob_longhorn,
+    hp: 6,
+    radius: 7.0,
+    speed: 22.0,
+    knock_mul: 0.35,
+    trigger: 40.0,
+    windup: 0.7,
+    dash_speed: 190.0,
+    dash_time: 0.26,
+    rest: 1.6,
+    wall_rest: 1.6,
+    glowbugs: (2, 3),
+    seed_chance: 0.1,
+    color: Color::new(0.20, 0.20, 0.24, 1.0),
+    sheet_row: crate::art::LONGHORN_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -779,6 +843,9 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Spider => &SPIDER,
         Kind::Bumblebee => &BUMBLEBEE,
         Kind::DivingBeetle => &DIVING_BEETLE,
+        Kind::Caterpillar => &CATERPILLAR,
+        Kind::Wasp => &WASP,
+        Kind::Longhorn => &LONGHORN,
     }
 }
 

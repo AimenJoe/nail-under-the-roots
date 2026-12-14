@@ -65,6 +65,11 @@ pub enum Kind {
     Bumblebee,
     /// 2장 물가 숲 잡몹(M5-3): 물방개 — 얕은 물에 잠겼다 곁의 땅으로 솟는다(`Behavior::Diver`).
     DivingBeetle,
+    /// 2장 수관 마을 잡몹(0385, `regions.md` 수관 마을 적 표): 송충이(천장에서 실을 타고 떨어진다)·말벌(날며 번갈아 침 돌진)·
+    /// 하늘소(머리로 3칸 민다 — 벼랑으로, 뒤가 약점).
+    Caterpillar,
+    Wasp,
+    Longhorn,
 }
 
 impl Kind {
@@ -660,8 +665,24 @@ impl Enemy {
     }
 
     /// 맞을 수 있나(땅속의 모모는 안 맞는다). 물방개는 잠긴 동안·물속 웅크림·솟는 동안도 안 맞는다(M5-3).
+    /// 번갈아 찌르는 무리(말벌, 0385): 다음 겨눔을 적어도 `gap`초 미룬다.
+    pub fn hold_turn(&mut self, gap: f32) {
+        self.fire_cd = self.fire_cd.max(gap);
+    }
+
+    /// 이 틱(또는 다음 틱)에 겨누기 시작할 차례다.
+    pub fn turn_due(&self, dt: f32) -> bool {
+        self.fire_cd <= dt
+    }
+
+    /// 천장에 매달려 자는 송충이(0385): 닿지 않는 높이 — 맞지 않고, 그림은 실에 늘어진 칸.
+    pub fn hanging(&self) -> bool {
+        self.asleep && self.kind == Kind::Caterpillar
+    }
+
     pub fn hittable(&self) -> bool {
         !self.spent
+            && !self.hanging()
             && !matches!(self.state, State::Under { .. })
             && !self.submerged()
             && self.arriving().is_none()
@@ -726,7 +747,8 @@ impl Enemy {
     /// 날고 있다(박쥐, 0146): 솟구치기·솟구침 밀어내기가 닿지 않는다. 발톱·드릴은 닿는다.
     pub fn flying(&self) -> bool {
         match self.sp().behavior {
-            Behavior::Swooper => true,
+            // 말벌(0385): 침이 껍질에 박힌 동안은 땅에 있다.
+            Behavior::Swooper => !matches!(self.state, State::Down { .. }),
             // 호박벌(M4-3): 꽃줄기에 박힌 동안은 땅에 있다.
             Behavior::Bumble => !matches!(self.state, State::Down { .. }),
             _ => false,
@@ -737,7 +759,16 @@ impl Enemy {
     pub fn height(&self) -> f32 {
         // 천장에서 떨어지는 중(0257): 가만히 놓은 돌처럼 점점 빨리.
         if let Some((Entry::Drop, k)) = self.arriving() {
-            return t::DROP_HEIGHT * (1.0 - k * k);
+            let from = if self.kind == Kind::Caterpillar {
+                t::CATER_HANG
+            } else {
+                t::DROP_HEIGHT
+            };
+            return from * (1.0 - k * k);
+        }
+        // 천장에 매달려 자는 송충이(0385).
+        if self.hanging() {
+            return t::CATER_HANG;
         }
         match self.state {
             State::Leap { time, .. } => {
@@ -803,6 +834,10 @@ impl Enemy {
         // 보스는 가까이 와도 깨지 않는다(공터에 들어서면 모험이 깨운다).
         if self.asleep && player_targetable && dist < self.aggro && !self.is_boss() {
             self.asleep = false;
+            // 송충이(0385): 천장에 매달려 자다가 깨면 실을 타고 떨어진다 — 떨어지는 동안은 안 맞고 안 아프다.
+            if self.kind == Kind::Caterpillar {
+                self.arrive(Entry::Drop, t::CATER_DROP_TIME);
+            }
         }
         if self.wake_delay > 0.0 {
             self.wake_delay -= dt;
@@ -1011,6 +1046,8 @@ impl Enemy {
     pub(super) fn down_time(&self) -> f32 {
         if self.sp().behavior == Behavior::Bumble {
             t::BEE_STUCK
+        } else if self.sp().behavior == Behavior::Swooper {
+            t::WASP_STUCK
         } else {
             t::BEETLE_FLIP
         }
@@ -1129,8 +1166,17 @@ impl Enemy {
         } else {
             dir
         };
+        // 하늘소(0385): 뒤가 약점 — 몸이 보는 쪽의 반대에서 친 타는 세게.
+        let rear = self.kind == Kind::Longhorn
+            && self
+                .facing
+                .normalize_or_zero()
+                .dot((origin - self.pos).normalize_or_zero())
+                < t::LONGHORN_REAR_COS;
         let damage = if beetle && down {
             s.damage * t::BEETLE_BELLY_MUL
+        } else if rear {
+            s.damage * t::LONGHORN_REAR_MUL
         } else {
             s.damage
         };

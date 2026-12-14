@@ -488,6 +488,7 @@ impl World {
             let mut hurt_from = None;
             let parry = self.player.parry_dir();
             let mut parried = false;
+            let mut shove = None;
             for e in &mut self.enemies {
                 // 다른 단의 적은 닿지 않는다(2장 T2).
                 if !self.room.same_level(e.pos, ppos) {
@@ -533,6 +534,10 @@ impl World {
                             parried = true;
                             break;
                         }
+                        // 하늘소(0385): 머리로 민다 — 맞으면 민 쪽으로 3칸쯤(벼랑으로 밀려 떨어질 수 있다).
+                        if e.kind == crate::enemy::Kind::Longhorn {
+                            shove = Some((ppos - e.pos).normalize_or(e.facing) * t::LONGHORN_SHOVE);
+                        }
                         e.on_hit_player();
                         let tier = crate::combat::HurtTier::of_contact(
                             e.is_boss() || e.elite,
@@ -545,7 +550,7 @@ impl World {
                 }
             }
             // 두꺼비 혀(0146): 내민 틱에 혀 줄에 걸리면 맞고 두꺼비 쪽으로 끌려간다. 받아치면 두꺼비가 멈칫한다.
-            let mut pull = None;
+            let mut pull = shove;
             // 독구름(포자 구름)은 스며드는 피해(0264): 밀리지도·멈추지도(히트스톱)·하던 것이 끊기지도 않는다.
             let mut seep = false;
             if hurt_from.is_none() && !parried {

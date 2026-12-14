@@ -954,6 +954,11 @@ pub const MIRU_ROW: u32 = BIG_ONLY + 11;
 pub const DARU_ROW: u32 = BIG_ONLY + 12;
 /// 물방개(2장 물가 숲 잡몹, M5-3, `mobs_ai.py` → `diving_beetle.png` 24칸 — 칸 8 = `frame::SPECIAL` 잠김: 등과 눈만).
 pub const DIVING_BEETLE_ROW: u32 = BIG_ONLY + 13;
+/// 2장 수관 마을 잡몹(0385, `mobs_ai.py`): 송충이 24칸(칸 8 = 실에 늘어진 몸)·말벌 32칸(칸 8 = 침이 껍질에 박힘)·
+/// 하늘소 32칸(칸 8 = 돌아서 드러난 뒤 — 약점).
+pub const CATERPILLAR_ROW: u32 = BIG_ONLY + 14;
+pub const WASP_ROW: u32 = BIG_ONLY + 15;
+pub const LONGHORN_ROW: u32 = BIG_ONLY + 16;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1346,7 +1351,7 @@ pub mod frame {
     pub const KONGI_HALF: u32 = 16;
 }
 
-pub const BIG_SHEETS: [BigSheet; 30] = [
+pub const BIG_SHEETS: [BigSheet; 33] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1628,6 +1633,34 @@ pub const BIG_SHEETS: [BigSheet; 30] = [
         tainted: None,
         cell: 32.0,
         walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 수관 마을 잡몹(0385): 언덕 잡몹과 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/caterpillar.png",
+        back: CATERPILLAR_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/wasp.png",
+        back: WASP_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/longhorn.png",
+        back: LONGHORN_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
         run4: 0,
         foot: 30.0,
     },

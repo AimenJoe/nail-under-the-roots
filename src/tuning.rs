@@ -1579,6 +1579,24 @@ pub const BEE_STUCK: f32 = 1.5;
 pub const POLLEN_R: f32 = 26.0;
 pub const POLLEN_TIME: f32 = 5.0;
 
+// ── 2장 수관 마을 잡몹(0385, `regions.md` 수관 마을 적 표) ──
+/// 송충이: 천장에 매달려 자는 높이(px, 그림만 — 실이 그 위로 화면 밖까지)·떨어지기 시작하는 거리(px)·떨어지는 시간(초).
+/// 떨어지는 동안은 안 맞고 안 아프다(`Enemy::arriving`) — 내려앉을 자리의 그림자가 커진다.
+pub const CATER_HANG: f32 = 34.0;
+pub const CATER_DROP_NEAR: f32 = 40.0;
+pub const CATER_DROP_TIME: f32 = 0.45;
+/// 말벌: 벽에 박은 침이 박혀 있는 시간(초 — 그동안 땅에 있다)과, 한 말벌이 찌른 뒤 다음 말벌이 겨누기까지의 틈(초, "셋이 번갈아").
+pub const WASP_STUCK: f32 = 1.4;
+pub const WASP_TURN_GAP: f32 = 0.5;
+/// 말벌 하나가 깨면 이 둘레(px)의 자는 말벌도 함께 깬다(한 무리).
+pub const WASP_RALLY: f32 = 96.0;
+/// 하늘소: 돌아서는 빠르기(rad/s — 느려서 옆·뒤로 돌아 들 수 있다), 뒤(약점)의 cos(몸이 보는 쪽과 친 자리 쪽이
+/// 이보다 작으면 뒤 — -0.3 = 뒤쪽 약 145°), 뒤에서 친 피해 배율, 머리로 민 플레이어의 밀림 빠르기
+/// (px/s — 마찰 `KNOCKBACK_FRICTION` 9로 약 48px = 3칸).
+pub const LONGHORN_TURN: f32 = 1.6;
+pub const LONGHORN_REAR_COS: f32 = -0.3;
+pub const LONGHORN_REAR_MUL: i32 = 2;
+pub const LONGHORN_SHOVE: f32 = 430.0;
 // --- 나루의 밤(0364) ---
 /// 밤의 어둠 짙기·플레이어 둘레 빛 반지름(px): 물길 굴(0.56·114)보다 조금 옅게 — 밤이지 굴이 아니다, 모닥불과 달빛.
 pub const NIGHT_DARK: f32 = 0.5;
