@@ -252,7 +252,7 @@ const ALL: [Track; 27] = [
 ];
 
 /// 다 내려간 뒤에도 놓지 않는 곡. 보스 곡은 싸움 한가운데서 갑자기 필요하다: 그때 풀면(네이티브는 그 자리에서
-/// 통째로 푼다) 화면이 멈춘다 → 처음 게임 장면에 들어설 때(화면이 검을 때) 미리 읽고 쥐고 있는다.
+/// 통째로 푼다) 화면이 멈춘다 → 보스가 있는 층에 들어설 때(화면이 검을 때) 미리 읽고 그 층에서 쥐고 있는다(0389).
 /// 2단계 곡도 싸움 한가운데서 넘어가니 같이 쥔다(0233·0234).
 const KEEP: &[Track] = &[Track::Boss, Track::BossRise];
 /// 옆 굴에서는 그 주인 곡 둘만 쥔다(보스 곡까지 넷을 다 쥐면 네이티브에서 곡당 수십 MB, 0275).
@@ -354,10 +354,14 @@ impl Music {
         })
     }
 
-    /// 프레임마다: 들려야 할 곡(`None` = 조용히), 낮출지.
-    pub fn update(&mut self, want: Option<Track>, ducked: bool, dt: f32) {
+    /// 프레임마다: 들려야 할 곡(`None` = 조용히), 낮출지, 이 층에 보스가 있는지(`boss_here`).
+    pub fn update(&mut self, want: Option<Track>, ducked: bool, boss_here: bool, dt: f32) {
         // 쥐고 있을 곡: 음악 층은 옆 굴이면 옆 굴 주인 곡, 아니면 보스 곡(환경음 층은 없음).
-        let keep: &[Track] = if !self.keep.is_empty() && want.is_some_and(Track::is_side) {
+        // 보스가 있는 층에서만 쥔다(0389): 보스는 층을 만들 때(검은 화면) 잠든 채 놓이니 그때 읽힌다.
+        // 마을·쉼터·필드까지 쥐면 네이티브에서 두 곡 약 78MB가 늘 남아 있었다(3차 QA 폰 메모리).
+        let keep: &[Track] = if !boss_here {
+            &[]
+        } else if !self.keep.is_empty() && want.is_some_and(Track::is_side) {
             SIDE_KEEP
         } else {
             self.keep

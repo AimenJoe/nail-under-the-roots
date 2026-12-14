@@ -415,6 +415,13 @@ impl Room {
         max
     }
 
+    /// `a`에서 `b`까지 곧은 줄이 벽에 막히지 않는가(점 하나 굵기, `ray_len`으로 잰다).
+    pub fn clear_line(&self, a: Vec2, b: Vec2) -> bool {
+        let d = b - a;
+        let len = d.length();
+        len < 1.0 || self.ray_len(a, d / len, 0.5, len) >= len
+    }
+
     /// `is_solid`과 같되 `skip`이 참인 막는 네모는 보지 않는다(다루의 통나무는 찬 물 칸 위로 구른다, 0373).
     pub fn is_solid_but(&self, p: Vec2, r: f32, skip: impl Fn(&Rect) -> bool) -> bool {
         if p.x - r < self.inner.x

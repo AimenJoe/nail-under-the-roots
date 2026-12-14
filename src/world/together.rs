@@ -297,7 +297,8 @@ impl World {
     }
 
     /// 함께 치기의 차기: 띄워 둔 적들을 보는 쪽으로 한 줄로 날린다(0267의 날리기 — 부딪는 적도 친다).
-    fn together_kick(&mut self, from: Vec2, dir: Vec2, deaths: &mut Vec<(Vec2, Kind)>) {
+    /// 벽 너머의 적은 차지 않는다(3차 QA, 0390): 플레이어에서 적까지 곧은 줄이 막히지 않아야 한다.
+    pub(super) fn together_kick(&mut self, from: Vec2, dir: Vec2, deaths: &mut Vec<(Vec2, Kind)>) {
         let p = self.player.pos;
         let mut any = false;
         let mut hits = Vec::new();
@@ -306,7 +307,8 @@ impl World {
                 && e.hittable()
                 && !e.is_boss()
                 && e.pos.distance(p) < t::TOGETHER_R + 16.0
-                && self.room.same_level(p, e.pos))
+                && self.room.same_level(p, e.pos)
+                && self.room.clear_line(p, e.pos))
             {
                 continue;
             }
@@ -366,7 +368,8 @@ impl World {
                 && !e.is_boss()
                 && e.last_hit_by != r.id
                 && e.pos.distance(at) < t::TOGETHER_ROLL_R
-                && self.room.same_level(at, e.pos))
+                && self.room.same_level(at, e.pos)
+                && self.room.clear_line(at, e.pos))
             {
                 continue;
             }

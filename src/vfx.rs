@@ -7,6 +7,11 @@
 
 use macroquad::prelude::*;
 
+/// 쓰러짐의 연기를 비춰 그리는 세기(0391).
+const SMOKE_ALPHA: f32 = 0.45;
+/// 받아치기 반짝 터짐의 비침(0394): 처음 두 칸이 꽉 찬 흰 원이라 맞선 두 몸을 다 덮었다.
+const PARRY_ALPHA: f32 = 0.55;
+
 /// 팩 폴더(assets 기준). 팩 압축 안의 경로 그대로.
 const GIGA: &str = "vendor/gigapack/Super Pixel Effects Gigapack (Free Version)/spritesheet";
 
@@ -15,6 +20,8 @@ pub enum Vfx {
     /// 마무리·강타·솟구치기의 충격(`directional_impact_001` 작은 판, 29×32 — 오른쪽을 향한다).
     Impact,
     /// 쓰러진 적에게서 피어오르는 연기(`directional_smoke_burst_001`, 20×32 — 위로).
+    /// 팩 그대로는 속이 찬 흰 덩어리가 0.7초 — "가격시 먼지 나는게 너무 시야를 가리는데?"(사장 2026-12-12, 0391) →
+    /// 반쯤 비치게(`alpha`), 더 빨리(0.47초).
     Smoke,
     /// 받아치기의 차가운 반짝 터짐(`round_sparkle_burst_001`, 32 — 드문 순간에만).
     Parry,
@@ -53,7 +60,8 @@ impl Vfx {
                 cell: 32.0,
                 cols: 21,
                 frames: 21,
-                fps: 30.0,
+                // 30 → 45(0391): 피었다 흩어지는 데까지 0.7초 → 0.47초.
+                fps: 45.0,
             },
             Vfx::Parry => Spec {
                 path: "Magic Bursts/round_sparkle_burst_001/round_sparkle_burst_001_small_blue",
@@ -88,6 +96,15 @@ impl Vfx {
             Vfx::Parry => 2,
             Vfx::Dizzy => 3,
             Vfx::Sap => 4,
+        }
+    }
+
+    /// 얼마나 비춰 그리나(0391). 쓰러짐의 연기와 받아치기 터짐(0394)만 반쯤 — 흰 덩어리가 곁의 몸과 바닥을 가렸다.
+    pub fn alpha(self) -> f32 {
+        match self {
+            Vfx::Smoke => SMOKE_ALPHA,
+            Vfx::Parry => PARRY_ALPHA,
+            _ => 1.0,
         }
     }
 
@@ -196,6 +213,9 @@ pub fn draw(v: Vfx, t: f32, c: Vec2, turn: u8, flip: bool, looped: bool, tint: C
     })
 }
 
+/// 충격 그림(Impact)의 터지는 면(점 동그라미)이 칸 가운데에서 화살 쪽으로 떨어진 거리(px, 32px 칸의 x≈27 — 0400).
+pub const IMPACT_FRONT: f32 = 11.0;
+
 /// 방향을 직각 넷 중 가까운 것으로(오른쪽 0, 아래 1, 왼쪽 2, 위 3 — 시계 방향 4분의 1 바퀴 수).
 pub fn quarter(dir: Vec2) -> u8 {
     if dir.x.abs() >= dir.y.abs() {
@@ -250,6 +270,18 @@ mod tests {
             assert!(s.cell <= 32.0, "{v:?}");
             assert!(s.frames > 0 && s.cols > 0 && s.fps > 0.0);
             assert!(v.dur() <= 1.2, "{v:?} {}", v.dur());
+        }
+    }
+
+    /// 쓰러짐의 연기는 둘레를 가리지 않는다(0391): 반쯤 비치고, 반 초 안에 흩어진다.
+    /// 받아치기 터짐도 반쯤 비친다(0394). 다른 그림은 그대로 짙다.
+    #[test]
+    fn kill_smoke_is_see_through_and_short() {
+        assert!(Vfx::Smoke.alpha() <= 0.5);
+        assert!(Vfx::Smoke.dur() <= 0.5, "{}", Vfx::Smoke.dur());
+        assert!(Vfx::Parry.alpha() <= 0.6);
+        for v in [Vfx::Impact, Vfx::Dizzy, Vfx::Sap] {
+            assert_eq!(v.alpha(), 1.0, "{v:?}");
         }
     }
 }

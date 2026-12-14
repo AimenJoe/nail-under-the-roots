@@ -9,7 +9,6 @@ impl App {
     /// 야영 자리의 물건(0356)을 썼다: 모닥불 = 쉬기, 좌판 깔개 = 포포의 좌판, 지도 돌 = 걷는 지도, 표지 = 마을로,
     /// 노란 끈 막대 = 건너가기. 0333의 쉬기 창 줄 하나하나가 물건 하나다.
     pub(super) fn use_camp(&mut self, camp: usize, thing: CampThing) {
-        self.rest_camp = camp;
         let site = self.world.adv.region.and_then(atlas::site_of_region);
         match thing {
             CampThing::Fire => {
@@ -40,11 +39,10 @@ impl App {
                     self.banter_said(b.id);
                 }
             }
-            CampThing::Hop => match self.hop_target() {
+            CampThing::Hop => match self.hop_target(camp) {
                 Some(c) => {
                     // 건너간 자리에서 쉰 것으로(체력·깰 자리) — 건너가기는 쉬기의 한 갈래다.
                     self.world.hop_to(c);
-                    self.rest_camp = c;
                     self.world.rest_at(c);
                     self.save_progress(true);
                     self.sfx.play(crate::sfx::Id::Heal);
@@ -74,15 +72,16 @@ impl App {
         }
     }
 
-    /// 건너갈 야영 자리: 이 지역의 샛길이 다 지도에 들어갔으면, 지금 자리 다음으로 쉬어 본 자리(차례로 돈다).
-    pub(super) fn hop_target(&self) -> Option<usize> {
+    /// 건너갈 야영 자리: 이 지역의 샛길이 다 지도에 들어갔으면, 서 있는 자리(`from`) 다음으로 쉬어 본 자리(차례로 돈다).
+    /// 앱이 따로 쥔 "마지막에 쓴 자리"로 세면 지역을 건넌 뒤 옛 지역의 번호로 세어 제자리를 가리키기도 했다(3차 QA, 0390).
+    pub(super) fn hop_target(&self, from: usize) -> Option<usize> {
         let site = self.world.adv.region.and_then(atlas::site_of_region)?;
         if !crate::errands::hops_here(site, &self.world.adv.lore) {
             return None;
         }
         let n = self.world.camps().len();
         (1..n)
-            .map(|k| (self.rest_camp + k) % n)
+            .map(|k| (from + k) % n)
             .find(|&c| self.camp_key(c).is_some_and(|k| self.profile.flag(&k)))
     }
 

@@ -408,5 +408,12 @@ if (ios) {
   window.addEventListener("keyup", route("keyup"), true);
 })();
 
-load("nail.wasm");
+// WebGL이 없으면 띄우지 않는다 — 로딩 화면이 이미 안내를 띄웠다(0385). 띄우면 번들이 영어 alert만 남기고 멈춘다.
+// 시작 오류 듣기는 번들을 읽은 뒤에 켠다(번들 끝의 알려진 잡음은 세지 않게).
+// 토스 안(nail-toss.js가 앞서 NAIL_TOSS를 켠다)에서는 바깥으로 나가는 "다른 방법으로 하기"를 뺀다 — 다시 시도만.
+if (window.NAIL_TOSS) { var nailOther = document.querySelector("#loading .note .other"); if (nailOther) nailOther.remove(); }
+if (!window.__nailNoGl) {
+  if (window.__nailLoading && window.__nailLoading.watch) window.__nailLoading.watch();
+  load("nail.wasm");
+}
 })();

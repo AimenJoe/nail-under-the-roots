@@ -123,9 +123,8 @@ impl App {
                 if on { ui::ACCENT } else { ui::TEXT },
             );
             let desc = (d.pick_text)(s);
-            for (k, l) in ui::wrap(ui, desc, r.w - 8.0 - hang, FONT_PX)
+            for (k, l) in ui::wrap_n(ui, desc, r.w - 8.0 - hang, FONT_PX, lines)
                 .iter()
-                .take(lines)
                 .enumerate()
             {
                 ui.text(
@@ -212,9 +211,8 @@ impl App {
         let c = fill(s.pick_clears, &[&clears]);
         ui.text(&c, box_r.x + 4.0, box_r.y + 3.0, FONT_PX, ui::TEXT_DIM);
         let desc = (d.pick_text)(s);
-        for (k, l) in ui::wrap(ui, desc, box_r.w - 8.0 - hang, FONT_PX)
+        for (k, l) in ui::wrap_n(ui, desc, box_r.w - 8.0 - hang, FONT_PX, 4)
             .iter()
-            .take(4)
             .enumerate()
         {
             ui.text(

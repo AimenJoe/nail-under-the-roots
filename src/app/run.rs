@@ -105,12 +105,12 @@ impl App {
     }
 
     /// 지금 런을 적는다(첫 시작 런만, 0080): 쉼터를 지난 런이면 쉼터·굴 어디서든(0259) — 자리는 마지막 쉼터, 길은 지난 칸까지,
-    /// 재화·가방은 지금 것. 가장 깊은 곳·필드(쉼터 전)·쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    /// 재화·가방은 지금 것. 자리는 `flow::run_saves_here`, 쓰러진 동안은 `World::can_checkpoint`가 막는다.
     pub(super) fn checkpoint_run(&mut self) {
         let w = &self.world;
         if !self.recording()
             || !super::flow::run_saves_here(w.adv.home, w.adv.place, w.adv.region.is_some())
-            || !w.player.is_alive()
+            || !w.can_checkpoint()
         {
             return;
         }

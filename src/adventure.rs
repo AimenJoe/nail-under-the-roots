@@ -511,6 +511,11 @@ impl World {
                 'n' if v.nail => w.neighbors.push(Npc::standing(Who::Nail, *at)),
                 _ => {}
             }
+            // 수수(0404): 모닥불 곁 방석 자리.
+            if *ch == 'n' && v.susu {
+                let seat = *at + crate::village::SUSU_SEAT;
+                w.neighbors.push(Npc::standing(Who::Susu, seat));
+            }
         }
         w.adv.marks = p.marks.clone();
         w.adv.village = Some(v);
@@ -547,6 +552,8 @@ impl World {
     }
 
     /// 이어하기(0259): 길을 적어 둔 칸까지 지난 것으로. 그 칸이 이 길에 없으면(형식이 어긋남) 처음부터.
+    /// 길 가운데서 이으면 쉼터에 서지 않고 곧장 길 지도 → 굴이라, `enter_camp`가 단 쉼터 도착 알림("체력이 가득 찼다")은
+    /// 걷는다 — 길 지도·내려가는 동안 멈춰 있다가 굴 안에서 떴다(4차 QA, `descend_to_node`와 같은 까닭).
     pub fn resume_route(&mut self, done: (usize, usize)) {
         let Some(r) = self.adv.route.as_mut() else {
             return;
@@ -554,6 +561,7 @@ impl World {
         if r.layers.get(done.0).is_some_and(|l| done.1 < l.len()) {
             r.at = Some(done);
             self.adv.route_done = Some(done);
+            self.juice.toast = None;
         }
     }
 
@@ -684,8 +692,9 @@ impl World {
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
         }
+        // 야영 물건(모닥불·좌판·지도 돌·표지·끈 막대)은 싸움 중에 쓰지 않는다(사장 "전부 막기", 0390) — 모닥불이면 끝없는 회복·저장이었다.
         if let Some((i, th)) = self.camp_near() {
-            return Some(Interact::Camp(i, th));
+            return (!self.threatened()).then_some(Interact::Camp(i, th));
         }
         // 2장 들판(0342): 사람에게 말 걸기, 읽을 것(포포가 읽는 동안은 없다).
         if self.adv.place == Place::Wild {
@@ -697,7 +706,8 @@ impl World {
             if self.keeper_calm_at().is_some_and(near) {
                 return Some(Interact::Meet(crate::lore::Folk::Dudu));
             }
-            if self.reading.is_none_or(|r| r.told) {
+            // 싸움 중에는 읽지 않는다(0390): 포포가 다 만질 때까지 손이 묶인다.
+            if self.reading.is_none_or(|r| r.told) && !self.threatened() {
                 if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
                     return Some(Interact::Read(i));
                 }
@@ -716,7 +726,13 @@ impl World {
         }
         let p = self.player.pos;
         let near = |q: Vec2| (q - p).length() < t::INTERACT_RADIUS;
-        if let Some(n) = self.neighbors.iter().find(|n| near(n.pos)) {
+        // 가장 가까운 이웃(모닥불 곁의 Naïl·수수처럼 둘이 가까이 설 때, 0404).
+        if let Some(n) = self
+            .neighbors
+            .iter()
+            .filter(|n| near(n.pos))
+            .min_by(|a, b| (a.pos - p).length().total_cmp(&(b.pos - p).length()))
+        {
             return Some(Interact::Talk(n.who));
         }
         if self
@@ -1219,6 +1235,23 @@ impl World {
         self.start_fade(Transition::Respawn);
     }
 
+    /// 쓰러진 채 런을 멈출 때(타이틀로·창 닫기, 0387): 깨어나는 전환 없이 쓰러짐을 바로 치른다 — 실뿌리 하나·길 새로 짜기·
+    /// 저장 지점에서 다시 섬. 앱이 그 뒤에 이어하기를 적는다. 전에는 쓰러진 동안 이어하기를 적지 않아(`can_checkpoint`)
+    /// 쓰러지기 전 글이 남았다 — 실뿌리가 풀리고, 그 글의 반딧불이 마을로 맡긴 것과 겹쳐 둘이 되었다.
+    pub fn settle_fall(&mut self) {
+        if self.player.is_alive() {
+            return;
+        }
+        self.adv.fade = None;
+        self.respawn_at_save();
+    }
+
+    /// 지금 런을 이어하기에 적을 수 있나(0387): 쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    /// 어느 자리에서 적는지는 앱의 `flow::run_saves_here`가 본다(쉼터·굴, 지역 들판).
+    pub fn can_checkpoint(&self) -> bool {
+        self.player.is_alive()
+    }
+
     fn touch_save(&mut self) -> bool {
         // 저장 지점 칸 가운데.
         let at = (self.player.pos / 16.0).floor() * 16.0 + vec2(8.0, 8.0);
@@ -1674,6 +1707,8 @@ impl World {
         self.player.pos = self.adv.save_pos;
         self.player.prev_pos = self.player.pos;
         if wild {
+            // 허공에 가라앉다 쓰러졌으면 그 가라앉기는 끝났다(0390): 쉰 자리에서 깬 뒤 밑동으로 떨어지지 않게.
+            self.air_fall = None;
             self.wild_respawn();
         }
         self.cave_woke();
@@ -1693,6 +1728,17 @@ impl World {
             (|s| s.toast_fall_root, 3.5)
         });
         self.snap_cam();
+    }
+
+    /// 싸움 중이라 곁의 일(읽기·야영 물건)을 공격 버튼에 주지 않는가(3차 QA, 0390): `fighting`이거나, 깨어난 적이
+    /// 쫓아올 거리(`ENEMY_AGGRO_RADIUS`) 안에 있다 — 들판의 적은 방에 갇히지 않아 `fighting`이 모른다.
+    pub fn threatened(&self) -> bool {
+        let p = self.player.pos;
+        self.fighting()
+            || self
+                .enemies
+                .iter()
+                .any(|e| e.alive && !e.asleep && e.pos.distance(p) < t::ENEMY_AGGRO_RADIUS)
     }
 
     /// 싸움 한가운데인가: 문이 잠긴 방이거나, 열린 싸움방(0321)의 적에게 쫓기고 있다. 이어하기 저장은 이때를 피한다.
@@ -2462,6 +2508,37 @@ mod tests {
         assert_eq!(odd.adv.route.as_ref().unwrap().at, None);
     }
 
+    /// QA 4차: 길 가운데서 적은 런을 이으면(`App::resume_run`과 같은 순서 — 쉼터를 다시 세우고 지난 칸까지 잇고 그때의 체력)
+    /// 곧장 길 지도가 열리고 고른 칸의 굴로 내려간다. `enter_camp`가 단 "뿌리 밑 쉼터. 체력이 가득 찼다." 알림이
+    /// 굴 안에서 뜨면 안 된다(체력도 가득이 아니다).
+    #[test]
+    fn route_resume_does_not_claim_camp_full_hp_inside_the_burrow() {
+        let camp = crate::i18n::Lang::Ko.strings().toast_camp;
+        let says_camp = |w: &World| {
+            w.juice
+                .toast
+                .is_some_and(|(tr, _)| tr(crate::i18n::Lang::Ko.strings()) == camp)
+        };
+        let mut w = World::field();
+        w.resume_camp(1, 0x0404, 0);
+        let first = w.adv.route.as_ref().unwrap().choices()[0];
+        let mut back = World::field();
+        back.resume_camp(1, w.adv_seed(), 0);
+        back.resume_route(first);
+        back.player.hp = 1;
+        let next = back.adv.route.as_ref().unwrap().choices()[0];
+        assert!(back.choose_node(next));
+        while back.adv.fade.is_some() {
+            back.adventure_pre();
+        }
+        assert_eq!(back.adv.place, Place::Dungeon, "굴 안에서 시작한다");
+        assert!(!says_camp(&back), "굴 안인데 쉼터 도착 알림이 남아 있다");
+        // 쉼터에서 잇는 건(길 칸 없음) 그대로 쉼터 — 거기선 체력이 가득이라 알림이 맞다.
+        let mut camp_only = World::field();
+        camp_only.resume_camp(1, w.adv_seed(), 0);
+        assert!(says_camp(&camp_only));
+    }
+
     /// 윙크(0327): 런의 첫 내려가기만 윙크하고, 다 덮인 뒤 `DIG_WINK_HOLD` 동안 깊이가 멈췄다가 흐른다. 둘째부터는 멈추지 않는다.
     #[test]
     fn only_the_first_descent_of_a_run_winks_and_holds_the_depth() {
@@ -2690,6 +2767,95 @@ mod tests {
             "포포의 응원도 주인을 건너뛰게 하지 않는다(0256)"
         );
         assert_eq!(w.adv.falls, t::RUN_LIVES - 1, "도움 모드에서는 세지 않는다");
+    }
+
+    /// 쓰러진 채 런을 멈춘다(타이틀로·창 닫기, 2차 QA, 0387): 쓰러진 동안에는 이어하기를 적을 수 없고, `settle_fall`이
+    /// 쓰러짐을 치른 뒤(실뿌리 하나, 저장 지점에서 다시 섬)에는 적을 수 있다 — 앱은 그 뒤에 적는다. 다시 서려는 전환이
+    /// 시작된 뒤에 나가도 한 번만 센다.
+    #[test]
+    fn leaving_while_fallen_pays_the_fall_first() {
+        let mut w = World::camp_start(1);
+        assert!(w.can_checkpoint());
+        w.inv.glowbugs = 7;
+        w.player.hp = 1;
+        w.player.take_damage(w.player.pos + vec2(10.0, 0.0), 5);
+        assert!(!w.player.is_alive());
+        assert!(!w.can_checkpoint(), "쓰러진 동안은 적지 않는다");
+        w.settle_fall();
+        assert!(w.player.is_alive());
+        assert!(w.can_checkpoint(), "치른 뒤에는 적을 수 있다");
+        assert_eq!(w.adv.falls, 1, "실뿌리 하나");
+        assert_eq!(
+            w.inv.glowbugs, 7,
+            "들고 있던 반딧불은 그대로(맡기기는 앱이)"
+        );
+        assert!(w.adv.fade.is_none());
+        // 살아 있으면 아무것도 하지 않는다.
+        w.settle_fall();
+        assert_eq!(w.adv.falls, 1);
+        // 확인을 눌러 깨어나는 전환이 시작된 뒤에 나가도 한 번만.
+        w.player.hp = 0;
+        w.player.state = crate::player::State::Dead;
+        assert!(!w.player.is_alive());
+        w.begin_respawn();
+        w.settle_fall();
+        assert_eq!(w.adv.falls, 2);
+        let idle = crate::input::Actions::default();
+        for _ in 0..400 {
+            w.tick(&idle);
+        }
+        assert_eq!(w.adv.falls, 2, "전환이 끝나도 다시 세지 않는다");
+    }
+
+    /// 쓰러진 뒤 다시 서려고 누른 확인(2차 QA, 0387): 키보드 확인은 공격 키(0280), 패드 확인 A는 기본 회피 버튼이라 같은 틱에
+    /// 공격·회피 버퍼에도 들어간다. 쓰러진 동안에도 버퍼에 담고 전환 동안 로직이 멈춰, 깨어난 첫 틱에 휘두르거나 굴렀다.
+    fn wake_after_restart_press(attack: bool, dodge: bool) -> Vec<crate::player::State> {
+        let mut w = World::field();
+        w.enemies.clear();
+        w.player.hp = 1;
+        w.player.take_damage(w.player.pos + vec2(10.0, 0.0), 5);
+        assert!(!w.player.is_alive());
+        let idle = crate::input::Actions::default();
+        for _ in 0..30 {
+            w.tick(&idle);
+        }
+        // 앱: 잠금이 풀린 뒤 확인을 누른 틱 — 이 입력도 월드 틱에 들어간 뒤 begin_respawn.
+        let press = crate::input::Actions {
+            attack,
+            dodge,
+            confirm: true,
+            ..Default::default()
+        };
+        w.tick(&press);
+        w.begin_respawn();
+        let mut seen = Vec::new();
+        for _ in 0..400 {
+            w.tick(&idle);
+            if w.adv.fade.is_none() && w.player.is_alive() && seen.len() < 30 {
+                seen.push(w.player.state);
+            }
+        }
+        assert!(w.player.is_alive());
+        seen
+    }
+
+    #[test]
+    fn restart_press_does_not_swing_or_dodge_after_waking() {
+        use crate::player::State;
+        let calm = wake_after_restart_press(false, false);
+        assert!(calm.iter().all(|s| *s == State::Free), "{calm:?}");
+        let kb = wake_after_restart_press(true, false);
+        assert!(
+            kb.iter().all(|s| *s == State::Free),
+            "키보드 확인(공격 키)으로 다시 서면 깨어나자마자 휘두른다: {:?}",
+            &kb[..4]
+        );
+        let pad = wake_after_restart_press(false, true);
+        assert!(
+            pad.iter().all(|s| *s == State::Free),
+            "패드 확인(회피 버튼)으로 다시 서면 깨어나자마자 구른다: {:?}",
+            &pad[..4]
+        );
     }
 
     #[test]
@@ -3591,6 +3757,82 @@ mod tests {
         assert_eq!(w2.interactable(), Some(Interact::Talk(Who::Susu)));
         let w = World::camp_start(2);
         assert!(!w.neighbors.iter().any(|n| n.who == Who::Susu));
+    }
+
+    /// QA 4차(0404): 마을 뿌리 길은 첫 쉼터를 지나쳐(0259) 쓰러지지 않는 런은 첫 쉼터의 수수를 못 만났다.
+    /// 부탁할 차례·부탁이 열린 동안 수수는 마을 모닥불 곁에 온다 — 부탁을 듣고, 찾아 온 것을 돌려줄 수 있다.
+    #[test]
+    fn susu_is_reachable_on_a_run_that_never_falls() {
+        use crate::profile::{key, Profile};
+        use crate::quests::{self, Step, SUSU};
+        // 마을 뿌리 길에서 칸을 골라 내려가면 첫 쉼터에 서지 않는다(전제).
+        let mut v = World::village(crate::village::State::default());
+        v.preview_first_route(0x5050, false);
+        let at = v.adv.route.as_ref().unwrap().choices()[0];
+        let mut w = World::field();
+        w.open_glade();
+        w.skip_glade_boss();
+        assert!(w.descend_to_node(0x5050, at));
+        while w.adv.fade.is_some() {
+            w.adventure_pre();
+        }
+        assert_eq!(w.adv.place, Place::Dungeon, "첫 쉼터에 서지 않고 굴로 곧장");
+        // 기록: 튜토리얼·보리까지 — 수수의 부탁이 아직 없다.
+        let mut p = Profile::default();
+        p.set(key::TUTORIAL);
+        p.set(key::BORI_BACK);
+        let village = |p: &Profile| {
+            World::village(crate::village::State::of(
+                p,
+                crate::equipment::Character::Mole,
+            ))
+        };
+        let susu_at = |w: &World| {
+            w.neighbors
+                .iter()
+                .find(|n| n.who == Who::Susu)
+                .map(|n| n.pos)
+        };
+        // 부탁할 차례: 마을 모닥불 곁에 와 있고, 곁에서 말을 걸면 수수(가까이 선 Naïl 자리보다 가까운 쪽).
+        let mut w = village(&p);
+        let seat = susu_at(&w).expect("부탁할 차례엔 마을에 수수");
+        w.player.pos = seat + vec2(6.0, 4.0);
+        assert_eq!(w.interactable(), Some(Interact::Talk(Who::Susu)));
+        assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Ask)));
+        quests::advance(&mut p, SUSU, Step::Ask);
+        // 열린 동안: 다른 이웃은 부탁하지 않는다 — 수수는 마을에 남아 돌려받을 수 있다.
+        assert_eq!(quests::talk(Who::Popo, &p), None, "한 번에 하나");
+        assert!(susu_at(&village(&p)).is_some(), "찾는 동안에도 마을에");
+        p.set(&quests::key_of(SUSU, quests::FOUND));
+        assert!(
+            susu_at(&village(&p)).is_some(),
+            "찾아 왔으면 마을에서 돌려준다"
+        );
+        assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Thanks)));
+        quests::advance(&mut p, SUSU, Step::Thanks);
+        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로, 막혀 있던 다른 이웃의 부탁이 풀린다.
+        let after = village(&p);
+        assert!(susu_at(&after).is_none(), "돌려준 뒤엔 오지 않는다");
+        assert!(after.adv.village.as_ref().unwrap().traces[SUSU], "방석");
+        assert_eq!(quests::talk(Who::Popo, &p), Some((quests::POPO, Step::Ask)));
+    }
+
+    /// 0404: 다른 이웃의 부탁이 열려 있으면 수수는 마을에 오지 않는다(어차피 부탁하지 않는다). 튜토리얼 전에도 없다.
+    #[test]
+    fn susu_stays_away_while_another_request_is_open() {
+        use crate::profile::{key, Profile};
+        use crate::quests::{self, Step};
+        let mut p = Profile::default();
+        assert!(!quests::susu_visits_village(&p), "튜토리얼 전");
+        p.set(key::TUTORIAL);
+        assert!(quests::susu_visits_village(&p));
+        quests::advance(&mut p, quests::POPO, Step::Ask);
+        assert!(!quests::susu_visits_village(&p), "포포의 부탁이 열려 있다");
+        let v = World::village(crate::village::State::of(
+            &p,
+            crate::equipment::Character::Mole,
+        ));
+        assert!(!v.neighbors.iter().any(|n| n.who == Who::Susu));
     }
 
     /// 보물 상자는 닿아도 열리지 않고, 곁에서 확인 버튼(`Interact::Chest`)으로 연다. 열린 상자는 다시 묻지 않는다.

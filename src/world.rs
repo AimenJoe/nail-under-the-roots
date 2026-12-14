@@ -354,6 +354,8 @@ pub struct World {
     pub biome_by_wave: bool,
     pub wave: u32,
     pub time: f32,
+    /// 이 지역에 들어선 시각(`time` 기준, 0390). `take_way`는 시계를 옮기니(그림이 이어지게) "들어선 지"는 이것으로 잰다.
+    pub here_since: f32,
     /// 이번 틱의 공격 히트박스(디버그 표시용).
     pub last_strike: Option<Strike>,
     respawn_timer: f32,
@@ -513,6 +515,7 @@ impl World {
             biome_by_wave: true,
             wave: 0,
             time: 0.0,
+            here_since: 0.0,
             last_strike: None,
             respawn_timer: t::WAVE_RESPAWN_DELAY,
             run_rumble: false,
@@ -583,6 +586,13 @@ impl World {
             a
         };
         // 포포가 읽는 동안(0342)은 곁에 서서 기다린다 — 만지기가 끝나면(말이 열린다) 다시 움직인다.
+        // 그 사이 적이 깨어 다가오면 읽기를 그만둔다(0390): 서서 맞지 않게.
+        if self.reading.is_some_and(|r| !r.told) && self.threatened() {
+            self.reading = None;
+            if let Some(n) = self.npc.as_ref() {
+                self.trail.rejoin(n.pos);
+            }
+        }
         let a = if self.reading.is_some_and(|r| !r.told) {
             &still
         } else {
@@ -1072,13 +1082,15 @@ impl World {
                     burst(&mut self.juice.fx, p, 10, DIRT, 110.0);
                     self.juice.feel.add_trauma(t::ROLL_SHAKE);
                 }
+                // 굴러 박기가 벽에 튕김(0395): 몸 가운데가 아니라 벽에 닿은 자리에서, 흙은 벽에서 바깥으로.
                 player::Event::RollWall => {
                     self.stats.slams += 1;
-                    let p = self.player.pos;
+                    let n = self.player.wall_normal;
+                    let p = self.player.pos - n * self.player.radius();
                     self.juice.audio.play(sfx::Id::WallHit);
                     self.juice.feel.add_trauma(t::ROLL_WALL_SHAKE);
-                    self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, DIRT));
-                    burst(&mut self.juice.fx, p, 12, DIRT, 120.0);
+                    self.juice.fx.push(ring(p, 2.0, 12.0, 0.18, DIRT));
+                    spray(&mut self.juice.fx, p, n, 10, DIRT, 120.0);
                     clods(&mut self.juice.fx, p, 4, DIRT, 90.0);
                 }
                 // 등딱지 튕김은 맞기 판정(플레이어 틱 뒤)에서 월드가 바로 소리·효과를 낸다(`shell_bounce`).
@@ -1148,6 +1160,7 @@ impl World {
         let ppos = self.player.pos;
         let mut got = Vec::new();
         let pull = t::LOOT_MAGNET_MAX_SPEED * dt;
+        let room = &self.room;
         self.pickups.retain_mut(|p| {
             p.age += dt;
             // 막 떨어진 것은 잠깐 줍지 않는다(떨어지는 걸 보게, 떨어진 것과 같은 규칙).
@@ -1157,7 +1170,10 @@ impl World {
             let to = ppos - p.pos;
             let d = to.length();
             if d < t::LOOT_MAGNET_RADIUS && d > 0.0 {
+                // 반딧불처럼 벽에 막힌다(0388) — 전에는 벽을 보지 않고 곧게 끌려와 한 칸 벽 너머의 무기가 벽을 뚫고 주워졌다.
+                let from = p.pos;
                 p.pos += to / d * pull.min(d);
+                room.sweep_circle(from, &mut p.pos, 2.0);
             }
             if (p.pos - ppos).length() <= t::PICKUP_RADIUS {
                 got.push((p.pos, p.item));
@@ -1601,12 +1617,15 @@ impl World {
             };
             // 겹친 만큼을 반반 나눠 밀린다. 보스는 밀리지 않고 플레이어가 막힌다.
             let overlap = min - dist2.sqrt();
+            // 보스와 겹치면 플레이어 몫이 한 칸 가까이(몸 반지름 둘의 합까지) 되어, 한 번에 옮기고 밀면 벽 속에 박히거나
+            // 한 칸 벽 너머로 나갔다 — 넉백처럼 나눠 옮긴다(`sweep_circle`, 0381과 같은 계열, 0387).
             let share = if e.is_boss() { 0.0 } else { 0.5 };
+            let (e_from, p_from) = (e.pos, pp);
             e.pos += dir * overlap * share;
             pp -= dir * overlap * (1.0 - share);
             let r = e.radius();
-            self.room.resolve_circle(&mut e.pos, r);
-            self.room.resolve_circle(&mut pp, pr);
+            self.room.sweep_circle(e_from, &mut e.pos, r);
+            self.room.sweep_circle(p_from, &mut pp, pr);
         }
         self.player.pos = pp;
     }

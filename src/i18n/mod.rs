@@ -349,7 +349,7 @@ strings! {
     // 저장 슬롯(docs/decisions/0078)
     title_continue, title_new, slot_overwrite, slot_name, slot_empty, slot_summary, slot_summary_start, slot_resting, slot_erase, slot_erase_again, slots_hint,
     // 설정
-    settings, set_sound, set_music, set_shake, set_flash, set_rumble, set_home, set_home_d, set_effects, set_debug, set_language, set_back, on, off, settings_hint,
+    settings, set_sound, set_music, set_shake, set_flash, set_rumble, set_home, set_home_d, set_effects, set_debug, set_language, set_back, on, off, settings_hint, settings_hint_web,
     // 일시정지
     tab_menu, tab_status, tab_talents, tab_bag, tab_journal, tab_map, tab_hint,
     pm_resume, pm_restart, pm_settings, pm_title, pm_restart_ask, pm_title_ask, ask_cancel,
@@ -393,7 +393,7 @@ strings! {
     // 이야기 컷씬: 오프닝·보리·모모·엔딩(docs/decisions/0037, 0039)
     name_mom, name_halmae, name_momo, op_n1, op_n2, op_n3, op_mom_1, op_mom_2, bori_free, momo_r1, momo_r2, momo_r3, momo_r4, momo_r5, half_1, half_2, half_3, half_4, half_5, true_1, true_2, true_3, true_4, epi_1, epi_2, epi_clover,
     // 다회차: 앨범·도움 모드·기록 지우기·깨어날 때 한마디(docs/decisions/0041)
-    title_album, album_count, album_hint, album_close, set_assist, ast_resist, ast_resist_d, ast_scaling, ast_go_on, ast_go_on_d, ast_tells, ast_tells_d, ast_parry, ast_parry_d, set_erase, set_erase_confirm, ret_first, ret_roots, ret_bori, ret_assist, ret_ten, run_again, run_again_bori,
+    title_album, album_count, album_hint, album_close, album_hint_touch, album_close_touch, set_assist, ast_resist, ast_resist_d, ast_scaling, ast_go_on, ast_go_on_d, ast_tells, ast_tells_d, ast_parry, ast_parry_d, set_erase, set_erase_confirm, ret_first, ret_roots, ret_bori, ret_assist, ret_ten, run_again, run_again_bori,
     // 런의 끝(docs/decisions/0042)
     node_deepest, node_deepest_desc, run_after_half, deep_sub, deep_1, deep_goal, deep_k1, deep_k2, deep_k3, deep_last, deep_final_hint, deep_wrap, deep_sleep,
     // 실뜨기(docs/decisions/0043)
@@ -416,7 +416,7 @@ strings! {
     // 이웃 말 걸기(docs/decisions/0051)
     bori_t_momo, bori_t_halmae, bori_t_falls, bori_t_tree, momo_t_deep, momo_t_bori,
     // 도토(docs/decisions/0052)
-    mob_doto, mob_doto_lore, mob_doto_atk, mob_doto_tip, name_doto, doto_meet_1, doto_meet_1b, doto_b1, doto_b2, doto_b3, doto_b4, doto_b5, doto_b6, doto_memory, doto_v1, doto_v2, doto_v3, bori_t_doto, momo_t_doto, popo_doto, sig_venom_d, sig_venom, sig_thorns, sig_thorns_d, sig_split, sig_split_d, tree_path, tree_short, tree_pick_other, tree_always, tree_on_far, tree_off_far, jg_doto, jg_doto_d, jg_true, jg_true_d,
+    mob_doto, mob_doto_lore, mob_doto_atk, mob_doto_tip, name_doto, doto_meet_1, doto_meet_1b, doto_b1, doto_b2, doto_b3, doto_b4, doto_b5, doto_b6, doto_memory, doto_v1, doto_v2, doto_v3, bori_t_doto, momo_t_doto, popo_doto, sig_venom_d, sig_venom, sig_thorns, sig_thorns_d, sig_split, sig_split_d, tree_path, tree_path_one, tree_short, tree_pick_other, tree_always, tree_on_far, tree_off_far, jg_doto, jg_doto_d, jg_true, jg_true_d,
     // 수수(docs/decisions/0053)
     name_susu, susu_1, susu_2, susu_3, susu_4, susu_5, susu_v1, susu_v2, susu_v3, susu_v3_open, jg_susu, jg_susu_d,
     // 진행을 따르는 이웃 말 더(docs/decisions/0053)

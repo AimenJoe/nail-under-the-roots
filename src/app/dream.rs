@@ -233,10 +233,7 @@ impl App {
         ui.panel(panel, Some(s.dream_title));
         self.close_button(ui, panel);
         let mut y = panel.y + 20.0;
-        for l in ui::wrap(ui, s.dream_intro, panel.w - 16.0, FONT_PX)
-            .iter()
-            .take(2)
-        {
+        for l in ui::wrap_n(ui, s.dream_intro, panel.w - 16.0, FONT_PX, 2).iter() {
             ui.text(l, panel.x + 8.0, y, FONT_PX, ui::TEXT_DIM);
             y += 13.0;
         }

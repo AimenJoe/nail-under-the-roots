@@ -337,6 +337,10 @@ pub extern "C" fn focus(has_focus: bool) {
             event_handler.window_restored_event();
         } else {
             event_handler.window_minimized_event();
+            // Naïl(0389): 숨은 탭은 requestAnimationFrame이 멈춰, 앱이 사건을 다음 프레임(탭을 다시 열 때)에야 봤다 —
+            // 일시정지·저장이 그때까지 밀렸다. 여기서 한 프레임을 바로 돌려 지금 일시정지하고 적게 한다.
+            event_handler.update();
+            event_handler.draw();
         }
     });
 }

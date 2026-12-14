@@ -144,7 +144,8 @@ impl Tutorial {
                         // 이미 무기가 있으면(개발 시나리오) 줍기를 건너뛴다.
                         self.enter_attack(w);
                     } else {
-                        let p = ahead(w, 40.0);
+                        // 자석 거리(`LOOT_MAGNET_RADIUS` 44) 밖에 떨어뜨린다(0392): 40이면 떨어지자마자 끌려와 줍기를 건너뛰었다.
+                        let p = clear_spot(w, WEAPON_DROP_DIST, WEAPON_DROP_MIN);
                         w.pickups.push(Pickup::new(
                             p,
                             crate::world::Gift::Weapon(Character::Mole.starting_weapon()),
@@ -285,7 +286,9 @@ impl Tutorial {
     }
 
     fn enter_attack(&mut self, w: &mut World) {
-        spawn_dummy(w);
+        // 첫 허수아비는 무기를 주운 자리에서 떨어진 데에(0392): 획득 창이 닫히자마자 코앞에 서 있지 않게.
+        let p = clear_spot(w, FIRST_DUMMY_DIST, FIRST_DUMMY_MIN);
+        w.spawn_enemy(Kind::Dummy, p);
         self.say(&[(|s| s.popo_combo, Face::Happy, Some(Act::Attack))]);
         self.enter(Stage::Attack, w.stats.finisher_hits);
     }
@@ -323,7 +326,12 @@ fn clear_kind(w: &mut World, k: Kind) {
 
 /// 플레이어 앞 `dist` 지점(방 안으로 잘라서).
 fn ahead(w: &World, dist: f32) -> Vec2 {
-    let mut p = w.player.pos + w.player.facing * dist;
+    ahead_toward(w, w.player.facing, dist)
+}
+
+/// 플레이어에서 `dir` 쪽 `dist` 지점(방 안으로 잘라서).
+fn ahead_toward(w: &World, dir: Vec2, dist: f32) -> Vec2 {
+    let mut p = w.player.pos + dir * dist;
     // 필드는 지도 전체가 inner라 화면(카메라) 안으로 자른다.
     let r = if w.room.grid.is_some() {
         Rect::new(w.adv.cam.x + 16.0, w.adv.cam.y + 32.0, 288.0, 132.0)
@@ -333,6 +341,33 @@ fn ahead(w: &World, dist: f32) -> Vec2 {
     p.x = p.x.clamp(r.x + 20.0, r.right() - 20.0);
     p.y = p.y.clamp(r.y + 20.0, r.bottom() - 20.0);
     p
+}
+
+/// 첫 무기를 떨어뜨리는 거리와, 화면 끝에 잘려도 지켜야 할 가장 가까운 거리(0392). 자석 거리 44보다 넉넉히 멀다.
+const WEAPON_DROP_DIST: f32 = 88.0;
+const WEAPON_DROP_MIN: f32 = 68.0;
+/// 첫 허수아비(줍고 난 뒤)의 거리. 다시 세우는 허수아비(`spawn_dummy`)는 그대로 56.
+const FIRST_DUMMY_DIST: f32 = 80.0;
+const FIRST_DUMMY_MIN: f32 = 60.0;
+
+/// 바라보는 쪽 `dist` 지점. 벽 앞에서 멈추고(걸어서 닿게) 화면·방 끝에 잘려 `min`보다 가까워지면 옆(±45°·±90°)·뒤로
+/// 돌려 본다 — 그래도 없으면 가장 먼 것.
+fn clear_spot(w: &World, dist: f32, min: f32) -> Vec2 {
+    let face = w.player.facing.normalize_or(vec2(1.0, 0.0));
+    let mut best = (w.player.pos, 0.0);
+    for deg in [0.0f32, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0] {
+        let dir = Vec2::from_angle(deg.to_radians()).rotate(face);
+        let open = w.room.ray_len(w.player.pos, dir, 8.0, dist);
+        let p = ahead_toward(w, dir, open);
+        let d = (p - w.player.pos).length();
+        if d >= min {
+            return p;
+        }
+        if d > best.1 {
+            best = (p, d);
+        }
+    }
+    best.0
 }
 
 /// 허수아비는 바로 앞에. 걷다 보면 부딪히는 거리.
@@ -409,6 +444,86 @@ mod tests {
         assert!(tu.is_done());
         assert!(!w.no_damage);
         assert!(tu.hint().is_none());
+    }
+
+    /// 첫 무기는 자석 거리 밖에 떨어져 걸어가 줍고(0392), 첫 허수아비는 주운 자리에서 떨어져 선다. 벽·화면 끝 쪽을 봐도.
+    #[test]
+    fn first_weapon_lands_outside_the_magnet_and_the_dummy_stands_apart() {
+        for facing in [
+            vec2(1.0, 0.0),
+            vec2(-1.0, 0.0),
+            vec2(0.0, -1.0),
+            vec2(0.0, 1.0),
+            vec2(0.7, -0.7),
+        ] {
+            let mut w = World::empty();
+            w.player.armed = false;
+            let mut tu = Tutorial::new(&mut w);
+            // 방 가장자리 쪽으로 걸어 나간 자리에서.
+            w.player.pos += facing * 60.0;
+            w.player.facing = facing;
+            tu.update(&mut w, 0.1);
+            assert_eq!(tu.stage, Stage::Pickup, "{facing:?}");
+            let weapon = w.pickups.last().expect("무기가 떨어진다").pos;
+            let d = (weapon - w.player.pos).length();
+            assert!(
+                d > crate::tuning::LOOT_MAGNET_RADIUS + 16.0,
+                "{facing:?}: 무기가 {d}px — 자석 거리 안이면 바로 끌려온다"
+            );
+            // 걸어가서 주웠다.
+            w.player.pos = weapon;
+            w.pickups.clear();
+            w.player.armed = true;
+            tu.update(&mut w, 0.1);
+            assert_eq!(tu.stage, Stage::Attack, "{facing:?}");
+            let dummy = w
+                .enemies
+                .iter()
+                .find(|e| e.kind == Kind::Dummy && e.alive)
+                .expect("허수아비")
+                .pos;
+            let d = (dummy - w.player.pos).length();
+            assert!(d >= 48.0, "{facing:?}: 허수아비가 {d}px — 주운 자리 코앞");
+        }
+    }
+
+    /// 실제 첫 시작(필드, 오프닝 뒤 (40, 90))에서도: 무기는 벽 밖·자석 거리 밖, 걸어서 닿는 곳에 떨어진다(0392).
+    #[test]
+    fn first_weapon_in_the_real_field_is_walkable_and_outside_the_magnet() {
+        for facing in [
+            vec2(1.0, 0.0),
+            vec2(0.0, 1.0),
+            vec2(0.0, -1.0),
+            vec2(-1.0, 0.0),
+        ] {
+            let mut w = World::field();
+            w.player.armed = false;
+            w.player.pos = vec2(40.0, 90.0);
+            w.snap_cam();
+            let mut tu = Tutorial::new(&mut w);
+            let walked = w.player.pos + facing * 45.0;
+            if w.room.is_solid(walked, 6.0) {
+                continue;
+            }
+            w.player.pos = walked;
+            w.player.facing = facing;
+            w.snap_cam();
+            tu.update(&mut w, 0.1);
+            let weapon = w.pickups.last().expect("무기").pos;
+            let d = (weapon - w.player.pos).length();
+            assert!(
+                d > crate::tuning::LOOT_MAGNET_RADIUS + 16.0,
+                "{facing:?}: {d}px"
+            );
+            assert!(
+                !w.room.is_solid(weapon, 4.0),
+                "{facing:?}: 벽 속 {weapon:?}"
+            );
+            let reach = w
+                .room
+                .ray_len(w.player.pos, (weapon - w.player.pos) / d, 6.0, d);
+            assert!(reach >= d - 1.0, "{facing:?}: 곧게 걸어 닿는다");
+        }
     }
 
     /// 맞혀야 넘어가는 단계에서 과녁을 다 없애도 다시 나와 막히지 않는다(0207).

@@ -144,8 +144,172 @@ bottle cap / both puffed up, chattering with beaks open / one with wings spread 
 Never draw brown or green as the main color.
 ```
 
+### 받은 것(2026-12-11, ✦ 지움)
+- 2-1 → `sprites/hami_concepts.png`, 2-2 → `sprites/magpie_concepts.png`: 여섯 안씩 왔다. 아래 "고른 안".
+- 4-1 → `sprites/canopy_big_v1.png`: 다섯 다 프롬프트대로(집·넘어진 바구니와 줄 똬리·옛 승강대 틀·새 바구니·둥지). `canopy_ai.py`로 옮기는 것은 아직.
+- 4-3 → `sprites/canopy_small_v1.png`: 다섯 다 프롬프트대로(쇠고리·병뚜껑·씨앗 꼬리표·방울·까치 고리). 씨앗 꼬리표는 밝은 갈색이라 나무껍질 위에서 읽히는지는 옮길 때 본다.
+- 5 → `illust/canopy_top.png`: 언덕·물빛·둥근 터·구석의 둥지가 다 있다. `ai_illust.py`로 옮기는 것은 아직.
+- 3-1~3-4 하미 넷(같은 날, ✦ 지움): 시트 `sprites/hami_v1.png`(여섯 칸 다 프롬프트대로 — 놀람·활공에서 비막이 넓게 펴진다),
+  걷기 영상 `sprites/hami_walk_v1.gif`(30칸, 제자리 걸음 — 첫 칸 그림 없이 만들었지만 시트와 같은 몸이다, 영상은 ✦가 남은 채 두고
+  `walk_ai.CLIPS`의 상자로 피한다), 캐릭터 시트 `sheets/hami.png`, 초상화 넷 `sheets/hami_portraits_v1.png`.
+  귀 끝 흰 털은 캐릭터 시트·초상화에만 작게 있고 게임 시트 크기에서는 안 보인다 — 어른 티는 말투로 충분해 다시 받지 않는다.
+  초상화는 고친 그림(n 1.91)이라 메우기가 밧줄 끝 외곽선을 번지게 해서 `strip_logo.py` `BLEND_ONLY`에 넣었다(바탕에 옅은 별 자국이 남는다 — 초상화 바탕은 잘라 낸다).
+  게임에 옮기는 것(`neighbors_ai.py`·`ai_portraits.py`)은 아직.
+- 3-5~3-8 마리·모리 넷(같은 날, ✦ 지움): 시트 `sprites/magpie_v1.png`(마리)·`magpie_v1b.png`(모리) 아홉 칸씩, 캐릭터 시트 `sheets/magpies.png`,
+  초상화 넷 `sheets/magpie_portraits_v1.png`. 36px로 줄여도 쇠고리·병뚜껑으로 둘이 갈린다. 병뚜껑은 시트에서 밀짚빛 모자처럼 보이지만(초상화에서는 톱니 뚜껑) 표시로는 충분하다.
+  아홉째 칸(다침)만 둘 다 왼쪽을 보고 와서, 명진 말대로 원본에서 그 칸만 좌우를 뒤집었다(2026-12-11). 이제 아홉 칸 다 오른쪽을 본다. 셋째 칸(깡충)은 발이 땅에 닿아 있어 걷기로 쓴다.
+  초상화는 별이 둘이었다(제자리 하나 + 오른쪽 아래 끝에 하나 더). 제자리 것은 `strip_logo.py`로, 끝의 것은 칸 바탕(고른 빛)이라 바탕색으로 메웠다.
+  게임에 옮기는 것(`mobs_ai.py` 또는 주인용 표·`ai_portraits.py`)은 아직.
+- 4-2 → `sprites/canopy_rope_v1.png`(같은 날, ✦ 지움): 다섯 다 프롬프트대로(가로 다리·세로 다리·말뚝 풀림·묶임·막힌 속길). 세로 다리는 사다리처럼 보인다. `canopy_ai.py`로 옮기는 것은 아직.
+- 1 잡몹 셋은 2026-12-11 챕터2 작업 중에 받았으나 레포에 올라가지 않았다 — 그 작업을 이어 할 때 다시 받는다.
+
+### 고른 안(Claude 정함 2026-12-11 — 0331, 게임 크기 시안으로)
+하미를 26px·까치 한 쌍을 36px로 줄여 나무껍질빛·이끼빛 바탕에 나란히 놓고 골랐다(시안은 대화로 보임).
+| | 고른 것 | 까닭 | 바꾸려면 |
+|---|---|---|---|
+| 하미 | **① 작고 둥근 몸 + 둥근 모자 + 어깨에 멘 줄** | 26px에서 남색 모자 하나가 머리 윤곽을 만들어 나무껍질·이끼 어느 바닥에서도 떠오른다. 어깨 줄이 "바구니지기"를 말한다. 어른인 티는 ③의 귀 끝 흰 털을 빌려 2단계에서 더한다(③을 통째로 쓰지 않은 것은 흰 털이 작게 줄면 반짝이 효과처럼 보여서). ④의 갈대 조끼는 갈색이 몸을 덮어 나무껍질에 묻혔고, ⑥은 비막이 가장 잘 보이지만 소품이 없어 하미가 누구인지 안 읽혔다 | 아래 프롬프트의 첫 첨부를 다른 안으로(`hami_concepts.png`에서 잘라 `ref/ref_hami_pick.png`) |
+| 마리와 모리 | **④ 쇠고리 목걸이(왼쪽) · 병뚜껑 모자(오른쪽)** | 36px에서도 둘이 한눈에 갈리는 표시가 가장 또렷하다(머리 위 병뚜껑, 목의 회색 고리). 표시가 이야기의 물건 그대로다 — 쇠고리는 둥지에 엮은 승강대 고리, 병뚜껑은 흥정 값(C-7 "병뚜껑 둘"). 고리를 감싸는 쪽이 마리("튼튼해서 주운 거야"), 병뚜껑 값을 부르는 쪽이 모리. ⑤도 갈리지만 이마의 흰 털이 작게 줄면 반짝이처럼 보였다 | 같음(`ref/ref_magpie_pick.png`) |
+
 ## 3. 2단계 시트(고른 안으로)
-고른 안이 오면 여기에 칸마다 통째로 쓴다(물가 숲 3장과 같은 꼴 — 칸마다 새 대화, 첨부는 적힌 차례대로).
+**프롬프트는 칸마다 통째로 복사해 붙인다** — 다른 칸을 고쳐 쓰라는 칸은 없다. 칸마다 새 대화, 첨부는 적힌 차례대로.
+
+### 3-1. 하미 시트 → `sprites/hami_v1.png` — **받음(2026-12-11)**
+게임 칸 32(키 약 26px). 새 대화. 첨부: ① `sprites/ref/ref_hami_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Redraw the flying squirrel from the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of
+the second attached image (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left).
+The second image is only a style reference: do not draw those animals. Keep Hami's design exactly as in the first
+image (pale silver-grey fur, snow-white belly, HUGE round dark eyes with a white highlight, the small round slate-blue
+cap, the thick cream rope worn across the body from one shoulder, the wide flat fluffy tail). Add one thing: short
+white tufts of fur at the tips of both ears, because Hami is an elder. Show the loose furry gliding membrane as a
+soft wide flap of fur between the front and back paws at the sides. Draw the rope, the ear tufts and the tail THICK
+(at least 2-3 pixel blocks), because the game shrinks the sheet a lot. Never brown or green as the main color.
+
+2 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no branches, no effects. Every frame the same character size and the same pixel block size, facing right
+in a 3/4 top-down view, feet on the same baseline.
+Row 1: (1) idle: standing calmly, paws folded in front; (2) idle breathing: body 1 pixel lower;
+       (3) talking: one paw raised and open, calm and polite.
+Row 2: (1) sighing: eyes half closed, shoulders and ears dropped, tail drooping; (2) surprised: eyes wide, both
+       front paws thrown up so the gliding membrane opens wide like a cape; (3) gliding: seen from the side, all four
+       legs stretched out wide, the membrane spread flat like a square kite, the tail streaming behind.
+```
+
+### 3-2. 하미 걷기 영상 → `sprites/hami_walk_v1.gif` — **받음(2026-12-11)**
+새 대화(영상). 첫 칸으로 넣을 그림: `sprites/ref/ref_hami_walk_first.png`(3-1에서 받은 시트의 서기 칸을 마젠타 16:9 판 가운데에 두 배로 — 시트가 오면 Claude가 만든다).
+```
+Keep the camera fixed. Keep the flying squirrel's size, proportions, colors and pixel art style exactly as in the
+first frame, always seen from the side, facing right. The flying squirrel walks in place: small calm unhurried steps,
+one foot then the other, the round cap and the rope across its body staying in place, the wide flat tail swaying
+gently behind. Plain magenta background, no camera movement, no zoom, no extra objects, no text, no branches.
+3 seconds, a smooth loop.
+```
+
+### 3-3. 하미 캐릭터 시트 → `sheets/hami.png` — **받음(2026-12-11)**
+새 대화. 첨부: ① `sprites/ref/ref_hami_pick.png` ② `sheets/popo.png`(그림체만).
+```
+Create a character reference sheet for a cozy pixel-art game: the flying squirrel from the first attached image,
+standing, shown from the front and from a three-quarter view side by side on a plain light background (#E8E0D0),
+full body, same proportions and colors as the first image. Hami: a Japanese dwarf flying squirrel, the keeper of the
+lift basket in a village built high in the branches of giant trees, with soft pale silver-grey fur, a snow-white
+belly, HUGE round dark eyes, small rounded ears with short white tufts at the tips (an elder), a loose furry gliding
+membrane between the front and back paws, a wide flat fluffy tail, a small round slate-blue cap and a thick cream
+rope worn across the body from one shoulder. Calm, polite and a little slow to speak, easy to like. Use the second
+attached image only as a style reference for line, palette and pixel density: clean dark plum outline, fur drawn as
+a few big soft shapes with 3-4 flat shades (not many thin spikes, no noisy texture), a clean face. Take Hami's
+design only from the first image. Never brown or green as the main color. A clean, wordless image with no title,
+labels or color swatches. Aspect ratio 16:9.
+```
+
+### 3-4. 하미 초상화 넷 → `sheets/hami_portraits_v1.png` — **받음(2026-12-11)**
+새 대화. 첨부: ① 3-3에서 받은 `sheets/hami.png` 하나만.
+```
+Using the attached character sheet of Hami, create a 2x2 grid of four dialogue portraits of the same character for
+the same game. The four panels are squares of the same size, each with the same head-and-shoulders framing,
+centered, facing slightly to the right, with the round cap and both ear tufts fully inside the panel and the cream
+rope across the chest visible at the bottom, on the same plain flat light background (#E8E0D0). The four panels are
+identical except for the face: the same size, position, body, ears, cap, rope, colors and pixel style.
+Top left: calm and polite, a small kind smile.
+Top right: sighing, eyes half closed, ears drooping.
+Bottom left: surprised, eyes very wide, mouth a little open.
+Bottom right: gently pleased, eyes closed in a soft smile.
+Exactly four panels and exactly one Hami in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, colors and pixel style exactly the same as the
+sheet. Aspect ratio 1:1.
+```
+
+### 3-5. 마리 시트 → `sprites/magpie_v1.png` — **받음(2026-12-11)**
+게임 칸 48(키 약 36px). 주인 싸움의 수는 `docs/chapter-2/regions.md` "주인 — 까치 내외 마리와 모리". 새 대화. 첨부: ① `sprites/ref/ref_magpie_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Redraw the LEFT magpie from the first attached image (the one wearing a bent iron ring around its neck) as a pixel
+art sprite sheet, in EXACTLY the pixel style of the second attached image (chunky pixels, dark plum outline, soft
+3-4 tone shading, light from the top-left). The second image is only a style reference: do not draw those animals.
+Draw only this one magpie. Keep Mari's design exactly as in the first image: a round body, glossy black head, chest
+and back, a bright white belly and big white shoulder patches, wings and a long tail with a blue-green sheen, a
+strong black beak, round dark eyes with a white highlight, and the bent grey iron ring around the neck. Draw the
+iron ring THICK (at least 3 pixel blocks) so it stays clear when the game shrinks the sheet. Mari is a boss but not
+a villain: chatty and cheeky, never red glowing eyes, purple threads or anything scary. Dark plum outline (#2B1D2A)
+of one color around the whole silhouette. Never brown or green as the main color.
+
+3 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no nest, no effects, no motion lines. Every frame the same magpie size and the same pixel block size,
+side view facing RIGHT.
+Row 1: (1) standing; (2) standing, breathing: body 1 pixel lower; (3) hopping forward, both feet off the ground.
+Row 2: (1) dive wind-up: crouched low, wings raised high, about to take off; (2) diving: flying steeply down and
+       forward, wings swept back, beak first; (3) wing push: wings spread wide and swung forward in one big flap.
+Row 3: (1) carrying: flying, wings spread, a small bent iron ring held in its feet; (2) floundering: tipped over on
+       its back on the ground, wings flapping, feet in the air, dizzy (not hurt); (3) hurt: flinching back, feathers
+       ruffled, eyes squeezed shut.
+```
+
+### 3-6. 모리 시트 → `sprites/magpie_v1b.png` — **받음(2026-12-11)**
+새 대화. 첨부: ① 3-5에서 받은 `sprites/magpie_v1.png` ② `sprites/ref/ref_magpie_pick.png`.
+```
+Using the first attached sprite sheet (same size, same pixel block size, same colors, same outline and the same nine
+poses in the same places), draw the same nine frames again for the OTHER magpie: the RIGHT magpie in the second
+attached image. Mori looks exactly like the magpie in the sheet except for one mark: instead of the iron ring around
+the neck, Mori wears a pale golden bottle cap on top of the head like a little hat (draw it THICK, at least 3 pixel
+blocks), and in the carrying frame Mori holds a small bottle cap in its feet instead of an iron ring. Keep everything
+else identical: round body, glossy black head, chest and back, bright white belly and shoulder patches, blue-green
+sheen on the wings and long tail, strong black beak, round dark eyes with a white highlight. Never scary.
+
+3 rows x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows,
+no ground, no nest, no effects, no motion lines, side view facing RIGHT, the frames in the same order as the sheet.
+```
+
+### 3-7. 마리와 모리 캐릭터 시트 → `sheets/magpies.png` — **받음(2026-12-11)**
+새 대화. 첨부: ① `sprites/ref/ref_magpie_pick.png` ② `sheets/popo.png`(그림체만).
+```
+Create a character reference sheet for a cozy pixel-art game: the two magpies from the first attached image, each
+shown from the front and from a three-quarter view, four figures in one row on a plain light background (#E8E0D0),
+full body, same proportions and colors as the first image. On the left, Mari: a round magpie with a glossy black
+head, chest and back, a bright white belly and big white shoulder patches, wings and a long tail with a blue-green
+sheen, a strong black beak, round dark eyes, and a bent grey iron ring worn around her neck. On the right, Mori:
+the same kind of magpie, wearing a pale golden bottle cap on his head like a little hat. A married couple who live
+in a huge nest at the top of a giant tree: chatty, cheeky and shameless, always finishing each other's sentences,
+never villains. Use the second attached image only as a style reference for line, palette and pixel density: clean
+dark plum outline, feathers drawn as a few big soft shapes with 3-4 flat shades (no noisy texture), clean faces.
+Take the magpies' design only from the first image. Never brown or green as the main color. A clean, wordless image
+with no title, labels or color swatches. Aspect ratio 16:9.
+```
+
+### 3-8. 마리와 모리 초상화 넷 → `sheets/magpie_portraits_v1.png` — **받음(2026-12-11)**
+새 대화. 첨부: ① 3-7에서 받은 `sheets/magpies.png` 하나만.
+```
+Using the attached character sheet of the two magpies, create a 2x2 grid of four dialogue portraits for the same
+game. The top row is Mari (the magpie with the iron ring around her neck), the bottom row is Mori (the magpie with
+the bottle cap on his head). The four panels are squares of the same size, each with the same head-and-shoulders
+framing, centered, facing slightly to the right, with the beak fully inside the panel, Mari's iron ring visible at
+the bottom of her panels and Mori's bottle cap fully inside his panels, on the same plain flat light background
+(#E8E0D0). The two panels of each magpie are identical except for the face.
+Top left: Mari, cheeky, chin up, beak a little open as if saying "we found it".
+Top right: Mari, annoyed, feathers puffed, eyes narrowed.
+Bottom left: Mori, sly, one eye half closed, naming a price.
+Bottom right: Mori, sulking, beak turned aside, "tch".
+Exactly four panels and exactly one magpie in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the characters' design, colors and pixel style exactly the same as the
+sheet. Never scary. Aspect ratio 1:1.
+```
 
 ## 4. 수관의 것 — 세 장(물가 4·6과 같은 틀)
 크기끼리 세 장으로 나눈다(집·둥지 ↔ 병뚜껑). 셋 다 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).
@@ -186,7 +350,7 @@ IMPORTANT: draw ONLY the objects. No ground, no branches, no leaves around them,
    short lengths of cream rope and two small shiny bottle caps woven into the sticks, a deep dark hollow in the middle.
 ```
 
-### 4-2. 다리와 연결 자리 다섯 → `sprites/canopy_rope_v1.png`
+### 4-2. 다리와 연결 자리 다섯 → `sprites/canopy_rope_v1.png` — **받음(2026-12-11)**
 ```
 Draw five new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
 BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).

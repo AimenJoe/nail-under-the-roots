@@ -99,12 +99,36 @@ impl App {
         self.scene = Scene::Cutscene;
     }
 
-    /// 앨범: 5×2 칸에서 고르고, 본 그림은 크게(패닝·입자 그대로). 확인·뒤로·탭으로 닫는다.
+    /// 크게 볼 수 있는 칸인가: 본 그림 칸(등불 이야기는 크게 보지 않고 다시 튼다).
+    fn album_viewable(&self, i: usize) -> bool {
+        let item = self.album_item(i);
+        item.seen && !matches!(item.kind, AlbumKind::Lamp(..))
+    }
+
+    /// 앨범: 5×2 칸에서 고르고, 본 그림은 크게(패닝·입자 그대로). 크게 보는 동안 좌우(위아래)로 본 그림을 넘기고(4차 QA),
+    /// 뒤로·확인으로 닫는다. 터치는 화면 양옆이 넘기기, 가운데가 닫기.
     pub(super) fn update_album(&mut self, a: &Actions, tap_hit: Option<Hit>, dt: f32) {
-        if let Some(t) = self.album_view.as_mut() {
-            *t += dt;
-            if a.confirm || a.cancel || a.attack || a.tap.is_some() {
+        if self.album_view.is_some() {
+            let side = a.tap.map(|p| album_tap_side(p.x));
+            let flip = if a.left || a.up || side == Some(Some(false)) {
+                Some(false)
+            } else if a.right || a.down || side == Some(Some(true)) {
+                Some(true)
+            } else {
+                None
+            };
+            if let Some(fwd) = flip {
+                let next = album_next_viewable(Self::album_len(), self.album_cursor, fwd, |i| {
+                    self.album_viewable(i)
+                });
+                if next != self.album_cursor {
+                    self.album_cursor = next;
+                    self.album_view = Some(0.0);
+                }
+            } else if a.confirm || a.cancel || side == Some(None) {
                 self.album_view = None;
+            } else if let Some(t) = self.album_view.as_mut() {
+                *t += dt;
             }
             return;
         }
@@ -127,13 +151,14 @@ impl App {
             };
             (row * ALBUM_COLS + col).min(n - 1)
         };
-        if a.up || matches!(tap_hit, Some(Hit::AlbumRow(false))) {
+        if a.up {
             self.album_cursor = step_row(c, false);
         }
-        if a.down || matches!(tap_hit, Some(Hit::AlbumRow(true))) {
+        if a.down {
             self.album_cursor = step_row(c, true);
         }
-        // 끌기·휠(0199): 줄 창을 굴리고 고른 칸을 같은 열의 보이는 줄로.
+        // 끌기·휠·▲▼(0199, ▲▼는 4차 QA부터 `Hit::Scroll` — 고른 칸만 옮기지 않고 창을 굴린다):
+        // 줄 창을 굴리고 고른 칸을 같은 열의 보이는 줄로.
         let mut row = self.album_cursor / ALBUM_COLS;
         if self.album_rows.scroll(self.scroll_in, &mut row, rows) {
             self.album_cursor = (row * ALBUM_COLS + self.album_cursor % ALBUM_COLS).min(n - 1);
@@ -195,7 +220,12 @@ impl App {
                     );
                 }
             }
-            let hint = vfill(s.album_close, &[Verb::Back]);
+            let hint = device_hint(
+                s.album_close,
+                s.album_close_touch,
+                &[Verb::Back, Verb::Change],
+            );
+            let hint = ui.fit(&hint, 312.0, FONT_PX);
             ui.text_center(&hint, 160.0, 166.0, FONT_PX, ui::TEXT_DIM);
             return;
         }
@@ -302,22 +332,100 @@ impl App {
         // 위·아래에 더 있으면 ▲▼(누르면 한 줄 굴린다). 칸이 패널 폭을 거의 다 써서 가운데 위·아래에 둔다.
         if top > 0 {
             ui.text_center("▲", 160.0, y0 - 12.0, FONT_PX, ui::ACCENT);
-            self.hits.push((
-                Rect::new(146.0, y0 - 14.0, 28.0, 13.0),
-                Hit::AlbumRow(false),
-            ));
+            self.hits
+                .push((Rect::new(146.0, y0 - 14.0, 28.0, 13.0), Hit::Scroll(-1)));
         }
         if top + ALBUM_ROWS < rows {
             let yb = y0 + ALBUM_ROWS as f32 * (ch + gap + 10.0) - 8.0;
             ui.text_center("▼", 160.0, yb, FONT_PX, ui::ACCENT);
             self.hits
-                .push((Rect::new(146.0, yb - 2.0, 28.0, 13.0), Hit::AlbumRow(true)));
+                .push((Rect::new(146.0, yb - 2.0, 28.0, 13.0), Hit::Scroll(1)));
         }
         let count = fill(s.album_count, &[&seen, &n]);
         ui.text(&count, panel.x + 8.0, panel.y + 21.0, FONT_PX, ui::TEXT_DIM);
-        let hint = device_hint(s.album_hint, s.album_hint, &[Verb::Confirm, Verb::Pick]);
+        let hint = device_hint(
+            s.album_hint,
+            s.album_hint_touch,
+            &[Verb::Confirm, Verb::Change, Verb::Pick, Verb::Back],
+        );
         let hint = ui.fit(&hint, panel.w - 8.0, FONT_PX);
         ui.text_center(&hint, 160.0, panel.bottom() + 4.0, FONT_PX, ui::TEXT_DIM);
         self.close_button(ui, panel);
+    }
+}
+
+/// 크게 보기의 탭(4차 QA): 화면 왼쪽 ¼은 앞 그림(`Some(false)`), 오른쪽 ¼은 다음 그림(`Some(true)`), 가운데는 닫기(`None`).
+fn album_tap_side(x: f32) -> Option<bool> {
+    if x < t::VIEW_W * 0.25 {
+        Some(false)
+    } else if x > t::VIEW_W * 0.75 {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// `from`에서 앞뒤로 다음 볼 수 있는 칸(끝에서 돌아간다). 없으면 `from` 그대로.
+fn album_next_viewable(
+    n: usize,
+    from: usize,
+    forward: bool,
+    viewable: impl Fn(usize) -> bool,
+) -> usize {
+    (1..n)
+        .map(|k| {
+            if forward {
+                (from + k) % n
+            } else {
+                (from + n - k) % n
+            }
+        })
+        .find(|&i| viewable(i))
+        .unwrap_or(from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 4차 QA: 터치일 때 `device_hint`는 둘째 글(터치 글)을 채우지 않고 그대로 낸다 — 앨범 안내 둘 다 터치 글에
+    /// 채우지 않은 자리표시자("{1} 고르기")가 없어야 한다.
+    #[test]
+    fn qa4_album_touch_hints_have_no_placeholders() {
+        let src = include_str!("album.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+        let touch_args: Vec<&str> = code
+            .split("device_hint(")
+            .skip(1)
+            .filter_map(|call| call.split(',').nth(1).map(str::trim))
+            .collect();
+        assert_eq!(touch_args, ["s.album_close_touch", "s.album_hint_touch"]);
+        for lang in crate::i18n::Lang::ALL {
+            let s = lang.strings();
+            for text in [s.album_hint_touch, s.album_close_touch] {
+                assert!(!text.contains('{'), "{lang:?}: {text:?}");
+            }
+            // 키·패드 글은 동사 넷(보기·좌우·위아래·뒤로), 크게 보기는 둘(뒤로·넘기기)을 다 쓴다.
+            for k in ["{0}", "{1}", "{2}", "{3}"] {
+                assert!(s.album_hint.contains(k), "{lang:?} album_hint {k}");
+            }
+            for k in ["{0}", "{1}"] {
+                assert!(s.album_close.contains(k), "{lang:?} album_close {k}");
+            }
+        }
+    }
+
+    /// 크게 보기에서 넘기기: 본 그림만 앞뒤로, 끝에서 돌아가고, 볼 것이 하나뿐이면 그대로.
+    #[test]
+    fn album_view_flips_through_seen_pictures_only() {
+        let seen = [false, true, false, true, true, false];
+        let v = |i: usize| seen[i];
+        assert_eq!(album_next_viewable(6, 1, true, v), 3);
+        assert_eq!(album_next_viewable(6, 4, true, v), 1, "끝에서 처음으로");
+        assert_eq!(album_next_viewable(6, 1, false, v), 4, "처음에서 끝으로");
+        assert_eq!(album_next_viewable(3, 1, true, |i| i == 1), 1, "하나뿐");
+        assert_eq!(album_tap_side(10.0), Some(false));
+        assert_eq!(album_tap_side(160.0), None);
+        assert_eq!(album_tap_side(310.0), Some(true));
     }
 }

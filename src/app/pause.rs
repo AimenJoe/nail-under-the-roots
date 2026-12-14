@@ -550,6 +550,8 @@ impl App {
         };
         let row_h = FONT_PX + 1.0;
         let col_w = c.w / 2.0 - 4.0;
+        // 이름과 값 사이(0389: 6px이면 러시아어 "Прирост: Ярость 100%"처럼 이름이 긴 줄에서 값이 붙어 보였다).
+        const KEY_GAP: f32 = 10.0;
         // 이름 칸은 값이 남긴 만큼까지 넓힌다(55%로 고정하면 일본어 "いかりのたまり"가 잘렸다, 0089).
         let key_w_of = |rows: &[(&str, String)]| {
             let val = rows
@@ -560,7 +562,7 @@ impl App {
                 .map(|(k, _)| ui.text_w(k, FONT_PX))
                 .fold(0.0, f32::max)
                 .min((col_w - val - 10.0).max(col_w * 0.55))
-                + 6.0
+                + KEY_GAP
         };
         for (col, rows) in [(0usize, &left[..]), (1, &right[..])] {
             let x = c.x + col as f32 * (col_w + 8.0);
@@ -569,7 +571,13 @@ impl App {
                 let Some(y) = at(i as f32 * row_h) else {
                     continue;
                 };
-                ui.text(&ui.fit(k, key_w - 6.0, FONT_PX), x, y, FONT_PX, ui::ACCENT);
+                ui.text(
+                    &ui.fit(k, key_w - KEY_GAP, FONT_PX),
+                    x,
+                    y,
+                    FONT_PX,
+                    ui::ACCENT,
+                );
                 ui.text(
                     &ui.fit(v, col_w - key_w, FONT_PX),
                     x + key_w,
@@ -896,8 +904,8 @@ impl App {
                 let last = &ms.hits[ms.last()];
                 // 언어마다 길이가 달라 칸 폭에서 두 줄까지(한 줄로 자르면 영어·포르투갈어에서 "마지막 타 피해"가 잘렸다, 0084·0089).
                 let combo = fill(s.bag_combo, &[&ms.hits.len(), &last.damage]);
-                let lines = ui::wrap(ui, &combo, desc_w, FONT_PX);
-                for (k, l) in lines.iter().take(2).enumerate() {
+                let lines = ui::wrap_n(ui, &combo, desc_w, FONT_PX, 2);
+                for (k, l) in lines.iter().enumerate() {
                     ui.text(l, desc_x, y + 4.0 + k as f32 * 13.0, FONT_PX, ui::TEXT_DIM);
                 }
                 let hint = if self.inventory.equipped == Some(*w) {
@@ -1162,10 +1170,7 @@ impl App {
         } else {
             18.0
         };
-        let what_l: Vec<String> = ui::wrap(ui, &what, ww - 11.0, FONT_PX)
-            .into_iter()
-            .take(2)
-            .collect();
+        let what_l: Vec<String> = ui::wrap_n(ui, &what, ww - 11.0, FONT_PX, 2);
         let by = c.bottom() - state_h - 13.0 * what_l.len() as f32;
         draw_reward_icon(ui, g.reward, dx, by + 2.0);
         for (k, l) in what_l.iter().enumerate() {
