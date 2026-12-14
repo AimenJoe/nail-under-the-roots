@@ -16,6 +16,8 @@ pub(super) struct DigClip {
     look: &'static [u32],
     /// 돌기 — 다 보인 뒤 되풀이.
     spin: &'static [u32],
+    /// 돌기 칸이 머리를 아래로 박고 꼬리를 세운 그림인가(도토·콩이). 올라올 때는 위아래를 뒤집는다(`dig_flip`, 0404).
+    head_down_spin: bool,
     /// 가라앉는 칸(안 쓴다 — 시험이 본다)과 시트의 칸 수. 시험만 읽는다.
     #[cfg_attr(not(test), allow(dead_code))]
     sink: std::ops::Range<u32>,
@@ -30,6 +32,7 @@ pub(super) const DIG_CLIPS: [DigClip; 4] = [
         dig: 9,
         look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
         spin: &[22, 23, 24, 25],
+        head_down_spin: false,
         sink: 26..30,
         cells: 30,
     },
@@ -40,6 +43,7 @@ pub(super) const DIG_CLIPS: [DigClip; 4] = [
         dig: 9,
         look: &[10, 11, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
         spin: &[30, 30, 31, 31],
+        head_down_spin: false,
         sink: 23..30,
         cells: 32,
     },
@@ -48,6 +52,7 @@ pub(super) const DIG_CLIPS: [DigClip; 4] = [
         dig: 10,
         look: &[11, 12, 13, 14, 15, 16, 17, 18, 19],
         spin: &[20, 21, 22, 23],
+        head_down_spin: true,
         sink: 24..30,
         cells: 30,
     },
@@ -56,6 +61,7 @@ pub(super) const DIG_CLIPS: [DigClip; 4] = [
         dig: 9,
         look: &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
         spin: &[23, 24, 25, 26],
+        head_down_spin: true,
         sink: 27..30,
         cells: 30,
     },
@@ -66,7 +72,8 @@ pub(super) const DIG_CLIPS: [DigClip; 4] = [
 ///   그동안 월드는 깊이를 멈춰 둔다(`Fade::hold`·`DIG_WINK_HOLD`) — 서서 우리를 보는 동안 단면이 흐르면 미끄러져 보였다.
 /// - 그 밖의 내려가기: 파 들어감만 하고 곧장 돈다 — 한 런에 여러 번 보니 윙크는 처음 한 번만.
 /// - 올라올 때(`up`, 0204 — 엔딩 뒤 마을로): 끝까지 돌며 올라온다(사장 "올라가는 게 어색함" — 올라오며 서서 우리를 보던 것을 뺐다).
-///   그림은 뒤집지 않는다(앞을 보는 칸이라 뒤집으면 얼굴이 거꾸로). 다 올라와 튀어나오는 것은 마을에서(`surface_burst`).
+///   둥근 회오리(Naïl·모모)는 그대로 둔다. 머리를 박고 꼬리를 세운 돌기(도토·콩이)만 뒤집어 머리부터 올라오게(`dig_flip`, 4차 QA·0404).
+///   다 올라와 튀어나오는 것은 마을에서(`surface_burst`).
 ///
 /// 영상은 10fps라 그대로면 3초 — 옛 32칸 그림의 박자(긁기 0.35초 → 보기 0.4초 → 돌기)에 맞춰 28fps.
 pub(super) fn dig_frame(clip: &DigClip, clock: f32, up: bool, wink: bool) -> (u32, bool) {
@@ -89,6 +96,11 @@ pub(super) fn dig_frame(clip: &DigClip, clock: f32, up: bool, wink: bool) -> (u3
     }
 }
 pub(super) const DIG_FPS: f32 = 28.0;
+
+/// 올라올 때 그림을 위아래로 뒤집나(0404). 머리를 아래로 박고 도는 칸이면 올라올 땐 머리가 위로 가야 한다.
+pub(super) fn dig_flip(clip: &DigClip, up: bool) -> bool {
+    up && clip.head_down_spin
+}
 
 /// 깊이(m)에 맞는 흙 색: 땅 위 겉흙 → 흙 → 뿌리 흙 → 검은 바위 → 가장 깊은 곳.
 pub(super) fn strata_color(m: f32) -> Color {
@@ -287,14 +299,17 @@ pub(super) fn draw_descent(
     let which = w.player.kit.def().dig;
     let pick = which.zip(art).and_then(|(which, a)| {
         let tex = a.digs.get(which)?.as_ref()?;
-        let (f, spin) = dig_frame(&DIG_CLIPS[which], clock, up, d.wink);
+        let clip = &DIG_CLIPS[which];
+        let (f, spin) = dig_frame(clip, clock, up, d.wink);
+        let flip = dig_flip(clip, up);
         let (cw, ch) = (art::DIG_W, art::DIG_H);
         let m = art::DIG_SHEETS[which].1;
-        // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에.
-        let at = vec2(mid - m.x, dig_y + 3.0 - m.y);
-        Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin))
+        // 몸 가운데를 옛 32칸 그림의 몸 가운데(dig_y + 3)에. 뒤집으면 몸 가운데도 칸 안에서 위아래가 바뀐다.
+        let my = if flip { ch - m.y } else { m.y };
+        let at = vec2(mid - m.x, dig_y + 3.0 - my);
+        Some((tex, Rect::new(f as f32 * cw, 0.0, cw, ch), at, spin, flip))
     });
-    if let Some((tex, src, at, spinning)) = pick {
+    if let Some((tex, src, at, spinning, flip)) = pick {
         if spinning {
             // 돌며 흙을 나선으로 흩뿌린다(몸 둘레를 돌다 바깥으로).
             let soil = strata_color(d.depth_m + 1.0);
@@ -322,6 +337,7 @@ pub(super) fn draw_descent(
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(src.size()),
+                flip_y: flip,
                 ..Default::default()
             },
         );
@@ -360,6 +376,24 @@ pub(super) fn draw_descent(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 4차 QA(0404): 도토·콩이는 돌기 칸이 머리를 박고 꼬리를 세운 그림이라, 올라올 때 뒤집어야 머리부터 올라온다.
+    /// Naïl·모모(둥근 회오리)와 모든 내려가기는 그대로.
+    #[test]
+    fn qa4_doto_rises_head_up() {
+        use crate::equipment::Character;
+        let clip = |c: Character| &DIG_CLIPS[c.def().dig.expect("파 내려가기 영상")];
+        for c in [Character::Doto, Character::Kongi] {
+            assert!(dig_flip(clip(c), true), "{c:?} 올라오기는 뒤집는다");
+            assert!(!dig_flip(clip(c), false), "{c:?} 내려가기는 그대로");
+        }
+        for c in [Character::Mole, Character::Momo] {
+            assert!(
+                !dig_flip(clip(c), true) && !dig_flip(clip(c), false),
+                "{c:?}는 뒤집지 않는다"
+            );
+        }
+    }
 
     /// 영상 차례(0327): Naïl의 윙크하는 내려가기는 0~25를 차례로(윙크 18을 지난다), 그 뒤로는 돌기 넷만 — 가라앉는 칸(26~29)은
     /// 나오지 않는다. 다른 내려가기는 파 들어감 0~9 뒤 곧장 돌기, 올라오기는 처음부터 끝까지 돌기.
