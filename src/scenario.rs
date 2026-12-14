@@ -1733,7 +1733,7 @@ pub fn build(s: Scenario) -> World {
             let mut w = World::field();
             w.enter_dungeon_now();
             w.story.seed(crate::world::StorySeed {
-                quest: Some((QUEST_ITEM_SHOWN, None)),
+                quests: crate::world::StorySeed::one_quest(QUEST_ITEM_SHOWN, None),
                 ..Default::default()
             });
             w.story.place_quest(w.player.pos + vec2(-30.0, 4.0));
@@ -3677,7 +3677,11 @@ mod tests {
         for (name, found) in [("확인: 들어 둔 부탁", false), ("확인: 찾은 부탁", true)]
         {
             let p = prep(name);
-            assert_eq!(crate::quests::open(&p), Some(crate::quests::MOMO), "{name}");
+            assert_eq!(
+                crate::quests::open(&p).collect::<Vec<_>>(),
+                vec![crate::quests::MOMO],
+                "{name}"
+            );
             assert_eq!(
                 p.flag(&crate::quests::key_of(
                     crate::quests::MOMO,

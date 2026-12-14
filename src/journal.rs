@@ -958,7 +958,7 @@ pub fn quest_of(g: &Goal) -> Option<usize> {
 
 /// 지금 들어 둔 부탁의 목표인가(들었고 아직 돌려주지 않았다) — 발자국에서 맨 위 가까이, 상태 글과 함께 보인다.
 pub fn is_open_quest(g: &Goal, p: &Profile) -> bool {
-    quest_of(g).is_some_and(|q| crate::quests::open(p) == Some(q))
+    quest_of(g).is_some_and(|q| crate::quests::is_open(p, q))
 }
 
 /// 지금 보이는 목표(앞 목표를 이룬 것만), 표 순서.

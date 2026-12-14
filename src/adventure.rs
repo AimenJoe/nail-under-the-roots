@@ -3595,9 +3595,11 @@ mod tests {
     fn quest_item_lies_in_a_matching_burrow_apart_from_the_memory() {
         let start = |quest: Option<(u8, Option<crate::biome::Biome>)>| {
             let mut w = World::camp_start_seeded(7);
+            let mut quests = [None; crate::world::QUEST_SLOTS];
+            quests[0] = quest;
             w.story.seed(crate::world::StorySeed {
                 memory_next: Some(1),
-                quest,
+                quests,
                 ..Default::default()
             });
             w.enter_dungeon_now();
@@ -3634,6 +3636,57 @@ mod tests {
         assert!(w.story.quest_at().is_none(), "주운 뒤엔 없다");
     }
 
+    /// 들어 둔 부탁이 여럿이면(0405) 굴마다 그 지대에 맞는 첫 것이 놓인다 — 표에서 앞선, 다른 지대의 부탁이 뒤의 것을 막지 않는다.
+    /// 하나 주우면 그 런엔 더 놓지 않는다.
+    #[test]
+    fn first_request_that_fits_the_burrow_is_placed() {
+        use crate::biome::Biome;
+        let seeded = |quests: [crate::world::QuestWish; crate::world::QUEST_SLOTS]| {
+            let mut w = World::camp_start_seeded(7);
+            w.story.seed(crate::world::StorySeed {
+                quests,
+                ..Default::default()
+            });
+            w.enter_dungeon_now();
+            w
+        };
+        let biome = seeded([None; crate::world::QUEST_SLOTS]).biome;
+        let other = if biome == Biome::Deep {
+            Biome::Meadow
+        } else {
+            Biome::Deep
+        };
+        let mut q = [None; crate::world::QUEST_SLOTS];
+        q[0] = Some((2, Some(other)));
+        q[1] = Some((0, None));
+        let mut w = seeded(q);
+        let at = w
+            .story
+            .quest_at()
+            .expect("앞의 것이 다른 지대여도 뒤의 것이 놓인다");
+        assert!(
+            w.story
+                .pickups()
+                .any(|(it, _)| it == crate::world::StoryItem::Quest(0)),
+            "어느 굴이든인 뒤의 부탁"
+        );
+        // 지대가 맞으면 표 차례대로 앞의 것.
+        q[0] = Some((2, Some(biome)));
+        assert!(
+            seeded(q)
+                .story
+                .pickups()
+                .any(|(it, _)| it == crate::world::StoryItem::Quest(2)),
+            "지대가 맞으면 앞의 것"
+        );
+        // 하나 주우면 이번 런엔 더 없다.
+        w.player.pos = at;
+        assert!(w.quest_tick());
+        w.story.clear_petals();
+        w.enter_dungeon_now();
+        assert!(w.story.quest_at().is_none(), "런마다 하나");
+    }
+
     /// 이야기 물건은 상자·부술 것·기둥과 겹치지 않는다(0327 — 보물 방 가운데의 상자 위에 놓였다). 시드 여럿·굴 셋씩.
     #[test]
     fn story_items_do_not_sit_on_chests_or_props() {
@@ -3641,7 +3694,7 @@ mod tests {
             let mut w = World::camp_start_seeded(seed);
             w.story.seed(crate::world::StorySeed {
                 memory_next: Some(1),
-                quest: Some((2, None)),
+                quests: crate::world::StorySeed::one_quest(2, None),
                 ..Default::default()
             });
             for _ in 0..3 {
@@ -3802,8 +3855,12 @@ mod tests {
         assert_eq!(w.interactable(), Some(Interact::Talk(Who::Susu)));
         assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Ask)));
         quests::advance(&mut p, SUSU, Step::Ask);
-        // 열린 동안: 다른 이웃은 부탁하지 않는다 — 수수는 마을에 남아 돌려받을 수 있다.
-        assert_eq!(quests::talk(Who::Popo, &p), None, "한 번에 하나");
+        // 열린 동안: 수수는 마을에 남아 돌려받을 수 있고, 다른 이웃도 부탁한다(0405).
+        assert_eq!(
+            quests::talk(Who::Popo, &p),
+            Some((quests::POPO, Step::Ask)),
+            "함께 들어 둔다"
+        );
         assert!(susu_at(&village(&p)).is_some(), "찾는 동안에도 마을에");
         p.set(&quests::key_of(SUSU, quests::FOUND));
         assert!(
@@ -3812,16 +3869,15 @@ mod tests {
         );
         assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Thanks)));
         quests::advance(&mut p, SUSU, Step::Thanks);
-        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로, 막혀 있던 다른 이웃의 부탁이 풀린다.
+        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로.
         let after = village(&p);
         assert!(susu_at(&after).is_none(), "돌려준 뒤엔 오지 않는다");
         assert!(after.adv.village.as_ref().unwrap().traces[SUSU], "방석");
-        assert_eq!(quests::talk(Who::Popo, &p), Some((quests::POPO, Step::Ask)));
     }
 
-    /// 0404: 다른 이웃의 부탁이 열려 있으면 수수는 마을에 오지 않는다(어차피 부탁하지 않는다). 튜토리얼 전에도 없다.
+    /// 0404·0405: 다른 이웃의 부탁이 열려 있어도 수수는 마을에 와서 부탁한다(부탁은 함께 들어 둔다). 튜토리얼 전에는 없다.
     #[test]
-    fn susu_stays_away_while_another_request_is_open() {
+    fn susu_comes_even_while_another_request_is_open() {
         use crate::profile::{key, Profile};
         use crate::quests::{self, Step};
         let mut p = Profile::default();
@@ -3829,12 +3885,13 @@ mod tests {
         p.set(key::TUTORIAL);
         assert!(quests::susu_visits_village(&p));
         quests::advance(&mut p, quests::POPO, Step::Ask);
-        assert!(!quests::susu_visits_village(&p), "포포의 부탁이 열려 있다");
+        assert!(quests::susu_visits_village(&p), "포포의 부탁이 열려 있어도");
+        assert_eq!(quests::talk(Who::Susu, &p), Some((quests::SUSU, Step::Ask)));
         let v = World::village(crate::village::State::of(
             &p,
             crate::equipment::Character::Mole,
         ));
-        assert!(!v.neighbors.iter().any(|n| n.who == Who::Susu));
+        assert!(v.neighbors.iter().any(|n| n.who == Who::Susu));
     }
 
     /// 보물 상자는 닿아도 열리지 않고, 곁에서 확인 버튼(`Interact::Chest`)으로 연다. 열린 상자는 다시 묻지 않는다.
