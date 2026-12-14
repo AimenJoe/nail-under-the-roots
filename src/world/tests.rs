@@ -3118,6 +3118,7 @@ fn slam_strikes_never_put_an_enemy_in_or_through_a_wall() {
         bad.len(),
         &bad[..bad.len().min(6)]
     );
+}
 
 /// 수관 마을 잡몹(0385): 줄기 속엔 송충이가 천장에 매달려(맞지 않는다) 있고, 가지 층엔 말벌 셋·하늘소 셋.
 #[test]

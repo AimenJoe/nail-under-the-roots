@@ -8,7 +8,7 @@
 ## 목록과 차례
 | 차례 | 받는 것 | 붙일 그림 | 받은 원본 이름(`tools/art/sources/ai/` 아래) | Claude가 하는 것 |
 |---|---|---|---|---|
-| 1 | 잡몹 셋 시트(4×2씩): 송충이 · 말벌 · 하늘소 | `sprites/ref/ref_redo_style.png` | `sprites/caterpillar_v1.png`·`wasp_v1.png`·`longhorn_v1.png` | `mobs_ai.py` `MOBS` 한 줄씩(송충이 24칸, 말벌·하늘소 32칸) |
+| 1 | 잡몹 셋 시트(4×2씩): 송충이 · 말벌 · 하늘소 — **받아 넣음(2026-12-11, 0386)** | `sprites/ref/ref_redo_style.png` | `sprites/caterpillar_v1.png`·`wasp_v1.png`·`longhorn_v1.png` | `mobs_ai.py` `MOBS` 한 줄씩(송충이 24칸, 말벌·하늘소 32칸) |
 | 2 | 하미(하늘다람쥐 바구니지기) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/hami_concepts.png` | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) |
 | 2 | 마리와 모리(까치 내외, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/magpie_concepts.png` | 같음 |
 | 3 | 고른 안으로 하미 시트·걷기 영상·캐릭터 시트·초상화 넷 · 까치 시트 둘·캐릭터 시트·초상화 넷 | 고른 안 | `sprites/hami_v1.png`·`hami_walk_v1.gif`·`sheets/hami.png`·`sheets/hami_portraits_v1.png` · `sprites/magpie_v1.png`·`magpie_v1b.png`·`sheets/magpies.png`·`sheets/magpie_portraits_v1.png` | 물가의 미루·다루와 같은 길 — 프롬프트는 고른 뒤 이 문서 3장에 |
