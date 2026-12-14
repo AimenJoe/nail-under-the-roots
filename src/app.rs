@@ -1489,12 +1489,18 @@ impl App {
                 } else {
                     None
                 },
-                // 이웃의 부탁(0273 B): 들었는데 아직 못 찾은 것이 있으면 이번 런의 맞는 굴에 하나.
-                quest: if normal {
-                    crate::quests::seek(&self.profile)
-                        .map(|q| (q as u8, crate::quests::ALL[q].biome))
-                } else {
-                    None
+                // 이웃의 부탁(0273 B): 들었는데 아직 못 찾은 것들 가운데 이번 런의 굴에 하나 — 걷는 이웃 자신의 것은 빼고(0405).
+                // 굴마다 그 지대에 맞는 첫 것이 놓인다(지대가 정해진 부탁이 앞에 있어도 뒤의 것을 막지 않는다).
+                quests: {
+                    let mut q = [None; crate::world::QUEST_SLOTS];
+                    if normal {
+                        for (slot, i) in
+                            q.iter_mut().zip(crate::quests::seekable(&self.profile, ch))
+                        {
+                            *slot = Some((i as u8, crate::quests::ALL[i].biome));
+                        }
+                    }
+                    q
                 },
             });
             // 개발 시나리오는 길을 이미 짰으니(쉼터에서 시작) 갈래를 넣어 다시 짠다.

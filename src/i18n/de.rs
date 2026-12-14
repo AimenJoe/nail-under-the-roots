@@ -1074,7 +1074,7 @@ pub static DE: Strings = Strings {
     jg_q_doto: "Ein altes Eichelhütchen",
     jg_q_doto_d: "Dotos Bitte: Finde ein altes Eichelhütchen in einem Bau im Wurzelgewirr.",
     h_quest: "Bitten der Nachbarn",
-    h_quest_d: "Bittet dich ein Nachbar im Dorf um etwas, liegt das Gesuchte bei jedem folgenden Abenteuer in einem ruhigen Raum eines Baus (manches nur in einem bestimmten Gebiet). Tritt darauf, um es aufzuheben, und sprich im Dorf mit dem Nachbarn, um es abzugeben. Immer nur eine Bitte. Die angenommene Bitte siehst du unter Spuren.",
+    h_quest_d: "Bittet dich ein Nachbar im Dorf um etwas, liegt das Gesuchte bei jedem folgenden Abenteuer in einem ruhigen Raum eines Baus (manches nur in einem bestimmten Gebiet). Tritt darauf, um es aufzuheben, und sprich im Dorf mit dem Nachbarn, um es abzugeben. Mehrere Bitten gehen zugleich; jedes Abenteuer birgt eines der Dinge, nie eins für die Figur, mit der du spielst. Angenommene Bitten siehst du unter Spuren.",
     gift_quest: "Das Erbetene gefunden!",
     gift_heart: "Wurzelherz erhalten!",
     gift_found: "Etwas aufgehoben",

@@ -41,8 +41,10 @@ pub struct Story {
     memory_at: Option<Vec2>,
     /// 이번 런에 들어선 굴 수(실의 기억은 둘째 굴부터).
     burrows: u32,
-    /// 이웃의 부탁(0273 B): 이번 런에 찾을 것(`quests::ALL` 번호)과 그것이 놓이는 지대(None = 어느 굴이든). 주우면 None.
-    quest_next: Option<(u8, Option<crate::biome::Biome>)>,
+    /// 이웃의 부탁(0273 B, 0405): 이번 런에 찾을 수 있는 것들(표 차례). 하나 주우면 모두 비운다 — 런마다 하나.
+    quest_wish: [QuestWish; QUEST_SLOTS],
+    /// 지금 굴에 놓인(놓일) 부탁: `quests::ALL` 번호와 그것이 놓이는 지대(None = 어느 굴이든). 주우면 None.
+    quest_next: QuestWish,
     /// 굴 바닥에 놓인 부탁 물건 자리. 굴을 떠나면 치우고 다음 맞는 굴에 다시 놓는다.
     quest_at: Option<Vec2>,
 }
@@ -62,8 +64,23 @@ pub struct StorySeed {
     pub side_open: bool,
     /// 실의 기억(0273 A): 이번 런에 놓을 다음 조각. 반쪽 엔딩을 본 기록의 첫 시작에서만.
     pub memory_next: Option<u8>,
-    /// 이웃의 부탁(0273 B): 이번 런에 굴에서 찾을 것(번호, 지대). 들은 부탁을 아직 못 찾은 기록의 첫 시작에서만.
-    pub quest: Option<(u8, Option<crate::biome::Biome>)>,
+    /// 이웃의 부탁(0273 B, 0405): 이번 런에 굴에서 찾을 수 있는 것들(번호, 지대 — 표 차례로 앞에서부터 채운다).
+    /// 들은 부탁을 아직 못 찾은 기록의 첫 시작에서만. 굴마다 지대가 맞는 첫 것이 놓인다.
+    pub quests: [QuestWish; QUEST_SLOTS],
+}
+
+/// 부탁 하나(번호, 놓이는 지대 — None = 어느 굴이든). 빈칸은 None.
+pub type QuestWish = Option<(u8, Option<crate::biome::Biome>)>;
+/// 런에 넣을 수 있는 부탁 칸 수 = 이웃 수(`quests::ALL`).
+pub const QUEST_SLOTS: usize = 7;
+
+impl StorySeed {
+    /// 부탁 하나만 넣은 씨앗(시험·개발 시나리오).
+    pub fn one_quest(i: u8, biome: Option<crate::biome::Biome>) -> [QuestWish; QUEST_SLOTS] {
+        let mut q = [None; QUEST_SLOTS];
+        q[0] = Some((i, biome));
+        q
+    }
 }
 
 /// 보스를 이긴 결과: 이긴 수와 돌아왔나(모모만 세 번).
@@ -87,7 +104,8 @@ impl Story {
         self.memory_next = s.memory_next;
         self.memory_at = None;
         self.burrows = 0;
-        self.quest_next = s.quest;
+        self.quest_wish = s.quests;
+        self.quest_next = s.quests.iter().flatten().copied().next();
         self.quest_at = None;
     }
 
@@ -186,11 +204,19 @@ impl Story {
         self.memory_at = Some(at);
     }
 
-    /// 이 지대의 굴에 부탁 물건을 놓을까(0273 B): 이번 런에 찾을 것이 남았고 지대가 맞으면.
-    pub fn quest_wants(&self, biome: crate::biome::Biome) -> bool {
-        self.quest_next
-            .is_some_and(|(_, b)| b.is_none_or(|b| b == biome))
-            && self.quest_at.is_none()
+    /// 이 지대의 굴에 부탁 물건을 놓을까(0273 B): 이번 런에 찾을 것들 가운데 지대가 맞는 첫 것을 고른다(0405 —
+    /// 지대가 정해진 부탁이 표에서 앞에 있어도, 그 지대가 없는 런에서 뒤의 부탁을 막지 않는다). 고른 것은 `place_quest`가 놓는다.
+    pub fn quest_wants(&mut self, biome: crate::biome::Biome) -> bool {
+        if self.quest_at.is_some() {
+            return false;
+        }
+        self.quest_next = self
+            .quest_wish
+            .iter()
+            .flatten()
+            .copied()
+            .find(|(_, b)| b.is_none_or(|b| b == biome));
+        self.quest_next.is_some()
     }
     pub fn place_quest(&mut self, at: Vec2) {
         self.quest_at = Some(at);
@@ -308,6 +334,7 @@ impl World {
         }
         self.story.quest_at = None;
         self.story.quest_next = None;
+        self.story.quest_wish = [None; QUEST_SLOTS];
         self.juice.found.push(Found::Quest(i));
         self.juice.fx.push(glint(
             at + vec2(0.0, -4.0),
