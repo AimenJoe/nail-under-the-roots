@@ -20,7 +20,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from neighbors_ai import redraw_eyes, transfer  # noqa: E402
+from neighbors_ai import body_map, redraw_eyes, transfer  # noqa: E402
 from sprite_ai import Source, Spec, breathe, convert, seat, sheet4  # noqa: E402
 
 CELL, FOOT = 24, 22
@@ -300,6 +300,37 @@ MOBS = {
         marks=[],
         cell=(48, 46),
     ),
+    # 마리와 모리(2장 수관 마을의 주인, 까치 내외, M6): 한 장(3×3)씩 — `magpie_v1.png` 마리(목에 쇠고리)·`magpie_v1b.png` 모리
+    # (머리에 병뚜껑), 같은 아홉 칸: 서기·숨·깡충 / 내리꽂기 채비·내리꽂기·날갯바람 / 고리 나르기·벌러덩·맞음
+    # (`docs/art/ch2-canopy-prompts.md` 3-5·3-6 — 아홉째 칸은 원본에서 좌우를 뒤집어 받았다). 깡충은 발이 땅에 닿아 걷기로.
+    # 게임 칸 8 = 서기·숨·깡충·서기·채비·내리꽂기·맞음·벌러덩(어질어질 — 싸움의 틈), 뒤 칸 = 날갯바람·고리(병뚜껑) 나르기.
+    "mari": dict(
+        frames={"stand": (34, 39, 288, 330), "hop": (704, 39, 984, 330),
+                "windup": (15, 368, 328, 672), "dive": (360, 368, 664, 672), "gust": (696, 368, 1008, 672),
+                "carry": (16, 704, 328, 1008), "flop": (367, 704, 664, 1008), "hurt": (720, 704, 1008, 1008)},
+        file="magpie_v1.png",
+        order=["stand", "~stand", "hop", "stand", "windup", "dive", "hurt", "flop"],
+        extra=["gust", "carry"],
+        # 검은 머리의 검은 눈은 줄이면 사라진다 — 원본 빛점을 옮겨 2×2 눈 + 흰 빛점(눈을 감은 맞음·벌러덩은 빼고).
+        glint=("stand", "hop", "windup", "dive", "gust", "carry"),
+        body_h=34,   # 외곽선까지 36(프롬프트 "게임 칸 48(키 약 36px)")
+        strip=6,
+        marks=[],
+        cell=(48, 46),
+    ),
+    "mori": dict(
+        frames={"stand": (36, 21, 288, 331), "hop": (703, 21, 984, 331),
+                "windup": (15, 368, 329, 673), "dive": (359, 368, 664, 673), "gust": (696, 368, 1009, 673),
+                "carry": (15, 704, 329, 1009), "flop": (348, 704, 665, 1009), "hurt": (719, 704, 1008, 1009)},
+        file="magpie_v1b.png",
+        order=["stand", "~stand", "hop", "stand", "windup", "dive", "hurt", "flop"],
+        extra=["gust", "carry"],
+        glint=("stand", "hop", "windup", "dive", "gust", "carry"),
+        body_h=34,
+        strip=6,
+        marks=[],
+        cell=(48, 46),
+    ),
 }
 
 
@@ -324,6 +355,27 @@ def _parts(alpha):
                         stack.append((yy, xx))
         parts.append(pts)
     return sorted(parts, key=len, reverse=True)
+
+
+def glint(cell, src, box, top=0.45):
+    """눈의 흰 빛점을 원본에서 옮겨 한 점 찍는다: 검은 머리에 검은 눈이면 줄인 칸에서 눈이 사라진다(까치). 원본 몸 위쪽
+    `top` 안의 작은 흰 덩어리(배·어깨의 흰 털은 크다)의 가운데를 칸 자리로 옮겨 그 점과 왼쪽 아래 점을 눈(외곽선 색)·빛점(흰)으로."""
+    r, body, to = body_map(cell, src, box)
+    white = body & (r.min(-1) > 215)
+    rows = np.nonzero(body.any(1))[0]
+    out = cell.copy()
+    for pts in _parts(white):
+        ys = [p[0] for p in pts]
+        xs = [p[1] for p in pts]
+        if not 4 <= len(pts) <= 400 or (np.mean(ys) - rows.min()) / (rows.max() - rows.min()) > top:
+            continue
+        ty, tx = (int(round(v)) for v in to(np.mean(ys), np.mean(xs)))
+        if out[ty, tx, 3] and out[ty + 1, tx - 1, 3]:
+            out[ty + 1, tx - 1, :3] = (43, 29, 42)
+            out[ty, tx - 1, :3] = (43, 29, 42)
+            out[ty + 1, tx, :3] = (43, 29, 42)
+            out[ty, tx, :3] = (245, 242, 236)
+    return out
 
 
 def bridge(cell, ink):
@@ -398,6 +450,8 @@ def build(name):
             cell = bridge(cell, m["bridge"])
         if base in m.get("eyes", ()):
             cell = redraw_eyes(cell, src, m["frames"][base], False, band=(0.1, 0.75))
+        if base in m.get("glint", ()):
+            cell = glint(cell, src, m["frames"][base])
         if base in m.get("red_eyes", ()):
             cell = redraw_eyes(cell, src, m["frames"][base], False, ink=RED_EYE[1], band=(0.15, 0.7))
         cols.append((cell, cell))

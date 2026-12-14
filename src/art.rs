@@ -1073,6 +1073,11 @@ pub const LONGHORN_ROW: u32 = BIG_ONLY + 16;
 /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6, `neighbors_ai.py` → `hami.png` 32칸 — 칸 4·5 말하기·6~9 걷기·
 /// 10 한숨·11 놀람·12 활공 `frame::HAMI_*`).
 pub const HAMI_ROW: u32 = BIG_ONLY + 17;
+/// 마리와 모리(2장 수관 마을의 주인 까치 내외, M6, `mobs_ai.py` → `mari.png`·`mori.png` 48칸 — 마리는 목에 쇠고리, 모리는 머리에
+/// 병뚜껑. 칸 0 서기·1 날숨·2 깡충(걷기)·4 내리꽂기 채비·5 내리꽂기·6 맞음·7 벌러덩(어질어질 — 틈), 8 날갯바람·9 고리 나르기
+/// `frame::MAGPIE_*`). 싸움은 꼭대기 지도와 함께 — 지금은 그림만.
+pub const MARI_ROW: u32 = BIG_ONLY + 18;
+pub const MORI_ROW: u32 = BIG_ONLY + 19;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1477,9 +1482,14 @@ pub mod frame {
     pub const HAMI_SURPRISED: u32 = 11;
     #[allow(dead_code)]
     pub const HAMI_GLIDE: u32 = 12;
+    /// 마리와 모리(M6, mari.png·mori.png 8·9): 날갯바람(날개를 앞으로 크게 한 번) · 나르기(마리는 쇠고리, 모리는 병뚜껑을 발에).
+    #[allow(dead_code)]
+    pub const MAGPIE_GUST: u32 = 8;
+    #[allow(dead_code)]
+    pub const MAGPIE_CARRY: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 34] = [
+pub const BIG_SHEETS: [BigSheet; 36] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1802,6 +1812,25 @@ pub const BIG_SHEETS: [BigSheet; 34] = [
         run4: 0,
         foot: 30.0,
     },
+    // 마리와 모리(M6): 외곽선까지 키 36, 다루와 같은 주인 칸.
+    BigSheet {
+        file: "art/mari.png",
+        back: MARI_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
+    },
+    BigSheet {
+        file: "art/mori.png",
+        back: MORI_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -2107,6 +2136,18 @@ impl Portrait {
     pub const HAMI: Portrait = Portrait {
         first: 59,
         faces: 4,
+    };
+    /// 마리(63~65 — 뻔뻔·뻔뻔·뿔남)·모리(66~68 — 값 부르기·값 부르기·삐침): 표정이 둘이라 보통·기쁨이 같은 얼굴, 걱정 자리가 둘째.
+    /// 화자는 꼭대기 장면(C-6~C-8)을 만들 때.
+    #[allow(dead_code)]
+    pub const MARI: Portrait = Portrait {
+        first: 63,
+        faces: 3,
+    };
+    #[allow(dead_code)]
+    pub const MORI: Portrait = Portrait {
+        first: 66,
+        faces: 3,
     };
 
     pub fn frame(self, face: Face) -> u32 {

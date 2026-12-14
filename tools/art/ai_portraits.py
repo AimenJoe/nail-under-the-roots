@@ -74,6 +74,11 @@ CHARACTERS = {
     # 하미(수관 마을의 바구니지기 하늘다람쥐, M6): 같은 꼴(`sheets/hami_portraits_v1.png` → `hami_<표정>.png` 넷). 칸 59~62 =
     # 점잖은 보통·흐뭇함(기쁨 자리)·한숨(걱정 자리)·놀람(결의 자리).
     'hami': (59, ('normal', 'happy', 'sigh', 'surprised'), 1.0, 16),
+    # 마리와 모리(수관 마을의 주인 까치 내외, M6): 한 장 2×2(`sheets/magpie_portraits_v1.png` — 윗줄 마리, 아랫줄 모리)를 넷으로
+    # 나눠 `mari_<표정>.png`·`mori_<표정>.png`. 둘 다 표정이 둘이라 보통·기쁨 자리에 같은 얼굴(뻔뻔함 — 이 내외는 웃을 때도
+    # 그 얼굴이다), 걱정 자리에 둘째 얼굴: 마리 칸 63~65 = 뻔뻔·뻔뻔·뿔남, 모리 칸 66~68 = 값 부르기·값 부르기·삐침.
+    'mari': (63, ('cheeky', 'cheeky', 'annoyed'), 1.0, 16),
+    'mori': (66, ('sly', 'sly', 'sulk'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}
