@@ -1064,7 +1064,7 @@ pub static FR: Strings = Strings {
     jg_q_doto: "Une vieille cupule",
     jg_q_doto_d: "Demande de Doto : trouve une vieille cupule dans un terrier des Racines mêlées.",
     h_quest: "Demandes des voisins",
-    h_quest_d: "Quand un voisin du village te demande un service, l'objet à trouver se trouve dans une salle calme d'un terrier à chaque expédition suivante (certains seulement dans une zone). Marche dessus pour le ramasser, puis parle à ce voisin au village pour le lui rendre. Une demande à la fois. La demande en cours apparaît dans Traces.",
+    h_quest_d: "Quand un voisin du village te demande un service, l'objet à trouver se trouve dans une salle calme d'un terrier à chaque expédition suivante (certains seulement dans une zone). Marche dessus pour le ramasser, puis parle à ce voisin au village pour le lui rendre. Tu peux en accepter plusieurs à la fois ; chaque expédition en cache un, jamais celui du personnage que tu joues. Les demandes en cours apparaissent dans Traces.",
     gift_quest: "Objet demandé trouvé !",
     gift_heart: "Cœur de racine !",
     gift_found: "Quelque chose ramassé",

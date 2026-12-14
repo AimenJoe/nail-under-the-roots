@@ -1064,7 +1064,7 @@ pub static PL: Strings = Strings {
     jg_q_doto: "Stara czapeczka",
     jg_q_doto_d: "Prośba Doto: znajdź starą czapeczkę żołędzia w norze Gąszczu korzeni.",
     h_quest: "Prośby sąsiadów",
-    h_quest_d: "Gdy sąsiad z wioski o coś poprosi, szukana rzecz leży w cichej sali nory podczas każdej kolejnej wyprawy (niektóre tylko w określonym miejscu). Nadepnij, by ją podnieść, i porozmawiaj z tym sąsiadem w wiosce, by ją oddać. Jedna prośba naraz. Przyjętą prośbę widać w zakładce Ślady.",
+    h_quest_d: "Gdy sąsiad z wioski o coś poprosi, szukana rzecz leży w cichej sali nory podczas każdej kolejnej wyprawy (niektóre tylko w określonym miejscu). Nadepnij, by ją podnieść, i porozmawiaj z tym sąsiadem w wiosce, by ją oddać. Można przyjąć kilka naraz; w każdej wyprawie leży jedna z tych rzeczy, nigdy dla postaci, którą grasz. Przyjęte prośby widać w zakładce Ślady.",
     gift_quest: "Znaleziono, o co proszono!",
     gift_heart: "Serce korzenia!",
     gift_found: "Coś podniesiono",

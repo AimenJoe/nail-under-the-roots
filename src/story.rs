@@ -1212,7 +1212,7 @@ mod route_tests {
             talk_route(Who::Popo, &ctx(&p, Character::Mole, true, &none, 0)),
             Talk::Decor
         ));
-        // 쉼터에 사는 수수는 쉼터에서 부탁한다(다른 부탁이 열려 있지 않으면) — 마을 이웃은 쉼터에서 부탁하지 않는다.
+        // 쉼터에 사는 수수는 쉼터에서 부탁한다(다른 부탁이 열려 있어도, 0405) — 마을 이웃은 쉼터에서 부탁하지 않는다.
         let mut q = Profile::default();
         q.set(key::TUTORIAL);
         q.set(key::SPROUT);
@@ -1224,7 +1224,9 @@ mod route_tests {
             talk_route(Who::Popo, &ctx(&p, Character::Mole, false, &none, 0)),
             Talk::Shop
         ));
-        // 수수: 나일에게만 첫 만남, 발톱이 있으면 늘 하는 말.
+        // 수수: 나일에게만 첫 만남, 발톱이 있으면 늘 하는 말(부탁은 돌려준 기록에서 — 열려 있으면 부탁이 먼저).
+        crate::quests::advance(&mut p, crate::quests::SUSU, crate::quests::Step::Ask);
+        crate::quests::advance(&mut p, crate::quests::SUSU, crate::quests::Step::Thanks);
         assert!(matches!(
             talk_route(Who::Susu, &ctx(&p, Character::Mole, false, &none, 0)),
             Talk::SusuMeet
