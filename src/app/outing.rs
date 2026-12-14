@@ -137,6 +137,23 @@ impl App {
             self.play(c);
             return;
         }
+        // 새 승강대의 첫 오름을 지켜 냈다(C-6 끝, 0411 — 갉혔어도 줄이 둘이라 하나가 잡는다): 꼭대기에 닿는다
+        // (장면 끝의 `Cue::Lift`로 꼭대기에 내린다 — 거기 서면 `Fact::Summit`).
+        if f == crate::ventures::Fact::GuardEnded
+            && self.world.adv.region == Some(crate::wild::LIFT)
+            && crate::lore::record_lift_part(&mut self.profile, 1)
+        {
+            let held = self
+                .world
+                .guard
+                .as_ref()
+                .is_none_or(|g| g.end != Some(crate::wild::GuardEnd::Lost));
+            self.sync_lore();
+            self.world.apply_facts();
+            self.save_progress(true);
+            self.play(cutscene::canopy_lift_arrive(&self.world, held));
+            return;
+        }
         // 연결 자리 하나를 지켰다(C-3, 갉혔어도 — 줄은 다시 감으면 된다): 다음 말뚝으로, 셋째면 `knots` 끝.
         if f == crate::ventures::Fact::GuardEnded
             && site == atlas::CANOPY
@@ -198,6 +215,11 @@ impl App {
         if v.id == "magpie" {
             self.save_progress(true);
             self.play(cutscene::canopy_magpie_bargain(&self.world));
+        }
+        // 꼭대기에 닿았다(C-7, 0411): 내려다본 숲과 둥근 터, 까치가 떨군 나무 조각. 여기가 이어하기 자리다.
+        if v.id == "lift" {
+            self.save_progress(true);
+            self.play(cutscene::canopy_lift_top(&self.world));
         }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
@@ -284,6 +306,11 @@ impl App {
             self.play(cutscene::canopy_pull_cheer(&self.world));
             return;
         }
+        // 오르는 바구니의 지키기가 시작됐다(T4, 0411): 수수의 외침.
+        if b == GuardBeat::Lift {
+            self.play(cutscene::canopy_lift_wasps(&self.world));
+            return;
+        }
         let doing = crate::lore::site_of(self.world.adv.region).is_some()
             && self.world.adv.lore.stage("herd") == crate::ventures::Stage::Doing;
         if !doing {
@@ -292,7 +319,7 @@ impl App {
         let c = match b {
             GuardBeat::Teach => cutscene::herd_teach(&self.world),
             GuardBeat::Together => cutscene::herd_cheer(&self.world),
-            GuardBeat::Knot => return,
+            GuardBeat::Knot | GuardBeat::Lift => return,
         };
         self.play(c);
     }
@@ -384,6 +411,7 @@ impl App {
             }
             Meet::DotoFirst => cutscene::canopy_knots_open(&self.world),
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
+            Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();

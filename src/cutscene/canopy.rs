@@ -358,6 +358,103 @@ pub fn magpie_bargain(w: &World) -> Cutscene {
     )
 }
 
+/// C-6 새 승강대(`lift` 시작, 0411): 옛 승강대 틀 앞 — 수수가 새 줄과 고리를 놓고 옛 틀을 한 번 더 본다. 세 무리가 저마다
+/// 묻고 수수가 하나씩 답한다(다시 짓기·두 줄·도는 길) → "다 맞았던 거네"·"다 틀렸던 거지" → 첫 오름(장면 끝의 `Cue::Lift`가
+/// 오르는 바구니 지역으로 데려간다). 윗마을 사람은 광장에서 말만 한다(몸은 월드가 그린다).
+pub fn lift_open(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Susu, Upper};
+    let fix = Upper(UPPER_FIX);
+    let cut = Upper(UPPER_CUT);
+    let path = Upper(UPPER_PATH);
+    let frame = w.lift_frame_at().unwrap_or(w.player.pos);
+    scene(
+        w,
+        vec![
+            pan(Some(frame), 1.0),
+            n(|s| s.canopy6_n1),
+            s(fix, Wo, |s| s.canopy6_1),
+            s(Susu, N, |s| s.canopy6_2),
+            s(cut, Wo, |s| s.canopy6_3),
+            s(Susu, N, |s| s.canopy6_4),
+            s(path, N, |s| s.canopy6_5),
+            s(Susu, H, |s| s.canopy6_6),
+            n(|s| s.canopy6_n2),
+            s(fix, N, |s| s.canopy6_7),
+            s(cut, N, |s| s.canopy6_8),
+            n(|s| s.canopy6_n3),
+            s(Susu, D, |s| s.canopy6_9),
+            Beat::Do(Step::Cue {
+                cue: Cue::Lift,
+                at: frame,
+            }),
+        ],
+    )
+}
+
+/// 오르는 바구니의 지키기가 시작될 때(`GuardBeat::Lift`, T4): 말벌 떼 — 수수가 외치고, 위에서 오는 곁가지를 일러 준다.
+pub fn lift_wasps(w: &World) -> Cutscene {
+    use Face::Worried as Wo;
+    scene(
+        w,
+        vec![
+            s(Speaker::Susu, Wo, |s| s.canopy6_10),
+            s(Speaker::Susu, Wo, |s| s.canopy6_11),
+        ],
+    )
+}
+
+/// 첫 오름을 지켜 냈다(C-6 끝): 줄 하나가 갉혔으면(`held`가 아니면) 둘째 줄이 잡았다는 말 먼저 → 바구니가 꼭대기에 닿는다 →
+/// 수수가 눈을 감고. 장면 끝의 `Cue::Lift`가 꼭대기에 내린다(거기 서면 `Fact::Summit`).
+pub fn lift_arrive(w: &World, held: bool) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::Susu;
+    let mut beats = Vec::new();
+    if !held {
+        beats.push(s(Susu, Wo, |s| s.canopy6_frayed));
+    }
+    beats.extend([
+        n(|s| s.canopy6_n4),
+        s(Susu, N, |s| s.canopy6_12),
+        Beat::Do(Step::Cue {
+            cue: Cue::Lift,
+            at: w.player.pos,
+        }),
+    ]);
+    scene(w, beats)
+}
+
+/// C-7 꼭대기(`lift` 끝, 0411): 숲이 발밑에 — 카메라가 멀리 빛깔이 다른 둥근 터로 갔다가 돌아온다(그림 `Illust`은 아직 —
+/// 월드 안에서 내려다본다, 프롬프트는 `docs/art/ch2-canopy-prompts.md`). 까치가 떨군 끈 달린 나무 조각, 포포는 값표라 하고
+/// 도토는 묻는 자리 표시라 한다. 하미·도토·수수는 꼭대기 바구니 곁에 서 있다(`World::top_crew`).
+pub fn lift_top(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Hami, Mari, Nail, Popo};
+    let mut beats = vec![Beat::Do(Step::Hush(true))];
+    if let Some(q) = w.far_clearing_at() {
+        beats.push(pan(Some(q), 1.8));
+    }
+    beats.extend([
+        n(|s| s.canopy7_n1),
+        n(|s| s.canopy7_n2),
+        s(Nail, N, |s| s.canopy7_1),
+        s(Hami, N, |s| s.canopy7_2),
+        pan(None, 1.2),
+        Beat::Do(Step::Hush(false)),
+        n(|s| s.canopy7_n3),
+        s(Mari, N, |s| s.canopy7_3),
+        n(|s| s.canopy7_n4),
+        s(Popo, H, |s| s.canopy7_4),
+        n(|s| s.canopy7_n5),
+        s(Doto, N, |s| s.canopy7_5),
+        s(Popo, Wo, |s| s.canopy7_6),
+        s(Doto, N, |s| s.canopy7_7),
+        s(Popo, Wo, |s| s.canopy7_8),
+        n(|s| s.canopy7_n6),
+    ]);
+    scene(w, beats)
+}
+
 /// 길잡이 도토(C-3 뒤): 묶을 차례의 자리를 일러 준다 — 다 묶은 뒤는 틀 앞의 수수 이야기.
 pub fn doto_chat(w: &World) -> Cutscene {
     let l = &w.adv.lore;
@@ -468,5 +565,17 @@ mod tests {
             .filter(|st| matches!(st, Step::Card { name, .. } if *name == i18n::s().name_magpies))
             .count();
         assert_eq!(cards, 1);
+    }
+
+    /// C-6·C-6 끝(0411): 장면은 `Cue::Lift`로 끝난다 — 그 장면이 바구니로 옮긴다(앞에 끝나면 바구니에 못 탄다).
+    #[test]
+    fn lift_scenes_end_on_the_basket() {
+        let w = World::wild(crate::wild::BOUGHS, Some('1'));
+        for c in [lift_open(&w), lift_arrive(&w, true), lift_arrive(&w, false)] {
+            assert!(matches!(
+                c.steps.last(),
+                Some(Step::Cue { cue: Cue::Lift, .. })
+            ));
+        }
     }
 }

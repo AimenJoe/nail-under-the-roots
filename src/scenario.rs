@@ -225,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 152] = [
+pub const LIST: [Entry; 155] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1285,6 +1285,27 @@ pub const LIST: [Entry; 152] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 새 승강대(C-6)",
+        desc: "까치 내외를 푼 기록(`magpie` 끝, 0411)으로 가지 층 줄기 문 앞에서 — 광장 동쪽 옛 승강대 틀 앞에 수수. 말을 걸면 C-6: 틀로 카메라 → 세 무리가 묻고(\"옛것처럼 고칠 수 있나?\" · \"또 끊기면?\" · \"도는 길은?\") 수수가 답한다(다시 짓기 · 두 줄 · 길은 둘) → \"다 맞았던 거네\" · \"다 틀렸던 거지\" → 새 바구니에 올라 오르는 바구니로(「M6 오르는 바구니(T4)」와 같은 자리). 확인: 윗마을 사람 셋의 이름표가 쪽마다 맞는지, 틀에 새 바구니가 걸린 그림, 장면 끝에 바구니 위로 옮겨 가는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_magpie_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 오르는 바구니(T4)",
+        desc: "새 승강대를 짓기 시작한 기록(`lift` 하는 중, 0411) — 오르는 바구니 위에서. 둘레(서쪽 큰 줄기·곁가지·잎)가 아래로 흐르고, 동쪽 도르래 곁의 수수가 감는 60초 동안 지키기: 수수 \"하필 지금! 꼬마, 바구니 흔들지 마!\" — 송충이가 바구니 가장자리에서 내려와 도르래 줄을 갉고(버팀 셋), 말벌이 덮친다(26초에 둘째 물결). 6초부터 5초마다 위에서 곁가지: 바구니 위끝부터 세로 띠가 차고(띠 = 받아침) 다 차면 위에서 아래로 쓸어 간다 — 위를 보고 받아치면 꺾이고, 맞으면 아래로 밀리며 피해, 걸린 적은 쓸려 간다. 수수의 세로줄엔 오지 않는다. 끝나면 \"(눈을 감고) 다 왔나?\" → 꼭대기로(갉혀 털렸으면 \"줄 하나 갔다! …남은 하나가 잡았어\" 먼저). 바구니 밖은 허공 — 떨어지면 오른 자리로. 확인: 오르는 느낌(둘레가 흐르는지), 곁가지 띠가 '위를 보고 친다'로 읽히는지, 적을 가지 줄로 끄는 수가 보이는지, 60초가 길지 않은지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::LIFT, Some('P')),
+        prep: Some(prep_c2_lift_riding),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 꼭대기의 둥근 터(C-7)",
+        desc: "첫 오름을 지켜 낸 기록(`lift` 토막 1, 0411)으로 꼭대기 동쪽 바구니 곁에서 — 곁에 수수·도토·하미. 잠깐 뒤 C-7: 카메라가 남쪽 아득한 숲 위의 빛깔이 다른 둥근 터로(그림이 오기 전의 자리 — 옅은 돌 고리) → \"저긴 뭐야?\" · 하미 \"길이 없으니\" → 마리가 떨군 끈 달린 나무 조각 → 포포 \"값표네!\" → 도토 \"…이거, 묻는 자리 표시야\"(`lift` 끝). 그 뒤 매달린 바구니로 가지 층을 오르내린다(말풍선 \"바구니 타기\"). 확인: 둥근 터가 숲과 다른 자리로 읽히는지, 장면이 한 번만, 바구니가 두 곳에서 다 타지는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TOP, Some(crate::wild::LIFT_TOP)),
+        prep: Some(prep_c2_lift_rode),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1603,6 +1624,24 @@ fn prep_c2_canopy_knotted(p: &mut crate::profile::Profile) {
 fn prep_c2_magpie_fight(p: &mut crate::profile::Profile) {
     prep_c2_canopy_knotted(p);
     crate::lore::record_keeper_near(p, Some(crate::atlas::CANOPY));
+}
+
+/// 까치 내외를 푼 기록(`magpie` 끝, C-5까지 — 0411의 C-6 앞).
+fn prep_c2_magpie_done(p: &mut crate::profile::Profile) {
+    prep_c2_magpie_fight(p);
+    crate::ventures::finish(p, crate::ventures::get("magpie").unwrap());
+}
+
+/// 새 승강대를 짓기 시작한 기록(`lift` 하는 중, 토막 0 — 첫 오름 앞).
+fn prep_c2_lift_riding(p: &mut crate::profile::Profile) {
+    prep_c2_magpie_done(p);
+    crate::ventures::start(p, crate::ventures::get("lift").unwrap());
+}
+
+/// 첫 오름을 지켜 낸 기록(`lift` 토막 1 — 꼭대기에 서면 끝난다).
+fn prep_c2_lift_rode(p: &mut crate::profile::Profile) {
+    prep_c2_lift_riding(p);
+    crate::lore::record_lift_part(p, 1);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

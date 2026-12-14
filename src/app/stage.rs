@@ -511,6 +511,8 @@ impl App {
                 self.save_progress(true);
             }
             Interact::Exit => self.world.use_exit(),
+            // 새 승강대(0411): 가지 층 ↔ 꼭대기.
+            Interact::Lift => self.world.use_lift(),
             // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
             Interact::Meet(who) => self.meet_folk(who),
             Interact::Read(i) => self.world.begin_read(i),
@@ -1254,6 +1256,7 @@ impl App {
             Interact::Boat if self.world.drift.is_some() => s.ia_land,
             Interact::Boat if self.world.aboard => s.ia_moor,
             Interact::Boat => s.ia_board,
+            Interact::Lift => s.ia_lift,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

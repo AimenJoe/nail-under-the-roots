@@ -411,6 +411,7 @@ IMPORTANT: draw ONLY the objects. No ground, no characters.
 ```
 
 ## 5. 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) → `illust/canopy_top.png`
+지금(0411)은 그림 없이 꼭대기 월드 안에서 카메라가 남쪽 허공 위의 둥근 터 자리(코드 대역 — 옅은 돌 고리)로 내려다본다. 받으면 `illust.rs`에 한 줄 + `cutscene/canopy.rs lift_top`의 카메라를 `Step::Illust`로.
 게임 640×360. 장면 글은 `docs/chapter-2/script.md` C-7(【숲이 발밑에 있었다. 언덕이 저기, 물빛이 저기.】【그리고 숲 한가운데, 빛깔이 다른 둥근 터가 하나 있었다.】). 사람은 넣지 않는다 — 대화는 그림 위에서 한다. 새 대화, 첨부 없음.
 ```
 Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This scene is from chapter 2: the friends have finally climbed to the very top of a giant tree in a village built in the branches, and look out over the whole forest for the first time. The mood is wide, quiet and full of wonder, a deep breath after a long climb, with a small mystery.

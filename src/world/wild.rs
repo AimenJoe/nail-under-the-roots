@@ -174,6 +174,9 @@ impl World {
         w.drift = (region == wild::DRIFT)
             .then(|| wild::Drift::parse(r.rows))
             .flatten();
+        w.lift = (region == wild::LIFT)
+            .then(|| wild::Lift::parse(r.rows))
+            .flatten();
         // 떠내려가는 배(0365): 둘레의 깊은 물은 흐른다 — 배가 동쪽으로 가니 물은 서쪽으로(물살 그림 `draw_stream`).
         // 배 밖이라 밀 것은 없다(막힌 칸).
         if w.drift.is_some() {
@@ -430,6 +433,11 @@ impl World {
             d.clock = 0.0;
             d.sent = 0;
         }
+        if let Some(l) = self.lift.as_mut() {
+            l.twigs.clear();
+            l.clock = 0.0;
+            l.sent = 0;
+        }
         self.nest = nest_of(&p);
         // 주인은 기록대로 다시 선다(`sync_keeper` — 깎인 체력도 처음부터).
         if let Some(k) = self.keeper.as_mut() {
@@ -458,7 +466,9 @@ impl World {
     pub fn apply_facts(&mut self) {
         self.apply_errands();
         // 떠내려가는 배의 짐은 다 지킨 그대로 섬에 닿는 장면까지 배에 남는다(0365 — 끝난 지키기는 그림만).
-        let landing = self.drift.is_some() && self.guard.as_ref().is_some_and(|g| g.end.is_some());
+        // 오르는 바구니(0411)도 같다 — 꼭대기에 닿는 장면까지 수수는 도르래 곁에.
+        let landing = (self.drift.is_some() || self.lift.is_some())
+            && self.guard.as_ref().is_some_and(|g| g.end.is_some());
         if self.adv.region == Some(wild::BOUGHS) {
             // 연결 자리(M6): 지킬 것은 묶을 차례의 말뚝 하나 — 기록이 넘어가면 다음 자리로 옮긴다(지키기 끝의 일은 쓰지 않는다).
             self.sync_knot();
@@ -1001,8 +1011,11 @@ impl World {
                         return Some((who, b + vec2(14.0, -2.0)));
                     }
                 }
-                // 셋을 다 묶은 뒤(C-3 끝): 도토·수수는 옛 승강대 틀 앞에 선다.
-                if matches!(who, crate::lore::Folk::Doto | crate::lore::Folk::Susu) {
+                // 셋을 다 묶은 뒤(C-3 끝): 도토·수수는 옛 승강대 틀 앞에 선다(가지 층의 제자리 글자일 때만 — 오르는 바구니의
+                // 수수는 도르래 곁 그대로, 0411).
+                if (who == crate::lore::Folk::Doto && c == crate::lore::DOTO_MARK)
+                    || (who == crate::lore::Folk::Susu && c == 'W')
+                {
                     if let Some(q) = self.lift_side(who == crate::lore::Folk::Susu) {
                         return Some((who, q));
                     }
@@ -1010,6 +1023,7 @@ impl World {
                 self.wild_mark(c).map(|q| (who, q))
             })
             .chain(self.knot_susu().map(|q| (crate::lore::Folk::Susu, q)))
+            .chain(self.top_crew())
             .collect()
     }
 
@@ -1201,6 +1215,12 @@ impl World {
                     crate::adventure::GuardBeat::Knot,
                 ));
             }
+            // 오르는 바구니(C-6, 0411): 바구니가 뜨자마자 말벌 떼 — 수수의 "하필 지금!".
+            if self.adv.region == Some(wild::LIFT) {
+                self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
+                    crate::adventure::GuardBeat::Lift,
+                ));
+            }
         }
         if !g.live() {
             return;
@@ -1208,11 +1228,17 @@ impl World {
         let at = g.at;
         let water = crate::lore::site_of(self.adv.region) == Some(crate::atlas::WATER);
         let canopy = self.adv.region == Some(wild::BOUGHS);
+        // 오르는 바구니(0411)도 수관 마을의 무리 — 곁가지에서 실을 타고 떨어지는 송충이가 줄을 갉고, 말벌 떼가 덮친다.
+        let canopy_mobs = canopy || self.adv.region == Some(wild::LIFT);
         let mut waves = Vec::new();
         while let Some(w) = g.due_wave() {
             waves.push(w);
         }
-        let deck = self.drift.as_ref().map(|d| d.deck);
+        let deck = self
+            .drift
+            .as_ref()
+            .map(|d| d.deck)
+            .or(self.lift.as_ref().map(|l| l.deck));
         for (n, raid) in waves {
             let turn = self.time * 1.7;
             for i in 0..n {
@@ -1229,7 +1255,7 @@ impl World {
                 // 연결 자리(C-3 "송충이들이 실을 타고 내려온다"): 송충이가 감은 줄을 갉고, 말벌이 막아선다.
                 let (raider, fighter) = if water {
                     (Kind::Crayfish, Kind::Strider)
-                } else if canopy {
+                } else if canopy_mobs {
                     (Kind::Caterpillar, Kind::Wasp)
                 } else {
                     (Kind::Ant, Kind::Beetle)
@@ -1237,7 +1263,7 @@ impl World {
                 let kind = if i < raid { raider } else { fighter };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
-                if canopy {
+                if canopy_mobs {
                     // 위 가지에서 실을 타고 내려온다(송충이 — 줄기 속의 그 등장, 말벌은 날아든다).
                     e.arrive(crate::enemy::Entry::Drop, t::BURROW_ARRIVE);
                 } else if deck.is_some() {
@@ -1312,7 +1338,7 @@ impl World {
         }
         match end {
             GuardEnd::Held => {
-                if self.drift.is_some() {
+                if self.drift.is_some() || self.lift.is_some() {
                     // 배는 곧 섬에 얹히고 장면이 넘어간다(0365): 바닥에 흩지 않고 바로 손에 — 짐 위로 반짝임만.
                     self.inv.seeds += t::GUARD_REWARD_SEEDS as u32;
                     self.juice.fx.push(ring(at, 2.0, 16.0, 0.3, SEED));
@@ -2142,10 +2168,10 @@ fn seeps_of(marks: &[(char, Vec2)]) -> Option<wild::Seeps> {
 
 fn guard_of(region: usize, marks: &[(char, Vec2)]) -> Option<Guard> {
     let at = marks.iter().find(|(m, _)| *m == GUARD_MARK)?.1;
-    Some(if region == wild::DRIFT {
-        Guard::boat(at)
-    } else {
-        Guard::new(at)
+    Some(match region {
+        wild::DRIFT => Guard::boat(at),
+        wild::LIFT => Guard::lift(at),
+        _ => Guard::new(at),
     })
 }
 

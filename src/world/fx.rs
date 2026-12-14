@@ -192,6 +192,9 @@ pub enum Cue {
     Boat,
     /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 오른다(0371, `World::climb_weir`).
     Climb,
+    /// 승강 바구니로 간다(0411): 새 바구니에 올라 첫 오름(C-6) · 꼭대기에 닿는다 — 갈 곳은 기록(`lore::lift_trip`,
+    /// `World::take_lift`). 장면 앞에서 기록을 먼저 적는다.
+    Lift,
     /// 물문을 낸다(W-7, 0374 — `World::open_gate`): 물소리·물보라, 서쪽 못가의 물이 빠지기 시작한다.
     Gate,
     /// 나무껍질이 안에서부터 뚫린다(C-2, 0406): 줄기 곁에서 나무 부스러기가 튀고 쿵 — 수수가 파고 나온다.
@@ -806,6 +809,7 @@ impl World {
                 self.start_fade(crate::adventure::Transition::Way);
             }
             Cue::Boat => self.take_boat(),
+            Cue::Lift => self.take_lift(),
             Cue::Climb => self.climb_weir(),
             Cue::Gate => self.open_gate(false),
             Cue::BarkBurst => self.bark_burst(at),

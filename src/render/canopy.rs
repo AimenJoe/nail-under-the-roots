@@ -60,6 +60,22 @@ pub(super) fn draw_canopy_ground(w: &World) {
     }
     if r == wild::TOP {
         draw_top_nest(w);
+        if let Some(q) = w.far_clearing_at() {
+            draw_far_clearing(q, w.time);
+        }
+        if let Some(q) = w.top_basket_at() {
+            draw_hanging_basket(q, w.time, true);
+        }
+    }
+    if r == wild::LIFT {
+        draw_lift(w);
+    }
+    // 새 승강대(0411): 옛 틀에 새 바구니가 걸려 있다(`lift`를 시작한 뒤).
+    if let Some(q) = w
+        .lift_frame_at()
+        .filter(|_| w.adv.lore.stage("lift") >= crate::ventures::Stage::Doing)
+    {
+        draw_hanging_basket(q + vec2(-1.0, 2.0), w.time, false);
     }
     draw_bridges(rows);
     for c in wild::cells_of(rows, wild::BASKET_MARK) {
@@ -501,6 +517,173 @@ fn draw_bridge_runs(rows: &[&str]) {
         }
         crate::art::draw_canopy_piece(frames[2], put(end), None);
     }
+}
+
+/// 새 승강 바구니(0411): 엮은 둥근 통 + 두 줄(하나가 가면 하나가 잡는다). `swing`이면 바람에 살짝 흔들린다(꼭대기의 매달린
+/// 바구니 — 줄은 화면 위끝까지). 가지 층의 틀 안에서는 줄이 들보까지만.
+fn draw_hanging_basket(c: Vec2, time: f32, swing: bool) {
+    let sway = if swing {
+        ((time * 1.3).sin() * 1.2).round()
+    } else {
+        0.0
+    };
+    let (x, y) = ((c.x + sway).round(), c.y.round());
+    let top = if swing { y - 120.0 } else { y - 24.0 };
+    for dx in [-7.0, -5.0, 5.0, 7.0] {
+        draw_rectangle(x + dx, top, 1.0, y - 7.0 - top, ROPE);
+    }
+    draw_rectangle(x - 9.0, y - 8.0, 18.0, 11.0, WEAVE_DARK);
+    draw_rectangle(x - 8.0, y - 7.0, 16.0, 9.0, WEAVE);
+    for k in 0..3 {
+        let yy = y - 6.0 + k as f32 * 3.0;
+        let off = if k % 2 == 0 { 0.0 } else { 2.0 };
+        let mut xx = x - 7.0 + off;
+        while xx < x + 7.0 {
+            draw_rectangle(xx, yy, 2.0, 1.0, WEAVE_HI);
+            xx += 4.0;
+        }
+    }
+    draw_rectangle(x - 10.0, y - 9.0, 20.0, 2.0, WEAVE_HI);
+    draw_rectangle(x - 10.0, y - 7.0, 20.0, 1.0, WEAVE_DARK);
+}
+
+/// 꼭대기에서 내려다본 숲 한가운데의 둥근 터(C-7, 0411 — 그림 `Illust`이 오기 전의 자리): 아득한 숲 위의 빛깔이 다른 둥근
+/// 자리 + 둘레의 옅은 돌 고리. 허공 그림(굽기)의 짙은 숲 위에 불투명색으로.
+fn draw_far_clearing(c: Vec2, time: f32) {
+    const FIELD: Color = Color::new(0.62, 0.66, 0.44, 1.0);
+    const FIELD_DARK: Color = Color::new(0.48, 0.54, 0.36, 1.0);
+    const STONE: Color = Color::new(0.80, 0.80, 0.72, 1.0);
+    let (x, y) = (c.x.round(), c.y.round());
+    draw_ellipse(x, y, 15.0, 8.0, 0.0, FIELD_DARK);
+    draw_ellipse(x, y, 13.0, 6.5, 0.0, FIELD);
+    for i in 0..10 {
+        let a = i as f32 / 10.0 * std::f32::consts::TAU;
+        let p = vec2(x + a.cos() * 11.0, y + a.sin() * 5.5);
+        draw_rectangle(p.x.round(), p.y.round(), 1.0, 1.0, STONE);
+    }
+    // 가운데의 작은 반짝(멀리서 무언가 빛을 받는다).
+    if (time * 0.8).sin() > 0.6 {
+        draw_rectangle(x, y - 1.0, 1.0, 1.0, STONE);
+    }
+}
+
+/// 오르는 바구니(T4, 0411): 바구니는 그 자리에 있고 둘레가 아래로 흐른다 — 서쪽의 큰 줄기(결이 흘러내린다), 바구니 옆을 지나는
+/// 곁가지(바닥 칸은 덮지 않는다), 흩날리는 잎, 바구니 네 귀퉁이에서 위로 가는 두 겹 줄, 엮은 테두리. 시계는 싸우는 동안만 간다
+/// (`Lift::clock` — 꼭대기에 닿으면 멎는다).
+fn draw_lift(w: &World) {
+    let Some(l) = w.lift.as_ref() else { return };
+    let rise = l.clock * crate::tuning::LIFT_RISE;
+    let (lo, hi) = l.deck;
+    let height = wild::REGIONS[wild::LIFT].rows.len() as f32 * 16.0;
+    let width = wild::REGIONS[wild::LIFT].rows[0].len() as f32 * 16.0;
+    // 큰 줄기(서쪽 띠): 볕 쪽·그늘 쪽, 흘러내리는 결과 틈.
+    let (tx, tw) = (6.0, 44.0);
+    draw_rectangle(tx, -8.0, tw, height + 16.0, BARK);
+    draw_rectangle(tx + tw - 8.0, -8.0, 8.0, height + 16.0, BARK_SHADE);
+    draw_rectangle(tx + 3.0, -8.0, 3.0, height + 16.0, BARK_HI);
+    let mut y = (rise % 24.0) - 24.0;
+    let mut k = (rise / 24.0).floor() as i32;
+    while y < height + 8.0 {
+        let h = h01(k, 3, 11);
+        let xx = tx + 8.0 + h * (tw - 18.0);
+        draw_rectangle(xx.round(), y.round(), 2.0, 9.0, BARK_RIDGE);
+        if h > 0.6 {
+            draw_rectangle((xx + 5.0).round(), (y + 6.0).round(), 1.0, 7.0, BARK_CRACK);
+        }
+        if h < 0.25 {
+            draw_rectangle((xx - 4.0).round(), (y + 2.0).round(), 4.0, 3.0, MOSS);
+            draw_rectangle((xx - 3.0).round(), (y + 2.0).round(), 2.0, 1.0, MOSS_HI);
+        }
+        y += 24.0;
+        k -= 1;
+    }
+    // 곁가지: 줄기에서 동쪽으로 뻗어 바구니 둘레를 지나간다(바구니 바닥 칸은 비켜 그린다).
+    let gap = 96.0;
+    let mut y = (rise % gap) - gap;
+    let mut k = (rise / gap).floor() as i32;
+    while y < height + gap {
+        let yy = y.round();
+        let reach = 30.0 + h01(k, 7, 5) * 60.0;
+        let end = tx + tw + reach;
+        let in_deck = yy + 4.0 > lo.y - 6.0 && yy < hi.y + 6.0;
+        let stop = if in_deck { end.min(lo.x - 4.0) } else { end };
+        if stop > tx + tw {
+            draw_rectangle(tx + tw, yy, stop - tx - tw, 4.0, BARK_SHADE);
+            draw_rectangle(tx + tw, yy, stop - tx - tw, 1.0, BARK_RIDGE);
+            for j in 0..3 {
+                let lx = (tx + tw + (stop - tx - tw) * (0.4 + j as f32 * 0.25)).round();
+                draw_rectangle(
+                    lx - 2.0,
+                    yy - 3.0,
+                    4.0,
+                    3.0,
+                    if j % 2 == 0 { LEAF } else { LEAF_DARK },
+                );
+            }
+        }
+        // 동쪽 가장자리에서 들어오는 이웃 나무의 가지 끝.
+        let east = width - 18.0 - h01(k, 9, 2) * 40.0;
+        let ey = yy + gap * 0.5;
+        let east_in_deck = ey + 4.0 > lo.y - 6.0 && ey < hi.y + 6.0;
+        let east = if east_in_deck {
+            east.max(hi.x + 4.0)
+        } else {
+            east
+        };
+        draw_rectangle(east, ey, width - east, 3.0, BARK_SHADE);
+        draw_rectangle(east - 3.0, ey - 3.0, 4.0, 3.0, LEAF_GOLD);
+        y += gap;
+        k -= 1;
+    }
+    // 흩날리는 잎: 바구니가 오르니 아래로 흘러 지나간다(바구니 위는 비킨다).
+    for i in 0..14 {
+        let h = h01(i, 1, 23);
+        let x = 60.0 + h * (width - 70.0);
+        let y = ((rise * (1.1 + h * 0.6) + i as f32 * 37.0) % (height + 20.0)) - 10.0;
+        if x > lo.x - 2.0 && x < hi.x + 2.0 && y > lo.y - 2.0 && y < hi.y + 2.0 {
+            continue;
+        }
+        let c = if i % 3 == 0 { LEAF_GOLD } else { LEAF };
+        let wob = ((w.time * 2.0 + i as f32).sin() * 2.0).round();
+        draw_rectangle((x + wob).round(), y.round(), 2.0, 1.0, c);
+    }
+    // 두 겹 줄: 네 귀퉁이에서 화면 위끝까지(하나가 가면 하나가 잡는다).
+    for x in [lo.x + 3.0, lo.x + 6.0, hi.x - 7.0, hi.x - 4.0] {
+        draw_rectangle(x, -8.0, 1.0, lo.y + 8.0, ROPE);
+        draw_rectangle(x + 1.0, -8.0, 1.0, lo.y + 8.0, ROPE_DARK);
+    }
+    // 엮은 테두리(바닥 칸 둘레의 안쪽 2px): 위·아래·양옆.
+    draw_rectangle(lo.x, lo.y, hi.x - lo.x, 2.0, WEAVE_HI);
+    draw_rectangle(lo.x, hi.y - 3.0, hi.x - lo.x, 3.0, WEAVE_DARK);
+    draw_rectangle(lo.x, lo.y, 2.0, hi.y - lo.y, WEAVE);
+    draw_rectangle(hi.x - 2.0, lo.y, 2.0, hi.y - lo.y, WEAVE);
+    let mut x = lo.x + 2.0;
+    while x < hi.x - 2.0 {
+        draw_rectangle(x, hi.y - 2.0, 2.0, 1.0, WEAVE);
+        x += 4.0;
+    }
+}
+
+/// 오르는 바구니의 도르래(지키기의 지킬 것, 0411): 수수 곁의 기둥과 바퀴, 감긴 줄 = 버팀(갉히면 한 바퀴씩 준다), 손잡이는
+/// 감는 동안 돈다. 송충이가 갉는 동안(`shaken`) 떨린다.
+pub(super) fn draw_lift_crank(w: &World, g: &wild::Guard) {
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.0).round()
+    } else {
+        0.0
+    };
+    let c = (g.at + vec2(13.0 + shake, 2.0)).round();
+    draw_rectangle(c.x - 1.0, c.y - 12.0, 3.0, 14.0, WEAVE_DARK);
+    draw_rectangle(c.x, c.y - 11.0, 1.0, 12.0, WEAVE);
+    let hub = c + vec2(0.0, -10.0);
+    draw_ellipse(hub.x, hub.y, 5.0, 5.0, 0.0, PLANK_DARK);
+    draw_ellipse(hub.x, hub.y, 4.0, 4.0, 0.0, PLANK);
+    for k in 0..g.sturdy as i32 {
+        draw_rectangle(hub.x - 3.0, hub.y - 2.0 + k as f32 * 2.0, 6.0, 1.0, ROPE);
+    }
+    let a = w.lift.as_ref().map_or(0.0, |l| l.clock * 4.0);
+    let tip = hub + vec2(a.cos(), a.sin()) * 6.0;
+    draw_rectangle(tip.x.round() - 1.0, tip.y.round() - 1.0, 2.0, 2.0, PLANK_HI);
 }
 
 /// 끊어져 떨어진 바구니(밑동): 옆으로 누운 엮은 바구니 + 끊긴 줄 똬리.

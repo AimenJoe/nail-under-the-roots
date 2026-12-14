@@ -3794,3 +3794,239 @@ fn top_ladder_waits_for_the_knots() {
         Some(crate::wild::Spot::Region(crate::wild::TOP))
     );
 }
+
+/// 새 승강대의 길(0411, `lore::lift_trip`): 첫 오름 전엔 가지 층 → 오르는 바구니, 바구니 위에선(지키는 동안) 못 내리고,
+/// 지켜 낸 뒤엔 꼭대기로, 끝난 뒤엔 가지 층 ↔ 꼭대기를 오르내린다. 시작하기 전엔 탈 것이 없다.
+#[test]
+fn the_lift_routes_follow_the_record() {
+    use crate::lore::{lift_trip, record_lift_part, Lore};
+    use crate::wild::{BOUGHS, LIFT, LIFT_BOUGHS, LIFT_TOP, TOP};
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "lift")
+    {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let l = Lore::of(&p);
+    assert_eq!(lift_trip(Some(BOUGHS), &l), None, "짓기 전");
+    assert!(
+        !record_lift_part(&mut p, 1),
+        "하는 중이 아니면 토막을 적지 않는다"
+    );
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    let l = Lore::of(&p);
+    assert_eq!(lift_trip(Some(BOUGHS), &l), Some((LIFT, 'P')));
+    assert_eq!(
+        lift_trip(Some(LIFT), &l),
+        None,
+        "지키는 동안은 내리지 않는다"
+    );
+    assert_eq!(lift_trip(Some(TOP), &l), None);
+    assert!(record_lift_part(&mut p, 1));
+    let l = Lore::of(&p);
+    assert_eq!(lift_trip(Some(LIFT), &l), Some((TOP, LIFT_TOP)));
+    let done =
+        crate::ventures::finish_on(&mut p, crate::atlas::CANOPY, crate::ventures::Fact::Summit);
+    assert_eq!(done.map(|v| v.id), Some("lift"));
+    let l = Lore::of(&p);
+    assert_eq!(lift_trip(Some(BOUGHS), &l), Some((TOP, LIFT_TOP)));
+    assert_eq!(lift_trip(Some(TOP), &l), Some((BOUGHS, LIFT_BOUGHS)));
+    // 내릴 글자가 지도에 있다.
+    for (r, c) in [(LIFT, 'P'), (TOP, LIFT_TOP), (BOUGHS, LIFT_BOUGHS)] {
+        assert!(
+            !crate::wild::cells_of(crate::wild::REGIONS[r].rows, c).is_empty(),
+            "{r} {c}"
+        );
+    }
+}
+
+/// 오르는 바구니의 곁가지(0411, `wild::Lift`): 수수의 세로줄엔 오지 않고, 예고(`TWIG_WARN`) 뒤 위에서 아래로 바구니를 다
+/// 지나면 걷힌다. 끝나기 `TWIG_QUIET_END` 전부터는 새 가지가 없다.
+#[test]
+fn lift_twigs_skip_susu_and_sweep_the_basket_downward() {
+    use crate::wild::{Lift, GUARD_MARK, LIFT, REGIONS};
+    let rows = REGIONS[LIFT].rows;
+    let mut l = Lift::parse(rows).expect("바구니 바닥");
+    let susu = crate::wild::cells_of(rows, GUARD_MARK)[0];
+    assert!(l
+        .cols
+        .iter()
+        .all(|x| (x - susu.x).abs() > t::TWIG_SUSU_CLEAR));
+    assert!(l.cols.len() >= 4);
+    let end = t::LIFT_TIME;
+    let mut seen_sweep = false;
+    let mut t_now = 0.0;
+    while t_now < end {
+        l.step(t::TICK_DT, end);
+        t_now += t::TICK_DT;
+        for g in &l.twigs {
+            assert!((g.x - susu.x).abs() > t::TWIG_SUSU_CLEAR);
+            if g.sweeping() {
+                seen_sweep = true;
+                assert!(g.y >= l.deck.0.y - t::TWIG_HALF_H - 8.0);
+            }
+        }
+    }
+    assert!(seen_sweep);
+    let last = t::TWIG_FIRST + (l.sent - 1) as f32 * t::TWIG_EVERY;
+    assert!(last + t::TWIG_QUIET_END < end, "끝 무렵엔 새 가지가 없다");
+    // 다 지나면 걷힌다.
+    for _ in 0..600 {
+        l.step(t::TICK_DT, end);
+    }
+    assert!(l.twigs.is_empty());
+}
+
+/// 오르는 바구니 시험 월드(0411): 새 승강대를 짓기 시작한 기록.
+fn lift_world() -> World {
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "lift")
+    {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    let mut w = World::wild(crate::wild::LIFT, Some('P'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.apply_facts();
+    w
+}
+
+/// 바구니에 서면 지키기(수수가 감는다)가 시작되고 `GuardBeat::Lift` — 송충이·말벌이 바구니 위에 선다(허공 말고).
+#[test]
+fn the_lift_ride_is_a_guard_with_caterpillars_and_wasps() {
+    use crate::adventure::{AdvEvent, GuardBeat};
+    let mut w = lift_world();
+    assert!(w.lift.is_some(), "오르는 바구니");
+    let g = w.guard.as_ref().expect("수수를 지킨다");
+    assert_eq!(g.at, w.wild_mark(crate::wild::GUARD_MARK).unwrap());
+    w.no_damage = true;
+    let mut kinds = Vec::new();
+    for _ in 0..(30.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        for e in &w.enemies {
+            if e.alive && !kinds.contains(&e.kind) {
+                kinds.push(e.kind);
+                assert!(!w.room.over_air(e.pos), "{:?}가 허공에 섰다", e.kind);
+            }
+        }
+    }
+    assert!(w.adv.events.contains(&AdvEvent::GuardBeat(GuardBeat::Lift)));
+    assert!(kinds.contains(&Kind::Caterpillar), "{kinds:?}");
+    assert!(kinds.contains(&Kind::Wasp), "{kinds:?}");
+    assert!(w.lift.as_ref().unwrap().clock > 0.0, "지키는 동안 오른다");
+    // 지키는 동안 말 걸기·바구니 타기는 없다.
+    assert!(w.lift_near().is_none());
+}
+
+/// 곁가지(0411): 위를 보고 받아치면 꺾인다(맞지 않는다) — 아니면 맞고 아래로 밀린다. 가지 하나는 한 번.
+#[test]
+fn parrying_upward_snaps_a_lift_twig() {
+    let mut w = lift_world();
+    w.enemies.clear();
+    let at = w.player.pos;
+    let twig = |w: &mut World| {
+        let l = w.lift.as_mut().unwrap();
+        l.twigs.clear();
+        l.twigs.push(crate::wild::Twig {
+            x: at.x,
+            y: at.y - 8.0,
+            warn: 0.0,
+            hit: false,
+        });
+    };
+    twig(&mut w);
+    let hp = w.player.hp;
+    w.player.open_parry_for_test(vec2(0.0, -1.0));
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp, "받아쳤다");
+    assert!(w.lift.as_ref().unwrap().twigs.is_empty(), "꺾여 걷힌다");
+    let mut w = lift_world();
+    w.enemies.clear();
+    twig(&mut w);
+    let hp = w.player.hp;
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp - 1);
+    assert!(w.player.vel.y > 0.0, "아래로 밀린다");
+    let hp = w.player.hp;
+    w.player.invuln = 0.0;
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp, "가지 하나는 한 번");
+}
+
+/// 지켜 낸 뒤 꼭대기에 서면(둘레를 볼 틈 뒤) 한 번 `Fact::Summit` — 곁에 수수·도토·하미, 매달린 바구니.
+#[test]
+fn reaching_the_top_after_the_ride_tells_summit_once() {
+    use crate::adventure::AdvEvent;
+    use crate::ventures::Fact;
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "lift")
+    {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    crate::lore::record_lift_part(&mut p, 1);
+    let mut w = World::wild(crate::wild::TOP, Some(crate::wild::LIFT_TOP));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.apply_facts();
+    w.no_damage = true;
+    assert!(w.top_basket_at().is_some());
+    assert!(w.far_clearing_at().is_some());
+    let crew: Vec<_> = w.folk_here().into_iter().map(|(f, _)| f).collect();
+    for who in [
+        crate::lore::Folk::Susu,
+        crate::lore::Folk::Doto,
+        crate::lore::Folk::Hami,
+    ] {
+        assert!(crew.contains(&who), "{who:?} {crew:?}");
+    }
+    let mut told = 0;
+    for _ in 0..(60.0 * (t::CANOPY_ARRIVE_WAIT + 1.0)) as usize {
+        w.tick(&Actions::default());
+        told += w
+            .adv
+            .events
+            .drain(..)
+            .filter(|e| *e == AdvEvent::Venture(Fact::Summit))
+            .count();
+    }
+    assert_eq!(told, 1);
+}
+
+/// C-6(0411): 까치를 푼 뒤 틀 앞의 수수에게 말을 걸면 `Meet::LiftBuild`(기록하면 `lift` 시작) — 틀 앞에서 바구니를 탄다
+/// (장면이 `Cue::Lift`로 끝나는 것은 `cutscene/canopy.rs` 시험).
+#[test]
+fn susu_at_the_frame_starts_the_lift_and_the_scene_boards_it() {
+    use crate::lore::{meet, record_meet, Folk, Lore, Meet};
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "lift")
+    {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let canopy = Some(crate::atlas::CANOPY);
+    assert_eq!(meet(Folk::Susu, canopy, &Lore::of(&p)), Meet::LiftBuild);
+    assert!(record_meet(&mut p, Meet::LiftBuild));
+    assert_eq!(
+        crate::ventures::stage(&p, "lift"),
+        crate::ventures::Stage::Doing
+    );
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    w.apply_facts();
+    let frame = w.lift_frame_at().unwrap();
+    w.enemies.clear();
+    w.player.pos = frame + vec2(0.0, 14.0);
+    assert!(w.lift_near().is_some(), "틀 앞에서 바구니를 탄다");
+    w.take_lift();
+    assert!(w.adv.way.is_some());
+}

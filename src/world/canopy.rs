@@ -56,6 +56,17 @@ impl World {
                     crate::ventures::Fact::Boughs,
                 ));
             }
+            // 새 바구니의 첫 오름을 지켜 내고 꼭대기에 닿았다(C-7, 0411): 둘레를 한 번 볼 틈 뒤 `lift` 끝.
+            Some(wild::TOP)
+                if self.adv.lore.stage("lift") == Stage::Doing
+                    && self.lift_rode()
+                    && self.time - self.here_since > t::CANOPY_ARRIVE_WAIT =>
+            {
+                self.canopy_told = true;
+                self.adv.events.push(crate::adventure::AdvEvent::Venture(
+                    crate::ventures::Fact::Summit,
+                ));
+            }
             _ => {}
         }
     }

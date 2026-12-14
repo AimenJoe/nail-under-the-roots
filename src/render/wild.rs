@@ -499,6 +499,10 @@ pub(super) fn draw_guard(w: &World) {
         draw_cargo(w, g);
         return;
     }
+    if w.lift.is_some() {
+        super::canopy::draw_lift_crank(w, g);
+        return;
+    }
     if crate::lore::site_of(w.adv.region) == Some(crate::atlas::CANOPY) {
         draw_knot_rope(w, g);
         return;
@@ -2270,6 +2274,31 @@ fn draw_hull(lo: Vec2, hi: Vec2, shift: f32, time: f32) {
 }
 
 /// 통나무 하나(0365): 가로로 누운 둥근 몸 + 양 끝 나이테, 굴러가는 껍질 결은 `spin`(px)만큼 돈다. `c`는 몸 가운데.
+/// 오르는 바구니의 곁가지(T4, 0411 — 그림이 오기 전의 코드 그림): 가로로 누운 잔가지 + 잎 셋. 예고 중(`waiting`)이면 바구니
+/// 위 가장자리에서 떨며 매달려 있다. 밑에 짙은 그림자 띠(껍질 바닥에 묻히지 않게 — 떠내려가는 배의 통나무와 같은 까닭).
+pub(super) fn draw_twig(c: Vec2, time: f32, waiting: bool) {
+    let shake = if waiting {
+        ((time * 30.0).sin() * 1.0).round()
+    } else {
+        0.0
+    };
+    let c = (c + vec2(shake, 0.0)).round();
+    let hw = t::TWIG_HALF_W;
+    draw_rectangle(c.x - hw, c.y + 2.0, hw * 2.0, 3.0, LOG_BARK_DARK);
+    draw_rectangle(c.x - hw, c.y - 1.0, hw * 2.0, 3.0, TWIG_BARK);
+    draw_rectangle(c.x - hw, c.y - 1.0, hw * 2.0, 1.0, TWIG_HI);
+    draw_rectangle(c.x - 3.0, c.y - 4.0, 1.0, 3.0, TWIG_BARK);
+    for (dx, dy, k) in [(-hw + 1.0, -4.0, 0), (-4.0, -6.0, 1), (hw - 4.0, -3.0, 2)] {
+        let col = if k == 1 { TWIG_LEAF_HI } else { TWIG_LEAF };
+        draw_rectangle(c.x + dx, c.y + dy, 4.0, 3.0, col);
+    }
+}
+
+const TWIG_BARK: Color = Color::new(0.46, 0.32, 0.20, 1.0);
+const TWIG_HI: Color = Color::new(0.64, 0.48, 0.30, 1.0);
+const TWIG_LEAF: Color = Color::new(0.40, 0.60, 0.28, 1.0);
+const TWIG_LEAF_HI: Color = Color::new(0.58, 0.74, 0.34, 1.0);
+
 pub(super) fn draw_log(c: Vec2, spin: f32) {
     let c = c.round();
     let (hl, ht) = (t::LOG_HALF_LEN, t::LOG_HALF_THICK);

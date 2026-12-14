@@ -686,6 +686,41 @@ impl World {
                     self.parry_feedback();
                 }
             }
+            // 오르는 바구니의 곁가지(T4, 0411): 통나무를 세로로 돌린 꼴 — 위(다가오는 쪽)를 보고 받아치면 꺾이고, 아니면 맞고
+            // 아래로 밀린다(바구니 가장자리 너머면 떨어져 다치지 않고 올라온다). 가지 하나는 한 번.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut snapped = None;
+                if let Some(l) = self.lift.as_mut() {
+                    let up = vec2(0.0, -1.0);
+                    for g in l.twigs.iter_mut().filter(|g| g.sweeping() && !g.hit) {
+                        let lane = (ppos.x - g.x).abs() <= t::TWIG_HALF_W + pr;
+                        if lane
+                            && g.y < ppos.y
+                            && g.touches(ppos, pr + t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(up) > t::PARRY_FRONT)
+                        {
+                            g.hit = true;
+                            snapped = Some(vec2(g.x, g.y));
+                            break;
+                        }
+                        if g.touches(ppos, pr) {
+                            g.hit = true;
+                            hurt_from = Some((vec2(g.x, g.y), 1, crate::combat::HurtTier::Hazard));
+                            pull = Some(vec2(0.0, t::TWIG_KNOCK));
+                            break;
+                        }
+                    }
+                    if let Some(p) = snapped {
+                        l.twigs.retain(|g| vec2(g.x, g.y) != p);
+                    }
+                }
+                if let Some(p) = snapped {
+                    clods(&mut self.juice.fx, p, 10, BARK, 110.0);
+                    self.juice.audio.play(sfx::Id::Break);
+                    parried = true;
+                    self.parry_feedback();
+                }
+            }
             // 섬의 솟는 구멍의 물기둥(0366): 원판 + X로 예고(피한다, 0187) — 솟구친 그 틱에 둘레 안이면 맞고 구멍에서 밀려난다.
             // 땅속·뛰기는 안 맞는다.
             if hurt_from.is_none() && !parried && self.player.on_foot() {

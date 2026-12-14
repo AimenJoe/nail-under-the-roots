@@ -27,6 +27,7 @@ mod deep;
 mod fx;
 mod hazards;
 mod ledge;
+mod lift;
 mod lodge;
 pub(crate) mod magpie;
 mod story;
@@ -289,6 +290,8 @@ pub struct World {
     pub guard: Option<crate::wild::Guard>,
     /// 떠내려가는 배(T4, 0365): 배 바닥과 흐르는 쪽에서 오는 통나무(`wild::Drift`). 그 지역에서만.
     pub drift: Option<crate::wild::Drift>,
+    /// 오르는 바구니(T4, 0411): 바구니 바닥과 위에서 쓸고 내려오는 곁가지(`wild::Lift`). 그 지역에서만.
+    pub lift: Option<crate::wild::Lift>,
     /// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `wild::Seeps`). 나루 지도에서만, 열리는 때는 `lore::seeps_open`.
     pub seeps: Option<crate::wild::Seeps>,
     /// 수위(0370 — `wild::Sluices`): 물 칸 묶음과 물목. 찬 묶음의 칸은 막는 자리(`World::wild_walls`).
@@ -486,6 +489,7 @@ impl World {
             reading: None,
             guard: None,
             drift: None,
+            lift: None,
             seeps: None,
             sluices: None,
             creek: None,
@@ -623,6 +627,7 @@ impl World {
         if self.adv.place == Place::Wild {
             self.guard_tick(dt);
             self.drift_tick(dt, &mut deaths);
+            self.lift_tick(dt, &mut deaths);
             self.seep_tick(dt, &mut deaths);
             self.sluice_tick(dt);
             self.nest_tick();

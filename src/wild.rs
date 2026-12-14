@@ -205,13 +205,14 @@ pub const DAM: usize = 6;
 pub const FERRY: usize = 7;
 /// 걷는 지도의 자리로 들어가는 지도가 아닌, 그 자리의 다른 지도(지역 번호, `atlas::SITES` 번호).
 /// 사람·읽을 것·사건·야영 자리는 자리마다 세므로 그 자리의 지도 여럿이 함께 쓴다(`atlas::site_of_region`).
-pub const PARTS: [(usize, usize); 6] = [
+pub const PARTS: [(usize, usize); 7] = [
     (DAM, crate::atlas::WATER),
     (FERRY, crate::atlas::WATER),
     (DRIFT, crate::atlas::WATER),
     (TRUNK, crate::atlas::CANOPY),
     (BOUGHS, crate::atlas::CANOPY),
     (TOP, crate::atlas::CANOPY),
+    (LIFT, crate::atlas::CANOPY),
 ];
 /// 떠내려가는 배(나루의 밤 둘째 토막, T4 — 0365): 밧줄이 풀린 나룻배 위. 배 바닥은 멎어 있고 둘레(강물·강가)가 흐른다.
 /// 걷는 지도로는 오지 않는다 — 나루의 배(`BOAT_MARK`)에서 타고(`lore::boat_trip`), 섬에 닿으면 나루의 `3`으로.
@@ -226,6 +227,14 @@ pub const BOUGHS: usize = 11;
 /// 수관 마을 ④ 꼭대기(0409 — `maps.md` "수관 마을 ④"): 까치 내외의 둥지. 가장자리 넷이 다 허공(벼랑). 가지 층 줄기 동쪽의
 /// 줄사다리(`^`, 연결 자리를 다 묶은 뒤 — `World::way_open`)로 오른다. 떨어지면 다치지 않고 오른 자리로 되돌아온다(`LAYERS`의 `fall`이 없다).
 pub const TOP: usize = 12;
+/// 수관 마을 오르는 바구니(T4 — `systems.md` "8×6칸, 60초", 0411): 수수가 새로 짠 바구니의 첫 오름. 바구니는 멎어 있고
+/// 둘레(큰 줄기·곁가지·잎)가 아래로 흐른다. 걷는 지도·길목으로는 오지 않는다 — 가지 층의 틀 앞에서 타고(`lore::lift_trip`),
+/// 다 오르면 꼭대기의 `LIFT_TOP`으로. 둘레는 허공 — 떨어지면 다치지 않고 들어선 자리로(`LAYERS`의 `fall`이 없다).
+pub const LIFT: usize = 13;
+/// 꼭대기 지도에서 바구니가 닿는 자리(동쪽 가장자리, 0411 — `maps.md` 수관 ④ `^`. 그 글자는 가지 층의 줄사다리라 숫자로).
+pub const LIFT_TOP: char = '3';
+/// 가지 층에서 바구니를 내린 자리(옛 승강대 틀 `LIFT_MARK` 아래, 0411).
+pub const LIFT_BOUGHS: char = 'b';
 
 /// 허공(땅 층, 수관 마을의 벼랑 — systems S5 "벼랑"): 걸어 들어갈 수는 있지만(밀려 나갈 수 있게 바닥 칸) 발이 닿으면 떨어진다
 /// (`World::fall_tick`). 그림은 아득한 아래 숲(`Baker::with_air`).
@@ -263,7 +272,7 @@ pub struct Layer {
     pub fall: Option<(usize, char)>,
 }
 
-pub const LAYERS: [Layer; 4] = [
+pub const LAYERS: [Layer; 5] = [
     Layer {
         region: CANOPY_ROOT,
         up: 0,
@@ -286,6 +295,14 @@ pub const LAYERS: [Layer; 4] = [
     Layer {
         region: TOP,
         up: 3,
+        bark: true,
+        fall: None,
+    },
+    // 오르는 바구니(0411): 가지 층과 같은 높이로 친다 — 올라타는 것은 그냥 걸음(`Transition::Way`), 꼭대기에 닿는 것이
+    // 오르는 전환(`Climb`). 떨어지면 바구니 위 들어선 자리로(T4 "다치지 않고 올라온다").
+    Layer {
+        region: LIFT,
+        up: 2,
         bark: true,
         fall: None,
     },
@@ -313,7 +330,7 @@ impl Nest {
     }
 }
 
-pub const REGIONS: [Region; 13] = [
+pub const REGIONS: [Region; 14] = [
     Region {
         rows: &HILL_ROWS,
         levels: &HILL_LEVELS,
@@ -508,6 +525,13 @@ pub const REGIONS: [Region; 13] = [
             arrive: Some('V'),
         }],
     },
+    // 오르는 바구니(T4, 0411): 나가는 길 없음 — 다 오르면 장면 끝의 `Cue::Lift`로 꼭대기의 `LIFT_TOP`에.
+    Region {
+        rows: &LIFT_ROWS,
+        levels: &[],
+        biome: Biome::Meadow,
+        ways: &[],
+    },
 ];
 
 // 수관 마을 ① 밑동 48×32(`maps.md` "수관 마을 ①", 0384): 위쪽 가운데 큰 나무 밑동 `Y`(벽, 그림은 `draw_great_trunk`)와 그 문 `^`
@@ -608,7 +632,8 @@ const TRUNK_ROWS: [&str; 48] = [
 // 줄기 구멍 `v`(줄기 속으로), `1` 줄기에서 나온 자리, 개발 시작 `2`(동쪽 가지, 말벌 둥지 열두 칸 서쪽)·`3`(북서)·`6`(남동). 잡몹(`CANOPY_MOBS`): 말벌 `z` 셋은 동쪽 가지 끝, 하늘소 `d`는 너른 가지 셋에 하나씩.
 // 광장 `P`의 사람(C-2, 0406 — `lore::STANDS`): 세 쪽 `L` 고치자·`O` 끊자·`Q` 새 길, 아이 `J`와 모모 `C`(서쪽 구석), 하미 `Z`(줄기 곁),
 // 수수 `W`(줄기 껍질을 뚫고 나온 자리 — `quarrel` 뒤).
-// 연결 자리 셋 `7`(북서)·`8`(북동)·`5`(남)(`KNOT_MARKS`), 길을 잡는 도토 `K`(서쪽 다리 밑), 옛 승강대의 틀 `>`(`LIFT_MARK`, 줄기 동쪽).
+// 연결 자리 셋 `7`(북서)·`8`(북동)·`5`(남)(`KNOT_MARKS`), 길을 잡는 도토 `K`(서쪽 다리 밑), 옛 승강대의 틀 `>`(`LIFT_MARK`, 줄기 동쪽),
+// 그 아래 `b`(`LIFT_BOUGHS` — 바구니에서 내린 자리, 0411).
 #[rustfmt::skip]
 const BOUGHS_ROWS: [&str; 40] = [
     "                                                                                ",
@@ -635,7 +660,7 @@ const BOUGHS_ROWS: [&str; 40] = [
     "     .....                   .....YYYYYvvYYYYY.....                  ........   ",
     "    ...K...                .........W.............>...               ........   ",
     "   .........             ...............1...Z..........             ..........  ",
-    "   ..........          ..........L....P...............................z.......  ",
+    "   ..........          ..........L....P...........b...................z.......  ",
     "   ...........................H.................H...2...........z.............  ",
     "   .....d....................................Q............H.........z.........  ",
     "   ...............H...........C.J.....O.......................................  ",
@@ -655,7 +680,8 @@ const BOUGHS_ROWS: [&str; 40] = [
 
 // 수관 마을 ④ 꼭대기 32×22(`maps.md` "수관 마을 ④" 24×14 — 둘레는 허공 ` `: 아득한 아래 숲, 0409): 가운데 까치 둥지 `#` 3×2(벽 —
 // 받은 둥지 그림 45×32가 덮는다, `render/canopy.rs draw_top_nest`, 한가운데 `&` = 둥지 자리), 둥지 양옆의 까치 자리 `!` 둘(서 = 마리, 동 = 모리).
-// 남서 끝의 줄사다리 끝 `v`(가지 층으로)·사다리로 오른 자리 `1`, 개발 시작 `2`. 전망 `*`·바구니 닿는 자리는 새 승강대(`lift`) 때.
+// 남서 끝의 줄사다리 끝 `v`(가지 층으로)·사다리로 오른 자리 `1`, 개발 시작 `2`. 동쪽 가장자리의 `3`(`LIFT_TOP`)은 새 승강 바구니가
+// 닿는 자리(0411) — 바구니는 그 동쪽 허공에 매달린다. 숲 한가운데의 둥근 터는 남동쪽 아득한 아래(`far_clearing`).
 #[rustfmt::skip]
 const TOP_ROWS: [&str; 22] = [
     "                                ",
@@ -670,7 +696,7 @@ const TOP_ROWS: [&str; 22] = [
     "   ..........................   ",
     "   ......!....#&#.....!......   ",
     "   ...........###............   ",
-    "    ........................    ",
+    "    .......................3    ",
     "    ........................    ",
     "     ..........2...........     ",
     "     .1...................      ",
@@ -680,6 +706,24 @@ const TOP_ROWS: [&str; 22] = [
     "                                ",
     "                                ",
     "                                ",
+];
+
+// 오르는 바구니 20×12(T4 "바구니 8×6칸" — 한 화면에 다 든다, 0411): 둘레는 다 허공 ` `(그림은 `render/canopy.rs draw_lift`가
+// 큰 줄기·곁가지·잎을 아래로 흘린다), 가운데 바구니 바닥 8×6. 도르래 곁의 수수 `4`(지킬 것 — 송충이가 줄을 갉는다), 들어선 자리 `P`.
+#[rustfmt::skip]
+const LIFT_ROWS: [&str; 12] = [
+    "                    ",
+    "                    ",
+    "                    ",
+    "      ........      ",
+    "      ........      ",
+    "      ....4...      ",
+    "      ........      ",
+    "      ..P.....      ",
+    "      ........      ",
+    "                    ",
+    "                    ",
+    "                    ",
 ];
 
 // 떠내려가는 배 20×12(T4 "배 12×6칸" — 한 화면에 다 든다, 0365): 위아래 맨 줄 `#`은 흘러가는 강가(그림은
@@ -2454,6 +2498,19 @@ impl Guard {
         }
     }
 
+    /// 오르는 바구니(T4 `lift`, 0411): 수수가 도르래를 감는 동안 — 버팀 셋(두 줄 + 잡아 주는 줄), 60초, 물결 둘.
+    /// 무리를 다 잡아도 바구니는 꼭대기까지 다 간다(`whole`).
+    pub fn lift(at: Vec2) -> Self {
+        Guard {
+            sturdy: t::LIFT_STURDY,
+            max: t::LIFT_STURDY,
+            time: t::LIFT_TIME,
+            waves: &t::LIFT_WAVES,
+            whole: true,
+            ..Guard::new(at)
+        }
+    }
+
     /// 연결 자리(M6 `knots`): 수수가 줄을 묶는 동안 — 버팀 셋(감은 줄 세 가닥), 30초.
     pub fn knot(at: Vec2) -> Self {
         Guard {
@@ -2822,6 +2879,130 @@ impl Drift {
         self.logs.retain(|l| l.x > left);
         rolled
     }
+}
+
+/// 오르는 바구니(T4 `lift`, 0411 — `Drift`를 세로로 돌린 꼴): 바구니는 멎어 있고 큰 줄기를 따라 오르니, 줄기에서 뻗은 곁가지가
+/// 위(흐르는 쪽의 반대 — 다가오는 쪽)에서 내려와 바구니를 세로로 쓸고 지나간다. 가지마다 먼저 위 가장자리에서 띠로 예고
+/// (`TWIG_WARN`, 띠 = 받아침 — 위를 보고 받아치면 꺾인다), 그 뒤 아래로. 걸린 적은 쓸려 간다. 순수 규칙 — 월드는 `World::lift_tick`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lift {
+    /// 바구니 바닥(px): 왼쪽 위·오른쪽 아래 끝.
+    pub deck: (Vec2, Vec2),
+    /// 가지가 오는 세로줄(칸 가운데 x) — 수수가 앉은 줄은 빼고.
+    pub cols: Vec<f32>,
+    pub twigs: Vec<Twig>,
+    /// 지난 시간(싸우는 동안만 간다) — 둘레가 흐르는 그림도 이것을 쓴다.
+    pub clock: f32,
+    pub sent: usize,
+}
+
+/// 곁가지 하나. `warn`이 남은 동안은 예고 띠만, 다 되면 `y`가 위에서 아래로 바구니를 가로질러 간다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Twig {
+    pub x: f32,
+    pub y: f32,
+    pub warn: f32,
+    /// 플레이어를 이미 쳤다(가지 하나는 한 번).
+    pub hit: bool,
+}
+
+impl Twig {
+    /// 예고가 찬 정도(0..1): `TELE_FULL_HOLD`를 남기고 다 찬다(0327).
+    pub fn tele(&self) -> f32 {
+        let span = (t::TWIG_WARN - t::TELE_FULL_HOLD).max(0.01);
+        ((t::TWIG_WARN - self.warn) / span).clamp(0.0, 1.0)
+    }
+
+    pub fn sweeping(&self) -> bool {
+        self.warn <= 0.0
+    }
+
+    /// 몸이 `p`(반지름 `r`)에 닿았나 — 가지 네모를 `r`만큼 부풀려서.
+    pub fn touches(&self, p: Vec2, r: f32) -> bool {
+        self.sweeping()
+            && (p.x - self.x).abs() <= t::TWIG_HALF_W + r
+            && (p.y - self.y).abs() <= t::TWIG_HALF_H + r
+    }
+}
+
+impl Lift {
+    /// 지도에서 바구니 바닥(허공 ` `이 아닌 칸)과 수수(`GUARD_MARK`)를 읽는다. 바닥이 없으면 `None`.
+    pub fn parse(rows: &[&str]) -> Option<Lift> {
+        let mut lo = vec2(f32::MAX, f32::MAX);
+        let mut hi = vec2(f32::MIN, f32::MIN);
+        let mut susu = None;
+        let mut xs = Vec::new();
+        for (y, r) in rows.iter().enumerate() {
+            for (x, c) in r.chars().enumerate() {
+                if c == AIR_MARK {
+                    continue;
+                }
+                let at = cell_center(x, y);
+                lo = lo.min(at - vec2(8.0, 8.0));
+                hi = hi.max(at + vec2(8.0, 8.0));
+                if c == GUARD_MARK {
+                    susu = Some(at);
+                }
+                if !xs.contains(&at.x) {
+                    xs.push(at.x);
+                }
+            }
+        }
+        if xs.is_empty() {
+            return None;
+        }
+        xs.sort_by(|a, b| a.total_cmp(b));
+        if let Some(q) = susu {
+            xs.retain(|x| (x - q.x).abs() > t::TWIG_SUSU_CLEAR);
+        }
+        Some(Lift {
+            deck: (lo, hi),
+            cols: xs,
+            twigs: Vec::new(),
+            clock: 0.0,
+            sent: 0,
+        })
+    }
+
+    /// 시계를 돌린다. `end`초에 꼭대기에 닿는다(그 `TWIG_QUIET_END` 전부터는 새 가지 없음). 이번에 쓸기 시작한 가지 수.
+    pub fn step(&mut self, dt: f32, end: f32) -> usize {
+        self.clock += dt;
+        let due = t::TWIG_FIRST + self.sent as f32 * t::TWIG_EVERY;
+        if self.clock >= due && self.clock + t::TWIG_QUIET_END < end && !self.cols.is_empty() {
+            // 줄은 차례를 건너뛰며(같은 줄 두 번 잇따라 오지 않게).
+            let n = self.cols.len();
+            let i = (self.sent * 3 + 2) % n;
+            self.sent += 1;
+            self.twigs.push(Twig {
+                x: self.cols[i],
+                y: self.deck.0.y - t::TWIG_HALF_H - 8.0,
+                warn: t::TWIG_WARN,
+                hit: false,
+            });
+        }
+        let mut swept = 0;
+        let bottom = self.deck.1.y + t::TWIG_HALF_H + 8.0;
+        for g in &mut self.twigs {
+            if g.warn > 0.0 {
+                g.warn -= dt;
+                if g.warn <= 0.0 {
+                    swept += 1;
+                }
+            } else {
+                g.y += t::TWIG_SPEED * dt;
+            }
+        }
+        self.twigs.retain(|g| g.y < bottom);
+        swept
+    }
+}
+
+/// 꼭대기에서 내려다보는 숲 한가운데의 둥근 터(C-7, 0411 — `chapter-2.md` "빛깔이 다른 둥근 터"): 바구니가 닿는 자리에서
+/// 남동쪽 아득한 아래(꼭대기 지도의 허공). 그림 `render/canopy.rs draw_far_clearing`과 C-7의 카메라가 같이 쓴다.
+pub fn far_clearing() -> Option<Vec2> {
+    cells_of(REGIONS[TOP].rows, LIFT_TOP)
+        .first()
+        .map(|q| *q + Vec2::new(8.0, 104.0))
 }
 
 /// 수위(0370, `systems.md` S5 "수위"): 물 칸 묶음마다 찬 물·빠진 바닥 둘. 물목(`LATCH_MARK`)을 치면 그 묶음이

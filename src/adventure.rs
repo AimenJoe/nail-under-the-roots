@@ -201,6 +201,8 @@ pub enum GuardBeat {
     Together,
     /// 연결 자리의 지키기가 시작됐다(M6 `knots`, C-3) — 수수가 줄을 묶기 시작한다. 몇째 자리인지는 앱이 기록에서.
     Knot,
+    /// 오르는 바구니의 첫 오름이 시작됐다(C-6, 0411) — 말벌 떼가 덮친다, 수수의 "하필 지금!".
+    Lift,
 }
 
 /// 확인 버튼으로 하는 일(쉼터).
@@ -233,6 +235,8 @@ pub enum Interact {
     RootDoor,
     /// 나룻배(0365, `lore::boat_trip`): 나루의 배에 오르기 · 떠내려가는 배에서 섬으로 내리기.
     Boat,
+    /// 승강 바구니(0411, `lore::lift_trip`): 가지 층의 틀 앞·꼭대기의 바구니에서 타고 오르내린다.
+    Lift,
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -704,7 +708,13 @@ impl World {
         if self.adv.place == Place::Wild {
             let p = self.player.pos;
             let near = |q: Vec2| q.distance(p) < t::INTERACT_RADIUS;
-            if let Some((who, _)) = self.folk_here().into_iter().find(|(_, q)| near(*q)) {
+            // 지키는 동안(S4)은 말을 걸지 않는다(0411) — 지킬 것 곁의 수수(연결 자리·오르는 바구니)를 치려다 말이 열렸다.
+            let guarding = self.guard.as_ref().is_some_and(|g| g.live());
+            if let Some((who, _)) = self
+                .folk_here()
+                .into_iter()
+                .find(|(_, q)| near(*q) && !guarding)
+            {
                 return Some(Interact::Meet(who));
             }
             if self.keeper_calm_at().is_some_and(near) {
@@ -721,6 +731,9 @@ impl World {
             }
             if self.boat_near().is_some() {
                 return Some(Interact::Boat);
+            }
+            if self.lift_near().is_some() {
+                return Some(Interact::Lift);
             }
             return None;
         }

@@ -182,7 +182,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 26] = [
+pub const STANDS: [Stand; 27] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -362,6 +362,14 @@ pub const STANDS: [Stand; 26] = [
         mark: DOTO_MARK,
         here: |l| l.stage("quarrel") == Stage::Done,
     },
+    // 오르는 바구니(C-6, 0411): 수수가 도르래 곁에 웅크려 줄을 감는다 — 지킬 것(`wild::GUARD_MARK`)이 수수다.
+    // (가지 층 지도엔 이 글자가 없다.)
+    Stand {
+        who: Folk::Susu,
+        site: CANOPY,
+        mark: wild::GUARD_MARK,
+        here: |l| l.stage("lift") == Stage::Doing,
+    },
 ];
 
 /// 길을 잡는 도토의 자리(가지 층 서쪽 다리 밑, C-3).
@@ -501,6 +509,8 @@ pub fn guard_open(region: Option<usize>, l: &Lore) -> bool {
     let night = l.stage("ferry") == Stage::Doing;
     match (region, site_of(region)) {
         (Some(wild::DRIFT), _) => night && l.ferry_part() == 1,
+        // 오르는 바구니(0411): 첫 오름 동안만.
+        (Some(wild::LIFT), _) => l.stage("lift") == Stage::Doing && l.lift_part() == 0,
         (_, Some(HILL)) => l.stage("herd") >= Stage::Doing,
         (_, Some(WATER)) => night && l.ferry_part() == 0,
         (_, Some(CANOPY)) => l.stage("knots") == Stage::Doing,
@@ -515,6 +525,7 @@ pub fn guard_gone(region: Option<usize>, l: &Lore) -> bool {
     let done = l.stage("ferry") == Stage::Done;
     match (region, site_of(region)) {
         (Some(wild::DRIFT), _) => done || l.ferry_part() >= 2,
+        (Some(wild::LIFT), _) => l.stage("lift") == Stage::Done || l.lift_part() >= 1,
         (_, Some(WATER)) => done || l.ferry_part() >= 1,
         (_, Some(CANOPY)) => l.stage("knots") == Stage::Done,
         _ => false,
@@ -532,6 +543,30 @@ pub fn record_knot(p: &mut Profile, n: u8) -> bool {
         }
     }
     true
+}
+
+/// 새 승강대의 첫 오름을 지켜 냈다(0411, `lift` 토막 1): 하는 중일 때만. 기록이 바뀌었으면 true.
+pub fn record_lift_part(p: &mut Profile, n: u8) -> bool {
+    ventures::stage(p, "lift") == Stage::Doing && ventures::pass_part(p, "lift", n)
+}
+
+/// 승강 바구니를 타고 갈 곳(0411 — `boat_trip`의 틀): 가지 층의 틀 앞에서 · 오르는 바구니에서 · 꼭대기의 바구니에서.
+/// 첫 오름(`lift` 하는 중, 토막 0)은 오르는 바구니(T4)로, 지켜 낸 뒤(토막 1)는 꼭대기로. `lift`가 끝나면 바구니가
+/// 가지 층과 꼭대기를 오르내린다(`regions.md` 풀린 뒤 "새 바구니가 오르내린다").
+pub fn lift_trip(region: Option<usize>, l: &Lore) -> Option<(usize, char)> {
+    let stage = l.stage("lift");
+    match region {
+        Some(wild::BOUGHS) if stage == Stage::Doing && l.lift_part() == 0 => {
+            Some((wild::LIFT, 'P'))
+        }
+        Some(wild::BOUGHS) if stage == Stage::Done => Some((wild::TOP, wild::LIFT_TOP)),
+        Some(wild::LIFT) if stage == Stage::Doing && l.lift_part() == 0 => None,
+        Some(wild::LIFT) if stage == Stage::Doing => Some((wild::TOP, wild::LIFT_TOP)),
+        // 이어하기·개발 줄로 바구니에 서 있는데 탈 일이 없으면 가지 층으로 내린다.
+        Some(wild::LIFT) => Some((wild::BOUGHS, wild::LIFT_BOUGHS)),
+        Some(wild::TOP) if stage == Stage::Done => Some((wild::BOUGHS, wild::LIFT_BOUGHS)),
+        _ => None,
+    }
 }
 
 /// 나룻배를 타고 갈 곳(0365): 지금 지역에서 배(나루의 `BOAT_MARK`·떠내려가는 배의 뱃머리)에 오르면 어느 지역의 어느 글자로.
@@ -576,6 +611,8 @@ pub struct Lore {
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
     knots: u8,
+    /// 새 승강대(M6 `lift`, 0411)에서 넘긴 토막 수 — 1이면 첫 오름을 지켜 냈다(꼭대기로).
+    lift: u8,
     /// 돌아온 길머리(W-9, 0374)를 봤다 · 오늘 물문지기가 다루다.
     water_home: bool,
     daru_turn: bool,
@@ -606,6 +643,7 @@ impl Lore {
         l.charm = crate::errands::charm_stage(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
+        l.lift = ventures::part(p, "lift");
         l.water_home = p.flag(WATER_HOME_KEY);
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
@@ -624,6 +662,11 @@ impl Lore {
     /// 묶은 연결 자리 수(0..3, M6 `knots`) — 다음에 묶을 자리는 `wild::KNOT_MARKS`의 이 번호.
     pub fn knots_part(&self) -> u8 {
         self.knots
+    }
+
+    /// 새 승강대에서 넘긴 토막 수(0 = 바구니에 오르기 전, 1 = 첫 오름을 지켜 냈다 — 꼭대기로, 0411).
+    pub fn lift_part(&self) -> u8 {
+        self.lift
     }
 
     /// 나루 지키기에서 넘긴 토막 수(0 = 선착의 짐부터, 1 = 떠내려가는 배부터, 2 = 섬의 구멍부터).
@@ -725,6 +768,8 @@ pub enum Meet {
     DotoFirst,
     /// 그 뒤의 도토: 다음 연결 자리를 가리킨다(묶은 수에 따라).
     DotoChat,
+    /// 까치 내외가 풀린 뒤 옛 승강대 틀 앞의 수수(C-6, 0411): `lift`가 시작된다 — 새 바구니를 짜 첫 오름.
+    LiftBuild,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -762,6 +807,13 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     match who {
         Folk::Upper(k) => return Meet::UpperChat(k),
+        Folk::Susu
+            if site == Some(CANOPY)
+                && l.stage("magpie") == Stage::Done
+                && l.stage("lift") == Stage::NotYet =>
+        {
+            return Meet::LiftBuild
+        }
         Folk::Susu => return Meet::SusuChat,
         Folk::Momo if site == Some(CANOPY) => return Meet::MomoCanopy,
         _ => {}
@@ -806,6 +858,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::DotoChat
         | Meet::KongiStep => return false,
         Meet::DotoFirst => ("knots", true),
+        Meet::LiftBuild => ("lift", true),
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::MiruFirst => ("dry", true),
         Meet::KongiCome => ("weir", true),

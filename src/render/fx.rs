@@ -1175,6 +1175,31 @@ pub(super) fn draw_telegraphs(
             }
         }
     }
+    // 오르는 바구니의 곁가지(T4, 0411): 바구니 위끝에서 아래끝까지 세로 띠가 차고(띠 = 받아침 — 위를 보고 친다), 쓸고
+    // 내려오는 동안은 남은 길만 다 찬 띠로 — 몸(잎 달린 가지)은 그 위에.
+    if let Some(l) = w.lift.as_ref() {
+        let (top, bottom) = (l.deck.0.y + 2.0, l.deck.1.y - 2.0);
+        for g in &l.twigs {
+            if g.sweeping() {
+                if g.y + t::TWIG_HALF_H < bottom - 8.0 {
+                    draw_tele_lane(
+                        vec2(g.x, g.y + t::TWIG_HALF_H),
+                        vec2(g.x, bottom),
+                        t::TWIG_HALF_W + 1.0,
+                        1.0,
+                    );
+                }
+            } else {
+                draw_tele_lane(
+                    vec2(g.x, top),
+                    vec2(g.x, bottom),
+                    t::TWIG_HALF_W + 1.0,
+                    g.tele(),
+                );
+            }
+            super::wild::draw_twig(vec2(g.x, g.y), w.time, !g.sweeping());
+        }
+    }
     // 다루의 굴러가는 통나무(0373): 남은 길 띠 + 몸(낮은 것이라 배우보다 먼저).
     super::wild::draw_lodge_logs(w);
     // 쓰러진 포자버섯의 구름(0254): 퍼지기 전까지 그 자리에 둘레 예고.

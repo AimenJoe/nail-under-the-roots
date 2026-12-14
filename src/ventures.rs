@@ -2,7 +2,7 @@
 //! 진행은 기록에서 계산한다(`quests.rs`의 방식 — 월드는 기록을 모른다). 월드는 일어난 일(`Fact`)만 알리고,
 //! 앱이 `finish_on`으로 기록을 고친다. 아이디는 `docs/chapter-2/regions.md`의 표 — 바꾸지 않는다(0041).
 
-use crate::atlas::{self, Know, CANOPY, HEAD, HILL, VERGE, WATER};
+use crate::atlas::{self, Know, CANOPY, GARDEN, HEAD, HILL, VERGE, WATER};
 use crate::profile::Profile;
 
 /// 월드가 알리는 일(사건을 끝내는 것). 기록을 모르는 월드가 내고, 어느 사건인지는 표가 고른다.
@@ -24,6 +24,8 @@ pub enum Fact {
     Boughs,
     /// 가지 층 광장에서 다들 위를 올려다봤다 — 꼭대기의 까치 둥지에 뭔가 번쩍(수관 마을 `quarrel` 끝, C-2, 0406).
     NestSeen,
+    /// 새 승강 바구니의 첫 오름을 지켜 내고 꼭대기에 닿았다(수관 마을 `lift` 끝, C-7, 0411).
+    Summit,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -44,7 +46,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 16] = [
+pub const VENTURES: [Venture; 17] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -209,6 +211,17 @@ pub const VENTURES: [Venture; 16] = [
         keeper: true,
         reveals: &[],
         opens: &[],
+    },
+    // 새 승강대(C-6·C-7, 0411): 까치 내외가 풀린 뒤 옛 승강대 틀 앞의 수수에게 말을 걸면 시작 — 수수가 새로 짠 바구니의 첫
+    // 오름(T4, 토막 `c2.ev.lift.part` 1 = 지켜 냈다) → 꼭대기에 닿으면 끝(`Fact::Summit`). 숲 한가운데의 둥근 터가 보인다.
+    Venture {
+        id: "lift",
+        site: CANOPY,
+        after: Some("magpie"),
+        ends: Some(Fact::Summit),
+        keeper: false,
+        reveals: &[(GARDEN, Know::Seen)],
+        opens: &["canopy-garden"],
     },
 ];
 

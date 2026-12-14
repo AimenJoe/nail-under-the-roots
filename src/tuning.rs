@@ -1702,6 +1702,34 @@ pub const LOG_CARGO_CLEAR: f32 = 12.0;
 /// 섬에 닿기 이만큼 전부터는 새 통나무가 오지 않는다(닿는 장면이 깨끗하게).
 pub const LOG_QUIET_END: f32 = 4.0;
 
+// ── 수관 마을 새 승강대: 오르는 바구니(T4 — `docs/chapter-2/systems.md` T4 "8×6칸, 60초" · `regions.md` lift "말벌 떼 물결 둘", 0411) ──
+/// 수수가 감는 줄의 버팀(C-6 "줄을 둘로 걸어. 하나가 가면 하나가 잡게" — 두 줄 + 잡아 주는 줄).
+pub const LIFT_STURDY: u8 = 3;
+/// 꼭대기에 닿기까지(T4 "60초"). 무리를 다 잡아도 바구니는 이 시간을 다 오른다.
+pub const LIFT_TIME: f32 = 60.0;
+/// 물결 둘(`regions.md` "말벌 떼 물결 둘"): (몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 털기는 곁가지에서 실을 타고 떨어지는
+/// 송충이(줄을 갉는다), 나머지는 말벌. 배(15~18초마다)보다 성기고 크다 — 사이는 곁가지가 메운다.
+pub const LIFT_WAVES: [(f32, usize, usize); 2] = [(0.0, 4, 1), (26.0, 5, 2)];
+/// 둘레가 흘러내리는 빠르기(px/s, 그림만): 바구니가 오르는 빠르기.
+pub const LIFT_RISE: f32 = 36.0;
+/// 첫 곁가지는 싸움이 시작되고 이만큼 뒤(첫 물결을 먼저 보게).
+pub const TWIG_FIRST: f32 = 6.0;
+/// 곁가지 사이(초). 배의 통나무(6.5초)보다 조금 잦다 — 바구니가 작아 한 번에 쓸리는 길이 짧다.
+pub const TWIG_EVERY: f32 = 5.0;
+/// 예고 띠(위 가장자리에서 바구니를 세로로): 통나무와 같은 숨(`LOG_WARN`).
+pub const TWIG_WARN: f32 = LOG_WARN;
+/// 곁가지가 바구니를 쓸고 내려가는 빠르기(px/s): 바구니 높이 96px을 0.7초 남짓.
+pub const TWIG_SPEED: f32 = 130.0;
+/// 곁가지 몸의 반 너비(가로)·반 두께(세로). 맞기 판정은 몸 네모 + 몸 반지름.
+pub const TWIG_HALF_W: f32 = 12.0;
+pub const TWIG_HALF_H: f32 = 5.0;
+/// 곁가지에 맞으면 아래로 밀린다(바구니 가장자리 쪽 — 떨어져도 다치지 않고 올라온다).
+pub const TWIG_KNOCK: f32 = 150.0;
+/// 수수가 앉은 세로줄은 곁가지가 오지 않는다(줄을 감는 자리).
+pub const TWIG_SUSU_CLEAR: f32 = 10.0;
+/// 꼭대기에 닿기 이만큼 전부터는 새 곁가지가 오지 않는다.
+pub const TWIG_QUIET_END: f32 = 4.0;
+
 // 수위(0370, `systems.md` S5 "물목을 치면 그 묶음이 2초에 걸쳐 바뀐다 … 바뀌기 전에 물결이 인다").
 /// 물목을 친 뒤 묶음이 다 바뀌기까지(초).
 pub const SLUICE_TURN: f32 = 2.0;
