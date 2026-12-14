@@ -60,7 +60,7 @@ impl World {
         }
     }
 
-    /// 다투는 마을(C-2, 0405): `fall`이 끝났고 `quarrel`은 아직인데 가지 층 광장(세 무리가 선 곳 — 지도의 `P`) 곁에
+    /// 다투는 마을(C-2, 0406): `fall`이 끝났고 `quarrel`은 아직인데 가지 층 광장(세 무리가 선 곳 — 지도의 `P`) 곁에
     /// 둘레를 볼 틈만큼 서 있으면 `CanopyPlaza` 한 번(앱이 `quarrel`을 시작하고 장면을 튼다).
     pub(super) fn plaza_tick(&mut self) {
         use crate::ventures::Stage;

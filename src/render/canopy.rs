@@ -175,7 +175,7 @@ fn draw_great_trunk(rows: &[&str]) {
     }
 }
 
-/// 꼭대기의 까치 둥지(가지 층에서 올려다본 것, C-2 0405): 큰 줄기 높이 걸린 삐죽삐죽한 덩어리 — 가지 엮음 세 단(큰 덩어리
+/// 꼭대기의 까치 둥지(가지 층에서 올려다본 것, C-2 0406): 큰 줄기 높이 걸린 삐죽삐죽한 덩어리 — 가지 엮음 세 단(큰 덩어리
 /// 하나 + 위로 삐친 가지), 철사 두 가닥, 그리고 가끔 햇빛에 번쩍하는 쇠고리 하나. 꼭대기 지도(까치 내외)가 올 때까지의 그림.
 fn draw_far_nest(c: Vec2, time: f32) {
     // 마른 잔가지는 껍질보다 밝은 짚빛 — 어두운 줄기 위에서 덩어리로 읽힌다.
@@ -504,7 +504,7 @@ pub(super) fn draw_hami_at(at: Vec2, left: bool, time: f32) {
     draw_tree_folk(&HAMI, at, left, time, 0.0, false);
 }
 
-/// 나무 위에 사는 이의 털빛(대역 그림, 0384·0405).
+/// 나무 위에 사는 이의 털빛(대역 그림, 0384·0406).
 struct TreeFur {
     fur: Color,
     dark: Color,
@@ -547,7 +547,7 @@ pub fn upper_fur(k: u8) -> Color {
     UPPER[(k as usize).min(UPPER.len() - 1)].fur
 }
 
-/// 윗마을 사람(C-2, 0405): 대역 그림. 아이(`UPPER_KID`)는 머리·몸이 세 점 낮다. 사람마다 숨 박자를 조금씩 엇갈린다.
+/// 윗마을 사람(C-2, 0406): 대역 그림. 아이(`UPPER_KID`)는 머리·몸이 세 점 낮다. 사람마다 숨 박자를 조금씩 엇갈린다.
 pub(super) fn draw_upper_at(k: u8, at: Vec2, left: bool, time: f32) {
     let i = (k as usize).min(UPPER.len() - 1);
     let kid = k == crate::lore::UPPER_KID;

@@ -205,7 +205,7 @@ impl App {
         self.play(cutscene::canopy_fall(&self.world));
     }
 
-    /// 가지 층 광장에 닿았다(C-2, 0405): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
+    /// 가지 층 광장에 닿았다(C-2, 0406): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
     /// `Fact::NestSeen`을 내 `quarrel`을 끝낸다.
     pub(super) fn canopy_plaza(&mut self) {
         let Some(v) = crate::ventures::get("quarrel") else {

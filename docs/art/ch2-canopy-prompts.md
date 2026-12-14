@@ -155,7 +155,9 @@ Never draw brown or green as the main color.
   `walk_ai.CLIPS`의 상자로 피한다), 캐릭터 시트 `sheets/hami.png`, 초상화 넷 `sheets/hami_portraits_v1.png`.
   귀 끝 흰 털은 캐릭터 시트·초상화에만 작게 있고 게임 시트 크기에서는 안 보인다 — 어른 티는 말투로 충분해 다시 받지 않는다.
   초상화는 고친 그림(n 1.91)이라 메우기가 밧줄 끝 외곽선을 번지게 해서 `strip_logo.py` `BLEND_ONLY`에 넣었다(바탕에 옅은 별 자국이 남는다 — 초상화 바탕은 잘라 낸다).
-  게임에 옮기는 것(`neighbors_ai.py`·`ai_portraits.py`)은 아직.
+  **게임에 옮김(2026-12-14)**: `neighbors_ai.py` `hami` → `assets/art/hami.png` 32칸(키 26 — 칸 0·1 서기·숨, 4·5 말하기, 6~9 걷기는 영상
+  0·3·6·9칸 `walk_ai.CLIPS`, 10 한숨·11 놀람·12 활공 `art::frame::HAMI_*`), 초상화는 2×2를 넷으로 나눠 `hami_<표정>.png` → 칸 59~62
+  (`Portrait::HAMI` — 보통·흐뭇함·한숨(걱정 자리)·놀람(결의 자리)). 밑동에서는 한숨 칸으로 선다. 코드 대역 `draw_hami_at`은 시트가 없을 때만.
 - 3-5~3-8 마리·모리 넷(같은 날, ✦ 지움): 시트 `sprites/magpie_v1.png`(마리)·`magpie_v1b.png`(모리) 아홉 칸씩, 캐릭터 시트 `sheets/magpies.png`,
   초상화 넷 `sheets/magpie_portraits_v1.png`. 36px로 줄여도 쇠고리·병뚜껑으로 둘이 갈린다. 병뚜껑은 시트에서 밀짚빛 모자처럼 보이지만(초상화에서는 톱니 뚜껑) 표시로는 충분하다.
   아홉째 칸(다침)만 둘 다 왼쪽을 보고 와서, 명진 말대로 원본에서 그 칸만 좌우를 뒤집었다(2026-12-11). 이제 아홉 칸 다 오른쪽을 본다. 셋째 칸(깡충)은 발이 땅에 닿아 있어 걷기로 쓴다.

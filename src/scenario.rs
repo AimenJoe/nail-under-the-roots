@@ -1527,7 +1527,7 @@ fn prep_c2_canopy_fall(p: &mut crate::profile::Profile) {
     crate::ventures::start(p, crate::ventures::get("fall").unwrap());
 }
 
-/// 가지 층에 처음 선 기록(`fall` 끝, C-2 앞 — 0405).
+/// 가지 층에 처음 선 기록(`fall` 끝, C-2 앞 — 0406).
 fn prep_c2_canopy_plaza(p: &mut crate::profile::Profile) {
     prep_c2_canopy_fall(p);
     crate::ventures::finish(p, crate::ventures::get("fall").unwrap());

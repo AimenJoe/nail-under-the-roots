@@ -71,6 +71,9 @@ CHARACTERS = {
     # 다루(물가 숲의 주인, 둑 목수 비버, M5): 같은 꼴(`sheets/daru_portraits_v1.png`). 칸 55~58 = 고집(보통 자리)·뿌듯한 웃음
     # (기쁨 자리)·걱정·다정함(결의 자리 — 싸움이 끝난 뒤의 얼굴).
     'daru': (55, ('stubborn', 'proud', 'worried', 'gentle'), 1.0, 16),
+    # 하미(수관 마을의 바구니지기 하늘다람쥐, M6): 같은 꼴(`sheets/hami_portraits_v1.png` → `hami_<표정>.png` 넷). 칸 59~62 =
+    # 점잖은 보통·흐뭇함(기쁨 자리)·한숨(걱정 자리)·놀람(결의 자리).
+    'hami': (59, ('normal', 'happy', 'sigh', 'surprised'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}

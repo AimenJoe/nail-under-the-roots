@@ -3,7 +3,7 @@
 //! - `fall`: C-1 — 밑동에서 떨어진 바구니가 보이는 데까지 오면(앱이 `fall`을 먼저 시작해 하미가 바구니 곁에 선다).
 //!   카메라가 하미로 갔다가 돌아온다. 끝나면 줄기 속 옛길로 걸어 오른다(가지 층에 서면 `fall` 끝 — `Fact::Boughs`).
 //! - `hami_chat`: 그 뒤의 하미(차례로 — 밑동·광장마다 다른 줄).
-//! - `quarrel`: C-2(0405) — 가지 층 광장의 세 쪽과 아이, 모모, 줄기를 파고 온 수수, 쇠고리가 없다, 꼭대기의 번쩍
+//! - `quarrel`: C-2(0406) — 가지 층 광장의 세 쪽과 아이, 모모, 줄기를 파고 온 수수, 쇠고리가 없다, 꼭대기의 번쩍
 //!   (`Cue::NestGlint` → `Fact::NestSeen`이 `quarrel`을 끝낸다).
 //! - `upper_chat`·`momo_chat`·`susu_chat`: 광장 사람들의 한마디.
 //!
@@ -78,7 +78,7 @@ fn folk_at(w: &World, who: Folk) -> Option<Vec2> {
         .map(|(_, q)| q)
 }
 
-/// C-2 다투는 마을(0405): 가지 층 광장. 세 무리가 다투고, 구석에서 모모가 아이들에게 뒷발차기를 보여 준다 → 아이의 한마디에
+/// C-2 다투는 마을(0406): 가지 층 광장. 세 무리가 다투고, 구석에서 모모가 아이들에게 뒷발차기를 보여 준다 → 아이의 한마디에
 /// 다들 멈춘다 → 줄기 껍질이 안에서부터 뚫리고 수수가 나온다 → 줄은 꼬면 되는데 쇠고리가 없다 → 다들 꼭대기를 올려다본다.
 pub fn quarrel(w: &World) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
@@ -193,7 +193,7 @@ pub fn susu_chat(w: &World, turn: usize) -> Cutscene {
 mod tests {
     use super::*;
 
-    /// C-2(0405): 수수는 말하기 전에 줄기 곁에 선다(그 배우 번호로 — 빈 번호가 남지 않는다), 끝은 둥지의 번쩍.
+    /// C-2(0406): 수수는 말하기 전에 줄기 곁에 선다(그 배우 번호로 — 빈 번호가 남지 않는다), 끝은 둥지의 번쩍.
     #[test]
     fn quarrel_shows_susu_before_she_speaks_and_ends_on_the_nest() {
         let w = World::wild(crate::wild::BOUGHS, Some('1'));

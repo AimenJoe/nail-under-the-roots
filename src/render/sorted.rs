@@ -710,13 +710,26 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     return;
                 }
                 crate::lore::Folk::Kongi => art::KONGI_BACK_ROW,
-                // 하미(C-1, 0384): 그림이 오기 전까지 코드로 그린 대역.
+                // 하미(C-1, 0384): 받은 그림 `hami.png`(M6). 시트가 없을 때만 코드로 그린 대역.
+                crate::lore::Folk::Hami
+                    if art.critter(art::frame::IDLE, art::HAMI_ROW).is_some() =>
+                {
+                    // 밑동(C-1)에서는 넘어진 바구니 곁에서 한숨 — 귀와 꼬리가 처진 칸.
+                    if w.adv.region == Some(crate::wild::CANOPY_ROOT) {
+                        if let Some(c) = art.critter(art::frame::HAMI_SIGH, art::HAMI_ROW) {
+                            let feet = vec2(at.x, (at.y - 9.0).round() + art::CRITTER_FOOT);
+                            c.draw(feet, Vec2::ONE, left, WHITE);
+                            return;
+                        }
+                    }
+                    art::HAMI_ROW
+                }
                 crate::lore::Folk::Hami => {
                     // 그림자 패스에도 그린다(몸 모양이 그림자가 된다 — 그림자 없는 자리는 없다, 0312).
                     super::canopy::draw_hami_at(at, left, w.time);
                     return;
                 }
-                // 윗마을 사람(C-2, 0405): 그림이 오기 전까지 코드로 그린 대역 — 쪽마다 털빛, 아이는 작다.
+                // 윗마을 사람(C-2, 0406): 그림이 오기 전까지 코드로 그린 대역 — 쪽마다 털빛, 아이는 작다.
                 crate::lore::Folk::Upper(k) => {
                     super::canopy::draw_upper_at(k, at, left, w.time);
                     return;

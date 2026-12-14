@@ -959,6 +959,9 @@ pub const DIVING_BEETLE_ROW: u32 = BIG_ONLY + 13;
 pub const CATERPILLAR_ROW: u32 = BIG_ONLY + 14;
 pub const WASP_ROW: u32 = BIG_ONLY + 15;
 pub const LONGHORN_ROW: u32 = BIG_ONLY + 16;
+/// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6, `neighbors_ai.py` → `hami.png` 32칸 — 칸 4·5 말하기·6~9 걷기·
+/// 10 한숨·11 놀람·12 활공 `frame::HAMI_*`).
+pub const HAMI_ROW: u32 = BIG_ONLY + 17;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1349,9 +1352,16 @@ pub mod frame {
     pub const KONGI_BUTT_AFTER: u32 = 14;
     pub const KONGI_BRACE: u32 = 15;
     pub const KONGI_HALF: u32 = 16;
+    /// 하미(M6, hami.png 10~12): 한숨(귀·꼬리 처짐 — 밑동에서) · 놀람(비막이 펼쳐짐) · 활공(네 다리 쭉).
+    /// 놀람·활공은 장면이 하미 배우를 직접 그릴 때(새 승강대 `lift`·꼭대기) 쓴다 — 지금은 시트에만.
+    pub const HAMI_SIGH: u32 = 10;
+    #[allow(dead_code)]
+    pub const HAMI_SURPRISED: u32 = 11;
+    #[allow(dead_code)]
+    pub const HAMI_GLIDE: u32 = 12;
 }
 
-pub const BIG_SHEETS: [BigSheet; 33] = [
+pub const BIG_SHEETS: [BigSheet; 34] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1664,6 +1674,16 @@ pub const BIG_SHEETS: [BigSheet; 33] = [
         run4: 0,
         foot: 30.0,
     },
+    // 하미(M6): 미루와 같은 이웃 칸, 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/hami.png",
+        back: HAMI_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -1963,6 +1983,11 @@ impl Portrait {
     #[allow(dead_code)]
     pub const DARU: Portrait = Portrait {
         first: 55,
+        faces: 4,
+    };
+    /// 하미(M6): 칸 59~62(점잖은 보통·흐뭇함·한숨·놀람 — 한숨은 걱정 자리, 놀람은 결의 자리).
+    pub const HAMI: Portrait = Portrait {
+        first: 59,
         faces: 4,
     };
 

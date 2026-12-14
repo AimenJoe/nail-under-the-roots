@@ -1067,7 +1067,7 @@ pub enum Speaker {
     Daru,
     /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6 C-1 — 0384). 몸은 월드가 그린다, 초상화는 아직 없다(색 네모).
     Hami,
-    /// 윗마을 사람(C-2, 0405 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
+    /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
     Upper(u8),
 }
 
@@ -1122,7 +1122,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Pup => hidden(i18n::s().name_pup, Portrait::PUP, RAMI_FUR),
         Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
         Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
-        Speaker::Hami => story_actor(i18n::s().name_hami, HAMI_FUR),
+        Speaker::Hami => hidden(i18n::s().name_hami, Portrait::HAMI, HAMI_FUR),
         Speaker::Upper(k) => {
             let s = i18n::s();
             let name = match k {

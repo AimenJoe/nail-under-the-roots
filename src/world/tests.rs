@@ -3243,7 +3243,7 @@ fn longhorn_shoves_three_cells_and_its_rear_is_soft() {
     assert_eq!(blow(&mut w, vec2(12.0, 0.0)), t::LONGHORN_REAR_MUL, "뒤");
 }
 
-/// 다투는 마을(C-2, 0405): `fall`이 끝난 기록으로 가지 층 광장 곁에 서면 `CanopyPlaza`가 한 번(그 전엔 없다), 광장엔 세 쪽·아이·
+/// 다투는 마을(C-2, 0406): `fall`이 끝난 기록으로 가지 층 광장 곁에 서면 `CanopyPlaza`가 한 번(그 전엔 없다), 광장엔 세 쪽·아이·
 /// 모모·하미가 서고 수수는 아직이다. 둥지의 번쩍(`Cue::NestGlint`)이 `Fact::NestSeen`을 내 `quarrel`을 끝내면 수수가 줄기 곁에 선다.
 #[test]
 fn plaza_starts_the_quarrel_once_and_the_nest_glint_ends_it() {
@@ -3312,7 +3312,7 @@ fn plaza_starts_the_quarrel_once_and_the_nest_glint_ends_it() {
     assert_eq!(plaza(&w), 0);
 }
 
-/// 광장 사람에게 말을 걸면(C-2, 0405): 세 쪽·아이는 저마다, 수관 마을의 모모는 놀이 중 — 언덕의 갈래(원정대 귀환 등)로 새지 않는다.
+/// 광장 사람에게 말을 걸면(C-2, 0406): 세 쪽·아이는 저마다, 수관 마을의 모모는 놀이 중 — 언덕의 갈래(원정대 귀환 등)로 새지 않는다.
 #[test]
 fn plaza_folk_talk_their_own_lines() {
     use crate::lore::{meet, record_meet, Folk, Lore, Meet};
