@@ -1450,6 +1450,34 @@ pub const STORK_BRANCH_R: f32 = 10.0;
 /// 반 아래: 수 몇 번마다 둥지로 가지를 붙잡으러 가나(수 하나 ≈ 3초 — 약 12초), 둥지에서 붙잡는 시간(빈틈).
 pub const STORK_GRAB_EVERY: u32 = 4;
 pub const STORK_GRAB_TIME: f32 = 4.0;
+
+// 까치 내외 마리와 모리(2장 수관 마을의 주인, 0409 — `regions.md` "주인 — 까치 내외").
+/// 받아친 내리꽂기: 그 까치가 바닥에서 버둥대는 시간(명세 1.5초 — 빈틈).
+pub const MAGPIE_FLOP: f32 = 1.5;
+/// 잡동사니를 둥지에서 물어 오는 시간(그동안 날개를 접고 물고 있다 — 떨어질 자리 X 원은 그 뒤에 찬다).
+pub const MAGPIE_CARRY_TIME: f32 = 0.45;
+/// 떨구는 잡동사니 수(명세 X 원 넷), 짝이 물러난 뒤(혼자 남아 `rouse` — "떨구는 것이 는다").
+pub const MAGPIE_JUNK: usize = 4;
+pub const MAGPIE_JUNK_ROUSED: usize = 6;
+/// 떨어진 잡동사니가 걸림돌로 남는 시간(명세 4초)과 그 몸(걸으면 비켜 간다), 플레이어 둘레로 흩는 거리.
+pub const MAGPIE_JUNK_KEEP: f32 = 4.0;
+pub const MAGPIE_JUNK_R: f32 = 7.0;
+pub const MAGPIE_JUNK_SPREAD: f32 = 40.0;
+/// 날개로 밀기: 예고(원판) 길이·원판 반지름·이 거리 안에서만 고른다, 미는 빠르기와 시간(다치지 않는다 — 벼랑으로 민다).
+/// 120 × 0.32 ≈ 38px(두 칸 남짓) — 둥지 곁에 붙어 있으면 벼랑까지 못 간다.
+pub const MAGPIE_PUSH_WINDUP: f32 = 0.75;
+pub const MAGPIE_PUSH_R: f32 = 40.0;
+pub const MAGPIE_PUSH_NEAR: f32 = 48.0;
+pub const MAGPIE_PUSH_SPEED: f32 = 120.0;
+pub const MAGPIE_PUSH_TIME: f32 = 0.32;
+/// 내리꽂기 사이(짝과 번갈아): 하나가 겨누거나 꽂는 동안 다른 하나의 차례를 이만큼 미룬다.
+pub const MAGPIE_TURN_GAP: f32 = 0.8;
+/// 내리꽂기 몇 번마다 둘이 함께(띠 둘이 엇갈린다)인가, 그 뒤 둘 다 쉬는 시간(빈틈).
+pub const MAGPIE_TOGETHER_EVERY: u32 = 4;
+pub const MAGPIE_TOGETHER_REST: f32 = 1.6;
+/// 플레이어가 벼랑으로 떨어지면 까치들이 둥지 곁 제자리에서 쉬는 시간(체력은 안 찬다 — 명세 "사다리로 10초 안에 돌아온다"를
+/// 한 번의 되돌리기로 줄였다, 0409).
+pub const MAGPIE_FALL_REST: f32 = 2.5;
 /// 언덕의 외나무 마루(0349): 싸움터(덤불이 두른 네모)에서 이만큼 더 멀어지면 떠난 것 — 황새가 둥지로 돌아가 다시
 /// 가지를 끼운다(깎인 체력은 그대로). 입구 곁에서 쪼기·날갯바람에 밀려 난 것은 떠난 것이 아니다 — 48이던 때
 /// 서쪽 입구에서 쪼기 한 번(밀림 ≈ 60)에 싸움이 풀렸다. 여섯 칸 ≈ 화면 반: 일부러 걸어 나가야 떠난다.

@@ -18,28 +18,65 @@ fn top_center_drop(left_end: f32, nw: f32) -> f32 {
 }
 
 pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
-    let Some(b) = w
+    // 까치 내외(0409): 둘이 한 싸움 — 이름은 "마리와 모리", 막대는 둘(서 = 마리, 동 = 모리), 물러난 쪽은 빈 막대로 남는다.
+    let duo: Vec<&crate::enemy::Enemy> = w
         .enemies
         .iter()
-        .find(|e| e.is_boss() && !e.asleep && !e.spent)
-    else {
-        return;
-    };
-    let name = crate::i18n::tr(b.sp().name);
+        .filter(|e| {
+            e.alive
+                && !e.asleep
+                && matches!(e.kind, crate::enemy::Kind::Mari | crate::enemy::Kind::Mori)
+        })
+        .collect();
+    let (name, bosses): (&str, Vec<&crate::enemy::Enemy>) =
+        if duo.len() == 2 && duo.iter().any(|e| !e.spent) {
+            let mut d = duo;
+            d.sort_by_key(|e| e.kind != crate::enemy::Kind::Mari);
+            (crate::i18n::s().name_magpies, d)
+        } else {
+            let Some(b) = w
+                .enemies
+                .iter()
+                .find(|e| e.is_boss() && !e.asleep && !e.spent)
+            else {
+                return;
+            };
+            (crate::i18n::tr(b.sp().name), vec![b])
+        };
     let nw = ui.text_w(name, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);
-    let bar = Rect::new(90.0, dy + 4.0 + crate::ui::FONT_PX + 4.0, 140.0, 4.0);
     ui.rect(
         Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0),
         Color::new(0.07, 0.05, 0.09, 0.75),
     );
     ui.text_center(name, 160.0, dy + 3.0, crate::ui::FONT_PX, crate::ui::ACCENT);
+    let n = bosses.len() as f32;
+    let gap = 6.0;
+    let bw = ((140.0 - gap * (n - 1.0)) / n).floor();
+    for (i, b) in bosses.iter().enumerate() {
+        let bar = Rect::new(
+            90.0 + i as f32 * (bw + gap),
+            dy + 4.0 + crate::ui::FONT_PX + 4.0,
+            bw,
+            4.0,
+        );
+        draw_one_boss_bar(ui, b, bar, bosses.len() == 1);
+    }
+}
+
+/// 보스 막대 하나. `notch`면 반 자리 눈금(여기 아래에서 2단계로 깨어난다) — 까치 내외는 반이 아니라 짝이 물러날 때 깨어나
+/// 눈금이 없다(0409).
+fn draw_one_boss_bar(ui: &Ui, b: &crate::enemy::Enemy, bar: Rect, notch: bool) {
     ui.rect(
         Rect::new(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0),
         OUTLINE,
     );
     ui.rect(bar, Color::new(0.20, 0.10, 0.14, 1.0));
-    let k = (b.hp.max(0) as f32 / b.max_hp.max(1) as f32).clamp(0.0, 1.0);
+    let k = if b.spent {
+        0.0
+    } else {
+        (b.hp.max(0) as f32 / b.max_hp.max(1) as f32).clamp(0.0, 1.0)
+    };
     // 2단계(0233): 깨어나면 막대가 짙은 붉은 보라로 숨 쉰다.
     let (fill, top) = if b.roused {
         let p = 0.5 + 0.5 * (get_time() as f32 * 6.0).sin();
@@ -55,8 +92,7 @@ pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
     };
     ui.rect(Rect::new(bar.x, bar.y, (bar.w * k).round(), bar.h), fill);
     ui.rect(Rect::new(bar.x, bar.y, (bar.w * k).round(), 1.0), top);
-    // 반 자리 눈금: 여기 아래에서 보스가 2단계로 깨어난다.
-    if !b.roused {
+    if notch && !b.roused {
         ui.rect(
             Rect::new((bar.x + bar.w / 2.0).round(), bar.y - 1.0, 1.0, bar.h + 2.0),
             OUTLINE,

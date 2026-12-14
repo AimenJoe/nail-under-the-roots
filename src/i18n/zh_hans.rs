@@ -1943,6 +1943,9 @@ pub static ZH_HANS: Strings = Strings {
     kend_4_done: "孔伊在门前放下一顶发光的菌伞，穿过敞开的门，回到了村子。",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "哈米",
+    name_mari: "玛丽",
+    name_mori: "莫里",
+    name_magpies: "玛丽和莫里",
     card_hami: "吊篮看守",
     canopy1_n1: "一只小飞鼠顺着树干爬了下来。",
     canopy1_1: "那儿，别踩。绳子兴许还绷着呢。",

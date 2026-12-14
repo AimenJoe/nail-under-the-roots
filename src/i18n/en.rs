@@ -1940,6 +1940,9 @@ pub static EN: Strings = Strings {
     kend_4_done: "Kongi set a glowing mushroom cap in front of the door, then walked through the open door and back to the village.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "Hami",
+    name_mari: "Mari",
+    name_mori: "Mori",
+    name_magpies: "Mari & Mori",
     card_hami: "Basket-keeper",
     canopy1_n1: "A flying squirrel comes down the trunk.",
     canopy1_1: "Careful there, don't step on it. The rope might still be live.",

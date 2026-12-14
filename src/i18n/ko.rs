@@ -1940,6 +1940,9 @@ pub static KO: Strings = Strings {
     kend_4_done: "콩이는 문 앞에 빛나는 버섯갓 하나를 놓아 두고, 열린 문을 지나 마을로 돌아갔다.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "하미",
+    name_mari: "마리",
+    name_mori: "모리",
+    name_magpies: "마리와 모리",
     card_hami: "바구니지기",
     canopy1_n1: "줄기를 타고 하늘다람쥐 하나가 내려온다.",
     canopy1_1: "거기, 밟지 말게. 줄이 아직 살아 있을지도 모르니.",

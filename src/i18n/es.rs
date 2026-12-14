@@ -1940,6 +1940,9 @@ pub static ES: Strings = Strings {
     kend_4_done: "Kongi dejó un sombrero de seta brillante ante la puerta, cruzó la puerta abierta y volvió a la aldea.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "Hami",
+    name_mari: "Mari",
+    name_mori: "Mori",
+    name_magpies: "Mari y Mori",
     card_hami: "La cesta",
     canopy1_n1: "Una ardilla voladora baja por el tronco.",
     canopy1_1: "Ahí, no lo pises. Puede que la cuerda siga tensa.",

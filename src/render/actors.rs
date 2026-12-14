@@ -1761,9 +1761,33 @@ pub(super) fn draw_enemy(
             _ => frame,
         };
     }
-    if let (enemy::State::Howl { time: ht }, false) =
-        (e.state, e.kind == crate::enemy::Kind::Doto || stork)
-    {
+    // 마리와 모리(0409): 날며 깡충(걷기 칸) · 내리꽂기 채비·내리꽂기 · 받아쳐지면 바닥에서 버둥(주저앉음 칸을 흔든다) ·
+    // 날갯바람 · 잡동사니 나르기. 물러나면 숨 쉬는 칸. 잡동사니·바람 줄은 `render/wild.rs`.
+    let magpie = matches!(e.kind, crate::enemy::Kind::Mari | crate::enemy::Kind::Mori);
+    if magpie {
+        frame = match e.state {
+            _ if e.spent || e.asleep => F::IDLE + ((time * 2.0) as u32) % 2,
+            enemy::State::Down { .. } => {
+                pos.x += if ((time * 18.0) as i32) % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                };
+                F::DOWN
+            }
+            enemy::State::Stunned { .. } => F::HURT,
+            enemy::State::Windup { .. } => F::CROUCH,
+            enemy::State::Charge { .. } => F::STRIKE,
+            enemy::State::Thump { .. } => F::MAGPIE_GUST,
+            enemy::State::Howl { .. } => F::MAGPIE_CARRY,
+            enemy::State::Approach => F::WALK + ((time * 6.0) as u32) % 2,
+            _ => F::IDLE + ((time * 2.0) as u32) % 2,
+        };
+    }
+    if let (enemy::State::Howl { time: ht }, false) = (
+        e.state,
+        e.kind == crate::enemy::Kind::Doto || stork || magpie,
+    ) {
         // 울음: 퍼지는 고리 둘.
         for k in (0..2).filter(|_| marks) {
             let ph = ((ht * 2.5) + k as f32 * 0.5).fract();
@@ -1924,7 +1948,10 @@ pub(super) fn draw_enemy(
     } else if e.asleep
         && matches!(
             e.kind,
-            crate::enemy::Kind::Stork | crate::enemy::Kind::Beaver
+            crate::enemy::Kind::Stork
+                | crate::enemy::Kind::Beaver
+                | crate::enemy::Kind::Mari
+                | crate::enemy::Kind::Mori
         )
     {
         // 싸움 전의 황새(0349): 자는 게 아니라 둥지에 가지를 끼우는 중 — Z 없이(칸은 아래 황새 칸에서).

@@ -225,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 150] = [
+pub const LIST: [Entry; 151] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1267,6 +1267,13 @@ pub const LIST: [Entry; 150] = [
         name: "M6 연결 자리 뒤",
         desc: "셋을 다 묶은 기록(`knots` 끝), 줄기 문 앞에서 — 광장 동쪽 옛 승강대 틀 앞에 도토(서쪽)·수수(동쪽)가 서 있고, 끝 가지 말뚝 셋은 줄이 감긴 그림. 도토에게 말을 걸면 \"수수가 저 틀 앞을 안 떠나\". 확인: 틀이 '옛 승강대'로 읽히는지, 다음(승강대 T4)을 기다리게 되는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_canopy_knotted),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 꼭대기: 까치 내외(시험대)",
+        desc: "싸움만 보는 시험대(0409 — 장면 C-4·흥정 C-5는 다음 조각) — 셋을 다 묶은 기록으로 꼭대기 남쪽에서, 둘레는 다 허공(떨어지면 다치지 않고 오른 자리로). 가운데 둥지(벽) 양옆에 마리(서, 쇠고리 목걸이)·모리(동, 병뚜껑 모자)가 깨어 둥지 둘레를 맴돈다. 번갈아 내리꽂기(띠 — 받아치면 그 까치가 바닥에서 1.5초 버둥, 칠 때), 잡동사니 떨구기(X 원 넷 — 떨어진 것은 4초 걸림돌), 가까우면 날갯바람(원판 — 둥지 반대쪽으로 세 칸쯤 밀린다, 피해 없음: 둥지 곁에 붙으면 덜 밀리고 끝에선 허공), 넷째 내리꽂기마다 둘이 함께(엇갈리는 띠 둘). 하나가 물러나면 남은 하나가 깨어난다(잡동사니 여섯). 둘 다 물러나면 끝. 떨어지면 까치들은 제자리에서 쉰다(체력 그대로). 확인: 둘의 차례가 읽히는지, 함께 칠 때 비킬 틈이 있는지, 날갯바람이 억울하지 않은지(가운데가 답으로 읽히는지), 잡동사니가 길을 막는 게 보이는지, 막대 둘.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TOP, Some('2')),
         prep: Some(prep_c2_canopy_knotted),
     },
     Entry {

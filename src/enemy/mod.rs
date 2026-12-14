@@ -70,6 +70,9 @@ pub enum Kind {
     Caterpillar,
     Wasp,
     Longhorn,
+    /// 2장 수관 마을의 주인(0409, `regions.md` "까치 내외 마리와 모리"): 꼭대기 둥지의 까치 둘 — 같은 손(`Behavior::Magpie`).
+    Mari,
+    Mori,
 }
 
 /// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
@@ -173,6 +176,8 @@ pub enum Event {
     Sweep(Vec2),
     /// 황새가 둥지의 가지를 떨군다(2장 P4): 플레이어 둘레에 `STORK_BRANCHES`개(X 원 — 피함).
     Branches,
+    /// 까치의 날개로 밀기(0409): 그 자리 둘레 `MAGPIE_PUSH_R` 안의 플레이어를 둥지에서 바깥으로 민다(다치지 않는다 — 벼랑으로).
+    Push(Vec2),
     /// 보스가 체력 반 아래에서 2단계로 깨어났다(그 자리, 0233). 한 싸움에 한 번.
     Rouse(Vec2),
     /// 몸의 번쩍이 켜졌다(0326, `STRIKE_CUE_LEAD`): 소리 '팅'.
@@ -242,7 +247,7 @@ pub struct Enemy {
     pub bowl_cd: f32,
     /// 가시뿌리 덤불에 다시 찔리기까지(0258): 걷는 적은 덤불 위에 서 있으면 이 간격으로 찔린다.
     pub thorn_cd: f32,
-    fire_cd: f32,
+    pub(crate) fire_cd: f32,
     /// 남은 독(초)과 다음 독 피해까지 남은 시간.
     pub poison: f32,
     poison_tick: f32,
@@ -262,8 +267,8 @@ pub struct Enemy {
     pub entry: Entry,
     entry_time: f32,
     /// 대장·모모: 다음 공격 차례, 대장이 부른 횟수, 모모가 남은 이어 뛰기.
-    pattern: u32,
-    summons: u32,
+    pub(crate) pattern: u32,
+    pub(crate) summons: u32,
     chain: u32,
     /// 보스가 몇 번째 만남인가(모모: 1~3, 한 수씩 는다). 다른 적은 1.
     pub level: u8,
@@ -531,6 +536,8 @@ impl Enemy {
             }
             // 황새의 날갯바람은 예고 그림 대신 싸움터의 바람 무늬가 알린다(`render/wild.rs`).
             State::Howl { .. } if self.sp().behavior == Behavior::Stork => return None,
+            // 까치의 잡동사니 물어 오기(0409): 떨어질 자리 X 원이 따로 예고한다(`Yard::branches`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Magpie => return None,
             // 다루의 갉기(0373): 갉는 동안 쓰러질 자리 원판 셋이 찬다.
             State::Gather { time } if self.sp().behavior == Behavior::Beaver => {
                 (time, self.gnaw_time())
@@ -761,6 +768,8 @@ impl Enemy {
             Behavior::Swooper => !matches!(self.state, State::Down { .. }),
             // 호박벌(M4-3): 꽃줄기에 박힌 동안은 땅에 있다.
             Behavior::Bumble => !matches!(self.state, State::Down { .. }),
+            // 까치(0409): 받아쳐 바닥에서 버둥대는 동안만 땅에, 물러난 뒤엔 둥지에 앉는다.
+            Behavior::Magpie => !matches!(self.state, State::Down { .. }) && !self.spent,
             _ => false,
         }
     }
@@ -867,7 +876,13 @@ impl Enemy {
             room.sweep_circle(from, &mut self.pos, r);
             return;
         }
-        if self.is_boss() && !self.roused && self.alive && self.hurt_half() {
+        // 까치 내외(0409)는 반이 아니라 짝이 물러날 때 깬다(`World::magpie_tick` → `rouse_alone`).
+        if self.is_boss()
+            && !self.roused
+            && self.alive
+            && self.hurt_half()
+            && self.sp().behavior != Behavior::Magpie
+        {
             self.rouse(events);
         }
 
@@ -910,6 +925,7 @@ impl Enemy {
                         | Behavior::Mumu
                         | Behavior::Stork
                         | Behavior::Beaver
+                        | Behavior::Magpie
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -1016,6 +1032,9 @@ impl Enemy {
         if self.sp().behavior == Behavior::Beaver {
             return t::BEAVER_TAIL_WINDUP * self.windup_mul;
         }
+        if self.sp().behavior == Behavior::Magpie {
+            return t::MAGPIE_PUSH_WINDUP * self.windup_mul;
+        }
         let base = if self.hurt_half() {
             t::CLOVER_THUMP_WINDUP_HURT
         } else {
@@ -1060,6 +1079,16 @@ impl Enemy {
         if self.sp().behavior == Behavior::Clover {
             self.chain = 0;
         }
+        // 까치(0409): 받아친 내리꽂기는 바닥에 떨어져 버둥댄다(`MAGPIE_FLOP`).
+        if self.sp().behavior == Behavior::Magpie
+            && matches!(self.state, State::Charge { .. } | State::Windup { .. })
+        {
+            self.vel = Vec2::ZERO;
+            self.state = State::Down {
+                time: t::MAGPIE_FLOP,
+            };
+            return;
+        }
         // 황새(2장 P4): 받아친 부리가 땅에 박힌다 — 다리가 빈다.
         if self.sp().behavior == Behavior::Stork {
             self.state = State::Stunned {
@@ -1092,6 +1121,8 @@ impl Enemy {
             t::BEE_STUCK
         } else if self.sp().behavior == Behavior::Swooper {
             t::WASP_STUCK
+        } else if self.sp().behavior == Behavior::Magpie {
+            t::MAGPIE_FLOP
         } else {
             t::BEETLE_FLIP
         }
@@ -1105,10 +1136,18 @@ impl Enemy {
     /// 보스 2단계로 깨어난다(0233, 한 번): 예고가 짧아지고(`windup_mul`), 걸음·쉬기·멈칫은 `roused`를 보는 곳에서.
     /// 하던 동작은 그대로 잇는다 — 연출은 월드가 `Event::Rouse`로.
     fn rouse(&mut self, events: &mut Vec<Event>) {
+        self.rouse_alone();
+        events.push(Event::Rouse(self.pos));
+    }
+
+    /// 2단계로 깨어난다 — 연출은 부른 쪽이(까치 내외의 남은 하나, 0409: 월드가 짝이 물러난 것을 보고 부른다).
+    pub fn rouse_alone(&mut self) {
+        if self.roused {
+            return;
+        }
         self.roused = true;
         self.windup_mul *= t::BOSS_P2_WINDUP;
         self.flash = t::HIT_FLASH;
-        events.push(Event::Rouse(self.pos));
     }
 
     /// 공격 동작 중(예고 포함): 보스는 맞아도 멈추지 않는다(슈퍼아머). 피하고 빈틈에 때리는 보스.
@@ -1141,6 +1180,7 @@ impl Enemy {
                 | Behavior::Mumu
                 | Behavior::Stork
                 | Behavior::Beaver
+                | Behavior::Magpie
         )
     }
 
@@ -1290,7 +1330,9 @@ impl Enemy {
         self.vel = knock_dir * knockback * self.sp().knock_mul * elite;
         if self.is_boss() && dmg > 0 {
             let stun = stun * if self.roused { t::BOSS_P2_STUN } else { 1.0 };
-            let stuck = matches!(self.state, State::Stunned { time } if self.sp().behavior == Behavior::Stork && time > stun * t::CHIEF_STUN_MUL);
+            let stuck = matches!(self.state, State::Stunned { time } if self.sp().behavior == Behavior::Stork && time > stun * t::CHIEF_STUN_MUL)
+                // 받아쳐 바닥에서 버둥대는 까치(0409)는 맞아도 그 시간을 지킨다.
+                || matches!(self.state, State::Down { .. } if self.sp().behavior == Behavior::Magpie);
             if !self.armored() && !stuck {
                 // 황새의 박힌 부리(2장 P4)는 맞아도 빨리 빠지지 않는다 — 위 `stuck`.
                 let left = match self.state {
@@ -1327,7 +1369,10 @@ impl Enemy {
     /// 체력이 다했다. 보통은 쓰러지고(true), 황새(2장 P4)는 쓰러지지 않고 그 자리에 주저앉는다(`spent` — false):
     /// 이 싸움은 이기는 것이 아니라 바람이 그치는 것이다(`regions.md` "주인 — 황새 두두" 끝).
     fn fall(&mut self) -> bool {
-        if matches!(self.sp().behavior, Behavior::Stork | Behavior::Beaver) {
+        if matches!(
+            self.sp().behavior,
+            Behavior::Stork | Behavior::Beaver | Behavior::Magpie
+        ) {
             self.hp = 0;
             self.spent = true;
             self.vel = Vec2::ZERO;
@@ -1374,6 +1419,7 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Mumu
         | Behavior::Stork
         | Behavior::Beaver
+        | Behavior::Magpie
         | Behavior::Darter
         | Behavior::Roller
         | Behavior::Beetle

@@ -1940,6 +1940,9 @@ pub static FR: Strings = Strings {
     kend_4_done: "Kongi posa un chapeau de champignon lumineux devant la porte, franchit la porte ouverte et rentra au village.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "Hami",
+    name_mari: "Mari",
+    name_mori: "Mori",
+    name_magpies: "Mari et Mori",
     card_hami: "Le panier",
     canopy1_n1: "Un polatouche descend le long du tronc.",
     canopy1_1: "Là, ne marche pas dessus. La corde est peut-être encore tendue.",

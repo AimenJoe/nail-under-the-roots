@@ -1940,6 +1940,9 @@ pub static JA: Strings = Strings {
     kend_4_done: "コンイは門の前に光るきのこのかさをひとつ置いて、ひらいた門をくぐり、村へ帰った。",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "ハミ",
+    name_mari: "マリ",
+    name_mori: "モリ",
+    name_magpies: "マリとモリ",
     card_hami: "かご番",
     canopy1_n1: "幹をつたって、モモンガがひとり下りてくる。",
     canopy1_1: "そこ、踏まないでおくれ。綱がまだ生きてるかもしれないからね。",

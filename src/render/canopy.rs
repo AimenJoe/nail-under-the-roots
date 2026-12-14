@@ -54,6 +54,12 @@ pub(super) fn draw_canopy_ground(w: &World) {
         if let Some(n) = wild::far_nest(rows) {
             draw_far_nest(n, w.time);
         }
+        if let Some(c) = wild::cells_of(rows, TOP_WAY).first() {
+            draw_top_ladder(*c, w.top_ladder_down());
+        }
+    }
+    if r == wild::TOP {
+        draw_top_nest(w);
     }
     draw_bridges(rows);
     for c in wild::cells_of(rows, wild::BASKET_MARK) {
@@ -319,6 +325,45 @@ fn draw_far_nest(c: Vec2, time: f32) {
     draw_rectangle(rx, ry + 1.0, 1.0, 3.0, RING);
     draw_rectangle(rx + 4.0, ry + 1.0, 1.0, 3.0, RING);
     nest_glint(vec2(rx + 2.0, ry + 2.0), time);
+}
+
+/// 가지 층에서 꼭대기로 가는 길목 글자(`wild::REGIONS[BOUGHS].ways`의 `^`).
+const TOP_WAY: char = '^';
+
+/// 꼭대기로 오르는 줄사다리(0409, 코드 대역 — 받을 그림은 결정 0409의 프롬프트): 길목 칸 `c` 위로 하늘을 향해 밧줄 두 가닥과
+/// 가로대. 내려와 있으면 길목 칸 발치까지 닿고, 아직이면(`knots` 전) 위로 걷어 올려 끝이 머리 위에 똬리로 매달려 있다.
+fn draw_top_ladder(c: Vec2, down: bool) {
+    let (cx, cy) = (c.x.round(), c.y.round());
+    let top = cy - 72.0;
+    let bottom = if down { cy + 6.0 } else { cy - 34.0 };
+    // 밑의 그림자(내려와 있을 때만 — 발 디딜 자리).
+    if down {
+        draw_rectangle(cx - 5.0, cy + 6.0, 11.0, 1.0, UNDER);
+    }
+    for x in [cx - 4.0, cx + 4.0] {
+        draw_rectangle(x, top, 1.0, bottom - top, ROPE_DARK);
+        draw_rectangle(x + 1.0, top, 1.0, bottom - top, ROPE);
+    }
+    let mut y = bottom - 2.0;
+    while y > top {
+        draw_rectangle(cx - 3.0, y, 7.0, 1.0, PLANK);
+        draw_rectangle(cx - 3.0, y + 1.0, 7.0, 1.0, PLANK_DARK);
+        y -= 6.0;
+    }
+    if !down {
+        // 걷어 올린 똬리: 끝에 감긴 밧줄 뭉치.
+        draw_ellipse(cx + 0.5, bottom + 1.0, 6.0, 3.0, 0.0, ROPE_DARK);
+        draw_ellipse(cx + 0.5, bottom, 5.0, 2.0, 0.0, ROPE);
+    }
+}
+
+/// 꼭대기의 까치 둥지(0409): 둥지 벽 3×2칸(`&`이 윗줄 가운데)을 받은 둥지 그림(4-1, 45×32)이 덮는다 — 가지 층에서 올려다본
+/// 먼 둥지와 같은 그림·같은 코드 대역(`draw_far_nest`). 꼭대기만의 큰 둥지 그림은 결정 0409에 프롬프트.
+fn draw_top_nest(w: &World) {
+    let Some(k) = w.keeper.as_ref() else { return };
+    // 테두리 가운데 = 둥지 벽 밑(`&` 아래 한 칸 반)에서 12px 위 — 그림의 발이 벽 밑에 닿는다.
+    let c = k.nest + vec2(0.0, 16.0 * 1.5 - 12.0);
+    draw_far_nest(c, w.time);
 }
 
 /// 둥지의 쇠고리가 가끔 번쩍(4초에 한 번, 짧게): `at`(고리 가운데)에 흰 십자.

@@ -205,12 +205,13 @@ pub const DAM: usize = 6;
 pub const FERRY: usize = 7;
 /// 걷는 지도의 자리로 들어가는 지도가 아닌, 그 자리의 다른 지도(지역 번호, `atlas::SITES` 번호).
 /// 사람·읽을 것·사건·야영 자리는 자리마다 세므로 그 자리의 지도 여럿이 함께 쓴다(`atlas::site_of_region`).
-pub const PARTS: [(usize, usize); 5] = [
+pub const PARTS: [(usize, usize); 6] = [
     (DAM, crate::atlas::WATER),
     (FERRY, crate::atlas::WATER),
     (DRIFT, crate::atlas::WATER),
     (TRUNK, crate::atlas::CANOPY),
     (BOUGHS, crate::atlas::CANOPY),
+    (TOP, crate::atlas::CANOPY),
 ];
 /// 떠내려가는 배(나루의 밤 둘째 토막, T4 — 0365): 밧줄이 풀린 나룻배 위. 배 바닥은 멎어 있고 둘레(강물·강가)가 흐른다.
 /// 걷는 지도로는 오지 않는다 — 나루의 배(`BOAT_MARK`)에서 타고(`lore::boat_trip`), 섬에 닿으면 나루의 `3`으로.
@@ -222,6 +223,9 @@ pub const CANOPY_ROOT: usize = 9;
 pub const TRUNK: usize = 10;
 /// 수관 마을 ③ 가지 층(윗마을): 큰 가지 위의 마을과 광장, 밧줄 다리 `-`, 둘레는 다 허공 ` ` — 떨어지면 밑동으로.
 pub const BOUGHS: usize = 11;
+/// 수관 마을 ④ 꼭대기(0409 — `maps.md` "수관 마을 ④"): 까치 내외의 둥지. 가장자리 넷이 다 허공(벼랑). 가지 층 줄기 동쪽의
+/// 줄사다리(`^`, 연결 자리를 다 묶은 뒤 — `World::way_open`)로 오른다. 떨어지면 다치지 않고 오른 자리로 되돌아온다(`LAYERS`의 `fall`이 없다).
+pub const TOP: usize = 12;
 
 /// 허공(땅 층, 수관 마을의 벼랑 — systems S5 "벼랑"): 걸어 들어갈 수는 있지만(밀려 나갈 수 있게 바닥 칸) 발이 닿으면 떨어진다
 /// (`World::fall_tick`). 그림은 아득한 아래 숲(`Baker::with_air`).
@@ -259,7 +263,7 @@ pub struct Layer {
     pub fall: Option<(usize, char)>,
 }
 
-pub const LAYERS: [Layer; 3] = [
+pub const LAYERS: [Layer; 4] = [
     Layer {
         region: CANOPY_ROOT,
         up: 0,
@@ -277,6 +281,13 @@ pub const LAYERS: [Layer; 3] = [
         up: 2,
         bark: true,
         fall: Some((CANOPY_ROOT, '8')),
+    },
+    // 꼭대기(0409): 떨어지면 아래 층이 아니라 오른 자리로(까치들은 그동안 쉰다 — `World::magpie_fall`).
+    Layer {
+        region: TOP,
+        up: 3,
+        bark: true,
+        fall: None,
     },
 ];
 
@@ -302,7 +313,7 @@ impl Nest {
     }
 }
 
-pub const REGIONS: [Region; 12] = [
+pub const REGIONS: [Region; 13] = [
     Region {
         rows: &HILL_ROWS,
         levels: &HILL_LEVELS,
@@ -472,10 +483,29 @@ pub const REGIONS: [Region; 12] = [
         levels: &[],
         biome: Biome::Meadow,
         // 줄기 구멍 `v` → 줄기 속 위 끝(`2`). 가장자리는 다 허공(`AIR_MARK`) — 떨어지면 밑동으로(`LAYERS`).
+        // 줄기 동쪽 줄사다리 `^` → 꼭대기의 사다리 끝(`1`, 0409 — 연결 자리를 다 묶은 뒤에만 `World::way_open`).
+        ways: &[
+            Way {
+                mark: 'v',
+                to: Spot::Region(TRUNK),
+                arrive: Some('2'),
+            },
+            Way {
+                mark: '^',
+                to: Spot::Region(TOP),
+                arrive: Some('1'),
+            },
+        ],
+    },
+    Region {
+        rows: &TOP_ROWS,
+        levels: &[],
+        biome: Biome::Meadow,
+        // 사다리 끝 `v` → 가지 층 줄사다리 밑(`V`).
         ways: &[Way {
             mark: 'v',
-            to: Spot::Region(TRUNK),
-            arrive: Some('2'),
+            to: Spot::Region(BOUGHS),
+            arrive: Some('V'),
         }],
     },
 ];
@@ -596,8 +626,8 @@ const BOUGHS_ROWS: [&str; 40] = [
     "        ......----................YYYYYYYYYYYY.............      ......         ",
     "         -        ................YYYYYYYYYYYY.............------......         ",
     "         -        ................YYYYYYYYYYYY.............      ......         ",
-    "         -                   .....YYYYYYYYYYYY.....                             ",
-    "         -                   .....YYYYYYYYYYYY.....                             ",
+    "         -                   .....YYYYYYYYYYYY..^..                             ",
+    "         -                   .....YYYYYYYYYYYY..V..                             ",
     "         -                   .....YYYYYYYYYYYY.....                             ",
     "         -                   .....YYYYYYYYYYYY.....                             ",
     "         -                   .....YYYYYYYYYYYY.....                    ....     ",
@@ -621,6 +651,35 @@ const BOUGHS_ROWS: [&str; 40] = [
     "                                                          ........              ",
     "                                                             ..                 ",
     "                                                                                ",
+];
+
+// 수관 마을 ④ 꼭대기 32×22(`maps.md` "수관 마을 ④" 24×14 — 둘레는 허공 ` `: 아득한 아래 숲, 0409): 가운데 까치 둥지 `#` 3×2(벽 —
+// 받은 둥지 그림 45×32가 덮는다, `render/canopy.rs draw_top_nest`, 한가운데 `&` = 둥지 자리), 둥지 양옆의 까치 자리 `!` 둘(서 = 마리, 동 = 모리).
+// 남서 끝의 줄사다리 끝 `v`(가지 층으로)·사다리로 오른 자리 `1`, 개발 시작 `2`. 전망 `*`·바구니 닿는 자리는 새 승강대(`lift`) 때.
+#[rustfmt::skip]
+const TOP_ROWS: [&str; 22] = [
+    "                                ",
+    "                                ",
+    "                                ",
+    "                                ",
+    "          ...........           ",
+    "       ..................       ",
+    "     ......................     ",
+    "    ........................    ",
+    "    ........................    ",
+    "   ..........................   ",
+    "   ......!....#&#.....!......   ",
+    "   ...........###............   ",
+    "    ........................    ",
+    "    ........................    ",
+    "     ..........2...........     ",
+    "     .1...................      ",
+    "     v.....  ..........         ",
+    "                                ",
+    "                                ",
+    "                                ",
+    "                                ",
+    "                                ",
 ];
 
 // 떠내려가는 배 20×12(T4 "배 12×6칸" — 한 화면에 다 든다, 0365): 위아래 맨 줄 `#`은 흘러가는 강가(그림은
@@ -1303,11 +1362,25 @@ pub struct Branch {
     pub pos: Vec2,
     /// 떨어지기 시작한 뒤 흐른 시간.
     pub time: f32,
+    /// 땅에 닿은 뒤 남는 시간(황새의 가지 `STORK_BRANCH_KEEP`, 까치의 잡동사니 `MAGPIE_JUNK_KEEP` — 0409).
+    pub keep: f32,
 }
 
 impl Branch {
     pub fn new(pos: Vec2) -> Self {
-        Self { pos, time: 0.0 }
+        Self {
+            pos,
+            time: 0.0,
+            keep: t::STORK_BRANCH_KEEP,
+        }
+    }
+
+    /// 까치가 떨군 잡동사니(0409): 같은 X 원으로 떨어지고, 땅에 닿으면 `MAGPIE_JUNK_KEEP` 동안 걸림돌.
+    pub fn junk(pos: Vec2) -> Self {
+        Self {
+            keep: t::MAGPIE_JUNK_KEEP,
+            ..Self::new(pos)
+        }
     }
 
     /// 떨어지는 동안의 진행(0..1). 이미 닿았으면 None.
@@ -1321,7 +1394,7 @@ impl Branch {
     }
 
     pub fn gone(&self) -> bool {
-        self.time >= t::STORK_BRANCH_FALL + t::STORK_BRANCH_KEEP
+        self.time >= t::STORK_BRANCH_FALL + self.keep
     }
 
     /// 이번 틱에 땅에 닿는가(`dt`만큼 흐르기 전의 시간으로 묻는다).
@@ -1344,6 +1417,12 @@ pub struct Yard {
     pub pricked: bool,
     /// 바람이 그쳤다(황새가 주저앉았다).
     pub calm: bool,
+    /// 까치 내외의 싸움터(0409): 떨어지는 것은 가지가 아니라 잡동사니(걸림돌), 바람은 없다.
+    pub junk: bool,
+    /// 까치가 내리꽂은 수(둘이 함께를 고르는 셈).
+    pub dives: u32,
+    /// 날개로 밀린 플레이어: 미는 쪽, 남은 시간.
+    pub shove: Option<(Vec2, f32)>,
 }
 
 /// 외나무 마루의 주인 자리(0349): 황새가 서는 자리 `!`, 둥지 곁 `&`(바로 아래 2×2 벽 칸이 외나무와 둥지),

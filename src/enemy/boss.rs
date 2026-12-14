@@ -22,10 +22,25 @@ impl Enemy {
                 Behavior::Mumu => self.mumu_next(dist),
                 Behavior::Stork => self.stork_next(dist, events),
                 Behavior::Beaver => self.beaver_next(dist, c.to_player),
+                Behavior::Magpie => self.magpie_next(dist),
                 _ => self.doto_next(dist, player_pos),
             };
             if matches!(self.state, State::Approach) {
-                if sp.behavior == Behavior::Beaver {
+                if sp.behavior == Behavior::Magpie {
+                    // 까치(0409): 날아 돌며 거리를 둔다(멀면 다가오고 가까우면 물러나고, 그 사이에선 옆으로 돈다).
+                    // 내리꽂기 차례는 시계 `fire_cd`가 — 짝과 번갈아(`World::magpie_tick`이 미룬다).
+                    let (near, far) = sp.keep;
+                    let side = vec2(-dir_to_player.y, dir_to_player.x) * self.orbit_sign();
+                    let dir = if dist < near {
+                        -dir_to_player + side * 0.5
+                    } else if dist > far {
+                        dir_to_player + side * 0.3
+                    } else {
+                        side
+                    };
+                    self.pos += dir.normalize_or_zero() * self.speed() * dt;
+                    self.fire_cd -= dt;
+                } else if sp.behavior == Behavior::Beaver {
                     // 다루(0373): 통나무를 굴릴 차례면 먼저 줄을 맞춘다 — 짧은 축으로 걸어 플레이어와 같은 줄·칸에 선다.
                     let tp = c.to_player;
                     let dir = if self.pattern.is_multiple_of(4) && !beaver_aligned(tp) {
@@ -68,6 +83,10 @@ impl Enemy {
         if time >= self.thump_windup() && sp.behavior == Behavior::Beaver {
             // 다루(0373): 꼬리로 물을 친다 — 늘 두 겹(고리 사이에 선다).
             events.push(Event::Slam(self.pos, true));
+            self.state = State::Rest { time: sp.rest };
+        } else if time >= self.thump_windup() && sp.behavior == Behavior::Magpie {
+            // 까치(0409): 날개로 한 번 크게 민다 — 미는 쪽은 월드가(둥지에서 바깥으로).
+            events.push(Event::Push(self.pos));
             self.state = State::Rest { time: sp.rest };
         } else if time >= self.thump_windup() && sp.behavior == Behavior::Stork {
             // 황새(2장 P4): 날개로 둘레를 쓴다.
@@ -150,6 +169,16 @@ impl Enemy {
         let events = &mut *c.events;
         let sp = self.sp();
         let time = time + dt;
+        if sp.behavior == Behavior::Magpie {
+            // 까치의 잡동사니(0409): 둥지에서 물어 와(`MAGPIE_CARRY_TIME`) 플레이어 둘레에 떨군다 — 떨어질 자리 X 원은 월드가.
+            self.state = if time >= t::MAGPIE_CARRY_TIME * self.windup_mul {
+                events.push(Event::Branches);
+                State::Rest { time: sp.rest }
+            } else {
+                State::Howl { time }
+            };
+            return;
+        }
         if sp.behavior == Behavior::Stork {
             // 황새의 날갯바람(2장 P4): 날개를 들고(`STORK_GUST_WARN`) 분다 — 미는 것은 월드가 이 상태를 보고(`World::stork_tick`).
             // 바람 끝에 곧장 찌르기.
@@ -451,6 +480,43 @@ impl Enemy {
                 State::Rest { time: sp.rest }
             }
             _ => State::Approach,
+        }
+    }
+
+    /// 까치의 다음 수(0409): 내리꽂기 → 잡동사니 떨구기 → 내리꽂기 → 날개로 밀기(가까이)를 돈다. 내리꽂기는 제 차례
+    /// (`fire_cd`가 다 됐을 때 — 짝과 번갈아, 월드가 미룬다)에만, 아니면 날아 돌며 기다린다. 둘이 함께는 월드가 둘을 한꺼번에
+    /// 겨누게 한다(`World::magpie_tick`).
+    pub(super) fn magpie_next(&mut self, dist: f32) -> State {
+        let sp = self.sp();
+        match self.pattern % 4 {
+            0 | 2 if self.fire_cd <= 0.0 && dist < sp.trigger => {
+                self.pattern += 1;
+                self.fire_cd = sp.fire_every;
+                State::Windup { time: 0.0 }
+            }
+            1 => {
+                self.pattern += 1;
+                State::Howl { time: 0.0 }
+            }
+            3 if dist < t::MAGPIE_PUSH_NEAR => {
+                self.pattern += 1;
+                State::Thump { time: 0.0 }
+            }
+            3 if dist >= t::MAGPIE_PUSH_NEAR * 1.8 => {
+                // 멀리 있으면 밀기는 건너뛴다(쫓아가 밀지 않는다).
+                self.pattern += 1;
+                State::Approach
+            }
+            _ => State::Approach,
+        }
+    }
+
+    /// 날아 도는 쪽(+1 시계 반대, -1 시계) — 둘이 같은 쪽으로 겹쳐 돌지 않게 종마다 반대로.
+    fn orbit_sign(&self) -> f32 {
+        if self.kind == Kind::Mori {
+            -1.0
+        } else {
+            1.0
         }
     }
 

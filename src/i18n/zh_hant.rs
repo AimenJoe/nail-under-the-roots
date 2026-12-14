@@ -1943,6 +1943,9 @@ pub static ZH_HANT: Strings = Strings {
     kend_4_done: "孔伊在門前放下一頂發光的蘑菇傘，穿過敞開的門，回到了村子。",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "哈米",
+    name_mari: "瑪麗",
+    name_mori: "莫里",
+    name_magpies: "瑪麗和莫里",
     card_hami: "吊籃看守",
     canopy1_n1: "一隻小飛鼠順著樹幹爬了下來。",
     canopy1_1: "那兒，別踩。繩子興許還繃著呢。",

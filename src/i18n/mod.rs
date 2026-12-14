@@ -675,7 +675,7 @@ strings! {
     kend_3_done,
     kend_4_done,
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미 name_hami·card_hami, 끊어진 줄 canopy1_*, 그 뒤 hami_c*
-    name_hami,
+    name_hami, name_mari, name_mori, name_magpies,
     card_hami,
     canopy1_n1,
     canopy1_1,

@@ -250,7 +250,9 @@ impl World {
         let way = match self.adv.place {
             Place::Wild => self.adv.region.and_then(|r| REGIONS[r].way_at(p)),
             _ => None,
-        };
+        }
+        // 꼭대기로 오르는 줄사다리(0409)는 연결 자리 셋을 다 묶은 뒤에야 내려온다 — 그 전엔 걷어 올려져 있다.
+        .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down());
         if let Some(way) = way {
             let kind = self.way_transition(&way);
             self.adv.way = Some(way);
@@ -275,6 +277,11 @@ impl World {
                     .push(crate::adventure::AdvEvent::CampReached(i));
             }
         }
+    }
+
+    /// 가지 층의 줄사다리가 내려와 있나(0409): `knots`가 끝났으면. 그림(`render/canopy.rs draw_top_ladder`)과 길목이 같이 본다.
+    pub fn top_ladder_down(&self) -> bool {
+        self.adv.lore.stage("knots") == crate::ventures::Stage::Done
     }
 
     /// 이 지역의 야영 자리들(S1, 0333): 지도 위 자리가 있는 지역의 모닥불, 지도 글자 순서대로. 길머리의 작은 모닥불은 아니다.
@@ -1886,6 +1893,11 @@ impl World {
         let Some(k) = self.keeper else { return };
         let kind = self.keeper_kind();
         let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
+        // 꼭대기의 까치 내외(0409)는 둘 — `world/magpie.rs`.
+        if self.is_duo() {
+            self.sync_magpies(state);
+            return;
+        }
         let have = self.enemies.iter().position(|e| e.kind == kind);
         let calm = state == crate::lore::Keeper::Calm || self.has_fact(Fact::KeeperCalm);
         // 다루(0373)는 풀린 뒤 적이 아니다 — 마당의 사람(`Folk::Daru`)으로 선다. 주저앉은 채의 적은 싸움이 끝난
@@ -1924,15 +1936,18 @@ impl World {
     /// 주인이 깨어 싸우는 중인가(싸움 한가운데 — 길목·저장을 피한다).
     pub fn keeper_awake(&self) -> bool {
         let kind = self.keeper_kind();
-        self.enemies
-            .iter()
-            .any(|e| e.alive && e.kind == kind && !e.asleep && !e.spent)
+        self.enemies.iter().any(|e| {
+            e.alive && (e.kind == kind || super::magpie::is_magpie(e.kind)) && !e.asleep && !e.spent
+        })
     }
 
-    /// 이 지도의 주인은 누구인가: 다루네 마당(`wild::Lodge`)이 있으면 비버 다루(0373), 아니면 황새 두두(0349).
+    /// 이 지도의 주인은 누구인가: 다루네 마당(`wild::Lodge`)이 있으면 비버 다루(0373), 까치 자리가 둘이면 까치 내외(0409 —
+    /// 먼저 나서는 마리로 센다), 아니면 황새 두두(0349).
     pub fn keeper_kind(&self) -> Kind {
         if self.lodge.is_some() {
             Kind::Beaver
+        } else if self.is_duo() {
+            Kind::Mari
         } else {
             Kind::Stork
         }
@@ -1946,6 +1961,10 @@ impl World {
             return;
         }
         let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
+        if self.is_duo() {
+            self.magpie_keep(state);
+            return;
+        }
         let p = self.player.pos;
         match state {
             crate::lore::Keeper::Waiting => {
@@ -2001,6 +2020,12 @@ impl World {
         }
         y.branches.retain(|b| !b.gone());
         let thuds = y.thuds.clone();
+        if y.junk {
+            for at in thuds {
+                self.junk_thud(at);
+            }
+            return;
+        }
         for at in thuds {
             clods(&mut self.juice.fx, at, 5, BARK, 45.0);
             self.juice.audio.play(sfx::Id::WallHit);

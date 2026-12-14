@@ -45,6 +45,11 @@ pub enum Behavior {
     /// (짧은 띠) → 나무 쓰러뜨리기(갉는 동안 원판 셋 — 비킨다, 쓰러진 나무는 벽 `BEAVER_TRUNKS`까지) → 꼬리 물결(고리 둘)을 돈다.
     /// 통나무는 네 쪽으로만 구르니 먼저 줄을 맞추러 걷는다. 반 아래면 마당에 물이 찬다(월드 `lodge_tick`).
     Beaver,
+    /// 까치 내외 마리와 모리(2장 수관 마을의 주인, 0409): 둘이 날아 돌며(거리 두기) 내리꽂기(띠 — 둘이 번갈아, 받아치면 그 까치가
+    /// `MAGPIE_FLOP`초 바닥에서 버둥댄다) → 잡동사니 떨구기(X 원 넷 — 떨어진 것은 `MAGPIE_JUNK_KEEP`초 걸림돌) → 내리꽂기 →
+    /// 날개로 밀기(원판 — 둥지 쪽에서 바깥으로 민다, 벼랑으로)를 돈다. 몇 번째 내리꽂기마다 둘이 함께(띠 둘이 엇갈린다).
+    /// 번갈아·함께·혼자 남으면 `rouse`는 월드가(`World::magpie_tick`). 황새처럼 쓰러지지 않고 물러난다(`Enemy::spent`).
+    Magpie,
     /// 들쥐 대장(튜토리얼 보스): 돌진 ↔ 뛰어 찍기, 체력 반 아래면 생쥐를 부른다. 공격 중엔 안 멈춘다(enemy.rs).
     Chief,
     /// 모모(첫 길의 보스, 0046): 높이 뛰기 ↔ 뒷발 차기, 두 번째부터 굴로 숨었다 튀어나오기, 세 번째엔 이어 뛰기.
@@ -772,6 +777,37 @@ pub static WASP: Species = Species {
     ..BASE
 };
 
+/// 까치 내외(2장 수관 마을의 주인, 0409 — `regions.md` "체력 28 + 28"): 가볍고 빠르게 날아 돈다. 둘이 같은 수치, 그림·이름만 다르다
+/// (마리 = 쇠고리 목걸이 `mari.png`, 모리 = 병뚜껑 모자 `mori.png`).
+pub static MARI: Species = Species {
+    name: |s| s.name_mari,
+    behavior: Behavior::Magpie,
+    hp: 28,
+    radius: 9.0,
+    speed: 58.0,
+    damage: 1,
+    knock_mul: 0.25,
+    trigger: 150.0,
+    windup: 0.62,
+    dash_speed: 300.0,
+    dash_time: 0.42,
+    rest: 0.55,
+    wall_rest: 0.9,
+    keep: (54.0, 96.0),
+    fire_every: 1.4,
+    glowbugs: (0, 0),
+    seed_chance: 0.0,
+    color: Color::new(0.16, 0.18, 0.26, 1.0),
+    sheet_row: crate::art::MARI_ROW,
+    ..BASE
+};
+
+pub static MORI: Species = Species {
+    name: |s| s.name_mori,
+    sheet_row: crate::art::MORI_ROW,
+    ..MARI
+};
+
 /// 2장 하늘소(0385, "체력 6, 뿔로 민다 — 맞으면 3칸 밀린다(벼랑으로), 느리다, 뒤가 약점"): 느리게 돌아서고(`LONGHORN_TURN`)
 /// 머리로 짧게 밀어 온다. 민 뒤에는 오래 쉬며 뒤를 드러낸다(그림 칸 8) — 뒤에서 친 타는 `LONGHORN_REAR_MUL`배. 무거워 덜 밀린다.
 pub static LONGHORN: Species = Species {
@@ -846,6 +882,8 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Caterpillar => &CATERPILLAR,
         Kind::Wasp => &WASP,
         Kind::Longhorn => &LONGHORN,
+        Kind::Mari => &MARI,
+        Kind::Mori => &MORI,
     }
 }
 

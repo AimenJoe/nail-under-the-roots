@@ -1480,9 +1480,7 @@ pub mod frame {
     #[allow(dead_code)]
     pub const HAMI_GLIDE: u32 = 12;
     /// 마리와 모리(M6, mari.png·mori.png 8·9): 날갯바람(날개를 앞으로 크게 한 번) · 나르기(마리는 쇠고리, 모리는 병뚜껑을 발에).
-    #[allow(dead_code)]
     pub const MAGPIE_GUST: u32 = 8;
-    #[allow(dead_code)]
     pub const MAGPIE_CARRY: u32 = 9;
 }
 

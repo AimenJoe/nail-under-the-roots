@@ -28,6 +28,7 @@ mod fx;
 mod hazards;
 mod ledge;
 mod lodge;
+pub(crate) mod magpie;
 mod story;
 mod strike;
 mod together;
@@ -627,6 +628,7 @@ impl World {
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);
+            self.magpie_tick(dt);
             self.lodge_tick(dt);
         }
         self.tick_deaths(&mut deaths);
@@ -1454,6 +1456,7 @@ impl World {
         let mut rouse = Vec::new();
         let mut arrived = Vec::new();
         let mut drop_branches = false;
+        let mut pushes: Vec<Vec2> = Vec::new();
         let mut logs = Vec::new();
         let mut fells = Vec::new();
         for ev in &self.enemy_events {
@@ -1499,6 +1502,7 @@ impl World {
                     self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
                 }
                 enemy::Event::Branches => drop_branches = true,
+                enemy::Event::Push(at) => pushes.push(*at),
                 enemy::Event::RollLog(at, dir) => logs.push((*at, *dir)),
                 enemy::Event::Fell(at, dir) => fells.push((*at, *dir)),
                 enemy::Event::Pollen(at) => {
@@ -1511,7 +1515,14 @@ impl World {
             }
         }
         if drop_branches {
-            self.drop_branches();
+            if self.yard.as_ref().is_some_and(|y| y.junk) {
+                self.drop_junk();
+            } else {
+                self.drop_branches();
+            }
+        }
+        for at in pushes {
+            self.magpie_push(at);
         }
         for (at, dir) in logs {
             self.roll_log(at, dir);

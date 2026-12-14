@@ -3507,3 +3507,212 @@ fn knot_guard_sends_caterpillars_and_wasps_off_the_air() {
     assert!(kinds.contains(&Kind::Caterpillar), "{kinds:?}");
     assert!(kinds.contains(&Kind::Wasp), "{kinds:?}");
 }
+
+/// 꼭대기 시험 월드(0409): 기록이 없으면 까치 내외는 싸움 중 — 둘 다 깨어난다.
+fn magpie_world() -> World {
+    let mut w = World::wild(crate::wild::TOP, Some('2'));
+    w.no_damage = true;
+    w.tick(&Actions::default());
+    w
+}
+
+/// 까치를 쉬게 둔 채 한 틱(꼭대기의 날갯바람·잡동사니만 보는 시험 — 까치는 `sync_keeper`가 늘 다시 세운다).
+fn tick_quiet_magpies(w: &mut World) {
+    for e in w
+        .enemies
+        .iter_mut()
+        .filter(|e| crate::world::magpie::is_magpie(e.kind))
+    {
+        e.state = crate::enemy::State::Rest { time: 1.0 };
+    }
+    w.tick(&Actions::default());
+}
+
+/// 까치 내외(0409): 꼭대기에 둘이 서고 깨어난다 — 서쪽이 마리, 동쪽이 모리, 싸움 막대는 둘.
+#[test]
+fn magpies_stand_on_both_sides_of_the_nest() {
+    let w = magpie_world();
+    assert!(w.is_duo());
+    let mari = w.enemies.iter().find(|e| e.kind == Kind::Mari).unwrap();
+    let mori = w.enemies.iter().find(|e| e.kind == Kind::Mori).unwrap();
+    assert!(mari.pos.x < mori.pos.x);
+    assert!(!mari.asleep && !mori.asleep, "싸움터에 들어서 있다");
+    assert!(w.keeper_awake());
+}
+
+/// 번갈아 내리꽂고, 넷째마다 둘이 함께(둘 다 겨누는 때가 있다) — 혼자 겨누는 동안 다른 하나는 겨누지 않는다.
+#[test]
+fn magpies_take_turns_and_dive_together() {
+    use crate::enemy::State;
+    let mut w = magpie_world();
+    let mut together = false;
+    let mut solo = std::collections::BTreeSet::new();
+    for _ in 0..(40.0 / t::TICK_DT) as usize {
+        // 날개에 밀려 허공으로 떨어지지 않게 둥지 남쪽에 붙어 선다.
+        let nest = w.keeper.unwrap().nest;
+        w.player.pos = nest + vec2(0.0, 40.0);
+        w.player.prev_pos = w.player.pos;
+        w.tick(&Actions::default());
+        let busy: Vec<&Enemy> = w
+            .enemies
+            .iter()
+            .filter(|e| {
+                crate::world::magpie::is_magpie(e.kind)
+                    && matches!(e.state, State::Windup { .. } | State::Charge { .. })
+            })
+            .collect();
+        match busy.len() {
+            2 => {
+                assert!(
+                    busy.iter().all(|e| e.summons == 1),
+                    "둘이 겨누면 함께 겨눈 것"
+                );
+                together = true;
+            }
+            1 if busy[0].summons == 0 => {
+                solo.insert(busy[0].kind == Kind::Mari);
+            }
+            _ => {}
+        }
+    }
+    assert!(together, "둘이 함께 내리꽂았다");
+    assert_eq!(solo.len(), 2, "둘 다 혼자서도 내리꽂았다: {solo:?}");
+}
+
+/// 받아친 내리꽂기: 그 까치가 바닥에서 `MAGPIE_FLOP` 버둥댄다(날지 않는다 — 친다).
+#[test]
+fn parried_magpie_flops_on_the_ground() {
+    use crate::enemy::State;
+    let mut e = Enemy::new(Kind::Mari, vec2(100.0, 100.0));
+    e.state = State::Charge {
+        dir: vec2(1.0, 0.0),
+        time: 0.1,
+    };
+    assert!(e.flying());
+    e.on_parried();
+    match e.state {
+        State::Down { time } => assert!((time - t::MAGPIE_FLOP).abs() < 1e-4),
+        s => panic!("주저앉음이 아니다: {s:?}"),
+    }
+    assert!(!e.flying(), "바닥에 떨어졌다");
+}
+
+/// 하나가 물러나면 남은 하나가 깨어나고(잡동사니가 는다), 둘 다 물러나면 `KeeperCalm`.
+#[test]
+fn one_magpie_spent_rouses_the_other_and_both_end_the_fight() {
+    let mut w = magpie_world();
+    let i = w.enemies.iter().position(|e| e.kind == Kind::Mari).unwrap();
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    w.tick(&Actions::default());
+    let mori = w.enemies.iter().find(|e| e.kind == Kind::Mori).unwrap();
+    assert!(mori.roused, "모리가 깼다");
+    w.drop_junk();
+    let n = w.yard.as_ref().unwrap().branches.len();
+    assert!(n > t::MAGPIE_JUNK as usize, "더 많이 떨군다: {n}");
+    let j = w.enemies.iter().position(|e| e.kind == Kind::Mori).unwrap();
+    w.enemies[j].hp = 0;
+    w.enemies[j].spent = true;
+    w.adv.events.clear();
+    // 깨어나는 연출의 멈춤(히트스톱)이 지나도록.
+    for _ in 0..(1.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(w.yard.as_ref().unwrap().calm);
+    assert!(w.adv.events.iter().any(|e| matches!(
+        e,
+        crate::adventure::AdvEvent::Venture(crate::ventures::Fact::KeeperCalm)
+    )));
+}
+
+/// 날갯바람: 원판 안의 플레이어를 둥지에서 바깥으로 민다 — 다치지 않는다.
+#[test]
+fn magpie_wing_pushes_away_from_the_nest() {
+    let mut w = magpie_world();
+    w.no_damage = false;
+    let nest = w.keeper.unwrap().nest;
+    w.player.pos = nest + vec2(0.0, 36.0);
+    w.player.prev_pos = w.player.pos;
+    let (hp, d0) = (w.player.hp, w.player.pos.distance(nest));
+    w.magpie_push(w.player.pos + vec2(10.0, 0.0));
+    for _ in 0..(t::MAGPIE_PUSH_TIME / t::TICK_DT) as usize + 2 {
+        tick_quiet_magpies(&mut w);
+    }
+    let d1 = w.player.pos.distance(nest);
+    assert!(d1 - d0 > 24.0, "둥지에서 멀어졌다: {d0} → {d1}");
+    assert_eq!(w.player.hp, hp, "다치지 않는다");
+}
+
+/// 땅에 닿은 잡동사니는 `MAGPIE_JUNK_KEEP` 동안 걸림돌이고, 그 뒤엔 사라진다.
+#[test]
+fn magpie_junk_blocks_for_a_while() {
+    let mut w = magpie_world();
+    let at = w.player.pos + vec2(0.0, -30.0);
+    let mut b = crate::wild::Branch::junk(at);
+    b.time = t::STORK_BRANCH_FALL;
+    w.yard.as_mut().unwrap().branches.push(b);
+    w.player.pos = at + vec2(0.0, 2.0);
+    w.player.prev_pos = w.player.pos;
+    tick_quiet_magpies(&mut w);
+    let r = w.player.radius() + t::MAGPIE_JUNK_R;
+    assert!(w.player.pos.distance(at) >= r - 0.01, "비켜 섰다");
+    for _ in 0..((t::MAGPIE_JUNK_KEEP + 0.2) / t::TICK_DT) as usize {
+        tick_quiet_magpies(&mut w);
+    }
+    assert!(w.yard.as_ref().unwrap().branches.is_empty(), "사라졌다");
+}
+
+/// 꼭대기에서 떨어지면 다치지 않고 오른 자리로 — 까치들은 제자리로 가 쉰다(체력은 그대로).
+#[test]
+fn falling_off_the_top_rests_the_magpies() {
+    use crate::enemy::State;
+    let mut w = magpie_world();
+    let start = w.adv.save_pos;
+    let i = w.enemies.iter().position(|e| e.kind == Kind::Mari).unwrap();
+    w.enemies[i].hp -= 5;
+    w.enemies[i].pos += vec2(30.0, 30.0);
+    let hp = w.enemies[i].hp;
+    // 남쪽 허공으로 걸어 나간다.
+    let mut walk = Actions::default();
+    walk.move_dir = vec2(0.0, 1.0);
+    for _ in 0..(4.0 / t::TICK_DT) as usize {
+        w.tick(&walk);
+        if w.player.pos == start && w.air_fall.is_none() {
+            break;
+        }
+    }
+    assert_eq!(w.player.pos, start, "오른 자리로 돌아왔다");
+    let mari = &w.enemies[i];
+    assert_eq!(mari.hp, hp, "체력은 안 찬다");
+    assert_eq!(mari.pos, w.magpie_perches()[0]);
+    assert!(matches!(mari.state, State::Rest { .. }));
+}
+
+/// 꼭대기로 오르는 줄사다리(0409): 연결 자리 셋을 다 묶기 전엔 걷어 올려져 길목을 밟아도 오르지 않는다.
+#[test]
+fn top_ladder_waits_for_the_knots() {
+    let mut p = crate::profile::Profile::default();
+    let mut w = World::wild(crate::wild::BOUGHS, Some('V'));
+    w.enemies.clear();
+    let foot = crate::wild::cells_of(crate::wild::REGIONS[crate::wild::BOUGHS].rows, '^')[0];
+    let step = |w: &mut World| {
+        w.player.pos = foot;
+        w.player.prev_pos = foot;
+        w.adv.way = None;
+        w.tick(&Actions::default());
+        w.adv.way
+    };
+    assert!(!w.top_ladder_down());
+    assert_eq!(step(&mut w), None, "걷어 올린 사다리");
+    for id in ["knots"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    w.adv.lore = crate::lore::Lore::of(&p);
+    assert!(w.top_ladder_down());
+    assert_eq!(
+        step(&mut w).map(|w| w.to),
+        Some(crate::wild::Spot::Region(crate::wild::TOP))
+    );
+}

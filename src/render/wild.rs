@@ -1528,6 +1528,10 @@ pub(super) fn draw_nest(w: &World) {
     if w.lodge.is_some() {
         return;
     }
+    // 까치 내외의 꼭대기(0409)는 수관의 둥지 — `render/canopy.rs draw_top_nest`.
+    if w.is_duo() {
+        return;
+    }
     let calm = w.yard.as_ref().is_some_and(|y| y.calm);
     let c = k.tree().round();
     // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.
@@ -1599,6 +1603,47 @@ fn draw_dropped_twigs(c: Vec2) {
     }
 }
 
+/// 까치의 잡동사니(0409) 코드 대역: 병뚜껑·쇠고리·굽은 철사·단추를 번갈아 — 반짝이는 작은 것 한 무더기
+/// (`MAGPIE_JUNK_R` 안). 받은 그림이 오면 갈아 끼운다(프롬프트는 결정 0409). `lift`는 공중 높이(px).
+fn draw_junk(at: Vec2, lift: f32, i: usize) {
+    const METAL: Color = Color::new(0.74, 0.76, 0.80, 1.0);
+    const METAL_DARK: Color = Color::new(0.36, 0.38, 0.44, 1.0);
+    const CAP: Color = Color::new(0.82, 0.30, 0.26, 1.0);
+    const BUTTON: Color = Color::new(0.30, 0.52, 0.80, 1.0);
+    let p = (at - vec2(0.0, lift)).round();
+    if lift <= 0.0 {
+        draw_ellipse(
+            p.x,
+            p.y + 2.0,
+            6.0,
+            2.0,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.25),
+        );
+    }
+    // 한 무더기 = 둘씩 — 종류는 차례로 돌린다.
+    for (j, off) in [vec2(-2.0, 0.0), vec2(3.0, -1.0)].into_iter().enumerate() {
+        let q = p + off;
+        match (i + j) % 4 {
+            0 => {
+                draw_circle(q.x, q.y, 2.5, CAP);
+                draw_circle_lines(q.x, q.y, 2.5, 1.0, METAL_DARK);
+            }
+            1 => draw_circle_lines(q.x, q.y, 2.5, 1.0, METAL),
+            2 => {
+                draw_line(q.x - 3.0, q.y + 1.0, q.x, q.y - 1.0, 1.0, METAL_DARK);
+                draw_line(q.x, q.y - 1.0, q.x + 3.0, q.y + 1.0, 1.0, METAL);
+            }
+            _ => {
+                draw_circle(q.x, q.y, 2.0, BUTTON);
+                draw_rectangle(q.x - 1.0, q.y - 1.0, 1.0, 1.0, METAL);
+            }
+        }
+    }
+    // 반짝: 위 칸 하나.
+    draw_rectangle(p.x - 1.0, p.y - 3.0, 1.0, 1.0, WHITE);
+}
+
 /// 황새 싸움터(P4): 땅에 누운 가지(바람막이) — 바닥 다음, 배우 앞. 사라지기 1초 전부터 깜빡인다.
 pub(super) fn draw_yard(w: &World) {
     let Some(y) = w.yard.as_ref() else { return };
@@ -1606,11 +1651,15 @@ pub(super) fn draw_yard(w: &World) {
         if !b.lying() {
             continue;
         }
-        let left = t::STORK_BRANCH_FALL + t::STORK_BRANCH_KEEP - b.time;
+        let left = t::STORK_BRANCH_FALL + b.keep - b.time;
         if left < 1.0 && (w.time * 10.0) as i32 % 2 == 0 {
             continue;
         }
-        draw_branch(b.pos, 0.0, i as f32 * 2.1 + b.pos.x * 0.07);
+        if y.junk {
+            draw_junk(b.pos, 0.0, i);
+        } else {
+            draw_branch(b.pos, 0.0, i as f32 * 2.1 + b.pos.x * 0.07);
+        }
     }
 }
 
@@ -1624,7 +1673,11 @@ pub(super) fn draw_gust(w: &World, cam: Vec2) {
     }
     for (i, b) in y.branches.iter().enumerate() {
         if let Some(k) = b.falling() {
-            draw_branch(b.pos, (1.0 - k) * 120.0, i as f32 * 2.1 + b.pos.x * 0.07);
+            if y.junk {
+                draw_junk(b.pos, (1.0 - k) * 120.0, i);
+            } else {
+                draw_branch(b.pos, (1.0 - k) * 120.0, i as f32 * 2.1 + b.pos.x * 0.07);
+            }
         }
     }
     let Some(s) = w

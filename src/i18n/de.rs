@@ -1940,6 +1940,9 @@ pub static DE: Strings = Strings {
     kend_4_done: "Kongi legte einen leuchtenden Pilzhut vor die Tür, ging durch die offene Tür und kehrte ins Dorf zurück.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "Hami",
+    name_mari: "Mari",
+    name_mori: "Mori",
+    name_magpies: "Mari und Mori",
     card_hami: "Am Korb",
     canopy1_n1: "Ein Gleithörnchen kommt den Stamm herab.",
     canopy1_1: "Da, nicht drauftreten. Das Seil könnte noch unter Spannung stehen.",

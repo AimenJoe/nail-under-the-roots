@@ -1224,6 +1224,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Mumu
                         | Behavior::Stork
                         | Behavior::Beaver
+                        | Behavior::Magpie
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1253,6 +1254,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Mumu
                         | Behavior::Stork
                         | Behavior::Beaver
+                        | Behavior::Magpie
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1313,6 +1315,8 @@ pub(super) fn draw_telegraphs(
                 let r = match sp.behavior {
                     Behavior::Mumu | Behavior::Beaver => t::MUMU_WAVE_R,
                     Behavior::Stork => t::STORK_SWEEP_R,
+                    // 까치의 날갯바람(0409): 바람이 닿는 둘레 — 둥지 쪽(가운데)에 붙어 있으면 덜 밀린다.
+                    Behavior::Magpie => t::MAGPIE_PUSH_R,
                     _ => t::CLOVER_WAVE_R,
                 };
                 draw_tele_disk(pos, r, k);

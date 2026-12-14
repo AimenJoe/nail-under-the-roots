@@ -191,6 +191,10 @@ impl World {
                 self.start_fade(Transition::Climb(-2));
             }
             None => {
+                // 꼭대기(0409): 오른 자리로 되돌아오는 동안 까치들은 제자리에서 쉰다.
+                if self.is_duo() {
+                    self.magpie_fall();
+                }
                 self.air_fall = None;
                 let at = self.adv.save_pos;
                 self.player.pos = at;

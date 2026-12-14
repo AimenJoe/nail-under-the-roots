@@ -1940,6 +1940,9 @@ pub static PT_BR: Strings = Strings {
     kend_4_done: "O Kongi deixou um chapéu de cogumelo brilhante diante da porta, passou pela porta aberta e voltou para a vila.",
     // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미
     name_hami: "Hami",
+    name_mari: "Mari",
+    name_mori: "Mori",
+    name_magpies: "Mari e Mori",
     card_hami: "O cesto",
     canopy1_n1: "Um esquilo-voador desce pelo tronco.",
     canopy1_1: "Aí, não pise. A corda ainda pode estar esticada.",
