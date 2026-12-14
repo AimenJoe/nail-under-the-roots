@@ -1547,6 +1547,16 @@ pub const TOGETHER_ROLL_R: f32 = 16.0;
 pub const TOGETHER_ROLL_KNOCK: f32 = 240.0;
 /// 다 굴러 몸을 펴는 동안.
 pub const TOGETHER_UNROLL: f32 = 0.3;
+/// 수수와 함께 치기 "줄 당기기"(0408): 수수가 Naïl이 보는 쪽으로 갈고리 줄을 던진다 — 가장 멀리(벽·높이가 다른 곳에서
+/// 먼저 멎는다, 허공 위로는 건넌다)·갈고리가 날아가는 시간·줄에 걸리는 너비(줄 ↔ 적 가운데).
+pub const TOGETHER_PULL_LEN: f32 = 128.0;
+pub const TOGETHER_PULL_OUT: f32 = 0.3;
+pub const TOGETHER_PULL_BAND: f32 = 12.0;
+/// 걸린 적을 Naïl 쪽으로 끌어당기는 힘·뒤집혀 있는 시간(systems T3 "줄 위의 적을 2초 뒤집는다").
+pub const TOGETHER_PULL_KNOCK: f32 = 150.0;
+pub const TOGETHER_PULL_FLIP: f32 = 2.0;
+/// 당긴 뒤 팽팽한 줄이 보이는 시간.
+pub const TOGETHER_PULL_HOLD: f32 = 0.2;
 /// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 앉으러 가는 거리(같은 높이에서, 0378).
 pub const KONGI_PARK_R: f32 = 56.0;
 

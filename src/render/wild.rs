@@ -558,8 +558,9 @@ fn draw_knot_rope(w: &World, g: &crate::wild::Guard) {
         draw_rectangle(c.x - 4.0, y, 8.0, 1.0, SACK_EDGE);
         draw_rectangle(c.x - 3.0, y - 1.0, 6.0, 1.0, ROPE);
     }
-    // 수수 손으로 가는 가닥(수수는 말뚝 오른쪽 아래 — `World::knot_susu`).
-    for i in 0..8 {
+    // 수수 손으로 가는 가닥(수수는 말뚝 오른쪽 아래 — `World::knot_susu`). 셋째 자리는 수수가 손을 떼고 동행(0408).
+    let held = w.adv.lore.knots_part() < 2;
+    for i in (0..8).filter(|_| held) {
         let t = i as f32 / 8.0;
         let sag = (t * std::f32::consts::PI).sin() * 2.0;
         draw_rectangle(
@@ -1706,10 +1707,14 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         world::Who::Momo => art::MOMO_BLOOM_ROW,
         world::Who::Doto => art::DOTO_ROW + 1,
         world::Who::Kongi => art::KONGI_BACK_ROW,
+        world::Who::Susu => art::SUSU_ROW,
         _ => art::RACCOON_ROW,
     };
     if c.who == world::Who::Kongi && c.kick.is_some() {
         draw_roll_lane(w, c.pos, w.player.facing);
+    }
+    if let Some(pl) = c.pull {
+        draw_pull_rope(q, &pl);
     }
     // 콩이(0378)는 제 몸짓 칸으로: 말기·구르기는 공, 다 굴러 펴는 동안은 반쯤 만 칸, 이어 치기는 박치기.
     let kongi = (c.who == world::Who::Kongi)
@@ -1760,6 +1765,41 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         }
     }
 }
+
+/// 줄 당기기의 갈고리 줄(0408): 수수 손에서 갈고리까지. 날아가는 동안은 늘어져 출렁이고, 걸려 당기는 동안은 곧게
+/// 팽팽하다 — 당긴 뒤엔 Naïl 쪽 끝부터 감겨 짧아진다. 줄은 불투명 점(반투명 섞기는 올리브색이 된다 — KB 픽셀 아트 노트),
+/// 갈고리는 쇠빛 3×3.
+fn draw_pull_rope(hand: Vec2, pl: &crate::wild::Pull) {
+    let hand = hand + vec2(0.0, -6.0);
+    let taut = pl.out >= 1.0;
+    let end = if taut {
+        // 감기는 동안: 갈고리 쪽이 손으로 다가온다.
+        let k = (pl.hold / crate::tuning::TOGETHER_PULL_HOLD).clamp(0.0, 1.0);
+        hand.lerp(pl.to, k)
+    } else {
+        pl.hook()
+    };
+    let d = end - hand;
+    let len = d.length();
+    let n = (len / 2.0).ceil().max(1.0) as i32;
+    let side = vec2(-d.y, d.x).normalize_or_zero();
+    for i in 0..=n {
+        let t = i as f32 / n as f32;
+        let sag = if taut {
+            0.0
+        } else {
+            (t * std::f32::consts::PI).sin() * (3.0 + (1.0 - pl.out) * 4.0)
+        };
+        let q = (hand + d * t + side * sag * 0.3 + vec2(0.0, sag)).round();
+        draw_rectangle(q.x, q.y, 1.0, 1.0, ROPE);
+    }
+    let h = end.round();
+    draw_rectangle(h.x - 1.0, h.y - 1.0, 3.0, 3.0, SACK_EDGE);
+    draw_rectangle(h.x, h.y - 1.0, 1.0, 2.0, HOOK_LIT);
+}
+
+/// 갈고리의 쇠빛.
+const HOOK_LIT: Color = Color::new(0.80, 0.82, 0.86, 1.0);
 
 /// 굴려 보내기의 길(0378): 콩이가 몸을 만 동안 굴러 갈 길을 점선으로 — 벽·깊은 물·높이가 다른 곳에서 끊긴다.
 /// 띠 예고(받아침)와 헷갈리지 않게 면 없이 손 칸 빛의 점만. 점은 불투명으로(반투명 복숭아색은 풀 위에서 올리브색이 된다 —

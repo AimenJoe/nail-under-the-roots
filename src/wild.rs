@@ -2134,6 +2134,38 @@ pub struct Companion {
     pub rolls: u32,
     /// 다 굴러 몸을 펴는 모습을 보이는 시간.
     pub unroll: f32,
+    /// 수수의 함께 치기(줄 당기기, 0408): 던진 갈고리 줄.
+    pub pull: Option<Pull>,
+}
+
+/// 수수가 던진 갈고리 줄(줄 당기기, 0408): 줄의 밑(던진 때 Naïl의 자리)·끝(벽·높이가 다른 곳에서 먼저 멎는다)·쪽,
+/// 갈고리가 날아간 몫(0..1 — 1이면 걸려 당긴다), 당긴 뒤 팽팽한 줄을 보이는 남은 시간.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pull {
+    pub from: Vec2,
+    pub to: Vec2,
+    pub dir: Vec2,
+    pub out: f32,
+    pub hold: f32,
+}
+
+impl Pull {
+    /// 갈고리 끝의 지금 자리.
+    pub fn hook(&self) -> Vec2 {
+        self.from.lerp(self.to, self.out.min(1.0))
+    }
+
+    /// 줄 위인가: 점에서 줄(밑 ↔ 끝)까지의 거리가 `band` 안.
+    pub fn on_line(&self, q: Vec2, band: f32) -> bool {
+        let d = self.to - self.from;
+        let len2 = d.length_squared();
+        let k = if len2 > 0.0 {
+            ((q - self.from).dot(d) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        q.distance(self.from + d * k) <= band
+    }
 }
 
 /// 굴러 가는 말린 콩이(굴려 보내기, 0378): 쪽·남은 거리·이번 굴림의 타 번호(한 적은 한 굴림에 한 번 — `Enemy::last_hit_by`).
@@ -2161,12 +2193,13 @@ impl Companion {
             roll: None,
             rolls: 0,
             unroll: 0.0,
+            pull: None,
         }
     }
 
     /// 지금 함께 치기 한가운데인가(차기 기다림·굴러 가는 중).
     pub fn busy(&self) -> bool {
-        self.kick.is_some() || self.roll.is_some()
+        self.kick.is_some() || self.roll.is_some() || self.pull.is_some()
     }
 
     /// 걸을 때 서는 자리: 플레이어 곁, 보는 쪽의 비스듬히 뒤(포포의 자취와 겹치지 않게 옆으로).

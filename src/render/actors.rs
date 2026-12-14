@@ -1819,7 +1819,17 @@ pub(super) fn draw_enemy(
     {
         frame = F::SPECIAL;
     }
-    if special && matches!(e.state, enemy::State::Down { .. }) {
+    // 뒤집힘 칸이 없는 적(줄 당기기로 뒤집힌 것 — 0408)·송충이(특수 칸이 늘어진 칸이다)는 맞음 칸으로 버둥댄다.
+    let own_down = special && e.kind != crate::enemy::Kind::Caterpillar;
+    if !own_down && !diver && matches!(e.state, enemy::State::Down { .. }) {
+        frame = F::HURT;
+        pos.x += if ((time * 16.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+    }
+    if own_down && matches!(e.state, enemy::State::Down { .. }) {
         frame = F::SPECIAL;
         // 버둥댄다: 좌우로 1px.
         pos.x += if ((time * 16.0) as i32) % 2 == 0 {

@@ -141,6 +141,8 @@ pub enum Scenario {
     Ch2Together(bool),
     /// 2장 M5: 둑 밑에 동행 콩이(0378) — 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 것 넷이 한 줄로.
     Ch2KongiTogether,
+    /// 2장 M6: 둑 밑에 동행 수수(0408, 시험대) — 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 것 넷(하나는 줄 밖).
+    Ch2SusuTogether,
     /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
     Ch2DaruHalf,
     /// 2장 M5: 다루가 막 꼬리를 내린 채(0374) — 첫 틱에 `beaver`가 끝나 W-7(물문)이 튼다.
@@ -223,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 149] = [
+pub const LIST: [Entry; 150] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1157,6 +1159,13 @@ pub const LIST: [Entry; 149] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 수관: 수수와 함께 치기(시험대)",
+        desc: "줄 당기기(0408)만 보는 시험대 — 땅은 둑 밑(`P`)을 빌렸다. 수수가 동행이고 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 들쥐·하늘소·들쥐가 한 줄, 아래에 하나 더(줄 밖). 수수 곁에서 특기: 수수가 보는 쪽으로 갈고리 줄을 던지고(늘어져 날아간다), 걸리면 팽팽해지며 줄 위의 셋이 Naïl 쪽으로 끌려와 2초 뒤집혀 버둥댄다. 줄 밖의 하나는 그대로. 확인: 갈고리 줄이 읽히는지, 뒤집힌 적이 보이는지, 모모(띄워 차기)·콩이(굴려 보내기)와 다른 맛인지.",
+        scenario: Scenario::Ch2SusuTogether,
+        prep: Some(prep_c2_canopy_knot3),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 물가 숲: 다루네 마당",
         desc: "둑 위에 오른 기록(`weir` 끝)으로 둑 위 동쪽(`j`)에서. 북쪽, 물 위로 불룩한 둑마루 끝에 통나무 집(문틈의 작은 눈 셋)과 통나무 더미 넷, 갉으며 숨 쉬는 다루. 마당(갈색 젖은 바닥)에 들어서면 W-6: \"또 왔어.\" … 콩이 \"얘 말 안 듣네. 나일, 조심해. 통나무는 굴러.\" — `beaver` 시작, 장면이 끝나면 다루가 깬다. 싸움: 줄이 맞으면 통나무를 민다(띠 — 앞에서 받아치면 되굴러가 다루를 친다, 3 + 1.5초 멈칫), 가까우면 돌진(띠)·나무를 갉는다(원판 셋 + X — 피한다, 쓰러진 나무는 벽으로 남는다, 셋까지), 꼬리 내려치기(물결 고리 둘). 반 아래면 물이 차올라 마당이 섬 셋으로 갈린다 — 통나무가 물 위로 굴러가 멎으면 지나온 물 칸이 다리. 꼬리를 내리면(주저앉으면) `beaver` 끝. 떠나면(마당 밖으로) 다루는 집 앞으로 돌아가 다시 갉는다(깎인 체력 그대로, 물·나무·다리는 걷힌다). 확인: 통나무 받아치기가 \"되돌려 보내기\"로 읽히는지, 물이 찰 때 밀려나는 게 어색하지 않은지, 다리가 길로 읽히는지, 나무 원판이 띠와 구별되는지, 싸움 길이.",
         scenario: Scenario::Ch2Dam(Some('j')),
@@ -1249,7 +1258,7 @@ pub const LIST: [Entry; 149] = [
     Entry {
         cat: Cat::Ch2,
         name: "M6 연결 자리: 셋째",
-        desc: "북·동 끝 가지를 묶은 기록(`knots` 둘째까지), 남쪽 아래 가지에서 — 바로 위 남쪽 끝 가지 말뚝 곁에 수수. 다가가면 수수 \"마지막이야\"와 지키기. 다 지키면 C-3 끝: 카메라가 광장 동쪽의 옛 승강대 틀로 → 수수 \"줄로 올리던 게 아니네… 나무가 자라는 힘으로\" → 도토 \"그럼 이제 못 써?\"(`knots` 끝). 확인: 끝 장면에서 도토·수수가 틀 앞에 서 있는지, 말뚝 셋이 묶인 그림으로 바뀌는지.",
+        desc: "북·동 끝 가지를 묶은 기록(`knots` 둘째까지), 남쪽 아래 가지에서 — 바로 위 남쪽 끝 가지 말뚝 곁에 수수. 다가가면 수수 \"마지막이야\" → \"이제 나도 손이 남네… 내가 줄을 걸면 네가 당겨\"와 지키기 — 수수는 이번엔 동행으로 곁에 붙고 손 칸이 가득 차 있다. 수수 곁에서 특기: 수수가 보는 쪽으로 갈고리 줄을 던지고, 걸리면 줄 위의 적이 끌려와 2초 뒤집힌다(처음 걸리면 수수 \"봤지?\"). 다 지키면 C-3 끝: 카메라가 광장 동쪽의 옛 승강대 틀로 → 수수 \"줄로 올리던 게 아니네… 나무가 자라는 힘으로\" → 도토 \"그럼 이제 못 써?\"(`knots` 끝). 확인: 줄이 허공을 건너 날아가는 게 읽히는지, 뒤집힌 적이 보이는지, 줄 당기기가 모모·콩이와 다른 맛인지, 끝 장면에서 도토·수수가 틀 앞에 서 있는지, 말뚝 셋이 묶인 그림으로 바뀌는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('6')),
         prep: Some(prep_c2_canopy_knot3),
     },
@@ -1846,6 +1855,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
+        Scenario::Ch2SusuTogether => ch2_susu_together(),
         Scenario::Ch2DaruHalf => ch2_daru_half(),
         Scenario::Ch2DaruGate => {
             let mut w = ch2_daru_half();
@@ -2395,6 +2405,34 @@ fn ch2_kongi_together() -> World {
         (vec2(108.0, 2.0), Kind::Crayfish),
         (vec2(132.0, -2.0), Kind::FieldMouse),
         (vec2(104.0, 40.0), Kind::FieldMouse),
+    ] {
+        let pos = at + d;
+        let mut e = Enemy::new(kind, pos);
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2SusuTogether`(0408, 시험대): 둑 밑 `P`, 곁에 수수(동행), 동쪽 줄 위에 자는 것 셋 + 줄 밖 하나,
+/// 손 칸 가득 — 줄 당기기가 셋을 끌어 뒤집는 것을 한 화면에서.
+fn ch2_susu_together() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    let at = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(crate::wild::Companion::new(
+        crate::world::Who::Susu,
+        crate::wild::Companion::post(at, vec2(1.0, 0.0)),
+    ));
+    for (d, kind) in [
+        (vec2(44.0, 0.0), Kind::FieldMouse),
+        (vec2(74.0, 3.0), Kind::Longhorn),
+        (vec2(104.0, -3.0), Kind::FieldMouse),
+        (vec2(74.0, 40.0), Kind::FieldMouse),
     ] {
         let pos = at + d;
         let mut e = Enemy::new(kind, pos);

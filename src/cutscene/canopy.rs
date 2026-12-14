@@ -233,9 +233,16 @@ pub fn knot_begin(w: &World, part: u8) -> Cutscene {
             s(Susu, Wo, |s| s.knots2_4),
         ],
         1 => vec![s(Susu, H, |s| s.knots3_1)],
-        _ => vec![s(Susu, N, |s| s.knots3_2)],
+        // 셋째 자리(도전 T3, 0408): 수수가 손이 남아 동행 — 줄을 걸면 Naïl이 당긴다.
+        _ => vec![s(Susu, N, |s| s.knots3_2), s(Susu, H, |s| s.knots3_3)],
     };
     scene(w, beats)
+}
+
+/// 셋째 자리에서 처음 함께 친 뒤(0408 — 언덕의 `herd_cheer`처럼 한 번): 수수의 한마디.
+pub fn pull_cheer(w: &World) -> Cutscene {
+    use Face::Happy as H;
+    scene(w, vec![s(Speaker::Susu, H, |s| s.knots_pulled)])
 }
 
 /// 한 자리를 다 지켰다(`n` = 묶은 수 1·2): 갉혔으면(`held`가 아니면) 한 줄 먼저, 그다음 자리를 일러 준다.

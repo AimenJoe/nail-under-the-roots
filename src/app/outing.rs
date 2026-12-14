@@ -264,11 +264,17 @@ impl App {
     pub(super) fn guard_beat(&mut self, b: crate::adventure::GuardBeat) {
         use crate::adventure::GuardBeat;
         // 연결 자리(C-3)의 지키기가 시작됐다: 몇째 자리인가로 수수의 말.
+        let knotting = self.world.adv.lore.stage("knots") == crate::ventures::Stage::Doing;
         if b == GuardBeat::Knot {
-            if self.world.adv.lore.stage("knots") == crate::ventures::Stage::Doing {
+            if knotting {
                 let part = crate::ventures::part(&self.profile, "knots");
                 self.play(cutscene::canopy_knot_begin(&self.world, part));
             }
+            return;
+        }
+        // 셋째 연결 자리에서 처음 함께 쳤다(0408).
+        if b == GuardBeat::Together && knotting {
+            self.play(cutscene::canopy_pull_cheer(&self.world));
             return;
         }
         let doing = crate::lore::site_of(self.world.adv.region).is_some()

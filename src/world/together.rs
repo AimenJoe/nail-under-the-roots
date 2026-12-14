@@ -1,7 +1,8 @@
 //! 2장 T3 동행과 함께 치기(`docs/chapter-2/systems.md` S11 T3 · S7b · 0331): 곁에서 걷는 동행, 이어 치기,
 //! 맞잡은 손 칸, 함께 치기. 동행은 맞지 않고, 노려지지 않고, 쓰러지지 않는다.
 //! 동행은 저마다 제 몸의 수를 쓴다(0378): 모모 — 이어 차기·차올려 받기, 콩이 — 이어 박치기·굴려 보내기
-//! (1장에서 플레이어로 쓰는 웅크리기·구르기·박치기와 같은 몸짓).
+//! (1장에서 플레이어로 쓰는 웅크리기·구르기·박치기와 같은 몸짓), 수수 — 이어 치기·줄 당기기(갈고리 줄을 던져 걸고
+//! Naïl과 둘이 당긴다 — 줄 위의 적이 끌려와 뒤집힌다, 0408).
 
 use super::*;
 
@@ -48,6 +49,27 @@ impl World {
             self.companion = Some(c);
             self.juice.audio.play(sfx::Id::Dodge);
             burst(&mut self.juice.fx, c.pos, 5, DIRT, 45.0);
+            self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
+            self.note_cheer();
+            let mut a = *a;
+            a.special = false;
+            return Some(a);
+        }
+        if c.who == Who::Susu {
+            // 수수(0408): 보는 쪽으로 갈고리 줄을 던진다 — 걸리면 Naïl과 둘이 당긴다(`tick_companion`).
+            let to = self.pull_reach(p, f);
+            c.pull = Some(crate::wild::Pull {
+                from: p,
+                to,
+                dir: f,
+                out: 0.0,
+                hold: 0.0,
+            });
+            c.dash = None;
+            c.face_left = f.x < 0.0;
+            c.pose = t::TOGETHER_PULL_OUT;
+            self.companion = Some(c);
+            self.juice.audio.play(sfx::Id::Dodge);
             self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
             self.note_cheer();
             let mut a = *a;
@@ -174,7 +196,24 @@ impl World {
             self.companion = Some(c);
             return;
         }
-        if let Some(k) = c.kick {
+        if let Some(mut pl) = c.pull {
+            // 줄 당기기(0408): 갈고리가 날아가 걸리면 둘이 당긴다 — 줄 위의 적이 Naïl 쪽으로 끌려와 뒤집힌다.
+            if pl.out < 1.0 {
+                pl.out += dt / t::TOGETHER_PULL_OUT;
+                if pl.out >= 1.0 {
+                    pl.out = 1.0;
+                    pl.hold = t::TOGETHER_PULL_HOLD;
+                    c.pose = 0.3;
+                    self.pull_hits(pl, deaths);
+                }
+                c.pull = Some(pl);
+            } else if pl.hold - dt > 0.0 {
+                pl.hold -= dt;
+                c.pull = Some(pl);
+            } else {
+                c.pull = None;
+            }
+        } else if let Some(k) = c.kick {
             if k - dt > 0.0 {
                 c.kick = Some(k - dt);
             } else {
@@ -343,6 +382,71 @@ impl World {
             self.juice.feel.add_kick(dir, t::TOGETHER_KICK);
             self.juice.feel.flash = self.juice.feel.flash.max(t::TOGETHER_FLASH);
         }
+    }
+
+    /// 줄 당기기의 줄 끝(0408): 보는 쪽으로 4px씩 — 벽·높이가 다른 곳에서 멎는다. 허공(가지 사이)은 건넌다.
+    fn pull_reach(&self, from: Vec2, dir: Vec2) -> Vec2 {
+        let mut at = from;
+        let mut gone = 0.0;
+        while gone < t::TOGETHER_PULL_LEN {
+            let next = at + dir * 4.0;
+            if self.room.is_solid(next, 2.0) || !self.room.same_level(from, next) {
+                break;
+            }
+            at = next;
+            gone += 4.0;
+        }
+        at
+    }
+
+    /// 갈고리가 걸렸다(0408): 줄 위의 적을 Naïl 쪽으로 끌어 뒤집는다(`State::Down` — systems T3 "2초"). 주인은 빼고.
+    fn pull_hits(&mut self, pl: crate::wild::Pull, deaths: &mut Vec<(Vec2, Kind)>) {
+        let mut hits = Vec::new();
+        for e in &mut self.enemies {
+            if !(e.alive
+                && e.hittable()
+                && !e.is_boss()
+                && pl.on_line(e.pos, t::TOGETHER_PULL_BAND + e.radius())
+                && self.room.same_level(pl.from, e.pos))
+            {
+                continue;
+            }
+            let dir = -pl.dir;
+            e.hurt(t::TOGETHER_DMG, dir, t::TOGETHER_PULL_KNOCK, 0.3);
+            if e.alive {
+                e.state = crate::enemy::State::Down {
+                    time: t::TOGETHER_PULL_FLIP,
+                };
+            } else {
+                enemy_down(
+                    &mut self.juice.fx,
+                    &mut self.juice.audio,
+                    &mut self.juice.feel,
+                    &mut self.stats.kills,
+                    deaths,
+                    e,
+                    enemy_color(e.kind),
+                );
+            }
+            hits.push(e.pos);
+        }
+        let dust = self.biome.dust();
+        self.juice.fx.push(ring(pl.to, 2.0, 12.0, 0.18, HAND_GLOW));
+        burst(&mut self.juice.fx, pl.to, 5, DIRT, 70.0);
+        if hits.is_empty() {
+            // 아무도 안 걸렸다: 셈만 — 수수의 "봤지?"는 처음 걸린 때로 미룬다.
+            self.stats.together += 1;
+            self.juice.audio.play(sfx::Id::Impact);
+            return;
+        }
+        self.together_landed();
+        for at in &hits {
+            together_impact(&mut self.juice, *at, -pl.dir, dust);
+        }
+        self.juice.feel.add_hitstop(t::TOGETHER_HITSTOP);
+        self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
+        self.juice.feel.add_kick(-pl.dir, t::TOGETHER_KICK);
+        self.juice.feel.flash = self.juice.feel.flash.max(t::TOGETHER_FLASH);
     }
 
     /// 굴려 보내기의 첫 타: Naïl이 말린 콩이를 쳐 보낸다(소리·빛·셈 — 미는 것은 굴러 가는 공, `roll_hits`).

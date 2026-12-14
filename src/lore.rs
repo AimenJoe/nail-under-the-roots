@@ -417,6 +417,9 @@ pub fn companion_at(site: usize, l: &Lore) -> Option<crate::world::Who> {
         WATER if l.stage("weir") == Stage::Done && l.stage("beaver") < Stage::Done => {
             Some(Who::Kongi)
         }
+        // 수관(0408): 셋째 연결 자리부터 수수가 손이 남는다(C-3 "이제 나도 손이 남네") — 셋을 다 묶을 때까지.
+        // 그 뒤(승강대·까치 내외)의 동행은 그 조각에서 늘린다.
+        CANOPY if l.stage("knots") == Stage::Doing && l.knots_part() >= 2 => Some(Who::Susu),
         _ => None,
     }
 }

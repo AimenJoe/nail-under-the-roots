@@ -741,6 +741,8 @@ strings! {
     knots2_4,
     knots3_1,
     knots3_2,
+    knots3_3,
+    knots_pulled,
     knots_tied1,
     knots_tied2,
     knots_frayed,

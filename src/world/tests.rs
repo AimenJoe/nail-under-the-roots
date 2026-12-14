@@ -3366,8 +3366,23 @@ fn knots_walk_three_posts_and_end_at_the_lift_frame() {
             .filter(|(f, _)| *f == Folk::Susu)
             .map(|(_, q)| q)
             .collect::<Vec<_>>();
-        assert_eq!(susu.len(), 1, "수수는 하나");
-        assert!(susu[0].distance(post) < 20.0, "수수는 말뚝 곁");
+        if i < 2 {
+            assert_eq!(susu.len(), 1, "수수는 하나");
+            assert!(susu[0].distance(post) < 20.0, "수수는 말뚝 곁");
+            assert_eq!(
+                crate::lore::companion_at(crate::atlas::CANOPY, &w.adv.lore),
+                None
+            );
+        } else {
+            // 셋째 자리(0408): 수수는 손이 남아 동행 — 말뚝 곁의 사람으로 따로 서지 않는다(수수가 둘 보이지 않게).
+            assert!(susu.is_empty(), "셋째 자리의 수수는 동행: {susu:?}");
+            assert_eq!(
+                crate::lore::companion_at(crate::atlas::CANOPY, &w.adv.lore),
+                Some(Who::Susu)
+            );
+            w.sync_companion();
+            assert_eq!(w.companion.map(|c| c.who), Some(Who::Susu));
+        }
         let tied = w.knot_posts().iter().filter(|(_, t)| *t).count();
         assert_eq!(tied, i);
         assert_eq!(meet(Folk::Doto, canopy, &w.adv.lore), Meet::DotoChat);
@@ -3389,6 +3404,77 @@ fn knots_walk_three_posts_and_end_at_the_lift_frame() {
     }
     // 같은 토막을 두 번 적지 않는다.
     assert!(!record_knot(&mut p, 3));
+    // 셋을 다 묶으면 동행은 (이 조각에서는) 끝 — 승강대·까치 내외 조각에서 늘린다.
+    assert_eq!(
+        crate::lore::companion_at(crate::atlas::CANOPY, &w.adv.lore),
+        None
+    );
+}
+
+/// 수수와 함께 치기 "줄 당기기"(0408): 곁에서 특기 버튼 → 수수가 보는 쪽으로 갈고리 줄을 던지고, 걸리면 줄 위의 적이
+/// Naïl 쪽으로 끌려와 2초 뒤집힌다(`State::Down`). 줄 밖의 적은 그대로, 평소 필살기는 나가지 않는다.
+#[test]
+fn susu_companion_pulls_the_line_and_flips_foes_on_it() {
+    use crate::wild::Companion;
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let p = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(Companion::new(
+        Who::Susu,
+        Companion::post(p, vec2(1.0, 0.0)),
+    ));
+    let at = [
+        vec2(30.0, 0.0),
+        vec2(60.0, 4.0),
+        vec2(90.0, -4.0),
+        vec2(40.0, 36.0),
+    ];
+    for f in at {
+        let mut e = Enemy::new(Kind::FieldMouse, p + f);
+        e.knotted = true;
+        e.hp = 20;
+        e.max_hp = 20;
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
+    w.player.sp = t::SP_MAX;
+    w.tick(&Actions {
+        special: true,
+        ..Default::default()
+    });
+    assert_eq!(w.hand.fill, 0.0);
+    assert!(w.player.sp_full(), "평소 필살기는 나가지 않았다");
+    let pl = w.companion.unwrap().pull.expect("갈고리 줄을 던졌다");
+    assert!(
+        pl.to.x > p.x + 100.0,
+        "줄은 보는 쪽으로 멀리: {}",
+        pl.to.x - p.x
+    );
+    // 갈고리가 날아가는 동안은 아직 아무도 안 걸렸다.
+    assert!(w.enemies.iter().all(|e| e.hp == 20));
+    let mut flipped = [false; 4];
+    for _ in 0..40 {
+        w.tick(&Actions::default());
+        for (i, e) in w.enemies.iter().enumerate() {
+            flipped[i] |= matches!(e.state, crate::enemy::State::Down { .. });
+        }
+        if !w.companion.unwrap().busy() {
+            break;
+        }
+    }
+    assert!(!w.companion.unwrap().busy(), "당긴 뒤 줄을 거뒀다");
+    assert_eq!(w.stats.together, 1);
+    for (i, e) in w.enemies.iter().enumerate() {
+        if i < 3 {
+            assert!(flipped[i], "줄 위의 적 {i}은 뒤집혔다");
+            assert!(e.hp <= 20 - t::TOGETHER_DMG);
+            assert!(e.pos.x < p.x + at[i].x, "Naïl 쪽으로 끌려왔다 {i}");
+        } else {
+            assert!(!flipped[i] && e.hp == 20, "줄 밖의 적은 그대로");
+        }
+    }
 }
 
 /// 연결 자리의 지키기(C-3): 다가가면 시작해 수수의 장면을 부르고(`GuardBeat::Knot`), 털러 오는 것은 송충이·막아서는 것은 말벌 —

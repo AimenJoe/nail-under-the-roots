@@ -958,6 +958,7 @@ impl World {
                     .total_cmp(&b.distance(self.player.pos))
             })
             .filter(|q| q.distance(self.player.pos) < t::TAIL_FAR)
+            .or_else(|| (who == Who::Susu).then(|| self.knot_at()).flatten())
             .unwrap_or(self.player.pos + vec2(16.0, 4.0));
         self.companion = Some(wild::Companion::new(who, at));
     }
@@ -1068,7 +1069,11 @@ impl World {
     }
 
     /// 수수가 연결 자리에서 줄을 묶고 있는 자리(말뚝 곁 — 들판의 사람으로 선다).
+    /// 셋째 자리부터는 수수가 동행으로 따라다니니 말뚝 곁에 서지 않는다(0408).
     fn knot_susu(&self) -> Option<Vec2> {
+        if self.adv.lore.knots_part() >= 2 {
+            return None;
+        }
         self.knot_at().map(|q| q + vec2(12.0, 2.0))
     }
 
@@ -1181,6 +1186,10 @@ impl World {
             self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
             // 연결 자리(C-3): 수수가 줄을 묶기 시작한다 — 앱이 그 자리의 짧은 장면을 튼다.
             if self.adv.region == Some(wild::BOUGHS) {
+                // 셋째 자리(0408): 수수가 "내가 줄을 걸면 네가 당겨" — 손 칸을 채워 바로 해 보게 한다(H-4의 가르침처럼, 0347).
+                if self.companion.is_some_and(|c| c.who == Who::Susu) {
+                    self.hand.fill = 1.0;
+                }
                 self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
                     crate::adventure::GuardBeat::Knot,
                 ));
