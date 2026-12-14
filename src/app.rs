@@ -1456,9 +1456,9 @@ impl App {
                 } else {
                     None
                 },
-                // 이웃의 부탁(0273 B): 들었는데 아직 못 찾은 것이 있으면 이번 런의 맞는 굴에 하나.
+                // 이웃의 부탁(0273 B): 들었는데 아직 못 찾은 것이 있으면 이번 런의 맞는 굴에 하나 — 걷는 이웃 자신의 것은 빼고(0405).
                 quest: if normal {
-                    crate::quests::seek(&self.profile)
+                    crate::quests::seek(&self.profile, ch)
                         .map(|q| (q as u8, crate::quests::ALL[q].biome))
                 } else {
                     None

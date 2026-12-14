@@ -1064,7 +1064,7 @@ pub static PT_BR: Strings = Strings {
     jg_q_doto: "Uma cúpula velha",
     jg_q_doto_d: "Pedido do Doto: ache uma cúpula de bolota velha numa toca do Emaranhado de raízes.",
     h_quest: "Pedidos dos vizinhos",
-    h_quest_d: "Quando um vizinho da vila faz um pedido, a coisa a achar fica numa sala tranquila de uma toca em cada jornada seguinte (algumas só numa área). Pise nela para pegar e fale com esse vizinho na vila para entregar. Um pedido por vez. O pedido que você aceitou aparece em Pegadas.",
+    h_quest_d: "Quando um vizinho da vila faz um pedido, a coisa a achar fica numa sala tranquila de uma toca em cada jornada seguinte (algumas só numa área). Pise nela para pegar e fale com esse vizinho na vila para entregar. Dá para aceitar vários de uma vez; cada jornada guarda um deles, nunca o do personagem com que você joga. Os pedidos que você aceitou aparecem em Pegadas.",
     gift_quest: "Achou o que pediram!",
     gift_heart: "Coração de raiz!",
     gift_found: "Você pegou algo",

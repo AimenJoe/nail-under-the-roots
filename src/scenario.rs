@@ -1971,7 +1971,11 @@ mod tests {
         for (name, found) in [("확인: 들어 둔 부탁", false), ("확인: 찾은 부탁", true)]
         {
             let p = prep(name);
-            assert_eq!(crate::quests::open(&p), Some(crate::quests::MOMO), "{name}");
+            assert_eq!(
+                crate::quests::open(&p).collect::<Vec<_>>(),
+                vec![crate::quests::MOMO],
+                "{name}"
+            );
             assert_eq!(
                 p.flag(&crate::quests::key_of(
                     crate::quests::MOMO,

@@ -1064,7 +1064,7 @@ pub static EN: Strings = Strings {
     jg_q_doto: "An Old Acorn Cup",
     jg_q_doto_d: "Doto's request: find an old acorn cup in a Root Tangle burrow.",
     h_quest: "Neighbors' requests",
-    h_quest_d: "When a village neighbor asks a favor, the thing to find lies in a quiet room of a burrow on each later run (some only in a certain area). Step on it to pick it up, then talk to that neighbor in the village to hand it over. One request at a time. The request you've taken on shows in Pawprints.",
+    h_quest_d: "When a village neighbor asks a favor, the thing to find lies in a quiet room of a burrow on each later run (some only in a certain area). Step on it to pick it up, then talk to that neighbor in the village to hand it over. You can take on several at once; each run holds one of the items, never one for the character you're playing. Requests you've taken on show in Pawprints.",
     gift_quest: "Found what was asked for!",
     gift_heart: "Got a Root Heart!",
     gift_found: "Picked something up",

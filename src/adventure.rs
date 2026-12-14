@@ -3597,8 +3597,12 @@ mod tests {
         assert_eq!(w.interactable(), Some(Interact::Talk(Who::Susu)));
         assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Ask)));
         quests::advance(&mut p, SUSU, Step::Ask);
-        // 열린 동안: 다른 이웃은 부탁하지 않는다 — 수수는 마을에 남아 돌려받을 수 있다.
-        assert_eq!(quests::talk(Who::Popo, &p), None, "한 번에 하나");
+        // 열린 동안: 수수는 마을에 남아 돌려받을 수 있고, 다른 이웃도 부탁한다(0405).
+        assert_eq!(
+            quests::talk(Who::Popo, &p),
+            Some((quests::POPO, Step::Ask)),
+            "함께 들어 둔다"
+        );
         assert!(susu_at(&village(&p)).is_some(), "찾는 동안에도 마을에");
         p.set(&quests::key_of(SUSU, quests::FOUND));
         assert!(
@@ -3607,16 +3611,15 @@ mod tests {
         );
         assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Thanks)));
         quests::advance(&mut p, SUSU, Step::Thanks);
-        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로, 막혀 있던 다른 이웃의 부탁이 풀린다.
+        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로.
         let after = village(&p);
         assert!(susu_at(&after).is_none(), "돌려준 뒤엔 오지 않는다");
         assert!(after.adv.village.as_ref().unwrap().traces[SUSU], "방석");
-        assert_eq!(quests::talk(Who::Popo, &p), Some((quests::POPO, Step::Ask)));
     }
 
-    /// 0404: 다른 이웃의 부탁이 열려 있으면 수수는 마을에 오지 않는다(어차피 부탁하지 않는다). 튜토리얼 전에도 없다.
+    /// 0404·0405: 다른 이웃의 부탁이 열려 있어도 수수는 마을에 와서 부탁한다(부탁은 함께 들어 둔다). 튜토리얼 전에는 없다.
     #[test]
-    fn susu_stays_away_while_another_request_is_open() {
+    fn susu_comes_even_while_another_request_is_open() {
         use crate::profile::{key, Profile};
         use crate::quests::{self, Step};
         let mut p = Profile::default();
@@ -3624,12 +3627,13 @@ mod tests {
         p.set(key::TUTORIAL);
         assert!(quests::susu_visits_village(&p));
         quests::advance(&mut p, quests::POPO, Step::Ask);
-        assert!(!quests::susu_visits_village(&p), "포포의 부탁이 열려 있다");
+        assert!(quests::susu_visits_village(&p), "포포의 부탁이 열려 있어도");
+        assert_eq!(quests::talk(Who::Susu, &p), Some((quests::SUSU, Step::Ask)));
         let v = World::village(crate::village::State::of(
             &p,
             crate::equipment::Character::Mole,
         ));
-        assert!(!v.neighbors.iter().any(|n| n.who == Who::Susu));
+        assert!(v.neighbors.iter().any(|n| n.who == Who::Susu));
     }
 
     /// 보물 상자는 닿아도 열리지 않고, 곁에서 확인 버튼(`Interact::Chest`)으로 연다. 열린 상자는 다시 묻지 않는다.

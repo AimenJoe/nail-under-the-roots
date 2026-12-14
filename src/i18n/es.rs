@@ -1064,7 +1064,7 @@ pub static ES: Strings = Strings {
     jg_q_doto: "Una cúpula vieja",
     jg_q_doto_d: "Pedido de Doto: encuentra una cúpula vieja en una madriguera de la Maraña de raíces.",
     h_quest: "Pedidos de los vecinos",
-    h_quest_d: "Cuando un vecino de la aldea te pide un favor, lo que hay que encontrar estará en una sala tranquila de una madriguera en cada expedición siguiente (algunas solo en cierta zona). Písalo para recogerlo y habla con ese vecino en la aldea para dárselo. Un pedido a la vez. El pedido que aceptaste aparece en Huellas.",
+    h_quest_d: "Cuando un vecino de la aldea te pide un favor, lo que hay que encontrar estará en una sala tranquila de una madriguera en cada expedición siguiente (algunas solo en cierta zona). Písalo para recogerlo y habla con ese vecino en la aldea para dárselo. Puedes aceptar varios a la vez; cada expedición guarda una de esas cosas, nunca la del personaje con el que juegas. Los pedidos que aceptaste aparecen en Huellas.",
     gift_quest: "¡Encontraste lo que te pidieron!",
     gift_heart: "¡Corazón de raíz!",
     gift_found: "Recogiste algo",
