@@ -3511,9 +3511,87 @@ fn knot_guard_sends_caterpillars_and_wasps_off_the_air() {
 /// 꼭대기 시험 월드(0409): 기록이 없으면 까치 내외는 싸움 중 — 둘 다 깨어난다.
 fn magpie_world() -> World {
     let mut w = World::wild(crate::wild::TOP, Some('2'));
+    // 꼭대기의 주인은 기록대로 선다(0410): 셋을 다 묶었고 까치 일을 하는 중.
+    let mut p = crate::profile::Profile::default();
+    magpie_ready(&mut p);
+    let v = crate::ventures::get("magpie").unwrap();
+    crate::ventures::start(&mut p, v);
+    w.adv.lore = crate::lore::Lore::of(&p);
     w.no_damage = true;
     w.tick(&Actions::default());
     w
+}
+
+/// 까치 일 앞까지의 사건을 다 끝낸 기록(셋을 다 묶었다 — 줄사다리가 내려온다).
+fn magpie_ready(p: &mut crate::profile::Profile) {
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "magpie")
+    {
+        crate::ventures::start(p, v);
+        crate::ventures::finish(p, v);
+    }
+}
+
+/// 까치 내외의 사건(0410): 셋을 다 묶기 전엔 없고, 묶은 뒤엔 둥지에서 기다리다(곁에 서면 C-4로 시작) 둘 다 물러나면 끝난다.
+#[test]
+fn the_magpie_venture_follows_the_knots() {
+    use crate::lore::{keeper_at, record_keeper_near, Keeper, Lore};
+    use crate::ventures::{finish_on, Fact};
+    let site = Some(crate::atlas::CANOPY);
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES
+        .iter()
+        .take_while(|v| v.id != "knots")
+    {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Away);
+    assert!(!record_keeper_near(&mut p, site), "셋을 다 묶기 전엔");
+    let mut w = World::wild(crate::wild::TOP, Some('2'));
+    w.adv.lore = Lore::of(&p);
+    w.tick(&Actions::default());
+    assert!(
+        !w.enemies
+            .iter()
+            .any(|e| crate::world::magpie::is_magpie(e.kind)),
+        "묶기 전의 꼭대기는 비었다"
+    );
+    let mut p = crate::profile::Profile::default();
+    magpie_ready(&mut p);
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Waiting);
+    assert!(record_keeper_near(&mut p, site));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Fighting);
+    let done = finish_on(&mut p, crate::atlas::CANOPY, Fact::KeeperCalm);
+    assert_eq!(done.map(|v| v.id), Some("magpie"));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Calm);
+}
+
+/// 기다리는 까치(0410): 꼭대기에 올라 둘레를 볼 틈이 지나면 한 번 `KeeperNear`(앱이 C-4를 튼다) — 둘은 아직 자고 있다.
+#[test]
+fn waiting_magpies_ask_once_when_you_reach_the_top() {
+    let mut w = World::wild(crate::wild::TOP, Some('2'));
+    let mut p = crate::profile::Profile::default();
+    magpie_ready(&mut p);
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.no_damage = true;
+    let mut asked = 0;
+    for _ in 0..(60.0 * (crate::tuning::CANOPY_ARRIVE_WAIT + 1.0)) as usize {
+        w.tick(&Actions::default());
+        asked += w
+            .adv
+            .events
+            .drain(..)
+            .filter(|e| matches!(e, crate::adventure::AdvEvent::KeeperNear))
+            .count();
+    }
+    assert_eq!(asked, 1);
+    assert!(w
+        .enemies
+        .iter()
+        .filter(|e| crate::world::magpie::is_magpie(e.kind))
+        .all(|e| e.asleep));
 }
 
 /// 까치를 쉬게 둔 채 한 틱(꼭대기의 날갯바람·잡동사니만 보는 시험 — 까치는 `sync_keeper`가 늘 다시 세운다).

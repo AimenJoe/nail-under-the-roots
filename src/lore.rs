@@ -453,15 +453,24 @@ pub fn keeper_at(site: Option<usize>, l: &Lore) -> Keeper {
             Stage::Doing => Keeper::Fighting,
             Stage::Done => Keeper::Calm,
         },
+        // 까치 내외(0410): 셋을 다 묶은 뒤(`knots` 끝 — 줄사다리가 내려온다)부터 꼭대기 둥지에서 기다린다.
+        Some(CANOPY) if l.stage("knots") < Stage::Done => Keeper::Away,
+        Some(CANOPY) => match l.stage("magpie") {
+            Stage::NotYet => Keeper::Waiting,
+            Stage::Doing => Keeper::Fighting,
+            Stage::Done => Keeper::Calm,
+        },
         _ => Keeper::Fighting,
     }
 }
 
 /// 주인 앞에 섰다: 언덕이면 황새(H-5) — `stork`를 "하는 중"으로(둥지 어귀의 일이 끝났을 때만), 물가 숲이면 다루(W-6,
-/// 0373) — `beaver`를(둑 위에 오른 뒤만). 기록이 바뀌었으면 true.
+/// 0373) — `beaver`를(둑 위에 오른 뒤만), 수관 마을이면 까치 내외(C-4, 0410) — `magpie`를(셋을 다 묶은 뒤만).
+/// 기록이 바뀌었으면 true.
 pub fn record_keeper_near(p: &mut Profile, site: Option<usize>) -> bool {
     let (before, id) = match site {
         Some(WATER) => ("weir", "beaver"),
+        Some(CANOPY) => ("knots", "magpie"),
         _ => ("herd", "stork"),
     };
     if ventures::stage(p, before) != Stage::Done {

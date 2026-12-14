@@ -44,7 +44,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 15] = [
+pub const VENTURES: [Venture; 16] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -196,6 +196,17 @@ pub const VENTURES: [Venture; 15] = [
         after: Some("quarrel"),
         ends: None,
         keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 까치 내외(C-4·C-5, 0410): 셋을 다 묶은 뒤 가지 층의 줄사다리로 꼭대기에 올라 둥지 곁에 서면 시작 — 둘 다 물러나면
+    // (주저앉으면) 끝, 포포의 흥정(C-5). 쇠고리는 흥정으로 돌려받는다 — 새 승강대(`lift`)가 쓴다.
+    Venture {
+        id: "magpie",
+        site: CANOPY,
+        after: Some("knots"),
+        ends: Some(Fact::KeeperCalm),
+        keeper: true,
         reveals: &[],
         opens: &[],
     },

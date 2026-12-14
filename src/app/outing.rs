@@ -194,6 +194,11 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::water_gate(&self.world));
         }
+        // 까치 내외가 둘 다 물러났다(C-5, 0410): 둥지 위에 앉아 떠든다 → 포포의 흥정. 여기가 이어하기 자리다.
+        if v.id == "magpie" {
+            self.save_progress(true);
+            self.play(cutscene::canopy_magpie_bargain(&self.world));
+        }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
             self.save_progress(true);
@@ -248,6 +253,8 @@ impl App {
         let site = crate::lore::site_of(self.world.adv.region);
         let c = if self.world.keeper_kind() == crate::enemy::Kind::Beaver {
             cutscene::water_beaver_open(&self.world)
+        } else if self.world.is_duo() {
+            cutscene::canopy_magpie_open(&self.world)
         } else {
             cutscene::stork_open(&self.world)
         };

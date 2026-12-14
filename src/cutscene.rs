@@ -19,7 +19,8 @@ mod water;
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
     knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied, knots_end as canopy_knots_end,
-    knots_open as canopy_knots_open, momo_chat as canopy_momo_chat,
+    knots_open as canopy_knots_open, magpie_bargain as canopy_magpie_bargain,
+    magpie_open as canopy_magpie_open, momo_chat as canopy_momo_chat,
     pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel, susu_chat as canopy_susu_chat,
     upper_chat as canopy_upper_chat,
 };
@@ -1070,6 +1071,9 @@ pub enum Speaker {
     Daru,
     /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6 C-1 — 0384). 몸은 월드가 그린다, 초상화는 아직 없다(색 네모).
     Hami,
+    /// 까치 내외(2장 수관 마을의 주인, C-4·C-5 — 0410): 몸은 월드의 적이 선다(꼭대기 둥지 양옆), 초상화 칸 63~65·66~68.
+    Mari,
+    Mori,
     /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
     Upper(u8),
 }
@@ -1126,6 +1130,8 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
         Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
         Speaker::Hami => hidden(i18n::s().name_hami, Portrait::HAMI, HAMI_FUR),
+        Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
+        Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
         Speaker::Upper(k) => {
             let s = i18n::s();
             let name = match k {
@@ -1157,6 +1163,8 @@ const DARU_FUR: Color = Color::new(0.50, 0.33, 0.20, 1.0);
 
 /// 하미의 털빛(이름표·말풍선 테두리, M6): 잿빛 하늘다람쥐 등털.
 const HAMI_FUR: Color = Color::new(0.62, 0.60, 0.56, 1.0);
+/// 까치 내외의 깃(초상화가 없을 때의 색 네모 — 검푸른 깃).
+const MAGPIE_INK: Color = Color::new(0.16, 0.20, 0.30, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);

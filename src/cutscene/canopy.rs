@@ -281,6 +281,83 @@ pub fn knots_end(w: &World) -> Cutscene {
     scene(w, beats)
 }
 
+/// C-4 까치 내외(`magpie` 앞, 0410): 꼭대기 둥지 곁에 처음 서면 — 둥지로 카메라, 이름 카드, 둘이 번갈아 말을 받고
+/// "둥지 건드리면 쫀다"에서 날아오른다(장면이 끝나면 `magpie`가 하는 중 — 월드가 둘을 깨운다). 까치는 월드의 적이 선다.
+pub fn magpie_open(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Mari, Mori, Nail, Popo};
+    let nest = w.keeper.map_or(w.player.pos, |k| k.nest);
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Hush(true)),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: nest - w.player.pos,
+            }),
+            pan(Some(nest), 1.2),
+            n(|s| s.canopy4_n1),
+            Beat::Do(Step::Card {
+                name: i18n::s().name_magpies,
+                sub: |s| s.card_magpies,
+                secs: 2.2,
+            }),
+            s(Mari, N, |s| s.canopy4_1),
+            s(Mori, N, |s| s.canopy4_2),
+            s(Nail, N, |s| s.canopy4_3),
+            s(Mari, N, |s| s.canopy4_4),
+            s(Mori, N, |s| s.canopy4_5),
+            s(Mari, Wo, |s| s.canopy4_6),
+            s(Popo, N, |s| s.canopy4_7),
+            s(Mori, N, |s| s.canopy4_8),
+            s(Mari, N, |s| s.canopy4_9),
+            s(Nail, Wo, |s| s.canopy4_10),
+            s(Mori, N, |s| s.canopy4_11),
+            s(Mari, Wo, |s| s.canopy4_12),
+            Beat::Do(Step::Shake(crate::tuning::CUT_SHAKE_SMALL)),
+            n(|s| s.canopy4_n2),
+            pan(None, 0.8),
+            Beat::Do(Step::Hush(false)),
+        ],
+    )
+}
+
+/// C-5 흥정(`magpie` 끝, 0410): 둘 다 물러난 까치가 둥지 위에서 깃을 고른다 → 포포가 좌판을 펴고 고리 다섯을 흥정한다
+/// (물가 둑에 쌓인 가지 한 단과 병뚜껑 둘) → Naïl과 포포의 귓속말. 쇠고리를 돌려받는 일은 새 승강대(`lift`)가 잇는다.
+pub fn magpie_bargain(w: &World) -> Cutscene {
+    use Face::{Determined as D, Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Mari, Mori, Nail, Popo};
+    let nest = w.keeper.map_or(w.player.pos, |k| k.nest);
+    scene(
+        w,
+        vec![
+            pan(Some(nest), 1.0),
+            n(|s| s.canopy5_n1),
+            s(Mari, Wo, |s| s.canopy5_1),
+            s(Mori, Wo, |s| s.canopy5_2),
+            n(|s| s.canopy5_n2),
+            s(Popo, H, |s| s.canopy5_3),
+            s(Mari, N, |s| s.canopy5_4),
+            s(Popo, N, |s| s.canopy5_5),
+            s(Mori, N, |s| s.canopy5_6),
+            s(Popo, N, |s| s.canopy5_7),
+            n(|s| s.canopy5_n3),
+            s(Popo, D, |s| s.canopy5_8),
+            s(Mari, N, |s| s.canopy5_9),
+            s(Popo, N, |s| s.canopy5_10),
+            s(Mori, N, |s| s.canopy5_11),
+            s(Popo, H, |s| s.canopy5_12),
+            s(Mari, N, |s| s.canopy5_13),
+            s(Popo, N, |s| s.canopy5_14),
+            s(Mori, Wo, |s| s.canopy5_15),
+            n(|s| s.canopy5_n4),
+            s(Nail, Wo, |s| s.canopy5_16),
+            s(Popo, H, |s| s.canopy5_17),
+            pan(None, 1.0),
+        ],
+    )
+}
+
 /// 길잡이 도토(C-3 뒤): 묶을 차례의 자리를 일러 준다 — 다 묶은 뒤는 틀 앞의 수수 이야기.
 pub fn doto_chat(w: &World) -> Cutscene {
     let l = &w.adv.lore;
@@ -364,5 +441,32 @@ mod tests {
         assert!(says(&end) >= 4);
         assert!(pans_to(&end, w.lift_frame_at().unwrap()));
         assert_eq!(says(&doto_chat(&w)), 1);
+    }
+
+    /// C-4·C-5(0410): 둥지로 카메라, 이름 카드는 내외 한 장, 마리와 모리가 둘 다 말한다(초상화가 있는 화자).
+    #[test]
+    fn magpie_scenes_card_the_pair_and_both_speak() {
+        let w = World::wild(crate::wild::TOP, Some('2'));
+        let nest = w.keeper.expect("꼭대기 둥지").nest;
+        for c in [magpie_open(&w), magpie_bargain(&w)] {
+            assert!(c
+                .steps
+                .iter()
+                .any(|st| matches!(st, Step::Pan { to: Some(t), .. } if t.distance(nest) < 1.0)));
+            for name in [i18n::s().name_mari, i18n::s().name_mori] {
+                let who = c.actors.iter().position(|a| a.name == name).expect(name);
+                assert!(c.actors[who].portrait.is_some());
+                assert!(c
+                    .steps
+                    .iter()
+                    .any(|st| matches!(st, Step::Say { actor, .. } if *actor == who)));
+            }
+        }
+        let cards = magpie_open(&w)
+            .steps
+            .iter()
+            .filter(|st| matches!(st, Step::Card { name, .. } if *name == i18n::s().name_magpies))
+            .count();
+        assert_eq!(cards, 1);
     }
 }

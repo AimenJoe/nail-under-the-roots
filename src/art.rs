@@ -2133,13 +2133,10 @@ impl Portrait {
         faces: 4,
     };
     /// 마리(63~65 — 뻔뻔·뻔뻔·뿔남)·모리(66~68 — 값 부르기·값 부르기·삐침): 표정이 둘이라 보통·기쁨이 같은 얼굴, 걱정 자리가 둘째.
-    /// 화자는 꼭대기 장면(C-6~C-8)을 만들 때.
-    #[allow(dead_code)]
     pub const MARI: Portrait = Portrait {
         first: 63,
         faces: 3,
     };
-    #[allow(dead_code)]
     pub const MORI: Portrait = Portrait {
         first: 66,
         faces: 3,
