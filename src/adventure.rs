@@ -511,6 +511,11 @@ impl World {
                 'n' if v.nail => w.neighbors.push(Npc::standing(Who::Nail, *at)),
                 _ => {}
             }
+            // 수수(0404): 모닥불 곁 방석 자리.
+            if *ch == 'n' && v.susu {
+                let seat = *at + crate::village::SUSU_SEAT;
+                w.neighbors.push(Npc::standing(Who::Susu, seat));
+            }
         }
         w.adv.marks = p.marks.clone();
         w.adv.village = Some(v);
@@ -547,6 +552,8 @@ impl World {
     }
 
     /// 이어하기(0259): 길을 적어 둔 칸까지 지난 것으로. 그 칸이 이 길에 없으면(형식이 어긋남) 처음부터.
+    /// 길 가운데서 이으면 쉼터에 서지 않고 곧장 길 지도 → 굴이라, `enter_camp`가 단 쉼터 도착 알림("체력이 가득 찼다")은
+    /// 걷는다 — 길 지도·내려가는 동안 멈춰 있다가 굴 안에서 떴다(4차 QA, `descend_to_node`와 같은 까닭).
     pub fn resume_route(&mut self, done: (usize, usize)) {
         let Some(r) = self.adv.route.as_mut() else {
             return;
@@ -554,6 +561,7 @@ impl World {
         if r.layers.get(done.0).is_some_and(|l| done.1 < l.len()) {
             r.at = Some(done);
             self.adv.route_done = Some(done);
+            self.juice.toast = None;
         }
     }
 
@@ -718,7 +726,13 @@ impl World {
         }
         let p = self.player.pos;
         let near = |q: Vec2| (q - p).length() < t::INTERACT_RADIUS;
-        if let Some(n) = self.neighbors.iter().find(|n| near(n.pos)) {
+        // 가장 가까운 이웃(모닥불 곁의 Naïl·수수처럼 둘이 가까이 설 때, 0404).
+        if let Some(n) = self
+            .neighbors
+            .iter()
+            .filter(|n| near(n.pos))
+            .min_by(|a, b| (a.pos - p).length().total_cmp(&(b.pos - p).length()))
+        {
             return Some(Interact::Talk(n.who));
         }
         if self
@@ -2494,6 +2508,37 @@ mod tests {
         assert_eq!(odd.adv.route.as_ref().unwrap().at, None);
     }
 
+    /// QA 4차: 길 가운데서 적은 런을 이으면(`App::resume_run`과 같은 순서 — 쉼터를 다시 세우고 지난 칸까지 잇고 그때의 체력)
+    /// 곧장 길 지도가 열리고 고른 칸의 굴로 내려간다. `enter_camp`가 단 "뿌리 밑 쉼터. 체력이 가득 찼다." 알림이
+    /// 굴 안에서 뜨면 안 된다(체력도 가득이 아니다).
+    #[test]
+    fn route_resume_does_not_claim_camp_full_hp_inside_the_burrow() {
+        let camp = crate::i18n::Lang::Ko.strings().toast_camp;
+        let says_camp = |w: &World| {
+            w.juice
+                .toast
+                .is_some_and(|(tr, _)| tr(crate::i18n::Lang::Ko.strings()) == camp)
+        };
+        let mut w = World::field();
+        w.resume_camp(1, 0x0404, 0);
+        let first = w.adv.route.as_ref().unwrap().choices()[0];
+        let mut back = World::field();
+        back.resume_camp(1, w.adv_seed(), 0);
+        back.resume_route(first);
+        back.player.hp = 1;
+        let next = back.adv.route.as_ref().unwrap().choices()[0];
+        assert!(back.choose_node(next));
+        while back.adv.fade.is_some() {
+            back.adventure_pre();
+        }
+        assert_eq!(back.adv.place, Place::Dungeon, "굴 안에서 시작한다");
+        assert!(!says_camp(&back), "굴 안인데 쉼터 도착 알림이 남아 있다");
+        // 쉼터에서 잇는 건(길 칸 없음) 그대로 쉼터 — 거기선 체력이 가득이라 알림이 맞다.
+        let mut camp_only = World::field();
+        camp_only.resume_camp(1, w.adv_seed(), 0);
+        assert!(says_camp(&camp_only));
+    }
+
     /// 윙크(0327): 런의 첫 내려가기만 윙크하고, 다 덮인 뒤 `DIG_WINK_HOLD` 동안 깊이가 멈췄다가 흐른다. 둘째부터는 멈추지 않는다.
     #[test]
     fn only_the_first_descent_of_a_run_winks_and_holds_the_depth() {
@@ -3712,6 +3757,82 @@ mod tests {
         assert_eq!(w2.interactable(), Some(Interact::Talk(Who::Susu)));
         let w = World::camp_start(2);
         assert!(!w.neighbors.iter().any(|n| n.who == Who::Susu));
+    }
+
+    /// QA 4차(0404): 마을 뿌리 길은 첫 쉼터를 지나쳐(0259) 쓰러지지 않는 런은 첫 쉼터의 수수를 못 만났다.
+    /// 부탁할 차례·부탁이 열린 동안 수수는 마을 모닥불 곁에 온다 — 부탁을 듣고, 찾아 온 것을 돌려줄 수 있다.
+    #[test]
+    fn susu_is_reachable_on_a_run_that_never_falls() {
+        use crate::profile::{key, Profile};
+        use crate::quests::{self, Step, SUSU};
+        // 마을 뿌리 길에서 칸을 골라 내려가면 첫 쉼터에 서지 않는다(전제).
+        let mut v = World::village(crate::village::State::default());
+        v.preview_first_route(0x5050, false);
+        let at = v.adv.route.as_ref().unwrap().choices()[0];
+        let mut w = World::field();
+        w.open_glade();
+        w.skip_glade_boss();
+        assert!(w.descend_to_node(0x5050, at));
+        while w.adv.fade.is_some() {
+            w.adventure_pre();
+        }
+        assert_eq!(w.adv.place, Place::Dungeon, "첫 쉼터에 서지 않고 굴로 곧장");
+        // 기록: 튜토리얼·보리까지 — 수수의 부탁이 아직 없다.
+        let mut p = Profile::default();
+        p.set(key::TUTORIAL);
+        p.set(key::BORI_BACK);
+        let village = |p: &Profile| {
+            World::village(crate::village::State::of(
+                p,
+                crate::equipment::Character::Mole,
+            ))
+        };
+        let susu_at = |w: &World| {
+            w.neighbors
+                .iter()
+                .find(|n| n.who == Who::Susu)
+                .map(|n| n.pos)
+        };
+        // 부탁할 차례: 마을 모닥불 곁에 와 있고, 곁에서 말을 걸면 수수(가까이 선 Naïl 자리보다 가까운 쪽).
+        let mut w = village(&p);
+        let seat = susu_at(&w).expect("부탁할 차례엔 마을에 수수");
+        w.player.pos = seat + vec2(6.0, 4.0);
+        assert_eq!(w.interactable(), Some(Interact::Talk(Who::Susu)));
+        assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Ask)));
+        quests::advance(&mut p, SUSU, Step::Ask);
+        // 열린 동안: 다른 이웃은 부탁하지 않는다 — 수수는 마을에 남아 돌려받을 수 있다.
+        assert_eq!(quests::talk(Who::Popo, &p), None, "한 번에 하나");
+        assert!(susu_at(&village(&p)).is_some(), "찾는 동안에도 마을에");
+        p.set(&quests::key_of(SUSU, quests::FOUND));
+        assert!(
+            susu_at(&village(&p)).is_some(),
+            "찾아 왔으면 마을에서 돌려준다"
+        );
+        assert_eq!(quests::talk(Who::Susu, &p), Some((SUSU, Step::Thanks)));
+        quests::advance(&mut p, SUSU, Step::Thanks);
+        // 돌려준 뒤: 방석만 남고 수수는 첫 쉼터로, 막혀 있던 다른 이웃의 부탁이 풀린다.
+        let after = village(&p);
+        assert!(susu_at(&after).is_none(), "돌려준 뒤엔 오지 않는다");
+        assert!(after.adv.village.as_ref().unwrap().traces[SUSU], "방석");
+        assert_eq!(quests::talk(Who::Popo, &p), Some((quests::POPO, Step::Ask)));
+    }
+
+    /// 0404: 다른 이웃의 부탁이 열려 있으면 수수는 마을에 오지 않는다(어차피 부탁하지 않는다). 튜토리얼 전에도 없다.
+    #[test]
+    fn susu_stays_away_while_another_request_is_open() {
+        use crate::profile::{key, Profile};
+        use crate::quests::{self, Step};
+        let mut p = Profile::default();
+        assert!(!quests::susu_visits_village(&p), "튜토리얼 전");
+        p.set(key::TUTORIAL);
+        assert!(quests::susu_visits_village(&p));
+        quests::advance(&mut p, quests::POPO, Step::Ask);
+        assert!(!quests::susu_visits_village(&p), "포포의 부탁이 열려 있다");
+        let v = World::village(crate::village::State::of(
+            &p,
+            crate::equipment::Character::Mole,
+        ));
+        assert!(!v.neighbors.iter().any(|n| n.who == Who::Susu));
     }
 
     /// 보물 상자는 닿아도 열리지 않고, 곁에서 확인 버튼(`Interact::Chest`)으로 연다. 열린 상자는 다시 묻지 않는다.

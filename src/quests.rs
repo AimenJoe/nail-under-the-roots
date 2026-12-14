@@ -115,6 +115,13 @@ pub fn talk_anywhere(who: Who) -> bool {
     who == Who::Susu
 }
 
+/// 수수가 마을 모닥불 곁에 와 있나(0404): 부탁할 차례이거나 부탁이 열려 있는 동안. 마을 뿌리 길은 첫 쉼터를 지나쳐
+/// (0259) 쓰러지지 않는 런은 첫 쉼터의 수수를 못 만난다 — 부탁을 듣고 돌려주는 일이 보통 런에서도 되게.
+/// 다른 이웃의 부탁이 열려 있으면 오지 않는다(어차피 부탁하지 않는다, 한 번에 하나). 돌려준 뒤엔 방석만 남는다.
+pub fn susu_visits_village(p: &Profile) -> bool {
+    p.flag(ALL[SUSU].opens) && !done(p, SUSU) && matches!(open(p), None | Some(SUSU))
+}
+
 /// 부탁 한 단계의 기록 키.
 pub fn key_of(i: usize, step: &str) -> String {
     format!("quest.{}.{step}", ALL[i].id)

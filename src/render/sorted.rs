@@ -867,7 +867,7 @@ const TRACE_OFFSET: [Vec2; 7] = [
     vec2(26.0, 9.0),
     vec2(18.0, 7.0),
     vec2(17.0, 24.0),
-    vec2(-2.0, 20.0),
+    crate::village::SUSU_SEAT,
     vec2(25.0, 8.0),
     vec2(2.0, 16.0),
 ];

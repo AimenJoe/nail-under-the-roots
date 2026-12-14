@@ -412,8 +412,6 @@ enum Hit {
     Skip,
     /// 앨범 칸.
     AlbumItem(usize),
-    /// 앨범 ▲▼(누르면 한 줄 올리거나 내린다).
-    AlbumRow(bool),
     /// 실뜨기: 단계 내리기·올리기·시작.
     KnotLeft,
     KnotRight,
