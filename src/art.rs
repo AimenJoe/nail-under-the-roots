@@ -70,6 +70,9 @@ pub struct Art {
     /// 물가 숲에 남은 것(`water2.png`, 0382) — 전역 칸(`WATER2`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub water2: Option<Texture2D>,
+    /// 수관 마을의 것(`canopy.png`, M6) — 전역 칸(`CANOPY`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub canopy: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -193,12 +196,14 @@ pub fn draw_halmae(tex: &Texture2D, frame: u32, big: bool, feet: Vec2) {
     );
 }
 
-/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌.
+/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌, 7 덩굴 마개.
 pub const PROP_CELL: f32 = 24.0;
 pub const PROP_FOOT: f32 = 22.0;
 pub const PROP_CHEST: u32 = 4;
 pub const PROP_CHEST_OPEN: u32 = 5;
 pub const PROP_RIVER_STONE: u32 = 6;
+/// 덩굴 마개(수관 마을 줄기 속, `canopy_rope_v1.png`의 다섯째).
+pub const PROP_VINE: u32 = 7;
 
 /// 파 내려가기 영상 그림(0327): 캐릭터 표의 `dig` 번호 차례 — (파일, 칸 안 몸의 가운데). 영상에서 뽑은 30칸 한 줄,
 /// 몸의 가운데를 옛 32칸 그림의 몸 가운데 자리에 맞춘다. 도토는 꼬리가 높아 원본 창을 20px 올려 잘랐다(`dig_ai.py CLIPS`) —
@@ -417,6 +422,49 @@ pub const WATER_SIZE: [(f32, f32); 17] = [
     (22.0, 20.0),
 ];
 
+/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6은 칸 바닥에 앉고(발 = 칸 아래 가운데),
+/// 7~12의 다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`).
+pub const CANOPY_CELL: f32 = 48.0;
+/// 하늘다람쥐네 나무 구멍 집(가지 층 `H` — 문 칸 아래 가운데에 발).
+pub const CANOPY_HOUSE: u32 = 0;
+/// 넘어진 바구니와 줄 똬리(밑동 `]`).
+pub const CANOPY_BASKET_FALLEN: u32 = 1;
+/// 옛 승강대 틀 · 새 승강 바구니(T4 `lift`, 아직 쓰지 않는다).
+#[allow(dead_code)]
+pub const CANOPY_LIFT_FRAME: u32 = 2;
+#[allow(dead_code)]
+pub const CANOPY_BASKET_NEW: u32 = 3;
+/// 까치 둥지(가지 층에서 올려다보는 먼 둥지 — 꼭대기 지도가 오면 거기서도).
+pub const CANOPY_NEST: u32 = 4;
+/// 연결 자리 말뚝 풀림·묶임(`knots`, 아직 쓰지 않는다).
+#[allow(dead_code)]
+pub const CANOPY_POST: u32 = 5;
+#[allow(dead_code)]
+pub const CANOPY_POST_TIED: u32 = 6;
+/// 밧줄 다리 조각: 가로 왼끝·가운데·오른끝, 세로 위끝·가운데·아래끝 — 끝 둘 사이에 가운데를 되풀이한다(`draw_canopy_piece`).
+pub const CANOPY_BRIDGE_H: [u32; 3] = [7, 8, 9];
+pub const CANOPY_BRIDGE_V: [u32; 3] = [10, 11, 12];
+/// 앉는 칸 0~6의 그림 너비·키(외곽선 포함). `canopy_cells_match_the_sheet`가 시트와 견준다.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CANOPY_SIZE: [(f32, f32); 7] = [
+    (44.0, 43.0),
+    (24.0, 16.0),
+    (31.0, 37.0),
+    (22.0, 29.0),
+    (45.0, 32.0),
+    (14.0, 16.0),
+    (11.0, 15.0),
+];
+/// 다리 조각 여섯(칸 7~12)의 너비·키 — 칸 왼쪽 위부터 이만큼을 잘라 쓴다(`canopy_ai.py --table`이 찍는다).
+pub const CANOPY_PIECE: [(f32, f32); 6] = [
+    (15.0, 18.0),
+    (6.0, 18.0),
+    (13.0, 18.0),
+    (17.0, 14.0),
+    (17.0, 6.0),
+    (17.0, 12.0),
+];
+
 /// 물가 숲에 남은 코드 그림을 바꾼 것(0382, `assets/art/water2.png`, `tools/art/water2_ai.py`): 64칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const WATER2_CELL: f32 = 64.0;
 /// 쓰러진 나무(밑동이 왼쪽 — 다루가 넘긴 나무 `Trunk`).
@@ -483,6 +531,8 @@ thread_local! {
     static WATER: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 물가 숲에 남은 것 그림의 약한 손잡이(주인은 `Art::water2`).
     static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 수관 마을의 것 그림의 약한 손잡이(주인은 `Art::canopy`).
+    static CANOPY: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -635,6 +685,67 @@ pub fn has_hill_art() -> bool {
 /// 물가 숲의 것 그림(`water.png`)을 읽었나.
 pub fn has_water_art() -> bool {
     WATER.with(|t| t.borrow().is_some())
+}
+
+/// 수관 마을의 것 그림(`canopy.png`)을 읽었나.
+pub fn has_canopy_art() -> bool {
+    CANOPY.with(|t| t.borrow().is_some())
+}
+
+/// 수관 마을의 것 그림(`canopy.png`, M6): 앉는 칸(0~6)을 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_canopy_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - CANOPY_CELL / 2.0).round(),
+            (feet.y - (CANOPY_CELL - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * CANOPY_CELL,
+                    0.0,
+                    CANOPY_CELL,
+                    CANOPY_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 수관 마을의 다리 조각(칸 7~12)을 왼쪽 위 `at`에. `len`이 있으면 그 길이만(가로 조각은 너비, 세로 조각은 키 — 마지막
+/// 가운데 조각을 자른다). 그림이 없으면 false.
+pub fn draw_canopy_piece(frame: u32, at: Vec2, len: Option<f32>) -> bool {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let (w, h) = CANOPY_PIECE[(frame - CANOPY_BRIDGE_H[0]) as usize];
+        let vertical = CANOPY_BRIDGE_V.contains(&frame);
+        let (w, h) = match (len, vertical) {
+            (Some(l), false) => (l.min(w), h),
+            (Some(l), true) => (w, l.min(h)),
+            (None, _) => (w, h),
+        };
+        draw_texture_ex(
+            tex,
+            at.x.round(),
+            at.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * CANOPY_CELL, 0.0, w, h))),
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 물가 숲에 남은 것 그림(`water2.png`, 0382)의 한 칸 중 그림이 든 네모(시트 좌표) — `WATER2_BOX`로.
@@ -999,6 +1110,7 @@ impl Art {
                 "art/hill.png",
                 "art/water.png",
                 "art/water2.png",
+                "art/canopy.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -1105,6 +1217,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         WATER2.with(|c| *c.borrow_mut() = water2.as_ref().map(|t| t.weak_clone()));
+        let canopy = crate::loading::texture("art/canopy.png").await.ok();
+        if let Some(h) = &canopy {
+            h.set_filter(FilterMode::Nearest);
+        }
+        CANOPY.with(|c| *c.borrow_mut() = canopy.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -1202,6 +1319,7 @@ impl Art {
             hill,
             water,
             water2,
+            canopy,
             root_door,
             den_img,
             sig,
@@ -2164,6 +2282,35 @@ mod tests {
             );
             assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
             assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 수관 마을의 것 시트(`canopy.png`): 앉는 칸 일곱은 맨 아랫줄에 앉고 너비·키가 `CANOPY_SIZE` 그대로, 다리 조각 여섯은
+    /// 칸 왼쪽 위의 `CANOPY_PIECE` 네모 안에만 있고 그 네모의 위·왼 끝에 닿는다(잘라 이어 붙일 자리).
+    #[test]
+    fn canopy_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/canopy.png"), None).unwrap();
+        let cell = CANOPY_CELL as u32;
+        let n = (CANOPY_SIZE.len() + CANOPY_PIECE.len()) as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for f in 0..n {
+            let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            if let Some((w, h)) = CANOPY_SIZE.get(f as usize) {
+                assert_eq!(
+                    *rows.last().unwrap(),
+                    cell - 1,
+                    "칸 {f}: 맨 아랫줄에 앉는다"
+                );
+                assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+                assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+            } else {
+                let (w, h) = CANOPY_PIECE[f as usize - CANOPY_SIZE.len()];
+                assert!((*rows.last().unwrap() as f32) < h, "칸 {f}의 키");
+                assert!((*cols.last().unwrap() as f32) < w, "칸 {f}의 너비");
+            }
         }
     }
 

@@ -2197,7 +2197,14 @@ pub(super) fn draw_log(c: Vec2, spin: f32) {
 /// 물가 숲 수달 마을의 집(`wild::HOUSE_MARK` = 문 칸, 그 위 3×2 벽 칸이 집, M5): 물가의 것 그림(`water.png`). 그림이 없으면
 /// 코드 그림: 짚 지붕을 얹은 나무 오두막 + 둥근 문 + 작은 창. 불투명 색만(KB — 보통 섞기의 반투명은 바닥 위에서 얼룩이 된다).
 pub(super) fn draw_otter_houses(w: &World) {
+    // 수관 마을(가지 층)의 집은 하늘다람쥐네 나무 구멍 집(`canopy.png`) — 같은 자리(문 칸 + 위 두 칸).
+    let tree = crate::wild::layer_of(w.adv.region).is_some();
     for door in w.errand_marks(crate::wild::HOUSE_MARK) {
+        if tree
+            && crate::art::draw_canopy_art(crate::art::CANOPY_HOUSE, door + vec2(0.0, 7.0), false)
+        {
+            continue;
+        }
         draw_otter_house(door);
     }
     // 배 댈 곳의 말뚝(T5, 0367): 물가 쪽 가장자리에 하나 — 배를 몰다 내릴 곳을 멀리서 알아본다.

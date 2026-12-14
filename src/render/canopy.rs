@@ -178,6 +178,23 @@ fn draw_great_trunk(rows: &[&str]) {
 /// 꼭대기의 까치 둥지(가지 층에서 올려다본 것, C-2 0406): 큰 줄기 높이 걸린 삐죽삐죽한 덩어리 — 가지 엮음 세 단(큰 덩어리
 /// 하나 + 위로 삐친 가지), 철사 두 가닥, 그리고 가끔 햇빛에 번쩍하는 쇠고리 하나. 꼭대기 지도(까치 내외)가 올 때까지의 그림.
 fn draw_far_nest(c: Vec2, time: f32) {
+    // 그림(`canopy.png` 둥지, 4-1): 테두리 가운데 `c` → 몸 밑 = c.y + 12. 줄기에 드리운 그늘 위에, 쇠고리(오른쪽 위)가 가끔 번쩍.
+    if crate::art::has_canopy_art() {
+        let (cx, cy) = (c.x.round(), c.y.round());
+        for k in 0..6 {
+            let half = (22.0 * (1.0 - (k as f32 / 6.0).powi(2)).sqrt()).round();
+            draw_rectangle(
+                cx - half + 2.0,
+                cy + 9.0 + k as f32,
+                half * 2.0,
+                1.0,
+                Color::new(0.0, 0.0, 0.0, 0.35),
+            );
+        }
+        crate::art::draw_canopy_art(crate::art::CANOPY_NEST, c + vec2(0.0, 12.0), false);
+        nest_glint(vec2(cx + 15.0, cy - 8.0), time);
+        return;
+    }
     // 마른 잔가지는 껍질보다 밝은 짚빛 — 어두운 줄기 위에서 덩어리로 읽힌다.
     const TWIG: Color = Color::new(0.62, 0.50, 0.33, 1.0);
     const TWIG_HI: Color = Color::new(0.82, 0.70, 0.47, 1.0);
@@ -260,13 +277,17 @@ fn draw_far_nest(c: Vec2, time: f32) {
     draw_rectangle(rx + 1.0, ry + 4.0, 3.0, 1.0, RING);
     draw_rectangle(rx, ry + 1.0, 1.0, 3.0, RING);
     draw_rectangle(rx + 4.0, ry + 1.0, 1.0, 3.0, RING);
-    // 가끔 번쩍(4초에 한 번, 짧게): 고리 위에 흰 십자.
+    nest_glint(vec2(rx + 2.0, ry + 2.0), time);
+}
+
+/// 둥지의 쇠고리가 가끔 번쩍(4초에 한 번, 짧게): `at`(고리 가운데)에 흰 십자.
+fn nest_glint(at: Vec2, time: f32) {
     let t = (time / 4.0).fract();
     if t < 0.08 {
         let a = 1.0 - t / 0.08;
         let w = Color::new(1.0, 1.0, 0.94, a);
-        draw_rectangle(rx + 2.0, ry - 3.0, 1.0, 11.0, w);
-        draw_rectangle(rx - 3.0, ry + 2.0, 11.0, 1.0, w);
+        draw_rectangle(at.x, at.y - 5.0, 1.0, 11.0, w);
+        draw_rectangle(at.x - 5.0, at.y, 11.0, 1.0, w);
     }
 }
 
@@ -277,6 +298,10 @@ fn half_at_inv(dx: f32, rx: f32, ry: f32) -> f32 {
 
 /// 밧줄 다리(지도 글자 `-`): 허공 위 한 칸 너비 — 가로 다리는 세로 판자, 세로 다리는 가로 판자. 양옆 밧줄, 밑의 허공엔 그림자.
 fn draw_bridges(rows: &[&str]) {
+    if crate::art::has_canopy_art() {
+        draw_bridge_runs(rows);
+        return;
+    }
     let at = |x: i32, y: i32| -> char {
         if x < 0 || y < 0 {
             return ' ';
@@ -331,8 +356,73 @@ fn draw_bridges(rows: &[&str]) {
     }
 }
 
+/// 밧줄 다리 그림(`canopy.png` 조각, 4-2): 가로·세로로 이어진 `-` 칸 한 줄을 다리 한 장으로 — 끝 조각 둘(매듭이 양쪽 바닥에
+/// 걸친다) 사이에 가운데 조각(판자 하나 + 틈)을 되풀이하고 마지막 것은 길이에 맞게 자른다. 판자 사이로 허공이 비친다.
+fn draw_bridge_runs(rows: &[&str]) {
+    use crate::art::{CANOPY_BRIDGE_H, CANOPY_BRIDGE_V, CANOPY_PIECE};
+    let cells: std::collections::HashSet<(i32, i32)> = wild::cells_of(rows, wild::BRIDGE_MARK)
+        .iter()
+        .map(|c| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32))
+        .collect();
+    let has = |x: i32, y: i32| cells.contains(&(x, y));
+    // 매듭이 바닥에 걸치는 만큼(양 끝에서 칸 밖으로).
+    const OVER: f32 = 6.0;
+    let mut runs: Vec<(i32, i32, i32, bool)> = Vec::new();
+    for &(x, y) in &cells {
+        let across = has(x - 1, y) || has(x + 1, y) || !(has(x, y - 1) || has(x, y + 1));
+        if across && !has(x - 1, y) {
+            let mut n = 1;
+            while has(x + n, y) {
+                n += 1;
+            }
+            runs.push((x, y, n, false));
+        } else if !across && !has(x, y - 1) {
+            let mut n = 1;
+            while has(x, y + n) {
+                n += 1;
+            }
+            runs.push((x, y, n, true));
+        }
+    }
+    for (x, y, n, vertical) in runs {
+        type Pick = fn((f32, f32)) -> f32;
+        let (frames, along, side): ([u32; 3], Pick, Pick) = if vertical {
+            (CANOPY_BRIDGE_V, |p: (f32, f32)| p.1, |p: (f32, f32)| p.0)
+        } else {
+            (CANOPY_BRIDGE_H, |p: (f32, f32)| p.0, |p: (f32, f32)| p.1)
+        };
+        let size = |i: usize| CANOPY_PIECE[(frames[i] - CANOPY_BRIDGE_H[0]) as usize];
+        let (e1, mid, e2) = (along(size(0)), along(size(1)), along(size(2)));
+        let thick = side(size(0));
+        let want = n as f32 * 16.0 + OVER * 2.0;
+        let middle = (want - e1 - e2).max(0.0);
+        let start = (if vertical { y } else { x }) as f32 * 16.0 - OVER;
+        // 가로지르는 쪽: 칸 가운데에 다리 가운데.
+        let cross = (if vertical { x } else { y }) as f32 * 16.0 + 8.0 - (thick / 2.0).floor();
+        let put = |a: f32| {
+            if vertical {
+                vec2(cross, a)
+            } else {
+                vec2(a, cross)
+            }
+        };
+        crate::art::draw_canopy_piece(frames[0], put(start), None);
+        let mut a = start + e1;
+        let end = start + e1 + middle;
+        while a < end {
+            crate::art::draw_canopy_piece(frames[1], put(a), Some((end - a).min(mid)));
+            a += mid;
+        }
+        crate::art::draw_canopy_piece(frames[2], put(end), None);
+    }
+}
+
 /// 끊어져 떨어진 바구니(밑동): 옆으로 누운 엮은 바구니 + 끊긴 줄 똬리.
 fn draw_fallen_basket(c: Vec2) {
+    // 그림(`canopy.png`, 4-1): 칸 아랫변에 발, 줄 똬리 쪽(오른쪽)이 칸 밖으로 조금 나온다.
+    if crate::art::draw_canopy_art(crate::art::CANOPY_BASKET_FALLEN, c + vec2(2.0, 7.0), false) {
+        return;
+    }
     let (x, y) = (c.x - 9.0, c.y - 8.0);
     // 몸(옆으로 누운 통): 엮은 줄이 엇갈린다.
     draw_rectangle(x, y + 3.0, 16.0, 12.0, WEAVE_DARK);

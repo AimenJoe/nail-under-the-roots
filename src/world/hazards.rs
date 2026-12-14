@@ -634,6 +634,11 @@ impl World {
                 crate::room::Breakable::RiverStone => {
                     (Color::new(0.42, 0.48, 0.56, 1.0), STREAM_SPRAY)
                 }
+                // 덩굴 마개: 마른 덩굴빛 조각 + 나무 부스러기 먼지.
+                crate::room::Breakable::Vine => (
+                    Color::new(0.74, 0.62, 0.40, 1.0),
+                    Color::new(0.62, 0.50, 0.34, 1.0),
+                ),
                 crate::room::Breakable::SilkBall => (
                     Color::new(0.92, 0.90, 0.98, 1.0),
                     Color::new(0.85, 0.82, 0.92, 1.0),

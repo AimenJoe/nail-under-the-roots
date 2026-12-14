@@ -141,11 +141,11 @@ impl World {
         w.pond = (!w.docks.is_empty()).then(|| wild::Pond::parse(r.rows));
         let mut walls = wild_blockers(r.rows, true);
         walls.extend(w.lodge.iter().flat_map(|l| l.blockers()));
-        // 수관 마을(0384): 줄기 속의 막힌 데는 나무 혹(부술 것)으로 — 쳐서 뚫는다.
+        // 수관 마을(0384): 줄기 속의 막힌 데는 덩굴 마개(부술 것)로 — 쳐서 뚫는다.
         for c in wild::cells_of(r.rows, wild::PLUG_MARK) {
             w.room.add_prop(crate::room::Prop {
                 rect: Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0),
-                kind: crate::room::PropKind::Breakable(crate::room::Breakable::Gall),
+                kind: crate::room::PropKind::Breakable(crate::room::Breakable::Vine),
             });
         }
         // 허공·밧줄 다리(벼랑, S5)와 나무껍질 바닥.

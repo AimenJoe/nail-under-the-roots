@@ -1207,7 +1207,7 @@ pub const LIST: [Entry; 146] = [
     Entry {
         cat: Cat::Ch2,
         name: "M6 수관 마을: 줄기 속",
-        desc: "C-1을 본 기록(`fall` 하는 중), 줄기 속 옛 속길의 아래 끝에서 — 나무껍질 바닥의 굽은 길이 위로 이어지고 막힌 데 셋(나무 혹 마개)은 쳐서 깨야 지나간다. 동쪽 곁방(둥근 방)으로 샛길. 위끝 길목으로 나가 가지 층에 서면 `fall`이 끝난다. 확인: 껍질 바닥이 흙·풀 바닥과 갈려 보이는지, 혹 마개가 '깨는 것'으로 읽히는지.",
+        desc: "C-1을 본 기록(`fall` 하는 중), 줄기 속 옛 속길의 아래 끝에서 — 나무껍질 바닥의 굽은 길이 위로 이어지고 막힌 데 셋(덩굴 마개)은 쳐서 깨야 지나간다. 동쪽 곁방(둥근 방)으로 샛길. 위끝 길목으로 나가 가지 층에 서면 `fall`이 끝난다. 확인: 껍질 바닥이 흙·풀 바닥과 갈려 보이는지, 덩굴 마개가 '깨는 것'으로 읽히는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::TRUNK, Some('1')),
         prep: Some(prep_c2_canopy_fall),
     },
@@ -2541,6 +2541,7 @@ fn breakables() -> World {
         Breakable::RockPile,
         Breakable::SilkBall,
         Breakable::RiverStone,
+        Breakable::Vine,
     ]
     .into_iter()
     .enumerate()

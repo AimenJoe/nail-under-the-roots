@@ -228,7 +228,7 @@ pub const BOUGHS: usize = 11;
 pub const AIR_MARK: char = ' ';
 /// 밧줄 다리(땅 층): 허공 위에 놓인 한 칸 너비의 길 — 걷는 바닥(그림 `render/wild.rs draw_bridges`).
 pub const BRIDGE_MARK: char = '-';
-/// 막힌 데(땅 층, 줄기 속): 나무 혹 마개 — 부술 수 있는 것(`Breakable::Gall`)이 놓인다. 쳐서 뚫는다.
+/// 막힌 데(땅 층, 줄기 속): 덩굴 마개 — 부술 수 있는 것(`Breakable::Vine`)이 놓인다. 쳐서 뚫는다.
 pub const PLUG_MARK: char = '{';
 /// 큰 나무의 줄기(땅 층 — 벽 칸 `Y`): 밑동·가지 층을 꿰뚫는 큰 줄기. 굽기는 숲 벽으로 하고 그 위에 줄기를 그린다(`draw_great_trunk`).
 pub const TRUNK_MARK: char = 'Y';

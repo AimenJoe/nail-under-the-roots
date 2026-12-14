@@ -998,6 +998,7 @@ fn prop_frame(b: crate::room::Breakable) -> u32 {
         Breakable::RockPile => 2,
         Breakable::SilkBall => 3,
         Breakable::RiverStone => art::PROP_RIVER_STONE,
+        Breakable::Vine => art::PROP_VINE,
     }
 }
 
@@ -1065,7 +1066,7 @@ fn draw_breakable_code(b: crate::room::Breakable, cx: f32, foot: f32, c: Vec2, t
         |x: f32, y: f32, rx: f32, ry: f32| draw_ellipse(x, y, rx + 1.0, ry + 1.0, 0.0, OUTLINE);
     match b {
         Breakable::Mound => rim(cx, foot - 3.0, 6.5, 4.5),
-        Breakable::Gall => rim(cx, foot - 4.0, 5.7, 5.5),
+        Breakable::Gall | Breakable::Vine => rim(cx, foot - 4.0, 5.7, 5.5),
         Breakable::RockPile | Breakable::RiverStone => {
             rim(cx - 3.0, foot - 2.0, 3.5, 2.5);
             rim(cx + 3.0, foot - 2.0, 3.5, 2.5);
@@ -1086,8 +1087,8 @@ fn draw_breakable_code(b: crate::room::Breakable, cx: f32, foot: f32, c: Vec2, t
             px(cx + 2.0, foot - 5.0, Color::new(0.5, 0.48, 0.5, 1.0));
             px(cx + 1.0, foot - 1.0, lo);
         }
-        Breakable::Gall => {
-            // 뿌리혹: 불그죽죽한 혹, 어두운 뿌리 줄이 감겨 있다. 살짝 숨 쉰다.
+        Breakable::Gall | Breakable::Vine => {
+            // 뿌리혹(덩굴 마개도 그림이 없으면 이 꼴): 불그죽죽한 혹, 어두운 뿌리 줄이 감겨 있다. 살짝 숨 쉰다.
             let k = 1.0 + 0.04 * (time * 2.0 + c.x * 0.1).sin();
             let (lo, hi) = (
                 Color::new(0.40, 0.22, 0.18, 1.0),

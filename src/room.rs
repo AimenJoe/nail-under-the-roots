@@ -39,6 +39,8 @@ pub enum Breakable {
     RockPile,
     SilkBall,
     RiverStone,
+    /// 덩굴 마개(수관 마을 줄기 속의 막힌 데 `{`, M6): 마른 덩굴과 나무 부스러기를 틀어막은 둥근 마개.
+    Vine,
 }
 
 #[derive(Debug, Clone, Copy)]
