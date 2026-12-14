@@ -3333,3 +3333,91 @@ fn plaza_folk_talk_their_own_lines() {
         assert!(!record_meet(&mut p, m), "{m:?}는 기록을 바꾸지 않는다");
     }
 }
+
+/// 연결 자리(C-3, M6): 도토에게 처음 말을 걸면 `knots`가 시작되고 북서 끝 가지 말뚝에 지킬 것이 선다(수수가 곁에).
+/// 묶을 때마다 다음 말뚝으로, 셋을 다 묶으면 지키기가 걷히고 도토·수수는 옛 승강대 틀 앞에 선다.
+#[test]
+fn knots_walk_three_posts_and_end_at_the_lift_frame() {
+    use crate::lore::{meet, record_knot, record_meet, Folk, Lore, Meet};
+    use crate::ventures::{self, Stage};
+    let mut p = crate::profile::Profile::default();
+    let q = ventures::get("quarrel").unwrap();
+    ventures::start(&mut p, q);
+    ventures::finish(&mut p, q);
+    let mut w = World::wild(crate::wild::BOUGHS, Some(crate::lore::DOTO_MARK));
+    let sync = |w: &mut World, p: &crate::profile::Profile| {
+        w.adv.lore = Lore::of(p);
+        w.apply_facts();
+    };
+    sync(&mut w, &p);
+    assert!(w.guard.is_none(), "도토와 말하기 전엔 지킬 것이 없다");
+    let canopy = Some(crate::atlas::CANOPY);
+    assert_eq!(meet(Folk::Doto, canopy, &w.adv.lore), Meet::DotoFirst);
+    assert!(record_meet(&mut p, Meet::DotoFirst));
+    assert_eq!(ventures::stage(&p, "knots"), Stage::Doing);
+    sync(&mut w, &p);
+    for (i, mark) in crate::wild::KNOT_MARKS.iter().enumerate() {
+        let post = w.wild_mark(*mark).expect("말뚝 자리");
+        let g = w.guard.as_ref().expect("지킬 것");
+        assert_eq!(g.at, post, "{i}째 말뚝");
+        let susu = w
+            .folk_here()
+            .into_iter()
+            .filter(|(f, _)| *f == Folk::Susu)
+            .map(|(_, q)| q)
+            .collect::<Vec<_>>();
+        assert_eq!(susu.len(), 1, "수수는 하나");
+        assert!(susu[0].distance(post) < 20.0, "수수는 말뚝 곁");
+        let tied = w.knot_posts().iter().filter(|(_, t)| *t).count();
+        assert_eq!(tied, i);
+        assert_eq!(meet(Folk::Doto, canopy, &w.adv.lore), Meet::DotoChat);
+        assert!(record_knot(&mut p, i as u8 + 1));
+        sync(&mut w, &p);
+    }
+    assert_eq!(ventures::stage(&p, "knots"), Stage::Done);
+    assert!(w.guard.is_none());
+    assert!(w.knot_posts().iter().all(|(_, t)| *t));
+    let lift = w.lift_frame_at().expect("옛 승강대 틀");
+    for who in [Folk::Doto, Folk::Susu] {
+        let at = w
+            .folk_here()
+            .into_iter()
+            .find(|(f, _)| *f == who)
+            .map(|(_, q)| q)
+            .expect("틀 앞에");
+        assert!(at.distance(lift) < 32.0, "{who:?} {at:?} {lift:?}");
+    }
+    // 같은 토막을 두 번 적지 않는다.
+    assert!(!record_knot(&mut p, 3));
+}
+
+/// 연결 자리의 지키기(C-3): 다가가면 시작해 수수의 장면을 부르고(`GuardBeat::Knot`), 털러 오는 것은 송충이·막아서는 것은 말벌 —
+/// 허공 칸에는 서지 않는다.
+#[test]
+fn knot_guard_sends_caterpillars_and_wasps_off_the_air() {
+    use crate::adventure::{AdvEvent, GuardBeat};
+    let mut p = crate::profile::Profile::default();
+    let q = crate::ventures::get("quarrel").unwrap();
+    crate::ventures::start(&mut p, q);
+    crate::ventures::finish(&mut p, q);
+    crate::ventures::start(&mut p, crate::ventures::get("knots").unwrap());
+    let mut w = World::wild(crate::wild::BOUGHS, Some('3'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.apply_facts();
+    w.enemies.clear();
+    let post = w.guard.as_ref().unwrap().at;
+    w.player.pos = post + vec2(0.0, 12.0);
+    let mut kinds = Vec::new();
+    for _ in 0..(12.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        for e in &w.enemies {
+            if e.alive && !kinds.contains(&e.kind) {
+                kinds.push(e.kind);
+                assert!(!w.room.over_air(e.pos), "{:?}가 허공에 섰다", e.kind);
+            }
+        }
+    }
+    assert!(w.adv.events.contains(&AdvEvent::GuardBeat(GuardBeat::Knot)));
+    assert!(kinds.contains(&Kind::Caterpillar), "{kinds:?}");
+    assert!(kinds.contains(&Kind::Wasp), "{kinds:?}");
+}

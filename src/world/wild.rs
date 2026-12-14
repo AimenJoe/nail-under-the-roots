@@ -56,6 +56,14 @@ fn wild_blockers(rows: &[&str], logs: bool) -> Vec<Rect> {
             .into_iter()
             .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
     );
+    // 가지 층 광장의 옛 승강대 틀(M6 — `>`는 다른 지도에선 길목이라 가지 층에서만).
+    if rows == REGIONS[wild::BOUGHS].rows {
+        v.extend(
+            wild::cells_of(rows, wild::LIFT_MARK)
+                .into_iter()
+                .map(|c| Rect::new(c.x - 12.0, c.y - 6.0, 24.0, 12.0)),
+        );
+    }
     v
 }
 
@@ -444,7 +452,10 @@ impl World {
         self.apply_errands();
         // 떠내려가는 배의 짐은 다 지킨 그대로 섬에 닿는 장면까지 배에 남는다(0365 — 끝난 지키기는 그림만).
         let landing = self.drift.is_some() && self.guard.as_ref().is_some_and(|g| g.end.is_some());
-        if !landing
+        if self.adv.region == Some(wild::BOUGHS) {
+            // 연결 자리(M6): 지킬 것은 묶을 차례의 말뚝 하나 — 기록이 넘어가면 다음 자리로 옮긴다(지키기 끝의 일은 쓰지 않는다).
+            self.sync_knot();
+        } else if !landing
             && (self.has_fact(Fact::GuardEnded)
                 || crate::lore::guard_gone(self.adv.region, &self.adv.lore))
         {
@@ -982,9 +993,83 @@ impl World {
                         return Some((who, b + vec2(14.0, -2.0)));
                     }
                 }
+                // 셋을 다 묶은 뒤(C-3 끝): 도토·수수는 옛 승강대 틀 앞에 선다.
+                if matches!(who, crate::lore::Folk::Doto | crate::lore::Folk::Susu) {
+                    if let Some(q) = self.lift_side(who == crate::lore::Folk::Susu) {
+                        return Some((who, q));
+                    }
+                }
                 self.wild_mark(c).map(|q| (who, q))
             })
+            .chain(self.knot_susu().map(|q| (crate::lore::Folk::Susu, q)))
             .collect()
+    }
+
+    /// 묶을 차례의 연결 자리(가지 층, `knots` 하는 중): 그 말뚝의 자리. 셋을 다 묶었으면·하기 전이면 `None`.
+    pub fn knot_at(&self) -> Option<Vec2> {
+        if self.adv.region != Some(wild::BOUGHS)
+            || self.adv.lore.stage("knots") != crate::ventures::Stage::Doing
+        {
+            return None;
+        }
+        let mark = *wild::KNOT_MARKS.get(self.adv.lore.knots_part() as usize)?;
+        self.wild_mark(mark)
+    }
+
+    /// 연결 자리 하나하나의 말뚝(가지 층 — 그림): (자리, 묶였나). 지키는 동안의 수수 곁 자리는 `knot_at`.
+    pub fn knot_posts(&self) -> Vec<(Vec2, bool)> {
+        if self.adv.region != Some(wild::BOUGHS) {
+            return Vec::new();
+        }
+        let done = self.adv.lore.stage("knots") == crate::ventures::Stage::Done;
+        let part = self.adv.lore.knots_part() as usize;
+        wild::KNOT_MARKS
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| self.wild_mark(*m).map(|q| (q, done || i < part)))
+            .collect()
+    }
+
+    /// 지킬 것을 묶을 차례의 말뚝에 맞춘다(M6): 자리가 바뀌었으면 새 지키기, 묶을 것이 없으면 걷는다.
+    fn sync_knot(&mut self) {
+        match self.knot_at() {
+            Some(at) if self.guard.as_ref().is_none_or(|g| g.at != at) => {
+                self.guard = Some(Guard::knot(at));
+            }
+            Some(_) => {}
+            None => self.guard = None,
+        }
+    }
+
+    /// 옛 승강대 틀(가지 층 `>`)의 발 자리 — 그림과 C-3 끝 장면이 쓴다.
+    pub fn lift_frame_at(&self) -> Option<Vec2> {
+        // `>`는 지도의 표시 글자 목록에 없다(다른 지도에선 길목) — 가지 층 지도에서 바로 찾는다.
+        (self.adv.region == Some(wild::BOUGHS))
+            .then(|| {
+                wild::cells_of(wild::REGIONS[wild::BOUGHS].rows, wild::LIFT_MARK)
+                    .first()
+                    .copied()
+            })
+            .flatten()
+    }
+
+    /// 셋을 다 묶은 뒤 틀 앞에 선 자리(동쪽 곁 = 수수, 틀 앞 = 도토). 아직이면 없다.
+    fn lift_side(&self, east: bool) -> Option<Vec2> {
+        if self.adv.lore.stage("knots") != crate::ventures::Stage::Done {
+            return None;
+        }
+        // 서쪽엔 하늘다람쥐네 집(`H`)이 붙어 있어 도토는 틀 바로 앞, 수수는 틀 동쪽 곁.
+        let off = if east {
+            vec2(24.0, 12.0)
+        } else {
+            vec2(-2.0, 20.0)
+        };
+        self.lift_frame_at().map(|q| q + off)
+    }
+
+    /// 수수가 연결 자리에서 줄을 묶고 있는 자리(말뚝 곁 — 들판의 사람으로 선다).
+    fn knot_susu(&self) -> Option<Vec2> {
+        self.knot_at().map(|q| q + vec2(12.0, 2.0))
     }
 
     /// 풀린 뒤 둥지를 다시 짓는 황새의 자리(0352) — 말 걸기. 싸움이 끝난 바로 그 자리에서도(주저앉은 채).
@@ -1094,12 +1179,19 @@ impl World {
         if open && g.begin(self.player.pos) {
             self.juice.audio.play(sfx::Id::Rumble);
             self.juice.feel.add_trauma(t::ENEMY_ARRIVE_SHAKE);
+            // 연결 자리(C-3): 수수가 줄을 묶기 시작한다 — 앱이 그 자리의 짧은 장면을 튼다.
+            if self.adv.region == Some(wild::BOUGHS) {
+                self.adv.events.push(crate::adventure::AdvEvent::GuardBeat(
+                    crate::adventure::GuardBeat::Knot,
+                ));
+            }
         }
         if !g.live() {
             return;
         }
         let at = g.at;
         let water = crate::lore::site_of(self.adv.region) == Some(crate::atlas::WATER);
+        let canopy = self.adv.region == Some(wild::BOUGHS);
         let mut waves = Vec::new();
         while let Some(w) = g.due_wave() {
             waves.push(w);
@@ -1118,15 +1210,21 @@ impl World {
                 };
                 // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이(M4-3 — `regions.md` herd "개미·풍뎅이 물결").
                 // 나루의 밤(0364): 물가 숲의 잡몹(`chapter-2.md` 물가 숲 "가재·소금쟁이를 다시 쓰되 땅 위 물가의 것으로") — 가재가 털고 소금쟁이가 막아선다.
+                // 연결 자리(C-3 "송충이들이 실을 타고 내려온다"): 송충이가 감은 줄을 갉고, 말벌이 막아선다.
                 let (raider, fighter) = if water {
                     (Kind::Crayfish, Kind::Strider)
+                } else if canopy {
+                    (Kind::Caterpillar, Kind::Wasp)
                 } else {
                     (Kind::Ant, Kind::Beetle)
                 };
                 let kind = if i < raid { raider } else { fighter };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
-                if deck.is_some() {
+                if canopy {
+                    // 위 가지에서 실을 타고 내려온다(송충이 — 줄기 속의 그 등장, 말벌은 날아든다).
+                    e.arrive(crate::enemy::Entry::Drop, t::BURROW_ARRIVE);
+                } else if deck.is_some() {
                     // 물에서 배 위로 뛰어오른다(T4 "물가 것들이 뛰어오른다"): 떨어지며 내려앉고, 배 밖 물에 물보라.
                     e.arrive(crate::enemy::Entry::Drop, t::BURROW_ARRIVE);
                     let side = if pos.y < at.y { -1.0 } else { 1.0 };
@@ -1183,7 +1281,8 @@ impl World {
         self.adv
             .events
             .push(crate::adventure::AdvEvent::Venture(Fact::GuardEnded));
-        if let Some(r) = self.adv.region {
+        // 연결 자리는 셋이라 지역에 "지키기 끝"을 얹지 않는다 — 다음 자리는 기록이 고른다(`sync_knot`).
+        if let Some(r) = self.adv.region.filter(|_| !canopy) {
             self.adv.facts.push((r, Fact::GuardEnded));
         }
         // 싸움이 끝났다: 남은 무리는 흙 속으로 흩어진다(아무것도 떨어뜨리지 않는다).
@@ -2040,10 +2139,13 @@ fn guard_spawn(room: &Room, at: Vec2, a: f32) -> Vec2 {
             t::GUARD_SPAWN_R,
             t::GUARD_SPAWN_R * 0.7,
             t::GUARD_SPAWN_R * 0.5,
+            t::GUARD_SPAWN_R * 0.35,
         ] {
             let ang = a + k as f32 * 0.26;
             let p = at + vec2(ang.cos(), ang.sin()) * r;
+            // 수관 마을의 허공 칸은 바닥이라 걸러 낸다(솟자마자 떨어진다).
             if !room.is_solid(p, 7.0)
+                && !room.over_air(p)
                 && room.wind.as_ref().is_none_or(|w| w.at(p).is_none())
                 && room.same_level(p, at)
             {

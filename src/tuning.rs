@@ -1400,6 +1400,11 @@ pub const GUARD_TIME: f32 = 45.0;
 pub const GUARD_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (15.0, 3, 1), (30.0, 4, 2)];
 /// 물결이 솟는 자리: 지킬 것에서 이만큼 떨어진 둘레.
 pub const GUARD_SPAWN_R: f32 = 100.0;
+/// 연결 자리(M6 `knots`, `regions.md` "줄 묶는 수수 버팀 3, 30초 버티기"): 수수가 감는 줄 세 가닥 · 30초.
+pub const KNOT_STURDY: u8 = 3;
+pub const KNOT_TIME: f32 = 30.0;
+/// 연결 자리의 물결 (시각, 몇 마리, 그 가운데 갉는 송충이): 끝 가지가 좁아 한 번에 적게, 자주.
+pub const KNOT_WAVES: [(f32, usize, usize); 3] = [(0.0, 3, 2), (10.0, 3, 2), (20.0, 4, 2)];
 /// 털기의 걸음 = 플레이어 걷기의 이 배(억울하지 않게 — 따라잡을 수 있다).
 pub const RAID_SPEED: f32 = 0.6;
 /// 털기가 지킬 것에 닿았다고 보는 거리(가운데끼리).

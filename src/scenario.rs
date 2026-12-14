@@ -223,7 +223,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 146] = [
+pub const LIST: [Entry; 149] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1241,6 +1241,27 @@ pub const LIST: [Entry; 146] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 연결 자리(C-3)",
+        desc: "C-2를 본 기록(`quarrel` 끝), 가지 층 서쪽 밧줄 다리 밑 — 도토 곁에서. 도토에게 말을 걸면 C-3 「연결 자리」: 도토가 \"나무 위는 내가 알아\" → 가지 틈에 포포의 컵을 묻는다 → 카메라가 북서 끝 가지를 비춘다. 다리를 건너 북쪽 끝 가지 말뚝에 가면 수수가 줄을 감기 시작하고 지키기(30초, 버팀 셋): 위 가지에서 송충이가 실을 타고 내려와 줄을 갉고, 말벌이 덮친다. 다 지키면(갉혔어도) 수수가 다음 자리(동쪽 끝 가지)를 일러 주고 먼저 간다. 도토에게 다시 말을 걸면 다음 자리. 확인: 말뚝 곁 수수와 감긴 줄 바퀴(= 버팀)가 읽히는지, 송충이가 줄 쪽으로 가는 게 보이는지, 허공 곁 싸움이 억울하지 않은지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some(crate::lore::DOTO_MARK)),
+        prep: Some(prep_c2_canopy_quarreled),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 연결 자리: 셋째",
+        desc: "북·동 끝 가지를 묶은 기록(`knots` 둘째까지), 남쪽 아래 가지에서 — 바로 위 남쪽 끝 가지 말뚝 곁에 수수. 다가가면 수수 \"마지막이야\"와 지키기. 다 지키면 C-3 끝: 카메라가 광장 동쪽의 옛 승강대 틀로 → 수수 \"줄로 올리던 게 아니네… 나무가 자라는 힘으로\" → 도토 \"그럼 이제 못 써?\"(`knots` 끝). 확인: 끝 장면에서 도토·수수가 틀 앞에 서 있는지, 말뚝 셋이 묶인 그림으로 바뀌는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('6')),
+        prep: Some(prep_c2_canopy_knot3),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 연결 자리 뒤",
+        desc: "셋을 다 묶은 기록(`knots` 끝), 줄기 문 앞에서 — 광장 동쪽 옛 승강대 틀 앞에 도토(서쪽)·수수(동쪽)가 서 있고, 끝 가지 말뚝 셋은 줄이 감긴 그림. 도토에게 말을 걸면 \"수수가 저 틀 앞을 안 떠나\". 확인: 틀이 '옛 승강대'로 읽히는지, 다음(승강대 T4)을 기다리게 되는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_canopy_knotted),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1539,6 +1560,20 @@ fn prep_c2_canopy_quarreled(p: &mut crate::profile::Profile) {
     let q = crate::ventures::get("quarrel").unwrap();
     crate::ventures::start(p, q);
     crate::ventures::finish(p, q);
+}
+
+/// 연결 자리 둘을 묶은 기록(`knots` 하는 중, 토막 2 — 셋째 자리 앞).
+fn prep_c2_canopy_knot3(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_quarreled(p);
+    crate::ventures::start(p, crate::ventures::get("knots").unwrap());
+    crate::lore::record_knot(p, 1);
+    crate::lore::record_knot(p, 2);
+}
+
+/// 셋을 다 묶은 기록(`knots` 끝).
+fn prep_c2_canopy_knotted(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_knot3(p);
+    crate::lore::record_knot(p, 3);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

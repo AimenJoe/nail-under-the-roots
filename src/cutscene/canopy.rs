@@ -6,6 +6,8 @@
 //! - `quarrel`: C-2(0406) — 가지 층 광장의 세 쪽과 아이, 모모, 줄기를 파고 온 수수, 쇠고리가 없다, 꼭대기의 번쩍
 //!   (`Cue::NestGlint` → `Fact::NestSeen`이 `quarrel`을 끝낸다).
 //! - `upper_chat`·`momo_chat`·`susu_chat`: 광장 사람들의 한마디.
+//! - `knots_open`·`knot_begin`·`knot_tied`·`knots_end`·`doto_chat`: C-3 연결 자리(M6 — 도토가 길을 잡고, 수수가 끝 가지
+//!   셋에 줄을 묶는 동안 지킨다, 끝은 옛 승강대 틀).
 //!
 //! 하미·윗마을 사람·모모의 몸은 월드가 그린다(배우는 말만 한다 — 하미·윗마을 사람은 초상화가 아직 없다). 수수만은 장면 안에서
 //! 줄기를 뚫고 나오는 배우로 선다(`quarrel` 끝에 월드의 수수가 같은 자리에 선다).
@@ -189,6 +191,104 @@ pub fn susu_chat(w: &World, turn: usize) -> Cutscene {
     talk(w, &[(Speaker::Susu, text, face)])
 }
 
+/// C-3 연결 자리 시작(M6): 서쪽 밧줄 다리 밑의 도토 — 포포의 컵을 가지 틈에 묻고, 줄 걸 끝 가지 셋을 일러 준다.
+/// 끝에 카메라가 첫 자리(북서 끝 가지)를 비추고 돌아온다.
+pub fn knots_open(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Popo};
+    let doto = folk_at(w, Folk::Doto);
+    let first = w.wild_mark(crate::wild::KNOT_MARKS[0]);
+    let mut beats = Vec::new();
+    if let Some(q) = doto {
+        beats.push(pan(Some(q), 0.8));
+    }
+    beats.extend([
+        n(|s| s.knots1_n1),
+        s(Doto, H, |s| s.knots1_1),
+        n(|s| s.knots1_n2),
+        s(Popo, Wo, |s| s.knots1_2),
+        s(Doto, N, |s| s.knots1_3),
+        s(Popo, Wo, |s| s.knots1_4),
+        s(Doto, H, |s| s.knots1_5),
+    ]);
+    if let Some(q) = first {
+        beats.push(pan(Some(q), 1.2));
+    }
+    beats.push(s(Doto, N, |s| s.knots1_6));
+    beats.push(pan(None, 0.9));
+    scene(w, beats)
+}
+
+/// 연결 자리의 지키기가 시작될 때(`GuardBeat::Knot`): 몇째 자리인가(`part` 0..3)로 — 첫 자리는 수수가 밑을 안 보려 하는 말과
+/// 송충이가 내려오는 내레이션, 둘째·셋째는 한마디.
+pub fn knot_begin(w: &World, part: u8) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Nail, Susu};
+    let beats = match part {
+        0 => vec![
+            s(Susu, Wo, |s| s.knots2_1),
+            s(Nail, N, |s| s.knots2_2),
+            s(Susu, Wo, |s| s.knots2_3),
+            n(|s| s.knots2_n1),
+            s(Susu, Wo, |s| s.knots2_4),
+        ],
+        1 => vec![s(Susu, H, |s| s.knots3_1)],
+        _ => vec![s(Susu, N, |s| s.knots3_2)],
+    };
+    scene(w, beats)
+}
+
+/// 한 자리를 다 지켰다(`n` = 묶은 수 1·2): 갉혔으면(`held`가 아니면) 한 줄 먼저, 그다음 자리를 일러 준다.
+pub fn knot_tied(w: &World, n: u8, held: bool) -> Cutscene {
+    use Face::{Happy as H, Worried as Wo};
+    use Speaker::Susu;
+    let mut beats = Vec::new();
+    if !held {
+        beats.push(s(Susu, Wo, |s| s.knots_frayed));
+    }
+    beats.push(if n <= 1 {
+        s(Susu, H, |s| s.knots_tied1)
+    } else {
+        s(Susu, H, |s| s.knots_tied2)
+    });
+    scene(w, beats)
+}
+
+/// C-3 끝: 셋을 다 묶었다 — 광장 동쪽 옛 승강대 틀 앞(기록을 적은 뒤에 짓는다 — 도토·수수가 이미 틀 앞에 서 있다).
+/// 승강대는 줄이 아니라 나무가 자라는 힘으로 올렸고, 나무가 그만큼 더 자라 버렸다.
+pub fn knots_end(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Doto, Susu};
+    let mut beats = Vec::new();
+    if let Some(q) = w.lift_frame_at() {
+        beats.push(pan(Some(q), 1.2));
+    }
+    beats.extend([
+        n(|s| s.knots_end_n),
+        s(Susu, Wo, |s| s.knots_end1),
+        s(Susu, N, |s| s.knots_end2),
+        s(Doto, Wo, |s| s.knots_end3),
+        s(Susu, N, |s| s.knots_end4),
+        pan(None, 1.0),
+    ]);
+    scene(w, beats)
+}
+
+/// 길잡이 도토(C-3 뒤): 묶을 차례의 자리를 일러 준다 — 다 묶은 뒤는 틀 앞의 수수 이야기.
+pub fn doto_chat(w: &World) -> Cutscene {
+    let l = &w.adv.lore;
+    let text: Tr = if l.stage("knots") == crate::ventures::Stage::Done {
+        |s| s.doto_k3
+    } else {
+        match l.knots_part() {
+            0 => |s| s.doto_k0,
+            1 => |s| s.doto_k1,
+            _ => |s| s.doto_k2,
+        }
+    };
+    talk(w, &[(Speaker::Doto, text, Face::Normal)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +325,37 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    /// C-3(M6): 장면마다 말이 있고, 시작은 도토가 첫 말뚝을 비추며 일러 준다 · 끝은 옛 승강대 틀로 간다.
+    #[test]
+    fn knots_scenes_speak_and_pan_to_their_places() {
+        let w = World::wild(crate::wild::BOUGHS, Some(crate::lore::DOTO_MARK));
+        let says = |c: &Cutscene| {
+            c.steps
+                .iter()
+                .filter(|st| matches!(st, Step::Say { .. }))
+                .count()
+        };
+        let pans_to = |c: &Cutscene, q: Vec2| {
+            c.steps
+                .iter()
+                .any(|st| matches!(st, Step::Pan { to: Some(t), .. } if t.distance(q) < 1.0))
+        };
+        let open = knots_open(&w);
+        assert!(says(&open) >= 6);
+        assert!(pans_to(
+            &open,
+            w.wild_mark(crate::wild::KNOT_MARKS[0]).unwrap()
+        ));
+        for part in 0..3 {
+            assert!(says(&knot_begin(&w, part)) >= 1);
+        }
+        assert_eq!(says(&knot_tied(&w, 1, true)), 1);
+        assert_eq!(says(&knot_tied(&w, 2, false)), 2);
+        let end = knots_end(&w);
+        assert!(says(&end) >= 4);
+        assert!(pans_to(&end, w.lift_frame_at().unwrap()));
+        assert_eq!(says(&doto_chat(&w)), 1);
     }
 }

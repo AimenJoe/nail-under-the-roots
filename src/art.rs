@@ -429,17 +429,14 @@ pub const CANOPY_CELL: f32 = 48.0;
 pub const CANOPY_HOUSE: u32 = 0;
 /// 넘어진 바구니와 줄 똬리(밑동 `]`).
 pub const CANOPY_BASKET_FALLEN: u32 = 1;
-/// 옛 승강대 틀 · 새 승강 바구니(T4 `lift`, 아직 쓰지 않는다).
-#[allow(dead_code)]
+/// 옛 승강대 틀(가지 층 `>` — C-3 끝) · 새 승강 바구니(T4 `lift`, 아직 쓰지 않는다).
 pub const CANOPY_LIFT_FRAME: u32 = 2;
 #[allow(dead_code)]
 pub const CANOPY_BASKET_NEW: u32 = 3;
 /// 까치 둥지(가지 층에서 올려다보는 먼 둥지 — 꼭대기 지도가 오면 거기서도).
 pub const CANOPY_NEST: u32 = 4;
-/// 연결 자리 말뚝 풀림·묶임(`knots`, 아직 쓰지 않는다).
-#[allow(dead_code)]
+/// 연결 자리 말뚝 풀림·묶임(`knots` — 가지 층 `7`·`8`·`5`).
 pub const CANOPY_POST: u32 = 5;
-#[allow(dead_code)]
 pub const CANOPY_POST_TIED: u32 = 6;
 /// 밧줄 다리 조각: 가로 왼끝·가운데·오른끝, 세로 위끝·가운데·아래끝 — 끝 둘 사이에 가운데를 되풀이한다(`draw_canopy_piece`).
 pub const CANOPY_BRIDGE_H: [u32; 3] = [7, 8, 9];

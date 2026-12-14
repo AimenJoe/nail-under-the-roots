@@ -44,7 +44,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 14] = [
+pub const VENTURES: [Venture; 15] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -184,6 +184,17 @@ pub const VENTURES: [Venture; 14] = [
         site: CANOPY,
         after: Some("fall"),
         ends: Some(Fact::NestSeen),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 연결 자리 셋(C-3): 서쪽 다리 밑의 도토에게 말을 걸면 시작 — 끝 가지 셋을 차례로, 자리마다 수수가 줄을 묶는 동안 지키기.
+    // 토막(`c2.ev.knots.part`)이 셋이 되면 앱이 끝낸다(`lore::record_knot`) — 월드가 내는 일은 지키기의 끝뿐이라 `ends`는 없다.
+    Venture {
+        id: "knots",
+        site: CANOPY,
+        after: Some("quarrel"),
+        ends: None,
         keeper: false,
         reveals: &[],
         opens: &[],

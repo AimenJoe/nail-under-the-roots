@@ -52,6 +52,8 @@ pub(super) enum Drawable {
     Stake(Vec2, u8),
     /// 못 바닥의 돌기둥(0374 — 칸 가운데): 키가 커 뒤로 지나는 몸을 가린다.
     StonePillar(Vec2),
+    /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
+    CanopyThing(u32, Vec2),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -278,6 +280,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         }
         for (at, k) in super::wild::stakes(s) {
             list.push((at.y, Drawable::Stake(at, k)));
+        }
+    }
+    for (frame, feet) in super::canopy::standing_things(w) {
+        list.push((feet.y, Drawable::CanopyThing(frame, feet)));
+        if ground {
+            draw_ellipse(feet.x, feet.y, 7.0, 2.0, 0.0, SHADOW_SOFT);
         }
     }
     for (who, at) in w.folk_here() {
@@ -673,6 +681,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
+        Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
@@ -735,6 +744,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     return;
                 }
                 crate::lore::Folk::Susu => art::SUSU_ROW,
+                // 도토(C-3): 돌아온 모습 줄.
+                crate::lore::Folk::Doto => art::DOTO_ROW + 1,
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo
@@ -947,6 +958,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Kit(_, at)
         | Drawable::Stake(at, _)
         | Drawable::StonePillar(at)
+        | Drawable::CanopyThing(_, at)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
         | Drawable::BoatFront(at) => at.x,

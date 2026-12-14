@@ -74,6 +74,47 @@ pub(super) fn draw_canopy_ground(w: &World) {
     }
 }
 
+/// 가지 층에 선 것(M6 C-3): 연결 자리 말뚝 셋(묶였으면 줄 감긴 그림)과 광장 동쪽의 옛 승강대 틀 — (칸, 발 자리).
+pub(super) fn standing_things(w: &World) -> Vec<(u32, Vec2)> {
+    use crate::art::{CANOPY_LIFT_FRAME, CANOPY_POST, CANOPY_POST_TIED};
+    let mut v: Vec<(u32, Vec2)> = w
+        .knot_posts()
+        .into_iter()
+        .map(|(q, tied)| {
+            let frame = if tied { CANOPY_POST_TIED } else { CANOPY_POST };
+            (frame, q + vec2(0.0, 7.0))
+        })
+        .collect();
+    if let Some(q) = w.lift_frame_at() {
+        v.push((CANOPY_LIFT_FRAME, q + vec2(0.0, 6.0)));
+    }
+    v
+}
+
+/// 선 것 하나(`standing_things`). 그림이 없으면 코드 그림 — 말뚝은 나무 기둥(묶였으면 줄 세 바퀴), 틀은 기둥 둘과 들보.
+pub(super) fn draw_standing_thing(frame: u32, feet: Vec2) {
+    if crate::art::draw_canopy_art(frame, feet, false) {
+        return;
+    }
+    let (x, y) = (feet.x.round(), feet.y.round());
+    if frame == crate::art::CANOPY_LIFT_FRAME {
+        for dx in [-11.0, 9.0] {
+            draw_rectangle(x + dx, y - 28.0, 3.0, 28.0, WEAVE_DARK);
+            draw_rectangle(x + dx + 1.0, y - 27.0, 1.0, 26.0, WEAVE);
+        }
+        draw_rectangle(x - 13.0, y - 31.0, 26.0, 3.0, WEAVE_DARK);
+        draw_rectangle(x - 12.0, y - 30.0, 24.0, 1.0, WEAVE_HI);
+        return;
+    }
+    draw_rectangle(x - 2.0, y - 14.0, 4.0, 14.0, WEAVE_DARK);
+    draw_rectangle(x - 1.0, y - 13.0, 2.0, 12.0, WEAVE);
+    if frame == crate::art::CANOPY_POST_TIED {
+        for k in 0..3 {
+            draw_rectangle(x - 3.0, y - 11.0 + k as f32 * 3.0, 6.0, 1.0, WEAVE_HI);
+        }
+    }
+}
+
 /// 큰 나무의 줄기(지도 글자 `Y`): 지도 위끝까지 솟은 둥근 기둥 — 왼쪽 볕, 오른쪽 그늘, 세로 결·갈라진 틈·이끼.
 /// 줄기 안의 길목 칸(`^`·`v`)은 둥근 문. 밑동은 뿌리가 바닥으로 퍼진다.
 fn draw_great_trunk(rows: &[&str]) {

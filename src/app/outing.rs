@@ -137,6 +137,29 @@ impl App {
             self.play(c);
             return;
         }
+        // 연결 자리 하나를 지켰다(C-3, 갉혔어도 — 줄은 다시 감으면 된다): 다음 말뚝으로, 셋째면 `knots` 끝.
+        if f == crate::ventures::Fact::GuardEnded
+            && site == atlas::CANOPY
+            && self.world.adv.lore.stage("knots") == crate::ventures::Stage::Doing
+        {
+            let held = self
+                .world
+                .guard
+                .as_ref()
+                .is_none_or(|g| g.end != Some(crate::wild::GuardEnd::Lost));
+            let n = crate::ventures::part(&self.profile, "knots") + 1;
+            crate::lore::record_knot(&mut self.profile, n);
+            self.sync_lore();
+            self.world.apply_facts();
+            self.save_progress(true);
+            let c = if n >= 3 {
+                cutscene::canopy_knots_end(&self.world)
+            } else {
+                cutscene::canopy_knot_tied(&self.world, n, held)
+            };
+            self.play(c);
+            return;
+        }
         let Some(v) = crate::ventures::finish_on(&mut self.profile, site, f) else {
             return;
         };
@@ -240,6 +263,14 @@ impl App {
     /// 지키기 한가운데의 한 순간(H-4, 0347): 그 자리의 `herd`가 하는 중일 때만 말을 튼다(개발 지도의 지키기는 말 없이).
     pub(super) fn guard_beat(&mut self, b: crate::adventure::GuardBeat) {
         use crate::adventure::GuardBeat;
+        // 연결 자리(C-3)의 지키기가 시작됐다: 몇째 자리인가로 수수의 말.
+        if b == GuardBeat::Knot {
+            if self.world.adv.lore.stage("knots") == crate::ventures::Stage::Doing {
+                let part = crate::ventures::part(&self.profile, "knots");
+                self.play(cutscene::canopy_knot_begin(&self.world, part));
+            }
+            return;
+        }
         let doing = crate::lore::site_of(self.world.adv.region).is_some()
             && self.world.adv.lore.stage("herd") == crate::ventures::Stage::Doing;
         if !doing {
@@ -248,6 +279,7 @@ impl App {
         let c = match b {
             GuardBeat::Teach => cutscene::herd_teach(&self.world),
             GuardBeat::Together => cutscene::herd_cheer(&self.world),
+            GuardBeat::Knot => return,
         };
         self.play(c);
     }
@@ -337,9 +369,15 @@ impl App {
                 self.folk_n += 1;
                 cutscene::canopy_susu_chat(&self.world, self.folk_n - 1)
             }
+            Meet::DotoFirst => cutscene::canopy_knots_open(&self.world),
+            Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();
+            // 연결 자리가 열렸다(C-3): 첫 말뚝에 지킬 것이 선다.
+            if m == Meet::DotoFirst {
+                self.world.apply_facts();
+            }
             if self.recording() {
                 self.save_profile();
             }

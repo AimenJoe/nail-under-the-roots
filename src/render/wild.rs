@@ -499,6 +499,10 @@ pub(super) fn draw_guard(w: &World) {
         draw_cargo(w, g);
         return;
     }
+    if crate::lore::site_of(w.adv.region) == Some(crate::atlas::CANOPY) {
+        draw_knot_rope(w, g);
+        return;
+    }
     let c = g.at.round();
     // 밟힌 풀 자리 — 들쥐 그림이면 넓게(무리가 그 안에 앉는다).
     let k = if crate::art::has_hill_art() { 1.5 } else { 1.0 };
@@ -537,6 +541,34 @@ pub(super) fn draw_guard(w: &World) {
             crate::art::HILL_PUP_SIT
         };
         draw_herd(p, if i % 2 == 0 { 1.0 } else { -2.0 }, pose);
+    }
+}
+
+/// 연결 자리의 줄(M6 C-3): 말뚝 밑동에 감긴 바퀴 = 버팀(갉히면 하나씩 준다), 수수 쪽으로 늘어진 한 가닥.
+/// 송충이가 갉는 동안(`shaken`) 떨린다. 말뚝 몸은 정렬 그리기(`render/canopy.rs standing_things`).
+fn draw_knot_rope(w: &World, g: &crate::wild::Guard) {
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.0).round()
+    } else {
+        0.0
+    };
+    let c = (g.at + vec2(shake, 5.0)).round();
+    for k in 0..g.sturdy as i32 {
+        let y = c.y - k as f32 * 2.0;
+        draw_rectangle(c.x - 4.0, y, 8.0, 1.0, SACK_EDGE);
+        draw_rectangle(c.x - 3.0, y - 1.0, 6.0, 1.0, ROPE);
+    }
+    // 수수 손으로 가는 가닥(수수는 말뚝 오른쪽 아래 — `World::knot_susu`).
+    for i in 0..8 {
+        let t = i as f32 / 8.0;
+        let sag = (t * std::f32::consts::PI).sin() * 2.0;
+        draw_rectangle(
+            (c.x + 4.0 + t * 8.0).round(),
+            (c.y - 1.0 + sag).round(),
+            1.0,
+            1.0,
+            ROPE,
+        );
     }
 }
 
