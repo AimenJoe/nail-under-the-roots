@@ -3,7 +3,8 @@
 - 날짜: 2026-12-14
 - 상태: 정했다(사장 "다른 미션들은 받을수 있는거지? 수수꺼 다끝내야 다음걸 받는다면.. 문제있다. 그리고 동일 캐릭터의 미선을 해당
   캐릭터가 하러 가는것도 좀 이상한 느낌이긴 한데.. 보상도 받고.." → 두 안을 듣고 "둘 다 고치기", 2026-12-14). 0273의 "한 번에 하나"와
-  0404의 "다른 부탁이 열려 있으면 수수는 마을에 오지 않는다"를 바꾼다. 1장·공통이라 1.0.x, `release/v1.0`에 넣고 `release/v1.1`에 합친다.
+  0404의 "다른 부탁이 열려 있으면 수수는 마을에 오지 않는다"를 바꾼다. 굴에 놓을 것은 그 굴 지대에 맞는 첫 것(사장 "여러 부탁을 함께
+  받는건 얼마나 많이 동시에 받을수 있어? 꼬일수도 있어보이는데" → "넣기", 2026-12-14). 1장·공통이라 1.0.x, `release/v1.0`에 넣고 `release/v1.1`에 합친다.
 
 ## 까닭
 - 부탁은 한 번에 하나라, 수수의 부탁(첫 쉼터, 0404 전엔 보통 런으로 못 끝냄)을 들으면 다른 이웃은 부탁하지 않았다.
@@ -13,15 +14,19 @@
 ## 정한 것
 - **함께 들어 두기**: 이웃마다 자기 부탁을 연다(`quests::talk` — 그 이웃의 부탁이 열려 있으면 찾아 왔을 때 고맙다, 아니면 아직 안 들은 부탁).
   다른 이웃의 열린 부탁은 막지 않는다. 열린 부탁은 `quests::open`(여럿, 표 차례)·`is_open`. 발자국에 열린 부탁이 모두 보인다.
-- **굴에는 런마다 하나**: 열린 부탁 가운데 아직 못 찾은 첫 것(표 차례, `quests::seek`) — 런 하나에 물건을 여럿 두지 않는다(방 하나에 하나, 0273 그대로).
-- **자기 부탁은 자기 런에 없다**: `seek(기록, 걷는 캐릭터)`가 그 캐릭터 자신(모모·도토·콩이)의 부탁을 건너뛴다(`is_self`) — 다음 것을 놓는다.
+- **몇 개까지**: 따로 정한 수는 없다. 이웃마다 하나라 많아야 일곱.
+- **굴에는 런마다 하나, 그 굴에 맞는 첫 것**: 앱이 열린 부탁 가운데 아직 못 찾은 것을 모두(표 차례, `quests::seekable`) 런에 넣고
+  (`StorySeed::quests`), 굴마다 그 지대에 맞는 첫 것을 놓는다(`Story::quest_wants`). 지대가 정해진 부탁(모모·토끼풀 풀밭, 도토 뿌리,
+  콩이 깊은 곳)이 표에서 앞에 있어도 그 지대가 없는 런에서 뒤의 부탁을 막지 않는다. 하나 주우면 그 런엔 더 놓지 않는다(방 하나에 하나, 0273 그대로).
+- **자기 부탁은 자기 런에 없다**: `seekable(기록, 걷는 캐릭터)`가 그 캐릭터 자신(모모·도토·콩이)의 부탁을 건너뛴다(`is_self`) — 다음 것을 놓는다.
   듣기·돌려주기는 원래 그 캐릭터로는 못 한다(걷는 캐릭터의 마을 자리는 빈다, 0249).
 - 수수는 부탁이 끝날 때까지 늘 마을 모닥불 곁에도 온다(0404의 "다른 부탁이 열려 있으면 안 옴"을 뺌).
 - 도움말 `h_quest_d` 열한 언어를 새 규칙으로.
 - 기록 키(`quest.<id>.asked|found|done`)는 그대로 — 옛 기록도 그대로 읽힌다.
 
 ## 시험
-`requests_run_side_by_side_from_ask_to_thanks`, `own_request_is_never_in_your_own_burrow`, `susu_comes_even_while_another_request_is_open`.
+`requests_run_side_by_side_from_ask_to_thanks`, `own_request_is_never_in_your_own_burrow`, `susu_comes_even_while_another_request_is_open`,
+`first_request_that_fits_the_burrow_is_placed`.
 
 ## 되돌릴 자리
-`src/quests.rs`의 `talk`·`open`·`seek`·`is_self`, `app.rs`의 `seek(&self.profile, ch)`.
+`src/quests.rs`의 `talk`·`open`·`seekable`·`is_self`, `world/story.rs`의 `quest_wish`·`quest_wants`, `app.rs`의 `seekable(&self.profile, ch)`.

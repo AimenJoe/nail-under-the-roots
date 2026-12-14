@@ -3390,9 +3390,11 @@ mod tests {
     fn quest_item_lies_in_a_matching_burrow_apart_from_the_memory() {
         let start = |quest: Option<(u8, Option<crate::biome::Biome>)>| {
             let mut w = World::camp_start_seeded(7);
+            let mut quests = [None; crate::world::QUEST_SLOTS];
+            quests[0] = quest;
             w.story.seed(crate::world::StorySeed {
                 memory_next: Some(1),
-                quest,
+                quests,
                 ..Default::default()
             });
             w.enter_dungeon_now();
@@ -3429,6 +3431,57 @@ mod tests {
         assert!(w.story.quest_at().is_none(), "주운 뒤엔 없다");
     }
 
+    /// 들어 둔 부탁이 여럿이면(0405) 굴마다 그 지대에 맞는 첫 것이 놓인다 — 표에서 앞선, 다른 지대의 부탁이 뒤의 것을 막지 않는다.
+    /// 하나 주우면 그 런엔 더 놓지 않는다.
+    #[test]
+    fn first_request_that_fits_the_burrow_is_placed() {
+        use crate::biome::Biome;
+        let seeded = |quests: [crate::world::QuestWish; crate::world::QUEST_SLOTS]| {
+            let mut w = World::camp_start_seeded(7);
+            w.story.seed(crate::world::StorySeed {
+                quests,
+                ..Default::default()
+            });
+            w.enter_dungeon_now();
+            w
+        };
+        let biome = seeded([None; crate::world::QUEST_SLOTS]).biome;
+        let other = if biome == Biome::Deep {
+            Biome::Meadow
+        } else {
+            Biome::Deep
+        };
+        let mut q = [None; crate::world::QUEST_SLOTS];
+        q[0] = Some((2, Some(other)));
+        q[1] = Some((0, None));
+        let mut w = seeded(q);
+        let at = w
+            .story
+            .quest_at()
+            .expect("앞의 것이 다른 지대여도 뒤의 것이 놓인다");
+        assert!(
+            w.story
+                .pickups()
+                .any(|(it, _)| it == crate::world::StoryItem::Quest(0)),
+            "어느 굴이든인 뒤의 부탁"
+        );
+        // 지대가 맞으면 표 차례대로 앞의 것.
+        q[0] = Some((2, Some(biome)));
+        assert!(
+            seeded(q)
+                .story
+                .pickups()
+                .any(|(it, _)| it == crate::world::StoryItem::Quest(2)),
+            "지대가 맞으면 앞의 것"
+        );
+        // 하나 주우면 이번 런엔 더 없다.
+        w.player.pos = at;
+        assert!(w.quest_tick());
+        w.story.clear_petals();
+        w.enter_dungeon_now();
+        assert!(w.story.quest_at().is_none(), "런마다 하나");
+    }
+
     /// 이야기 물건은 상자·부술 것·기둥과 겹치지 않는다(0327 — 보물 방 가운데의 상자 위에 놓였다). 시드 여럿·굴 셋씩.
     #[test]
     fn story_items_do_not_sit_on_chests_or_props() {
@@ -3436,7 +3489,7 @@ mod tests {
             let mut w = World::camp_start_seeded(seed);
             w.story.seed(crate::world::StorySeed {
                 memory_next: Some(1),
-                quest: Some((2, None)),
+                quests: crate::world::StorySeed::one_quest(2, None),
                 ..Default::default()
             });
             for _ in 0..3 {

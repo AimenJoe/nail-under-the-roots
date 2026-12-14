@@ -3,7 +3,7 @@
 //! - **부탁**: 마을에서 그 이웃에게 말을 걸면 한 번(`talk` → `Step::Ask`). 여러 이웃의 부탁을 함께 들어 둘 수 있다
 //!   (0405, 사장 "수수꺼 다끝내야 다음걸 받는다면.. 문제있다" — 0273의 한 번에 하나를 바꿈).
 //! - **찾기**: 들은 뒤의 첫 시작 런마다, 열린 부탁 가운데 아직 못 찾은 것 하나(표 차례)를 맞는 지대의 굴(표 `biome`, 없으면 어느 굴이든)의
-//!   조용한 방에(`StoryItem::Quest`, 월드는 기록을 모른다 — 앱이 `StorySeed::quest`로 넣는다). 주우면 `found`.
+//!   조용한 방에(`StoryItem::Quest`, 월드는 기록을 모른다 — 앱이 `StorySeed::quests`로 넣는다). 주우면 `found`.
 //!   부탁한 이웃 자신으로 걷는 런에는 그 이웃의 물건을 놓지 않는다(`seek`, 0405 — 사장 "동일 캐릭터의 미션을 해당 캐릭터가 하러 가는것도 좀 이상한 느낌").
 //! - **돌려주기**: 주운 뒤 그 이웃에게 말을 걸면 고맙다는 한마디(`Step::Thanks`) → `done`, 마을에 흔적(`village::State::traces`).
 //! - **보상**: 저널 목표 `quest_<id>`(이야기 조각 `tales`). 힘이 아닌 것.
@@ -112,6 +112,7 @@ pub const ALL: [Quest; 7] = [
         thanks: |s| s.q_clover_thanks,
     },
 ];
+const _: () = assert!(ALL.len() == crate::world::QUEST_SLOTS);
 
 /// 마을 밖에서도 부탁하는 이웃(마을에 살지 않는다): 수수(첫 쉼터).
 pub fn talk_anywhere(who: Who) -> bool {
@@ -168,9 +169,16 @@ pub fn is_self(i: usize, walking: Character) -> bool {
     }
 }
 
-/// 이번 런에 굴에 놓을 것: 열린 부탁 중 아직 못 찾은 첫 것(표 차례). 걷는 캐릭터 자신의 부탁은 건너뛴다(0405).
+/// 이번 런에 굴에 놓일 수 있는 것: 열린 부탁 중 아직 못 찾은 것(표 차례). 걷는 캐릭터 자신의 부탁은 건너뛴다(0405).
+/// 굴마다 이 가운데 그 지대에 맞는 첫 것이 놓인다(`Story::quest_wants`) — 지대가 정해진 부탁이 앞에 있어도 뒤의 것을 막지 않는다.
+pub fn seekable(p: &Profile, walking: Character) -> impl Iterator<Item = usize> + '_ {
+    open(p).filter(move |&i| !p.flag(&key_of(i, FOUND)) && !is_self(i, walking))
+}
+
+/// `seekable`의 첫 것(지대를 따지지 않을 때 — 시험용).
+#[cfg(test)]
 pub fn seek(p: &Profile, walking: Character) -> Option<usize> {
-    open(p).find(|&i| !p.flag(&key_of(i, FOUND)) && !is_self(i, walking))
+    seekable(p, walking).next()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

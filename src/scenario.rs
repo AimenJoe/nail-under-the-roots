@@ -1006,7 +1006,7 @@ pub fn build(s: Scenario) -> World {
             let mut w = World::field();
             w.enter_dungeon_now();
             w.story.seed(crate::world::StorySeed {
-                quest: Some((QUEST_ITEM_SHOWN, None)),
+                quests: crate::world::StorySeed::one_quest(QUEST_ITEM_SHOWN, None),
                 ..Default::default()
             });
             w.story.place_quest(w.player.pos + vec2(-30.0, 4.0));
