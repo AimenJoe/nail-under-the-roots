@@ -50,6 +50,11 @@ pub(super) fn draw_canopy_ground(w: &World) {
     }
     let rows = wild::REGIONS[r].rows;
     draw_great_trunk(rows);
+    if r == wild::BOUGHS {
+        if let Some(n) = wild::far_nest(rows) {
+            draw_far_nest(n, w.time);
+        }
+    }
     draw_bridges(rows);
     for c in wild::cells_of(rows, wild::BASKET_MARK) {
         draw_fallen_basket(c);
@@ -168,6 +173,106 @@ fn draw_great_trunk(rows: &[&str]) {
             draw_rectangle(dl + 3.0, y, dr - dl - 6.0, 1.0, BARK_SHADE);
         }
     }
+}
+
+/// 꼭대기의 까치 둥지(가지 층에서 올려다본 것, C-2 0405): 큰 줄기 높이 걸린 삐죽삐죽한 덩어리 — 가지 엮음 세 단(큰 덩어리
+/// 하나 + 위로 삐친 가지), 철사 두 가닥, 그리고 가끔 햇빛에 번쩍하는 쇠고리 하나. 꼭대기 지도(까치 내외)가 올 때까지의 그림.
+fn draw_far_nest(c: Vec2, time: f32) {
+    // 마른 잔가지는 껍질보다 밝은 짚빛 — 어두운 줄기 위에서 덩어리로 읽힌다.
+    const TWIG: Color = Color::new(0.62, 0.50, 0.33, 1.0);
+    const TWIG_HI: Color = Color::new(0.82, 0.70, 0.47, 1.0);
+    const TWIG_DARK: Color = Color::new(0.42, 0.31, 0.20, 1.0);
+    const HOLLOW: Color = Color::new(0.27, 0.19, 0.13, 1.0);
+    const SHADOW: Color = Color::new(0.0, 0.0, 0.0, 0.35);
+    const WIRE: Color = Color::new(0.62, 0.64, 0.66, 1.0);
+    const RING: Color = Color::new(0.80, 0.78, 0.70, 1.0);
+    let (cx, cy) = (c.x.round(), c.y.round());
+    // 3/4로 본 그릇: 위는 테두리 타원(안이 어두운 우묵), 밑은 아래로 좁아지는 몸.
+    const RX: f32 = 26.0;
+    const RY: f32 = 8.0;
+    let half_at = |dy: f32| -> f32 { (RX * (1.0 - (dy / RY).powi(2)).max(0.0).sqrt()).round() };
+    // 줄기에 드리운 그늘(몸 밑으로 조금 내려서).
+    for k in 0..6 {
+        let half = (RX * (1.0 - (k as f32 / 6.0).powi(2)).sqrt()).round() - 2.0;
+        draw_rectangle(
+            cx - half + 2.0,
+            cy + 10.0 + k as f32,
+            half * 2.0,
+            1.0,
+            SHADOW,
+        );
+    }
+    // 몸(테두리 가운데 줄부터 아래로 11줄, 밑이 둥글게 좁아진다).
+    for k in 0..12 {
+        let half = (RX * (1.0 - (k as f32 / 12.0).powi(2)).sqrt()).round();
+        let col = if k >= 8 { TWIG_DARK } else { TWIG };
+        draw_rectangle(cx - half, cy + k as f32, half * 2.0, 1.0, col);
+    }
+    // 테두리 타원(위 반쪽).
+    for dy in -(RY as i32)..=0 {
+        let half = half_at(dy as f32);
+        draw_rectangle(cx - half, cy + dy as f32, half * 2.0, 1.0, TWIG);
+    }
+    // 우묵한 안(테두리 안쪽 타원 — 두꺼운 테를 남긴다: 옆 8px·위아래 4px).
+    for dy in -(RY as i32 - 4)..=(RY as i32 - 4) {
+        let half = half_at_inv(dy as f32, RY - 4.0, RX - 8.0);
+        if half > 0.0 {
+            draw_rectangle(cx - half, cy + dy as f32 - 2.0, half * 2.0, 1.0, HOLLOW);
+        }
+    }
+    // 테두리 볕(왼쪽 위 빛)과 앞 자락의 엮은 결.
+    for dx in -20..6 {
+        let dy = -half_at_inv(dx as f32, RX, RY);
+        draw_rectangle(cx + dx as f32, cy + dy, 1.0, 1.0, TWIG_HI);
+    }
+    for k in 0..10 {
+        let x = cx - 22.0 + k as f32 * 5.0;
+        let y = cy + 2.0 + (h01(k, 1, 11) * 4.0).floor();
+        for d in 0..4 {
+            let col = if d == 0 { TWIG_HI } else { TWIG_DARK };
+            draw_rectangle(x + d as f32 * 2.0, y + (d / 2) as f32, 2.0, 1.0, col);
+        }
+    }
+    // 사방으로 삐죽삐죽 나온 가지 — 둘레의 열여섯 자리에서 바깥으로.
+    for k in 0..16 {
+        let a = k as f32 / 16.0 * std::f32::consts::TAU + h01(k, 3, 7) * 0.3;
+        let (sx, sy) = (a.cos(), a.sin());
+        // 둘레(위는 테두리 타원, 아래는 몸의 둥근 밑).
+        let (ox, oy) = if sy < 0.0 {
+            (sx * RX, sy * RY)
+        } else {
+            (sx * RX, sy * 11.0)
+        };
+        let len = 4.0 + (h01(k, 5, 13) * 6.0).floor();
+        for d in 0..len as i32 {
+            let px = (cx + ox + sx * d as f32).round();
+            let py = (cy + oy + sy * d as f32 * 0.7).round();
+            let col = if d + 1 == len as i32 { TWIG_HI } else { TWIG };
+            draw_rectangle(px, py, 1.0, 1.0, col);
+        }
+    }
+    // 철사 두 가닥(엮음 사이로 비치는 잿빛).
+    draw_rectangle(cx - 17.0, cy + 3.0, 8.0, 1.0, WIRE);
+    draw_rectangle(cx + 5.0, cy + 6.0, 7.0, 1.0, WIRE);
+    // 쇠고리: 둥지 앞 자락에 반쯤 박힌 둥근 고리(가운데 빈 3×3).
+    let (rx, ry) = (cx + 11.0, cy + 1.0);
+    draw_rectangle(rx + 1.0, ry, 3.0, 1.0, RING);
+    draw_rectangle(rx + 1.0, ry + 4.0, 3.0, 1.0, RING);
+    draw_rectangle(rx, ry + 1.0, 1.0, 3.0, RING);
+    draw_rectangle(rx + 4.0, ry + 1.0, 1.0, 3.0, RING);
+    // 가끔 번쩍(4초에 한 번, 짧게): 고리 위에 흰 십자.
+    let t = (time / 4.0).fract();
+    if t < 0.08 {
+        let a = 1.0 - t / 0.08;
+        let w = Color::new(1.0, 1.0, 0.94, a);
+        draw_rectangle(rx + 2.0, ry - 3.0, 1.0, 11.0, w);
+        draw_rectangle(rx - 3.0, ry + 2.0, 11.0, 1.0, w);
+    }
+}
+
+/// 타원(반지름 `rx`·`ry`)의 위쪽 가장자리가 가로 `dx`에서 가운데 줄보다 몇 px 위인지.
+fn half_at_inv(dx: f32, rx: f32, ry: f32) -> f32 {
+    (ry * (1.0 - (dx / rx).powi(2)).max(0.0).sqrt()).round()
 }
 
 /// 밧줄 다리(지도 글자 `-`): 허공 위 한 칸 너비 — 가로 다리는 세로 판자, 세로 다리는 가로 판자. 양옆 밧줄, 밑의 허공엔 그림자.
@@ -396,39 +501,102 @@ pub(super) fn draw_climb(art: Option<&Art>, w: &World, dir: i8, clock: f32, cove
 /// 바구니지기 하미(C-1, 0384)의 대역 몸: 나노바나나 그림이 오기 전까지 코드로 그린 앉은 하늘다람쥐(발밑 `at`).
 /// 잿빛 등·크림 배·까만 큰 눈·몸 양옆의 비막 자락·등 뒤로 납작한 꼬리. 색은 모두 불투명(섞기 없음).
 pub(super) fn draw_hami_at(at: Vec2, left: bool, time: f32) {
-    const FUR: Color = Color::new(0.56, 0.54, 0.50, 1.0);
-    const FUR_DARK: Color = Color::new(0.40, 0.38, 0.35, 1.0);
-    const BELLY: Color = Color::new(0.90, 0.85, 0.74, 1.0);
+    draw_tree_folk(&HAMI, at, left, time, 0.0, false);
+}
+
+/// 나무 위에 사는 이의 털빛(대역 그림, 0384·0405).
+struct TreeFur {
+    fur: Color,
+    dark: Color,
+    belly: Color,
+}
+
+const HAMI: TreeFur = TreeFur {
+    fur: Color::new(0.56, 0.54, 0.50, 1.0),
+    dark: Color::new(0.40, 0.38, 0.35, 1.0),
+    belly: Color::new(0.90, 0.85, 0.74, 1.0),
+};
+
+/// 윗마을 사람의 털빛(`lore::Folk::Upper` 번호 — 고치자 · 끊자 · 새 길 · 아이). 그림이 올 때까지 다람쥐 무리의 대역 —
+/// 쪽마다 한눈에 갈리게 붉은 밤색 · 잿빛 · 누런 갈색, 아이는 밝은 밤색.
+const UPPER: [TreeFur; 4] = [
+    TreeFur {
+        fur: Color::new(0.66, 0.38, 0.22, 1.0),
+        dark: Color::new(0.46, 0.24, 0.14, 1.0),
+        belly: Color::new(0.94, 0.84, 0.68, 1.0),
+    },
+    TreeFur {
+        fur: Color::new(0.42, 0.42, 0.46, 1.0),
+        dark: Color::new(0.27, 0.27, 0.31, 1.0),
+        belly: Color::new(0.82, 0.80, 0.78, 1.0),
+    },
+    TreeFur {
+        fur: Color::new(0.70, 0.56, 0.32, 1.0),
+        dark: Color::new(0.50, 0.38, 0.20, 1.0),
+        belly: Color::new(0.95, 0.88, 0.70, 1.0),
+    },
+    TreeFur {
+        fur: Color::new(0.80, 0.54, 0.34, 1.0),
+        dark: Color::new(0.58, 0.36, 0.22, 1.0),
+        belly: Color::new(0.97, 0.90, 0.76, 1.0),
+    },
+];
+
+/// 윗마을 사람의 털빛(이름표·말풍선 테두리 — 대역 그림과 같은 색).
+pub fn upper_fur(k: u8) -> Color {
+    UPPER[(k as usize).min(UPPER.len() - 1)].fur
+}
+
+/// 윗마을 사람(C-2, 0405): 대역 그림. 아이(`UPPER_KID`)는 머리·몸이 세 점 낮다. 사람마다 숨 박자를 조금씩 엇갈린다.
+pub(super) fn draw_upper_at(k: u8, at: Vec2, left: bool, time: f32) {
+    let i = (k as usize).min(UPPER.len() - 1);
+    let kid = k == crate::lore::UPPER_KID;
+    draw_tree_folk(
+        &UPPER[i],
+        at,
+        left,
+        time + k as f32 * 0.9,
+        if kid { 3.0 } else { 0.0 },
+        kid,
+    );
+}
+
+/// 나무 위에 사는 이의 몸(하늘다람쥐·윗마을 사람 대역, 코드 그림): `low`만큼 머리·몸을 내려 작게(아이).
+fn draw_tree_folk(c: &TreeFur, at: Vec2, left: bool, time: f32, low: f32, kid: bool) {
     const INK: Color = Color::new(0.14, 0.12, 0.12, 1.0);
     const SHINE: Color = Color::new(0.96, 0.96, 0.92, 1.0);
     const NOSE: Color = Color::new(0.74, 0.50, 0.50, 1.0);
-    // 숨: 한 점만 위아래로(작은 그림은 반 점을 섞지 않는다).
+    let (fur, dark, belly) = (c.fur, c.dark, c.belly);
+    // 숨: 한 점만 위아래로(작은 그림은 반 점을 섞지 않는다). 아이는 깡충 — 한 점 더.
     let bob = if (time * 1.6).sin() > 0.4 { 1.0 } else { 0.0 };
+    let bob = if kid { bob * 2.0 } else { bob } - low;
     let base = vec2(at.x.round(), at.y.round());
     let r = |x: f32, y: f32, w: f32, h: f32, c: Color| {
         // x는 바라보는 쪽 기준(오른쪽이 +), 너비만큼 뒤집어 그린다.
         let x0 = if left { -x - w } else { x };
         draw_rectangle(base.x + x0, base.y + y, w, h, c);
     };
+    // 몸통 높이: 아이는 `low`만큼 짧다(발은 그대로 땅에).
+    let body_h = 8.0 - low;
     // 그림자는 공용 그림자 패스가 그린다. 꼬리(등 뒤, 몸보다 먼저): 넓고 납작하게 위로 말린다.
-    r(-8.0, -13.0 - bob, 4.0, 10.0, FUR_DARK);
-    r(-7.0, -14.0 - bob, 3.0, 11.0, FUR);
-    r(-9.0, -11.0 - bob, 1.0, 6.0, FUR_DARK);
+    r(-8.0, -13.0 - bob, 4.0, 10.0 - low, dark);
+    r(-7.0, -14.0 - bob, 3.0, 11.0 - low, fur);
+    r(-9.0, -11.0 - bob, 1.0, 6.0 - low.min(3.0), dark);
     // 몸통과 비막 자락(양옆으로 늘어진 얇은 막).
-    r(-5.0, -9.0 - bob, 10.0, 8.0, FUR);
-    r(-6.0, -7.0 - bob, 1.0, 5.0, FUR_DARK);
-    r(5.0, -7.0 - bob, 1.0, 5.0, FUR_DARK);
-    r(-2.0, -8.0 - bob, 5.0, 6.0, BELLY);
+    r(-5.0, -9.0 - bob, 10.0, body_h, fur);
+    r(-6.0, -7.0 - bob, 1.0, (5.0 - low).max(2.0), dark);
+    r(5.0, -7.0 - bob, 1.0, (5.0 - low).max(2.0), dark);
+    r(-2.0, -8.0 - bob, 5.0, (6.0 - low).max(2.0), belly);
     // 발.
-    r(-4.0, -1.0, 3.0, 1.0, FUR_DARK);
-    r(1.0, -1.0, 3.0, 1.0, FUR_DARK);
+    r(-4.0, -1.0, 3.0, 1.0, dark);
+    r(1.0, -1.0, 3.0, 1.0, dark);
     // 머리: 몸보다 조금 앞으로, 둥글게.
-    r(-3.0, -15.0 - bob, 8.0, 6.0, FUR);
-    r(-2.0, -16.0 - bob, 6.0, 1.0, FUR);
-    r(-2.0, -18.0 - bob, 2.0, 2.0, FUR_DARK);
-    r(3.0, -18.0 - bob, 2.0, 2.0, FUR_DARK);
-    r(0.0, -11.0 - bob, 5.0, 2.0, BELLY);
-    // 큰 눈(밤에 다니는 다람쥐): 까만 점 둘 + 반짝 하나, 깜빡임.
+    r(-3.0, -15.0 - bob, 8.0, 6.0, fur);
+    r(-2.0, -16.0 - bob, 6.0, 1.0, fur);
+    r(-2.0, -18.0 - bob, 2.0, 2.0, dark);
+    r(3.0, -18.0 - bob, 2.0, 2.0, dark);
+    r(0.0, -11.0 - bob, 5.0, 2.0, belly);
+    // 큰 눈: 까만 점 둘 + 반짝 하나, 깜빡임.
     let blink = (time * 0.7).fract() > 0.96;
     if blink {
         r(0.0, -13.0 - bob, 2.0, 1.0, INK);

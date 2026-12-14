@@ -184,6 +184,8 @@ pub enum AdvEvent {
     SeepOpen,
     /// 수관 마을 밑동에 닿았다(C-1, 0384 — 물가 숲을 풀었고 `fall`은 아직): 앱이 `fall`을 시작하고 하미의 장면을 튼다.
     CanopyArrive,
+    /// 가지 층 광장에 닿았다(C-2, 0405 — `fall`은 끝, `quarrel`은 아직): 앱이 `quarrel`을 시작하고 다투는 마을 장면을 튼다.
+    CanopyPlaza,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.

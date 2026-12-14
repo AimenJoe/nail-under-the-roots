@@ -194,6 +194,10 @@ pub enum Cue {
     Climb,
     /// 물문을 낸다(W-7, 0374 — `World::open_gate`): 물소리·물보라, 서쪽 못가의 물이 빠지기 시작한다.
     Gate,
+    /// 나무껍질이 안에서부터 뚫린다(C-2, 0405): 줄기 곁에서 나무 부스러기가 튀고 쿵 — 수수가 파고 나온다.
+    BarkBurst,
+    /// 꼭대기의 까치 둥지에서 뭔가 햇빛에 번쩍(C-2 끝, 0405): 반짝임과 '팅' — `quarrel`을 끝내는 `Fact::NestSeen`.
+    NestGlint,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -804,6 +808,8 @@ impl World {
             Cue::Boat => self.take_boat(),
             Cue::Climb => self.climb_weir(),
             Cue::Gate => self.open_gate(false),
+            Cue::BarkBurst => self.bark_burst(at),
+            Cue::NestGlint => self.nest_glint(at),
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 for k in 0..10 {

@@ -309,6 +309,8 @@ pub struct World {
     pub air_fall: Option<f32>,
     /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
     pub canopy_told: bool,
+    /// 이 월드에서 `CanopyPlaza`를 냈다(C-2, 0405 — 한 번만).
+    pub plaza_told: bool,
     /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
     pub nest: Option<crate::wild::Nest>,
     /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
@@ -493,6 +495,7 @@ impl World {
             aboard: false,
             air_fall: None,
             canopy_told: false,
+            plaza_told: false,
             yard: None,
             keeper: None,
             lodge: None,
@@ -631,6 +634,7 @@ impl World {
         self.ledge_falls(&mut deaths);
         self.air_falls(dt);
         self.canopy_tick();
+        self.plaza_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

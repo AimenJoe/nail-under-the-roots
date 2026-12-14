@@ -223,7 +223,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 144] = [
+pub const LIST: [Entry; 146] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1227,6 +1227,20 @@ pub const LIST: [Entry; 144] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 다투는 마을(C-2)",
+        desc: "가지 층에 처음 선 기록(`fall` 끝), 줄기 문 앞에서 — 광장에 윗마을 사람 셋이 세 무리로(붉은 밤색 = 고치자 · 잿빛 = 끊자 · 누런 갈색 = 새 길, 코드 대역 그림), 서쪽 구석에 모모와 작은 아이, 줄기 곁에 하미. 1초쯤 서 있으면 C-2 「다투는 마을」: 세 쪽이 다투다 아이의 \"조개 받기로 했는데\"에 멈춘다 → 모모 \"이번에도 내가 먼저네\" → 줄기 껍질이 안에서부터 뚫리고(부스러기·쿵) 수수가 나온다 → \"나무는 파는 게 아니라더라\" → 쇠고리가 없다 → 카메라가 줄기 위로 올라가 큰 둥지에서 뭔가 번쩍(`quarrel` 끝). 확인: 세 쪽이 이름표·털빛으로 갈려 읽히는지, 수수가 뚫고 나오는 순간이 웃긴지, 둥지가 '저기 가야겠다'로 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_canopy_plaza),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 다투는 마을 뒤",
+        desc: "C-2를 본 기록(`quarrel` 끝), 줄기 문 앞에서 — 수수가 줄기 곁 뚫은 자리에 서 있다. 말을 걸면: 세 쪽은 저마다 속말(고치자 \"고리만 있으면\" · 끊자 \"겁나서 한 말\" · 새 길 \"길은 많을수록\"), 아이는 조개, 모모·수수·하미는 차례로 두 마디. 줄기 위 둥지는 4초에 한 번 쇠고리가 번쩍. 확인: 다툼이 누구도 틀리지 않게 읽히는지, 다음(연결 자리 셋 · 까치)을 기다리게 되는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_canopy_quarreled),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1511,6 +1525,20 @@ fn prep_c2_water_home(p: &mut crate::profile::Profile) {
 fn prep_c2_canopy_fall(p: &mut crate::profile::Profile) {
     prep_c2_water_home(p);
     crate::ventures::start(p, crate::ventures::get("fall").unwrap());
+}
+
+/// 가지 층에 처음 선 기록(`fall` 끝, C-2 앞 — 0405).
+fn prep_c2_canopy_plaza(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_fall(p);
+    crate::ventures::finish(p, crate::ventures::get("fall").unwrap());
+}
+
+/// C-2를 본 기록(`quarrel` 끝).
+fn prep_c2_canopy_quarreled(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_plaza(p);
+    let q = crate::ventures::get("quarrel").unwrap();
+    crate::ventures::start(p, q);
+    crate::ventures::finish(p, q);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

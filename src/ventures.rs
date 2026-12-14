@@ -22,6 +22,8 @@ pub enum Fact {
     Climbed,
     /// 줄기 속 옛길로 올라 가지 층(윗마을)에 섰다(수관 마을 `fall` 끝, C-1, 0384).
     Boughs,
+    /// 가지 층 광장에서 다들 위를 올려다봤다 — 꼭대기의 까치 둥지에 뭔가 번쩍(수관 마을 `quarrel` 끝, C-2, 0405).
+    NestSeen,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -42,7 +44,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 13] = [
+pub const VENTURES: [Venture; 14] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -171,6 +173,17 @@ pub const VENTURES: [Venture; 13] = [
         site: CANOPY,
         after: Some("pillar"),
         ends: Some(Fact::Boughs),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 다투는 마을(C-2, 0405): 가지 층 광장에 닿으면 세 쪽(고치자 · 끊자 · 새 길)의 말을 듣는다 → 수수가 줄기를 파고 온다 →
+    // 쇠고리가 없다 → 다들 꼭대기를 올려다본다(장면의 끝이 `Cue::NestGlint` → `Fact::NestSeen`).
+    Venture {
+        id: "quarrel",
+        site: CANOPY,
+        after: Some("fall"),
+        ends: Some(Fact::NestSeen),
         keeper: false,
         reveals: &[],
         opens: &[],

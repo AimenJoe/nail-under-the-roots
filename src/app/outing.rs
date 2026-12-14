@@ -205,6 +205,20 @@ impl App {
         self.play(cutscene::canopy_fall(&self.world));
     }
 
+    /// 가지 층 광장에 닿았다(C-2, 0405): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
+    /// `Fact::NestSeen`을 내 `quarrel`을 끝낸다.
+    pub(super) fn canopy_plaza(&mut self) {
+        let Some(v) = crate::ventures::get("quarrel") else {
+            return;
+        };
+        if !crate::ventures::start(&mut self.profile, v) {
+            return;
+        }
+        self.sync_lore();
+        self.save_progress(true);
+        self.play(cutscene::canopy_quarrel(&self.world));
+    }
+
     /// 기다리는 주인 앞(싸움터 안)에 섰다(H-5, 0349 · W-6, 0373): 장면을 짓고, 그 자리의 주인 일(`stork`·`beaver`)을
     /// 시작한다 — 장면이 끝나면 주인이 깬다(`World::keeper_tick`).
     pub(super) fn keeper_near(&mut self) {
@@ -313,6 +327,15 @@ impl App {
             Meet::HamiChat => {
                 self.folk_n += 1;
                 cutscene::canopy_hami_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::UpperChat(k) => cutscene::canopy_upper_chat(&self.world, k),
+            Meet::MomoCanopy => {
+                self.folk_n += 1;
+                cutscene::canopy_momo_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::SusuChat => {
+                self.folk_n += 1;
+                cutscene::canopy_susu_chat(&self.world, self.folk_n - 1)
             }
         };
         if crate::lore::record_meet(&mut self.profile, m) {

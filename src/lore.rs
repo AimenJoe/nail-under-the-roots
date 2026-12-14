@@ -28,7 +28,18 @@ pub enum Folk {
     Kongi,
     /// 하미(M6 수관 마을, C-1 — 0384): 바구니지기 하늘다람쥐. 밑동에 닿으면 줄기를 타고 내려와 끊어진 줄을 말한다.
     Hami,
+    /// 윗마을 사람(C-2 `quarrel`, 0405 — 이름 없이 한두 마디): 0 고치자 쪽 · 1 끊자 쪽 · 2 새 길 쪽 · 3 아이.
+    /// 그림이 오기 전까지 코드로 그린 대역(`render/canopy.rs draw_upper_at`).
+    Upper(u8),
+    /// 수수(C-2, 0405): 줄기 껍질을 안에서부터 파고 가지 층 광장에 올라왔다(`quarrel` 뒤 줄기 곁에). 줄은 꼬지만 쇠고리가 없다.
+    Susu,
 }
+
+/// 윗마을의 세 쪽과 아이(`Folk::Upper`의 번호).
+pub const UPPER_FIX: u8 = 0;
+pub const UPPER_CUT: u8 = 1;
+pub const UPPER_PATH: u8 = 2;
+pub const UPPER_KID: u8 = 3;
 
 /// 읽을 것 하나(S5 "손"): 곁에서 버튼 → 포포가 병의 물로 손을 적시고 만진다(`World::begin_read`).
 pub struct Read {
@@ -168,7 +179,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 18] = [
+pub const STANDS: [Stand; 25] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -286,12 +297,58 @@ pub const STANDS: [Stand; 18] = [
         mark: KONGI_STEP,
         here: |l| l.stage("weir") >= Stage::Doing,
     },
-    // 하미(C-1, 0384): 밑동에 닿아 `fall`이 시작되면 줄기를 타고 내려와 떨어진 바구니 곁에 선다.
+    // 하미(C-1, 0384): 밑동에 닿아 `fall`이 시작되면 줄기를 타고 내려와 떨어진 바구니 곁에 선다. 가지 층에 오르면(`fall` 끝)
+    // 먼저 올라가 광장의 줄기 곁에(C-2, 0405).
     Stand {
         who: Folk::Hami,
         site: CANOPY,
         mark: 'A',
-        here: |l| l.stage("fall") >= Stage::Doing,
+        here: |l| l.stage("fall") == Stage::Doing,
+    },
+    Stand {
+        who: Folk::Hami,
+        site: CANOPY,
+        mark: 'Z',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    // 가지 층 광장(C-2, 0405): 세 쪽이 다투고, 서쪽 구석에서 모모가 아이에게 뒷발차기를 보여 준다. 다툰 뒤에도 그 자리
+    // (`regions.md` "세 쪽은 여전히 투닥거리지만" — 풀린 뒤의 모습은 `lift`에서).
+    Stand {
+        who: Folk::Upper(UPPER_FIX),
+        site: CANOPY,
+        mark: 'L',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Upper(UPPER_CUT),
+        site: CANOPY,
+        mark: 'O',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Upper(UPPER_PATH),
+        site: CANOPY,
+        mark: 'Q',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Upper(UPPER_KID),
+        site: CANOPY,
+        mark: 'J',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Momo,
+        site: CANOPY,
+        mark: 'C',
+        here: |l| l.stage("fall") == Stage::Done,
+    },
+    // 수수(C-2 뒤): 뚫고 나온 줄기 곁에서 줄을 꼰다.
+    Stand {
+        who: Folk::Susu,
+        site: CANOPY,
+        mark: 'W',
+        here: |l| l.stage("quarrel") == Stage::Done,
     },
 ];
 
@@ -605,8 +662,14 @@ pub enum Meet {
     GateChat(Folk),
     /// 길머리의 콩이·보리·라미(W-9, 0374): 돌아온 길머리. 기록 `WATER_HOME_KEY`.
     WaterHome,
-    /// 밑동의 하미(C-1 뒤, 0384): 짧은 한마디(차례로).
+    /// 밑동의 하미(C-1 뒤, 0384)·광장의 하미(C-2 뒤, 0405): 짧은 한마디(차례로 — 자리마다 다른 줄).
     HamiChat,
+    /// 광장의 윗마을 사람(C-2, 0405): 저마다 한마디(쪽마다 — 다투기 전이면 다투는 말, 뒤면 속말).
+    UpperChat(u8),
+    /// 광장의 모모(C-2, 0405): 아이들과 노는 중(차례로).
+    MomoCanopy,
+    /// 줄기 곁의 수수(C-2 뒤, 0405): 줄을 꼬며(차례로).
+    SusuChat,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -635,11 +698,19 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     if who == Folk::Hami {
         return Meet::HamiChat;
     }
+    match who {
+        Folk::Upper(k) => return Meet::UpperChat(k),
+        Folk::Susu => return Meet::SusuChat,
+        Folk::Momo if site == Some(CANOPY) => return Meet::MomoCanopy,
+        _ => {}
+    }
     let back = l.stage("mark") == Stage::Done;
     match who {
         Folk::Miru => Meet::MiruChat,
         Folk::Daru => Meet::DaruChat,
         Folk::Hami => Meet::HamiChat,
+        Folk::Upper(k) => Meet::UpperChat(k),
+        Folk::Susu => Meet::SusuChat,
         Folk::Kongi => Meet::KongiStep,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
@@ -666,6 +737,9 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::DaruChat
         | Meet::GateChat(_)
         | Meet::HamiChat
+        | Meet::UpperChat(_)
+        | Meet::MomoCanopy
+        | Meet::SusuChat
         | Meet::KongiStep => return false,
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::MiruFirst => ("dry", true),

@@ -716,6 +716,12 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     super::canopy::draw_hami_at(at, left, w.time);
                     return;
                 }
+                // 윗마을 사람(C-2, 0405): 그림이 오기 전까지 코드로 그린 대역 — 쪽마다 털빛, 아이는 작다.
+                crate::lore::Folk::Upper(k) => {
+                    super::canopy::draw_upper_at(k, at, left, w.time);
+                    return;
+                }
+                crate::lore::Folk::Susu => art::SUSU_ROW,
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo

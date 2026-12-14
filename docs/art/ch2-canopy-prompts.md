@@ -14,6 +14,7 @@
 | 3 | 고른 안으로 하미 시트·걷기 영상·캐릭터 시트·초상화 넷 · 까치 시트 둘·캐릭터 시트·초상화 넷 | 고른 안 | `sprites/hami_v1.png`·`hami_walk_v1.gif`·`sheets/hami.png`·`sheets/hami_portraits_v1.png` · `sprites/magpie_v1.png`·`magpie_v1b.png`·`sheets/magpies.png`·`sheets/magpie_portraits_v1.png` | 물가의 미루·다루와 같은 길 — 프롬프트는 고른 뒤 이 문서 3장에 |
 | 4 | 수관의 것 세 장(큰 것 다섯 · 다리와 연결 자리 다섯 · 작은 것 다섯) | `sprites/ref/ref_hub_style.png` | `sprites/canopy_big_v1.png`·`canopy_rope_v1.png`·`canopy_small_v1.png` | 물가 `water_ai.py`와 같은 틀(`canopy_ai.py`) |
 | 5 | 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) | 없음(사람 없는 풍경) | `illust/canopy_top.png` | `ai_illust.py` `AI_SCENES` |
+| 6 | 윗마을 사람 넷(고치자 쪽 · 끊자 쪽 · 새 길 쪽 · 아이) 한 장 — 다투는 마을 C-2(0406) | `sprites/ref/ref_redo_style.png` · 하미 시트 `sprites/hami_v1.png`(같은 마을 사람으로) | `sprites/upper_folk_v1.png` | `neighbors_ai.py` 한 줄씩(32칸) → `render/canopy.rs draw_upper_at`의 코드 대역을 바꾼다 |
 | — | 수수 동행 · 도토 길잡이 | 없음 — 지금 `susu.png`(걷기 넷 있음)·`doto.png`를 쓴다 | | |
 
 타일(가지 바닥의 나무껍질·그 아래 아득한 숲·줄기 속)은 먼저 코드로 짜 보고(`terrain.rs`), 모자라면 그때 목록을 낸다.
@@ -406,3 +407,29 @@ Layout: a landscape game screen. The important things sit in the upper two-third
 There are no violet threads anywhere in this scene. There are no characters in this image.
 Scene: The view from the very top of a giant tree, looking out and down over a sea of green treetops that rolls away to the horizon in soft layers. In the bottom third, the closest thing is the rounded top of the tree itself: a broad, calm crown of big leaves and the edge of a messy magpie nest of grey sticks in one bottom corner, simple and soft, because a text box covers it. In the far left distance, a gentle sunny hill with tall golden grass under a wide sky. In the middle distance on the right, a glint of a winding river and a still pond flashing silver light between the trees. And in the very middle of the forest, framed between the treetops, one round open clearing whose color is clearly different from everything around it: a soft rust-red and pale gold ring of overgrown old garden, with a faint circle of tumbled grey stone wall barely showing through the plants, quiet and a little mysterious. A few small birds far away. Late afternoon gold light, long soft shadows across the treetops. A clean, wordless illustration that fills the frame edge to edge. Aspect ratio 16:9.
 ```
+
+## 6. 윗마을 사람 넷 → `sprites/upper_folk_v1.png`
+다투는 마을 C-2(0406)의 세 무리와 아이. 지금은 하미와 같은 코드 몸에 털빛만 다른 대역이다. 게임 칸 32(어른 키 약 24px, 아이 약 18px).
+새 대화. 첨부: ① `sprites/hami_v1.png`(같은 마을의 하늘다람쥐 — 몸 꼴·크기 기준) ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Draw four NEW flying squirrel villagers who live in the same tree village as the flying squirrel in the first
+attached image, as a pixel art sprite sheet in EXACTLY the pixel style of the second attached image (chunky pixels,
+dark plum 1px outline, soft 3-4 tone shading, light from the top-left). The second image is only a style reference:
+do not draw those animals. Keep the same body plan as the first image (HUGE round dark eyes with a white highlight,
+soft round head, small rounded ears, a loose furry gliding membrane at the sides, a wide flat fluffy tail, no mouth
+line), but make each villager clearly different from Hami and from each other by FUR COLOR and ONE big prop, drawn
+THICK (2-3 pixel blocks) because the game shrinks the sheet a lot:
+(A) "Fix it" adult: warm reddish-chestnut fur, cream belly, a coil of new rope over one shoulder and a wooden mallet.
+(B) "Cut it off" adult: cool ash-grey fur, white belly, arms crossed, a small pair of shears hanging at the hip.
+(C) "New path" adult: yellow-brown fur, pale belly, a long thin stick used to point at branches, held upright.
+(D) a child: light chestnut fur, much smaller (about three quarters the height of the adults), a tiny seashell
+    on a string around the neck.
+Never green as the main color (the ground is green moss); brown fur must be clearly lighter or redder than dark bark.
+
+4 rows x 3 frames (one row per villager, A to D from top to bottom), evenly spaced on a solid magenta background
+(#FF00FF), no text, no grid lines, no shadows, no ground, no branches, no effects. Every frame the same pixel block
+size, facing right in a 3/4 top-down view, feet on the same baseline.
+Each row: (1) idle standing; (2) idle breathing: body 1 pixel lower; (3) arguing: one paw raised, mouth-less but
+clearly speaking up (for the child: looking up, holding the shell).
+```
+

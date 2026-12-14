@@ -21,6 +21,7 @@ use crate::world::{self, FxKind, World};
 mod actors;
 pub mod atlas;
 mod canopy;
+pub use canopy::upper_fur;
 mod deep;
 mod descent;
 mod fx;

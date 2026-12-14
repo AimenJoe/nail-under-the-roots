@@ -3242,3 +3242,94 @@ fn longhorn_shoves_three_cells_and_its_rear_is_soft() {
     assert_eq!(blow(&mut w, vec2(-12.0, 0.0)), 1, "앞");
     assert_eq!(blow(&mut w, vec2(12.0, 0.0)), t::LONGHORN_REAR_MUL, "뒤");
 }
+
+/// 다투는 마을(C-2, 0405): `fall`이 끝난 기록으로 가지 층 광장 곁에 서면 `CanopyPlaza`가 한 번(그 전엔 없다), 광장엔 세 쪽·아이·
+/// 모모·하미가 서고 수수는 아직이다. 둥지의 번쩍(`Cue::NestGlint`)이 `Fact::NestSeen`을 내 `quarrel`을 끝내면 수수가 줄기 곁에 선다.
+#[test]
+fn plaza_starts_the_quarrel_once_and_the_nest_glint_ends_it() {
+    use crate::adventure::AdvEvent;
+    use crate::lore::{Folk, Lore};
+    use crate::ventures::{self, Fact, Stage};
+    let run = |w: &mut World, secs: f32| {
+        for _ in 0..(secs / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+    };
+    let plaza = |w: &World| {
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::CanopyPlaza)
+            .count()
+    };
+    let mut p = crate::profile::Profile::default();
+    for id in ["pillar", "fall"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+    }
+    // `fall`을 하는 중(가지 층에 막 선 때): 광장 장면은 아직.
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    run(&mut w, t::CANOPY_ARRIVE_WAIT + 1.0);
+    assert_eq!(plaza(&w), 0);
+    // 끝난 뒤: 한 번.
+    for id in ["pillar", "fall"] {
+        ventures::finish(&mut p, ventures::get(id).unwrap());
+    }
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    run(&mut w, t::CANOPY_ARRIVE_WAIT + 2.0);
+    assert_eq!(plaza(&w), 1);
+    let here: Vec<Folk> = w.folk_here().into_iter().map(|(f, _)| f).collect();
+    for f in [
+        Folk::Upper(0),
+        Folk::Upper(1),
+        Folk::Upper(2),
+        Folk::Upper(3),
+        Folk::Momo,
+        Folk::Hami,
+    ] {
+        assert!(here.contains(&f), "{f:?}가 광장에");
+    }
+    assert!(!here.contains(&Folk::Susu), "수수는 장면 뒤에");
+    // 둥지는 줄기 위, 지도 안(카메라가 갈 수 있는 곳).
+    let nest = w.far_nest_at().expect("가지 층엔 둥지가 보인다");
+    assert!(nest.y > 0.0 && nest.y < 9.0 * 16.0, "{nest:?}");
+    // 앱이 시작하고, 장면 끝의 번쩍이 끝낸다.
+    ventures::start(&mut p, ventures::get("quarrel").unwrap());
+    w.adv.lore = Lore::of(&p);
+    w.cue(Cue::NestGlint, nest);
+    assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::NestSeen)));
+    assert!(ventures::finish_on(&mut p, crate::atlas::CANOPY, Fact::NestSeen).is_some());
+    assert_eq!(Lore::of(&p).stage("quarrel"), Stage::Done);
+    w.adv.lore = Lore::of(&p);
+    assert!(w.folk_here().iter().any(|(f, _)| *f == Folk::Susu));
+    // 다른 층(밑동)엔 둥지도 광장 장면도 없다.
+    let mut w = World::wild(crate::wild::CANOPY_ROOT, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    assert!(w.far_nest_at().is_none());
+    run(&mut w, t::CANOPY_ARRIVE_WAIT + 1.0);
+    assert_eq!(plaza(&w), 0);
+}
+
+/// 광장 사람에게 말을 걸면(C-2, 0405): 세 쪽·아이는 저마다, 수관 마을의 모모는 놀이 중 — 언덕의 갈래(원정대 귀환 등)로 새지 않는다.
+#[test]
+fn plaza_folk_talk_their_own_lines() {
+    use crate::lore::{meet, record_meet, Folk, Lore, Meet};
+    let mut p = crate::profile::Profile::default();
+    for id in ["tracks", "herd", "stork", "mark"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let l = Lore::of(&p);
+    let canopy = Some(crate::atlas::CANOPY);
+    assert_eq!(meet(Folk::Momo, canopy, &l), Meet::MomoCanopy);
+    for k in 0..4 {
+        assert_eq!(meet(Folk::Upper(k), canopy, &l), Meet::UpperChat(k));
+    }
+    assert_eq!(meet(Folk::Susu, canopy, &l), Meet::SusuChat);
+    for m in [Meet::MomoCanopy, Meet::UpperChat(0), Meet::SusuChat] {
+        assert!(!record_meet(&mut p, m), "{m:?}는 기록을 바꾸지 않는다");
+    }
+}

@@ -16,7 +16,10 @@ mod canopy;
 mod hill;
 mod prologue;
 mod water;
-pub use canopy::{fall as canopy_fall, hami_chat as canopy_hami_chat};
+pub use canopy::{
+    fall as canopy_fall, hami_chat as canopy_hami_chat, momo_chat as canopy_momo_chat,
+    quarrel as canopy_quarrel, susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
+};
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
     charm_found as hill_charm_found, dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open,
@@ -1064,6 +1067,8 @@ pub enum Speaker {
     Daru,
     /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6 C-1 — 0384). 몸은 월드가 그린다, 초상화는 아직 없다(색 네모).
     Hami,
+    /// 윗마을 사람(C-2, 0405 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
+    Upper(u8),
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1118,6 +1123,16 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
         Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
         Speaker::Hami => story_actor(i18n::s().name_hami, HAMI_FUR),
+        Speaker::Upper(k) => {
+            let s = i18n::s();
+            let name = match k {
+                crate::lore::UPPER_FIX => s.name_upper_fix,
+                crate::lore::UPPER_CUT => s.name_upper_cut,
+                crate::lore::UPPER_PATH => s.name_upper_path,
+                _ => s.name_upper_kid,
+            };
+            story_actor(name, crate::render::upper_fur(k))
+        }
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {

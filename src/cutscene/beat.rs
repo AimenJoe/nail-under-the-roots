@@ -40,6 +40,19 @@ pub(super) fn scene(w: &World, beats: Vec<Beat>) -> Cutscene {
     Cutscene::new(actors, steps)
 }
 
+/// `scene`이 그 화자에게 줄 배우 번호(배우 0은 플레이어, 나머지는 처음 말하는 차례) — 말하기 전에 몸을 세울 때(`Step::Show`).
+pub(super) fn actor_of(beats: &[Beat], who: Speaker) -> usize {
+    let mut order = vec![Speaker::Nail];
+    for b in beats {
+        if let Beat::Say(w, ..) = b {
+            if !order.contains(w) {
+                order.push(*w);
+            }
+        }
+    }
+    order.iter().position(|s| *s == who).unwrap_or(0)
+}
+
 /// 나일을 그 자리로 옮긴다: 어두운 동안이면 순간 이동, 밝으면 걷는다.
 pub(super) fn walk(to: Vec2, speed: f32) -> Beat {
     Beat::Do(Step::Move {

@@ -11,6 +11,9 @@ use crate::wild;
 /// 떨어질 때 흩날리는 잎.
 const LEAF: Color = Color::new(0.42, 0.62, 0.30, 1.0);
 const LEAF_DARK: Color = Color::new(0.28, 0.46, 0.24, 1.0);
+/// 뚫린 나무껍질의 부스러기와 먼지(C-2).
+const BARK: Color = Color::new(0.48, 0.34, 0.22, 1.0);
+const BARK_DUST: Color = Color::new(0.70, 0.60, 0.46, 1.0);
 
 impl World {
     /// 길목이 수관 마을의 층 사이면 오르내리는 전환, 아니면 그냥 어두워졌다 밝아지는 전환.
@@ -55,6 +58,73 @@ impl World {
             }
             _ => {}
         }
+    }
+
+    /// 다투는 마을(C-2, 0405): `fall`이 끝났고 `quarrel`은 아직인데 가지 층 광장(세 무리가 선 곳 — 지도의 `P`) 곁에
+    /// 둘레를 볼 틈만큼 서 있으면 `CanopyPlaza` 한 번(앱이 `quarrel`을 시작하고 장면을 튼다).
+    pub(super) fn plaza_tick(&mut self) {
+        use crate::ventures::Stage;
+        if self.plaza_told
+            || self.adv.place != Place::Wild
+            || self.adv.fade.is_some()
+            || self.adv.region != Some(wild::BOUGHS)
+            || self.adv.lore.stage("fall") != Stage::Done
+            || self.adv.lore.stage("quarrel") != Stage::NotYet
+            || self.time - self.here_since <= t::CANOPY_ARRIVE_WAIT
+        {
+            return;
+        }
+        let Some(plaza) = self.plaza_at() else {
+            return;
+        };
+        if self.player.pos.distance(plaza) < t::PLAZA_NEAR {
+            self.plaza_told = true;
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::CanopyPlaza);
+        }
+    }
+
+    /// 가지 층 광장 한가운데(지도의 `P` — 들어선 자리로도 쓰는 글자라 `wild_marks`에는 없다, 가지 층에서만).
+    pub(crate) fn plaza_at(&self) -> Option<Vec2> {
+        if self.adv.region != Some(wild::BOUGHS) {
+            return None;
+        }
+        wild::cells_of(wild::REGIONS[wild::BOUGHS].rows, 'P')
+            .first()
+            .copied()
+    }
+
+    /// 꼭대기의 까치 둥지가 보이는 자리(가지 층에서만): 큰 줄기 윗끝 가운데에서 `NEST_RISE` 위 — 그림
+    /// (`render/canopy.rs draw_far_nest`)과 C-2의 카메라·반짝임이 같이 쓴다.
+    pub(crate) fn far_nest_at(&self) -> Option<Vec2> {
+        if self.adv.region != Some(wild::BOUGHS) {
+            return None;
+        }
+        wild::far_nest(wild::REGIONS[wild::BOUGHS].rows)
+    }
+
+    /// 나무껍질이 안에서부터 뚫린다(`Cue::BarkBurst`, C-2): 나무 부스러기·쿵.
+    pub(super) fn bark_burst(&mut self, at: Vec2) {
+        self.juice.audio.play(sfx::Id::Burrow);
+        self.juice.audio.play(sfx::Id::Rumble);
+        self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+        clods(&mut self.juice.fx, at, 10, BARK, 70.0);
+        puff(&mut self.juice.fx, at, 5, BARK_DUST, 8.0, 0.7);
+    }
+
+    /// 꼭대기의 둥지에서 뭔가 번쩍(`Cue::NestGlint`, C-2 끝): 반짝임 + '팅', 그리고 `quarrel`을 끝내는 `Fact::NestSeen`.
+    pub(super) fn nest_glint(&mut self, at: Vec2) {
+        self.juice.audio.play(sfx::Id::Glint);
+        for k in 0..5 {
+            let ang = k as f32 / 5.0 * std::f32::consts::TAU;
+            let mut g = glint(at + vec2(ang.cos() * 6.0, ang.sin() * 4.0), WHITE, 0.6);
+            g.time = -0.08 * k as f32;
+            self.juice.fx.push(g);
+        }
+        self.adv.events.push(crate::adventure::AdvEvent::Venture(
+            crate::ventures::Fact::NestSeen,
+        ));
     }
 
     /// 몸이 공중에 떠 있는 동작(뛰기·내려앉기) 중이면 허공을 건너도 떨어지지 않는다.
