@@ -197,6 +197,8 @@ pub enum AdvEvent {
     LostSeed,
     /// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 앱이 `errands::SURVEY_ASK`를 적고 포포가 말을 꺼낸다.
     SurveyOpen,
+    /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
+    DrainFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
 }

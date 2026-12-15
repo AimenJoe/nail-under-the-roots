@@ -686,3 +686,114 @@ pub(super) fn draw_slime(s: &crate::world::Slime) {
 
 const SLIME: Color = Color::new(0.74, 0.78, 0.84, 1.0);
 const SLIME_EDGE: Color = Color::new(0.50, 0.54, 0.62, 1.0);
+
+/// 땅속 물길 어귀(숨은 길 0429, 임시 코드 그림): 정원 도랑의 큰 물길 서쪽 끝(벽에 판 돌 바닥의 둥근 구멍 — 땅 밑으로)과
+/// 나루 못 남서쪽 기슭(남쪽 벽 앞면에 난 돌 아치). 바닥엔 젖은 자국. 불투명 색만.
+pub(super) fn draw_drains(w: &World) {
+    let Some(r) = w.adv.region else {
+        return;
+    };
+    let rows = crate::wild::REGIONS[r].rows;
+    if r == crate::wild::DITCH {
+        let cells = crate::wild::cells_of(rows, crate::errands::DRAIN_DITCH);
+        if let Some(top) = cells.iter().map(|c| c.y).reduce(f32::min) {
+            let bottom = cells.iter().map(|c| c.y).fold(top, f32::max);
+            let x = cells[0].x.round();
+            let cy = ((top + bottom) / 2.0).round();
+            // 물길 끝의 돌 바닥(벽에 판 자리 — 위·아래·서쪽 테두리).
+            let (y0, y1) = (top - 8.0, bottom + 8.0);
+            rect(x - 9.0, y0 - 1.0, 18.0, y1 - y0 + 2.0, OUTLINE);
+            rect(x - 8.0, y0, 17.0, y1 - y0, STONE);
+            rect(x - 8.0, y0, 17.0, 1.0, STONE_LIT);
+            let mut y = y0 + 5.0;
+            while y < y1 - 2.0 {
+                rect(x - 8.0, y, 17.0, 1.0, STONE_DARK);
+                y += 7.0;
+            }
+            // 땅 밑으로 내려가는 둥근 구멍(위 안쪽은 그늘, 아래 입술은 밝다).
+            const HOLE: [(f32, f32); 12] = [
+                (-6.0, 3.0),
+                (-5.0, 5.0),
+                (-4.0, 6.0),
+                (-3.0, 6.0),
+                (-2.0, 7.0),
+                (-1.0, 7.0),
+                (0.0, 7.0),
+                (1.0, 7.0),
+                (2.0, 6.0),
+                (3.0, 6.0),
+                (4.0, 5.0),
+                (5.0, 3.0),
+            ];
+            for (dy, half) in HOLE {
+                rect(
+                    x - half - 1.0,
+                    cy + dy - 1.0,
+                    half * 2.0 + 2.0,
+                    3.0,
+                    OUTLINE,
+                );
+            }
+            for (dy, half) in HOLE {
+                rect(x - half, cy + dy, half * 2.0, 1.0, DRAIN_DEEP);
+            }
+            rect(x - 5.0, cy - 5.0, 10.0, 2.0, TRENCH);
+            rect(x - 4.0, cy + 6.0, 8.0, 1.0, STONE_LIT);
+            // 물길 쪽(동쪽)에서 흘러든 젖은 자국.
+            rect(x + 6.0, cy - 1.0, 3.0, 2.0, DRAIN_WET);
+        }
+    } else if r == crate::wild::FERRY {
+        let cells = crate::wild::cells_of(rows, crate::errands::DRAIN_POND);
+        if let Some(left) = cells.iter().map(|c| c.x).reduce(f32::min) {
+            let right = cells.iter().map(|c| c.x).fold(left, f32::max);
+            let y = (cells[0].y + 8.0).round();
+            let cx = ((left + right) / 2.0).round();
+            // 남쪽 벽의 앞면에 난 둥근 어귀(3/4 — 앞면이 보인다): 돌 아치 + 어두운 속.
+            const ARCH: [(f32, f32); 7] = [
+                (0.0, 6.0),
+                (1.0, 9.0),
+                (2.0, 10.0),
+                (3.0, 11.0),
+                (4.0, 11.0),
+                (5.0, 12.0),
+                (6.0, 12.0),
+            ];
+            for (dy, half) in ARCH {
+                rect(
+                    cx - half - 2.0,
+                    y + dy - 2.0,
+                    (half + 2.0) * 2.0,
+                    1.0,
+                    OUTLINE,
+                );
+                rect(
+                    cx - half - 1.0,
+                    y + dy - 1.0,
+                    (half + 1.0) * 2.0,
+                    1.0,
+                    STONE,
+                );
+            }
+            rect(cx - 14.0, y + 5.0, 28.0, 6.0, OUTLINE);
+            rect(cx - 13.0, y + 5.0, 26.0, 5.0, STONE);
+            rect(cx - 7.0, y - 1.0, 14.0, 1.0, STONE_LIT);
+            for (dy, half) in ARCH {
+                rect(
+                    cx - half + 2.0,
+                    y + dy + 1.0,
+                    (half - 2.0) * 2.0,
+                    1.0,
+                    TRENCH,
+                );
+            }
+            rect(cx - 6.0, y + 4.0, 12.0, 5.0, TRENCH);
+            rect(cx - 4.0, y + 5.0, 8.0, 4.0, DRAIN_DEEP);
+            // 어귀에서 흘러나온 젖은 자국(기슭 쪽으로).
+            rect(cx - 3.0, y - 3.0, 6.0, 2.0, DRAIN_WET);
+            rect(cx - 2.0, y - 6.0, 4.0, 3.0, DRAIN_WET);
+        }
+    }
+}
+
+const DRAIN_DEEP: Color = Color::new(0.10, 0.08, 0.07, 1.0);
+const DRAIN_WET: Color = Color::new(0.30, 0.36, 0.30, 1.0);

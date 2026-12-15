@@ -204,6 +204,12 @@ impl World {
         w.nest = nest;
         w.wild_marks = p.marks.clone();
         w.way_paths = r.way_paths();
+        // 땅속 물길(0429)은 흙길을 굽지 않는다 — 큰 물길 바닥을 지나 숨어 있는 길이다.
+        if region == wild::DITCH {
+            let drain = wild::cells_of(r.rows, crate::errands::DRAIN_DITCH);
+            w.way_paths
+                .retain(|(a, _)| drain.iter().all(|c| c.distance(*a) > 40.0));
+        }
         w.way_cells = r
             .ways
             .iter()
@@ -665,6 +671,19 @@ impl World {
             next.adv
                 .events
                 .push(crate::adventure::AdvEvent::Venture(Fact::Washed));
+        }
+        // 땅속 물길(숨은 길, 0429)로 건너왔다: 앱이 걷는 지도의 길을 열고(처음이면) 포포가 한마디.
+        let drain = match way.to {
+            wild::Spot::Region(r) if r == wild::FERRY => {
+                way.arrive == Some(crate::errands::DRAIN_POND_ARRIVE)
+            }
+            wild::Spot::Region(r) if r == wild::DITCH => {
+                way.arrive == Some(crate::errands::DRAIN_DITCH_ARRIVE)
+            }
+            _ => false,
+        };
+        if drain {
+            next.adv.events.push(crate::adventure::AdvEvent::DrainFound);
         }
         next.apply_facts();
         // 밤은 들어선 그 자리의 밤으로 바로(0390): 밤에서 밤으로 건너며 낮으로 번쩍이지 않게.

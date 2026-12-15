@@ -352,6 +352,10 @@ impl App {
                 AdvEvent::SurveyOpen => {
                     self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
                 }
+                AdvEvent::DrainFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::DRAIN_PATH),
+                    cutscene::garden_drain_found,
+                ),
                 AdvEvent::CaveCleared => self.cave_cleared(),
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),

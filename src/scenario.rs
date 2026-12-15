@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 174] = [
+pub const LIST: [Entry; 176] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1441,6 +1441,20 @@ pub const LIST: [Entry; 174] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 도랑 끝 숨은 길",
+        desc: "건네받은 자리까지 끝낸 기록(0429 숨은 길 — 아직 못 찾음)으로 물 대는 도랑의 큰 마당에서 — 오른쪽 물목(말뚝)을 쳐서 위의 큰 물길을 빼고, 물길 바닥을 서쪽 끝까지 걸으면 벽에 돌을 두른 땅속 물길. 들어가면 나루 못의 남서쪽 기슭으로 나오고 포포의 한마디(땅 밑으로 이어져 있었다 · 지도에 점선). 그 뒤 걷는 지도(나루 모닥불 곁 지도 돌)에 정원과 물가 숲 사이 점선이 생기고 그 길로 걸어 건널 수 있다. 기슭의 어귀로 다시 들어가면 도랑의 물길 북쪽 둑으로. 확인: 물을 뺀 물길 끝의 어귀가 '들어가는 곳'으로 읽히는지, 기슭 쪽 어귀가 보이는지, 지도의 점선이 걷는 길과 다르게 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::DITCH, Some('2')),
+        prep: Some(prep_c2_handover_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 숨은 길을 찾은 지도",
+        desc: "건네받은 자리까지 끝내고 도랑 끝 땅속 물길을 지난 기록(0429)으로 길머리 오른쪽 끝에서 — 오른쪽으로 걸으면 들판 지도. 정원과 물가 숲 사이에 흙빛 띠 없는 성긴 잉크 점선이 생겼고, 그 점선을 따라 정원 ↔ 물가 숲을 걸어 건널 수 있다. 확인: 숨은 길이 걷는 길(띠 + 바늘땀)과 다르게 읽히는지, 다른 길과 겹쳐 헷갈리지 않는지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_drain_found),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M7 돌아온 길머리(G-7)",
         desc: "방울과 돌을 읽은 기록(`stone` 끝, 0426)으로 길머리 바깥 길에서 — 선반의 조개 오른쪽에 도토리 하나(어치의 도토리), 판자 곁엔 라미, 콩이가 서던 자리엔 도토(정원엔 이제 없다). 도토·라미 누구에게 말을 걸어도 G-7: 선반 → 라미 \"손이 아파요. 그런데 다 적었어요.\" → 도토 \"누가 대신 기억해 주는 것도 있더라\" → 포포와 컵 이야기 → 도토는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 할매가 한 번 \"쥔 손은 펴기가 제일 어렵단다\", 마을의 도토에게 말을 걸면 한 번 \"토리가 아니까\". 확인: 도토리가 선반 위에서 조개·방울과 겹치지 않고 보이는지, 장면 뒤 도토가 다시 서 있지 않은지.",
         scenario: Scenario::Ch2Trailhead,
@@ -1841,6 +1855,12 @@ fn prep_c2_handover_done(p: &mut crate::profile::Profile) {
     if let Some(v) = crate::ventures::get("handover") {
         crate::ventures::finish(p, v);
     }
+}
+
+/// 숨은 길(0429) 확인: 도랑 끝 땅속 물길을 지난 기록 — 걷는 지도에 점선.
+fn prep_c2_drain_found(p: &mut crate::profile::Profile) {
+    prep_c2_handover_done(p);
+    p.set(&crate::atlas::path_key(crate::errands::DRAIN_PATH));
 }
 
 /// 생태 조사(0428) 확인: 말을 꺼냈고 일곱 중 여섯(마지막 띠풀 하나만 남김)을 가른 기록.

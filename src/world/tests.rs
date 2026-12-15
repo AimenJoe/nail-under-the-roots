@@ -4976,3 +4976,53 @@ fn the_trailhead_shelf_gets_the_jays_acorn_and_doto_comes_home_once() {
     assert!(acorn_on_shelf(HEAD, &w.adv.lore), "도토리는 남는다");
     assert!(!has(&at(GARDEN, &p), Folk::Rami));
 }
+
+/// 숨은 길(0429): 도랑 큰 물길 서쪽 끝의 땅속 물길 ↔ 나루 못 남서쪽 기슭 — 어느 쪽으로든 건너면 앱에 한 번 알린다.
+/// 도랑 쪽 어귀엔 흙길을 굽지 않는다(물길 바닥에 숨은 길).
+#[test]
+fn the_drain_joins_the_ditch_and_the_pond_both_ways() {
+    use crate::adventure::AdvEvent;
+    use crate::errands::{DRAIN_DITCH, DRAIN_DITCH_ARRIVE, DRAIN_POND, DRAIN_POND_ARRIVE};
+    use crate::wild::{cells_of, DITCH, FERRY, REGIONS};
+    let cross = |from: usize, mark: char| {
+        let mut w = World::wild(from, Some('1'));
+        let cells = cells_of(REGIONS[from].rows, mark);
+        assert_eq!(cells.len(), 2, "어귀는 칸 둘");
+        w.player.pos = cells[0];
+        w.way_trigger();
+        assert!(w.adv.way.is_some(), "어귀를 밟으면 건넌다");
+        w.take_way();
+        w
+    };
+    let w = cross(DITCH, DRAIN_DITCH);
+    assert_eq!(w.adv.region, Some(FERRY));
+    let out = crate::map::parse(REGIONS[FERRY].rows)
+        .marks
+        .iter()
+        .find(|(m, _)| *m == DRAIN_POND_ARRIVE)
+        .map(|(_, at)| *at)
+        .unwrap();
+    assert_eq!(w.player.pos, out);
+    assert!(w.adv.events.contains(&AdvEvent::DrainFound));
+    let w = cross(FERRY, DRAIN_POND);
+    assert_eq!(w.adv.region, Some(DITCH));
+    assert!(w.adv.events.contains(&AdvEvent::DrainFound));
+    let back = crate::map::parse(REGIONS[DITCH].rows)
+        .marks
+        .iter()
+        .find(|(m, _)| *m == DRAIN_DITCH_ARRIVE)
+        .map(|(_, at)| *at)
+        .unwrap();
+    assert!(!w.room.is_solid(back, 6.0), "도랑으로 나온 자리는 마른 둑");
+    let drain = cells_of(REGIONS[DITCH].rows, DRAIN_DITCH);
+    assert!(w
+        .way_paths
+        .iter()
+        .all(|(a, _)| drain.iter().all(|c| c.distance(*a) > 40.0)));
+    // 다른 길목은 알리지 않는다.
+    let mut w = World::wild(DITCH, Some('1'));
+    w.player.pos = cells_of(REGIONS[DITCH].rows, crate::vines::DITCH_MOUTH)[0];
+    w.way_trigger();
+    w.take_way();
+    assert!(!w.adv.events.contains(&AdvEvent::DrainFound));
+}

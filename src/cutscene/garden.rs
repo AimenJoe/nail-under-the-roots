@@ -377,6 +377,19 @@ pub fn survey_open(w: &World) -> Cutscene {
     )
 }
 
+/// 숨은 길(0429): 정원 도랑과 나루 못을 잇는 땅속 물길을 처음 지났다 — 포포가 손 지도에 점선을 긋는다.
+pub fn drain_found(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.drain_n),
+            s(Speaker::Popo, H, |s| s.drain_1),
+            s(Speaker::Popo, N, |s| s.drain_2),
+        ],
+    )
+}
+
 /// 생태 조사: 든 포기를 다른 곳의 꼬리표에 꽂아 보았다 — 포포의 한 줄, 포기는 든 채로.
 pub fn survey_wrong(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Normal, |s| s.survey_wrong)])

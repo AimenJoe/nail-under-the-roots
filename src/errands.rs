@@ -17,6 +17,8 @@
 //! - 생태 조사(0428): 건네받은 자리 뒤 돌담 어귀에 세 곳의 풀이 엉킨 포기 일곱(`SURVEY_MARK`) — 처음 다가가면 포포가 말을
 //!   꺼내고(`SURVEY_ASK`), 하나씩 꺾어 들고 `trail`의 꼬리표 자리 셋 중 그 풀이 온 곳의 무늬에 꽂는다(맞힌 것은 비트
 //!   `SURVEY_KEY`). 틀린 꼬리표면 포포가 한 줄 하고 든 채로 둔다. 일곱이면 수첩 한 쪽.
+//! - 숨은 길(0429): 정원 도랑 큰 물길의 서쪽 끝 땅속 물길 ↔ 나루 못 남서쪽 기슭(`DRAIN_*`) — 어느 쪽으로든 처음 지나면
+//!   `AdvEvent::DrainFound` → 걷는 지도의 길 `c2.path.garden-water.drain`(점선).
 
 use crate::profile::{key, Profile};
 use crate::vines::Sprig;
@@ -47,6 +49,14 @@ pub const LOST_FOUND: &str = "c2.find.garden.seed";
 pub const LOST_LEFT: &str = "c2.errand.garden.seed.left";
 /// 담 안쪽 모퉁이의 싹 글자 — 정원 지도에서만 읽는다(씨앗 굴의 항아리 줄 `vines::CELLAR_SHELF`와 같은 글자, 지역이 다르다).
 pub const LOST_MARK: char = 'J';
+/// 숨은 길(0429): 정원 도랑의 큰 물길 서쪽 끝 땅속 물길(`DRAIN_DITCH`, 도랑 지도에서만 — 물을 빼야 닿는다) ↔ 나루 못 남서쪽
+/// 기슭의 어귀(`DRAIN_POND`, 나루 지도에서만). 어느 쪽으로든 처음 지나면 걷는 지도의 길 `c2.path.garden-water.drain`이 열린다.
+pub const DRAIN_PATH: &str = "garden-water.drain";
+pub const DRAIN_DITCH: char = '<';
+pub const DRAIN_DITCH_ARRIVE: char = '6';
+pub const DRAIN_POND: char = 'v';
+pub const DRAIN_POND_ARRIVE: char = '6';
+
 /// 생태 조사(0428): 포포가 말을 꺼냈다 · 제자리에 꽂은 포기(비트, 지도 글자 차례).
 pub const SURVEY_ASK: &str = "c2.errand.garden.survey";
 pub const SURVEY_KEY: &str = "c2.find.garden.survey";
@@ -268,6 +278,17 @@ mod tests {
     }
 
     /// 생태 조사(0428): 지도의 포기는 일곱, 세 곳이 다 있고, 비트는 한 번씩만 — 일곱이면 다.
+    /// 숨은 길(0429)의 키는 걷는 지도의 숨은 길 한 줄과 같다(정원 ↔ 물가 숲).
+    #[test]
+    fn the_drain_is_the_atlas_hidden_path_from_garden_to_water() {
+        let p = crate::atlas::PATHS
+            .iter()
+            .find(|p| p.key == Some(DRAIN_PATH))
+            .expect("걷는 지도의 길");
+        assert_eq!((p.a, p.b), (crate::atlas::GARDEN, crate::atlas::WATER));
+        assert!(DRAIN_PATH.contains('.'), "숨은 길은 점선");
+    }
+
     #[test]
     fn the_survey_sorts_seven_plants_from_three_places() {
         let g = crate::map::parse(crate::wild::REGIONS[crate::wild::GARDEN].rows);

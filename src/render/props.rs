@@ -305,6 +305,7 @@ pub(super) fn draw_grid_art(
         draw_reads(w);
         super::wild::draw_errands(w);
         super::wild::draw_cave_mouth(w);
+        super::vines::draw_drains(w);
         super::wild::draw_camp_things(w);
         super::wild::draw_otter_houses(w);
     }

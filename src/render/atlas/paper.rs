@@ -627,6 +627,11 @@ pub(super) fn bake(lore: &Lore) -> Image {
     // 6. 길: 흙빛 띠(물감) + 가운데 바늘땀 점선. 종류마다 결이 다르다.
     for (k, c) in &open_curves {
         let p = &PATHS[*k];
+        // 숨은 길(키에 `.` — `maps.md` "찾으면 점선으로 그려진다", 0429): 띠 없이 잉크 점선만, 걷는 길보다 성기게.
+        if p.key.is_some_and(|k| k.contains('.')) {
+            dashes(&mut cv, c, 2.0, 3.0, INK, 0.9);
+            continue;
+        }
         match p.kind {
             PathKind::Walk => {
                 band(&mut cv, c, 3.6, ROAD, 0.62, 200 + *k as u32);
