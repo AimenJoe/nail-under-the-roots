@@ -1430,8 +1430,11 @@ const CLAM_EDGE: Color = Color::new(0.45, 0.30, 0.26, 1.0);
 /// 길머리의 선반(0374 — 물가 숲을 푼 뒤, `World::shelf_here`): 판자 곁의 낮은 나무 선반(다리 둘, 판 하나 — 판자와 같은
 /// 나무 빛깔)과 그 위의 조개 하나(미루의 선물, `regions.md` "선물 두 가지"). 지역을 풀수록 선반에 하나씩 놓인다 — 지금은
 /// 조개뿐. 조개 등에 이따금 반짝.
-pub(super) fn draw_shelf(feet: Vec2, t: f32) {
+pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>) {
     let c = feet.round();
+    if let Some((hook, since)) = bell {
+        draw_bell(hook, c.y, since);
+    }
     let (l, top) = (c.x - 10.0, c.y - 8.0);
     for x in [l + 2.0, l + 16.0] {
         draw_rectangle(x - 1.0, top + 2.0, 4.0, c.y - top - 1.0, BOARD_EDGE);
@@ -1474,6 +1477,40 @@ pub(super) fn draw_shelf(feet: Vec2, t: f32) {
         draw_rectangle(x + 3.0, y + 1.0, 1.0, 1.0, WHITE);
     }
 }
+
+/// 윗마을의 방울(C-8, 0414 — `World::bell_here`): 선반 오른쪽의 가는 기둥과 팔(판자와 같은 나무), 팔 끝 고리에 받은 방울
+/// 그림(`art::CANOPY_BELL`). 친 지 `BELL_SWING`초 동안은 좌우로 흔들리며 잦아든다 — 점 격자를 지키려 정수 px로만 민다.
+/// 그림이 없으면 7×6 점 방울.
+fn draw_bell(hook: Vec2, ground: f32, since: f32) {
+    let post = hook.x - 5.0;
+    draw_rectangle(
+        post - 1.0,
+        hook.y - 2.0,
+        4.0,
+        ground - hook.y + 2.0,
+        BOARD_EDGE,
+    );
+    draw_rectangle(post, hook.y - 1.0, 2.0, ground - hook.y, BOARD_WOOD);
+    draw_rectangle(post, hook.y - 3.0, 7.0, 3.0, BOARD_EDGE);
+    draw_rectangle(post + 1.0, hook.y - 2.0, 5.0, 1.0, BOARD_LIT);
+    // 한 번도 안 친 방울은 `since`가 무한이다 — sin(∞)은 NaN이라 흔들리는 동안만 셈한다.
+    let sway = if since < crate::tuning::BELL_SWING {
+        let k = 1.0 - since / crate::tuning::BELL_SWING;
+        ((since * 13.0).sin() * crate::tuning::BELL_SWAY * k).round()
+    } else {
+        0.0
+    };
+    let (hx, hy) = crate::art::CANOPY_BELL_HOOK;
+    let feet = hook + vec2(sway - hx, -hy);
+    if !crate::art::draw_canopy_art(crate::art::CANOPY_BELL, feet, false) {
+        draw_rectangle(feet.x - 4.0, hook.y + 1.0, 7.0, 5.0, BOARD_EDGE);
+        draw_rectangle(feet.x - 3.0, hook.y + 2.0, 5.0, 3.0, BELL_BRASS);
+        draw_rectangle(feet.x - 1.0, hook.y + 6.0, 1.0, 1.0, BOARD_EDGE);
+    }
+}
+
+/// 방울 그림이 없을 때의 놋쇠 빛.
+const BELL_BRASS: Color = Color::new(0.85, 0.66, 0.26, 1.0);
 
 /// 다루네 새끼(0373 남은 것 — 받은 `kits_v1`): 집 앞에 서서 저마다 다른 때에 두 팔을 들고 반긴다 — 플레이어가 가까우면
 /// 더 자주. 플레이어 쪽을 본다(그림은 오른쪽을 본다). 그림이 없으면 아무것도 그리지 않는다(문틈의 눈은 싸우는 동안만).

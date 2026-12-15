@@ -2114,4 +2114,13 @@ pub static DE: Strings = Strings {
     magpie_l_n: "Der Korb knarrt nach oben. Zwei Köpfe folgen ihm, Seite an Seite.",
     magpie_l7: "Fährt ständig rauf und runter. Gut.",
     magpie_l8: "Verliert ständig was. Noch besser.",
+    canopy8_n1: "Am Haken neben dem Regal hängt ein kleines Glöckchen.",
+    canopy8_1: "Was ist das?",
+    canopy8_2: "Das hat uns das obere Dorf geschenkt. Damit haben sie geläutet, wenn der Korb runterfuhr.",
+    canopy8_3: "Lass uns läuten, wenn wir zurückkommen. Damit alle wissen: Wir sind wieder da.",
+    canopy8_n2: "Popo läutet das Glöckchen. Ein heller Ton breitet sich aus. Im Dorf schaut jemand heraus.",
+    canopy8_4: "Ich mag den Boden. Da geh ich nie wieder hoch.",
+    canopy8_5: "Morgen gehen wir wieder.",
+    canopy8_6: "…Nur um das Seil zu flicken.",
+    c2_canopy_susu: "Ich mag den Boden. …Aber wenn das Seil reißt, hol mich.",
 };

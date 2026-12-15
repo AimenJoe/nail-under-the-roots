@@ -18,13 +18,13 @@ mod prologue;
 mod water;
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
-    knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied, knots_end as canopy_knots_end,
-    knots_open as canopy_knots_open, lift_arrive as canopy_lift_arrive,
-    lift_open as canopy_lift_open, lift_top as canopy_lift_top, lift_wasps as canopy_lift_wasps,
-    magpie_bargain as canopy_magpie_bargain, magpie_chat as canopy_magpie_chat,
-    magpie_open as canopy_magpie_open, momo_chat as canopy_momo_chat,
-    pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel, susu_chat as canopy_susu_chat,
-    upper_chat as canopy_upper_chat,
+    home as canopy_home, knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied,
+    knots_end as canopy_knots_end, knots_open as canopy_knots_open,
+    lift_arrive as canopy_lift_arrive, lift_open as canopy_lift_open, lift_top as canopy_lift_top,
+    lift_wasps as canopy_lift_wasps, magpie_bargain as canopy_magpie_bargain,
+    magpie_chat as canopy_magpie_chat, magpie_open as canopy_magpie_open,
+    momo_chat as canopy_momo_chat, pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel,
+    susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
 };
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,

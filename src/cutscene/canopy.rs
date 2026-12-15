@@ -628,3 +628,47 @@ mod tests {
         }
     }
 }
+
+/// C-8(0414): 돌아온 길머리. 선반 곁 고리에 윗마을의 방울이 걸려 있다 — 라미가 묻고, 포포가 "돌아오면 치자"며 한 번 친다.
+/// 수수·도토의 한마디 뒤 둘은 마을로 걸어 나간다(`hill::walk_out`). 기록(`lore::CANOPY_HOME_KEY`)은 앱이 장면을 지은 뒤 적는다.
+pub fn home(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Nail, Popo, Rami, Susu};
+    let bell = w.bell_here().unwrap_or(w.player.pos);
+    let beats = vec![
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: bell - w.player.pos,
+        }),
+        pan(Some(bell), 0.8),
+        n(|s| s.canopy8_n1),
+        s(Rami, N, |s| s.canopy8_1),
+        s(Nail, N, |s| s.canopy8_2),
+        s(Popo, H, |s| s.canopy8_3),
+        Beat::Do(Step::Cue {
+            cue: Cue::Bell,
+            at: bell,
+        }),
+        Beat::Do(Step::Wait(0.9)),
+        n(|s| s.canopy8_n2),
+        pan(None, 0.6),
+        s(Susu, Wo, |s| s.canopy8_4),
+        s(Doto, H, |s| s.canopy8_5),
+        s(Susu, N, |s| s.canopy8_6),
+    ];
+    let mut c = scene(w, beats);
+    super::hill::walk_out(
+        &mut c,
+        w,
+        &[
+            (
+                Folk::Susu,
+                i18n::s().name_susu,
+                Some(Sprite::Critter(crate::art::SUSU_ROW)),
+                110.0,
+            ),
+            (Folk::Doto, i18n::s().name_doto, None, 120.0),
+        ],
+    );
+    c
+}

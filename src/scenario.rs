@@ -225,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 157] = [
+pub const LIST: [Entry; 159] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1313,6 +1313,20 @@ pub const LIST: [Entry; 157] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 돌아온 길머리(C-8)",
+        desc: "새 바구니가 오르내리는 기록(`lift` 끝)과 물가의 W-9를 본 기록으로 길머리 바깥 길에서 — 라미의 판자·선반 곁, 선반 오른쪽 작은 기둥의 팔 끝에 윗마을의 방울(받은 그림)이 매달렸고, 수수·도토가 나와 있다(수관 가지 층엔 이제 없다). 수수·도토·라미 누구에게 말을 걸어도 C-8: 방울 → 라미 \"이건 뭐예요?\" → \"바구니가 내려갈 때 치던 거래\" → 포포 \"우리가 돌아오면 치자. 다녀왔다고.\" → 맑은 한 소리, 방울이 흔들리다 멎는다 → 수수 \"다시는 안 올라가\" · 도토 \"내일 또 가자\" · 수수 \"…줄 손보러만\" → 둘은 마을 쪽으로 걸어 나간다. 마을의 수수에게 말을 걸면 한 번 \"난 땅이 좋아.\". 확인: 방울이 선반·판자와 겹치지 않고 읽히는지, 소리가 맑은지(너무 높거나 크지 않은지), 장면 뒤 둘이 다시 서 있지 않은지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_canopy_home_due),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 풀린 뒤: 방울이 우는 길머리",
+        desc: "C-8까지 본 기록으로 초록 가장자리 서쪽 끝에서 — 서쪽 길목으로 나가 걷는 지도에서 길머리를 고르면, 건너오는 어둠이 걷힌 뒤 선반 곁 방울이 혼자 한 번 운다(\"다녀왔다고\"). 지도를 열었다 그냥 닫거나 마을에서 나올 때는 울지 않는다. 확인: 돌아왔다는 느낌이 드는지, 소리가 늦거나 이르지 않은지.",
+        scenario: Scenario::Ch2Verge,
+        prep: Some(prep_c2_canopy_home),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M6 풀린 뒤: 둑 밑 가지 한 단",
         desc: "까치 내외와 흥정한 기록(`magpie` 끝, 0413)으로 물가 숲 둑 밑 남쪽에서 — 개울을 따라 북쪽으로 열 칸쯤 가면 동쪽 기슭의 걷어 쌓은 가지 더미가 두 단에서 한 단(쇠고리 값 \"가지 한 단\")으로 줄어 있다. 확인: 줄어든 것이 「M5 물가 숲: 풀린 개울」의 두 단과 견주어 읽히는지, 받은 가지 그림 둘로 지은 한 단이 받은 더미 그림과 어울리는지.",
         scenario: Scenario::Ch2Dam(Some('1')),
@@ -1662,6 +1676,18 @@ fn prep_c2_lift_rode(p: &mut crate::profile::Profile) {
 fn prep_c2_lift_done(p: &mut crate::profile::Profile) {
     prep_c2_lift_rode(p);
     crate::ventures::finish(p, crate::ventures::get("lift").unwrap());
+}
+
+/// "M6 돌아온 길머리(C-8)": 승강대가 돌고 물가의 W-9도 봤다 — C-8 앞(0414).
+fn prep_c2_canopy_home_due(p: &mut crate::profile::Profile) {
+    prep_c2_lift_done(p);
+    p.set(crate::lore::WATER_HOME_KEY);
+}
+
+/// C-8까지 봤다 — 나들이에서 돌아오면 방울이 운다(0414).
+fn prep_c2_canopy_home(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_home_due(p);
+    p.set(crate::lore::CANOPY_HOME_KEY);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

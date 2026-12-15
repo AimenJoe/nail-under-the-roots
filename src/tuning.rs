@@ -1663,6 +1663,12 @@ pub const NIGHT_R: f32 = 120.0;
 pub const NIGHT_SHADE: (f32, f32, f32) = (0.012, 0.022, 0.075);
 /// 들판에서 밤이 오고 가는 데 걸리는 시간(초). 장면 속 밤은 `Step::Night`가 따로.
 pub const NIGHT_FADE: f32 = 2.5;
+// --- 윗마을의 방울(C-8, 0414) ---
+/// 나들이에서 길머리로 돌아와 방울이 울리기까지(초) — 건너오는 어둠이 걷힌 뒤에 들린다.
+pub const BELL_DELAY: f32 = 0.9;
+/// 친 방울이 흔들리다 멎기까지(초) · 흔들림 폭(px, 처음).
+pub const BELL_SWING: f32 = 1.4;
+pub const BELL_SWAY: f32 = 2.0;
 /// 떠내려가는 배(트인 강) 위의 밤 짙기 몫(0380): 달빛 — 흐르는 물·강가가 보여야 배가 가는 줄 안다.
 pub const DRIFT_MOON: f32 = 0.45;
 

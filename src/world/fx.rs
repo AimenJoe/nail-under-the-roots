@@ -201,6 +201,8 @@ pub enum Cue {
     BarkBurst,
     /// 꼭대기의 까치 둥지에서 뭔가 햇빛에 번쩍(C-2 끝, 0406): 반짝임과 '팅' — `quarrel`을 끝내는 `Fact::NestSeen`.
     NestGlint,
+    /// 길머리 선반 곁의 윗마을 방울을 친다(C-8, 0414 — `World::ring_bell`): 맑은 한 소리, 방울이 흔들리고 반짝임 둘.
+    Bell,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -814,6 +816,7 @@ impl World {
             Cue::Gate => self.open_gate(false),
             Cue::BarkBurst => self.bark_burst(at),
             Cue::NestGlint => self.nest_glint(at),
+            Cue::Bell => self.ring_bell(),
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 for k in 0..10 {

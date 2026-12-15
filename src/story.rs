@@ -665,6 +665,15 @@ pub const LINES: &[Line] = &[
         needs: &[Flag(crate::lore::WATER_HOME_KEY), Flag(key::TRUE_ENDING)],
         once: true,
     },
+    // 2장 수관 마을이 풀린 뒤(0414, `regions.md` "마을 — 수수"): 돌아온 길머리(C-8)를 본 뒤 한 번.
+    Line {
+        id: "c2_canopy_susu",
+        when: When::TalkSusu,
+        who: Speaker::Susu,
+        text: |s| s.c2_canopy_susu,
+        needs: &[Flag(crate::lore::CANOPY_HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
     Line {
         id: "c2_hill_clover",
         when: When::TalkClover,

@@ -84,6 +84,8 @@ pub enum Id {
     Splash,
     /// 물벽(M5-2, W-3 다루의 둑에서 쏟아진 물): 묵직하고 긴 첨벙(파일, 0362). 파일이 없으면 합성.
     Wash,
+    /// 윗마을의 방울(C-8, 0414): 길머리 선반 곁에서 맑게 한 번 — 바탕음과 높은 겹음(종의 2.76배)이 길게 잦아든다(합성).
+    Bell,
 }
 
 /// 파일 소리 표: (이름, 변형 수, 크기). 크기는 MASTER_VOLUME·설정에 곱한다 — 귀로 맞춘다.
@@ -152,7 +154,8 @@ fn file_of(id: Id) -> Option<&'static str> {
         | Id::Break
         | Id::Pipe
         | Id::Glint
-        | Id::Snip => return None,
+        | Id::Snip
+        | Id::Bell => return None,
     })
 }
 
@@ -227,6 +230,7 @@ pub struct Sfx {
     pipe: Sound,
     glint: Sound,
     snip: Sound,
+    bell: Sound,
     splash: Sound,
     wash: Sound,
     drill: [Sound; 3],
@@ -418,6 +422,12 @@ impl Sfx {
                 Layer::tone(0.04, 3951.0, 3951.0, Wave::Sine, 0.06, 3.0),
             ])
             .await,
+            bell: make(&[
+                Layer::tone(1.1, 1319.0, 1319.0, Wave::Sine, 0.22, 3.2),
+                Layer::tone(0.45, 3640.0, 3640.0, Wave::Sine, 0.07, 6.0),
+                Layer::tone(0.02, 2600.0, 2600.0, Wave::Sine, 0.05, 2.0),
+            ])
+            .await,
             snip: make(&[
                 Layer::noise(0.05, 0.16, 5.0),
                 Layer::tone(0.03, 3400.0, 2400.0, Wave::Sine, 0.05, 3.0),
@@ -574,6 +584,7 @@ impl Sfx {
             Id::Pipe => &self.pipe,
             Id::Glint => &self.glint,
             Id::Snip => &self.snip,
+            Id::Bell => &self.bell,
             Id::Splash => &self.splash,
             Id::Wash => &self.wash,
             Id::Drill(i) => &self.drill[i.min(2)],

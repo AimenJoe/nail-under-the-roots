@@ -2114,4 +2114,13 @@ pub static PT_BR: Strings = Strings {
     magpie_l_n: "O cesto sobe rangendo. Duas cabeças acompanham, lado a lado.",
     magpie_l7: "Sobe e desce o tempo todo. Bom.",
     magpie_l8: "Derruba coisa o tempo todo. Melhor.",
+    canopy8_n1: "Num gancho ao lado da prateleira pende um sininho.",
+    canopy8_1: "O que é isso?",
+    canopy8_2: "A vila de cima deu pra gente. Tocavam quando o cesto descia.",
+    canopy8_3: "Vamos tocar sempre que a gente voltar. Pra avisar que chegamos.",
+    canopy8_n2: "Popo toca o sino. Um som claro se espalha. Na vila, alguém põe a cabeça pra fora.",
+    canopy8_4: "Eu gosto é do chão. Nunca mais subo.",
+    canopy8_5: "Amanhã a gente vai de novo.",
+    canopy8_6: "…Só pra consertar a corda.",
+    c2_canopy_susu: "Eu gosto é do chão. …Mas, se a corda arrebentar, vem me chamar.",
 };

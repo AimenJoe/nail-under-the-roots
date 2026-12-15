@@ -853,6 +853,16 @@ strings! {
     magpie_l_n,
     magpie_l7,
     magpie_l8,
+    // 돌아온 길머리: 윗마을의 방울(C-8, 0414) · 마을의 수수 한마디
+    canopy8_n1,
+    canopy8_1,
+    canopy8_2,
+    canopy8_3,
+    canopy8_n2,
+    canopy8_4,
+    canopy8_5,
+    canopy8_6,
+    c2_canopy_susu,
 }
 
 #[cfg(test)]

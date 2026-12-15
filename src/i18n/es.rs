@@ -2114,4 +2114,13 @@ pub static ES: Strings = Strings {
     magpie_l_n: "La cesta sube crujiendo. Dos cabezas la siguen, una junto a la otra.",
     magpie_l7: "Sube y baja todo el rato. Bien.",
     magpie_l8: "Se le caen cosas todo el rato. Mejor.",
+    canopy8_n1: "De un gancho junto al estante cuelga una campanita.",
+    canopy8_1: "¿Qué es esto?",
+    canopy8_2: "Nos la dio la aldea de arriba. La tocaban cuando bajaba la cesta.",
+    canopy8_3: "Toquémosla cada vez que volvamos. Para decir que ya estamos aquí.",
+    canopy8_n2: "Popo hace sonar la campanita. Un sonido claro se extiende. En el pueblo, alguien se asoma.",
+    canopy8_4: "A mí me gusta la tierra. No vuelvo a subir nunca.",
+    canopy8_5: "Mañana volvemos.",
+    canopy8_6: "…Solo para arreglar la cuerda.",
+    c2_canopy_susu: "A mí me gusta la tierra. …Pero si se rompe la cuerda, ven a buscarme.",
 };

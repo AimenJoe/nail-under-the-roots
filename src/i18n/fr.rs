@@ -2114,4 +2114,13 @@ pub static FR: Strings = Strings {
     magpie_l_n: "Le panier monte en grinçant. Deux têtes le suivent, côte à côte.",
     magpie_l7: "Ça monte et ça descend tout le temps. Bien.",
     magpie_l8: "Ça perd des trucs tout le temps. Mieux.",
+    canopy8_n1: "À un crochet près de l'étagère pend une petite clochette.",
+    canopy8_1: "Qu'est-ce que c'est ?",
+    canopy8_2: "C'est le village d'en haut qui nous l'a donnée. On la sonnait quand le panier descendait.",
+    canopy8_3: "Sonnons-la chaque fois qu'on revient. Pour dire : on est là !",
+    canopy8_n2: "Popo fait tinter la clochette. Un son clair se répand. Au village, quelqu'un passe la tête dehors.",
+    canopy8_4: "Moi, j'aime la terre ferme. Je ne remonte plus jamais.",
+    canopy8_5: "On y retourne demain.",
+    canopy8_6: "…Juste pour réparer la corde.",
+    c2_canopy_susu: "Moi, j'aime la terre ferme. …Mais si la corde casse, viens me chercher.",
 };

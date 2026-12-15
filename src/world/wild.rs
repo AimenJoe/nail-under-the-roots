@@ -658,6 +658,13 @@ impl World {
                 .companion
                 .map(|c| wild::Companion::new(c.who, at + vec2(16.0, 4.0)));
         }
+        // 나들이에서 길머리로 돌아왔다(C-8 뒤, 0414): 방울이 한 번 운다 — "다녀왔다고".
+        let back_home = matches!(way.to, wild::Spot::Region(r) if r == wild::TRAILHEAD)
+            && way.arrive == Some('2')
+            && crate::lore::bell_rings(&next.adv.lore);
+        if back_home {
+            next.bell_wait = Some(t::BELL_DELAY);
+        }
         *self = next;
         self.snap_cam();
     }
@@ -687,6 +694,7 @@ impl World {
         self.sync_companion();
         self.sync_keeper();
         self.ease_night(dt);
+        self.bell_tick(dt);
         let hidden = self
             .room
             .grass
@@ -1582,6 +1590,46 @@ impl World {
             .flatten()
     }
 
+    /// 길머리 선반 곁의 윗마을 방울(C-8, 0414 — `lore::bell_at`): 방울이 매달린 고리 자리(방울 끈 끝). 선반 오른쪽에 선
+    /// 작은 기둥의 팔 끝이다(`render/wild.rs draw_shelf`).
+    pub fn bell_here(&self) -> Option<Vec2> {
+        let site = crate::lore::site_of(self.adv.region)?;
+        if !crate::lore::bell_at(site, &self.adv.lore) {
+            return None;
+        }
+        self.shelf_here().map(|c| c.round() + vec2(22.0, -19.0))
+    }
+
+    /// 방울을 친다(C-8 `Cue::Bell` · 나들이에서 돌아온 길머리): 맑은 한 소리와 반짝임, 그림은 `bell_rung`부터 흔들린다.
+    pub(crate) fn ring_bell(&mut self) {
+        let Some(at) = self.bell_here() else {
+            return;
+        };
+        self.bell_rung = self.time;
+        self.juice.audio.play(crate::sfx::Id::Bell);
+        for k in 0..2 {
+            let mut g = super::fx::glint(
+                at + vec2(-3.0 + 7.0 * k as f32, 6.0 - 3.0 * k as f32),
+                WHITE,
+                0.4,
+            );
+            g.time = -0.15 * k as f32;
+            self.juice.fx.push(g);
+        }
+    }
+
+    /// 나들이에서 돌아와 `BELL_DELAY` 뒤에 방울이 한 번 운다(C-8 뒤, `take_way`가 세운다).
+    fn bell_tick(&mut self, dt: f32) {
+        let Some(left) = self.bell_wait.as_mut() else {
+            return;
+        };
+        *left -= dt;
+        if *left <= 0.0 {
+            self.bell_wait = None;
+            self.ring_bell();
+        }
+    }
+
     pub(crate) fn wild_walls(&mut self) {
         let Some(r) = self.adv.region else {
             return;
@@ -1605,6 +1653,10 @@ impl World {
         }
         if let Some(c) = self.shelf_here() {
             v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 6.0));
+        }
+        // 방울 기둥(C-8): 선반 오른쪽의 가는 기둥 — 발밑만.
+        if let Some(b) = self.bell_here() {
+            v.push(Rect::new(b.x - 6.0, b.y + 16.0, 4.0, 4.0));
         }
         self.room.set_blockers(v);
     }

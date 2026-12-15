@@ -675,7 +675,11 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             }
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
-        Drawable::Shelf(at) => crate::render::wild::draw_shelf(at, w.time),
+        Drawable::Shelf(at) => crate::render::wild::draw_shelf(
+            at,
+            w.time,
+            w.bell_here().map(|b| (b, w.time - w.bell_rung)),
+        ),
         Drawable::BranchHeap(at, paid) => crate::render::wild::draw_branch_heap(at, paid),
         Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),

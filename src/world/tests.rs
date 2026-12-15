@@ -4172,3 +4172,106 @@ fn the_branch_heap_pays_one_bundle_for_the_ring() {
     assert!(w.branch_heap_paid(), "흥정 뒤엔 한 단");
     assert!(w.branch_heap().is_some(), "더미는 남는다");
 }
+
+/// 돌아온 길머리(C-8, 0414): 승강대가 돌고(`lift` 끝) W-9를 본 뒤면 길머리에 수수·도토가 나와 있고(수관 가지 층엔 없다),
+/// 선반 곁에 방울이 걸린다 — 셋 중 누구에게 말을 걸어도 `CanopyHome`. 본 뒤엔 둘 다 떠나고 방울만 남는다.
+#[test]
+fn the_trailhead_bell_hangs_and_susu_and_doto_wait_once() {
+    use crate::atlas::{CANOPY, HEAD};
+    use crate::lore::{meet, record_meet, Folk, Lore, Meet};
+    use crate::wild::{BOUGHS, TRAILHEAD};
+    let mut p = profile_done_before("lift");
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    crate::ventures::finish(&mut p, crate::ventures::get("lift").unwrap());
+    p.set(crate::lore::HOME_KEY);
+    let head = |p: &crate::profile::Profile| {
+        let mut w = World::wild(TRAILHEAD, Some('2'));
+        w.adv.lore = Lore::of(p);
+        w.apply_facts();
+        w.wild_walls();
+        w
+    };
+    // W-9 전: 아직 아무도 없다(방울은 이미 걸렸다 — 승강대가 돌았으니).
+    let w = head(&p);
+    assert!(!w
+        .folk_here()
+        .iter()
+        .any(|(f, _)| matches!(f, Folk::Susu | Folk::Doto)));
+    assert!(w.bell_here().is_some());
+    p.set(crate::lore::WATER_HOME_KEY);
+    let w = head(&p);
+    let folk = w.folk_here();
+    for who in [Folk::Susu, Folk::Doto, Folk::Rami] {
+        let at = folk.iter().find(|(f, _)| *f == who).expect("길머리에").1;
+        assert!(!w.room.is_solid(at, 4.0), "{who:?} 바닥에");
+        assert_eq!(meet(who, Some(HEAD), &w.adv.lore), Meet::CanopyHome);
+    }
+    // 방울: 선반 오른쪽, 판자·선반과 떨어져 있고 기둥 발밑은 막힌다.
+    let bell = w.bell_here().unwrap();
+    let shelf = w.shelf_here().unwrap();
+    assert!(bell.x > shelf.x + 11.0, "선반 오른쪽");
+    assert!(w.room.is_solid(bell + vec2(-4.0, 18.0), 0.5), "기둥 발밑");
+    // 수관 가지 층엔 둘이 없다.
+    let mut b = World::wild(BOUGHS, None);
+    b.adv.lore = Lore::of(&p);
+    assert!(!b
+        .folk_here()
+        .iter()
+        .any(|(f, _)| matches!(f, Folk::Susu | Folk::Doto)));
+    assert_ne!(meet(Folk::Susu, Some(CANOPY), &b.adv.lore), Meet::LiftBuild);
+    // 본 뒤: 둘은 떠나고 라미는 판자 곁 한마디로.
+    assert!(record_meet(&mut p, Meet::CanopyHome));
+    let w = head(&p);
+    assert!(!w
+        .folk_here()
+        .iter()
+        .any(|(f, _)| matches!(f, Folk::Susu | Folk::Doto)));
+    assert_ne!(meet(Folk::Rami, Some(HEAD), &w.adv.lore), Meet::CanopyHome);
+    assert!(w.bell_here().is_some());
+}
+
+/// 방울은 C-8 뒤 나들이에서 길머리로 돌아올 때만 한 번 운다(`BELL_DELAY` 뒤) — C-8 전이나 지도를 그냥 닫을 때는 울지 않는다.
+#[test]
+fn the_bell_rings_once_when_an_outing_comes_home() {
+    use crate::lore::Lore;
+    use crate::wild::{Spot, Way, TRAILHEAD, VERGE};
+    let mut p = profile_done_before("lift");
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    crate::ventures::finish(&mut p, crate::ventures::get("lift").unwrap());
+    p.set(crate::lore::HOME_KEY);
+    p.set(crate::lore::WATER_HOME_KEY);
+    let come_home = |p: &crate::profile::Profile| {
+        let mut w = World::wild(VERGE, Some('1'));
+        w.adv.lore = Lore::of(p);
+        w.adv.way = Some(Way {
+            mark: '<',
+            to: Spot::Region(TRAILHEAD),
+            arrive: Some('2'),
+        });
+        w.take_way();
+        w
+    };
+    let w = come_home(&p);
+    assert_eq!(w.adv.region, Some(TRAILHEAD));
+    assert!(w.bell_wait.is_none(), "C-8 전엔 울지 않는다");
+    p.set(crate::lore::CANOPY_HOME_KEY);
+    let mut w = come_home(&p);
+    assert!(w.bell_wait.is_some());
+    w.adv.fade = None;
+    w.juice.audio.drain();
+    for _ in 0..(crate::tuning::BELL_DELAY * 60.0) as usize + 30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(w.juice.audio.count(crate::sfx::Id::Bell), 1, "한 번");
+    assert!(w.bell_rung.is_finite());
+    // 지도를 열었다 그냥 닫는 길(같은 자리로 비켜 서기)은 울리지 않는다.
+    let mut w = World::wild(TRAILHEAD, Some('2'));
+    w.adv.lore = Lore::of(&p);
+    w.adv.way = Some(Way {
+        mark: '>',
+        to: Spot::Atlas(crate::atlas::HEAD),
+        arrive: Some('2'),
+    });
+    w.take_way();
+    assert!(w.bell_wait.is_none());
+}

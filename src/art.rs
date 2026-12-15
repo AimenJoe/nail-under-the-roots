@@ -422,8 +422,8 @@ pub const WATER_SIZE: [(f32, f32); 17] = [
     (22.0, 20.0),
 ];
 
-/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6은 칸 바닥에 앉고(발 = 칸 아래 가운데),
-/// 7~12의 다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`).
+/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6·13은 칸 바닥에 앉고(발 = 칸 아래
+/// 가운데), 7~12의 다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`).
 pub const CANOPY_CELL: f32 = 48.0;
 /// 하늘다람쥐네 나무 구멍 집(가지 층 `H` — 문 칸 아래 가운데에 발).
 pub const CANOPY_HOUSE: u32 = 0;
@@ -441,6 +441,13 @@ pub const CANOPY_POST_TIED: u32 = 6;
 /// 밧줄 다리 조각: 가로 왼끝·가운데·오른끝, 세로 위끝·가운데·아래끝 — 끝 둘 사이에 가운데를 되풀이한다(`draw_canopy_piece`).
 pub const CANOPY_BRIDGE_H: [u32; 3] = [7, 8, 9];
 pub const CANOPY_BRIDGE_V: [u32; 3] = [10, 11, 12];
+/// 윗마을의 방울(C-8, 0414 — 길머리 선반 곁 고리에 매단다): 다리 조각 뒤에 붙여 앞 칸 번호를 지켰다. 끈 끝(매다는 자리)은
+/// 발 자리에서 오른쪽 위 `CANOPY_BELL_HOOK`.
+pub const CANOPY_BELL: u32 = 13;
+pub const CANOPY_BELL_HOOK: (f32, f32) = (2.0, -13.0);
+/// 칸 13의 그림 너비·키.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CANOPY_BELL_SIZE: (f32, f32) = (15.0, 13.0);
 /// 앉는 칸 0~6의 그림 너비·키(외곽선 포함). `canopy_cells_match_the_sheet`가 시트와 견준다.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const CANOPY_SIZE: [(f32, f32); 7] = [
@@ -2325,13 +2332,17 @@ mod tests {
         let img =
             Image::from_file_with_format(include_bytes!("../assets/art/canopy.png"), None).unwrap();
         let cell = CANOPY_CELL as u32;
-        let n = (CANOPY_SIZE.len() + CANOPY_PIECE.len()) as u32;
+        let n = (CANOPY_SIZE.len() + CANOPY_PIECE.len() + 1) as u32;
+        assert_eq!(CANOPY_BELL, n - 1);
         assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
         for f in 0..n {
             let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
             let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
-            if let Some((w, h)) = CANOPY_SIZE.get(f as usize) {
+            let seated = CANOPY_SIZE
+                .get(f as usize)
+                .or((f == CANOPY_BELL).then_some(&CANOPY_BELL_SIZE));
+            if let Some((w, h)) = seated {
                 assert_eq!(
                     *rows.last().unwrap(),
                     cell - 1,

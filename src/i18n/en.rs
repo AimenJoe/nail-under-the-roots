@@ -2114,4 +2114,13 @@ pub static EN: Strings = Strings {
     magpie_l_n: "The basket creaks its way up. Two heads follow it, side by side.",
     magpie_l7: "Up and down, all day. Good.",
     magpie_l8: "Spills things all day. Better.",
+    canopy8_n1: "On a hook beside the shelf hangs a little bell.",
+    canopy8_1: "What's this?",
+    canopy8_2: "The upper village gave it to us. They used to ring it when the basket went down.",
+    canopy8_3: "Let's ring it whenever we come back. To say we're home.",
+    canopy8_n2: "Popo rings the bell. A clear note spreads out. Over in the village, someone peeks out.",
+    canopy8_4: "I like the ground. I'm never going up again.",
+    canopy8_5: "Let's go again tomorrow.",
+    canopy8_6: "…Only to fix the rope.",
+    c2_canopy_susu: "I like the ground. …But if that rope ever snaps, come get me.",
 };

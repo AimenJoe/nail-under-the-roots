@@ -186,7 +186,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 27] = [
+pub const STANDS: [Stand; 29] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -356,15 +356,19 @@ pub const STANDS: [Stand; 27] = [
         who: Folk::Susu,
         site: CANOPY,
         mark: 'W',
-        here: |l| l.stage("quarrel") == Stage::Done && l.stage("knots") != Stage::Doing,
+        here: |l| {
+            l.stage("quarrel") == Stage::Done
+                && l.stage("knots") != Stage::Doing
+                && l.stage("lift") != Stage::Done
+        },
     },
     // 도토(C-3): 다툰 뒤 서쪽 밧줄 다리 밑에서 가지 위를 올려다본다. 셋을 다 묶으면 수수와 함께 광장 동쪽 옛 승강대 틀
-    // 앞으로(월드가 옮긴다 — `World::folk_here`, 그 뒤는 `lift`에서).
+    // 앞으로(월드가 옮긴다 — `World::folk_here`, 그 뒤는 `lift`에서). 승강대가 돌면(`lift` 끝) 둘 다 길머리 쪽으로(C-8, 0414).
     Stand {
         who: Folk::Doto,
         site: CANOPY,
         mark: DOTO_MARK,
-        here: |l| l.stage("quarrel") == Stage::Done,
+        here: |l| l.stage("quarrel") == Stage::Done && l.stage("lift") != Stage::Done,
     },
     // 오르는 바구니(C-6, 0411): 수수가 도르래 곁에 웅크려 줄을 감는다 — 지킬 것(`wild::GUARD_MARK`)이 수수다.
     // (가지 층 지도엔 이 글자가 없다.)
@@ -373,6 +377,20 @@ pub const STANDS: [Stand; 27] = [
         site: CANOPY,
         mark: wild::GUARD_MARK,
         here: |l| l.stage("lift") == Stage::Doing,
+    },
+    // 돌아온 길머리(C-8, 0414): 승강대가 돌면 수수·도토가 길머리에 나와 있다 — 셋 중 누구에게 말을 걸어도(라미 포함) C-8,
+    // 본 뒤엔 둘 다 마을로. 물가의 W-9를 본 뒤에만이라 그때는 비어 있는 모모(`C`)·콩이(`K`)의 자리를 빌려 쓴다.
+    Stand {
+        who: Folk::Susu,
+        site: HEAD,
+        mark: 'C',
+        here: canopy_home_due,
+    },
+    Stand {
+        who: Folk::Doto,
+        site: HEAD,
+        mark: 'K',
+        here: canopy_home_due,
     },
 ];
 
@@ -391,6 +409,8 @@ pub const BRANCHES_MARK: char = 'p';
 pub const SHELF_MARK: char = 'h';
 /// 돌아온 길머리(W-9)를 본 기록. 키는 바꾸지 않는다(0041).
 pub const WATER_HOME_KEY: &str = "c2.met.water.home";
+/// 돌아온 길머리(C-8, 0414 — 윗마을의 방울)를 본 기록. 키는 바꾸지 않는다(0041).
+pub const CANOPY_HOME_KEY: &str = "c2.met.canopy.home";
 /// 물문지기 차례(수): 다루가 풀린 뒤 나들이에서 마을로 돌아올 때마다 하나씩 — 홀수면 다루, 짝수면 미루. 키는 바꾸지 않는다.
 pub const GATE_TURN_KEY: &str = "c2.water.gate_turn";
 
@@ -402,6 +422,21 @@ fn gate_kept(l: &Lore) -> bool {
 /// 돌아온 길머리(W-9)를 볼 때인가: 기둥을 읽었고(`pillar` 끝) 원정대 귀환을 본 뒤, 아직 안 봤다.
 pub fn water_home_due(l: &Lore) -> bool {
     l.stage("pillar") == Stage::Done && l.home() && !l.water_home()
+}
+
+/// 돌아온 길머리(C-8)를 볼 때인가: 승강대가 돌고(`lift` 끝) 물가의 W-9를 본 뒤, 아직 안 봤다.
+pub fn canopy_home_due(l: &Lore) -> bool {
+    l.stage("lift") == Stage::Done && l.water_home() && !l.canopy_home()
+}
+
+/// 길머리 선반 곁에 윗마을의 방울이 걸려 있나(C-8 — 승강대가 돌면 수수·도토가 들고 내려와 건다, 0414).
+pub fn bell_at(site: usize, l: &Lore) -> bool {
+    shelf_at(site, l) && l.stage("lift") == Stage::Done
+}
+
+/// 나들이에서 길머리로 돌아오면 방울이 울리나: C-8에서 포포가 "돌아오면 치자"고 한 뒤.
+pub fn bell_rings(l: &Lore) -> bool {
+    l.stage("lift") == Stage::Done && l.canopy_home()
 }
 
 /// 길머리에 선반(과 미루의 조개)이 있나.
@@ -637,6 +672,8 @@ pub struct Lore {
     lift: u8,
     /// 돌아온 길머리(W-9, 0374)를 봤다 · 오늘 물문지기가 다루다.
     water_home: bool,
+    /// 돌아온 길머리(C-8, 0414)를 봤다.
+    canopy_home: bool,
     daru_turn: bool,
 }
 
@@ -667,6 +704,7 @@ impl Lore {
         l.knots = ventures::part(p, "knots");
         l.lift = ventures::part(p, "lift");
         l.water_home = p.flag(WATER_HOME_KEY);
+        l.canopy_home = p.flag(CANOPY_HOME_KEY);
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
     }
@@ -674,6 +712,11 @@ impl Lore {
     /// 돌아온 길머리(W-9)를 봤다.
     pub fn water_home(&self) -> bool {
         self.water_home
+    }
+
+    /// 돌아온 길머리(C-8)를 봤다.
+    pub fn canopy_home(&self) -> bool {
+        self.canopy_home
     }
 
     /// 오늘 물문 곁에 선 이가 다루다(아니면 미루, 0374).
@@ -794,6 +837,8 @@ pub enum Meet {
     LiftBuild,
     /// 승강대 곁의 마리·모리(풀린 뒤, 0413): 떨어진 것을 기다리며(차례로).
     MagpieChat,
+    /// 길머리의 수수·도토·라미(C-8, 0414): 윗마을의 방울. 기록 `CANOPY_HOME_KEY`.
+    CanopyHome,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -803,6 +848,12 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         && matches!(who, Folk::Kongi | Folk::Bori | Folk::Rami)
     {
         return Meet::WaterHome;
+    }
+    if site == Some(HEAD)
+        && canopy_home_due(l)
+        && matches!(who, Folk::Susu | Folk::Doto | Folk::Rami)
+    {
+        return Meet::CanopyHome;
     }
     if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
         return Meet::GateChat(who);
@@ -889,6 +940,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::DotoFirst => ("knots", true),
         Meet::LiftBuild => ("lift", true),
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
+        Meet::CanopyHome => return p.set(CANOPY_HOME_KEY),
         Meet::MiruFirst => ("dry", true),
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),

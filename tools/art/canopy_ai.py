@@ -7,10 +7,11 @@
 - `sources/ai/sprites/canopy_rope_v1.png` — 밧줄 다리(가로 · 세로) · 연결 자리 말뚝(풀림 · 묶임) · 막힌 속길(덩굴 마개 — 부술 것이라
   `props_ai.py`의 칸으로 옮긴다, `Breakable::Vine`)
 - `sources/ai/sprites/canopy_small_v1.png` — 쇠고리 · 병뚜껑 · 씨앗 꼬리표 · 방울 · 까치 고리: 줍는 것·장신구라 그것을 만들 때
-  `quests_ai.py`·`charms_ai.py`(16칸)로 옮긴다(물가의 조개 목걸이와 같은 길). 여기엔 없다.
+  `quests_ai.py`·`charms_ai.py`(16칸)로 옮긴다(물가의 조개 목걸이와 같은 길). 방울만은 줍지 않고 길머리 선반 곁에 걸리므로
+  여기 칸 13으로(C-8, 0414).
 
 칸(`art::CANOPY_*`): 0 집, 1 넘어진 바구니, 2 옛 승강대 틀, 3 새 바구니, 4 까치 둥지, 5 말뚝 풀림, 6 말뚝 묶임 — 칸 바닥에 앉는다
-(발 자리 = 칸 아래 가운데). 7~9 가로 다리 왼끝·가운데·오른끝, 10~12 세로 다리 위끝·가운데·아래끝 — 칸 왼쪽 위에 붙는다.
+(발 자리 = 칸 아래 가운데). 13 윗마을의 방울도 앉는다(뒤에 붙여 앞 칸 번호를 지킨다). 7~9 가로 다리 왼끝·가운데·오른끝, 10~12 세로 다리 위끝·가운데·아래끝 — 칸 왼쪽 위에 붙는다.
 다리는 길이가 지도마다 달라서 한 장을 판자 자리에서 셋으로 자른다: 끝 조각 둘 사이에 가운데 조각(판자 하나 + 틈)을 되풀이하면
 이음매 없이 이어진다(밧줄 줄은 같은 줄이라 맞는다). 자르는 자리는 줄인 그림의 판자 외곽선을 세어 찾는다.
 언덕·물가의 것(`hill_ai.py`·`water_ai.py`)과 같은 길: 원본 외곽선(한 블록)을 벗기고 줄인 뒤 한 겹을 다시 두른다.
@@ -26,8 +27,9 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 48, 47
+STRIP_SMALL = 9
 SRC = HERE / "sources" / "ai" / "sprites"
-BIG, ROPE = "canopy_big_v1.png", "canopy_rope_v1.png"
+BIG, ROPE, SMALL = "canopy_big_v1.png", "canopy_rope_v1.png", "canopy_small_v1.png"
 # 앉는 것: (이름, 파일, 외곽선 벗기기(px), 상자, 외곽선 안 키)
 SEATED = [
     ("house", BIG, 5, (26, 273, 273, 520), 42),         # 문 칸 + 위 두 칸(48×32 막는 자리)을 덮는다
@@ -41,6 +43,10 @@ SEATED = [
 # 다리: (이름, 상자, 외곽선 안 키(가로) 또는 너비(세로), 세로인가)
 BRIDGE_H = ("bridge_h", (31, 304, 420, 457), 18)
 BRIDGE_V = ("bridge_v", (472, 183, 630, 578), 18)
+# 다리 뒤의 앉는 것(칸 13~): 윗마을의 방울(C-8 — 길머리 선반 곁 고리에 매단다)
+AFTER = [
+    ("bell", SMALL, STRIP_SMALL, (829, 273, 1049, 482), 12),
+]
 
 
 def sprite(name, f, strip, box, h):
@@ -94,6 +100,8 @@ def build_with_sizes():
             cell[:p.shape[0], :p.shape[1]] = p
             cells.append(cell)
             sizes.append((p.shape[1], p.shape[0]))
+    for name, f, strip, box, h in AFTER:
+        cells.append(seat(sprite(name, f, strip, box, h), CELL, FOOT))
     return np.concatenate(cells, axis=1), sizes
 
 

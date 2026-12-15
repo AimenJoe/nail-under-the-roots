@@ -2114,4 +2114,13 @@ pub static PL: Strings = Strings {
     magpie_l_n: "Kosz skrzypiąc jedzie w górę. Dwie głowy wodzą za nim, ramię w ramię.",
     magpie_l7: "Ciągle w górę i w dół. Dobrze.",
     magpie_l8: "Ciągle coś gubi. Jeszcze lepiej.",
+    canopy8_n1: "Na haczyku przy półce wisi mały dzwoneczek.",
+    canopy8_1: "Co to takiego?",
+    canopy8_2: "To prezent od górnej wioski. Dzwonili nim, kiedy kosz zjeżdżał.",
+    canopy8_3: "Dzwońmy nim, kiedy wracamy. Że już jesteśmy.",
+    canopy8_n2: "Popo dzwoni dzwoneczkiem. Czysty dźwięk niesie się daleko. We wsi ktoś wygląda przez okno.",
+    canopy8_4: "Wolę ziemię. Już nigdy tam nie wejdę.",
+    canopy8_5: "Chodźmy jutro znowu.",
+    canopy8_6: "…Tylko poprawić linę.",
+    c2_canopy_susu: "Wolę ziemię. …Ale jak lina pęknie, zawołaj mnie.",
 };
