@@ -175,8 +175,10 @@ impl World {
             }
         }
         let mut landed = Vec::new();
+        // 어치의 푸른 깃(0423): 떨어지기까지가 길다.
+        let fall = self.player.stats.fall.max(0.1);
         for r in self.hazards.rocks.iter_mut().filter(|_| !frozen) {
-            r.time += dt;
+            r.time += dt / fall;
             if r.time >= t::ROCK_FALL {
                 landed.push(r.pos);
             }

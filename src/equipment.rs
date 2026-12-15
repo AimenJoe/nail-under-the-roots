@@ -407,6 +407,8 @@ pub struct Stats {
     pub wind: f32,
     pub breaker: f32,
     pub reach: f32,
+    /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
+    pub fall: f32,
 }
 
 impl Stats {
@@ -438,6 +440,7 @@ impl Stats {
         wind: 1.0,
         breaker: 1.0,
         reach: 1.0,
+        fall: 1.0,
     };
 
     /// 기본값에 장신구·큰 나무 재주(`talent`, 0246)·뿌리 심장을 더한다. 배율은 곱, 더하기는 합. 너무 극단으로 가지 않게 묶는다.
@@ -475,6 +478,7 @@ impl Stats {
             s.wind *= m.wind;
             s.breaker *= m.breaker;
             s.reach *= m.reach;
+            s.fall *= m.fall;
         }
         s.max_hp = (s.max_hp + root_hearts.min(crate::tuning::ROOT_HEART_MAX))
             .clamp(1, crate::tuning::MAX_HP_CAP);
@@ -526,6 +530,8 @@ pub struct Mods {
     pub wind: f32,
     pub breaker: f32,
     pub reach: f32,
+    /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
+    pub fall: f32,
 }
 
 pub const NO_MODS: Mods = Mods {
@@ -556,6 +562,7 @@ pub const NO_MODS: Mods = Mods {
     wind: 1.0,
     breaker: 1.0,
     reach: 1.0,
+    fall: 1.0,
 };
 
 /// 장신구: 2칸. 얻는 곳은 상자·상점(맵 단계)·저널. 대부분 누구나 끼고, 모모 것(0142)·도토 것(0195)은 그 캐릭터 런에서만 나온다.
@@ -593,16 +600,19 @@ pub const BEAN_POD: usize = 24;
 pub const STORK_FEATHER: usize = 27;
 pub const BEAVER_TOOTH: usize = 28;
 pub const MAGPIE_RING: usize = 29;
+/// 어치의 푸른 깃(잊힌 정원의 주인 토리, 0423).
+pub const JAY_FEATHER: usize = 30;
 
 /// 주인 사건(`ventures`의 `keeper` 줄) → 물러난 뒤 남기는 장신구. 가졌는지는 기록의 함수 — 그 사건이 끝났으면 가졌다
 /// (`journal::has_charm`, 새 깃발 없음 — 0307 R41). 건네는 때는 그 주인의 끝 장면(`Step::GiveCharm`).
-pub const OWNER_CHARMS: [(&str, usize); 3] = [
+pub const OWNER_CHARMS: [(&str, usize); 4] = [
     ("stork", STORK_FEATHER),
     ("beaver", BEAVER_TOOTH),
     ("magpie", MAGPIE_RING),
+    ("jay", JAY_FEATHER),
 ];
 
-pub static CHARMS: [Charm; 30] = [
+pub static CHARMS: [Charm; 31] = [
     Charm {
         name: |s| s.c_shell,
         desc: |s| s.c_shell_desc,
@@ -978,6 +988,18 @@ pub static CHARMS: [Charm; 30] = [
             ..NO_MODS
         },
         color: Color::new(0.72, 0.76, 0.82, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 어치의 푸른 깃(0423): 위에서 떨어뜨리던 새의 깃 — 무너지는 천장 돌이 1.5배 천천히 떨어진다(그림자가 일찍 보인다).
+    Charm {
+        name: |s| s.c_jay,
+        desc: |s| s.c_jay_desc,
+        mods: Mods {
+            fall: 1.5,
+            ..NO_MODS
+        },
+        color: Color::new(0.36, 0.56, 0.90, 1.0),
         only: None,
         journal: true,
     },

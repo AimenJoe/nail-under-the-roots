@@ -28,8 +28,8 @@ pub use canopy::{
     susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
 };
 pub use garden::{
-    doto_chat as garden_doto_chat, sown as garden_sown, trail_open as garden_trail,
-    yard_done as garden_yard,
+    doto_chat as garden_doto_chat, jay_end as garden_jay_end, jay_open as garden_jay_open,
+    sown as garden_sown, trail_open as garden_trail, yard_done as garden_yard,
 };
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
@@ -1090,6 +1090,8 @@ pub enum Speaker {
     /// 까치 내외(2장 수관 마을의 주인, C-4·C-5 — 0410): 몸은 월드의 적이 선다(꼭대기 둥지 양옆), 초상화 칸 63~65·66~68.
     Mari,
     Mori,
+    /// 토리(2장 잊힌 정원의 주인 어치, G-3·G-4 — 0423): 몸은 월드의 적이 선다(참나무 밑·가지 위), 초상화는 아직 없다(색 네모).
+    Tori,
     /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
     Upper(u8),
 }
@@ -1148,6 +1150,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Hami => hidden(i18n::s().name_hami, Portrait::HAMI, HAMI_FUR),
         Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
         Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
+        Speaker::Tori => story_actor(i18n::s().name_tori, JAY_BUFF),
         Speaker::Upper(k) => {
             let s = i18n::s();
             let name = match k {
@@ -1181,6 +1184,8 @@ const DARU_FUR: Color = Color::new(0.50, 0.33, 0.20, 1.0);
 const HAMI_FUR: Color = Color::new(0.62, 0.60, 0.56, 1.0);
 /// 까치 내외의 깃(초상화가 없을 때의 색 네모 — 검푸른 깃).
 const MAGPIE_INK: Color = Color::new(0.16, 0.20, 0.30, 1.0);
+/// 어치의 몸빛(분홍 섞인 담갈색) — 초상화가 오기 전 대화창의 색 네모.
+const JAY_BUFF: Color = Color::new(0.84, 0.64, 0.54, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);
@@ -2814,18 +2819,21 @@ mod owner_charm_tests {
     /// 주인이 물러난 뒤의 장면(0412)이 그 주인의 장신구 하나를 건넨다 — 표(`OWNER_CHARMS`)와 같은 짝.
     #[test]
     fn keeper_end_scenes_hand_over_their_charm() {
-        use crate::equipment::{BEAVER_TOOTH, MAGPIE_RING, OWNER_CHARMS, STORK_FEATHER};
+        use crate::equipment::{
+            BEAVER_TOOTH, JAY_FEATHER, MAGPIE_RING, OWNER_CHARMS, STORK_FEATHER,
+        };
         let w = World::wild(crate::wild::BOUGHS, Some('1'));
         for (id, c) in [
             ("stork", hill::stork_end(&w)),
             ("beaver", water::gate(&w)),
             ("magpie", canopy::magpie_bargain(&w)),
+            ("jay", garden::jay_end(&w)),
         ] {
             let want = OWNER_CHARMS.iter().find(|(v, _)| *v == id).unwrap().1;
             assert_eq!(charms_given(&c), vec![want], "{id}");
         }
         assert_eq!(
-            [STORK_FEATHER, BEAVER_TOOTH, MAGPIE_RING],
+            [STORK_FEATHER, BEAVER_TOOTH, MAGPIE_RING, JAY_FEATHER],
             OWNER_CHARMS.map(|(_, c)| c)
         );
     }

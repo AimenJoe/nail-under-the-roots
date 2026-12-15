@@ -6,7 +6,11 @@
 //! - `doto_chat`: 심는 동안 돌담 앞의 도토(들고 있는 씨앗이 있나로 두 줄).
 //! - `yard_done`: G-2 — 뜰 하나를 끝냈다(참나무로 카메라, 덩굴 고리가 한 겹 걷혔다). 셋 다면 마지막 덩굴이 걷히고 가지 위의 새(0418).
 //!
-//! 도토·포포의 몸은 월드가 그린다(배우는 말만 한다).
+//! - `jay_open`: G-3 — 뜰 셋 뒤 참나무 밑 싸움터에 처음 섰다(앱이 `jay`를 시작한다). 어치 토리가 도토의 도토리를 낚아채고,
+//!   씨앗을 내보내지 않는 까닭을 말하고 날개를 편다(0423).
+//! - `jay_end`: G-4 — 토리가 물러나 참나무 가지에 앉았다(앱이 `jay`를 끝낸다). 끝에 어치의 푸른 깃(`JAY_FEATHER`).
+//!
+//! 도토·포포·토리의 몸은 월드가 그린다(배우는 말만 한다 — 토리는 월드의 적).
 
 use super::beat::{n, pan, s, scene, Beat};
 use super::*;
@@ -108,6 +112,89 @@ pub fn yard_done(w: &World, yard: u8, all: bool) -> Cutscene {
     scene(w, beats)
 }
 
+/// 토리가 서는 자리 — 싸움 전엔 참나무 밑(오크 둘레 아래쪽), 없으면 주인의 둥지(가지 `&`).
+fn oak_foot(w: &World) -> Vec2 {
+    w.oak_here()
+        .map(|q| q + vec2(0.0, 8.0))
+        .or_else(|| w.keeper.map(|k| k.nest))
+        .unwrap_or(w.player.pos)
+}
+
+/// G-3 어치(`jay` 앞, 0423): 참나무 밑 — 도토가 흙에 대 본 도토리를 위에서 내리꽂힌 어치가 낚아챈다. 이름 카드, 도토와
+/// 토리의 말, 셋째 줄 일곱째 자리, 삼천이백. 날개를 펴고 "나가"(장면이 끝나면 `jay`가 하는 중 — 월드가 토리를 깨운다).
+pub fn jay_open(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Doto, Nail, Popo, Tori};
+    let oak = oak_foot(w);
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Hush(true)),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: oak - w.player.pos,
+            }),
+            pan(Some(oak), 1.1),
+            n(|s| s.garden3_n1),
+            n(|s| s.garden3_n2),
+            Beat::Do(Step::Card {
+                name: i18n::s().name_tori,
+                sub: |s| s.card_tori,
+                secs: 2.2,
+            }),
+            s(Doto, N, |s| s.garden3_1),
+            s(Popo, N, |s| s.garden3_2),
+            s(Tori, N, |s| s.garden3_3),
+            s(Popo, N, |s| s.garden3_4),
+            s(Doto, N, |s| s.garden3_5),
+            n(|s| s.garden3_n3),
+            s(Tori, N, |s| s.garden3_6),
+            s(Tori, N, |s| s.garden3_7),
+            s(Nail, N, |s| s.garden3_8),
+            s(Tori, Wo, |s| s.garden3_9),
+            s(Popo, N, |s| s.garden3_10),
+            s(Tori, N, |s| s.garden3_11),
+            s(Doto, Wo, |s| s.garden3_12),
+            s(Tori, N, |s| s.garden3_13),
+            n(|s| s.garden3_n4),
+            s(Tori, Wo, |s| s.garden3_14),
+            pan(None, 0.8),
+            Beat::Do(Step::Hush(false)),
+        ],
+    )
+}
+
+/// G-4 싸움 뒤(`jay` 끝, 0423): 토리가 참나무 가지에 내려앉아 숨을 고른다. 다 잊어서 숲이 된 도토와 못 잊는 토리 → "불러 줘,
+/// 적어 갈 애가 있어"(라미의 받아 적기는 G-5 `handover`가 잇는다) → 주인의 것(0412): 토리가 깃 하나를 떨군다.
+pub fn jay_end(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Nail, Popo, Tori};
+    let branch = w.keeper.map_or_else(|| oak_foot(w), |k| k.nest);
+    scene(
+        w,
+        vec![
+            pan(Some(branch), 1.0),
+            n(|s| s.garden4_n1),
+            s(Doto, N, |s| s.garden4_1),
+            s(Tori, Wo, |s| s.garden4_2),
+            s(Doto, N, |s| s.garden4_3),
+            s(Tori, N, |s| s.garden4_4),
+            s(Doto, H, |s| s.garden4_5),
+            n(|s| s.garden4_n2),
+            s(Tori, Wo, |s| s.garden4_6),
+            s(Nail, N, |s| s.garden4_7),
+            s(Popo, H, |s| s.garden4_8),
+            s(Tori, N, |s| s.garden4_9),
+            s(Popo, N, |s| s.garden4_10),
+            s(Tori, Wo, |s| s.garden4_11),
+            s(Tori, N, |s| s.garden4_12),
+            n(|s| s.garden4_feather_n),
+            Beat::Do(Step::GiveCharm(crate::equipment::JAY_FEATHER)),
+            pan(None, 1.0),
+        ],
+    )
+}
+
 /// 심는 동안 돌담 앞의 도토: 아직 든 씨앗이 없으면 무더기를, 들고 있으면 꼬리표를 가리킨다.
 pub fn doto_chat(w: &World) -> Cutscene {
     let holding = w
@@ -159,5 +246,22 @@ mod tests {
             assert!(c.steps.iter().any(|st| matches!(st, Step::Pan { .. })));
         }
         assert_eq!(narr(&yard_done(&w, crate::vines::YARD_SUN, true)), 2);
+    }
+
+    /// G-3: 이름 카드가 있고 토리가 말한다 — 끝에 고요를 푼다. G-4: 끝에 어치의 푸른 깃.
+    #[test]
+    fn g3_names_tori_and_g4_hands_over_the_feather() {
+        let w = World::wild(crate::wild::GARDEN, Some('2'));
+        let open = jay_open(&w);
+        assert!(open
+            .steps
+            .iter()
+            .any(|st| matches!(st, Step::Card { name, .. } if *name == i18n::s().name_tori)));
+        assert!(matches!(open.steps.last(), Some(Step::Hush(false))));
+        let end = jay_end(&w);
+        assert!(end
+            .steps
+            .iter()
+            .any(|st| matches!(st, Step::GiveCharm(c) if *c == crate::equipment::JAY_FEATHER)));
     }
 }
