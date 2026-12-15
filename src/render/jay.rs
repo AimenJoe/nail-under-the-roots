@@ -36,14 +36,25 @@ fn rect(x: f32, y: f32, w: f32, h: f32, c: Color) {
 }
 
 /// 도토리 하나(발 자리 `at`, 5×6).
-fn draw_acorn(at: Vec2) {
-    let (x, y) = (at.x.round() - 2.0, at.y.round() - 6.0);
-    rect(x - 1.0, y + 1.0, 7.0, 5.0, OUTLINE);
-    rect(x, y + 2.0, 5.0, 4.0, SHELL);
-    rect(x + 1.0, y + 2.0, 1.0, 2.0, SHELL_LIT);
-    rect(x - 1.0, y, 7.0, 3.0, OUTLINE);
-    rect(x, y + 1.0, 5.0, 1.0, CAP);
-    rect(x + 2.0, y - 1.0, 1.0, 1.0, CAP);
+pub(super) fn draw_acorn(at: Vec2) {
+    // 7×8 점 그림, 발밑 가운데가 `at`: 깍정이(납작한 모자 + 꼭지) 아래 둥글게 좁아지는 몸. `o` 테두리 · `c` 깍정이 ·
+    // `s` 몸 · `l` 빛 — 네모난 몸은 상자로 읽혔다(0426).
+    const ACORN: [&str; 8] = [
+        "..ooo..", ".occco.", "occccco", "ooooooo", ".olssso", ".olsso.", "..oso..", "...o...",
+    ];
+    let (x, y) = (at.x.round() - 3.0, at.y.round() - 8.0);
+    for (j, row) in ACORN.iter().enumerate() {
+        for (i, ch) in row.chars().enumerate() {
+            let col = match ch {
+                'o' => OUTLINE,
+                'c' => CAP,
+                's' => SHELL,
+                'l' => SHELL_LIT,
+                _ => continue,
+            };
+            rect(x + i as f32, y + j as f32, 1.0, 1.0, col);
+        }
+    }
 }
 
 /// 도토가 담 밑에 묻은 제 도토리(G-5 끝, 0424): 흙 둔덕 + 삐죽 나온 깍정이. 묻힌 도토리 그림(`den.png`)이 있으면 그것으로 —

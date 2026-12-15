@@ -14,6 +14,7 @@
 //!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
 //! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
 //! - `stone`: G-6 — 참나무 뿌리 곁의 방울과 긁힌 돌을 포포가 읽었다(앱이 `stone`을 시작하고 끝낸다). 틀린 읽기를 토리가 바로잡는다(0425).
+//! - `home`: G-7 — 돌아온 길머리의 도토·라미에게 말을 걸었다. 선반의 어치의 도토리, 도토는 마을로(0426).
 //!
 //! 도토·포포·토리의 몸은 월드가 그린다(배우는 말만 한다 — 토리는 월드의 적).
 
@@ -288,6 +289,32 @@ pub fn stone(w: &World) -> Cutscene {
     )
 }
 
+/// G-7(0426): 돌아온 길머리. 선반에 어치의 도토리, 라미의 지도판은 가는 선으로 빽빽하다 — 라미가 손을 털고, 도토가 "누가
+/// 대신 기억해 주는 것도 있더라", 포포와 컵 이야기로 끝난다. 그 뒤 도토는 마을로 걸어 나간다(`hill::walk_out`). 기록
+/// (`lore::GARDEN_HOME_KEY`)은 앱이 장면을 지은 뒤 적는다. 마을의 할매 한마디는 `story.rs`의 `c2_garden_halmae`.
+pub fn home(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Popo, Rami};
+    let shelf = w.shelf_here().unwrap_or(w.player.pos);
+    let beats = vec![
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: shelf - w.player.pos,
+        }),
+        pan(Some(shelf), 0.8),
+        n(|s| s.garden7_n1),
+        pan(None, 0.6),
+        s(Rami, Wo, |s| s.garden7_1),
+        s(Doto, N, |s| s.garden7_2),
+        s(Popo, N, |s| s.garden7_3),
+        s(Doto, H, |s| s.garden7_4),
+        s(Popo, Wo, |s| s.garden7_5),
+    ];
+    let mut c = scene(w, beats);
+    super::hill::walk_out(&mut c, w, &[(Folk::Doto, i18n::s().name_doto, None, 120.0)]);
+    c
+}
+
 /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로 — 둘을 번갈아).
 pub fn tori_chat(w: &World, turn: usize) -> Cutscene {
     use Face::Normal as N;
@@ -384,6 +411,48 @@ mod tests {
         let stone = w.wild_mark(crate::vines::STONE_MARK).unwrap();
         assert!(up.y < stone.y - 100.0, "북쪽으로 {up:?}");
         assert_eq!(pans.last(), Some(&None), "끝엔 플레이어에게");
+    }
+
+    /// G-7(0426): 라미가 먼저, 도토와 포포가 주고받고 포포로 끝난다 — 그 뒤 도토는 걸어 나간다.
+    #[test]
+    fn g7_doto_walks_home_after_the_cup() {
+        let mut p = crate::profile::Profile::default();
+        for v in crate::ventures::VENTURES.iter() {
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+            if v.id == "stone" {
+                break;
+            }
+        }
+        for k in [
+            crate::lore::HOME_KEY,
+            crate::lore::WATER_HOME_KEY,
+            crate::lore::CANOPY_HOME_KEY,
+        ] {
+            p.set(k);
+        }
+        let mut w = World::wild(crate::wild::TRAILHEAD, Some('2'));
+        w.adv.lore = crate::lore::Lore::of(&p);
+        let c = home(&w);
+        let s = i18n::s();
+        let who: Vec<&str> = c
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Say { actor, .. } => Some(c.actors[*actor].name),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(who.first(), Some(&s.name_rami));
+        assert_eq!(who.last(), Some(&s.popo_name));
+        assert_eq!(who.iter().filter(|n| **n == s.name_doto).count(), 2);
+        let doto = c.actors.iter().position(|a| a.name == s.name_doto).unwrap();
+        assert!(
+            c.steps
+                .iter()
+                .any(|st| matches!(st, Step::Move { actor, .. } if *actor == doto)),
+            "도토가 걸어 나간다"
+        );
     }
 
     /// G-1: 그림에서 시작하고 도토가 말한다.

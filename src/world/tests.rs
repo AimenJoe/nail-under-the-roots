@@ -4799,3 +4799,58 @@ fn the_jay_venture_follows_the_yards() {
     assert_eq!(done.map(|v| v.id), Some("jay"));
     assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Calm);
 }
+
+/// 돌아온 길머리(G-7, 0426): 방울과 돌을 읽으면(`stone` 끝, C-8 뒤) 도토는 정원을 떠나 길머리에, 선반엔 어치의 도토리 —
+/// 도토·라미 누구에게 말을 걸어도 `GardenHome`. 본 뒤 도토는 떠나고 라미는 정원에도 없다(길머리 판자 곁만), 도토리는 남는다.
+#[test]
+fn the_trailhead_shelf_gets_the_jays_acorn_and_doto_comes_home_once() {
+    use crate::atlas::HEAD;
+    use crate::lore::{acorn_on_shelf, meet, record_meet, Folk, Lore, Meet};
+    use crate::wild::{GARDEN, TRAILHEAD};
+    let mut p = profile_done_before("stone");
+    for k in [
+        crate::lore::HOME_KEY,
+        crate::lore::WATER_HOME_KEY,
+        crate::lore::CANOPY_HOME_KEY,
+    ] {
+        p.set(k);
+    }
+    let at = |region, p: &crate::profile::Profile| {
+        let mut w = World::wild(region, Some('2'));
+        w.adv.lore = Lore::of(p);
+        w.apply_facts();
+        w.wild_walls();
+        w
+    };
+    let has = |w: &World, who: Folk| w.folk_here().iter().any(|(f, _)| *f == who);
+    // 읽기 전: 도토는 정원에, 길머리엔 없고 도토리도 없다.
+    let w = at(TRAILHEAD, &p);
+    assert!(!has(&w, Folk::Doto));
+    assert!(!acorn_on_shelf(HEAD, &w.adv.lore));
+    assert_ne!(meet(Folk::Rami, Some(HEAD), &w.adv.lore), Meet::GardenHome);
+    assert!(has(&at(GARDEN, &p), Folk::Doto));
+    let v = crate::ventures::get("stone").unwrap();
+    crate::ventures::start(&mut p, v);
+    crate::ventures::finish(&mut p, v);
+    let w = at(TRAILHEAD, &p);
+    assert!(acorn_on_shelf(HEAD, &w.adv.lore));
+    assert!(w.shelf_here().is_some());
+    let folk = w.folk_here();
+    for who in [Folk::Doto, Folk::Rami] {
+        let q = folk.iter().find(|(f, _)| *f == who).expect("길머리에").1;
+        assert!(!w.room.is_solid(q, 4.0), "{who:?} 바닥에");
+        assert_eq!(meet(who, Some(HEAD), &w.adv.lore), Meet::GardenHome);
+    }
+    assert!(!has(&at(GARDEN, &p), Folk::Doto), "정원을 떠났다");
+    assert!(
+        has(&at(GARDEN, &p), Folk::Rami),
+        "라미는 G-7 전까지 정원에도"
+    );
+    assert!(record_meet(&mut p, Meet::GardenHome));
+    assert!(!record_meet(&mut p, Meet::GardenHome), "한 번");
+    let w = at(TRAILHEAD, &p);
+    assert!(!has(&w, Folk::Doto));
+    assert_ne!(meet(Folk::Rami, Some(HEAD), &w.adv.lore), Meet::GardenHome);
+    assert!(acorn_on_shelf(HEAD, &w.adv.lore), "도토리는 남는다");
+    assert!(!has(&at(GARDEN, &p), Folk::Rami));
+}

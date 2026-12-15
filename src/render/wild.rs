@@ -1447,7 +1447,7 @@ const CLAM_EDGE: Color = Color::new(0.45, 0.30, 0.26, 1.0);
 /// 길머리의 선반(0374 — 물가 숲을 푼 뒤, `World::shelf_here`): 판자 곁의 낮은 나무 선반(다리 둘, 판 하나 — 판자와 같은
 /// 나무 빛깔)과 그 위의 조개 하나(미루의 선물, `regions.md` "선물 두 가지"). 지역을 풀수록 선반에 하나씩 놓인다 — 지금은
 /// 조개뿐. 조개 등에 이따금 반짝.
-pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>) {
+pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: bool) {
     let c = feet.round();
     if let Some((hook, since)) = bell {
         draw_bell(hook, c.y, since);
@@ -1492,6 +1492,10 @@ pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>) {
     }
     if (t * 0.7).fract() < 0.12 {
         draw_rectangle(x + 3.0, y + 1.0, 1.0, 1.0, WHITE);
+    }
+    // 어치의 도토리(G-7, 0426 — `lore::acorn_on_shelf`): 조개 오른쪽, 판 끝에 하나. 싸움의 도토리와 같은 점 그림.
+    if acorn {
+        super::jay::draw_acorn(vec2(l + 17.0, top));
     }
 }
 

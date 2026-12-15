@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 169] = [
+pub const LIST: [Entry; 170] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1411,6 +1411,13 @@ pub const LIST: [Entry; 169] = [
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
         prep: Some(prep_c2_handover_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 돌아온 길머리(G-7)",
+        desc: "방울과 돌을 읽은 기록(`stone` 끝, 0426)으로 길머리 바깥 길에서 — 선반의 조개 오른쪽에 도토리 하나(어치의 도토리), 판자 곁엔 라미, 콩이가 서던 자리엔 도토(정원엔 이제 없다). 도토·라미 누구에게 말을 걸어도 G-7: 선반 → 라미 \"손이 아파요. 그런데 다 적었어요.\" → 도토 \"누가 대신 기억해 주는 것도 있더라\" → 포포와 컵 이야기 → 도토는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 할매가 한 번 \"쥔 손은 펴기가 제일 어렵단다\", 마을의 도토에게 말을 걸면 한 번 \"토리가 아니까\". 확인: 도토리가 선반 위에서 조개·방울과 겹치지 않고 보이는지, 장면 뒤 도토가 다시 서 있지 않은지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_stone_done),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1804,6 +1811,15 @@ fn prep_c2_jay_done(p: &mut crate::profile::Profile) {
 fn prep_c2_handover_done(p: &mut crate::profile::Profile) {
     prep_c2_jay_done(p);
     if let Some(v) = crate::ventures::get("handover") {
+        crate::ventures::finish(p, v);
+    }
+}
+
+/// 돌아온 길머리(0426) 확인: 방울과 돌까지 읽은 기록 — 길머리 선반에 어치의 도토리, 도토가 나와 있다.
+fn prep_c2_stone_done(p: &mut crate::profile::Profile) {
+    prep_c2_handover_done(p);
+    if let Some(v) = crate::ventures::get("stone") {
+        crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }
 }

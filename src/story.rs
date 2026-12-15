@@ -674,6 +674,28 @@ pub const LINES: &[Line] = &[
         needs: &[Flag(crate::lore::CANOPY_HOME_KEY), Flag(key::TRUE_ENDING)],
         once: true,
     },
+    // 2장 잊힌 정원이 풀린 뒤(0426, `regions.md` "마을 — 도토, 할매"): 돌아온 길머리(G-7)를 본 뒤 마을에 들면 할매가 한 번
+    // (대본 G-7 끝 — 실뜨기를 하다 지도판 쪽을 본다), 도토에게 말을 걸면 한 번.
+    Line {
+        id: "c2_garden_halmae",
+        when: When::Village,
+        who: Speaker::Halmae,
+        text: |s| s.c2_garden_halmae,
+        needs: &[
+            Flag(crate::lore::GARDEN_HOME_KEY),
+            Flag(key::TRUE_ENDING),
+            Seen("halmae_arrive"),
+        ],
+        once: true,
+    },
+    Line {
+        id: "c2_garden_doto",
+        when: When::TalkDoto,
+        who: Speaker::Doto,
+        text: |s| s.c2_garden_doto,
+        needs: &[Flag(crate::lore::GARDEN_HOME_KEY), Flag(key::TRUE_ENDING)],
+        once: true,
+    },
     Line {
         id: "c2_hill_clover",
         when: When::TalkClover,
@@ -1391,6 +1413,33 @@ mod route_tests {
 
 #[cfg(test)]
 mod tests {
+    /// 돌아온 길머리(G-7, 0426) 뒤 마을: 들어서면 할매가, 도토에게 말을 걸면 도토가 한 번씩.
+    #[test]
+    fn after_the_garden_home_halmae_and_doto_speak_once() {
+        let mut p = Profile::default();
+        for k in [
+            key::TUTORIAL,
+            key::TRUE_ENDING,
+            crate::lore::GARDEN_HOME_KEY,
+        ] {
+            p.set(k);
+        }
+        p.set(&key::line("halmae_arrive"));
+        let heard = |p: &mut Profile, when: When| {
+            let mut ids = Vec::new();
+            while let Some(l) = take(p, when, Character::Mole).filter(|l| l.once) {
+                ids.push(l.id);
+            }
+            ids
+        };
+        assert!(heard(&mut p, When::Village).contains(&"c2_garden_halmae"));
+        assert!(heard(&mut p, When::TalkDoto).contains(&"c2_garden_doto"));
+        assert!(
+            !heard(&mut p, When::Village).contains(&"c2_garden_halmae"),
+            "한 번"
+        );
+    }
+
     /// 포포의 배웅(0201): 이번 런의 캐릭터마다 제 줄. 예전엔 "char_pick ≥ 1"이라 도토 런에도 모모를 배웅했다.
     #[test]
     fn run_start_line_follows_picked_character() {

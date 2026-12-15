@@ -747,6 +747,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             at,
             w.time,
             w.bell_here().map(|b| (b, w.time - w.bell_rung)),
+            crate::lore::site_of(w.adv.region)
+                .is_some_and(|site| crate::lore::acorn_on_shelf(site, &w.adv.lore)),
         ),
         Drawable::BranchHeap(at, paid) => crate::render::wild::draw_branch_heap(at, paid),
         Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),

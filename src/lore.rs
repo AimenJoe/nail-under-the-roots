@@ -198,7 +198,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 32] = [
+pub const STANDS: [Stand; 33] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -412,18 +412,26 @@ pub const STANDS: [Stand; 32] = [
         here: |l| l.stage("trail") == Stage::Doing,
     },
     // 건네받은 자리(G-5, 0424): 토리가 물러나면 도토가 참나무 곁에서 제 도토리를 기다린다(말을 걸면 G-5 — 라미가 온다).
-    // 끝난 뒤엔 라미가 참나무 동쪽에서 줄 그은 지도에 이름을 단다. 길머리로 옮기는 것은 G-7에서.
+    // 끝난 뒤엔 라미가 참나무 동쪽에서 줄 그은 지도에 이름을 단다 — 길머리에서 G-7을 볼 때까지(그 뒤 라미는 길머리에만).
     Stand {
         who: Folk::Doto,
         site: GARDEN,
         mark: 'A',
-        here: |l| l.stage("handover") >= Stage::Doing,
+        here: |l| l.stage("handover") >= Stage::Doing && l.stage("stone") != Stage::Done,
     },
     Stand {
         who: Folk::Rami,
         site: GARDEN,
         mark: 'C',
-        here: |l| l.stage("handover") == Stage::Done,
+        here: |l| l.stage("handover") == Stage::Done && !l.garden_home(),
+    },
+    // 돌아온 길머리(G-7, 0426): 방울과 돌을 읽으면 도토가 정원을 떠나 길머리에(제 도토리는 담 밑, 어치의 도토리는 선반에).
+    // 라미는 판자 곁 늘 서는 자리 그대로. 누구에게 말을 걸어도 G-7, 본 뒤 도토는 마을로. C-8을 본 뒤라 콩이 자리(`K`)가 비어 있다.
+    Stand {
+        who: Folk::Doto,
+        site: HEAD,
+        mark: 'K',
+        here: garden_home_due,
     },
 ];
 
@@ -452,6 +460,8 @@ pub const SHELF_MARK: char = 'h';
 pub const WATER_HOME_KEY: &str = "c2.met.water.home";
 /// 돌아온 길머리(C-8, 0414 — 윗마을의 방울)를 본 기록. 키는 바꾸지 않는다(0041).
 pub const CANOPY_HOME_KEY: &str = "c2.met.canopy.home";
+/// 돌아온 길머리(G-7, 0426 — 어치의 도토리)를 본 기록. 키는 바꾸지 않는다(0041).
+pub const GARDEN_HOME_KEY: &str = "c2.met.garden.home";
 /// 물문지기 차례(수): 다루가 풀린 뒤 나들이에서 마을로 돌아올 때마다 하나씩 — 홀수면 다루, 짝수면 미루. 키는 바꾸지 않는다.
 pub const GATE_TURN_KEY: &str = "c2.water.gate_turn";
 
@@ -468,6 +478,16 @@ pub fn water_home_due(l: &Lore) -> bool {
 /// 돌아온 길머리(C-8)를 볼 때인가: 승강대가 돌고(`lift` 끝) 물가의 W-9를 본 뒤, 아직 안 봤다.
 pub fn canopy_home_due(l: &Lore) -> bool {
     l.stage("lift") == Stage::Done && l.water_home() && !l.canopy_home()
+}
+
+/// 돌아온 길머리(G-7)를 볼 때인가: 방울과 돌을 읽었고(`stone` 끝) 수관의 C-8을 본 뒤, 아직 안 봤다.
+pub fn garden_home_due(l: &Lore) -> bool {
+    l.stage("stone") == Stage::Done && l.canopy_home() && !l.garden_home()
+}
+
+/// 길머리 선반에 어치의 도토리가 놓였나(G-7 — 방울과 돌을 읽으면 토리가 도토 편에 보낸다, 0426).
+pub fn acorn_on_shelf(site: usize, l: &Lore) -> bool {
+    shelf_at(site, l) && l.stage("stone") == Stage::Done
 }
 
 /// 길머리 선반 곁에 윗마을의 방울이 걸려 있나(C-8 — 승강대가 돌면 수수·도토가 들고 내려와 건다, 0414).
@@ -749,6 +769,7 @@ pub struct Lore {
     water_home: bool,
     /// 돌아온 길머리(C-8, 0414)를 봤다.
     canopy_home: bool,
+    garden_home: bool,
     daru_turn: bool,
 }
 
@@ -781,6 +802,7 @@ impl Lore {
         l.lift = ventures::part(p, "lift");
         l.water_home = p.flag(WATER_HOME_KEY);
         l.canopy_home = p.flag(CANOPY_HOME_KEY);
+        l.garden_home = p.flag(GARDEN_HOME_KEY);
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
     }
@@ -793,6 +815,11 @@ impl Lore {
     /// 돌아온 길머리(C-8)를 봤다.
     pub fn canopy_home(&self) -> bool {
         self.canopy_home
+    }
+
+    /// 돌아온 길머리(G-7)를 봤다.
+    pub fn garden_home(&self) -> bool {
+        self.garden_home
     }
 
     /// 오늘 물문 곁에 선 이가 다루다(아니면 미루, 0374).
@@ -920,6 +947,8 @@ pub enum Meet {
     MagpieChat,
     /// 길머리의 수수·도토·라미(C-8, 0414): 윗마을의 방울. 기록 `CANOPY_HOME_KEY`.
     CanopyHome,
+    /// 길머리의 도토·라미(G-7, 0426): 선반의 어치의 도토리. 기록 `GARDEN_HOME_KEY`.
+    GardenHome,
     /// 토리가 물러난 뒤 참나무 곁의 도토·토리(G-5, 0424): 라미가 지도판을 메고 오고, 토리가 자리를 부른다 — `handover`가 끝난다.
     Handover,
     /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로).
@@ -941,6 +970,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         && matches!(who, Folk::Susu | Folk::Doto | Folk::Rami)
     {
         return Meet::CanopyHome;
+    }
+    if site == Some(HEAD) && garden_home_due(l) && matches!(who, Folk::Doto | Folk::Rami) {
+        return Meet::GardenHome;
     }
     if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
         return Meet::GateChat(who);
@@ -1043,6 +1075,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::LiftBuild => ("lift", true),
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::CanopyHome => return p.set(CANOPY_HOME_KEY),
+        Meet::GardenHome => return p.set(GARDEN_HOME_KEY),
         Meet::MiruFirst => ("dry", true),
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),

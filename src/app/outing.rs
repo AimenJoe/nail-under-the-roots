@@ -459,6 +459,7 @@ impl App {
             }
             Meet::WaterHome => cutscene::water_home(&self.world),
             Meet::CanopyHome => cutscene::canopy_home(&self.world),
+            Meet::GardenHome => cutscene::garden_home(&self.world),
             Meet::HamiChat => {
                 self.folk_n += 1;
                 cutscene::canopy_hami_chat(&self.world, self.folk_n - 1)
