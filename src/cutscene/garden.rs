@@ -10,6 +10,10 @@
 //!   씨앗을 내보내지 않는 까닭을 말하고 날개를 편다(0423).
 //! - `jay_end`: G-4 — 토리가 물러나 참나무 가지에 앉았다(앱이 `jay`를 끝낸다). 끝에 어치의 푸른 깃(`JAY_FEATHER`).
 //!
+//! - `handover`: G-5 — 토리가 물러난 뒤 참나무 곁의 도토·토리에게 말을 걸었다(앱이 `handover`를 끝낸다). 라미가 받아 적고, 지도에
+//!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
+//! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
+//!
 //! 도토·포포·토리의 몸은 월드가 그린다(배우는 말만 한다 — 토리는 월드의 적).
 
 use super::beat::{n, pan, s, scene, Beat};
@@ -195,8 +199,81 @@ pub fn jay_end(w: &World) -> Cutscene {
     )
 }
 
-/// 심는 동안 돌담 앞의 도토: 아직 든 씨앗이 없으면 무더기를, 들고 있으면 꼬리표를 가리킨다.
+/// G-5 건네받은 자리(`handover`, 0424): 참나무 밑 — 라미가 지도판을 메고 숨차게 오고, 토리가 자리를 부르고 라미가 받아 적는다.
+/// 지도 위에 씨앗이 가던 길이 그어져 아직 그려지지 않은 고개 하나로 모인다(지도의 씨앗길 `atlas::Lore::seeds`). 도토가 제
+/// 도토리를 돌려받아 담 밑에 묻고(`lore::ACORN_MARK`), 토리는 그것도 적어 둔다(장면이 끝나면 앱이 `handover`를 끝낸다).
+///
+/// 그림 자리: 명세의 `Illust`(자리를 부르는 어치와 받아 적는 라미, `illust/garden_handover.png`)는 아직 없어 월드 안 카메라로
+/// 대신한다(C-7의 "그림 전엔 월드 안 카메라"와 같다). 그림이 오면 `illust.rs`에 `Illust::GardenHandover`(`LOADED`·`spec`
+/// "garden_handover")를 더하고, 아래 `// 그림 자리` 두 곳을 `super::cut_to(Some(Illust::GardenHandover))` · `super::cut_to(None)`로
+/// 바꾼다 — G-1의 `trail_open`처럼 그림 안에서 n1·n2를 읽는다.
+pub fn handover(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Nail, Rami, Tori};
+    let oak = oak_foot(w);
+    let acorn = w.wild_mark(crate::lore::ACORN_MARK);
+    let mut beats = vec![
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: oak - w.player.pos,
+        }),
+        pan(Some(oak), 1.0),
+        n(|s| s.garden5_n0),
+        s(Rami, Wo, |s| s.garden5_1),
+        s(Tori, N, |s| s.garden5_2),
+        s(Rami, Wo, |s| s.garden5_3),
+        s(Tori, N, |s| s.garden5_4),
+        s(Rami, N, |s| s.garden5_5),
+        // 그림 자리(앞): 자리를 부르는 어치와 받아 적는 라미.
+        n(|s| s.garden5_n1),
+        n(|s| s.garden5_n2),
+        // 그림 자리(뒤).
+        s(Rami, N, |s| s.garden5_6),
+        s(Nail, N, |s| s.garden5_7),
+        n(|s| s.garden5_n3),
+    ];
+    if let Some(q) = acorn {
+        beats.push(pan(Some(q), 0.9));
+    }
+    beats.extend([
+        n(|s| s.garden5_n4),
+        s(Tori, N, |s| s.garden5_8),
+        s(Doto, H, |s| s.garden5_9),
+        s(Tori, N, |s| s.garden5_10),
+        pan(None, 1.0),
+    ]);
+    scene(w, beats)
+}
+
+/// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로 — 둘을 번갈아).
+pub fn tori_chat(w: &World, turn: usize) -> Cutscene {
+    use Face::Normal as N;
+    use Speaker::Tori;
+    let line: Tr = if turn.is_multiple_of(2) {
+        |s| s.tori_chat0
+    } else {
+        |s| s.tori_chat1
+    };
+    scene(w, vec![n(|s| s.tori_glance_n), s(Tori, N, line)])
+}
+
+/// 건네받은 자리 뒤 참나무 동쪽의 라미(0424): 줄 그은 지도 곁에서(차례로).
+pub fn rami_chat(w: &World, turn: usize) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    let line: (Speaker, Tr, Face) = if turn.is_multiple_of(2) {
+        (Speaker::Rami, |s| s.rami_g0, N)
+    } else {
+        (Speaker::Rami, |s| s.rami_g1, H)
+    };
+    talk(w, &[line])
+}
+
+/// 정원의 도토: 심는 동안(`trail`)은 아직 든 씨앗이 없으면 무더기를, 들고 있으면 꼬리표를 가리킨다. G-5 뒤에는 담 밑에
+/// 묻은 제 도토리를(0424).
 pub fn doto_chat(w: &World) -> Cutscene {
+    if crate::lore::acorn_buried(&w.adv.lore) {
+        return talk(w, &[(Speaker::Doto, |s| s.doto_g2, Face::Happy)]);
+    }
     let holding = w
         .sowing
         .is_some_and(|s| s.seeds.contains(&crate::vines::Seed::Carried));
@@ -211,6 +288,29 @@ pub fn doto_chat(w: &World) -> Cutscene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// G-5(0424): 라미가 오고, 토리가 부르고, 나일이 "다 한 군데로" — 도토리는 도토가 묻고 토리가 적는다. 그림이 오기 전엔
+    /// 일러스트 없이 월드 안 카메라.
+    #[test]
+    fn g5_rami_writes_down_what_tori_calls() {
+        let w = World::wild(crate::wild::GARDEN, Some('2'));
+        let c = handover(&w);
+        let s = i18n::s();
+        let who: Vec<&str> = c
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Say { actor, .. } => Some(c.actors[*actor].name),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(who.first(), Some(&s.name_rami));
+        assert_eq!(who.last(), Some(&s.name_tori));
+        assert!(who.contains(&s.name_doto));
+        assert!(who.len() >= 10, "{who:?}");
+        assert!(!c.steps.iter().any(|st| matches!(st, Step::Illust(Some(_)))));
+        assert_eq!(tori_chat(&w, 0).steps.len(), tori_chat(&w, 1).steps.len());
+    }
 
     /// G-1: 그림에서 시작하고 도토가 말한다.
     #[test]

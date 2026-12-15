@@ -234,7 +234,12 @@ impl App {
         }
         // 어치 토리가 물러나 참나무 가지에 앉았다(G-4, 0423): 도토와 토리, "적어 갈 애가 있어" → 어치의 푸른 깃.
         // 여기가 이어하기 자리다.
+        // 그 뒤엔 건네받은 자리(`handover`, 0424)가 바로 열린다 — 도토가 참나무 곁에서 기다린다.
         if v.id == "jay" {
+            if let Some(h) = crate::ventures::get("handover") {
+                crate::ventures::start(&mut self.profile, h);
+                self.sync_lore();
+            }
             self.save_progress(true);
             self.play(cutscene::garden_jay_end(&self.world));
         }
@@ -472,6 +477,15 @@ impl App {
                 cutscene::garden_doto_chat(&self.world)
             }
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
+            Meet::Handover => cutscene::garden_handover(&self.world),
+            Meet::ToriChat => {
+                self.folk_n += 1;
+                cutscene::garden_tori_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::RamiGarden => {
+                self.folk_n += 1;
+                cutscene::garden_rami_chat(&self.world, self.folk_n - 1)
+            }
             Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
             Meet::MagpieChat => {
                 self.folk_n += 1;

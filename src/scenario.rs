@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 167] = [
+pub const LIST: [Entry; 168] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1397,6 +1397,13 @@ pub const LIST: [Entry; 167] = [
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
         prep: Some(prep_c2_yards_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 건네받은 자리(G-5)",
+        desc: "어치 토리가 물러난 기록(`jay` 끝 · `handover` 하는 중, 0424)으로 담 안 잔디 서쪽에서 — 동쪽(오른쪽으로 스무 칸쯤) 참나무 가지에 토리가 앉아 줄을 센다(좌우로 고개를 돌리고, 곁에 서면 가끔 이쪽을 흘끗). 참나무 서쪽의 도토나 밑동 앞(가지 아래)의 토리에게 말을 걸면 장면 G-5: 라미가 지도판을 메고 와서 토리가 부르는 자리를 받아 적는다(일러스트는 아직 없어 월드 안 카메라). 끝나면 북쪽 담 밑에 도토가 묻은 도토리 둔덕, 참나무 동쪽에 라미가 선다 — 토리·라미·도토에게 다시 말을 걸면 저마다 한마디. 걷는 지도(서쪽 끝 길목 → 지도)에는 언덕·물가·수관·정원에서 동쪽 위 고개로 모이는 풀빛 점선(씨앗길)과 바람 너머의 소문 쪽지. 확인: 장면 글이 창에 들어가는지, 토리의 흘끗이 읽히는지, 말 거는 자리를 찾기 쉬운지, 씨앗길이 \"저기구나\" 싶은지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
+        prep: Some(prep_c2_jay_done),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1771,6 +1778,19 @@ fn prep_c2_yards_two(p: &mut crate::profile::Profile) {
 fn prep_c2_yards_done(p: &mut crate::profile::Profile) {
     prep_c2_yards_two(p);
     crate::lore::record_yard(p, crate::vines::YARD_SUN);
+}
+
+/// 건네받은 자리(0424) 확인: 뜰 셋 · 어치 싸움을 다 끝내고 `handover`를 시작한 기록 — 참나무 가지엔 토리, 곁엔 도토.
+fn prep_c2_jay_done(p: &mut crate::profile::Profile) {
+    prep_c2_yards_done(p);
+    for id in ["jay", "handover"] {
+        if let Some(v) = crate::ventures::get(id) {
+            crate::ventures::start(p, v);
+            if id == "jay" {
+                crate::ventures::finish(p, v);
+            }
+        }
+    }
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

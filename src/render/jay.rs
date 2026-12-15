@@ -46,6 +46,21 @@ fn draw_acorn(at: Vec2) {
     rect(x + 2.0, y - 1.0, 1.0, 1.0, CAP);
 }
 
+/// 도토가 담 밑에 묻은 제 도토리(G-5 끝, 0424): 흙 둔덕 + 삐죽 나온 깍정이. 묻힌 도토리 그림(`den.png`)이 있으면 그것으로 —
+/// 싸움의 묻힌 도토리와 같은 꼴이지만 고리·떨림은 없다(터지지 않는다).
+pub(super) fn draw_buried_acorn(w: &World) {
+    let Some(at) = w.acorn_mound() else { return };
+    if crate::art::draw_den_art(crate::art::DEN_MINE, at, WHITE) {
+        return;
+    }
+    let (x, y) = (at.x.round(), at.y.round() - 3.0);
+    draw_ellipse(x, y + 1.0, 6.0, 3.0, 0.0, OUTLINE);
+    draw_ellipse(x, y, 5.0, 2.0, 0.0, SOIL);
+    rect(x - 2.0, y - 1.0, 4.0, 1.0, SOIL_LIT);
+    rect(x - 2.0, y - 3.0, 4.0, 2.0, CAP);
+    rect(x, y - 4.0, 1.0, 1.0, CAP);
+}
+
 /// 바닥: 묻을 자리마다 파헤친 흙(어디에 묻는지 보인다) · 묻힌 도토리의 깍정이 · 덩굴이 일어설 자리(어치가 날개를 드는 동안).
 pub(super) fn draw_grove_ground(w: &World) {
     let Some(g) = w.grove.as_ref() else { return };

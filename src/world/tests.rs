@@ -4509,6 +4509,59 @@ fn jay_grove() -> (World, usize) {
     (w, i)
 }
 
+/// 풀린 뒤의 토리(0424): 참나무 가지에 앉아 줄을 센다 — 밑동 앞(걸어 닿는 땅)에서 말을 걸면 토리, 곁에 서 있으면 가끔
+/// 손님 쪽으로 고개를 돌린다. 도토리 둔덕은 G-5를 본 뒤에만.
+#[test]
+fn calm_tori_sits_on_the_oak_and_glances_at_guests() {
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    let mut p = crate::profile::Profile::default();
+    for id in ["trail", "yards", "jay"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    crate::ventures::start(&mut p, crate::ventures::get("handover").unwrap());
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.sync_keeper();
+    assert!(w.acorn_mound().is_none(), "G-5 전엔 도토리 둔덕이 없다");
+    let at = w.tori_calm_at().expect("가지 위의 토리");
+    assert!(!w.room.is_solid(at, 4.0), "말 거는 자리는 걷는 땅");
+    w.player.pos = at;
+    w.player.prev_pos = at;
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Meet(crate::lore::Folk::Tori))
+    );
+    // 참나무 서쪽의 도토(`A`)에게도 닿는다.
+    let doto = w
+        .folk_here()
+        .into_iter()
+        .find(|(f, _)| *f == crate::lore::Folk::Doto)
+        .map(|(_, q)| q)
+        .expect("참나무 곁의 도토");
+    w.player.pos = doto + vec2(-12.0, 4.0);
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Meet(crate::lore::Folk::Doto))
+    );
+    w.player.pos = at;
+    w.player.prev_pos = at;
+    // 곁에 서서 몇 초: 줄을 세며 좌우로 돌다가, 가끔은 손님 쪽(아래 가운데 — 토리와 같은 x면 오른쪽)을 본다.
+    let mut sides = std::collections::HashSet::new();
+    for _ in 0..(60.0 * t::TORI_GLANCE_EVERY * 2.0) as usize {
+        w.tick(&Actions::default());
+        let j = w.enemies.iter().find(|e| e.kind == Kind::Jay).unwrap();
+        sides.insert(j.facing.x > 0.0);
+        assert!(j.facing.y.abs() < 0.01, "옆을 본다: {:?}", j.facing);
+    }
+    assert_eq!(sides.len(), 2, "좌우를 다 본다");
+    let v = crate::ventures::get("handover").unwrap();
+    crate::ventures::finish(&mut p, v);
+    w.adv.lore = crate::lore::Lore::of(&p);
+    let mound = w.acorn_mound().expect("G-5 뒤 담 밑의 도토리");
+    assert!(!w.room.is_solid(mound - vec2(0.0, 4.0), 2.0));
+}
+
 /// 싸움터의 뼈대(0423): 묻을 자리 여섯이 다 싸움터 안, 도랑으로 돌아오는 자리(`7`)는 밖. 주인은 어치.
 #[test]
 fn garden_has_a_jay_grove_with_six_spots() {

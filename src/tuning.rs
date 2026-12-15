@@ -1520,6 +1520,13 @@ pub const JAY_PULL_TIME: f32 = 1.3;
 pub const JAY_SPROUT_TIME: f32 = 0.8;
 /// 싸움이 끝나 참나무 가지로 날아오르는 빠르기.
 pub const JAY_PERCH_FLY: f32 = 70.0;
+/// 물러난 토리(0424, `regions.md` 풀린 뒤 "어치가 가끔 온 손님을 흘끗 본다"): 손님이 이만큼 가까우면 이 주기마다 한 번,
+/// 이만큼 고개를 돌린다 — 나머지는 줄을 센다(이 주기로 좌우를 번갈아 본다). 말 거는 자리는 가지에서 이만큼 아래(밑동 앞).
+pub const TORI_GLANCE_NEAR: f32 = 96.0;
+pub const TORI_GLANCE_EVERY: f32 = 4.5;
+pub const TORI_GLANCE_HOLD: f32 = 1.1;
+pub const TORI_COUNT_TURN: f32 = 1.7;
+pub const TORI_TALK_BELOW: f32 = 34.0;
 
 /// 언덕의 외나무 마루(0349): 싸움터(덤불이 두른 네모)에서 이만큼 더 멀어지면 떠난 것 — 황새가 둥지로 돌아가 다시
 /// 가지를 끼운다(깎인 체력은 그대로). 입구 곁에서 쪼기·날갯바람에 밀려 난 것은 떠난 것이 아니다 — 48이던 때

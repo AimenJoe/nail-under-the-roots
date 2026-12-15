@@ -185,6 +185,7 @@ impl World {
         let Some(perch) = self.keeper.map(|k| k.nest) else {
             return;
         };
+        let (time, player) = (self.time, self.player.pos);
         let e = &mut self.enemies[i];
         let d = perch - e.pos;
         let step = t::JAY_PERCH_FLY * t::TICK_DT;
@@ -192,9 +193,38 @@ impl World {
             e.facing = d.normalize();
             e.pos += e.facing * step;
         } else {
+            // 가지에 앉아 줄을 센다(좌우를 번갈아) — 손님이 곁에 오면 가끔 흘끗(0424).
             e.pos = perch;
-            e.facing = vec2(0.0, 1.0);
+            let near = player.distance(perch) < t::TORI_GLANCE_NEAR;
+            let side = if crate::jay::glances(time, near) {
+                player.x - perch.x
+            } else if (time / t::TORI_COUNT_TURN) as i32 % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            };
+            e.facing = vec2(if side < 0.0 { -1.0 } else { 1.0 }, 0.0);
         }
+    }
+
+    /// 도토가 담 밑 빈자리에 묻은 제 도토리(G-5 끝, 0424 — `lore::ACORN_MARK`): 발 자리. 정원 지도에서 G-5를 본 뒤.
+    pub fn acorn_mound(&self) -> Option<Vec2> {
+        (self.adv.region == Some(crate::wild::GARDEN) && crate::lore::acorn_buried(&self.adv.lore))
+            .then(|| self.wild_mark(crate::lore::ACORN_MARK))
+            .flatten()
+            .map(|q| q + vec2(0.0, 4.0))
+    }
+
+    /// 물러나 참나무 가지에 앉은 토리에게 말을 거는 자리(0424): 가지 아래 밑동 앞 — 가지는 걸어 닿는 땅에서 멀다.
+    pub fn tori_calm_at(&self) -> Option<Vec2> {
+        let perch = self.keeper.map(|k| k.nest)?;
+        let calm = self.grove.as_ref().is_some_and(|g| g.calm);
+        self.enemies
+            .iter()
+            .find(|e| {
+                calm && e.alive && e.spent && e.kind == Kind::Jay && e.pos.distance(perch) < 1.0
+            })
+            .map(|e| e.pos + vec2(0.0, t::TORI_TALK_BELOW))
     }
 
     /// 어치가 도토리를 떨군다(`Event::Acorns`).

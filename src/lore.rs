@@ -40,6 +40,9 @@ pub enum Folk {
     /// 기다린다. 서는 자리는 표가 아니라 월드(`World::lift_magpies` — 틀 곁).
     Mari,
     Mori,
+    /// 어치 토리(풀린 뒤, 0424): 참나무 가지에 앉아 줄을 센다. 말을 걸면 한마디(`handover` 하는 중이면 G-5). 서는 자리는
+    /// 표가 아니라 월드의 주인(`World::tori_calm_at` — 가지 아래 밑동 앞에서 말을 건다).
+    Tori,
 }
 
 /// 윗마을의 세 쪽과 아이(`Folk::Upper`의 번호).
@@ -186,7 +189,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 30] = [
+pub const STANDS: [Stand; 32] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -399,7 +402,29 @@ pub const STANDS: [Stand; 30] = [
         mark: 'K',
         here: |l| l.stage("trail") == Stage::Doing,
     },
+    // 건네받은 자리(G-5, 0424): 토리가 물러나면 도토가 참나무 곁에서 제 도토리를 기다린다(말을 걸면 G-5 — 라미가 온다).
+    // 끝난 뒤엔 라미가 참나무 동쪽에서 줄 그은 지도에 이름을 단다. 길머리로 옮기는 것은 G-7에서.
+    Stand {
+        who: Folk::Doto,
+        site: GARDEN,
+        mark: 'A',
+        here: |l| l.stage("handover") >= Stage::Doing,
+    },
+    Stand {
+        who: Folk::Rami,
+        site: GARDEN,
+        mark: 'C',
+        here: |l| l.stage("handover") == Stage::Done,
+    },
 ];
+
+/// 도토가 담 밑 빈자리에 묻은 제 도토리(G-5 끝, 0424 — 정원 지도의 땅 층 글자). `acorn_buried`면 흙 둔덕이 선다.
+pub const ACORN_MARK: char = 'Z';
+
+/// 도토가 제 도토리를 묻었나(G-5를 봤다).
+pub fn acorn_buried(l: &Lore) -> bool {
+    l.stage("handover") == Stage::Done
+}
 
 /// 길을 잡는 도토의 자리(가지 층 서쪽 다리 밑, C-3).
 pub const DOTO_MARK: char = 'K';
@@ -886,6 +911,12 @@ pub enum Meet {
     MagpieChat,
     /// 길머리의 수수·도토·라미(C-8, 0414): 윗마을의 방울. 기록 `CANOPY_HOME_KEY`.
     CanopyHome,
+    /// 토리가 물러난 뒤 참나무 곁의 도토·토리(G-5, 0424): 라미가 지도판을 메고 오고, 토리가 자리를 부른다 — `handover`가 끝난다.
+    Handover,
+    /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로).
+    ToriChat,
+    /// 건네받은 자리 뒤 정원의 라미(0424): 줄 그은 지도 곁에서(차례로).
+    RamiGarden,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -904,6 +935,17 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
         return Meet::GateChat(who);
+    }
+    if site == Some(GARDEN) {
+        match who {
+            Folk::Doto | Folk::Tori if l.stage("handover") == Stage::Doing => {
+                return Meet::Handover
+            }
+            Folk::Tori => return Meet::ToriChat,
+            Folk::Doto => return Meet::DotoChat,
+            Folk::Rami => return Meet::RamiGarden,
+            _ => {}
+        }
     }
     if site == Some(WATER) {
         match who {
@@ -955,6 +997,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         Folk::Kongi => Meet::KongiStep,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
+        Folk::Tori => Meet::ToriChat,
         Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
         Folk::Rami if back && l.home() => Meet::RamiBoard,
         Folk::Rami | Folk::Momo if back => Meet::Home,
@@ -983,7 +1026,10 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::SusuChat
         | Meet::DotoChat
         | Meet::MagpieChat
+        | Meet::ToriChat
+        | Meet::RamiGarden
         | Meet::KongiStep => return false,
+        Meet::Handover => ("handover", false),
         Meet::DotoFirst => ("knots", true),
         Meet::LiftBuild => ("lift", true),
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
@@ -1031,6 +1077,36 @@ pub fn site_of(region: Option<usize>) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 건네받은 자리(0424): 토리가 물러나 `handover`가 시작되면 도토가 참나무 곁(`A`)에 — 도토·토리 누구에게 말을 걸어도
+    /// G-5(`handover` 끝). 그 뒤 라미가 참나무 동쪽(`C`)에 서고, 도토리가 묻히고, 토리·라미·도토는 한마디.
+    #[test]
+    fn the_handover_follows_the_jay_and_ends_on_a_word() {
+        let mut p = Profile::default();
+        for id in ["trail", "yards", "jay"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        let folk = |p: &Profile| stands_at(GARDEN, &Lore::of(p)).collect::<Vec<_>>();
+        assert!(folk(&p).is_empty(), "시작 전엔 아무도");
+        ventures::start(&mut p, ventures::get("handover").unwrap());
+        assert_eq!(folk(&p), vec![(Folk::Doto, 'A')]);
+        let l = Lore::of(&p);
+        assert_eq!(meet(Folk::Doto, Some(GARDEN), &l), Meet::Handover);
+        assert_eq!(meet(Folk::Tori, Some(GARDEN), &l), Meet::Handover);
+        assert!(!acorn_buried(&l));
+        assert!(record_meet(&mut p, Meet::Handover));
+        assert!(ventures::done(&p, "handover"));
+        assert!(!record_meet(&mut p, Meet::Handover), "한 번");
+        let l = Lore::of(&p);
+        assert!(acorn_buried(&l));
+        assert_eq!(folk(&p), vec![(Folk::Doto, 'A'), (Folk::Rami, 'C')]);
+        assert_eq!(meet(Folk::Tori, Some(GARDEN), &l), Meet::ToriChat);
+        assert_eq!(meet(Folk::Rami, Some(GARDEN), &l), Meet::RamiGarden);
+        assert_eq!(meet(Folk::Doto, Some(GARDEN), &l), Meet::DotoChat);
+        assert!(!record_meet(&mut p, Meet::ToriChat));
+    }
 
     #[test]
     fn ids_are_unique_and_marks_sit_on_their_maps() {

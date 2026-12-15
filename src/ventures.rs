@@ -2,7 +2,7 @@
 //! 진행은 기록에서 계산한다(`quests.rs`의 방식 — 월드는 기록을 모른다). 월드는 일어난 일(`Fact`)만 알리고,
 //! 앱이 `finish_on`으로 기록을 고친다. 아이디는 `docs/chapter-2/regions.md`의 표 — 바꾸지 않는다(0041).
 
-use crate::atlas::{self, Know, CANOPY, GARDEN, HEAD, HILL, VERGE, WATER};
+use crate::atlas::{self, Know, BEYOND, CANOPY, GARDEN, HEAD, HILL, VERGE, WATER};
 use crate::profile::Profile;
 
 /// 월드가 알리는 일(사건을 끝내는 것). 기록을 모르는 월드가 내고, 어느 사건인지는 표가 고른다.
@@ -48,7 +48,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 20] = [
+pub const VENTURES: [Venture; 21] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -254,6 +254,17 @@ pub const VENTURES: [Venture; 20] = [
         ends: Some(Fact::KeeperCalm),
         keeper: true,
         reveals: &[],
+        opens: &[],
+    },
+    // 건네받은 자리(G-5, 0424): 토리가 물러나면 시작 — 참나무 밑의 라미·도토에게 말을 걸면 장면 뒤 끝(앱이 끝낸다).
+    // 씨앗이 가던 길이 모이는 고개 = 바람 너머의 소문.
+    Venture {
+        id: "handover",
+        site: GARDEN,
+        after: Some("jay"),
+        ends: None,
+        keeper: false,
+        reveals: &[(BEYOND, Know::Rumor)],
         opens: &[],
     },
 ];

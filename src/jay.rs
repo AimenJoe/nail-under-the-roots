@@ -261,9 +261,23 @@ impl Grove {
     }
 }
 
+/// 물러나 가지에 앉은 토리가 지금 손님을 흘끗 보나(0424): 곁에 있으면 `TORI_GLANCE_EVERY`마다 `TORI_GLANCE_HOLD` 동안.
+pub fn glances(time: f32, near: bool) -> bool {
+    near && time.rem_euclid(t::TORI_GLANCE_EVERY) < t::TORI_GLANCE_HOLD
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 흘끗은 곁에 있을 때만, 가끔 — 대부분은 줄을 센다.
+    #[test]
+    fn tori_glances_only_now_and_then_and_only_when_near() {
+        assert!(!glances(0.1, false));
+        assert!(glances(0.1, true));
+        let looked = (0..900).filter(|k| glances(*k as f32 / 60.0, true)).count();
+        assert!(looked > 0 && looked < 900 / 3, "{looked}");
+    }
 
     const ROWS: [&str; 5] = ["#######", "#*...*#", "#.....#", "#*....#", "#######"];
 

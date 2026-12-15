@@ -441,7 +441,16 @@ fn collect_village(
 fn collect_enemies(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawable)>) {
     for (i, e) in w.enemies.iter().enumerate() {
         let ep = lerp(e.prev_pos, e.pos, alpha);
-        if !e.hittable() {
+        // 참나무 가지에 앉은 토리(0424)는 가지 아래 땅의 깊이로 — 참나무 그림 앞에 보인다. 발밑 그림자는 없다(가지 위).
+        let perched = e.kind == crate::enemy::Kind::Jay && e.spent;
+        if perched {
+            if ground {
+                list.push((ep.y + e.radius() + t::TORI_TALK_BELOW, Drawable::Enemy(i)));
+            }
+            continue;
+        }
+        // 나는 몸(어치 0423)은 안 맞아도 땅속이 아니다 — 서 있는 것들과 같이 정렬한다.
+        if !e.hittable() && !e.flying() {
             // 땅속: 그림자 없이 둔덕만.
             if ground {
                 list.push((ep.y + e.radius(), Drawable::Enemy(i)));
@@ -511,6 +520,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::vines::draw_sun_beds(w);
         super::vines::draw_cellar_tags(w);
         super::jay::draw_grove_ground(w);
+        super::jay::draw_buried_acorn(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
@@ -773,6 +783,8 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 }
                 // 황새는 표에 서지 않는다 — 몸은 월드의 주인이 그린다(0352).
                 crate::lore::Folk::Dudu => return,
+                // 토리도 표에 서지 않는다 — 몸은 참나무 가지의 주인(0424).
+                crate::lore::Folk::Tori => return,
                 crate::lore::Folk::Miru => art::MIRU_ROW,
                 crate::lore::Folk::Daru => {
                     draw_daru_at(art, at, left, w.time, w.daru_slap);

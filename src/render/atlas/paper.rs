@@ -20,6 +20,9 @@ const ROAD: [f32; 3] = [0.82, 0.68, 0.46];
 const WATER: [f32; 3] = [0.40, 0.62, 0.78];
 const WATER_DEEP: [f32; 3] = [0.24, 0.42, 0.62];
 const EDGE: [f32; 3] = [0.70, 0.58, 0.40];
+/// 씨앗길(0424): 풀빛 잉크 · 씨앗 점.
+const SEED_INK: [f32; 3] = [0.34, 0.52, 0.22];
+const SEED_DOT: [f32; 3] = [0.56, 0.40, 0.20];
 
 /// 그리는 판: 색(0..1)과 알파.
 struct Canvas {
@@ -643,6 +646,30 @@ pub(super) fn bake(lore: &Lore) -> Image {
                 dashes(&mut cv, &up, 9.0, 1.0, INK, 0.6);
                 dashes(&mut cv, c, 1.0, 9.0, [0.98, 0.80, 0.30], 1.0);
             }
+        }
+    }
+    // 6½. 씨앗길(G-5, 0424): 어치가 부른 자리를 라미가 이은 가는 풀빛 점선 — 언덕·물가·수관·정원에서 아직 그려지지 않은
+    // 고개 하나로 모인다. 걷는 길이 아니라 띠 없이 잉크만, 몇 땀마다 씨앗 점. 모이는 고개엔 작은 동그라미.
+    if lore.seeds {
+        for (k, road) in atlas::SEED_ROADS.iter().enumerate() {
+            let c = wobble(&smooth(road), 1.4, 400 + k as u32);
+            dashes(&mut cv, &c, 2.0, 2.0, SEED_INK, 0.9);
+            let mut d = 0.0;
+            let mut next = 9.0;
+            for i in 1..c.len() {
+                d += c[i].distance(c[i - 1]);
+                if d >= next {
+                    next += 18.0;
+                    let (x, y) = (c[i].x.round() as i32, c[i].y.round() as i32 + 2);
+                    cv.mix(x, y, SEED_DOT, 1.0);
+                    cv.mix(x + 1, y, SEED_DOT, 0.7);
+                }
+            }
+        }
+        for a in 0..48 {
+            let t = a as f32 / 48.0 * std::f32::consts::TAU;
+            let q = atlas::SEED_PASS + Vec2::from_angle(t) * 4.0;
+            cv.mix(q.x.round() as i32, q.y.round() as i32, SEED_INK, 0.9);
         }
     }
     // 7. 자리 그림: 가 봤으면 칠한 그림, 봤으면 연필 밑그림(+ 점선 동그라미).

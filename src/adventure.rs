@@ -727,6 +727,9 @@ impl World {
             if self.keeper_calm_at().is_some_and(near) {
                 return Some(Interact::Meet(crate::lore::Folk::Dudu));
             }
+            if self.tori_calm_at().is_some_and(near) {
+                return Some(Interact::Meet(crate::lore::Folk::Tori));
+            }
             // 싸움 중에는 읽지 않는다(0390): 포포가 다 만질 때까지 손이 묶인다.
             if self.reading.is_none_or(|r| r.told) && !self.threatened() {
                 if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
@@ -870,6 +873,10 @@ impl World {
         }
         if let Some(q) = self.keeper_calm_at() {
             consider(q, 40.0);
+        }
+        // 토리(0424): 말 거는 자리는 밑동 앞, 말풍선은 가지 위의 몸 머리 위.
+        if let Some(q) = self.tori_calm_at() {
+            consider(q, t::TORI_TALK_BELOW + 14.0);
         }
         for (_, q) in self.reads_here() {
             consider(q, 8.0);

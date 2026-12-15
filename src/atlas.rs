@@ -354,6 +354,8 @@ pub struct Lore {
     pub open: [bool; PATHS.len()],
     /// 황새 사건을 풀었다: 풀려 나온 가지가 개울을 따라 떠내려간다(사건의 뒤탈, S11 T1).
     pub drift: bool,
+    /// 건네받은 자리(G-5 `handover`, 0424)를 봤다: 어치가 부른 씨앗길이 그어져 있다(`SEED_ROADS` → 고개 `SEED_PASS`).
+    pub seeds: bool,
 }
 
 impl Lore {
@@ -368,6 +370,7 @@ impl Lore {
                 Some(k) => p.flag(&path_key(k)),
             }),
             drift: crate::ventures::done(p, "stork"),
+            seeds: crate::ventures::done(p, "handover"),
         }
     }
 
@@ -677,9 +680,71 @@ impl Walk {
     }
 }
 
+/// 씨앗이 가던 길이 모이는 고개(G-5, 0424 — `regions.md` "씨앗길이 한 고개로 모인다"): 바람 너머(`BEYOND`)의 아래, 아직 그려지지
+/// 않은 자리. 씨앗길은 걷는 길이 아니다 — 그림만(종이 `render/atlas/paper.rs`).
+pub const SEED_PASS: Vec2 = vec2(888.0, 104.0);
+
+/// 씨앗길 넷: 언덕 · 물가 숲 · 수관 마을 · 잊힌 정원에서 고개로(꺾는 점 — 그리는 쪽이 부드럽게 잇는다).
+pub const SEED_ROADS: [&[Vec2]; 4] = [
+    &[
+        vec2(410.0, 140.0),
+        vec2(520.0, 100.0),
+        vec2(640.0, 74.0),
+        vec2(780.0, 72.0),
+        SEED_PASS,
+    ],
+    &[
+        vec2(560.0, 266.0),
+        vec2(660.0, 214.0),
+        vec2(760.0, 168.0),
+        vec2(840.0, 128.0),
+        SEED_PASS,
+    ],
+    &[
+        vec2(700.0, 110.0),
+        vec2(762.0, 94.0),
+        vec2(830.0, 98.0),
+        SEED_PASS,
+    ],
+    &[
+        vec2(836.0, 236.0),
+        vec2(858.0, 196.0),
+        vec2(872.0, 150.0),
+        SEED_PASS,
+    ],
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 씨앗길(0424): G-5를 보기 전엔 없고, 본 뒤엔 넷 다 종이 안에서 같은 고개로 모인다.
+    #[test]
+    fn seed_roads_meet_at_one_pass_after_the_handover() {
+        let mut p = Profile::default();
+        assert!(!Lore::of(&p).seeds);
+        for id in ["trail", "yards", "jay", "handover"] {
+            let v = crate::ventures::get(id).unwrap();
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+        }
+        assert!(Lore::of(&p).seeds);
+        assert_eq!(
+            Lore::of(&p).know[BEYOND],
+            Know::Rumor,
+            "바람 너머는 소문으로"
+        );
+        for r in SEED_ROADS {
+            assert_eq!(*r.last().unwrap(), SEED_PASS);
+            assert!(r
+                .iter()
+                .all(|q| q.x > 0.0 && q.y > 0.0 && q.x < W && q.y < H));
+        }
+        let from: Vec<Vec2> = SEED_ROADS.iter().map(|r| r[0]).collect();
+        for site in [HILL, WATER, CANOPY, GARDEN] {
+            assert!(from.contains(&SITES[site].at), "자리 {site}에서 시작");
+        }
+    }
 
     fn lore_with(sites: &[(usize, Know)], paths: &[&str]) -> Lore {
         let mut p = Profile::default();
