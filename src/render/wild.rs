@@ -1827,6 +1827,16 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
     if let Some(pl) = c.pull {
         draw_pull_rope(q, &pl);
     }
+    if let Some(sp) = c.split {
+        draw_split(&sp);
+    }
+    // 도토의 이어 치기(0421): 달려가지 않고 그 자리에서 열매를 던진다 — 맞기까지 작은 열매가 포물선으로 난다.
+    if let (world::Who::Doto, Some((at, left))) = (c.who, c.dash) {
+        let k = 1.0 - (left / crate::tuning::COMP_FOLLOW_DELAY).clamp(0.0, 1.0);
+        let ground = (q + vec2(0.0, -4.0)).lerp(at, k);
+        let up = (k * std::f32::consts::PI).sin() * 10.0;
+        draw_nut(ground + vec2(0.0, -up), false);
+    }
     // 콩이(0378)는 제 몸짓 칸으로: 말기·구르기는 공, 다 굴러 펴는 동안은 반쯤 만 칸, 이어 치기는 박치기.
     let kongi = (c.who == world::Who::Kongi)
         .then(|| {
@@ -1876,6 +1886,73 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         }
     }
 }
+
+/// 쪼개 치기(0421): 던져 올린 큰 열매(땅에는 커지는 그림자 — 어디에 떨어질지)와, 친 뒤 부채꼴로 나는 조각 여섯.
+fn draw_split(sp: &crate::wild::Split) {
+    if !sp.struck() {
+        let (ground, up) = sp.nut();
+        let land = sp.at.round();
+        let w = 2.0 + (sp.toss * 4.0).round();
+        draw_rectangle(
+            land.x - w / 2.0,
+            land.y + 2.0,
+            w,
+            2.0,
+            Color::new(0.0, 0.0, 0.0, 0.3),
+        );
+        draw_nut(ground + vec2(0.0, -up), true);
+        return;
+    }
+    for i in 0..crate::wild::SPLIT_FAN.len() {
+        if sp.live & (1 << i) == 0 {
+            continue;
+        }
+        let q = sp.shard(i).round();
+        // 조각: 어두운 테 + 밝은 속살 2×2, 뒤로 껍질 자국 두 점(불투명 점만 — 반투명 섞기는 올리브색이 된다).
+        // 풀 위에서도 읽히게 테를 두른다(KB: 눈에 띄어야 하는 작은 물체는 바깥선).
+        for k in [5.0, 3.5] {
+            let b = (sp.shard(i) - sp.shard_dir(i) * k).round();
+            draw_rectangle(b.x, b.y, 1.0, 1.0, world::NUT_SHELL);
+        }
+        draw_rectangle(q.x - 2.0, q.y - 1.0, 4.0, 2.0, NUT_RIM);
+        draw_rectangle(q.x - 1.0, q.y - 2.0, 2.0, 4.0, NUT_RIM);
+        draw_rectangle(q.x - 1.0, q.y - 1.0, 2.0, 2.0, NUT_MEAT);
+    }
+}
+
+/// 도토리 한 알(코드 그림 — 바깥선·깍정이·껍질·빛 한 점). `big`이면 쪼개 치기의 큰 열매(7×8), 아니면 이어 던지기(4×5).
+fn draw_nut(at: Vec2, big: bool) {
+    const K: Color = Color::new(0.24, 0.13, 0.07, 1.0);
+    const C: Color = Color::new(0.43, 0.29, 0.15, 1.0);
+    const B: Color = world::NUT_SHELL;
+    const H: Color = Color::new(0.88, 0.66, 0.4, 1.0);
+    let rows: &[&[u8]] = if big {
+        &[
+            b"..KKK..", b".KCCCK.", b"KCCCCCK", b"KBBBBBK", b"KBHBBBK", b"KBHBBBK", b".KBBBK.",
+            b"..KKK..",
+        ]
+    } else {
+        &[b".KK.", b"KCCK", b"KBHK", b"KBBK", b".KK."]
+    };
+    let w = rows[0].len() as f32;
+    let o = (at - vec2(w / 2.0, rows.len() as f32 / 2.0)).round();
+    for (y, row) in rows.iter().enumerate() {
+        for (x, ch) in row.iter().enumerate() {
+            let col = match ch {
+                b'K' => K,
+                b'C' => C,
+                b'B' => B,
+                b'H' => H,
+                _ => continue,
+            };
+            draw_rectangle(o.x + x as f32, o.y + y as f32, 1.0, 1.0, col);
+        }
+    }
+}
+
+/// 쪼갠 열매의 속살 빛·조각의 테.
+const NUT_MEAT: Color = Color::new(0.96, 0.84, 0.6, 1.0);
+const NUT_RIM: Color = Color::new(0.24, 0.13, 0.07, 1.0);
 
 /// 줄 당기기의 갈고리 줄(0408): 수수 손에서 갈고리까지. 날아가는 동안은 늘어져 출렁이고, 걸려 당기는 동안은 곧게
 /// 팽팽하다 — 당긴 뒤엔 Naïl 쪽 끝부터 감겨 짧아진다. 줄은 불투명 점(반투명 섞기는 올리브색이 된다 — KB 픽셀 아트 노트),

@@ -2439,6 +2439,51 @@ pub struct Companion {
     pub unroll: f32,
     /// 수수의 함께 치기(줄 당기기, 0408): 던진 갈고리 줄.
     pub pull: Option<Pull>,
+    /// 도토의 함께 치기(쪼개 치기, 0421): 던져 올린 큰 열매 → 쳐서 흩어진 조각들.
+    pub split: Option<Split>,
+}
+
+/// 쪼개 치기(0421): 도토가 Naïl 앞으로 던져 올린 큰 열매. 떨어지는 순간 Naïl이 쳐서 여섯 조각이 보는 쪽 부채꼴로 난다.
+/// `toss` 0..1은 던진 열매가 날아가는 몫(1이면 친다), `out`은 친 뒤 조각이 간 거리, `live`는 아직 나는 조각(비트),
+/// `id`는 이번 쪼개기의 타 번호(한 적은 한 번 — `Enemy::last_hit_by`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Split {
+    pub from: Vec2,
+    pub at: Vec2,
+    pub dir: Vec2,
+    pub toss: f32,
+    pub out: f32,
+    pub live: u8,
+    pub id: u32,
+}
+
+/// 쪼개 치기의 조각 여섯이 나는 쪽(보는 쪽에서 돈 각, 도).
+pub const SPLIT_FAN: [f32; 6] = [-50.0, -30.0, -10.0, 10.0, 30.0, 50.0];
+
+impl Split {
+    /// 조각 `i`가 나는 쪽.
+    pub fn shard_dir(&self, i: usize) -> Vec2 {
+        Vec2::from_angle(SPLIT_FAN[i].to_radians()).rotate(self.dir)
+    }
+
+    /// 조각 `i`의 지금 자리.
+    pub fn shard(&self, i: usize) -> Vec2 {
+        self.at + self.shard_dir(i) * self.out
+    }
+
+    /// 쳤나(조각이 나는 중).
+    pub fn struck(&self) -> bool {
+        self.toss >= 1.0
+    }
+
+    /// 던진 열매의 땅 위 자리와 높이(포물선).
+    pub fn nut(&self) -> (Vec2, f32) {
+        let k = self.toss.clamp(0.0, 1.0);
+        (
+            self.from.lerp(self.at, k),
+            (k * std::f32::consts::PI).sin() * crate::tuning::TOGETHER_SPLIT_ARC + k * 8.0,
+        )
+    }
 }
 
 /// 수수가 던진 갈고리 줄(줄 당기기, 0408): 줄의 밑(던진 때 Naïl의 자리)·끝(벽·높이가 다른 곳에서 먼저 멎는다)·쪽,
@@ -2497,12 +2542,13 @@ impl Companion {
             rolls: 0,
             unroll: 0.0,
             pull: None,
+            split: None,
         }
     }
 
-    /// 지금 함께 치기 한가운데인가(차기 기다림·굴러 가는 중).
+    /// 지금 함께 치기 한가운데인가(차기 기다림·굴러 가는 중·줄·쪼개기).
     pub fn busy(&self) -> bool {
-        self.kick.is_some() || self.roll.is_some() || self.pull.is_some()
+        self.kick.is_some() || self.roll.is_some() || self.pull.is_some() || self.split.is_some()
     }
 
     /// 걸을 때 서는 자리: 플레이어 곁, 보는 쪽의 비스듬히 뒤(포포의 자취와 겹치지 않게 옆으로).

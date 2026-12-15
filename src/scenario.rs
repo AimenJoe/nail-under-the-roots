@@ -143,6 +143,8 @@ pub enum Scenario {
     Ch2KongiTogether,
     /// 2장 M6: 둑 밑에 동행 수수(0408, 시험대) — 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 것 넷(하나는 줄 밖).
     Ch2SusuTogether,
+    /// 쪼개 치기(0421) 시험대.
+    Ch2DotoTogether,
     /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
     Ch2DaruHalf,
     /// 2장 M5: 다루가 막 꼬리를 내린 채(0374) — 첫 틱에 `beaver`가 끝나 W-7(물문)이 튼다.
@@ -225,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 164] = [
+pub const LIST: [Entry; 165] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1341,6 +1343,13 @@ pub const LIST: [Entry; 164] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 도토와 함께 치기(시험대)",
+        desc: "쪼개 치기(0421)만 보는 시험대 — 땅은 둑 밑(`P`)을 빌렸다. 도토가 동행이고 맞잡은 손 칸이 가득 찬 채, 동쪽으로 자는 들쥐 셋이 부채꼴(앞·위 비스듬히·아래 비스듬히), 등 뒤 서쪽에 하나. 도토 곁에서 특기: 도토가 Naïl 앞으로 큰 도토리를 던져 올리고(땅에 그림자가 커진다), 떨어지는 순간 Naïl이 쳐서 조각 여섯이 보는 쪽 부채꼴로 난다 — 앞의 셋이 한 번씩 맞고 밀린다, 등 뒤의 하나는 그대로(던지는 동안 돌아서면 그쪽으로 쪼갠다). 혼자서는 내가 친 적에게 그 자리에서 작은 도토리를 던진다(이어 치기). 정원의 다른 M7 줄(뜰 셋 하는 중)에서도 도토가 곁에 있다. 안내 탭 「함께 치기」. 확인: 던져 올린 열매·그림자가 \"어디서 칠지\"로 읽히는지, 부채꼴이 모모(한 줄)·콩이(굴림)·수수(줄)와 다른 맛인지, 이어 던지기가 보이는지.",
+        scenario: Scenario::Ch2DotoTogether,
+        prep: Some(prep_c2_trail_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M7 잊힌 정원: 볕 드는 뜰",
         desc: "수관 마을을 다 푼 기록(C-8 봄)으로 잊힌 정원 북서쪽 뜰 입구에서 — 위에 기둥 둘과 갈대 발의 가림막, 그 오른쪽 아래(해는 왼쪽 위)로 그늘이 지고 그늘 안의 도랑엔 덩굴이 시들어 건널 수 없다. 가림막을 치면 발이 말려 올라가고(다시 치면 펴진다) 볕이 든 도랑에 덩굴이 4초에 걸쳐 엮여 자라 길이 된다. 다시 펴면 4초 동안 시들어 가다 다 시들면 도랑 — 위에 서 있으면 가까운 땅으로 밀려난다. 북동쪽 뜰은 가림막이 걷힌 채라 덩굴 벽이 길을 막고 있다: 펴서 그늘을 드리우면 시들어 눕는다. 확인: 그늘의 경계가 읽히는지, 자라는 덩굴이 '곧 건널 수 있다'로 읽히는지, 가림막이 '칠 수 있는 것'으로 보이는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('3')),
@@ -2015,6 +2024,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
         Scenario::Ch2SusuTogether => ch2_susu_together(),
+        Scenario::Ch2DotoTogether => ch2_doto_together(),
         Scenario::Ch2DaruHalf => ch2_daru_half(),
         Scenario::Ch2DaruGate => {
             let mut w = ch2_daru_half();
@@ -2595,6 +2605,34 @@ fn ch2_susu_together() -> World {
     ] {
         let pos = at + d;
         let mut e = Enemy::new(kind, pos);
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2DotoTogether`(0421, 시험대): 둑 밑 `P`, 곁에 도토(동행), 동쪽 부채꼴에 자는 것 셋 + 등 뒤 하나,
+/// 손 칸 가득 — 쪼개 치기의 부채꼴을 한 화면에서.
+fn ch2_doto_together() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    let at = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(crate::wild::Companion::new(
+        crate::world::Who::Doto,
+        crate::wild::Companion::post(at, vec2(1.0, 0.0)),
+    ));
+    for d in [
+        vec2(48.0, 0.0),
+        vec2(56.0, -36.0),
+        vec2(56.0, 38.0),
+        vec2(-48.0, 0.0),
+    ] {
+        let pos = at + d;
+        let mut e = Enemy::new(Kind::FieldMouse, pos);
         e.asleep = true;
         e.leash = Some(crate::wild::Leash::new(pos, e.hp));
         w.enemies.push(e);

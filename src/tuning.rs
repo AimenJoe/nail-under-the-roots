@@ -1595,6 +1595,16 @@ pub const TOGETHER_PULL_KNOCK: f32 = 150.0;
 pub const TOGETHER_PULL_FLIP: f32 = 2.0;
 /// 당긴 뒤 팽팽한 줄이 보이는 시간.
 pub const TOGETHER_PULL_HOLD: f32 = 0.2;
+/// 도토와 함께 치기 "쪼개 치기"(0421): 도토가 Naïl 앞(`TOGETHER_SPLIT_FRONT` px)으로 큰 열매를 던져 올려 떨어지기까지(초)·
+/// 포물선 높이(px). 떨어지는 순간 Naïl이 쳐서 여섯 조각이 부채꼴로 난다 — 빠르기·가장 멀리·닿는 거리(조각 ↔ 적 몸 가장자리)·
+/// 미는 힘. 조각은 벽·높이가 다른 곳에서 멎는다. 띠(돌진)보다 짧고 넓다 — 앞의 무리를 한꺼번에.
+pub const TOGETHER_SPLIT_TOSS: f32 = 0.42;
+pub const TOGETHER_SPLIT_FRONT: f32 = 14.0;
+pub const TOGETHER_SPLIT_ARC: f32 = 26.0;
+pub const TOGETHER_SPLIT_SPEED: f32 = 260.0;
+pub const TOGETHER_SPLIT_LEN: f32 = 104.0;
+pub const TOGETHER_SPLIT_R: f32 = 6.0;
+pub const TOGETHER_SPLIT_KNOCK: f32 = 170.0;
 /// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 앉으러 가는 거리(같은 높이에서, 0378).
 pub const KONGI_PARK_R: f32 = 56.0;
 

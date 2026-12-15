@@ -4275,3 +4275,78 @@ fn the_bell_rings_once_when_an_outing_comes_home() {
     w.take_way();
     assert!(w.bell_wait.is_none());
 }
+
+/// 쪼개 치기(0421): 손 칸이 가득할 때 도토 곁에서 특기 — 도토가 Naïl 앞으로 큰 열매를 던져 올리고, 떨어지는 순간 Naïl이 쳐서
+/// 조각 여섯이 보는 쪽 부채꼴로 난다. 앞의 부채꼴 안 적은 한 번씩 맞고, 등 뒤·멀리 있는 적은 그대로. 정원의 뜰 셋 동안 도토가 동행.
+#[test]
+fn doto_companion_splits_the_nut_into_a_fan_ahead() {
+    use crate::wild::Companion;
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let p = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    w.companion = Some(Companion::new(
+        Who::Doto,
+        Companion::post(p, vec2(1.0, 0.0)),
+    ));
+    // 앞으로 곧게 · 비스듬히 위·아래(부채꼴 안) · 등 뒤 · 너무 멀리.
+    let at = [
+        vec2(40.0, 0.0),
+        vec2(50.0, -34.0),
+        vec2(50.0, 36.0),
+        vec2(-40.0, 0.0),
+        vec2(170.0, 0.0),
+    ];
+    for f in at {
+        let mut e = Enemy::new(Kind::FieldMouse, p + f);
+        e.knotted = true;
+        e.hp = 20;
+        e.max_hp = 20;
+        w.enemies.push(e);
+    }
+    w.hand.fill = 1.0;
+    w.player.sp = t::SP_MAX;
+    w.tick(&Actions {
+        special: true,
+        ..Default::default()
+    });
+    assert_eq!(w.hand.fill, 0.0);
+    assert!(w.player.sp_full(), "평소 필살기는 나가지 않았다");
+    let sp = w.companion.unwrap().split.expect("열매를 던져 올렸다");
+    assert!(!sp.struck() && sp.at.x > p.x, "Naïl 앞으로");
+    assert!(w.enemies.iter().all(|e| e.hp == 20), "떨어지기 전엔 아무도");
+    for _ in 0..90 {
+        w.tick(&Actions::default());
+        if !w.companion.unwrap().busy() {
+            break;
+        }
+    }
+    assert!(!w.companion.unwrap().busy(), "조각이 다 날았다");
+    assert_eq!(w.stats.together, 1);
+    for (i, e) in w.enemies.iter().enumerate() {
+        if i < 3 {
+            assert_eq!(
+                e.hp,
+                20 - t::TOGETHER_DMG,
+                "부채꼴 안의 적 {i}은 한 번 맞았다"
+            );
+        } else {
+            assert_eq!(e.hp, 20, "등 뒤·멀리의 적 {i}은 그대로");
+        }
+    }
+    // 뜰 셋 동안 정원(과 그 자리의 지도)에서 도토가 동행.
+    let mut prof = crate::profile::Profile::default();
+    assert_eq!(
+        crate::lore::companion_at(crate::atlas::GARDEN, &crate::lore::Lore::of(&prof)),
+        None
+    );
+    use crate::ventures::{finish, get, start};
+    start(&mut prof, get("trail").unwrap());
+    finish(&mut prof, get("trail").unwrap());
+    start(&mut prof, get("yards").unwrap());
+    assert_eq!(
+        crate::lore::companion_at(crate::atlas::GARDEN, &crate::lore::Lore::of(&prof)),
+        Some(Who::Doto)
+    );
+}

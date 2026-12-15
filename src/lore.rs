@@ -474,6 +474,8 @@ pub fn companion_at(site: usize, l: &Lore) -> Option<crate::world::Who> {
         // 수관(0408): 셋째 연결 자리부터 수수가 손이 남는다(C-3 "이제 나도 손이 남네") — 셋을 다 묶을 때까지.
         // 그 뒤(승강대·까치 내외)의 동행은 그 조각에서 늘린다.
         CANOPY if l.stage("knots") == Stage::Doing && l.knots_part() >= 2 => Some(Who::Susu),
+        // 잊힌 정원(0421): 돌담을 넘은 뒤 뜰 셋을 도는 동안 도토가 곁에 — 씨앗 굴·도랑·뜰(같은 자리의 지도 모두).
+        GARDEN if l.stage("yards") == Stage::Doing => Some(Who::Doto),
         _ => None,
     }
 }

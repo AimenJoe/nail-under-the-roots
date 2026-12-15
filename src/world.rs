@@ -34,7 +34,7 @@ mod story;
 mod strike;
 mod together;
 mod vines;
-pub use together::HAND_GLOW;
+pub use together::{HAND_GLOW, NUT_SHELL};
 mod wild;
 pub use deep::*;
 pub use fx::*;

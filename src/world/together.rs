@@ -2,12 +2,15 @@
 //! 맞잡은 손 칸, 함께 치기. 동행은 맞지 않고, 노려지지 않고, 쓰러지지 않는다.
 //! 동행은 저마다 제 몸의 수를 쓴다(0378): 모모 — 이어 차기·차올려 받기, 콩이 — 이어 박치기·굴려 보내기
 //! (1장에서 플레이어로 쓰는 웅크리기·구르기·박치기와 같은 몸짓), 수수 — 이어 치기·줄 당기기(갈고리 줄을 던져 걸고
-//! Naïl과 둘이 당긴다 — 줄 위의 적이 끌려와 뒤집힌다, 0408).
+//! Naïl과 둘이 당긴다 — 줄 위의 적이 끌려와 뒤집힌다, 0408), 도토 — 이어 열매 던지기·쪼개 치기(Naïl 앞으로 던져 올린
+//! 큰 열매를 Naïl이 쳐서 여섯 조각을 부채꼴로 흩는다, 0421).
 
 use super::*;
 
 /// 함께 치기의 빛(맞잡은 손 — 따뜻한 복숭아색).
 pub const HAND_GLOW: Color = Color::new(1.0, 0.78, 0.55, 1.0);
+/// 쪼개 치기의 열매 껍질 빛(도토리 갈색 — 그림과 튀는 조각이 같이 쓴다).
+pub const NUT_SHELL: Color = Color::new(0.66, 0.42, 0.2, 1.0);
 
 impl World {
     /// 플레이어 틱 전: 손 칸이 가득하고 동행 곁에서 특기를 누르면 함께 치기를 연다 — 이번 틱의 특기 입력은 먹는다
@@ -68,6 +71,35 @@ impl World {
             c.dash = None;
             c.face_left = f.x < 0.0;
             c.pose = t::TOGETHER_PULL_OUT;
+            self.companion = Some(c);
+            self.juice.audio.play(sfx::Id::Dodge);
+            self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
+            self.note_cheer();
+            let mut a = *a;
+            a.special = false;
+            return Some(a);
+        }
+        if c.who == Who::Doto {
+            // 도토(0421): Naïl 앞으로 큰 열매를 던져 올린다 — 떨어지는 순간 Naïl이 쳐서 쪼갠다(`tick_companion`).
+            let front = p + f * t::TOGETHER_SPLIT_FRONT;
+            let at = if self.room.is_solid(front, 3.0) {
+                p
+            } else {
+                front
+            };
+            c.rolls = c.rolls.wrapping_add(1);
+            c.split = Some(crate::wild::Split {
+                from: c.pos + vec2(0.0, -4.0),
+                at,
+                dir: f,
+                toss: 0.0,
+                out: 0.0,
+                live: 0b11_1111,
+                id: crate::wild::ROLL_ID_BASE | 0x0800_0000 | (c.rolls & 0x07FF_FFFF),
+            });
+            c.dash = None;
+            c.face_left = at.x < c.pos.x;
+            c.pose = 0.3;
             self.companion = Some(c);
             self.juice.audio.play(sfx::Id::Dodge);
             self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
@@ -196,7 +228,40 @@ impl World {
             self.companion = Some(c);
             return;
         }
-        if let Some(mut pl) = c.pull {
+        if let Some(mut sp) = c.split {
+            // 쪼개 치기(0421): 던진 열매가 떨어지면 Naïl이 쳐서 조각 여섯이 부채꼴로 난다.
+            if !sp.struck() {
+                sp.toss += dt / t::TOGETHER_SPLIT_TOSS;
+                if sp.struck() {
+                    sp.toss = 1.0;
+                    // 치는 순간의 보는 쪽으로(던지는 동안 돌아섰으면 그쪽으로 쪼갠다).
+                    sp.dir = facing;
+                    self.together_swat(sp.at, facing);
+                    burst(&mut self.juice.fx, sp.at, 6, NUT_SHELL, 120.0);
+                }
+                c.split = Some(sp);
+            } else {
+                let mut go = t::TOGETHER_SPLIT_SPEED * dt;
+                while go > 0.0 && sp.live != 0 && sp.out < t::TOGETHER_SPLIT_LEN {
+                    let s = go.min(4.0).min(t::TOGETHER_SPLIT_LEN - sp.out);
+                    sp.out += s;
+                    go -= s;
+                    for i in 0..crate::wild::SPLIT_FAN.len() {
+                        if sp.live & (1 << i) == 0 {
+                            continue;
+                        }
+                        let q = sp.shard(i);
+                        if self.room.is_solid(q, 1.0) || !self.room.same_level(sp.at, q) {
+                            sp.live &= !(1 << i);
+                            burst(&mut self.juice.fx, q, 2, NUT_SHELL, 50.0);
+                            continue;
+                        }
+                        self.split_hits(q, sp.shard_dir(i), sp.id, deaths);
+                    }
+                }
+                c.split = (sp.live != 0 && sp.out < t::TOGETHER_SPLIT_LEN).then_some(sp);
+            }
+        } else if let Some(mut pl) = c.pull {
             // 줄 당기기(0408): 갈고리가 날아가 걸리면 둘이 당긴다 — 줄 위의 적이 Naïl 쪽으로 끌려와 뒤집힌다.
             if pl.out < 1.0 {
                 pl.out += dt / t::TOGETHER_PULL_OUT;
@@ -273,7 +338,8 @@ impl World {
         } else if let Some((at, left)) = c.dash {
             let d = at - c.pos;
             let step = t::COMP_SPEED * 2.2 * dt;
-            if d.length() > 10.0 {
+            // 도토(0421)는 달려가지 않고 그 자리에서 열매를 던진다(systems T3 "도토 = 열매 던지기").
+            if d.length() > 10.0 && c.who != Who::Doto {
                 c.pos += d.normalize() * step.min(d.length() - 10.0);
             }
             if d.x.abs() > 0.5 {
@@ -447,6 +513,45 @@ impl World {
         self.juice.feel.add_trauma(t::TOGETHER_KICK_SHAKE);
         self.juice.feel.add_kick(-pl.dir, t::TOGETHER_KICK);
         self.juice.feel.flash = self.juice.feel.flash.max(t::TOGETHER_FLASH);
+    }
+
+    /// 쪼개 치기의 조각 하나가 닿은 적들(한 쪼개기에 한 적 한 번): 피해 + 조각이 나는 쪽으로 민다. 주인은 빼고.
+    fn split_hits(&mut self, at: Vec2, dir: Vec2, id: u32, deaths: &mut Vec<(Vec2, Kind)>) {
+        let mut hits = Vec::new();
+        for e in &mut self.enemies {
+            if !(e.alive
+                && e.hittable()
+                && !e.is_boss()
+                && e.last_hit_by != id
+                && e.pos.distance(at) < t::TOGETHER_SPLIT_R + e.radius()
+                && self.room.same_level(at, e.pos))
+            {
+                continue;
+            }
+            e.last_hit_by = id;
+            e.hurt(t::TOGETHER_DMG, dir, t::TOGETHER_SPLIT_KNOCK, 0.3);
+            if !e.alive {
+                enemy_down(
+                    &mut self.juice.fx,
+                    &mut self.juice.audio,
+                    &mut self.juice.feel,
+                    &mut self.stats.kills,
+                    deaths,
+                    e,
+                    enemy_color(e.kind),
+                );
+            }
+            hits.push(e.pos);
+        }
+        if hits.is_empty() {
+            return;
+        }
+        for p in &hits {
+            together_impact(&mut self.juice, *p, dir, self.biome.dust());
+            burst(&mut self.juice.fx, *p, 3, NUT_SHELL, 90.0);
+        }
+        self.juice.feel.add_hitstop(t::TOGETHER_ROLL_HITSTOP);
+        self.juice.feel.add_trauma(t::TOGETHER_ROLL_SHAKE);
     }
 
     /// 굴려 보내기의 첫 타: Naïl이 말린 콩이를 쳐 보낸다(소리·빛·셈 — 미는 것은 굴러 가는 공, `roll_hits`).
