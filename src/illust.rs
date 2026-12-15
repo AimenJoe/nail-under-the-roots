@@ -58,6 +58,9 @@ pub enum Illust {
     /// 2장 W-7(물가 숲 `beaver` 끝): 물문 앞의 수달과 비버 — 다루가 둑에 문을 갉고, 콩이가 물목을 몸으로 막고,
     /// 미루가 판자를 나르고, 새끼 셋이 본다. 그리는 곳은 M5 `beaver` 끝 — 지금은 `LOADED`에만.
     WaterGate,
+    /// 2장 G-1(잊힌 정원 `trail` 첫머리, 0416): 풀에 묻힌 돌담 — 언덕의 풀·물가의 부들·수관의 덩굴이 뒤섞여 자라고, 담 밑에
+    /// 빈 흙 자리 셋. 사람은 없다(대화는 그림 위에서). 그리는 곳은 M7 `trail` — 지금은 `LOADED`에만.
+    GardenBuried,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -102,7 +105,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 21] = [
+    pub const LOADED: [Illust; 22] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -124,6 +127,7 @@ impl Illust {
         Illust::RidgeTree,
         Illust::StorkNest,
         Illust::WaterGate,
+        Illust::GardenBuried,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -173,6 +177,7 @@ impl Illust {
             Illust::RidgeTree => ("ridge_tree", still, 1.0, Fx::Leaves),
             Illust::StorkNest => ("stork_nest", still, 1.0, Fx::Leaves),
             Illust::WaterGate => ("water_gate", still, 1.0, Fx::Leaves),
+            Illust::GardenBuried => ("garden_buried", still, 1.0, Fx::Spores),
         };
         Spec {
             file,

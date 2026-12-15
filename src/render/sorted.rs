@@ -767,7 +767,14 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     super::canopy::draw_hami_at(at, left, w.time);
                     return;
                 }
-                // 윗마을 사람(C-2, 0406): 그림이 오기 전까지 코드로 그린 대역 — 쪽마다 털빛, 아이는 작다.
+                // 윗마을 사람(C-2, 0406): 받은 그림 `upper_*.png`(M7 묶음). 시트가 없을 때만 코드로 그린 대역.
+                crate::lore::Folk::Upper(k)
+                    if art
+                        .critter(art::frame::IDLE, art::UPPER_ROWS[(k as usize).min(3)])
+                        .is_some() =>
+                {
+                    art::UPPER_ROWS[(k as usize).min(3)]
+                }
                 crate::lore::Folk::Upper(k) => {
                     super::canopy::draw_upper_at(k, at, left, w.time);
                     return;

@@ -1,10 +1,13 @@
-//! 볕과 자람(잊힌 정원, 0415)의 그림 — 규칙은 `vines.rs`. 그림을 받기 전의 코드 그림이다(`docs/art/ch2-garden-prompts.md` 4-1·4-3).
+//! 볕과 자람(잊힌 정원, 0415)의 그림 — 규칙은 `vines.rs`. 받은 그림(`garden.png`·`garden_vine.png`, 0416)이 있으면 그것으로,
+//! 없으면 코드 그림(`docs/art/ch2-garden-prompts.md` 4-1·4-3). 덩굴의 모습은 `vine_look` 한 곳 — 길은 자리를 잡은 동안(`up`) 깔개,
+//! 시드는 뒤 반은 마른 덩굴(아직 밟힌다 — 곧 꺼진다는 표), 자리를 잡기 전엔 씨앗 → 싹.
 //! 바닥(`draw_vine_ground`): 펴진 가림막의 그늘(해 그림자 색 `SUN_SHADE` — 다른 그림자와 같은 쪽·같은 진하기),
 //! 길이 될 도랑과 거기 엮여 자라는 덩굴 깔개, 벽이 될 덩굴씨의 흙 자리. 선 것(정렬 그리기): 가림막·덩굴 벽.
 
 use macroquad::prelude::*;
 
 use super::actors::OUTLINE;
+use crate::art;
 use crate::vines::{Screen, Vine, Vines};
 use crate::world::World;
 
@@ -36,6 +39,18 @@ fn vine_color(v: &Vine, base: Color, dry: Color) -> Color {
     }
 }
 
+/// 받은 그림의 덩굴 칸(`art::GARDEN_VINE_*`): 자리를 잡은(`up` — 길은 밟히고 벽은 막는) 동안은 깔개·벽, 시들어 반 아래면
+/// 마른 덩굴. 자리를 잡기 전엔 씨앗, 볕을 받아 삼분의 일을 넘으면 싹.
+fn vine_look(v: &Vine) -> u32 {
+    match (v.up, v.wall) {
+        (true, false) if v.grow >= 0.5 => art::GARDEN_VINE_PATH,
+        (true, true) => art::GARDEN_VINE_WALL,
+        (true, false) => art::GARDEN_VINE_DRY,
+        (false, _) if v.grow >= 0.34 => art::GARDEN_VINE_GROW,
+        (false, _) => art::GARDEN_VINE_SEED,
+    }
+}
+
 fn rect(x: f32, y: f32, w: f32, h: f32, c: Color) {
     draw_rectangle(x.round(), y.round(), w.round(), h.round(), c);
 }
@@ -47,6 +62,18 @@ pub(super) fn draw_vine_ground(w: &World) {
     };
     for vine in &v.vines {
         let (x, y) = (vine.at.x - 8.0, vine.at.y - 8.0);
+        if art::has_garden_vine_art() {
+            if !vine.wall {
+                rect(x, y, 16.0, 16.0, TRENCH);
+                rect(x, y, 16.0, 2.0, TRENCH_LIP);
+            }
+            // 벽이 선 동안은 선 것(`draw_vine_wall`)이 그린다. 바닥 칸은 칸 아래쪽에 — 깔개는 칸 한가운데보다 두 점 아래.
+            let look = vine_look(vine);
+            if look != art::GARDEN_VINE_WALL {
+                art::draw_garden_vine(look, vec2(vine.at.x, vine.at.y + 6.0), 1.0);
+            }
+            continue;
+        }
         if vine.wall {
             // 흙 자리 + 싹 둘(벽은 선 것으로 따로).
             rect(x + 2.0, y + 9.0, 12.0, 5.0, SOIL);
@@ -108,6 +135,20 @@ fn draw_shade(v: &Vines) {
 /// 가림막: 기둥 둘과 가로대, 펴졌으면 갈대 발, 걷혔으면 말아 묶은 두루마리.
 pub(super) fn draw_screen(s: &Screen) {
     let feet = s.at + vec2(0.0, 6.0);
+    // 받은 그림: 접고 펴는 동안 반을 넘으면 그쪽 칸으로(그늘이 짙어지는 것은 바닥이 맡는다).
+    let open = if s.hung {
+        Vines::turning(s)
+    } else {
+        1.0 - Vines::turning(s)
+    };
+    let frame = if open >= 0.5 {
+        art::GARDEN_SCREEN_OPEN
+    } else {
+        art::GARDEN_SCREEN_ROLLED
+    };
+    if art::draw_garden_art(frame, feet, false) {
+        return;
+    }
     let (fx, top) = (feet.x.round(), (feet.y - 24.0).round());
     // 외곽선을 먼저(기둥·가로대 둘레 1px).
     for px in [fx - 8.0, fx + 6.0] {
@@ -145,6 +186,17 @@ pub(super) fn draw_screen(s: &Screen) {
 
 /// 덩굴 벽: 자람만큼 솟은 생울타리. 선 채 시들면 짚으로 바래고, 다 시들면(자람 0) 흙 자리만 남는다.
 pub(super) fn draw_vine_wall(v: &Vine) {
+    if art::has_garden_vine_art() {
+        // 받은 그림: 막는 동안(`up`)만 선다 — 시드는 동안은 반 키까지 가라앉는다(아직 막는다).
+        if v.up {
+            art::draw_garden_vine(
+                art::GARDEN_VINE_WALL,
+                vec2(v.at.x, v.at.y + 7.0),
+                0.5 + 0.5 * v.grow,
+            );
+        }
+        return;
+    }
     if v.grow <= 0.0 {
         return;
     }

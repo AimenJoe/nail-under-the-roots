@@ -8,11 +8,11 @@
 ## 목록과 차례
 | 차례 | 받는 것 | 붙일 그림 | 받은 원본 이름(`tools/art/sources/ai/` 아래) | Claude가 하는 것 |
 |---|---|---|---|---|
-| 1 | 잡몹 둘 시트(4×2씩): 민달팽이 · 사마귀(정예) | `sprites/ref/ref_redo_style.png` | `sprites/slug_v1.png`·`mantis_v1.png` | `mobs_ai.py` `MOBS` 한 줄씩(민달팽이 24칸, 사마귀 32칸) |
-| 2 | 토리(어치, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/jay_concepts.png` | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) → `sprites/ref/ref_jay_pick.png` |
-| 3 | 고른 안으로 토리 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/jay_v1.png`·`jay_v1b.png`·`sheets/jay.png`·`sheets/jay_portraits_v1.png` | 까치 내외와 같은 길(`mobs_ai.py` 40칸, 초상화 칸 다음 번호) — 프롬프트는 고른 뒤 이 문서 3장에 |
-| 4 | 정원의 것 넷(큰 것 다섯 · 참나무 · 덩굴 여덟 · 작은 것 여덟) | `sprites/ref/ref_hub_style.png` | `sprites/garden_big_v1.png`·`garden_oak_v1.png`·`garden_vine_v1.png`·`garden_small_v1.png` | 수관 `canopy_ai.py`와 같은 틀(`garden_ai.py`) |
-| 5 | 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) | 없음(사람 없는 풍경) | `illust/garden_buried.png` | `ai_illust.py` `AI_SCENES` |
+| 1 | 잡몹 둘 시트(4×2씩): 민달팽이 · 사마귀(정예) | `sprites/ref/ref_redo_style.png` | `sprites/slug_v1.png`·`mantis_v1.png` — **받음(2026-12-15)** | `mobs_ai.py` `MOBS` 한 줄씩(민달팽이 24칸, 사마귀 32칸) |
+| 2 | 토리(어치, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/jay_concepts.png` — **받음(2026-12-15)**, ①을 골랐다(아래) | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) → `sprites/ref/ref_jay_pick.png` |
+| 3 | 고른 안으로 토리 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/jay_v1.png`·`jay_v1b.png`·`sheets/jay.png`·`sheets/jay_portraits_v1.png` | 까치 내외와 같은 길(`mobs_ai.py` 40칸, 초상화 칸 다음 번호) — 프롬프트는 이 문서 3장 |
+| 4 | 정원의 것 넷(큰 것 다섯 · 참나무 · 덩굴 여덟 · 작은 것 여덟) | `sprites/ref/ref_hub_style.png` | `sprites/garden_big_v1.png`·`garden_oak_v1.png`·`garden_vine_v1.png`·`garden_small_v1.png` — **받음(2026-12-15)** | 수관 `canopy_ai.py`와 같은 틀(`garden_ai.py`) |
+| 5 | 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) | 없음(사람 없는 풍경) | `illust/garden_buried.png` — **받음(2026-12-15)** | `ai_illust.py` `AI_SCENES` |
 | 6 | 일러스트 `garden_handover` — 자리를 부르는 어치와 받아 적는 라미(G-5) | 토리 캐릭터 시트 `sheets/jay.png` · 라미 캐릭터 시트 `sheets/rami.png` | `illust/garden_handover.png` | 같음 — **3을 받은 뒤에** |
 | — | 도토 동행 · 라미 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
@@ -102,8 +102,92 @@ of seed tags round the neck / one wing raised, pointing like a teacher.
 Never draw green, grey or dark brown as the main color (the ground is green grass, grey stone walls and dark soil).
 ```
 
-## 3. 2단계 시트(고른 안으로) — 고른 뒤 여기에 쓴다
-까치 내외(`ch2-canopy-prompts.md` 3-5~3-8)와 같은 꼴: 시트 둘(4×3 — 서기·숨·깡충·날개 위·날개 아래·낮게 스치기·도토리 떨구기·가림막 줄 당기기·구름(받아쳐 바닥에 구름)·다침·가지에 앉아 쉼·자리를 부름(부리를 벌리고 한 날개로 가리킴)), 캐릭터 시트, 초상화 넷(보통·흐뭇함·걱정·결의 — 꼼꼼·뿌듯·지침·고집).
+### 고른 안(Claude 정함 2026-12-15 — 0331, 게임 크기 시안으로)
+여섯 안을 키 32px로 줄여 풀빛·돌담 회색·흙 바탕에 나란히 놓고 골랐다.
+| | 고른 것 | 까닭 | 바꾸려면 |
+|---|---|---|---|
+| 토리 | **① 왼쪽 위 — 둥근 몸 + 볏 뒤에 꽂은 푸른 깃 하나** | 32px에서 둥근 담황색 몸이 풀·돌·흙 어느 바닥에서도 떠오르고, 날개의 푸른 띠와 볏 뒤의 푸른 깃이 같은 빛이라 "토리의 표"가 두 번 읽힌다. 깃이 펜처럼 꽂혀 있어 "자리를 다 적어 두는 새"가 그대로 보이고, 그 깃이 주인의 것(장신구 "어치의 푸른 깃")이 된다. ②도 깃을 꽂았지만 날씬한 몸이 32px에서 다리·꼬리만 길어 보였고, 도토리를 문 안(④)·꼬리표 목걸이 안(⑤)은 작게 줄면 얼굴 곁 얼룩이 됐고, 볏을 세운 안(③)은 꾸짖는 얼굴이 처음부터 너무 세다(토리는 악당이 아니다 — 까칠함은 몸짓으로) | 아래 프롬프트의 첫 첨부를 다른 안으로(`jay_concepts.png`에서 잘라 `ref/ref_jay_pick.png`) |
+
+## 3. 2단계 시트(고른 안으로)
+까치 내외(`ch2-canopy-prompts.md` 3-5~3-8)와 같은 꼴. 열두 몸짓을 두 장(3×2씩)에 나눈다 — 황새·다루처럼 "같은 새·같은 블록"으로 둘째 장을
+받아 한 배율로 줄인다(`mobs_ai.py`의 `below`). 게임 칸 40(키 약 32px — 포포보다 조금 크다). 주인 싸움의 수는 `docs/chapter-2/regions.md`
+"주인 — 어치 토리"(낮게 스치기 · 도토리 떨구기 · 덩굴 일으키기 · 가림막 젖히기).
+
+### 3-1. 토리 시트 ① → `sprites/jay_v1.png`
+새 대화. 첨부: ① `sprites/ref/ref_jay_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Redraw the jay in the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of the second
+attached image (chunky pixels, dark plum outline, soft 3-4 tone shading, light from the top-left). The second image
+is only a style reference: do not draw those animals. Draw only this one jay.
+Keep Tori's design exactly as in the first image: a round, plump pinkish-buff body, a streaked cream-and-black crest
+on the head, a bold black "moustache" stripe from the beak down the cheek, a big patch of bright BLUE-and-BLACK barred
+feathers on the wing, a white rump, a black tail, a short strong dark beak, round pale eyes with a dark pupil and a
+white highlight, and ONE small blue feather tucked behind the crest like a pen. Draw the blue wing patch BIG and the
+tucked feather and the moustache stripe THICK (at least 3 pixel blocks) so they stay clear when the game shrinks the
+sheet. Tori is a boss but not a villain: prickly, precise and proud, never red glowing eyes, purple threads, angry
+eyebrows or anything scary. Dark plum outline (#2B1D2A) of one color around the whole silhouette. Never green, grey
+or dark brown as the main color.
+
+3 columns x 2 rows, six frames evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines,
+no shadows, no ground, no branch, no effects, no motion lines. Every frame the same jay size and the same pixel block
+size, side view facing RIGHT.
+Row 1: (1) standing, crest half raised; (2) standing, breathing: body 1 pixel lower; (3) hopping forward, both feet
+       off the ground.
+Row 2: (1) taking off: wings raised high above the back, about to fly; (2) flying: wings swept down, body level;
+       (3) low swoop: gliding fast and low, beak first, wings spread flat and straight out.
+```
+
+### 3-2. 토리 시트 ② → `sprites/jay_v1b.png`
+새 대화. 첨부: ① 3-1에서 받은 `sprites/jay_v1.png` ② `sprites/ref/ref_jay_pick.png`.
+```
+Using the first attached sprite sheet (the SAME jay, the same size, the same pixel block size, the same colors and
+outline, the same layout of 3 columns x 2 rows), draw six NEW frames of the same jay. The second image is the jay's
+design: keep the round pinkish-buff body, the streaked crest, the black moustache stripe, the big blue-and-black wing
+patch, the black tail and the small blue feather tucked behind the crest exactly the same. Never scary.
+
+3 columns x 2 rows, six frames evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines,
+no shadows, no ground, no branch, no effects, no motion lines, side view facing RIGHT.
+Row 1: (1) dropping an acorn: flying, wings spread, one shiny golden acorn just let go below its feet;
+       (2) pulling a cord: standing, leaning back hard, a short bright straw-yellow cord held in the beak and pulled
+       tight toward the left edge (draw the cord THICK, at least 2 pixel blocks); (3) tumbling: rolled over on the
+       ground on its back after a missed swoop, wings out, feet in the air, dizzy (not hurt).
+Row 2: (1) hurt: flinching back, feathers ruffled, eyes squeezed shut; (2) perched: crouched low and fluffed up,
+       feet gripping as if on a branch (do not draw the branch), eyes half closed, resting; (3) calling the places:
+       standing tall, crest raised, beak wide open mid-word, one wing stretched out pointing far to the right like
+       a teacher.
+```
+
+### 3-3. 토리 캐릭터 시트 → `sheets/jay.png`
+새 대화. 첨부: ① `sprites/ref/ref_jay_pick.png` ② `sheets/popo.png`(그림체만). 일러스트 6(`garden_handover`)의 첨부가 된다.
+```
+Create a character reference sheet for a cozy pixel-art game: the jay from the first attached image, shown from the
+front, from a three-quarter view and from the side, three figures in one row on a plain light background (#E8E0D0),
+full body, same proportions and colors as the first image. Tori: a round, plump Eurasian jay with a pinkish-buff
+body, a streaked cream-and-black crest, a bold black moustache stripe, a big bright blue-and-black barred patch on
+the wing, a white rump, a black tail, a short dark beak, round pale eyes, and one small blue feather tucked behind
+the crest like a pen. Tori lives alone in an old forgotten walled garden and remembers the place of every one of its
+3,200 seeds: prickly, precise and proud, a little lonely, never a villain. Use the second attached image only as a
+style reference for line, palette and pixel density: clean dark plum outline, feathers drawn as a few big soft shapes
+with 3-4 flat shades (no noisy texture), a clean face. Take the jay's design only from the first image. Never green,
+grey or dark brown as the main color. A clean, wordless image with no title, labels or color swatches.
+Aspect ratio 16:9.
+```
+
+### 3-4. 토리 초상화 넷 → `sheets/jay_portraits_v1.png`
+새 대화. 첨부: ① 3-3에서 받은 `sheets/jay.png` 하나만. 받으면 `ai_portraits.py`의 다음 칸 넷(`jay_<표정>.png` — 보통·뿌듯·지침·고집).
+```
+Using the attached character sheet of the jay, create a 2x2 grid of four dialogue portraits of Tori for the same
+game. The four panels are squares of the same size, each with the same head-and-shoulders framing, centered, facing
+slightly to the right, with the beak, the crest and the tucked blue feather fully inside the panel, on the same plain
+flat light background (#E8E0D0). The four panels are identical except for the face and the crest.
+Top left: precise and matter-of-fact, crest half raised, beak closed, looking straight on, as if correcting someone.
+Top right: quietly proud, chin up, eyes softly closed in a small smug smile, crest raised.
+Bottom left: weary, crest flat, eyes half closed and tired, beak slightly open in a sigh.
+Bottom right: stubborn, crest fully raised, eyes narrowed, beak firmly shut, leaning forward a little.
+Exactly four panels and exactly one jay in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, colors and pixel style exactly the same as the
+sheet. Never scary. Aspect ratio 1:1.
+```
 
 ## 4. 정원의 것 — 네 장(수관 4와 같은 틀)
 크기끼리 나눈다. 넷 다 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).

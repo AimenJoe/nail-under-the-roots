@@ -73,6 +73,11 @@ pub struct Art {
     /// 수관 마을의 것(`canopy.png`, M6) — 전역 칸(`CANOPY`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub canopy: Option<Texture2D>,
+    /// 잊힌 정원의 것(`garden.png`·`garden_vine.png`, M7) — 전역 칸(`GARDEN`·`GARDEN_VINE`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub garden: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_vine: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -469,6 +474,52 @@ pub const CANOPY_PIECE: [(f32, f32); 6] = [
     (17.0, 12.0),
 ];
 
+/// 잊힌 정원의 것(M7, `assets/art/garden.png`, `tools/art/garden_ai.py`): 48칸 한 줄, 모두 칸 바닥에 앉는다(발 = 칸 아래 가운데).
+pub const GARDEN_CELL: f32 = 48.0;
+/// 가림막(볕과 자람의 손잡이, 0415): 펴짐 · 걷힘(같은 기둥 — 같은 배율).
+pub const GARDEN_SCREEN_OPEN: u32 = 0;
+pub const GARDEN_SCREEN_ROLLED: u32 = 1;
+/// 씨앗 항아리 줄(씨앗 굴) · 문 덩굴(돌담 틈) · 울리지 않는 방울과 긁힌 돌(G-6) — 그 조각을 만들 때 붙인다.
+#[allow(dead_code)]
+pub const GARDEN_JARS: u32 = 2;
+#[allow(dead_code)]
+pub const GARDEN_GATE: u32 = 3;
+#[allow(dead_code)]
+pub const GARDEN_BELL: u32 = 4;
+/// 칸마다 그림의 너비·키(외곽선 포함, `garden_ai.py`가 찍는다). `garden_cells_match_the_sheet`가 시트와 견준다.
+#[allow(dead_code)]
+pub const GARDEN_SIZE: [(f32, f32); 5] = [
+    (27.0, 27.0),
+    (28.0, 27.0),
+    (36.0, 23.0),
+    (45.0, 31.0),
+    (36.0, 17.0),
+];
+/// 정원의 덩굴(`garden_vine.png`): 24칸 한 줄, 칸 바닥에 앉는다. 길·벽은 너비가 지도 칸 하나(16)쯤.
+pub const GARDEN_VINE_CELL: f32 = 24.0;
+pub const GARDEN_VINE_SEED: u32 = 0;
+pub const GARDEN_VINE_GROW: u32 = 1;
+pub const GARDEN_VINE_PATH: u32 = 2;
+pub const GARDEN_VINE_WALL: u32 = 3;
+pub const GARDEN_VINE_DRY: u32 = 4;
+/// 덩굴 덫(섬 · 누움) · 심는 자리 — 그 조각을 만들 때 붙인다.
+#[allow(dead_code)]
+pub const GARDEN_VINE_TRAP_UP: u32 = 5;
+#[allow(dead_code)]
+pub const GARDEN_VINE_TRAP_DOWN: u32 = 6;
+#[allow(dead_code)]
+pub const GARDEN_VINE_SPOT: u32 = 7;
+pub const GARDEN_VINE_SIZE: [(f32, f32); 8] = [
+    (17.0, 9.0),
+    (16.0, 13.0),
+    (16.0, 12.0),
+    (15.0, 21.0),
+    (16.0, 9.0),
+    (15.0, 17.0),
+    (15.0, 9.0),
+    (17.0, 9.0),
+];
+
 /// 물가 숲에 남은 코드 그림을 바꾼 것(0382, `assets/art/water2.png`, `tools/art/water2_ai.py`): 64칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const WATER2_CELL: f32 = 64.0;
 /// 쓰러진 나무(밑동이 왼쪽 — 다루가 넘긴 나무 `Trunk`).
@@ -537,6 +588,9 @@ thread_local! {
     static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 수관 마을의 것 그림의 약한 손잡이(주인은 `Art::canopy`).
     static CANOPY: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 잊힌 정원의 것 그림의 약한 손잡이(주인은 `Art::garden`·`Art::garden_vine`).
+    static GARDEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_VINE: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -716,6 +770,66 @@ pub fn draw_canopy_art(frame: u32, feet: Vec2, flip: bool) -> bool {
                     CANOPY_CELL,
                 ))),
                 flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 덩굴 그림(`garden_vine.png`)을 읽었나.
+pub fn has_garden_vine_art() -> bool {
+    GARDEN_VINE.with(|t| t.borrow().is_some())
+}
+
+/// 잊힌 정원의 것 그림(`garden.png`, M7): 칸 하나를 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_garden_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    GARDEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - GARDEN_CELL / 2.0).round(),
+            (feet.y - (GARDEN_CELL - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * GARDEN_CELL,
+                    0.0,
+                    GARDEN_CELL,
+                    GARDEN_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 덩굴(`garden_vine.png`): 칸 하나를 발밑 `feet`에, 그림 키의 `show`(0..1)만큼 — 위에서부터 그만큼을 잘라 발밑에
+/// 세운다(땅에서 솟는 벽·가라앉는 벽). 그림이 없으면 false.
+pub fn draw_garden_vine(frame: u32, feet: Vec2, show: f32) -> bool {
+    GARDEN_VINE.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let h = GARDEN_VINE_SIZE[frame as usize].1;
+        let shown = (h * show.clamp(0.0, 1.0)).round();
+        if shown < 1.0 {
+            return true;
+        }
+        let c = GARDEN_VINE_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - shown).round() + 1.0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, c - h, c, shown))),
                 ..Default::default()
             },
         );
@@ -1082,12 +1196,25 @@ pub const HAMI_ROW: u32 = BIG_ONLY + 17;
 /// `frame::MAGPIE_*`). 싸움은 꼭대기 지도와 함께 — 지금은 그림만.
 pub const MARI_ROW: u32 = BIG_ONLY + 18;
 pub const MORI_ROW: u32 = BIG_ONLY + 19;
+/// 2장 잊힌 정원 잡몹(M7, `mobs_ai.py`): 민달팽이 24칸(칸 8 = 끈끈한 자국 웅덩이에 앉음)·사마귀(정예) 32칸(칸 8 = 뒷걸음,
+/// 9 = 둘째 베기). 싸움은 뜰과 함께 — 지금은 그림만.
+pub const SLUG_ROW: u32 = BIG_ONLY + 20;
+pub const MANTIS_ROW: u32 = BIG_ONLY + 21;
+/// 큰 시트 둘째 묶음(M7): 첫 묶음(`BIG_ONLY` + 0..`CRITTER_ROWS`)이 다 차서 그 실루엣 줄 뒤에서 다시 센다 — 번쩍임은 여기도
+/// `+ CRITTER_ROWS`(`row_base`가 묶음마다 나눈다).
+pub const BIG_MORE: u32 = BIG_ONLY + 2 * CRITTER_ROWS;
+/// 윗마을 사람 넷(2장 수관 마을 C-2, 0406, `neighbors_ai.py` → `upper_fix.png`·`upper_cut.png`·`upper_path.png`·
+/// `upper_kid.png` 32칸 — 칸 0·1 서기, 4·5 말하기): `lore::Folk::Upper` 번호 차례(고치자 · 끊자 · 새 길 · 아이).
+pub const UPPER_ROWS: [u32; 4] = [BIG_MORE, BIG_MORE + 1, BIG_MORE + 2, BIG_MORE + 3];
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
     if row >= BIG_ONLY {
+        // 묶음(그림 줄 `CRITTER_ROWS` + 실루엣 줄 `CRITTER_ROWS`)마다 나눈다 — 첫 묶음은 옛 번호 그대로.
         let k = row - BIG_ONLY;
-        (BIG_ONLY + k % CRITTER_ROWS, k >= CRITTER_ROWS)
+        let band = BIG_ONLY + k / (2 * CRITTER_ROWS) * (2 * CRITTER_ROWS);
+        let within = k % (2 * CRITTER_ROWS);
+        (band + within % CRITTER_ROWS, within >= CRITTER_ROWS)
     } else {
         (row % CRITTER_ROWS, row >= CRITTER_ROWS)
     }
@@ -1120,6 +1247,8 @@ impl Art {
                 "art/water.png",
                 "art/water2.png",
                 "art/canopy.png",
+                "art/garden.png",
+                "art/garden_vine.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -1231,6 +1360,16 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         CANOPY.with(|c| *c.borrow_mut() = canopy.as_ref().map(|t| t.weak_clone()));
+        let garden = crate::loading::texture("art/garden.png").await.ok();
+        if let Some(h) = &garden {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN.with(|c| *c.borrow_mut() = garden.as_ref().map(|t| t.weak_clone()));
+        let garden_vine = crate::loading::texture("art/garden_vine.png").await.ok();
+        if let Some(h) = &garden_vine {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_VINE.with(|c| *c.borrow_mut() = garden_vine.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -1329,6 +1468,8 @@ impl Art {
             water,
             water2,
             canopy,
+            garden,
+            garden_vine,
             root_door,
             den_img,
             sig,
@@ -1491,7 +1632,7 @@ pub mod frame {
     pub const MAGPIE_CARRY: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 36] = [
+pub const BIG_SHEETS: [BigSheet; 42] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1833,6 +1974,61 @@ pub const BIG_SHEETS: [BigSheet; 36] = [
         run4: 0,
         foot: 46.0,
     },
+    // 민달팽이·사마귀(M7): 1장 잡몹 칸 · 하늘소와 같은 32칸.
+    BigSheet {
+        file: "art/slug.png",
+        back: SLUG_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/mantis.png",
+        back: MANTIS_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_fix.png",
+        back: UPPER_ROWS[0],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_cut.png",
+        back: UPPER_ROWS[1],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_path.png",
+        back: UPPER_ROWS[2],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_kid.png",
+        back: UPPER_ROWS[3],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -2168,6 +2364,26 @@ impl Portrait {
 mod tests {
     use super::*;
 
+    /// 큰 시트 둘째 묶음(M7): 번쩍임(`+ CRITTER_ROWS`)이 첫 묶음 줄과 겹치지 않는다.
+    #[test]
+    fn big_sheet_bands_keep_their_silhouette_rows_apart() {
+        assert_eq!(row_base(MORI_ROW), (MORI_ROW, false));
+        assert_eq!(row_base(MORI_ROW + CRITTER_ROWS), (MORI_ROW, true));
+        assert_eq!(row_base(MANTIS_ROW + CRITTER_ROWS), (MANTIS_ROW, true));
+        for r in UPPER_ROWS {
+            assert_eq!(row_base(r), (r, false));
+            assert_eq!(row_base(r + CRITTER_ROWS), (r, true));
+        }
+        let mut backs: Vec<u32> = BIG_SHEETS.iter().map(|b| b.back).collect();
+        backs.sort();
+        backs.dedup();
+        assert_eq!(backs.len(), BIG_SHEETS.len());
+        for b in BIG_SHEETS {
+            let (base, sil) = row_base(b.back);
+            assert!(base == b.back && !sil, "{}", b.file);
+        }
+    }
+
     /// 줍는 것 시트(`loot.png`)가 표와 맞다: 다섯 칸, 그림은 칸 아래(외곽선이 맨 아랫줄)·가운데에 앉아 있고 키가 `LOOT_H` 그대로다.
     /// 가운데 맞춰 그리기(`draw_loot_art`)가 이 키에 기댄다 — 그림을 다시 만들어 키가 바뀌면 여기서 걸린다.
     #[test]
@@ -2354,6 +2570,40 @@ mod tests {
                 let (w, h) = CANOPY_PIECE[f as usize - CANOPY_SIZE.len()];
                 assert!((*rows.last().unwrap() as f32) < h, "칸 {f}의 키");
                 assert!((*cols.last().unwrap() as f32) < w, "칸 {f}의 너비");
+            }
+        }
+    }
+
+    /// 잊힌 정원의 것 시트(`garden.png`·`garden_vine.png`, M7): 칸마다 맨 아랫줄에 앉고 너비·키가 표 그대로.
+    #[test]
+    fn garden_cells_match_the_sheet() {
+        for (bytes, cell, sizes) in [
+            (
+                &include_bytes!("../assets/art/garden.png")[..],
+                GARDEN_CELL as u32,
+                &GARDEN_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_vine.png")[..],
+                GARDEN_VINE_CELL as u32,
+                &GARDEN_VINE_SIZE[..],
+            ),
+        ] {
+            let img = Image::from_file_with_format(bytes, None).unwrap();
+            let n = sizes.len() as u32;
+            assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+            for f in 0..n {
+                let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
+                let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+                let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+                let (w, h) = sizes[f as usize];
+                assert_eq!(
+                    *rows.last().unwrap(),
+                    cell - 1,
+                    "칸 {f}: 맨 아랫줄에 앉는다"
+                );
+                assert_eq!(rows.len() as f32, h, "칸 {f}의 키");
+                assert_eq!(cols.len() as f32, w, "칸 {f}의 너비");
             }
         }
     }

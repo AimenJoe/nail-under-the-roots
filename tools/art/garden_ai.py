@@ -1,0 +1,91 @@
+"""잊힌 정원의 것(M7, `docs/art/ch2-garden-prompts.md` 4) → `assets/art/garden.png`(48칸 한 줄) · `garden_vine.png`(24칸 한 줄).
+
+실행: python3 tools/art/garden_ai.py            (두 장 다)
+      python3 tools/art/garden_ai.py vine       (덩굴 한 장만)
+
+원본(마젠타 판, ✦ 지움):
+- `sources/ai/sprites/garden_big_v1.png` — 가림막(펴짐 · 걷힘) · 씨앗 항아리 줄 · 문 덩굴 · 울리지 않는 방울과 긁힌 돌
+- `sources/ai/sprites/garden_vine_v1.png` — 덩굴씨 · 자라는 덩굴 · 길이 된 덩굴 · 벽이 된 덩굴 · 시든 덩굴 · 덩굴 덫(섬 · 누움) · 심는 자리
+- `sources/ai/sprites/garden_oak_v1.png`(참나무 · 감은 덩굴 띠)·`garden_small_v1.png`(꼬리표·씨앗·도토리·깃)은 아직 여기 없다:
+  참나무는 싸움터를 지을 때 지도의 밑동 크기와 함께, 작은 것은 줍는 것·장신구를 만들 때 `quests_ai.py`·`charms_ai.py`(16칸)로
+  (수관의 작은 것과 같은 길, 0416).
+
+칸(`art::GARDEN_*`): 0 가림막 펴짐, 1 가림막 걷힘(둘은 같은 배율 — 같은 기둥), 2 씨앗 항아리 줄, 3 문 덩굴, 4 방울과 돌 — 칸 바닥에
+앉는다(발 = 칸 아래 가운데). 덩굴(`art::GARDEN_VINE_*`, 24칸, 발 23 — 지도 칸 16의 바닥 줄에 맞춘다): 0 덩굴씨, 1 자라는 덩굴,
+2 길(너비 16 = 지도 칸 하나), 3 벽(너비 16), 4 시든 덩굴, 5 덫 섬, 6 덫 누움, 7 심는 자리.
+언덕·물가·수관의 것과 같은 길: 원본 외곽선(한 블록)을 벗기고 줄인 뒤 한 겹을 다시 두른다.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from sprite_ai import Source, Spec, convert, seat  # noqa: E402
+
+SRC = HERE / "sources" / "ai" / "sprites"
+BIG, VINE = "garden_big_v1.png", "garden_vine_v1.png"
+STRIP = 5
+
+# 큰 것(48칸, 발 47): (무리 — 같은 무리는 같은 배율, 무리의 기준 이름, 외곽선 안 키, [(이름, 상자)])
+CELL, FOOT = 48, 47
+BIG_GROUPS = [
+    ("screen_open", 26, [("screen_open", (24, 256, 264, 500)), ("screen_rolled", (288, 256, 528, 500))]),
+    ("jars", 22, [("jars", (548, 344, 788, 500))]),
+    ("gate", 30, [("gate", (812, 328, 1056, 500))]),
+    ("bell", 16, [("bell", (1080, 380, 1320, 500))]),
+]
+# 덩굴(24칸, 발 23): 길·벽은 너비가 지도 칸 하나(외곽선까지 16)가 되게 키를 골랐다.
+VCELL, VFOOT = 24, 23
+VINE_GROUPS = [
+    ("seed", 8, [("seed", (36, 304, 252, 436))]),
+    ("grow", 12, [("grow", (324, 232, 540, 436))]),
+    ("path", 11, [("path", (620, 268, 820, 432))]),
+    ("wall", 20, [("wall", (900, 108, 1120, 432))]),
+    ("dry", 8, [("dry", (32, 620, 252, 748))]),
+    ("trap_up", 16, [("trap_up", (340, 520, 524, 748))]),
+    ("trap_down", 8, [("trap_down", (600, 600, 840, 748))]),
+    ("spot", 8, [("spot", (888, 612, 1128, 748))]),
+]
+
+
+def group(f, ref, h, items):
+    frames = dict(items)
+    return convert(Spec(sources=[Source(SRC / f, frames, groups=dict.fromkeys(frames, ref), tidy=0.02, strip=STRIP)],
+                        palette_ref=(0, ref), body_h=h))
+
+
+def sheet(f, groups, cell, foot):
+    cells = []
+    for ref, h, items in groups:
+        spr = group(f, ref, h, items)
+        cells += [seat(spr[name], cell, foot) for name, _ in items]
+    return np.concatenate(cells, axis=1)
+
+
+def build(which=None):
+    if which == "vine":
+        return sheet(VINE, VINE_GROUPS, VCELL, VFOOT)
+    return sheet(BIG, BIG_GROUPS, CELL, FOOT)
+
+
+def sizes(img, cell):
+    """칸마다 그림의 (너비, 키) — `art::GARDEN_SIZE`·`GARDEN_VINE_SIZE`."""
+    out = []
+    for i in range(img.shape[1] // cell):
+        a = img[:, i * cell:(i + 1) * cell, 3] > 0
+        ys, xs = np.nonzero(a)
+        out.append((int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)))
+    return out
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    for which, out, cell in ((None, "assets/art/garden.png", CELL), ("vine", "assets/art/garden_vine.png", VCELL)):
+        if args and (which or "big") not in args:
+            continue
+        img = build(which)
+        Image.fromarray(img, "RGBA").save(out)
+        print(out, sizes(img, cell))

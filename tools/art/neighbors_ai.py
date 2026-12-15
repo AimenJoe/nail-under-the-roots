@@ -96,6 +96,45 @@ SHEETS = {
     # B는 `popo_pack_v1b.png`(기록용). 받은 그림이 반 크기(512×190)라 두 배(nearest)로 키워 원본 상자에 꼭 맞춘다.
     # 샘물 병(하늘색)은 작아 색표에 못 들어 원본에서 옮겨 칠한다(붉은 천은 나무 등짐과 색이 겹쳐 옮기지 않는다). 걷기 넷(칸 6~9)은
     # 영상 `popo_pack_walk_v1.gif`에서 뽑은 띠(0340, `walk_ai.CLIPS`), 칸 10~13은 동작 넷(`acts` — 손 적시기·흔적 읽기·웅크려 숨기·엿보기).
+    # 윗마을 사람 넷(2장 수관 마을 C-2, 0406 — `docs/art/ch2-canopy-prompts.md` 6): 한 장(`upper_folk_v1.png`)에 한 줄씩 셋 —
+    # 서기·서기(조금 다른)·말하기(손짓). 둘째 칸은 서기와 거의 같아 날숨은 서기를 내쉰 칸으로. 걷지 않는다(늘 제자리).
+    # 어른 키 약 24(외곽선 안 22), 아이 약 18(16) — 아이는 조개 목걸이.
+    "upper_fix": dict(
+        file="upper_folk_v1.png",
+        frames={"idle": (8, 48, 290, 272), "talk": (588, 48, 856, 272)},
+        order=["idle", "~idle", "idle", "~idle", "talk", "talk"],
+        extra=["idle", "idle"],   # 칸 6·7(맞음·쓰러짐) 자리 — 다치지 않는 이웃이라 서기로 채운다(큰 시트 표의 칸 수)
+        body_h=22,
+        strip=8,
+        eyes=True,
+    ),
+    "upper_cut": dict(
+        file="upper_folk_v1.png",
+        frames={"idle": (16, 336, 260, 560), "talk": (588, 336, 856, 560)},
+        order=["idle", "~idle", "idle", "~idle", "talk", "talk"],
+        extra=["idle", "idle"],   # 칸 6·7(맞음·쓰러짐) 자리 — 다치지 않는 이웃이라 서기로 채운다(큰 시트 표의 칸 수)
+        body_h=22,
+        strip=8,
+        eyes=True,
+    ),
+    "upper_path": dict(
+        file="upper_folk_v1.png",
+        frames={"idle": (8, 624, 284, 848), "talk": (580, 620, 852, 848)},
+        order=["idle", "~idle", "idle", "~idle", "talk", "talk"],
+        extra=["idle", "idle"],   # 칸 6·7(맞음·쓰러짐) 자리 — 다치지 않는 이웃이라 서기로 채운다(큰 시트 표의 칸 수)
+        body_h=22,
+        strip=8,
+        eyes=True,
+    ),
+    "upper_kid": dict(
+        file="upper_folk_v1.png",
+        frames={"idle": (40, 944, 228, 1136), "talk": (612, 936, 808, 1136)},
+        order=["idle", "~idle", "idle", "~idle", "talk", "talk"],
+        extra=["idle", "idle"],
+        body_h=16,
+        strip=8,
+        eyes=True,
+    ),
     "popo_pack": dict(
         frames=dict(zip(NAMES, [(33, 12, 196, 184), (292, 21, 459, 184), (547, 11, 717, 185),
                                 (36, 200, 204, 375), (292, 200, 466, 375), (549, 200, 716, 375)])),
@@ -117,9 +156,14 @@ SHEETS = {
 }
 
 
+def src_path(name):
+    """원본: 표의 `file`(여럿이 한 장을 나눠 쓸 때), 없으면 `<이름>_v1.png`."""
+    return HERE / "sources" / "ai" / "sprites" / SHEETS[name].get("file", f"{name}_v1.png")
+
+
 def spec(name):
     s = SHEETS[name]
-    src = HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png"
+    src = src_path(name)
     ref = s["order"][0]
     return Spec(
         sources=[Source(src, s["frames"], groups=dict.fromkeys(s["frames"], ref), tidy=0.15,
@@ -251,7 +295,7 @@ def build(name):
     """칸 0~5(`NAMES`) + 걷기 네 칸 6~9(따로 받은 걷기 시트가 있으면, `walk_ai`, 0229)."""
     sp = spec(name)
     spr = convert(sp)
-    src = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").convert("RGB")).astype(int)
+    src = np.asarray(Image.open(src_path(name)).convert("RGB")).astype(int)
     # (칸 이름, 줄인 그림, 표지·눈을 옮겨 올 원본, 그 원본의 상자)
     plan = []
     for k, src_name in zip(NAMES, SHEETS[name]["order"]):
@@ -288,6 +332,6 @@ def build(name):
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or [n for n in SHEETS if (HERE / "sources" / "ai" / "sprites" / f"{n}_v1.png").exists()]:
+    for name in sys.argv[1:] or [n for n in SHEETS if src_path(n).exists()]:
         Image.fromarray(build(name), "RGBA").save(f"assets/art/{name}.png")
         print(name)

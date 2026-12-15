@@ -331,6 +331,34 @@ MOBS = {
         marks=[],
         cell=(48, 46),
     ),
+    # 민달팽이(2장 잊힌 정원 잡몹, M7, `docs/art/ch2-garden-prompts.md` 1-1): 4×2 — 쉼·길게 기기·움츠려 기기·앞을 듦 /
+    # 뛰어듦·다침·끈끈한 자국 웅덩이·벌러덩. 게임 칸 8 = 웅덩이에 앉음(자국을 남긴다). 길고 낮다(키 약 12, 길이 약 17).
+    "slug": dict(
+        frames={"rest": (52, 104, 288, 268), "long": (372, 156, 684, 268), "bunch": (752, 148, 1012, 268),
+                "rear": (1100, 96, 1372, 268), "lunge": (16, 472, 344, 620), "hurt": (428, 476, 636, 620),
+                "puddle": (724, 456, 1032, 652), "down": (1088, 528, 1384, 620)},
+        order=["rest", "~rest", "long", "bunch", "rear", "lunge", "hurt", "down"],
+        extra=["puddle"],
+        body_h=10,
+        strip=8,
+        marks=[],
+    ),
+    # 사마귀(2장 잊힌 정원 정예, M7, 1-2): 4×2 — 서기·앞걸음·뒷걸음·낫 둘 듦 / 첫 베기·다침·둘째 베기·벌러덩. 분홍빛 흰 몸이라
+    # 바탕을 "R≈B인 마젠타"로만 본다(`pink`). 게임 칸 8 = 뒷걸음, 9 = 둘째 베기.
+    "mantis": dict(
+        frames={"stand": (44, 52, 284, 360), "step": (356, 60, 652, 360), "back": (712, 56, 956, 360),
+                "raise": (1032, 52, 1324, 360), "slash": (20, 440, 324, 732), "hurt": (380, 428, 620, 732),
+                "slash2": (692, 444, 972, 732), "down": (1032, 592, 1320, 720)},
+        order=["stand", "~stand", "step", "stand", "raise", "slash", "hurt", "down"],
+        extra=["back", "slash2"],
+        body_h=26,   # 외곽선까지 28 — 22로는 가는 다리·낫이 뭉쳐 머리가 검은 덩어리로 읽혔다
+        strip=6,
+        pink=True,
+        marks=[],
+        # 큰 검은 눈이 줄이면 흰 머리에 묻힌다 — 원본 빛점을 옮겨 2×2 눈 + 흰 빛점(눈을 감은 다침·벌러덩은 빼고).
+        glint=("stand", "step", "back", "raise", "slash", "slash2"),
+        cell=(32, 30),
+    ),
 }
 
 
@@ -424,7 +452,8 @@ def spec(name):
     prep = (lambda img, frames: (source_img(name), frames)) if m.get("below") else None
     return Spec(
         sources=[Source(src_path(name), m["frames"],
-                        groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"], prep=prep)],
+                        groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"], prep=prep,
+                        pink=m.get("pink", False))],
         palette_ref=(0, ref),
         body_h=m["body_h"],
     )
