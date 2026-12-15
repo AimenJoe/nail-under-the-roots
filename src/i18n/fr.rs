@@ -2142,5 +2142,10 @@ pub static FR: Strings = Strings {
     garden1_12: "C'est ici que se retrouvaient les graines de partout. Elles se retrouvaient ici, puis repartaient.",
     doto_g0: "Regarde là où les herbes poussent mélangées. Chaque touffe doit cacher une graine.",
     doto_g1: "Regarde les étiquettes. Il y a des dessins. Une herbe, des vagues, une feuille.",
+    garden2_seed: "Chaque jarre a son étiquette. D'où elle vient, quand elle repartira. …Tout est noté.",
+    garden2_ditch: "Les rigoles se partagent entre les jardins. Quelqu'un s'en occupait chaque jour. Et puis un jour, plus personne.",
+    garden2_sun: "La toile d'ombrage a pourri. Mais la corde est neuve. Quelqu'un la renoue encore.",
+    garden2_n1: "Les lianes enroulées autour du chêne se défont, jusqu'à la dernière boucle.",
+    garden2_n2: "Un oiseau sur une branche. Il nous regarde. Depuis un moment déjà.",
     ia_plant: "{0} Planter",
 };

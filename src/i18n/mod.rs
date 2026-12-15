@@ -883,6 +883,12 @@ strings! {
     garden1_12,
     doto_g0,
     doto_g1,
+    // 뜰 셋 G-2(0418): 뜰마다 한마디 · 마지막 덩굴과 가지 위의 새.
+    garden2_seed,
+    garden2_ditch,
+    garden2_sun,
+    garden2_n1,
+    garden2_n2,
     ia_plant,
 }
 

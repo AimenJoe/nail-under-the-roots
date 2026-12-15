@@ -1660,6 +1660,10 @@ impl World {
         if let Some(c) = self.shelf_here() {
             v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 6.0));
         }
+        // 참나무(0418): 밑동 둘레만 — 가지 밑은 지나간다.
+        if let Some(c) = self.oak_here() {
+            v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 10.0));
+        }
         // 방울 기둥(C-8): 선반 오른쪽의 가는 기둥 — 발밑만.
         if let Some(b) = self.bell_here() {
             v.push(Rect::new(b.x - 6.0, b.y + 16.0, 4.0, 4.0));

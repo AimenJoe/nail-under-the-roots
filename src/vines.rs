@@ -42,6 +42,35 @@ pub const TRAIL_SEEDS: [(usize, usize); 3] = [(5, 11), (4, 24), (15, 30)];
 /// 꼬리표가 꽂힌 심는 자리(`Sprig` 차례): 돌담 문 앞 위에서부터 덩굴 · 부들 · 띠풀 — 무더기와 거꾸로라 꼬리표를 읽어야 한다.
 pub const TRAIL_BEDS: [(usize, usize); 3] = [(18, 22), (18, 19), (18, 16)];
 
+/// 뜰 셋(`yards`, 0418)의 기록 칸(`c2.ev.yards.part`의 비트): 씨앗 굴 · 도랑 · 볕 드는 뜰은 아무 차례로 끝나고, 하나 끝날 때마다
+/// 참나무를 감은 덩굴 고리가 한 겹 걷힌다. 볕 드는 뜰은 그 안의 뜰 셋(`SUN_BEDS`)의 잠든 화단을 다 깨우면 끝난다.
+pub const YARD_SEED: u8 = 0;
+pub const YARD_DITCH: u8 = 1;
+pub const YARD_SUN: u8 = 2;
+/// 볕 드는 뜰 셋의 화단 비트는 `SUN_BED_BIT + i`.
+pub const SUN_BED_BIT: u8 = 3;
+/// 뜰 셋 몫이 다 끝난 비트.
+pub const YARDS_ALL: u8 = 0b111;
+/// 볕 드는 뜰의 잠든 화단(정원 지도 칸, 뜰 차례 — 북서 · 북동 · 동쪽): 덩굴 다리·눕힌 벽 너머라 그 뜰의 볕을 풀어야 닿는다.
+pub const SUN_BEDS: [(usize, usize); 3] = [(41, 5), (63, 5), (73, 28)];
+/// 참나무 밑동 자리의 지도 글자(정원에서만, 0418).
+pub const OAK_MARK: char = 'O';
+
+/// 뜰 하나를 끝낸 기록 비트를 더한다: 볕 드는 뜰의 화단 셋이 다 차면 볕 드는 뜰 몫도 켠다. 바뀐 비트.
+pub fn add_yard(bits: u8, bit: u8) -> u8 {
+    let mut b = bits | 1 << bit;
+    let beds = 0b111 << SUN_BED_BIT;
+    if b & beds == beds {
+        b |= 1 << YARD_SUN;
+    }
+    b
+}
+
+/// 참나무에 남은 덩굴 고리(셋에서 끝난 뜰 몫만큼 걷힌다).
+pub fn oak_rings(bits: u8) -> u8 {
+    3 - (bits & YARDS_ALL).count_ones() as u8
+}
+
 /// 씨앗 하나의 자리.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seed {
@@ -329,6 +358,29 @@ impl Vines {
 
 #[cfg(test)]
 mod tests {
+    /// 뜰 셋(0418): 화단 셋을 다 깨우면 볕 드는 뜰 몫이 켜지고, 몫마다 고리가 한 겹 걷힌다.
+    #[test]
+    fn sun_beds_fill_the_sun_yard_and_each_yard_peels_a_ring() {
+        let mut b = 0;
+        assert_eq!(oak_rings(b), 3);
+        b = add_yard(b, SUN_BED_BIT);
+        b = add_yard(b, SUN_BED_BIT + 2);
+        assert_eq!(b & 1 << YARD_SUN, 0);
+        assert_eq!(oak_rings(b), 3);
+        b = add_yard(b, SUN_BED_BIT + 1);
+        assert_ne!(b & 1 << YARD_SUN, 0);
+        assert_eq!(oak_rings(b), 2);
+        b = add_yard(add_yard(b, YARD_SEED), YARD_DITCH);
+        assert_eq!(b & YARDS_ALL, YARDS_ALL);
+        assert_eq!(oak_rings(b), 0);
+        // 화단은 담 안 바닥 칸이다.
+        let rows = crate::wild::REGIONS[crate::wild::GARDEN].rows;
+        for &(x, y) in &SUN_BEDS {
+            assert_eq!(rows[y].as_bytes()[x], b'.', "화단 ({x},{y})");
+        }
+        assert_eq!(crate::wild::cells_of(rows, OAK_MARK).len(), 1);
+    }
+
     use super::*;
 
     // 가림막 `\` 아래(오른쪽 아래 2×3)의 도랑 `"` 둘과, 볕 든 덩굴 벽 `/` 하나.

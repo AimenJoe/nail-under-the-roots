@@ -48,7 +48,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 18] = [
+pub const VENTURES: [Venture; 19] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -232,6 +232,16 @@ pub const VENTURES: [Venture; 18] = [
         site: GARDEN,
         after: Some("lift"),
         ends: Some(Fact::Sown),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 담 안의 뜰 셋(0418): 씨앗 굴 · 도랑 · 볕 드는 뜰을 아무 차례로 — 몫은 기록 비트(`lore::record_yard`가 셋 다면 끝낸다).
+    Venture {
+        id: "yards",
+        site: GARDEN,
+        after: Some("trail"),
+        ends: None,
         keeper: false,
         reveals: &[],
         opens: &[],

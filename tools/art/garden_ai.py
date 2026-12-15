@@ -1,18 +1,20 @@
 """잊힌 정원의 것(M7, `docs/art/ch2-garden-prompts.md` 4) → `assets/art/garden.png`(48칸 한 줄) · `garden_vine.png`(24칸 한 줄).
 
 실행: python3 tools/art/garden_ai.py            (세 장 다)
-      python3 tools/art/garden_ai.py vine       (덩굴 한 장만 — big · vine · small)
+      python3 tools/art/garden_ai.py vine       (한 장만 — big · vine · small · oak)
 
 원본(마젠타 판, ✦ 지움):
 - `sources/ai/sprites/garden_big_v1.png` — 가림막(펴짐 · 걷힘) · 씨앗 항아리 줄 · 문 덩굴 · 울리지 않는 방울과 긁힌 돌
 - `sources/ai/sprites/garden_vine_v1.png` — 덩굴씨 · 자라는 덩굴 · 길이 된 덩굴 · 벽이 된 덩굴 · 시든 덩굴 · 덩굴 덫(섬 · 누움) · 심는 자리
 - `sources/ai/sprites/garden_small_v1.png` — 씨앗 꼬리표 셋(언덕 · 물가 · 수관) · 씨앗 셋(띠풀 씨 · 부들 솜 · 덩굴 꼬투리) ·
   어치의 도토리 · 푸른 깃 → `garden_small.png`(16칸, `trail`의 심는 자리·줍는 씨앗, 0417. 깃은 장신구가 될 때 `charms_ai.py`로)
-- `sources/ai/sprites/garden_oak_v1.png`(참나무 · 감은 덩굴 띠)는 아직 여기 없다: 싸움터를 지을 때 지도의 밑동 크기와 함께(0416).
+- `sources/ai/sprites/garden_oak_v1.png` — 참나무 · 감은 덩굴 고리 → `garden_oak.png`(64칸, 0418 — 원본 한 점이 약 13.7px라
+  원본 해상도에 가까운 키 56으로 찍고, 지도의 밑동 벽을 거기 맞춰 줄였다. 고리는 같은 배율 — `yards`를 하나 풀 때마다 한 겹 걷힌다)
 
 칸(`art::GARDEN_*`): 0 가림막 펴짐, 1 가림막 걷힘(둘은 같은 배율 — 같은 기둥), 2 씨앗 항아리 줄, 3 문 덩굴, 4 방울과 돌 — 칸 바닥에
 앉는다(발 = 칸 아래 가운데). 덩굴(`art::GARDEN_VINE_*`, 24칸, 발 23 — 지도 칸 16의 바닥 줄에 맞춘다): 0 덩굴씨, 1 자라는 덩굴,
 2 길(너비 16 = 지도 칸 하나), 3 벽(너비 16), 4 시든 덩굴, 5 덫 섬, 6 덫 누움, 7 심는 자리.
+참나무(`art::GARDEN_OAK_*`, 64칸, 발 63): 0 참나무, 1 감은 덩굴 고리(줄기에 겹쳐 그린다).
 작은 것(`art::GARDEN_SMALL_*`, 16칸, 발 15): 0~2 꼬리표 언덕·물가·수관(같은 배율), 3 띠풀 씨, 4 부들 솜, 5 덩굴 꼬투리, 6 도토리, 7 깃.
 언덕·물가·수관의 것과 같은 길: 원본 외곽선(한 블록)을 벗기고 줄인 뒤 한 겹을 다시 두른다.
 """
@@ -27,7 +29,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 SRC = HERE / "sources" / "ai" / "sprites"
-BIG, VINE, SMALL = "garden_big_v1.png", "garden_vine_v1.png", "garden_small_v1.png"
+BIG, VINE, SMALL, OAK = "garden_big_v1.png", "garden_vine_v1.png", "garden_small_v1.png", "garden_oak_v1.png"
 STRIP = 5
 
 # 큰 것(48칸, 발 47): (무리 — 같은 무리는 같은 배율, 무리의 기준 이름, 외곽선 안 키, [(이름, 상자)])
@@ -63,6 +65,12 @@ SMALL_GROUPS = [
     ("feather", 12, [("feather", (1060, 440, 1292, 692))]),
 ]
 
+# 참나무(64칸, 발 63): 나무와 고리는 한 배율.
+OCELL, OFOOT = 64, 63
+OAK_GROUPS = [
+    ("oak", 56, [("oak", (28, 25, 650, 718)), ("ring", (780, 225, 1235, 520))]),
+]
+
 
 def group(f, ref, h, items):
     frames = dict(items)
@@ -83,6 +91,8 @@ def build(which=None):
         return sheet(VINE, VINE_GROUPS, VCELL, VFOOT)
     if which == "small":
         return sheet(SMALL, SMALL_GROUPS, SCELL, SFOOT)
+    if which == "oak":
+        return sheet(OAK, OAK_GROUPS, OCELL, OFOOT)
     return sheet(BIG, BIG_GROUPS, CELL, FOOT)
 
 
@@ -99,7 +109,7 @@ def sizes(img, cell):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for which, out, cell in ((None, "assets/art/garden.png", CELL), ("vine", "assets/art/garden_vine.png", VCELL),
-                             ("small", "assets/art/garden_small.png", SCELL)):
+                             ("small", "assets/art/garden_small.png", SCELL), ("oak", "assets/art/garden_oak.png", OCELL)):
         if args and (which or "big") not in args:
             continue
         img = build(which)

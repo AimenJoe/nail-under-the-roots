@@ -2142,5 +2142,10 @@ pub static PT_BR: Strings = Strings {
     garden1_12: "Aqui era onde as sementes de todo canto se juntavam. Se juntavam e depois saíam de novo.",
     doto_g0: "Olha onde o mato cresce misturado. Cada moita deve ter uma semente.",
     doto_g1: "Olha as etiquetas. Têm desenhos. Capim, ondas, uma folha.",
+    garden2_seed: "Cada pote tem uma etiqueta. De onde veio, quando vai sair de novo. …Está tudo anotado.",
+    garden2_ditch: "Os canais se dividem para cada canteiro. Alguém cuidava deles todo dia. Até que um dia parou de vir.",
+    garden2_sun: "O toldo apodreceu. Mas a corda é nova. Alguém ainda troca e amarra de novo.",
+    garden2_n1: "As trepadeiras enroladas no carvalho se soltam, até a última volta.",
+    garden2_n2: "Um pássaro num galho. Está olhando para cá. Faz tempo.",
     ia_plant: "{0} Plantar",
 };

@@ -348,6 +348,7 @@ impl App {
                 AdvEvent::SeepOpen => self.seep_open(),
                 AdvEvent::CanopyArrive => self.canopy_arrive(),
                 AdvEvent::GardenArrive => self.garden_arrive(),
+                AdvEvent::GardenYard(bit) => self.garden_yard(bit),
                 AdvEvent::CanopyPlaza => self.canopy_plaza(),
                 // 나룻배로 댈 곳에 내렸다(0369): 발자국 "다섯 말뚝"의 기록.
                 AdvEvent::Docked(i) => self.docked(i),

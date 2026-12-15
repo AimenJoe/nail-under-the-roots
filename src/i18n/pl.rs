@@ -2142,5 +2142,10 @@ pub static PL: Strings = Strings {
     garden1_12: "Tu kiedyś zbierały się nasiona zewsząd. Zbierały się tutaj, a potem znowu wyruszały.",
     doto_g0: "Patrz, gdzie trawa rośnie pomieszana. W każdej kępie powinno być nasiono.",
     doto_g1: "Patrz na zawieszki. Są na nich obrazki. Trawa, fale, liść.",
+    garden2_seed: "Każdy dzban ma przywieszkę. Skąd jest, kiedy znów wyruszy. …Wszystko zapisane.",
+    garden2_ditch: "Rowy rozchodzą się do każdego ogródka. Ktoś doglądał ich codziennie. Aż pewnego dnia przestał przychodzić.",
+    garden2_sun: "Osłona przegniła. Ale sznurek jest nowy. Ktoś wciąż go przewiązuje.",
+    garden2_n1: "Pnącza owinięte wokół dębu opadają, aż do ostatniej pętli.",
+    garden2_n2: "Na gałęzi siedzi ptak. Patrzy w naszą stronę. Już od dłuższej chwili.",
     ia_plant: "{0} Posadź",
 };

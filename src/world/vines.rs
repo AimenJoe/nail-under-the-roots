@@ -3,6 +3,8 @@
 //! (`systems.md` S5 "위에 선 것은 가까운 땅으로").
 //! 세 곳의 풀(`trail`, 0417): 돌담 어귀에 처음 서면 G-1(`GardenArrive`), 무더기의 씨앗은 닿으면 줍고(`sow_tick`), 꼬리표 자리에서
 //! 버튼으로 심는다(`plant`). 셋 다 심으면 돌담 틈의 덩굴씨가 깨고, 다 서면 `Fact::Sown`(`trail` 끝).
+//! 뜰 셋(`yards`, 0418): 볕 드는 뜰마다 덩굴 너머의 잠든 화단에 닿으면 핀다(`yard_tick` → `GardenYard`), 끝난 뜰 몫만큼
+//! 참나무의 덩굴 고리가 걷힌다(`oak_rings`). 참나무 밑동은 `oak_here`.
 
 use super::*;
 use crate::map::cell_center;
@@ -12,6 +14,8 @@ const LEAF: Color = Color::new(0.62, 0.86, 0.38, 1.0);
 const STRAW: Color = Color::new(0.86, 0.76, 0.46, 1.0);
 /// 심을 때 튀는 흙.
 const SOIL: Color = Color::new(0.50, 0.36, 0.22, 1.0);
+/// 화단이 필 때 흩날리는 꽃잎.
+const PETAL: Color = Color::new(1.0, 0.82, 0.42, 1.0);
 
 impl World {
     /// 한 틱: 자라고 시들고, 막는 칸이 바뀌면 그 칸 위의 것을 민다.
@@ -252,8 +256,90 @@ impl World {
         }
     }
 
+    /// 참나무 밑동 자리(정원 지도의 `O`, 0418) — 그림의 발밑.
+    pub fn oak_here(&self) -> Option<Vec2> {
+        (self.adv.region == Some(crate::wild::GARDEN))
+            .then(|| {
+                crate::wild::cells_of(
+                    crate::wild::REGIONS[crate::wild::GARDEN].rows,
+                    crate::vines::OAK_MARK,
+                )
+                .first()
+                .copied()
+            })
+            .flatten()
+    }
+
+    /// 뜰 셋의 지금 비트: 기록 + 이 월드에서 막 알린 것.
+    pub fn yard_bits(&self) -> u8 {
+        self.adv.lore.yard_bits() | self.yard_seen
+    }
+
+    /// 참나무에 남은 덩굴 고리(뜰 몫이 끝날 때마다 한 겹, `yards`가 끝나면 없다).
+    pub fn oak_rings(&self) -> u8 {
+        if self.adv.lore.stage("yards") == crate::ventures::Stage::Done {
+            return 0;
+        }
+        crate::vines::oak_rings(self.yard_bits())
+    }
+
+    /// 볕 드는 뜰의 화단 셋(자리, 깨웠나) — 정원에서만.
+    pub fn sun_beds(&self) -> Vec<(Vec2, bool)> {
+        if self.adv.region != Some(crate::wild::GARDEN) {
+            return Vec::new();
+        }
+        let bits = self.yard_bits();
+        let all = self.adv.lore.stage("yards") == crate::ventures::Stage::Done;
+        crate::vines::SUN_BEDS
+            .iter()
+            .enumerate()
+            .map(|(i, &(x, y))| {
+                let bit = crate::vines::SUN_BED_BIT + i as u8;
+                (cell_center(x, y), all || bits & 1 << bit != 0)
+            })
+            .collect()
+    }
+
+    fn yards_now(&self) -> bool {
+        self.adv.region == Some(crate::wild::GARDEN)
+            && self.adv.place == Place::Wild
+            && self.adv.lore.stage("yards") == crate::ventures::Stage::Doing
+    }
+
+    /// 볕 드는 뜰의 잠든 화단에 닿으면 핀다(`yards` 하는 중): 꽃잎이 흩날리고, 앱이 기록한다.
+    pub(super) fn yard_tick(&mut self) {
+        if !self.yards_now() || self.adv.fade.is_some() || !self.player.is_alive() {
+            return;
+        }
+        let p = self.player.pos;
+        let hit = self
+            .sun_beds()
+            .into_iter()
+            .position(|(q, done)| !done && q.distance(p) < t::YARD_BED_R);
+        let Some(i) = hit else {
+            return;
+        };
+        let bit = crate::vines::SUN_BED_BIT + i as u8;
+        self.yard_seen |= 1 << bit;
+        let at = self.sun_beds()[i].0;
+        self.juice.audio.play(sfx::Id::Unbind);
+        clods(&mut self.juice.fx, at, 6, PETAL, 36.0);
+        clods(&mut self.juice.fx, at, 4, LEAF, 28.0);
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::GardenYard(bit));
+    }
+
     /// 포포가 앞서 가는 볼거리(`trail` 하는 중): 아직 놓인 씨앗, 들고 있는 씨앗의 꼬리표 자리.
     pub(super) fn sowing_sights(&self) -> Vec<Vec2> {
+        if self.yards_now() {
+            return self
+                .sun_beds()
+                .into_iter()
+                .filter(|(_, done)| !done)
+                .map(|(q, _)| q)
+                .collect();
+        }
         if !self.sowing_now() {
             return Vec::new();
         }
@@ -295,6 +381,55 @@ mod tests {
         for _ in 0..(secs * 60.0) as usize {
             w.vine_tick(1.0 / 60.0);
         }
+    }
+
+    /// 뜰 셋(0418): 볕 드는 뜰의 화단에 닿으면 한 번 알리고, 셋을 다 적으면 고리가 한 겹 걷힌다.
+    #[test]
+    fn waking_the_sun_beds_peels_one_ring_off_the_oak() {
+        use crate::adventure::AdvEvent;
+        use crate::lore::Lore;
+        use crate::ventures;
+        let mut p = crate::profile::Profile::default();
+        for id in ["lift", "trail"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        ventures::start(&mut p, ventures::get("yards").unwrap());
+        let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        let oak = w.oak_here().expect("참나무");
+        assert!(w.room.is_solid(oak + vec2(0.0, 4.0), 3.0), "밑동은 막는다");
+        assert!(
+            !w.room.is_solid(oak + vec2(0.0, -24.0), 3.0),
+            "가지 밑은 지나간다"
+        );
+        assert_eq!(w.oak_rings(), 3);
+        let beds: Vec<Vec2> = w.sun_beds().iter().map(|b| b.0).collect();
+        for (i, q) in beds.iter().enumerate() {
+            w.player.pos = *q;
+            w.yard_tick();
+            w.yard_tick();
+            let bit = crate::vines::SUN_BED_BIT + i as u8;
+            let n = w
+                .adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::GardenYard(bit))
+                .count();
+            assert_eq!(n, 1, "화단 {i}은 한 번");
+            assert!(crate::lore::record_yard(&mut p, bit));
+        }
+        w.adv.lore = Lore::of(&p);
+        assert_ne!(w.yard_bits() & 1 << crate::vines::YARD_SUN, 0);
+        assert_eq!(w.oak_rings(), 2);
+        assert_eq!(ventures::stage(&p, "yards"), ventures::Stage::Doing);
+        assert!(crate::lore::record_yard(&mut p, crate::vines::YARD_SEED));
+        assert!(crate::lore::record_yard(&mut p, crate::vines::YARD_DITCH));
+        assert_eq!(ventures::stage(&p, "yards"), ventures::Stage::Done);
+        w.adv.lore = Lore::of(&p);
+        assert_eq!(w.oak_rings(), 0);
     }
 
     #[test]

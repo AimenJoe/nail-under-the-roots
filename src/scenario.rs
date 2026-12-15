@@ -225,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 161] = [
+pub const LIST: [Entry; 162] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1348,6 +1348,13 @@ pub const LIST: [Entry; 161] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 뜰 셋(참나무)",
+        desc: "세 곳의 풀까지 끝내고 씨앗 굴·도랑을 이미 끝낸 기록(뜰 셋 하는 중)으로 담 안 첫 자리에서 — 오른쪽 잔디 한가운데 참나무, 줄기에 덩굴 고리가 한 겹만 남았다(뜰 하나마다 한 겹씩 걷힌다). 볕 드는 뜰 셋(북서 · 북동 · 동쪽)마다 덩굴 다리·눕힌 벽 너머에 마른 줄기가 꽂힌 잠든 화단이 있다: 그 뜰의 가림막을 풀어 닿으면 꽃이 핀다. 셋 다 피면 나일의 한마디(G-2 '가림막이 삭았어…')와 함께 참나무의 마지막 덩굴이 걷히고, 가지 위의 새(내레이션). 확인: 화단이 '닿을 곳'으로 읽히는지, 고리가 줄기를 감은 덩굴로 보이는지, 고리가 걷힌 게 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
+        prep: Some(prep_c2_yards_two),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M7 잊힌 정원: 세 곳의 풀(G-1)",
         desc: "수관 마을을 다 푼 기록(C-8 봄)으로 잊힌 정원의 숲 속 길 어귀에서 — 잠깐 뒤 G-1(풀에 묻힌 정원의 그림 → 도토가 돌담 앞에서 흙을 알아본다 → 꼬리표 꽂힌 심는 자리). 돌담 어귀엔 세 곳의 풀 무더기(북쪽 띠풀 · 서쪽 야영 자리 곁 부들 · 남쪽 덩굴)가 있고 한가운데 씨앗이 반짝인다: 닿으면 줍는다. 돌담 틈 앞 꼬리표 셋(위에서부터 잎 · 물결 · 풀 무늬)에서 들고 있는 맞는 씨앗만 '심기'가 뜬다. 셋 다 심으면 무너진 돌 위로 덩굴이 4초에 걸쳐 자라 담을 넘는 길이 되고 G-1 끝(여기는 여러 곳의 씨앗이 모이던 데다). 확인: 꼬리표 무늬로 어느 씨앗인지 읽히는지, 돌무더기가 '막혔다'로 읽히는지, 포포가 씨앗·자리로 앞서 가는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('1')),
@@ -1711,6 +1718,16 @@ fn prep_c2_trail_done(p: &mut crate::profile::Profile) {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }
+    if let Some(v) = crate::ventures::get("yards") {
+        crate::ventures::start(p, v);
+    }
+}
+
+/// 뜰 셋 가운데 씨앗 굴·도랑을 끝낸 기록(0418 — 참나무엔 고리 한 겹, 볕 드는 뜰만 남았다).
+fn prep_c2_yards_two(p: &mut crate::profile::Profile) {
+    prep_c2_trail_done(p);
+    crate::lore::record_yard(p, crate::vines::YARD_SEED);
+    crate::lore::record_yard(p, crate::vines::YARD_DITCH);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

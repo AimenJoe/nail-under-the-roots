@@ -5,6 +5,7 @@
 //! 길이 될 도랑과 거기 엮여 자라는 덩굴 깔개, 벽이 될 덩굴씨의 흙 자리. 선 것(정렬 그리기): 가림막·덩굴 벽.
 //! 세 곳의 풀(`trail`, 0417 — `draw_trail`): 돌담 어귀의 풀 무더기 셋과 그 한가운데 씨앗, 꼬리표 꽂힌 심는 자리, 무너진 돌담 틈
 //! (무너진 돌 — 덩굴이 깨면 그 위로 씨앗 → 싹 → 깔개).
+//! 뜰 셋(`yards`, 0418 — `draw_sun_beds`·`draw_oak`): 볕 드는 뜰의 잠든 화단(마른 줄기 → 핀 꽃), 참나무와 줄기를 감은 덩굴 고리.
 
 use macroquad::prelude::*;
 
@@ -246,6 +247,58 @@ pub(super) fn draw_trail(w: &World) {
                 k as f32,
                 true,
             );
+        }
+    }
+}
+
+/// 볕 드는 뜰의 화단(0418): 파인 흙 위에 잠든 동안은 마른 줄기 셋, 깨면 꽃 셋(잎과 함께 살랑).
+pub(super) fn draw_sun_beds(w: &World) {
+    const PETALS: [Color; 3] = [
+        Color::new(1.0, 0.80, 0.34, 1.0),
+        Color::new(0.98, 0.56, 0.52, 1.0),
+        Color::new(0.94, 0.94, 0.86, 1.0),
+    ];
+    for (k, (at, woke)) in w.sun_beds().into_iter().enumerate() {
+        let feet = at + vec2(0.0, 6.0);
+        if !art::draw_garden_vine(art::GARDEN_VINE_SPOT, feet, 1.0) {
+            rect(at.x - 6.0, at.y + 1.0, 12.0, 5.0, SOIL);
+        }
+        for (j, dx) in [-4.0f32, 0.0, 4.0].into_iter().enumerate() {
+            let x = (at.x + dx).round();
+            let base = at.y + 3.0;
+            if woke {
+                let sway = ((w.time * 1.8 + (k * 3 + j) as f32).sin() * 0.6).round();
+                rect(x, base - 6.0, 1.0, 6.0, LEAF_DARK);
+                rect(x - 1.0, base - 3.0, 1.0, 1.0, LEAF);
+                rect(x + 1.0, base - 2.0, 1.0, 1.0, LEAF);
+                let h = vec2(x + sway, base - 8.0);
+                rect(h.x - 1.0, h.y - 1.0, 3.0, 3.0, OUTLINE);
+                rect(h.x - 1.0, h.y, 3.0, 1.0, PETALS[j]);
+                rect(h.x, h.y - 1.0, 1.0, 3.0, PETALS[j]);
+                rect(h.x, h.y, 1.0, 1.0, CORD);
+            } else {
+                let lean = if j == 0 { -1.0 } else { j as f32 - 1.0 };
+                rect(x, base - 4.0, 1.0, 4.0, STRAW_DARK);
+                rect(x + lean, base - 6.0, 1.0, 2.0, STRAW);
+            }
+        }
+    }
+}
+
+/// 참나무(0418): 받은 그림 위에 남은 덩굴 고리를 줄기 아래부터 겹쳐 감는다(셋 → 뜰 몫마다 한 겹 걷힌다).
+pub(super) fn draw_oak(feet: Vec2, rings: u8) {
+    if !art::draw_garden_oak(art::GARDEN_OAK_TREE, feet) {
+        rect(feet.x - 5.0, feet.y - 24.0, 10.0, 24.0, POLE_DARK);
+        draw_circle(feet.x, feet.y - 36.0, 22.0, LEAF);
+    }
+    for k in 0..rings {
+        let at = feet
+            - vec2(
+                0.0,
+                crate::tuning::OAK_RING_LOW + k as f32 * crate::tuning::OAK_RING_STEP,
+            );
+        if !art::draw_garden_oak(art::GARDEN_OAK_RING, at) {
+            rect(at.x - 9.0, at.y - 4.0, 18.0, 3.0, IVY);
         }
     }
 }

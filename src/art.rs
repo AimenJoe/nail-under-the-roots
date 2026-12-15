@@ -80,6 +80,8 @@ pub struct Art {
     pub garden_vine: Option<Texture2D>,
     #[allow(dead_code)]
     pub garden_small: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_oak: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -531,6 +533,13 @@ pub const GARDEN_SMALL_SEED: u32 = 3;
 pub const GARDEN_SMALL_ACORN: u32 = 6;
 #[allow(dead_code)]
 pub const GARDEN_SMALL_FEATHER: u32 = 7;
+/// 정원의 참나무(`garden_oak.png`, 0418): 64칸 한 줄, 칸 바닥(발 = 칸 아래 가운데 = 밑동 자리)에 앉는다. 0 참나무 · 1 감은 덩굴 고리
+/// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다).
+pub const GARDEN_OAK_CELL: f32 = 64.0;
+pub const GARDEN_OAK_TREE: u32 = 0;
+pub const GARDEN_OAK_RING: u32 = 1;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const GARDEN_OAK_SIZE: [(f32, f32); 2] = [(52.0, 57.0), (38.0, 25.0)];
 #[cfg_attr(not(test), allow(dead_code))]
 pub const GARDEN_SMALL_SIZE: [(f32, f32); 8] = [
     (14.0, 16.0),
@@ -615,6 +624,7 @@ thread_local! {
     static GARDEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_VINE: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_OAK: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -854,6 +864,28 @@ pub fn draw_garden_vine(frame: u32, feet: Vec2, show: f32) -> bool {
             WHITE,
             DrawTextureParams {
                 source: Some(inset(Rect::new(frame as f32 * c, c - h, c, shown))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 참나무(`garden_oak.png`, 0418): 칸 하나를 발밑 `feet`에. 그림이 없으면 false.
+pub fn draw_garden_oak(frame: u32, feet: Vec2) -> bool {
+    GARDEN_OAK.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = GARDEN_OAK_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
                 ..Default::default()
             },
         );
@@ -1296,6 +1328,7 @@ impl Art {
                 "art/garden.png",
                 "art/garden_vine.png",
                 "art/garden_small.png",
+                "art/garden_oak.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -1422,6 +1455,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         GARDEN_SMALL.with(|c| *c.borrow_mut() = garden_small.as_ref().map(|t| t.weak_clone()));
+        let garden_oak = crate::loading::texture("art/garden_oak.png").await.ok();
+        if let Some(h) = &garden_oak {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_OAK.with(|c| *c.borrow_mut() = garden_oak.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -1523,6 +1561,7 @@ impl Art {
             garden,
             garden_vine,
             garden_small,
+            garden_oak,
             root_door,
             den_img,
             sig,
@@ -2645,6 +2684,11 @@ mod tests {
                 &include_bytes!("../assets/art/garden_small.png")[..],
                 GARDEN_SMALL_CELL as u32,
                 &GARDEN_SMALL_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_oak.png")[..],
+                GARDEN_OAK_CELL as u32,
+                &GARDEN_OAK_SIZE[..],
             ),
         ] {
             let img = Image::from_file_with_format(bytes, None).unwrap();

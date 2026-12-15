@@ -222,7 +222,13 @@ impl App {
             self.play(cutscene::canopy_lift_top(&self.world));
         }
         // 돌담 틈의 덩굴이 다 섰다(G-1 끝, 0417): 담을 넘는 길. 여기가 이어하기 자리다.
+        // 담 안에 들면 뜰 셋(`yards`, 0418)이 바로 열린다 — 아무 차례로.
         if v.id == "trail" {
+            if let Some(y) = crate::ventures::get("yards") {
+                crate::ventures::start(&mut self.profile, y);
+                self.sync_lore();
+                self.world.apply_facts();
+            }
             self.save_progress(true);
             self.play(cutscene::garden_sown(&self.world));
         }
@@ -258,6 +264,24 @@ impl App {
         self.sync_lore();
         self.save_progress(true);
         self.play(cutscene::canopy_fall(&self.world));
+    }
+
+    /// 뜰 셋(0418): 화단 하나·뜰 하나를 기록한다. 뜰 몫이 새로 끝났으면 그 한마디(G-2), 셋 다면 참나무의 덩굴이 걷히는 장면.
+    pub(super) fn garden_yard(&mut self, bit: u8) {
+        let before = self.world.adv.lore.yard_bits();
+        if !crate::lore::record_yard(&mut self.profile, bit) {
+            return;
+        }
+        self.sync_lore();
+        self.world.apply_facts();
+        self.save_progress(true);
+        let after = self.world.adv.lore.yard_bits();
+        let new = (after & !before) & crate::vines::YARDS_ALL;
+        let Some(yard) = (0..3u8).find(|b| new & 1 << b != 0) else {
+            return;
+        };
+        let all = self.world.adv.lore.stage("yards") == crate::ventures::Stage::Done;
+        self.play(cutscene::garden_yard(&self.world, yard, all));
     }
 
     /// 잊힌 정원의 돌담 어귀에 처음 섰다(G-1, 0417): `trail`을 먼저 적어 도토가 돌담 앞에 서게 하고(`STANDS`), 장면을 튼다.

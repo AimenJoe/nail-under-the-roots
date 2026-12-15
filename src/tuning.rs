@@ -601,6 +601,11 @@ pub const AIR_FALL_SINK: f32 = 0.6;
 pub const CANOPY_ARRIVE_WAIT: f32 = 1.2;
 /// 잊힌 정원(0417): 놓인 씨앗을 줍는 둘레(px) — 무더기 한가운데에 닿으면.
 pub const SOW_PICK_R: f32 = 11.0;
+/// 볕 드는 뜰의 잠든 화단(0418): 이만큼 다가가면 핀다.
+pub const YARD_BED_R: f32 = 14.0;
+/// 참나무의 덩굴 고리(0418): 맨 아래 고리의 바닥이 밑동에서 이만큼 위, 고리마다 이만큼 더 위.
+pub const OAK_RING_LOW: f32 = 3.0;
+pub const OAK_RING_STEP: f32 = 4.0;
 /// 가지 층 광장(`P`)에서 이만큼 안에 서면 다투는 마을(C-2, 0406)이 시작된다 — 줄기에서 나온 자리 `1`(두 칸 곁)도 든다.
 pub const PLAZA_NEAR: f32 = 64.0;
 /// 꼭대기의 까치 둥지(가지 층에서 올려다보는 것, 0406): 큰 줄기 칸의 윗끝에서 이만큼 위 — 줄기 그림은 지도 위끝 너머까지

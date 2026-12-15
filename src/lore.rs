@@ -591,6 +591,27 @@ pub fn record_knot(p: &mut Profile, n: u8) -> bool {
     true
 }
 
+/// 뜰 하나(또는 볕 드는 뜰의 화단 하나)를 끝냈다(0418, `yards` 하는 중일 때만): 비트를 더하고, 셋 다면 `yards`를 끝낸다.
+/// 기록이 바뀌었으면 true.
+pub fn record_yard(p: &mut Profile, bit: u8) -> bool {
+    use crate::vines::{add_yard, YARDS_ALL};
+    if ventures::stage(p, "yards") != Stage::Doing {
+        return false;
+    }
+    let before = ventures::part(p, "yards");
+    let after = add_yard(before, bit);
+    if after == before {
+        return false;
+    }
+    p.set_count(&ventures::part_key("yards"), after as u32);
+    if after & YARDS_ALL == YARDS_ALL {
+        if let Some(v) = ventures::get("yards") {
+            ventures::finish(p, v);
+        }
+    }
+    true
+}
+
 /// 새 승강대의 첫 오름을 지켜 냈다(0411, `lift` 토막 1): 하는 중일 때만. 기록이 바뀌었으면 true.
 pub fn record_lift_part(p: &mut Profile, n: u8) -> bool {
     ventures::stage(p, "lift") == Stage::Doing && ventures::pass_part(p, "lift", n)
@@ -675,6 +696,8 @@ pub struct Lore {
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
     knots: u8,
+    /// 뜰 셋(M7 `yards`, 0418)의 기록 비트(`vines::YARD_*`·`SUN_BED_BIT`).
+    yards: u8,
     /// 새 승강대(M6 `lift`, 0411)에서 넘긴 토막 수 — 1이면 첫 오름을 지켜 냈다(꼭대기로).
     lift: u8,
     /// 돌아온 길머리(W-9, 0374)를 봤다 · 오늘 물문지기가 다루다.
@@ -709,6 +732,7 @@ impl Lore {
         l.charm = crate::errands::charm_stage(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
+        l.yards = ventures::part(p, "yards");
         l.lift = ventures::part(p, "lift");
         l.water_home = p.flag(WATER_HOME_KEY);
         l.canopy_home = p.flag(CANOPY_HOME_KEY);
@@ -732,6 +756,11 @@ impl Lore {
     }
 
     /// 묶은 연결 자리 수(0..3, M6 `knots`) — 다음에 묶을 자리는 `wild::KNOT_MARKS`의 이 번호.
+    /// 뜰 셋(0418)의 기록 비트 — 끝난 뜰 몫·깨운 화단.
+    pub fn yard_bits(&self) -> u8 {
+        self.yards
+    }
+
     pub fn knots_part(&self) -> u8 {
         self.knots
     }

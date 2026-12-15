@@ -21,6 +21,8 @@ pub(super) enum Drawable {
     Board(Vec2),
     /// 길머리의 선반과 미루의 조개(0374 — 물가 숲을 푼 뒤).
     Shelf(Vec2),
+    /// 잊힌 정원의 참나무(0418)와 남은 덩굴 고리 수.
+    Oak(Vec2, u8),
     /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤). 둘째: 한 단 줄었나(까치 흥정 뒤, 0413).
     BranchHeap(Vec2, bool),
     /// 다루네 새끼(몇째, 발) — 다루가 꼬리를 내린 뒤 집 앞에.
@@ -265,6 +267,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     if let Some(at) = w.shelf_here() {
         list.push((at.y + 3.0, Drawable::Shelf(at)));
     }
+    if let Some(at) = w.oak_here() {
+        list.push((
+            at.y + 6.0,
+            Drawable::Oak(at + vec2(0.0, 7.0), w.oak_rings()),
+        ));
+    }
     if let Some(at) = w.branch_heap() {
         list.push((at.y + 3.0, Drawable::BranchHeap(at, w.branch_heap_paid())));
     }
@@ -475,6 +483,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::wild::draw_basins(w);
         super::vines::draw_vine_ground(w);
         super::vines::draw_trail(w);
+        super::vines::draw_sun_beds(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
@@ -691,6 +700,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
             }
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
+        Drawable::Oak(at, rings) => super::vines::draw_oak(at, rings),
         Drawable::Shelf(at) => crate::render::wild::draw_shelf(
             at,
             w.time,
@@ -994,6 +1004,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
         | Drawable::Shelf(at)
+        | Drawable::Oak(at, _)
         | Drawable::BranchHeap(at, _)
         | Drawable::Kit(_, at)
         | Drawable::Stake(at, _)
