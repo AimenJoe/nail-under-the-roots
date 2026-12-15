@@ -57,6 +57,8 @@ pub(super) enum Drawable {
     /// 볕과 자람(0415): 가림막(번호) · 덩굴 벽(번호).
     Screen(usize),
     VineWall(usize),
+    /// 덩굴 덫(0422, `Vines::snares` 번호).
+    Snare(usize),
     /// 못 바닥의 돌기둥(0374 — 칸 가운데): 키가 커 뒤로 지나는 몸을 가린다.
     StonePillar(Vec2),
     /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
@@ -316,6 +318,9 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         for (i, vi) in v.vines.iter().enumerate().filter(|(_, vi)| vi.wall) {
             list.push((vi.at.y + 7.0, Drawable::VineWall(i)));
         }
+        for (i, sn) in v.snares.iter().enumerate() {
+            list.push((sn.at.y + 5.0, Drawable::Snare(i)));
+        }
     }
     for (frame, feet) in super::canopy::standing_things(w) {
         list.push((feet.y, Drawable::CanopyThing(frame, feet)));
@@ -526,6 +531,10 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
         draw_thorn(*c, w.time, near);
     }
+    // 민달팽이의 자국(0422): 그물처럼 바닥에.
+    for sl in w.hazards.slime.iter().filter(|_| ground) {
+        super::vines::draw_slime(sl);
+    }
     for c in w.room.webs.iter().filter(|_| ground) {
         let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
         draw_web(*c, w.time, near);
@@ -733,6 +742,11 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::VineWall(i) => {
             if let Some(v) = &w.vines {
                 super::vines::draw_vine_wall(&v.vines[i]);
+            }
+        }
+        Drawable::Snare(i) => {
+            if let Some(v) = &w.vines {
+                super::vines::draw_snare(&v.snares[i], w.time);
             }
         }
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
@@ -1033,6 +1047,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Latch(i) => w.sluices.as_ref().map_or(0.0, |s| s.latches[i].at.x),
         Drawable::Screen(i) => w.vines.as_ref().map_or(0.0, |v| v.screens[i].at.x),
         Drawable::VineWall(i) => w.vines.as_ref().map_or(0.0, |v| v.vines[i].at.x),
+        Drawable::Snare(i) => w.vines.as_ref().map_or(0.0, |v| v.snares[i].at.x),
     }
 }
 

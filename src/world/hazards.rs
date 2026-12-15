@@ -37,6 +37,21 @@ pub struct Hazards {
     pub(super) cocoon_bounce_id: u32,
     /// 호박벌의 꽃가루 구름(M4-3): 아프지 않다 — 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 보인다. 시간은 `Cloud::time`.
     pub pollen: Vec<Cloud>,
+    /// 민달팽이의 끈끈한 자국(0422): 방울마다 자리·지난 초. `SLIME_TIME`이 지나면 마른다. 밟으면 느려진다(`web_tick`).
+    pub slime: Vec<Slime>,
+}
+
+/// 끈끈한 자국 한 방울(0422).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slime {
+    pub pos: Vec2,
+    pub age: f32,
+}
+
+/// `at`이 끈끈한 자국 위인가(몸 반지름 `r`).
+pub fn on_slime(slime: &[Slime], at: Vec2, r: f32) -> bool {
+    let rr = r + t::SLIME_R - 2.0;
+    slime.iter().any(|s| s.pos.distance_squared(at) <= rr * rr)
 }
 
 impl Default for Hazards {
@@ -51,6 +66,7 @@ impl Default for Hazards {
             thread_lash: None,
             cocoon_bounce_id: 0,
             pollen: Vec::new(),
+            slime: Vec::new(),
         }
     }
 }
@@ -73,6 +89,7 @@ impl Hazards {
         self.waves.clear();
         self.thread_lash = None;
         self.pollen.clear();
+        self.slime.clear();
     }
 
     /// 장소가 바뀐다(어두운 한가운데, `swap_place`): 고치까지 전부.
@@ -95,6 +112,7 @@ impl Hazards {
             && self.waves.is_empty()
             && self.thread_lash.is_none()
             && self.pollen.is_empty()
+            && self.slime.is_empty()
     }
 }
 
@@ -394,6 +412,11 @@ impl World {
         if self.player.web_stick > 0.0 {
             self.player.web_stick = (self.player.web_stick - t::TICK_DT).max(0.0);
             self.player.slow = true;
+        }
+        // 민달팽이의 자국(0422): 그물처럼 느려지고, 벗어나도 잠깐 발에 붙는다(그물보다 짧게).
+        if on_slime(&self.hazards.slime, self.player.pos, self.player.radius()) {
+            self.player.slow = true;
+            self.player.web_stick = self.player.web_stick.max(t::SLIME_STICK);
         }
         if self.room.webs.is_empty() {
             return;

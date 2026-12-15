@@ -30,6 +30,17 @@ fn wild_foes(p: &crate::map::Parsed, region: usize) -> Vec<Enemy> {
                     .map(|&(_, k)| (k, *at))
             })
             .collect()
+    } else if crate::vines::garden_region(region) {
+        // 잊힌 정원 자리면 정원 잡몹 글자(0422).
+        p.marks
+            .iter()
+            .filter_map(|(m, at)| {
+                crate::vines::GARDEN_MOBS
+                    .iter()
+                    .find(|(c, _)| c == m)
+                    .map(|&(_, k)| (k, *at))
+            })
+            .collect()
     } else {
         Vec::new()
     };

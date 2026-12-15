@@ -173,6 +173,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Boat => pic_boat(c),
         Pic::Sluice => pic_sluice(c),
         Pic::Longhorn => pic_longhorn(c),
+        Pic::Snare => pic_snare(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -1487,6 +1488,77 @@ fn pic_longhorn(c: PicCtx) {
         // 느리게 돌아선다.
         critter(art, Kind::Longhorn, F::IDLE, horn, true, WHITE);
         nail(art, 5, 1, near, false);
+    }
+}
+
+/// 덩굴 덫(0422): 볕 든 풀밭의 덫에 Naïl이 감기고 → 물러나 가림막을 펴면 그늘이 덮여 덫이 눕는다 → 그 위를 지나간다.
+fn pic_snare(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    let sun = Color::new(0.47, 0.64, 0.30, 1.0);
+    let shade = Color::new(0.27, 0.40, 0.25, 1.0);
+    let cloth = Color::new(0.80, 0.70, 0.50, 1.0);
+    let post = Color::new(0.42, 0.29, 0.18, 1.0);
+    let top = y - 22.0;
+    draw_rectangle(6.0, top, w - 12.0, 28.0, sun);
+    let ph = time % 6.4;
+    let trap = vec2((w * 0.58).round(), top + 13.0);
+    // 가림막: 3.0초부터 천이 내려와 그늘이 오른쪽 아래로 번진다(불투명한 짙은 풀빛 — 반투명 섞기는 쓰지 않는다).
+    let hung = ((ph - 3.0) / 0.5).clamp(0.0, 1.0);
+    let rack = vec2(trap.x - 16.0, top + 2.0);
+    if hung > 0.0 {
+        let sw = (40.0 * hung).round();
+        draw_rectangle(rack.x, top + 1.0, sw.min(w - 6.0 - rack.x), 26.0, shade);
+    }
+    // 덫: 볕이면 3초에 걸쳐 서고, 그늘이면 0.8초 만에 눕는다. 감은 뒤 잠깐은 늘어진다.
+    let grow = if ph < 3.5 {
+        1.0
+    } else {
+        (1.0 - (ph - 3.5) / 0.8).max(0.0)
+    };
+    let held = (1.2..2.3).contains(&ph);
+    let snare = crate::vines::Snare {
+        cell: (0, 0),
+        at: trap - vec2(0.0, 5.0),
+        grow,
+        up: ph < 3.5,
+        rearm: if (1.2..2.8).contains(&ph) { 1.0 } else { 0.0 },
+    };
+    super::vines::draw_snare(&snare, time);
+    // 기둥 둘과 위의 천(펴지면 아래로 드리운다).
+    for dx in [0.0, 14.0] {
+        draw_rectangle(rack.x + dx, rack.y, 2.0, 12.0, post);
+    }
+    let drop = (6.0 * hung).round().max(2.0);
+    draw_rectangle(rack.x, rack.y - 1.0, 16.0, drop, cloth);
+    // Naïl: 다가가 감기고 → 물러섰다가 → 누운 덫 위를 지나간다.
+    let stand = vec2(trap.x - 4.0, trap.y);
+    let back = vec2(28.0, trap.y);
+    let (at, col) = if ph < 1.2 {
+        (back.lerp(stand, ph / 1.2), 5)
+    } else if held {
+        (stand, 9)
+    } else if ph < 2.8 {
+        (stand.lerp(back, (ph - 2.3) / 0.5), 5)
+    } else if ph < 4.5 {
+        (back, 5)
+    } else {
+        (
+            back.lerp(vec2(w - 26.0, trap.y), ((ph - 4.5) / 1.5).min(1.0)),
+            5,
+        )
+    };
+    nail(art, col, 1, at, false);
+    if held {
+        let r = 4.0 + (ph - 1.2) * 10.0 % 6.0;
+        draw_circle_lines(
+            stand.x,
+            stand.y - 4.0,
+            r,
+            1.0,
+            Color::new(0.62, 0.80, 0.36, 1.0),
+        );
     }
 }
 

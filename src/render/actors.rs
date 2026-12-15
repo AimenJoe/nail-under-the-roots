@@ -1843,6 +1843,18 @@ pub(super) fn draw_enemy(
     {
         frame = F::SPECIAL;
     }
+    // 정원 잡몹(0422): 민달팽이는 뛰어든 뒤 쉬는 동안 자국 웅덩이에 앉은 칸 · 사마귀는 뒷걸음 칸과 둘째 베기 칸.
+    if special && e.kind == crate::enemy::Kind::Slug && matches!(e.state, enemy::State::Rest { .. })
+    {
+        frame = F::SLUG_PUDDLE;
+    }
+    if special && e.kind == crate::enemy::Kind::Mantis {
+        if matches!(e.state, enemy::State::Flip { .. }) {
+            frame = F::MANTIS_BACK;
+        } else if e.second_slash() {
+            frame = F::MANTIS_SLASH2;
+        }
+    }
     // 뒤집힘 칸이 없는 적(줄 당기기로 뒤집힌 것 — 0408)·송충이(특수 칸이 늘어진 칸이다)는 맞음 칸으로 버둥댄다.
     let own_down = special && e.kind != crate::enemy::Kind::Caterpillar;
     if !own_down && !diver && matches!(e.state, enemy::State::Down { .. }) {

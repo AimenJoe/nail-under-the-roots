@@ -654,6 +654,7 @@ impl World {
             self.seep_tick(dt, &mut deaths);
             self.sluice_tick(dt);
             self.vine_tick(dt);
+            self.snare_tick();
             self.sow_tick();
             self.nest_tick();
             self.keeper_tick();

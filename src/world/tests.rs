@@ -4350,3 +4350,137 @@ fn doto_companion_splits_the_nut_into_a_fan_ahead() {
         Some(Who::Doto)
     );
 }
+
+/// 정원 잡몹(0422): 정원 · 씨앗 굴 · 도랑에 민달팽이·사마귀, 북동 뜰 가는 목에 덩굴 덫 셋 — 다른 지역의 같은 글자는 잡몹이 아니다.
+#[test]
+fn garden_mobs_sit_on_the_garden_maps() {
+    let n = |w: &World, k| w.enemies.iter().filter(|e| e.kind == k).count();
+    let garden = World::wild(crate::wild::GARDEN, Some('2'));
+    assert_eq!((n(&garden, Kind::Slug), n(&garden, Kind::Mantis)), (3, 1));
+    assert_eq!(garden.vines.as_ref().map(|v| v.snares.len()), Some(3));
+    assert!(
+        garden.vines.as_ref().unwrap().snares.iter().all(|s| s.up),
+        "목의 가림막은 걷힌 채 — 덫은 선 채로 시작"
+    );
+    let cellar = World::wild(crate::wild::SEED_CELLAR, Some('1'));
+    assert_eq!(n(&cellar, Kind::Slug), 2);
+    let ditch = World::wild(crate::wild::DITCH, Some('1'));
+    assert_eq!((n(&ditch, Kind::Slug), n(&ditch, Kind::Mantis)), (1, 1));
+    let hill = World::wild(crate::wild::HILL_FULL, None);
+    assert!(hill
+        .enemies
+        .iter()
+        .all(|e| !matches!(e.kind, Kind::Slug | Kind::Mantis)));
+}
+
+/// 민달팽이(0422): 기어간 자리에 자국이 남고(`SLIME_TIME` 뒤 마른다), 밟으면 그물처럼 느려진다.
+#[test]
+fn slug_leaves_a_slime_trail_that_slows_you() {
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let start = w.player.pos;
+    let mut e = Enemy::new(Kind::Slug, start + vec2(60.0, 0.0));
+    e.asleep = false;
+    w.enemies.push(e);
+    for _ in 0..(2.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.hazards.slime.len() >= 2,
+        "자국 방울: {}",
+        w.hazards.slime.len()
+    );
+    // 자국 위에 서면 느리다.
+    let drop = w.hazards.slime[0].pos;
+    w.enemies.clear();
+    w.player.pos = drop;
+    w.player.prev_pos = drop;
+    w.tick(&Actions::default());
+    assert!(w.player.slow, "자국 위");
+    // 마른다.
+    for _ in 0..((t::SLIME_TIME + 0.2) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(w.hazards.slime.is_empty(), "다 말랐다");
+}
+
+/// 사마귀(0422): 낫 두 번 — 두 베기가 0.4초쯤 사이에 나가고(둘째 베기 칸), 그 뒤 뒷걸음질.
+#[test]
+fn mantis_slashes_twice_then_backs_off() {
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let start = w.player.pos;
+    let mut e = Enemy::new(Kind::Mantis, start + vec2(36.0, 0.0));
+    e.asleep = false;
+    e.facing = vec2(-1.0, 0.0);
+    w.enemies.push(e);
+    let (mut charges, mut second, mut backed) = (Vec::new(), false, false);
+    // 로직 시계: 맞힌 순간의 히트스톱은 적의 상태가 그대로 멈춘다 — 그 틱은 세지 않는다.
+    let (mut was, mut clock, mut prev) = (false, 0.0f32, None);
+    for _ in 0..(3.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        let Some(e) = w.enemies.first() else { break };
+        if prev != Some(e.state) {
+            clock += t::TICK_DT;
+        }
+        prev = Some(e.state);
+        let now = matches!(e.state, crate::enemy::State::Charge { .. });
+        if now && !was {
+            charges.push(clock);
+        }
+        was = now;
+        second |= e.second_slash();
+        if matches!(e.state, crate::enemy::State::Flip { .. }) {
+            backed = true;
+            break;
+        }
+    }
+    assert!(charges.len() >= 2, "두 번 벤다: {charges:?}");
+    let gap = charges[1] - charges[0];
+    assert!((0.33..=0.47).contains(&gap), "두 띠 사이 약 0.4초: {gap}");
+    assert!(second && backed, "둘째 베기 칸 · 뒷걸음");
+}
+
+/// 덩굴 덫(0422): 선 덫에 닿으면 감긴다(서서 손을 못 쓴다), 감은 덫은 잠깐 늘어진다. 가림막을 쳐 그늘이 되면 눕고, 누운 덫은 안 감는다.
+#[test]
+fn snare_grabs_in_the_sun_and_lies_down_in_the_shade() {
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    w.enemies.clear();
+    let at = w.vines.as_ref().unwrap().snares[1].at;
+    w.player.pos = at + vec2(0.0, 6.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    assert!(
+        matches!(w.player.state, crate::player::State::Recover { .. }),
+        "감겼다: {:?}",
+        w.player.state
+    );
+    assert!(w.vines.as_ref().unwrap().snares[1].rearm > 0.0, "늘어졌다");
+    // 목의 가림막을 친다(편다): 그늘 → 덫이 눕는다.
+    let v = w.vines.as_mut().unwrap();
+    let si = v
+        .screens
+        .iter()
+        .position(|s| s.cell == (52, 9))
+        .expect("목의 가림막");
+    assert!(v.hit(si, 77));
+    w.player.pos = at + vec2(0.0, 40.0);
+    w.player.prev_pos = w.player.pos;
+    w.player.state = crate::player::State::Free;
+    for _ in 0..((t::SNARE_FALL + t::SNARE_REARM + 0.2) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.vines.as_ref().unwrap().snares.iter().all(|s| !s.up),
+        "그늘에 누웠다"
+    );
+    w.player.pos = at;
+    w.player.prev_pos = at;
+    w.tick(&Actions::default());
+    assert!(
+        !matches!(w.player.state, crate::player::State::Recover { .. }),
+        "누운 덫은 안 감는다"
+    );
+}

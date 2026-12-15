@@ -91,6 +91,36 @@ impl World {
         }
     }
 
+    /// 덩굴 덫(0422): 선 덫에 걸어 닿으면 감긴다 — 덫 쪽으로 끌려가 `SNARE_LOCK` 동안 서서 손을 못 쓴다(흰 실 매듭이 줄인다,
+    /// 특기로는 끊고 나온다). 감은 덫은 `SNARE_REARM` 동안 늘어져 그 사이 걸어 나간다. 땅속·뛰기는 지나간다.
+    pub(super) fn snare_tick(&mut self) {
+        if !self.player.on_foot() || !self.player.is_alive() {
+            return;
+        }
+        let pp = self.player.pos;
+        let rr = self.player.radius() + t::SNARE_R;
+        let Some(s) = self.vines.as_mut().and_then(|v| {
+            v.snares
+                .iter_mut()
+                .find(|s| s.armed() && s.at.distance_squared(pp) <= rr * rr)
+        }) else {
+            return;
+        };
+        s.rearm = t::SNARE_REARM;
+        let at = s.at;
+        let lock = t::SNARE_LOCK * self.player.stats.wrap_mul;
+        let to = pp.lerp(at, t::SNARE_PULL);
+        if !self.room.is_solid(to, self.player.radius()) {
+            self.player.pos = to;
+        }
+        self.player.recoil(at, 0.0, lock);
+        self.player.state = crate::player::State::Recover { time: lock };
+        self.juice.audio.play(sfx::Id::Snip);
+        self.juice.feel.add_trauma(crate::tuning::SNARE_TRAUMA);
+        self.juice.fx.push(ring(pp, 4.0, 14.0, 0.25, LEAF));
+        clods(&mut self.juice.fx, at, 4, LEAF, 50.0);
+    }
+
     /// 타 하나가 가림막에 닿으면 접거나 편다 — 한 스윙은 한 가림막을 한 번. 탄(도토의 씨앗)도 친다.
     pub(crate) fn hit_screens(&mut self, s: &Strike) {
         let Some(v) = self.vines.as_mut() else {

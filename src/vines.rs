@@ -24,6 +24,24 @@ pub const SCREEN_MARK: char = '\\';
 
 /// 무너진 돌담 틈(정원 지도에서만): 잠든 덩굴씨 — 세 곳의 씨앗을 다 심어야 깨어 자란다(그 전엔 무너진 돌이 막는다).
 pub const GAP_MARK: char = 'g';
+/// 덩굴 덫(0422, `regions.md` 정원 적 표): 볕 든 칸에서만 서고 그늘이 되면 눕는다 — 선 덫에 닿으면 감긴다. 정원 자리의 지도에서만
+/// 읽는다(`V`는 다른 지도에선 다른 뜻의 자리 글자).
+pub const SNARE_MARK: char = 'V';
+/// 정원 잡몹 글자(0422): 정원 자리의 지도(정원 · 씨앗 굴 · 도랑)에서만 읽는다 — 민달팽이 `E` · 사마귀 `N`.
+pub const GARDEN_MOBS: [(char, crate::enemy::Kind); 2] = [
+    ('E', crate::enemy::Kind::Slug),
+    ('N', crate::enemy::Kind::Mantis),
+];
+
+/// 정원 자리의 지역인가(정원 · 씨앗 굴 · 도랑).
+pub fn garden_region(region: usize) -> bool {
+    [
+        crate::wild::GARDEN,
+        crate::wild::SEED_CELLAR,
+        crate::wild::DITCH,
+    ]
+    .contains(&region)
+}
 
 /// 세 곳의 풀(`trail`): 언덕 띠풀 · 물가 부들 · 수관 덩굴. 번호가 꼬리표·씨앗 그림의 차례(`art::GARDEN_SMALL_*`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,10 +172,11 @@ impl Default for Sowing {
     }
 }
 
-/// 걷힌 채 시작하는 가림막(지역 번호, 칸).
-pub const ROLLED: [(usize, (usize, usize)); 2] = [
+/// 걷힌 채 시작하는 가림막(지역 번호, 칸). 북동 뜰 가는 목의 가림막(52, 9)은 그 밑의 덩굴 덫 셋이 선 채 시작하게(0422 — 쳐서 눕힌다).
+pub const ROLLED: [(usize, (usize, usize)); 3] = [
     (crate::wild::GARDEN, (57, 3)),
     (crate::wild::GARDEN, (73, 24)),
+    (crate::wild::GARDEN, (52, 9)),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,6 +223,24 @@ impl Screen {
     }
 }
 
+/// 덩굴 덫 하나(0422): 덩굴처럼 볕이면 자라 서고 그늘이면 시들어 눕는다 — 막지는 않고, 선 동안 닿은 몸을 감는다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Snare {
+    pub cell: (i32, i32),
+    pub at: Vec2,
+    pub grow: f32,
+    pub up: bool,
+    /// 감은 뒤 다시 감기까지 남은 초(그동안은 늘어져 있다 — 그림).
+    pub rearm: f32,
+}
+
+impl Snare {
+    /// 지금 감을 수 있나: 서 있고 다시 감을 때가 됐다.
+    pub fn armed(&self) -> bool {
+        self.up && self.rearm <= 0.0
+    }
+}
+
 /// 이번 틱에 일어난 일(`Vines::vines` 번호).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct VineStep {
@@ -217,6 +254,7 @@ pub struct VineStep {
 pub struct Vines {
     pub screens: Vec<Screen>,
     pub vines: Vec<Vine>,
+    pub snares: Vec<Snare>,
 }
 
 fn cells(rows: &[&str], mark: char) -> Vec<(i32, i32)> {
@@ -279,12 +317,27 @@ impl Vines {
             gap: true,
             asleep: true,
         }));
-        if screens.is_empty() && vines.is_empty() {
+        let snares: Vec<Snare> = if garden_region(region) {
+            cells(rows, SNARE_MARK)
+                .into_iter()
+                .map(|cell| Snare {
+                    cell,
+                    at: center(cell),
+                    grow: 0.0,
+                    up: false,
+                    rearm: 0.0,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if screens.is_empty() && vines.is_empty() && snares.is_empty() {
             return None;
         }
         let mut v = Vines {
             screens,
             vines: Vec::new(),
+            snares,
         };
         for vine in vines.iter_mut().filter(|v| !v.asleep) {
             let sun = !v.shaded(vine.cell);
@@ -292,6 +345,11 @@ impl Vines {
             vine.up = sun;
         }
         v.vines = vines;
+        let sun: Vec<bool> = v.snares.iter().map(|s| !v.shaded(s.cell)).collect();
+        for (s, sun) in v.snares.iter_mut().zip(sun) {
+            s.grow = f32::from(u8::from(sun));
+            s.up = sun;
+        }
         Some(v)
     }
 
@@ -331,6 +389,18 @@ impl Vines {
         let mut step = VineStep::default();
         for s in self.screens.iter_mut() {
             s.since += dt;
+        }
+        // 덩굴 덫(0422): 볕이면 `SNARE_RISE`에 걸쳐 서고, 그늘이면 `SNARE_FALL`에 눕는다(덩굴보다 빨리 — 친 가림막이 바로 듣는다).
+        let shade: Vec<bool> = self.snares.iter().map(|s| self.shaded(s.cell)).collect();
+        for (s, shaded) in self.snares.iter_mut().zip(shade) {
+            s.rearm = (s.rearm - dt).max(0.0);
+            if shaded {
+                s.grow = (s.grow - dt / t::SNARE_FALL).max(0.0);
+                s.up = s.up && s.grow > 0.0;
+            } else {
+                s.grow = (s.grow + dt / t::SNARE_RISE).min(1.0);
+                s.up = s.up || s.grow >= 1.0;
+            }
         }
         let shade: Vec<bool> = self.vines.iter().map(|v| self.shaded(v.cell)).collect();
         for (i, (v, shaded)) in self.vines.iter_mut().zip(shade).enumerate() {
@@ -494,16 +564,12 @@ mod tests {
             assert!(!s.hung);
         }
         // 뜰마다 그늘에 든 덩굴씨가 있어야 한다(가림막 하나가 덩굴 한 무리를 맡는다) — 가림막마다 그 그늘에 덩굴이 셋 이상.
+        // 덩굴 덫도 친다(0422 — 북동 뜰 길목의 가림막은 덫 셋을 눕힌다).
         for s in &v.screens {
-            let under = v
-                .vines
-                .iter()
-                .filter(|vi| {
-                    let mut hung = *s;
-                    hung.hung = true;
-                    hung.shades(vi.cell)
-                })
-                .count();
+            let mut hung = *s;
+            hung.hung = true;
+            let under = v.vines.iter().filter(|vi| hung.shades(vi.cell)).count()
+                + v.snares.iter().filter(|sn| hung.shades(sn.cell)).count();
             assert!(under >= 3, "가림막 {:?} 아래 덩굴 {under}", s.cell);
         }
     }

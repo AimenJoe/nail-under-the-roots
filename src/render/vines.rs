@@ -459,3 +459,109 @@ pub(super) fn draw_vine_wall(v: &Vine) {
         row += 1;
     }
 }
+
+/// 덩굴 덫의 몸빛(0422): 정원 덩굴보다 붉은 기 도는 짙은 초록 + 가시(붉은 갈색) — 길·벽 덩굴과 한눈에 갈린다.
+const SNARE: Color = Color::new(0.34, 0.50, 0.22, 1.0);
+/// 덩굴손의 테두리 — 검은 외곽선이면 울타리 말뚝처럼 검게 읽혀 짙은 풀빛으로.
+const SNARE_EDGE: Color = Color::new(0.15, 0.24, 0.11, 1.0);
+const SNARE_LIT: Color = Color::new(0.58, 0.70, 0.30, 1.0);
+const THORN: Color = Color::new(0.62, 0.26, 0.20, 1.0);
+
+/// 덩굴 덫(0422, 정렬 그리기): 선 동안은 덩굴손 셋이 솟아 끝이 말리고 가시가 돋는다(자람만큼 키), 막 감은 뒤(`rearm`)는 늘어져
+/// 옆으로 눕고, 다 누우면 바닥에 말린 고리만. 받은 그림(`snare_art`)이 없을 때의 코드 그림.
+pub(super) fn draw_snare(s: &crate::vines::Snare, time: f32) {
+    if snare_art(s) {
+        return;
+    }
+    let feet = vec2(s.at.x.round(), (s.at.y + 5.0).round());
+    // 바닥의 말린 뿌리 고리 — 늘 보인다(누운 덫도 자리가 읽힌다).
+    rect(feet.x - 6.0, feet.y - 1.0, 12.0, 3.0, OUTLINE);
+    rect(feet.x - 5.0, feet.y - 1.0, 10.0, 2.0, SNARE);
+    rect(feet.x - 3.0, feet.y - 1.0, 2.0, 1.0, SNARE_LIT);
+    rect(feet.x + 2.0, feet.y, 2.0, 1.0, THORN);
+    if s.grow <= 0.05 {
+        return;
+    }
+    let slack = s.rearm > 0.0;
+    let h = (3.0 + 11.0 * s.grow).round();
+    // 덩굴손 셋: 가운데가 가장 길다. 늘어지면 옆으로 기운다. 선 채로는 살랑 흔들린다.
+    for (k, dx) in [-4.0f32, 0.0, 4.0].into_iter().enumerate() {
+        let len = if k == 1 { h } else { (h * 0.75).round() };
+        let lean = if slack {
+            dx * 0.6 + 4.0
+        } else {
+            ((time * 2.4 + k as f32 * 1.7 + s.at.x * 0.1).sin() * 0.8).round()
+        };
+        let steps = len as i32;
+        // 굽이: 곧은 막대(울타리)로 읽히지 않게 마디마다 한 점씩 좌우로 — 늘어지면 곧게.
+        let wave = |i: i32| -> f32 {
+            if slack {
+                0.0
+            } else {
+                ((i as f32 * 0.55 + k as f32 * 2.1).sin() * 1.2).round()
+            }
+        };
+        for i in 0..steps {
+            let t01 = i as f32 / steps.max(1) as f32;
+            let x = feet.x + dx + (lean * t01 * t01).round() + wave(i);
+            let y = feet.y - 1.0 - i as f32 * if slack { 0.5 } else { 1.0 };
+            rect(x - 1.0, y - 1.0, 4.0, 3.0, SNARE_EDGE);
+        }
+        for i in 0..steps {
+            let t01 = i as f32 / steps.max(1) as f32;
+            let x = feet.x + dx + (lean * t01 * t01).round() + wave(i);
+            let y = feet.y - 1.0 - i as f32 * if slack { 0.5 } else { 1.0 };
+            // 두 점 굵기: 왼쪽 점이 밝은 결(해는 왼쪽 위) — 1점 몸에 외곽선이면 검게만 읽혔다.
+            rect(x, y, 1.0, 1.0, if i % 3 == 1 { SNARE } else { SNARE_LIT });
+            rect(x + 1.0, y, 1.0, 1.0, SNARE);
+            // 가시: 셋째 마디마다 바깥쪽으로.
+            if i % 3 == 2 && !slack {
+                let side = if dx < 0.0 { -1.0 } else { 1.0 };
+                rect(x + if side > 0.0 { 2.0 } else { -1.0 }, y, 1.0, 1.0, THORN);
+            }
+        }
+        // 끝의 말린 고리(선 동안만): 2×2 고리 + 밝은 속.
+        if !slack && s.grow >= 0.9 {
+            let x = feet.x + dx + lean + wave(steps - 1);
+            let y = feet.y - 1.0 - (steps - 1) as f32;
+            let side = if dx < 0.0 { -1.0 } else { 1.0 };
+            rect(x + side - 1.0, y - 2.0, 4.0, 3.0, SNARE_EDGE);
+            rect(x + side.min(0.0), y - 1.0, 2.0, 1.0, SNARE_LIT);
+        }
+    }
+}
+
+/// 받은 덩굴 그림(`garden_vine.png` 5 선 덫 · 6 누운 덫)으로: 다 누우면 똬리만, 자라는 동안은 똬리 위로 선 덫이 솟고
+/// (위에서부터 자람만큼 — 땅에서 올라오는 모습), 막 감은 뒤는 반쯤 주저앉는다. 그림이 없으면 false(코드 그림으로).
+fn snare_art(s: &crate::vines::Snare) -> bool {
+    let foot = vec2(s.at.x, s.at.y + 6.0);
+    if s.grow < 0.35 {
+        if !art::draw_garden_vine(art::GARDEN_VINE_TRAP_DOWN, foot, 1.0) {
+            return false;
+        }
+        if s.grow >= 0.05 {
+            art::draw_garden_vine(art::GARDEN_VINE_TRAP_UP, foot, s.grow / 0.35 * 0.4);
+        }
+        return true;
+    }
+    let show = if s.rearm > 0.0 { 0.55 } else { s.grow };
+    art::draw_garden_vine(art::GARDEN_VINE_TRAP_UP, foot, show)
+}
+
+/// 민달팽이의 끈끈한 자국(0422, 바닥): 불투명한 은빛 방울 + 1px 반짝(반투명 섞기는 바닥과 섞여 탁해진다 — KB 픽셀 아트 노트).
+/// 마를수록 작아진다.
+pub(super) fn draw_slime(s: &crate::world::Slime) {
+    let k = 1.0 - (s.age / crate::tuning::SLIME_TIME).clamp(0.0, 1.0);
+    let r = (1.5 + 3.5 * k).round();
+    if r < 2.0 {
+        rect(s.pos.x, s.pos.y + 2.0, 1.0, 1.0, SLIME_EDGE);
+        return;
+    }
+    let (x, y) = (s.pos.x.round(), (s.pos.y + 2.0).round());
+    rect(x - r, y - 1.0, r * 2.0, 3.0, SLIME_EDGE);
+    rect(x - r + 1.0, y - 2.0, r * 2.0 - 2.0, 3.0, SLIME);
+    rect(x - r + 2.0, y - 2.0, 1.0, 1.0, WHITE);
+}
+
+const SLIME: Color = Color::new(0.74, 0.78, 0.84, 1.0);
+const SLIME_EDGE: Color = Color::new(0.50, 0.54, 0.62, 1.0);

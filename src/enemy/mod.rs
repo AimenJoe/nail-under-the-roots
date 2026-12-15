@@ -70,6 +70,9 @@ pub enum Kind {
     Caterpillar,
     Wasp,
     Longhorn,
+    /// 2장 잊힌 정원 잡몹(0422, `regions.md` 정원 적 표): 민달팽이(느리다 — 기어간 자리에 느려지는 자국)·사마귀(정예 — 낫 두 번, 뒷걸음).
+    Slug,
+    Mantis,
     /// 2장 수관 마을의 주인(0409, `regions.md` "까치 내외 마리와 모리"): 꼭대기 둥지의 까치 둘 — 같은 손(`Behavior::Magpie`).
     Mari,
     Mori,
@@ -692,6 +695,11 @@ impl Enemy {
         self.fire_cd <= dt
     }
 
+    /// 사마귀의 둘째 베기(0422 — 두 번 베기의 남은 수가 다 쓰인 돌진): 그림의 둘째 베기 칸.
+    pub fn second_slash(&self) -> bool {
+        self.kind == Kind::Mantis && self.chain == 0 && matches!(self.state, State::Charge { .. })
+    }
+
     /// 천장에 매달려 자는 송충이(0385): 닿지 않는 높이 — 맞지 않고, 그림은 실에 늘어진 칸.
     pub fn hanging(&self) -> bool {
         self.asleep && self.kind == Kind::Caterpillar
@@ -802,6 +810,16 @@ impl Enemy {
 
     /// 돌진이 플레이어에게 명중했을 때.
     pub fn on_hit_player(&mut self) {
+        // 사마귀(0422): 첫 베기가 닿아도 둘째 베기가 따라온다(명세 "띠 둘") — 둘째가 닿으면 뒷걸음질.
+        if let (Kind::Mantis, State::Charge { dir, .. }) = (self.kind, self.state) {
+            if self.chain == 0 {
+                self.state = State::Flip {
+                    time: 0.0,
+                    dir: -dir,
+                };
+            }
+            return;
+        }
         if matches!(self.state, State::Charge { .. }) {
             self.state = State::Rest {
                 time: self.sp().rest,

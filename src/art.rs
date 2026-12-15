@@ -503,10 +503,8 @@ pub const GARDEN_VINE_GROW: u32 = 1;
 pub const GARDEN_VINE_PATH: u32 = 2;
 pub const GARDEN_VINE_WALL: u32 = 3;
 pub const GARDEN_VINE_DRY: u32 = 4;
-/// 덩굴 덫(섬 · 누움) · 심는 자리 — 그 조각을 만들 때 붙인다.
-#[allow(dead_code)]
+/// 덩굴 덫(섬 · 누움, 0422) · 심는 자리.
 pub const GARDEN_VINE_TRAP_UP: u32 = 5;
-#[allow(dead_code)]
 pub const GARDEN_VINE_TRAP_DOWN: u32 = 6;
 pub const GARDEN_VINE_SPOT: u32 = 7;
 pub const GARDEN_VINE_SIZE: [(f32, f32); 8] = [
@@ -1719,6 +1717,10 @@ pub mod frame {
     /// 마리와 모리(M6, mari.png·mori.png 8·9): 날갯바람(날개를 앞으로 크게 한 번) · 나르기(마리는 쇠고리, 모리는 병뚜껑을 발에).
     pub const MAGPIE_GUST: u32 = 8;
     pub const MAGPIE_CARRY: u32 = 9;
+    /// 민달팽이(0422, `slug.png` 칸 8): 끈끈한 자국 웅덩이에 앉음 · 사마귀(`mantis.png` 칸 8·9): 뒷걸음 · 둘째 베기.
+    pub const SLUG_PUDDLE: u32 = 8;
+    pub const MANTIS_BACK: u32 = 8;
+    pub const MANTIS_SLASH2: u32 = 9;
 }
 
 pub const BIG_SHEETS: [BigSheet; 42] = [

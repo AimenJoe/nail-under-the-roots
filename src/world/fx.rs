@@ -570,6 +570,29 @@ impl World {
             c.time += dt;
         }
         self.hazards.pollen.retain(|c| c.time < t::POLLEN_TIME);
+        // 민달팽이의 자국(0422): 기어가는 민달팽이 밑에 방울을 떨군다(곁에 방울이 없을 때만 — 멈춰 있으면 하나), 오래되면 마른다.
+        for s in self.hazards.slime.iter_mut().filter(|_| !frozen) {
+            s.age += dt;
+        }
+        self.hazards.slime.retain(|s| s.age < t::SLIME_TIME);
+        let drops: Vec<Vec2> = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && !e.asleep && e.kind == crate::enemy::Kind::Slug)
+            .map(|e| e.pos)
+            .filter(|p| {
+                !self
+                    .hazards
+                    .slime
+                    .iter()
+                    .any(|s| s.pos.distance_squared(*p) < t::SLIME_GAP * t::SLIME_GAP)
+            })
+            .collect();
+        if !frozen {
+            self.hazards
+                .slime
+                .extend(drops.into_iter().map(|pos| Slime { pos, age: 0.0 }));
+        }
         for wv in self.hazards.waves.iter_mut().filter(|_| !frozen) {
             wv.time += dt;
         }

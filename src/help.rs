@@ -99,6 +99,11 @@ fn canopy(p: &Profile) -> bool {
     crate::ventures::stage(p, "fall") >= crate::ventures::Stage::Doing
 }
 
+/// 잊힌 정원(0417·0422): 돌담 어귀에서 `trail`이 시작되면 — 덩굴 덫·민달팽이가 정원에.
+fn garden(p: &Profile) -> bool {
+    crate::ventures::stage(p, "trail") >= crate::ventures::Stage::Doing
+}
+
 /// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
 fn weir(p: &Profile) -> bool {
     crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
@@ -170,9 +175,11 @@ pub enum Pic {
     Boat,
     Sluice,
     Longhorn,
+    /// 덩굴 덫(0422): 볕 든 덫에 감기고 → 가림막을 쳐 그늘이 지면 덫이 눕는다 → 지나간다.
+    Snare,
 }
 
-pub const TOPICS: [Topic; 40] = [
+pub const TOPICS: [Topic; 41] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -471,6 +478,14 @@ pub const TOPICS: [Topic; 40] = [
         body: |s| s.h_longhorn_d,
         pic: Pic::Longhorn,
         gate: Some(canopy),
+    },
+    // 덩굴 덫·민달팽이(0422): 볕에서만 서고 그늘이면 눕는다, 끈끈한 자국은 느리게.
+    Topic {
+        id: "snare",
+        title: |s| s.h_snare,
+        body: |s| s.h_snare_d,
+        pic: Pic::Snare,
+        gate: Some(garden),
     },
 ];
 

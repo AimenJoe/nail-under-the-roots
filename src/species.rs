@@ -829,6 +829,49 @@ pub static LONGHORN: Species = Species {
     ..BASE
 };
 
+/// 민달팽이(2장 잊힌 정원 잡몹, 0422): 느리게 기어 와 짧게 뛰어든다. 기어간 자리에 끈끈한 자국을 `SLIME_TIME` 남긴다 —
+/// 밟으면 그물처럼 느려진다(`World::slime_tick`). 몸은 무르지만 길다(체력 5).
+pub static SLUG: Species = Species {
+    name: |s| s.mob_slug,
+    hp: 5,
+    radius: 6.0,
+    speed: 13.0,
+    knock_mul: 0.7,
+    trigger: 30.0,
+    windup: 0.6,
+    dash_speed: 120.0,
+    dash_time: 0.22,
+    rest: 1.0,
+    wall_rest: 1.2,
+    glowbugs: (1, 2),
+    seed_chance: 0.08,
+    color: Color::new(0.62, 0.52, 0.42, 1.0),
+    sheet_row: crate::art::SLUG_ROW,
+    ..BASE
+};
+
+/// 사마귀(2장 잊힌 정원 정예, 0422): 낫을 들고 짧게 두 번 벤다 — 띠 둘이 0.4초 사이(`MANTIS_REAIM`, 둘 다 곧게 와 받아친다),
+/// 둘째 베기 뒤엔 뒷걸음질(`State::Flip` — 벽에 박히면 멈칫). 뒤쥐의 두 번 물기와 같은 손(`Behavior::Darter`)을 느리고 무겁게.
+pub static MANTIS: Species = Species {
+    name: |s| s.mob_mantis,
+    behavior: Behavior::Darter,
+    hp: 14,
+    radius: 7.0,
+    speed: 30.0,
+    knock_mul: 0.5,
+    trigger: 44.0,
+    windup: 0.56,
+    dash_speed: 240.0,
+    dash_time: 0.12,
+    rest: 0.8,
+    wall_rest: 1.2,
+    glowbugs: (3, 4),
+    seed_chance: 0.2,
+    color: Color::new(0.90, 0.84, 0.88, 1.0),
+    sheet_row: crate::art::MANTIS_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -882,6 +925,8 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Caterpillar => &CATERPILLAR,
         Kind::Wasp => &WASP,
         Kind::Longhorn => &LONGHORN,
+        Kind::Slug => &SLUG,
+        Kind::Mantis => &MANTIS,
         Kind::Mari => &MARI,
         Kind::Mori => &MORI,
     }

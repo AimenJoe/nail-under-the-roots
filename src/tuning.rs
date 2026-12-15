@@ -1675,6 +1675,31 @@ pub const LONGHORN_TURN: f32 = 1.6;
 pub const LONGHORN_REAR_COS: f32 = -0.3;
 pub const LONGHORN_REAR_MUL: i32 = 2;
 pub const LONGHORN_SHOVE: f32 = 430.0;
+// --- 잊힌 정원 잡몹(0422, `regions.md` 4 "적") ---
+/// 민달팽이의 끈끈한 자국: 한 방울 반지름(px — 판정·그림), 남는 시간(초, 명세 "6초"), 방울 사이(px — 이만큼 기어가면 새 방울),
+/// 밟고 벗어난 뒤에도 발에 붙어 느린 시간(초 — 그물 `WEB_STICK`보다 짧게: 자국은 흔하고 얇다).
+pub const SLIME_R: f32 = 5.0;
+pub const SLIME_TIME: f32 = 6.0;
+pub const SLIME_GAP: f32 = 7.0;
+pub const SLIME_STICK: f32 = 0.35;
+/// 덩굴 덫: 닿는 둘레(px), 감겨 손을 못 쓰는 시간(초 — 흰 실 매듭 `wrap_mul`이 줄인다), 한 번 감은 뒤 다시 감기까지(초 — 그동안 걸어 나간다),
+/// 감을 때 덫 가운데로 끌어당기는 몫(0..1).
+pub const SNARE_R: f32 = 7.0;
+pub const SNARE_LOCK: f32 = 0.8;
+pub const SNARE_REARM: f32 = 2.2;
+pub const SNARE_PULL: f32 = 0.5;
+/// 덩굴 덫이 볕에서 다 서기까지·그늘에서 다 눕기까지(초): 눕기는 빠르게 — 가림막을 치면 곧 지나갈 수 있다(명세 "그늘이 되면 눕는다").
+pub const SNARE_RISE: f32 = 3.0;
+pub const SNARE_FALL: f32 = 0.8;
+/// 덫에 감기는 순간의 화면 흔들림.
+pub const SNARE_TRAUMA: f32 = 0.15;
+/// 사마귀: 첫 베기 뒤 둘째 베기 예고가 남는 몫(뒤쥐 `SHREW_REAIM`처럼 — 예고 0.56초의 절반 0.28초 + 첫 베기 0.12초 = 두 띠가
+/// 0.4초 사이, 명세), 둘째 베기 뒤 뒷걸음 빠르기(px/s)·시간(초)·뒷걸음 끝의 쉼(초), 뒷걸음하다 벽에 박힌 멈칫(초).
+pub const MANTIS_REAIM: f32 = 0.5;
+pub const MANTIS_BACK_SPEED: f32 = 150.0;
+pub const MANTIS_BACK_TIME: f32 = 0.32;
+pub const MANTIS_BACK_REST: f32 = 0.7;
+pub const MANTIS_WALL_STUN: f32 = 1.1;
 // --- 나루의 밤(0364) ---
 /// 밤의 어둠 짙기·플레이어 둘레 빛 반지름(px): 물길 굴(0.56·114)보다 조금 옅게 — 밤이지 굴이 아니다, 모닥불과 달빛.
 pub const NIGHT_DARK: f32 = 0.5;
