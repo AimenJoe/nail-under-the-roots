@@ -187,7 +187,16 @@ pub(super) const GARDEN_TABS: &[VillageTab] = &[VillageTab {
     lr: true,
     rows: garden_list,
     detail: garden_detail,
-    say: |_, _| i18n::s().garden_say.to_string(),
+    say: |c, _| {
+        let s = i18n::s();
+        // 어치의 도토리를 심을 수 있으면(0430) 포포가 먼저 그 말을 꺼낸다.
+        if crate::garden::acorn_ready(c.p) {
+            s.garden_say_acorn
+        } else {
+            s.garden_say
+        }
+        .to_string()
+    },
     tap_hint: |_, _| true,
     hint: hint_garden,
     act: |app, i, step| app.garden_act(i, step),
@@ -212,6 +221,8 @@ fn pic_zoom(p: VillagePic) -> f32 {
         VillagePic::Spot(_) => 1.5,
         // 목록 줄에서는 이 반(0.5배): 32칸 몸이 줄 높이(17px) 안에 다 든다. 화면 배율이 곱해지니 점은 그대로 또렷하다.
         VillagePic::Neighbor(_) => 1.0,
+        // 어린 참나무(0430)는 29px 키라 1배여야 칸에 든다.
+        VillagePic::Plot(crate::garden::Plot::Ripe(crate::garden::Crop::Acorn)) => 1.0,
         VillagePic::Plot(_) => 2.0,
     }
 }
@@ -243,6 +254,10 @@ impl App {
         self.village_ui.tabs = GARDEN_TABS;
         self.village_ui.tab = 0;
         self.village_ui.cursor = i.min(crate::garden::PLOTS - 1);
+        if crate::garden::acorn_ready(&self.profile) {
+            // 어치의 도토리(0430)가 고르기 맨 앞에 보이게.
+            self.village_ui.crop = 0;
+        }
         self.village_ui.say = None;
         self.village_ui.view = Default::default();
         self.world.freeze();
@@ -739,7 +754,7 @@ impl App {
         let plot = garden::plot(&self.profile, i);
         if step != Step::Pick {
             if plot == Plot::Empty {
-                let n = Crop::ALL.len();
+                let n = garden::choices(&self.profile).len();
                 let by = if step == Step::Dec { n - 1 } else { 1 };
                 self.village_ui.crop = (self.village_ui.crop + by) % n;
                 self.village_ui.say = None;
@@ -747,7 +762,8 @@ impl App {
             }
             return;
         }
-        let crop = Crop::ALL[self.village_ui.crop % Crop::ALL.len()];
+        let choices = garden::choices(&self.profile);
+        let crop = choices[self.village_ui.crop % choices.len()];
         let done = match plot {
             Plot::Empty => match garden::plant(&mut self.profile, i, crop) {
                 Ok(()) => Some((|s: &i18n::Strings| s.garden_planted) as Tr),
@@ -755,7 +771,7 @@ impl App {
                     self.village_ui.say = Some(Say::plain(|s| s.decor_poor, 3.0));
                     None
                 }
-                Err(No::Busy) => None,
+                Err(No::Busy | No::Gone) => None,
             },
             Plot::Growing { .. } => {
                 self.village_ui.say = Some(Say::plain(|s| s.garden_wait, 2.5));
@@ -770,6 +786,7 @@ impl App {
                         Some((|s: &i18n::Strings| s.garden_replant) as Tr)
                     }
                     Some(Crop::Flower(_)) => Some((|s: &i18n::Strings| s.garden_moved) as Tr),
+                    Some(Crop::Acorn) => Some((|s: &i18n::Strings| s.garden_oak_moved) as Tr),
                     None => None,
                 }
             }
@@ -985,8 +1002,14 @@ fn garden_detail(c: &Ctx, i: usize) -> Detail {
     use crate::garden::{self, Crop, Plot, GROW};
     let s = i18n::s();
     let plots = garden::plots(c.p);
-    let crop = Crop::ALL[c.crop % Crop::ALL.len()];
+    let choices = garden::choices(c.p);
+    let crop = choices[c.crop % choices.len()];
     let (pic, name, info) = match plots[i] {
+        Plot::Empty if crop == Crop::Acorn => (
+            VillagePic::Plot(Plot::Ripe(crop)),
+            tr(crop.name()).to_string(),
+            s.garden_plant_acorn.to_string(),
+        ),
         Plot::Empty => (
             VillagePic::Plot(Plot::Ripe(crop)),
             tr(crop.name()).to_string(),
@@ -1006,6 +1029,11 @@ fn garden_detail(c: &Ctx, i: usize) -> Detail {
             VillagePic::Plot(plots[i]),
             tr(b.name()).to_string(),
             s.garden_ripe_flower.to_string(),
+        ),
+        Plot::Ripe(Crop::Acorn) => (
+            VillagePic::Plot(plots[i]),
+            s.garden_sapling.to_string(),
+            s.garden_ripe_oak.to_string(),
         ),
     };
     Detail {

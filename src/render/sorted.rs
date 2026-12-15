@@ -23,6 +23,8 @@ pub(super) enum Drawable {
     Shelf(Vec2),
     /// 잊힌 정원의 참나무(0418)와 남은 덩굴 고리 수.
     Oak(Vec2, u8),
+    /// 마을의 어린 참나무(0430 — 텃밭에서 자란 어치의 도토리, 발밑).
+    Sapling(Vec2),
     /// 정원의 서 있는 것(`garden.png` 칸, 발밑) — 씨앗 굴의 항아리 줄 · 문 덩굴(0419).
     GardenThing(u32, Vec2),
     /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤). 둘째: 한 단 줄었나(까치 흥정 뒤, 0413).
@@ -392,6 +394,11 @@ fn collect_village(
             list.push((at.y + 4.0, Drawable::Flower(b, k, at)));
         }
     }
+    if v.oak {
+        let (cx, cy) = crate::garden::OAK_SPOT;
+        let feet = crate::map::cell_center(cx as usize, cy as usize) + vec2(0.0, 6.0);
+        list.push((feet.y, Drawable::Sapling(feet)));
+    }
     for (c, at) in &w.adv.marks {
         match c {
             'Y' => {
@@ -743,6 +750,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
         Drawable::Oak(at, rings) => super::vines::draw_oak(at, rings),
+        Drawable::Sapling(at) => super::vines::draw_sapling(at),
         Drawable::GardenThing(frame, feet) => super::vines::draw_garden_thing(frame, feet),
         Drawable::Shelf(at) => crate::render::wild::draw_shelf(
             at,
@@ -1058,6 +1066,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Board(at)
         | Drawable::Shelf(at)
         | Drawable::Oak(at, _)
+        | Drawable::Sapling(at)
         | Drawable::GardenThing(_, at)
         | Drawable::BranchHeap(at, _)
         | Drawable::Kit(_, at)

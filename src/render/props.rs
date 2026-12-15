@@ -2950,6 +2950,8 @@ pub(super) fn draw_crop(
             }
         }
         Plot::Ripe(Crop::Flower(b)) => draw_bloom(sunny, plants, b, 0, foot - vec2(0.0, 1.0), sway),
+        // 다 자란 어치의 도토리(0430): 마을로 옮겨 심을 어린 참나무 그대로.
+        Plot::Ripe(Crop::Acorn) => super::vines::draw_sapling(foot),
     }
 }
 

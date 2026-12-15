@@ -458,6 +458,14 @@ pub(super) fn draw_oak(feet: Vec2, rings: u8) {
     }
 }
 
+/// 마을의 어린 참나무(0430): 정원 참나무와 같은 나무를 반 키로(받은 그림의 셋째 칸). 그림이 없으면 줄기와 둥근 잎.
+pub(super) fn draw_sapling(feet: Vec2) {
+    if !art::draw_garden_oak(art::GARDEN_OAK_SAPLING, feet) {
+        rect(feet.x - 2.0, feet.y - 12.0, 4.0, 12.0, POLE_DARK);
+        draw_circle(feet.x, feet.y - 18.0, 10.0, LEAF);
+    }
+}
+
 /// 펴진 가림막의 그늘(칸마다 한 번 — 겹쳐도 진해지지 않는다). 접고 펴는 동안 옅어지거나 짙어진다.
 fn draw_shade(v: &Vines) {
     let mut done: Vec<(i32, i32)> = Vec::new();

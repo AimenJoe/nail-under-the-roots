@@ -528,12 +528,13 @@ pub const GARDEN_SMALL_ACORN: u32 = 6;
 #[allow(dead_code)]
 pub const GARDEN_SMALL_FEATHER: u32 = 7;
 /// 정원의 참나무(`garden_oak.png`, 0418): 64칸 한 줄, 칸 바닥(발 = 칸 아래 가운데 = 밑동 자리)에 앉는다. 0 참나무 · 1 감은 덩굴 고리
-/// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다).
+/// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다) · 2 어린 참나무(마을 텃밭에서 자란 어치의 도토리, 0430 — 같은 나무를 반 키로).
 pub const GARDEN_OAK_CELL: f32 = 64.0;
 pub const GARDEN_OAK_TREE: u32 = 0;
 pub const GARDEN_OAK_RING: u32 = 1;
+pub const GARDEN_OAK_SAPLING: u32 = 2;
 #[cfg_attr(not(test), allow(dead_code))]
-pub const GARDEN_OAK_SIZE: [(f32, f32); 2] = [(52.0, 57.0), (38.0, 25.0)];
+pub const GARDEN_OAK_SIZE: [(f32, f32); 3] = [(52.0, 57.0), (38.0, 25.0), (27.0, 29.0)];
 #[cfg_attr(not(test), allow(dead_code))]
 pub const GARDEN_SMALL_SIZE: [(f32, f32); 8] = [
     (14.0, 16.0),

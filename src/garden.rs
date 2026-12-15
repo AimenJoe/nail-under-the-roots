@@ -8,6 +8,8 @@
 //!   꾸밀 때마다 씨앗을 내는, 끝이 없는 쓸 곳(0305 검토: 한 번 사면 끝인 쓸 곳으로는 후반에 남는 씨앗을 못 빨아들인다).
 //! - 힘(영구 수치)은 주지 않는다. 기록 키는 새로(`plot.<칸>.crop`·`plot.<칸>.age`·`garden.*`, 0041).
 //!   `garden.flowers`는 지금껏 옮겨 심은 수(다음 자리 = 수 % 자리 수), 자리마다 꽃은 `garden.spot.<자리>`(없으면 옛 기록의 들꽃).
+//! - 어치의 도토리(2장 잊힌 정원, 0430): 돌아온 길머리(G-7)를 본 뒤 한 번, 값 없이 심는다(`choices`의 맨 앞). 심으면 길머리 선반에서
+//!   사라지고(`KEY_ACORN`), 다 자라 거두면 마을 `OAK_SPOT`에 어린 참나무가 선다(`KEY_OAK`, 꾸미기 — 힘은 없다).
 
 use crate::i18n::Tr;
 use crate::profile::Profile;
@@ -21,6 +23,13 @@ pub const GROW: u32 = 2;
 pub const KEY_BERRIES: &str = "garden.berries";
 /// 지금껏 마을에 옮겨 심은 꽃 수(돌려 심기 차례).
 pub const KEY_FLOWERS: &str = "garden.flowers";
+/// 어치의 도토리를 텃밭에 심었다(선반에서 사라진다, 0430).
+pub const KEY_ACORN: &str = "garden.acorn";
+/// 다 자란 어린 참나무를 마을에 옮겨 심었다(0430).
+pub const KEY_OAK: &str = "garden.oak";
+/// 어린 참나무가 서는 마을 자리(열, 줄 — 칸 가운데가 밑동).
+pub const OAK_SPOT: (i32, i32) = (9, 13);
+
 /// 옮겨 심은 꽃이 놓이는 마을 화단 자리(열, 줄 — `village::ROWS`의 빈 바닥). 다 차면 오래된 자리부터 바뀐다.
 pub const FLOWER_SPOTS: [(i32, i32); 10] = [
     (2, 5),
@@ -100,6 +109,8 @@ impl Bloom {
 pub enum Crop {
     Berry,
     Flower(Bloom),
+    /// 어치의 도토리(0430) — 선물이라 한 번뿐, 값이 없다.
+    Acorn,
 }
 
 impl Crop {
@@ -121,6 +132,7 @@ impl Crop {
         match self {
             Crop::Flower(_) => 6,
             Crop::Berry => 4,
+            Crop::Acorn => 0,
         }
     }
 
@@ -128,6 +140,7 @@ impl Crop {
         match self {
             Crop::Flower(b) => b.name(),
             Crop::Berry => |s| s.garden_berry,
+            Crop::Acorn => |s| s.garden_acorn,
         }
     }
 
@@ -135,12 +148,14 @@ impl Crop {
         match self {
             Crop::Flower(b) => b.code(),
             Crop::Berry => 2,
+            Crop::Acorn => 9,
         }
     }
 
     fn of(code: u32) -> Option<Crop> {
         match code {
             2 => Some(Crop::Berry),
+            9 => Some(Crop::Acorn),
             c => Bloom::of(c).map(Crop::Flower),
         }
     }
@@ -206,6 +221,25 @@ pub fn next_spot(p: &Profile) -> (usize, bool) {
     (k, spots(p)[k].is_some())
 }
 
+/// 어치의 도토리를 심을 수 있나: 길머리에서 건네받았고(G-7), 아직 심지 않았다.
+pub fn acorn_ready(p: &Profile) -> bool {
+    p.flag(crate::lore::GARDEN_HOME_KEY) && !p.flag(KEY_ACORN)
+}
+
+/// 텃밭 탭에서 고를 수 있는 씨앗(좌우 차례): 심을 수 있으면 어치의 도토리가 맨 앞, 그다음 `Crop::ALL`.
+pub fn choices(p: &Profile) -> Vec<Crop> {
+    acorn_ready(p)
+        .then_some(Crop::Acorn)
+        .into_iter()
+        .chain(Crop::ALL)
+        .collect()
+}
+
+/// 마을에 어린 참나무가 섰나.
+pub fn oak(p: &Profile) -> bool {
+    p.flag(KEY_OAK)
+}
+
 /// 심기가 안 되는 까닭.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum No {
@@ -213,12 +247,17 @@ pub enum No {
     Busy,
     /// 마을 씨앗이 모자라다.
     Poor,
+    /// 한 번뿐인 씨앗(어치의 도토리)을 이미 심었거나 아직 받지 않았다.
+    Gone,
 }
 
 /// 심는다: 마을 씨앗을 내고 칸에 적는다.
 pub fn plant(p: &mut Profile, i: usize, crop: Crop) -> Result<(), No> {
     if plot(p, i) != Plot::Empty {
         return Err(No::Busy);
+    }
+    if crop == Crop::Acorn && !acorn_ready(p) {
+        return Err(No::Gone);
     }
     let have = p.count(KEY_SEEDS);
     if have < crop.price() {
@@ -227,6 +266,9 @@ pub fn plant(p: &mut Profile, i: usize, crop: Crop) -> Result<(), No> {
     p.set_count(KEY_SEEDS, have - crop.price());
     p.set_count(&key_crop(i), crop.code());
     p.set_count(&key_age(i), 0);
+    if crop == Crop::Acorn {
+        p.set(KEY_ACORN);
+    }
     Ok(())
 }
 
@@ -250,6 +292,9 @@ pub fn harvest(p: &mut Profile, i: usize) -> Option<Crop> {
     };
     match crop {
         Crop::Berry => p.add(KEY_BERRIES, 1),
+        Crop::Acorn => {
+            p.set(KEY_OAK);
+        }
         Crop::Flower(b) => {
             // 옛 기록의 들꽃을 자리 기록으로 옮겨 둔다(차례가 돌아 자리 수를 넘으면 "옛 수만큼"이 틀어진다).
             let now = spots(p);
@@ -382,6 +427,7 @@ mod tests {
         }
         assert_eq!(Crop::Flower(Bloom::Meadow).code(), 1);
         assert_eq!(Crop::Berry.code(), 2);
+        assert_eq!(Crop::of(Crop::Acorn.code()), Some(Crop::Acorn));
         let sheet: Vec<_> = Bloom::ALL.iter().map(|b| b.sheet()).collect();
         assert_eq!(sheet[0], None);
         assert_eq!(
@@ -401,6 +447,49 @@ mod tests {
             let c = rows[y as usize].as_bytes()[x as usize] as char;
             assert_eq!(c, '.', "꽃 자리 ({x},{y})는 빈 바닥");
             assert!(seen.insert((x, y)));
+        }
+    }
+
+    /// 어치의 도토리(0430): G-7 전엔 고를 수 없고, 뒤엔 맨 앞에 값 없이 — 한 번 심으면 다시 안 나오고(선반에서도 사라진다),
+    /// 다 자라 거두면 마을에 어린 참나무가 선다.
+    #[test]
+    fn the_jay_acorn_is_planted_once_and_grows_into_an_oak() {
+        let mut p = seeds(0);
+        assert!(!acorn_ready(&p) && !choices(&p).contains(&Crop::Acorn));
+        assert_eq!(plant(&mut p, 0, Crop::Acorn), Err(No::Gone));
+        p.set(crate::lore::GARDEN_HOME_KEY);
+        assert_eq!(choices(&p)[0], Crop::Acorn);
+        assert_eq!(choices(&p).len(), Crop::ALL.len() + 1);
+        assert_eq!(
+            plant(&mut p, 0, Crop::Acorn),
+            Ok(()),
+            "씨앗이 없어도 심는다"
+        );
+        assert!(!acorn_ready(&p) && !choices(&p).contains(&Crop::Acorn));
+        assert_eq!(plant(&mut p, 1, Crop::Acorn), Err(No::Gone), "한 번뿐");
+        for _ in 0..GROW {
+            assert!(!oak(&p));
+            grow(&mut p);
+        }
+        assert_eq!(plot(&p, 0), Plot::Ripe(Crop::Acorn));
+        assert_eq!(harvest(&mut p, 0), Some(Crop::Acorn));
+        assert!(oak(&p) && plot(&p, 0) == Plot::Empty);
+        assert_eq!(flowers(&p), 0, "꽃 자리는 그대로");
+    }
+
+    /// 어린 참나무 자리는 빈 바닥이고 꽃 자리·텃밭과 겹치지 않는다.
+    #[test]
+    fn the_oak_spot_is_free_floor() {
+        let (x, y) = OAK_SPOT;
+        assert_eq!(
+            crate::village::ROWS[y as usize].as_bytes()[x as usize],
+            b'.'
+        );
+        for &(fx, fy) in &FLOWER_SPOTS {
+            assert!(
+                (fx - x).abs() + (fy - y).abs() > 1,
+                "꽃 자리 ({fx},{fy})와 붙지 않는다"
+            );
         }
     }
 }

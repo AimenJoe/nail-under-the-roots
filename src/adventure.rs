@@ -1402,7 +1402,7 @@ impl World {
         let Some(v) = self.adv.village.as_ref() else {
             return;
         };
-        let blockers = self
+        let mut blockers: Vec<_> = self
             .adv
             .marks
             .iter()
@@ -1416,6 +1416,11 @@ impl World {
                     .flatten()
             })
             .collect();
+        if v.oak {
+            let (x, y) = crate::garden::OAK_SPOT;
+            let at = crate::map::cell_center(x as usize, y as usize);
+            blockers.push(crate::village::oak_blocker(at));
+        }
         self.room.set_blockers(blockers);
         // 2장 뿌리 문(0336): 기록이 문을 열었으면 칸도 튼다 — 마을을 새로 지을 때(`village`)뿐 아니라 장면 중에 열려도.
         if v.root_door {

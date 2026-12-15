@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 176] = [
+pub const LIST: [Entry; 178] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1460,6 +1460,20 @@ pub const LIST: [Entry; 176] = [
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_stone_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 텃밭: 어치의 도토리 심기",
+        desc: "돌아온 길머리(G-7)를 본 기록, 마을에서(0430). 텃밭(뿌리 길 오른쪽 아래)에서 말을 걸면 포포가 '선반의 도토리도 여기 심을 수 있어', 빈 칸의 씨앗 맨 앞이 어치의 도토리(씨앗은 안 든다). 심으면 다시 고를 수 없고, 뿌리 문으로 길머리에 나가면 선반의 도토리가 없다. 확인: 자세히 칸의 어린 참나무 그림이 칸 안에 드는지.",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_acorn_ready),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 텃밭: 어린 참나무",
+        desc: "어치의 도토리를 심어 다 자란 기록, 마을에서(0430). 첫 텃밭 칸에 작은 참나무 — 거두면 포포가 '이제 이 나무가 기억해 줄 거야', 텃밭 왼쪽에 정원 참나무를 닮은 어린 참나무가 선다(밑동은 막는다). 확인: 나무 뒤·앞으로 걸을 때 가려짐이 맞는지, 곁의 뿌리 길·꽃 자리와 겹치지 않는지.",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_acorn_ripe),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1885,6 +1899,23 @@ fn prep_c2_stone_done(p: &mut crate::profile::Profile) {
     if let Some(v) = crate::ventures::get("stone") {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
+    }
+}
+
+/// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.
+fn prep_c2_acorn_ready(p: &mut crate::profile::Profile) {
+    prep_c2_stone_done(p);
+    p.set(crate::lore::GARDEN_HOME_KEY);
+    hear_village_lines(p);
+}
+
+/// 어린 참나무(0430) 확인: 도토리를 첫 칸에 심어 다 자란 기록 — 거두면 마을에 선다.
+fn prep_c2_acorn_ripe(p: &mut crate::profile::Profile) {
+    use crate::garden::{grow, plant, Crop, GROW};
+    prep_c2_acorn_ready(p);
+    let _ = plant(p, 0, Crop::Acorn);
+    for _ in 0..GROW {
+        grow(p);
     }
 }
 

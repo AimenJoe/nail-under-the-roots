@@ -4975,6 +4975,9 @@ fn the_trailhead_shelf_gets_the_jays_acorn_and_doto_comes_home_once() {
     assert_ne!(meet(Folk::Rami, Some(HEAD), &w.adv.lore), Meet::GardenHome);
     assert!(acorn_on_shelf(HEAD, &w.adv.lore), "도토리는 남는다");
     assert!(!has(&at(GARDEN, &p), Folk::Rami));
+    // 마을 텃밭에 심으면(0430) 선반에서 사라진다.
+    crate::garden::plant(&mut p, 0, crate::garden::Crop::Acorn).unwrap();
+    assert!(!acorn_on_shelf(HEAD, &at(TRAILHEAD, &p).adv.lore));
 }
 
 /// 숨은 길(0429): 도랑 큰 물길 서쪽 끝의 땅속 물길 ↔ 나루 못 남서쪽 기슭 — 어느 쪽으로든 건너면 앱에 한 번 알린다.

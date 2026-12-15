@@ -485,9 +485,9 @@ pub fn garden_home_due(l: &Lore) -> bool {
     l.stage("stone") == Stage::Done && l.canopy_home() && !l.garden_home()
 }
 
-/// 길머리 선반에 어치의 도토리가 놓였나(G-7 — 방울과 돌을 읽으면 토리가 도토 편에 보낸다, 0426).
+/// 길머리 선반에 어치의 도토리가 놓였나(G-7 — 방울과 돌을 읽으면 토리가 도토 편에 보낸다, 0426). 마을 텃밭에 심으면 사라진다(0430).
 pub fn acorn_on_shelf(site: usize, l: &Lore) -> bool {
-    shelf_at(site, l) && l.stage("stone") == Stage::Done
+    shelf_at(site, l) && l.stage("stone") == Stage::Done && !l.acorn_planted
 }
 
 /// 길머리 선반 곁에 윗마을의 방울이 걸려 있나(C-8 — 승강대가 돌면 수수·도토가 들고 내려와 건다, 0414).
@@ -775,6 +775,8 @@ pub struct Lore {
     /// 돌아온 길머리(C-8, 0414)를 봤다.
     canopy_home: bool,
     garden_home: bool,
+    /// 어치의 도토리를 마을 텃밭에 심었다(0430 — 선반에서 사라진다).
+    acorn_planted: bool,
     daru_turn: bool,
 }
 
@@ -811,6 +813,7 @@ impl Lore {
         l.water_home = p.flag(WATER_HOME_KEY);
         l.canopy_home = p.flag(CANOPY_HOME_KEY);
         l.garden_home = p.flag(GARDEN_HOME_KEY);
+        l.acorn_planted = p.flag(crate::garden::KEY_ACORN);
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
     }
