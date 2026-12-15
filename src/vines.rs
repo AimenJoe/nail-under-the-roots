@@ -22,6 +22,10 @@ pub const WALL_MARK: char = '/';
 /// 가림막(두 기둥과 갈대 발).
 pub const SCREEN_MARK: char = '\\';
 
+/// 방울과 돌(G-6 `stone`, 0425): 참나무 뿌리 곁의 울리지 않는 방울과 긁힌 돌 — 읽을 것(`lore::READS[STONE]`)의 정원 글자.
+/// 물가 숲의 돌기둥(`wild::PILLAR_MARK`)과 같은 글자지만 읽을 것은 자리(`site`)로 가른다.
+pub const STONE_MARK: char = 'X';
+
 /// 무너진 돌담 틈(정원 지도에서만): 잠든 덩굴씨 — 세 곳의 씨앗을 다 심어야 깨어 자란다(그 전엔 무너진 돌이 막는다).
 pub const GAP_MARK: char = 'g';
 /// 덩굴 덫(0422, `regions.md` 정원 적 표): 볕 든 칸에서만 서고 그늘이 되면 눕는다 — 선 덫에 닿으면 감긴다. 정원 자리의 지도에서만

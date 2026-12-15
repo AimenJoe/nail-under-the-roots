@@ -30,7 +30,8 @@ pub use canopy::{
 pub use garden::{
     doto_chat as garden_doto_chat, handover as garden_handover, jay_end as garden_jay_end,
     jay_open as garden_jay_open, rami_chat as garden_rami_chat, sown as garden_sown,
-    tori_chat as garden_tori_chat, trail_open as garden_trail, yard_done as garden_yard,
+    stone as garden_stone, tori_chat as garden_tori_chat, trail_open as garden_trail,
+    yard_done as garden_yard,
 };
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,

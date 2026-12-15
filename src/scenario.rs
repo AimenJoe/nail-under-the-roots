@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 168] = [
+pub const LIST: [Entry; 169] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1404,6 +1404,13 @@ pub const LIST: [Entry; 168] = [
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
         prep: Some(prep_c2_jay_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 방울과 돌(G-6)",
+        desc: "라미가 씨앗길을 받아 적은 기록(`handover` 끝, 0425)으로 담 안 잔디 서쪽에서 — 동쪽(오른쪽으로 스무 칸, 조금 아래) 참나무 남서쪽 뿌리 곁에 울리지 않는 방울과 긁힌 돌이 반짝인다. 곁에서 버튼을 누르면 포포가 병의 물로 손을 적셔 짚고 장면 G-6: 포포가 \"길을 잃었다\"로 잘못 읽고, 가지 위의 토리가 바로잡고, 다시 읽는다. 끝에 카메라가 북쪽 담 위로. 걷는 지도(서쪽 끝 길목 → 지도)에는 바람 너머가 '봄'으로 바뀌고 정원 → 바람 너머 길이 그려진다(그 너머는 아직 없다). 확인: 돌이 풀 위에서 읽히는지, 장면 글이 창에 들어가는지, 틀린 읽기 → 바로잡기가 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
+        prep: Some(prep_c2_handover_done),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1790,6 +1797,14 @@ fn prep_c2_jay_done(p: &mut crate::profile::Profile) {
                 crate::ventures::finish(p, v);
             }
         }
+    }
+}
+
+/// 방울과 돌(0425) 확인: 건네받은 자리까지 다 끝낸 기록 — 참나무 뿌리 곁의 돌이 읽힌다.
+fn prep_c2_handover_done(p: &mut crate::profile::Profile) {
+    prep_c2_jay_done(p);
+    if let Some(v) = crate::ventures::get("handover") {
+        crate::ventures::finish(p, v);
     }
 }
 

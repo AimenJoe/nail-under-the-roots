@@ -48,7 +48,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 21] = [
+pub const VENTURES: [Venture; 22] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -266,6 +266,17 @@ pub const VENTURES: [Venture; 21] = [
         keeper: false,
         reveals: &[(BEYOND, Know::Rumor)],
         opens: &[],
+    },
+    // 방울과 돌(G-6, 0425): 건네받은 자리 뒤 참나무 뿌리 곁의 방울과 긁힌 돌을 읽으면 시작하고 그 자리에서 끝난다(`pillar`처럼) —
+    // "길은 사라진 게 아니다. 아직 닿지 못했을 뿐이다." 돌담 너머 씨앗길이 모이는 고개가 보이고 정원–바람 너머 길이 열린다.
+    Venture {
+        id: "stone",
+        site: GARDEN,
+        after: Some("handover"),
+        ends: None,
+        keeper: false,
+        reveals: &[(BEYOND, Know::Seen)],
+        opens: &["garden-beyond"],
     },
 ];
 

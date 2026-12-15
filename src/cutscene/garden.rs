@@ -13,6 +13,7 @@
 //! - `handover`: G-5 — 토리가 물러난 뒤 참나무 곁의 도토·토리에게 말을 걸었다(앱이 `handover`를 끝낸다). 라미가 받아 적고, 지도에
 //!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
 //! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
+//! - `stone`: G-6 — 참나무 뿌리 곁의 방울과 긁힌 돌을 포포가 읽었다(앱이 `stone`을 시작하고 끝낸다). 틀린 읽기를 토리가 바로잡는다(0425).
 //!
 //! 도토·포포·토리의 몸은 월드가 그린다(배우는 말만 한다 — 토리는 월드의 적).
 
@@ -245,6 +246,48 @@ pub fn handover(w: &World) -> Cutscene {
     scene(w, beats)
 }
 
+/// G-6 방울과 돌(`stone`, 0425): 참나무 뿌리 곁 — 포포가 울리지 않는 방울을 건드리고, 곁의 긁힌 돌을 잘못 읽고, 가지 위의 토리가
+/// 바로잡고, 다시 읽는다. 끝에 카메라가 돌담 위(북쪽)로 — 씨앗길이 모이는 먼 고개(바람 너머 = 봄). 앱이 읽기 끝에 `stone`을 시작하고
+/// 끝낸다. 먼 고개는 그림이 없어 말로만 — 오면 마지막 `pan` 자리에서 `cut_to`(그림 자리).
+pub fn stone(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Nail, Popo, Tori};
+    let wall = vec2(
+        w.wild_mark(crate::vines::STONE_MARK)
+            .unwrap_or(w.player.pos)
+            .x,
+        crate::map::TILE * 2.0,
+    );
+    scene(
+        w,
+        vec![
+            n(|s| s.garden6_n1),
+            s(Popo, Wo, |s| s.garden6_1),
+            s(Nail, N, |s| s.garden6_2),
+            s(Popo, N, |s| s.garden6_3),
+            n(|s| s.garden6_n2),
+            s(Popo, N, |s| s.garden6_4),
+            s(Popo, Wo, |s| s.garden6_5),
+            s(Tori, N, |s| s.garden6_6),
+            s(Popo, N, |s| s.garden6_7),
+            s(Tori, N, |s| s.garden6_8),
+            n(|s| s.garden6_n3),
+            s(Popo, N, |s| s.garden6_9),
+            s(Popo, H, |s| s.garden6_10),
+            s(Nail, N, |s| s.garden6_11),
+            s(Tori, N, |s| s.garden6_12),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: vec2(0.0, -1.0),
+            }),
+            // 그림 자리: 돌담 너머의 먼 고개.
+            pan(Some(wall), 1.6),
+            n(|s| s.garden6_n4),
+            pan(None, 1.2),
+        ],
+    )
+}
+
 /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로 — 둘을 번갈아).
 pub fn tori_chat(w: &World, turn: usize) -> Cutscene {
     use Face::Normal as N;
@@ -310,6 +353,37 @@ mod tests {
         assert!(who.len() >= 10, "{who:?}");
         assert!(!c.steps.iter().any(|st| matches!(st, Step::Illust(Some(_)))));
         assert_eq!(tori_chat(&w, 0).steps.len(), tori_chat(&w, 1).steps.len());
+    }
+
+    /// G-6(0425): 포포가 읽고 토리가 바로잡는다 — 처음은 포포, 끝 말은 토리, 마지막엔 카메라가 북쪽 담 위로 갔다 돌아온다.
+    #[test]
+    fn g6_tori_corrects_popos_reading() {
+        let w = World::wild(crate::wild::GARDEN, Some('2'));
+        let c = stone(&w);
+        let s = i18n::s();
+        let who: Vec<&str> = c
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Say { actor, .. } => Some(c.actors[*actor].name),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(who.first(), Some(&s.popo_name));
+        assert_eq!(who.last(), Some(&s.name_tori));
+        assert_eq!(who.iter().filter(|n| **n == s.name_tori).count(), 3);
+        let pans: Vec<Option<Vec2>> = c
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Pan { to, .. } => Some(*to),
+                _ => None,
+            })
+            .collect();
+        let up = pans[0].expect("담 위로");
+        let stone = w.wild_mark(crate::vines::STONE_MARK).unwrap();
+        assert!(up.y < stone.y - 100.0, "북쪽으로 {up:?}");
+        assert_eq!(pans.last(), Some(&None), "끝엔 플레이어에게");
     }
 
     /// G-1: 그림에서 시작하고 도토가 말한다.

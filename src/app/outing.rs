@@ -618,6 +618,19 @@ impl App {
             self.play(cutscene::water_pillar(&self.world));
             return;
         }
+        // 참나무 뿌리 곁의 방울과 돌(G-6, 0425): 읽으면 `stone`이 시작되고 그 자리에서 끝난다(바람 너머가 보이고 길이 열린다).
+        if read == crate::lore::STONE {
+            if let Some(v) = crate::ventures::get("stone") {
+                fresh |= crate::ventures::start(&mut self.profile, v);
+                fresh |= crate::ventures::finish(&mut self.profile, v);
+            }
+            self.sync_lore();
+            if fresh && self.recording() {
+                self.save_profile();
+            }
+            self.play(cutscene::garden_stone(&self.world));
+            return;
+        }
         // 마른 개울의 셋을 다 읽으면 `dry`가 끝난다(W-2 — 물은 사라진 게 아니라 딴 데로 간다).
         let dry = crate::lore::DRY.contains(&read);
         if dry

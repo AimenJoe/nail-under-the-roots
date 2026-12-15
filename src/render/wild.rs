@@ -737,6 +737,9 @@ pub(super) fn draw_reads(w: &World) {
             }
         } else if crate::lore::BLOOMS.contains(&i) {
             // 언덕 꽃(0354): 그림은 씨앗 자리의 자람이 맡는다(아래) — 반짝만.
+        } else if i == crate::lore::STONE {
+            // 참나무 뿌리 곁의 방울과 돌(G-6, 0425): 받은 그림(`garden.png`) — 읽기 전에도 그 자리에 있다(그냥 돌·풀).
+            draw_bell_stone(c);
         } else if i == crate::lore::PILLAR {
             // 못 바닥의 돌기둥(0374): 몸은 정렬 그리기(`Drawable::Pillar`) — 반짝만.
         } else if i == crate::lore::JAM {
@@ -3284,4 +3287,24 @@ fn draw_log_upright(c: Vec2, spin: f32) {
     draw_rectangle(c.x - ht, c.y - hl - 2.0, ht * 2.0, 4.0, LOG_BARK_DARK);
     draw_rectangle(c.x - ht + 1.0, c.y - hl - 1.0, ht * 2.0 - 2.0, 2.0, LOG_END);
     draw_rectangle(c.x - 1.0, c.y - hl - 1.0, 2.0, 2.0, LOG_RING);
+}
+
+/// 울리지 않는 방울과 긁힌 돌(G-6, 0425): 받은 그림 `art::GARDEN_BELL`(칸 바닥 = 발), 그림이 없으면 코드 대역 — 기운 방울 + 납작한 돌.
+/// 읽는 포포는 읽을 자리 서쪽(`READ_SIDE`)에 선다 — 그림을 동쪽으로 밀어 포포가 방울 곁에 서게(몸이 그림을 가리지 않게).
+fn draw_bell_stone(c: Vec2) {
+    let feet = c + vec2(t::READ_SIDE + 1.0, 6.0);
+    if crate::art::draw_garden_art(crate::art::GARDEN_BELL, feet, false) {
+        return;
+    }
+    const BRONZE: Color = Color::new(0.47, 0.55, 0.33, 1.0);
+    const STONE: Color = Color::new(0.66, 0.68, 0.70, 1.0);
+    const EDGE: Color = Color::new(0.20, 0.15, 0.18, 1.0);
+    draw_ellipse(feet.x + 5.0, feet.y - 4.0, 11.0, 5.0, 0.0, EDGE);
+    draw_ellipse(feet.x + 5.0, feet.y - 4.0, 10.0, 4.0, 0.0, STONE);
+    for k in 0..3 {
+        let x = feet.x + 1.0 + k as f32 * 3.0;
+        draw_rectangle(x, feet.y - 6.0 + k as f32, 2.0, 1.0, EDGE);
+    }
+    draw_circle(feet.x - 9.0, feet.y - 5.0, 5.0, EDGE);
+    draw_circle(feet.x - 9.0, feet.y - 5.0, 4.0, BRONZE);
 }

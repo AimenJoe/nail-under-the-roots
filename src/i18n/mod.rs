@@ -868,7 +868,7 @@ strings! {
     garden4_10,
     garden4_11,
     garden4_12,
-    garden4_feather_n, garden5_n0, garden5_1, garden5_2, garden5_3, garden5_4, garden5_5, garden5_n1, garden5_n2, garden5_6, garden5_7, garden5_n3, garden5_n4, garden5_8, garden5_9, garden5_10, tori_chat0, tori_chat1, tori_glance_n, rami_g0, rami_g1, doto_g2,
+    garden4_feather_n, garden5_n0, garden5_1, garden5_2, garden5_3, garden5_4, garden5_5, garden5_n1, garden5_n2, garden5_6, garden5_7, garden5_n3, garden5_n4, garden5_8, garden5_9, garden5_10, tori_chat0, tori_chat1, tori_glance_n, rami_g0, rami_g1, doto_g2, garden6_n1, garden6_1, garden6_2, garden6_3, garden6_n2, garden6_4, garden6_5, garden6_6, garden6_7, garden6_8, garden6_n3, garden6_9, garden6_10, garden6_11, garden6_12, garden6_n4,
     hill6_feather_n,
     water7_tooth_n,
     canopy5_ring_n,

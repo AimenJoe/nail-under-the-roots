@@ -63,7 +63,7 @@ pub struct Read {
     pub open: fn(&Lore) -> bool,
 }
 
-pub const READS: [Read; 13] = [
+pub const READS: [Read; 14] = [
     // 햇볕 언덕(`tracks`): 낯선 씨앗 셋(어귀·큰 풀밭·들판 가)과 맴도는 발자국.
     Read {
         id: "hill.seed.mouth",
@@ -149,6 +149,13 @@ pub const READS: [Read; 13] = [
         mark: crate::wild::PILLAR_MARK,
         open: |l| l.stage("beaver") == Stage::Done,
     },
+    // 참나무 뿌리 곁의 방울과 돌(`stone`, G-6 — 0425): 라미가 씨앗길을 받아 적은 뒤(`handover` 끝)에 읽힌다.
+    Read {
+        id: "garden.stone",
+        site: GARDEN,
+        mark: crate::vines::STONE_MARK,
+        open: |l| l.stage("handover") == Stage::Done,
+    },
 ];
 
 /// 맴도는 발자국(`READS` 번호): 읽으면 모모가 들판에 와 있다.
@@ -176,6 +183,8 @@ pub const DRY: [usize; 3] = [8, 9, 10];
 pub const JAM: usize = 11;
 /// 못 바닥의 돌기둥(`READS` 번호): 읽으면 `pillar`가 시작되고 끝난다(W-8 — 수관 마을이 보이고 물가–수관 뱃길이 열린다).
 pub const PILLAR: usize = 12;
+/// 참나무 뿌리 곁의 방울과 돌(`READS` 번호): 읽으면 `stone`이 시작되고 끝난다(G-6 — 바람 너머가 보이고 정원–바람 너머 길이 열린다).
+pub const STONE: usize = 13;
 
 pub fn find_key(id: &str) -> String {
     format!("c2.find.{id}")

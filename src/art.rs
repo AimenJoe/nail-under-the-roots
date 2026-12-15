@@ -483,10 +483,9 @@ pub const GARDEN_CELL: f32 = 48.0;
 /// 가림막(볕과 자람의 손잡이, 0415): 펴짐 · 걷힘(같은 기둥 — 같은 배율).
 pub const GARDEN_SCREEN_OPEN: u32 = 0;
 pub const GARDEN_SCREEN_ROLLED: u32 = 1;
-/// 씨앗 항아리 줄 · 문 덩굴(씨앗 굴 — 0419) · 울리지 않는 방울과 긁힌 돌(G-6 — 그 조각을 만들 때 붙인다).
+/// 씨앗 항아리 줄 · 문 덩굴(씨앗 굴 — 0419) · 울리지 않는 방울과 긁힌 돌(G-6, 0425 — 읽을 것 `lore::STONE`).
 pub const GARDEN_JARS: u32 = 2;
 pub const GARDEN_GATE: u32 = 3;
-#[allow(dead_code)]
 pub const GARDEN_BELL: u32 = 4;
 /// 칸마다 그림의 너비·키(외곽선 포함, `garden_ai.py`가 찍는다). `garden_cells_match_the_sheet`가 시트와 견준다.
 pub const GARDEN_SIZE: [(f32, f32); 5] = [

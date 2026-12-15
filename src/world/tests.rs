@@ -2091,6 +2091,40 @@ fn the_pillar_reads_after_the_beaver_and_shows_the_canopy() {
     assert!(p.flag(&crate::atlas::path_key("water-canopy")));
 }
 
+/// 방울과 돌(G-6, 0425): `handover`가 끝나야 읽히고(참나무 뿌리 곁의 걷는 땅), 읽으면 `stone`이 끝나 바람 너머가 보이고
+/// 정원–바람 너머 길이 열린다.
+#[test]
+fn the_bell_stone_reads_after_the_handover_and_shows_beyond() {
+    use crate::lore::{Lore, READS, STONE};
+    let mut p = crate::profile::Profile::default();
+    for id in ["trail", "yards", "jay"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let handover = crate::ventures::get("handover").unwrap();
+    crate::ventures::start(&mut p, handover);
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    w.adv.lore = Lore::of(&p);
+    assert_eq!(READS[STONE].site, crate::atlas::GARDEN);
+    let at = w.wild_mark(crate::vines::STONE_MARK).expect("정원의 돌");
+    assert!(!w.room.is_solid(at, 6.0), "뿌리 곁 걷는 땅");
+    let oak = w.wild_mark('O').unwrap();
+    assert!(at.distance(oak) < 6.0 * crate::map::TILE, "참나무 곁");
+    assert!(!(READS[STONE].open)(&w.adv.lore), "받아 적기 전엔");
+    assert!(w.reads_here().iter().all(|(i, _)| *i != STONE));
+    crate::ventures::finish(&mut p, handover);
+    w.adv.lore = Lore::of(&p);
+    assert!(w.reads_here().iter().any(|(i, _)| *i == STONE));
+    let stone = crate::ventures::get("stone").unwrap();
+    assert_eq!(stone.after, Some("handover"));
+    crate::ventures::start(&mut p, stone);
+    assert!(crate::ventures::finish(&mut p, stone));
+    let atlas = crate::atlas::Lore::of(&p);
+    assert!(atlas.know[crate::atlas::BEYOND] >= crate::atlas::Know::Seen);
+    assert!(p.flag(&crate::atlas::path_key("garden-beyond")));
+}
+
 /// 다루의 수(0373): 기록이 싸움(`beaver` 하는 중)이면 마당에 들어선 플레이어에게 깨어 통나무 밀기·돌진·나무 갉기·
 /// 꼬리 내리치기를 다 쓴다(가만히 서 있는 상대에게도 — 줄을 맞추러 걷는다).
 #[test]
