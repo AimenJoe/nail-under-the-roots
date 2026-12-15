@@ -331,6 +331,12 @@ impl App {
         if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
             self.world.adv.left_village = Some(self.village_state());
         }
+        // 수수가 단 주머니(S7b G4, 0412): C-6에서 기록이 바뀌면 바로 칸이 는다.
+        let pockets = crate::lore::charm_pockets(&self.profile);
+        if self.world.inv.pockets != pockets {
+            self.world.inv.pockets = pockets;
+            self.world.refresh_stats();
+        }
         // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
         self.world.sync_companion();
         // 한 번 한 수다는 런을 넘어 다시 하지 않는다(0357) — 기록이 정본, 월드는 사본만.

@@ -796,7 +796,8 @@ impl World {
         let gust = wild::gust(self.time);
         if gust > 0.0 && self.player.on_foot() && self.player.is_alive() {
             if let Some(d) = self.room.wind.as_ref().and_then(|w| w.at(self.player.pos)) {
-                self.player.pos += d * t::WIND_STRONG * gust * dt;
+                // 두두의 깃(0412)이면 절반만 밀린다.
+                self.player.pos += d * t::WIND_STRONG * gust * self.player.stats.wind * dt;
                 let r = self.player.radius();
                 self.room.resolve_circle(&mut self.player.pos, r);
             }
@@ -1805,13 +1806,15 @@ impl World {
                 s.kind,
                 K::Heavy | K::Emerge | K::Drill | K::DrillWall | K::Stomp | K::Burst
             );
+        // 다루의 이빨 조각(0412): 한 번에 두 배로 메운다.
+        let breaker = self.player.stats.breaker >= 2.0;
         let mut filled = Vec::new();
         for i in 0..sp.holes.len() {
             let at = sp.holes[i].at;
             if !s.shape.overlaps_circle(at, t::SEEP_HOLE_R) {
                 continue;
             }
-            if let Some(shut) = sp.plug(i, s.sp_key(), heavy) {
+            if let Some(shut) = sp.plug(i, s.sp_key(), heavy, breaker) {
                 filled.push((at, shut));
             }
         }
@@ -2106,7 +2109,7 @@ impl World {
         {
             let was = self.player.pos;
             let r = self.player.radius();
-            self.player.pos += d * t::STORK_GUST_PUSH * dt;
+            self.player.pos += d * t::STORK_GUST_PUSH * self.player.stats.wind * dt;
             if let Some(k) = self.keeper.as_ref().filter(|k| k.inside(was)) {
                 self.player.pos = k.hold(self.player.pos, r);
             }

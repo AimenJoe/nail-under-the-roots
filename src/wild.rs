@@ -3319,13 +3319,15 @@ impl Seeps {
 
     /// 타 하나가 구멍에 닿았다(`id` = 스윙 번호, `heavy`면 흙 둘). 이번에 막혔으면 `Some(true)`, 메우기만 했으면 `Some(false)`.
     /// 막힌 구멍·같은 스윙이 또 닿은 것은 `None`.
-    pub fn plug(&mut self, i: usize, id: u32, heavy: bool) -> Option<bool> {
+    /// `double`: 다루의 이빨 조각(0412) — 한 번에 두 배로 메운다.
+    pub fn plug(&mut self, i: usize, id: u32, heavy: bool, double: bool) -> Option<bool> {
         let h = self.holes.get_mut(i)?;
         if h.plugged() || (id != 0 && h.last == id) {
             return None;
         }
         h.last = id;
-        h.fill = (h.fill + if heavy { 2 } else { 1 }).min(t::SEEP_FILL);
+        let add = if heavy { 2 } else { 1 } * if double { 2 } else { 1 };
+        h.fill = (h.fill + add).min(t::SEEP_FILL);
         Some(h.plugged())
     }
 }

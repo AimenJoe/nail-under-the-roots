@@ -403,6 +403,10 @@ pub struct Stats {
     pub lives: u32,
     pub bargain: f32,
     pub charm_slots: usize,
+    /// 2장 주인 장신구(0412): 바람·날갯바람에 밀리는 배율, 부술 것에서 떨어질 확률·구멍 메우기 배율, 떨어진 것을 끄는 거리 배율.
+    pub wind: f32,
+    pub breaker: f32,
+    pub reach: f32,
 }
 
 impl Stats {
@@ -431,6 +435,9 @@ impl Stats {
         lives: 0,
         bargain: 1.0,
         charm_slots: 0,
+        wind: 1.0,
+        breaker: 1.0,
+        reach: 1.0,
     };
 
     /// 기본값에 장신구·큰 나무 재주(`talent`, 0246)·뿌리 심장을 더한다. 배율은 곱, 더하기는 합. 너무 극단으로 가지 않게 묶는다.
@@ -465,6 +472,9 @@ impl Stats {
             s.lives += m.lives;
             s.bargain *= m.bargain;
             s.charm_slots += m.charm_slots;
+            s.wind *= m.wind;
+            s.breaker *= m.breaker;
+            s.reach *= m.reach;
         }
         s.max_hp = (s.max_hp + root_hearts.min(crate::tuning::ROOT_HEART_MAX))
             .clamp(1, crate::tuning::MAX_HP_CAP);
@@ -512,6 +522,10 @@ pub struct Mods {
     pub lives: u32,
     pub bargain: f32,
     pub charm_slots: usize,
+    /// 2장 주인 장신구(0412): 바람 배율(두두의 깃), 부술 것·구멍 배율(다루의 이빨 조각), 줍는 거리 배율(까치 고리).
+    pub wind: f32,
+    pub breaker: f32,
+    pub reach: f32,
 }
 
 pub const NO_MODS: Mods = Mods {
@@ -539,6 +553,9 @@ pub const NO_MODS: Mods = Mods {
     lives: 0,
     bargain: 1.0,
     charm_slots: 0,
+    wind: 1.0,
+    breaker: 1.0,
+    reach: 1.0,
 };
 
 /// 장신구: 2칸. 얻는 곳은 상자·상점(맵 단계)·저널. 대부분 누구나 끼고, 모모 것(0142)·도토 것(0195)은 그 캐릭터 런에서만 나온다.
@@ -549,7 +566,8 @@ pub struct Charm {
     pub color: Color,
     /// 이 캐릭터의 런에서만 나온다(상자·가게·저널로 받은 것 모두, 0142). None = 누구나.
     pub only: Option<Character>,
-    /// 저널로 연다(0048): 받기 전에는 상자·가게에 없다.
+    /// 기록으로 연다 — 저널(0048) 또는 2장 주인이 물러난 뒤(`OWNER_CHARMS`, 0412): 받기 전에는 상자·가게에 없고,
+    /// 받은 뒤에는 런마다 가방에 들고 시작한다(`journal::owned_charms`).
     pub journal: bool,
 }
 
@@ -571,8 +589,20 @@ pub const SILK_KNOT: usize = 11;
 pub const MAPLE_SCARF: usize = 14;
 /// 콩깍지(저널 kongi_deep "문 너머로"의 보상, 0372).
 pub const BEAN_POD: usize = 24;
+/// 2장 주인의 것(0412, systems S7): 두두의 깃(언덕) · 다루의 이빨 조각(물가 숲) · 까치 고리(수관 마을).
+pub const STORK_FEATHER: usize = 27;
+pub const BEAVER_TOOTH: usize = 28;
+pub const MAGPIE_RING: usize = 29;
 
-pub static CHARMS: [Charm; 27] = [
+/// 주인 사건(`ventures`의 `keeper` 줄) → 물러난 뒤 남기는 장신구. 가졌는지는 기록의 함수 — 그 사건이 끝났으면 가졌다
+/// (`journal::has_charm`, 새 깃발 없음 — 0307 R41). 건네는 때는 그 주인의 끝 장면(`Step::GiveCharm`).
+pub const OWNER_CHARMS: [(&str, usize); 3] = [
+    ("stork", STORK_FEATHER),
+    ("beaver", BEAVER_TOOTH),
+    ("magpie", MAGPIE_RING),
+];
+
+pub static CHARMS: [Charm; 30] = [
     Charm {
         name: |s| s.c_shell,
         desc: |s| s.c_shell_desc,
@@ -914,6 +944,42 @@ pub static CHARMS: [Charm; 27] = [
         color: Color::new(0.86, 0.76, 0.56, 1.0),
         only: Some(Character::Kongi),
         journal: false,
+    },
+    // 두두의 깃(0412): 언덕의 주인이 남긴 깃 한 장 — 맴도는 바람·날갯바람에 절반만 밀린다.
+    Charm {
+        name: |s| s.c_stork,
+        desc: |s| s.c_stork_desc,
+        mods: Mods {
+            wind: 0.5,
+            ..NO_MODS
+        },
+        color: Color::new(0.94, 0.92, 0.86, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 다루의 이빨 조각(0412): 부술 것에서 무언가 나올 확률이 두 배, 솟는 구멍을 두 배로 메운다.
+    Charm {
+        name: |s| s.c_tooth,
+        desc: |s| s.c_tooth_desc,
+        mods: Mods {
+            breaker: 2.0,
+            ..NO_MODS
+        },
+        color: Color::new(0.95, 0.55, 0.18, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 까치 고리(0412): 떨어진 것이 두 배 먼 데서 끌려온다.
+    Charm {
+        name: |s| s.c_magpie,
+        desc: |s| s.c_magpie_desc,
+        mods: Mods {
+            reach: 2.0,
+            ..NO_MODS
+        },
+        color: Color::new(0.72, 0.76, 0.82, 1.0),
+        only: None,
+        journal: true,
     },
 ];
 

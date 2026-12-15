@@ -395,6 +395,9 @@ pub fn gate(w: &World) -> Cutscene {
         s(Daru, N, |s| s.water7_9),
         s(Miru, H, |s| s.water7_10),
         s(Daru, N, |s| s.water7_11),
+        // 주인의 것(0412): 다루가 갉다 빠진 이빨 조각.
+        n(|s| s.water7_tooth_n),
+        Beat::Do(Step::GiveCharm(crate::equipment::BEAVER_TOOTH)),
         n(|s| s.water7_n6),
         s(Momo, H, |s| s.water7_12),
         pan(None, 1.0),

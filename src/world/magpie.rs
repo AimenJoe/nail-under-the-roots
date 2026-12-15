@@ -295,7 +295,8 @@ impl World {
         }
         let r = self.player.radius();
         let from = self.player.pos;
-        self.player.pos += dir * t::MAGPIE_PUSH_SPEED * dt;
+        // 두두의 깃(0412)이면 절반만 밀린다.
+        self.player.pos += dir * t::MAGPIE_PUSH_SPEED * self.player.stats.wind * dt;
         self.room.sweep_circle(from, &mut self.player.pos, r);
         if (self.time * 20.0) as i32 % 3 == 0 {
             puff(

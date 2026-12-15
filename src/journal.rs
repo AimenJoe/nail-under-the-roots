@@ -1021,8 +1021,13 @@ fn grant(p: &mut Profile, r: Reward) {
 
 /// 저널로 받은 장신구인가. 깃발이 없어도 그 장신구를 주는 목표를 이미 받았으면 가진 것으로 친다:
 /// 목표의 보상을 나중에 장신구로 바꿔도(momo_deep, 0142) 옛 기록이 그대로 받는다.
+/// 2장 주인의 것(0412)은 그 주인 사건이 끝났으면 가졌다(`equipment::OWNER_CHARMS`).
 fn has_charm(p: &Profile, i: usize) -> bool {
-    p.flag(&key_charm(i)) || GOALS.iter().any(|g| g.reward == Charm(i) && g.claimed(p))
+    p.flag(&key_charm(i))
+        || GOALS.iter().any(|g| g.reward == Charm(i) && g.claimed(p))
+        || crate::equipment::OWNER_CHARMS
+            .iter()
+            .any(|&(v, c)| c == i && crate::ventures::done(p, v))
 }
 
 /// 저널로 받은 장신구(docs/decisions/0050): 받으면 바로 가방에, 그 뒤 런마다 들고 시작한다. 그 캐릭터가 낄 것만(0142).
@@ -1055,6 +1060,41 @@ pub fn charm_pool(p: &Profile, ch: crate::equipment::Character) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 2장 주인의 것(0412): 그 주인 사건이 끝나야 가졌고(런마다 가방에), 그 전엔 상자·가게에도 없다. 누구나 낀다.
+    #[test]
+    fn owner_charms_follow_their_keeper() {
+        use crate::equipment::{Character, OWNER_CHARMS};
+        let mut p = Profile::default();
+        for &(v, c) in &OWNER_CHARMS {
+            assert!(crate::equipment::CHARMS[c].journal, "{v}: 기록으로 연다");
+            for ch in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
+                assert!(!owned_charms(&p, ch).contains(&c), "{v}");
+                assert!(!charm_pool(&p, ch).contains(&c), "{v}");
+            }
+            let venture = crate::ventures::get(v).unwrap();
+            assert!(venture.keeper, "{v}: 주인 사건");
+            crate::ventures::start(&mut p, venture);
+            assert!(
+                !owned_charms(&p, Character::Mole).contains(&c),
+                "{v}: 하는 중엔 아직"
+            );
+            crate::ventures::finish(&mut p, venture);
+            for ch in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
+                assert!(owned_charms(&p, ch).contains(&c), "{v}");
+            }
+        }
+    }
 
     /// 들어 둔 부탁(들었고 아직 안 돌려줌)은 받을 것 바로 다음, 다른 하는 중인 목표보다 위에 온다. 부탁마다 목표가 하나씩 있다.
     #[test]

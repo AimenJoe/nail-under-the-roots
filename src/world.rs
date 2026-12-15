@@ -167,6 +167,8 @@ pub struct Inventory {
     pub charm_pool: Vec<usize>,
     /// 이 런의 길(상자·가게)에서 찾을 수 있는 무기(그 캐릭터 것 중 아직 없는 것, 0246). 앱이 기록에서 넣는다.
     pub road_weapons: Vec<usize>,
+    /// 기록이 더해 주는 장신구 칸(2장 S7b G4 — 수수가 단 주머니, 0412). 앱이 `lore::charm_pockets`로 넣고 `refresh_stats`가 더한다.
+    pub pockets: usize,
 }
 
 /// 런 통계(0169 R2): 저널 `stat.*`·튜토리얼 단계가 읽는 수. `app/run.rs`가 저장한다.
@@ -1171,6 +1173,8 @@ impl World {
         let ppos = self.player.pos;
         let mut got = Vec::new();
         let pull = t::LOOT_MAGNET_MAX_SPEED * dt;
+        // 까치 고리(0412): 끌려오는 거리가 늘어난다.
+        let magnet = t::LOOT_MAGNET_RADIUS * self.player.stats.reach;
         let room = &self.room;
         self.pickups.retain_mut(|p| {
             p.age += dt;
@@ -1180,7 +1184,7 @@ impl World {
             }
             let to = ppos - p.pos;
             let d = to.length();
-            if d < t::LOOT_MAGNET_RADIUS && d > 0.0 {
+            if d < magnet && d > 0.0 {
                 // 반딧불처럼 벽에 막힌다(0388) — 전에는 벽을 보지 않고 곧게 끌려와 한 칸 벽 너머의 무기가 벽을 뚫고 주워졌다.
                 let from = p.pos;
                 p.pos += to / d * pull.min(d);
@@ -1213,7 +1217,7 @@ impl World {
                     LootKind::Berry => bag.has_room(Consumable::Berry),
                     LootKind::Worm => bag.has_room(Consumable::Worm),
                 };
-            if !l.update(dt, ppos, can, room) {
+            if !l.update(dt, ppos, can, magnet, room) {
                 return true;
             }
             match l.kind {
@@ -1688,10 +1692,12 @@ impl World {
 
     /// 장신구·씨앗으로 능력치를 다시 계산한다.
     pub fn refresh_stats(&mut self) {
+        let mut m = self.player.talents.mods();
+        m.charm_slots += self.inv.pockets;
         self.player.set_stats(Stats::compute(
             &self.inv.charms,
             self.inv.root_hearts + self.inv.kept_hearts,
-            &self.player.talents.mods(),
+            &m,
         ));
     }
 

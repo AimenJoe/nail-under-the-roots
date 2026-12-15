@@ -550,6 +550,12 @@ pub fn record_lift_part(p: &mut Profile, n: u8) -> bool {
     ventures::stage(p, "lift") == Stage::Doing && ventures::pass_part(p, "lift", n)
 }
 
+/// 장신구 칸을 더해 주는 주머니(S7b G4, 0412): 수수가 새 승강대를 짓기 시작하는 장면(C-6)에서 가방에 단다 — 한 번,
+/// 조건 없이, 넷째는 없다. 기록의 함수라 1장의 런·실의 꿈에서도 셋이다(가방은 하나). 앱이 `World::inv.pockets`에 넣는다.
+pub fn charm_pockets(p: &Profile) -> usize {
+    usize::from(crate::ventures::stage(p, "lift") != crate::ventures::Stage::NotYet)
+}
+
 /// 승강 바구니를 타고 갈 곳(0411 — `boat_trip`의 틀): 가지 층의 틀 앞에서 · 오르는 바구니에서 · 꼭대기의 바구니에서.
 /// 첫 오름(`lift` 하는 중, 토막 0)은 오르는 바구니(T4)로, 지켜 낸 뒤(토막 1)는 꼭대기로. `lift`가 끝나면 바구니가
 /// 가지 층과 꼭대기를 오르내린다(`regions.md` 풀린 뒤 "새 바구니가 오르내린다").

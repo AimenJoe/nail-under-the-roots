@@ -464,6 +464,9 @@ pub enum Step {
     /// 첫 사용처는 2단계 보스 처치 컷씬(docs/decisions/0012). 그때까지 쓰는 스크립트가 없다.
     #[allow(dead_code)]
     Give(usize),
+    /// 장신구를 준다(equipment::CHARMS 번호) — 2장 주인이 물러난 뒤 남기는 것(0412). 앱이 가방에 넣고 획득 창을 띄운다.
+    /// 가졌는지는 기록의 함수(`journal::has_charm`)라 여기서는 창만.
+    GiveCharm(usize),
     Show {
         actor: usize,
         at: Vec2,
@@ -705,6 +708,10 @@ impl Cutscene {
                 w.inv.gifts.push(crate::world::Gift::Weapon(i));
                 true
             }
+            Step::GiveCharm(i) => {
+                w.inv.gifts.push(crate::world::Gift::Charm(i));
+                true
+            }
             Step::Show { actor, at } => {
                 self.actors[actor].pos = at;
                 self.actors[actor].visible = true;
@@ -869,6 +876,7 @@ impl Cutscene {
                 }
                 Step::Hide { actor } => self.actors[actor].visible = false,
                 Step::Give(i) => w.inv.gifts.push(crate::world::Gift::Weapon(i)),
+                Step::GiveCharm(i) => w.inv.gifts.push(crate::world::Gift::Charm(i)),
                 Step::Fade { to_clear, .. } => self.fade = if to_clear { 0.0 } else { 1.0 },
                 Step::Illust(il) => self.illust = il,
                 // 장치(0159)는 끝값만: 카메라는 잡아 둔 자리(또는 플레이어)로, 어둠은 그 값으로, 음악은 그대로.
@@ -2781,4 +2789,38 @@ pub fn story_preview(w: &World) -> Cutscene {
     steps.extend(half_ending_steps());
     steps.extend(true_ending_steps(true));
     Cutscene::new(story_actors(w), steps)
+}
+
+#[cfg(test)]
+mod owner_charm_tests {
+    use super::*;
+
+    fn charms_given(c: &Cutscene) -> Vec<usize> {
+        c.steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::GiveCharm(i) => Some(*i),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// 주인이 물러난 뒤의 장면(0412)이 그 주인의 장신구 하나를 건넨다 — 표(`OWNER_CHARMS`)와 같은 짝.
+    #[test]
+    fn keeper_end_scenes_hand_over_their_charm() {
+        use crate::equipment::{BEAVER_TOOTH, MAGPIE_RING, OWNER_CHARMS, STORK_FEATHER};
+        let w = World::wild(crate::wild::BOUGHS, Some('1'));
+        for (id, c) in [
+            ("stork", hill::stork_end(&w)),
+            ("beaver", water::gate(&w)),
+            ("magpie", canopy::magpie_bargain(&w)),
+        ] {
+            let want = OWNER_CHARMS.iter().find(|(v, _)| *v == id).unwrap().1;
+            assert_eq!(charms_given(&c), vec![want], "{id}");
+        }
+        assert_eq!(
+            [STORK_FEATHER, BEAVER_TOOTH, MAGPIE_RING],
+            OWNER_CHARMS.map(|(_, c)| c)
+        );
+    }
 }

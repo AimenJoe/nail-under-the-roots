@@ -22,7 +22,7 @@ from gear_ai import fatten, prep_g2 as blue_to_magenta  # noqa: E402
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 27                      # `equipment::CHARMS`의 줄 수
+COUNT = 30                      # `equipment::CHARMS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 원본 → (한 블록 px = 벗길 외곽선 굵기, 파란 바탕인가)
 SHEETS = {
@@ -34,6 +34,9 @@ SHEETS = {
     "misc_k3_v1.png": (14, False),
     # 콩이 셋(0372, 2026-12-10): 한 블록 10~11px.
     "charm_h5_v1.png": (10, False),
+    # 2장 주인 장신구(0412, 시트 H6 — 받음 2026-12-10, `docs/art/chapter-2-item-prompts.md`): 한 블록 8px. 다섯 가운데
+    # 앞 셋(두두·다루·까치)만 표에 있다 — 어치 깃·줄 타래는 잊힌 정원·바람 너머를 만들 때.
+    "charm_h6_v1.png": (8, False),
 }
 # 장신구 번호, 이름, 원본, 상자, 외곽선 안 키
 ITEMS = [
@@ -64,6 +67,9 @@ ITEMS = [
     (24, "beanpod", "charm_h5_v1.png", (36, 58, 305, 283), 11),
     (25, "wheel", "charm_h5_v1.png", (378, 36, 646, 305), 12),
     (26, "sandbag", "charm_h5_v1.png", (740, 36, 966, 305), 12),
+    (27, "stork", "charm_h6_v1.png", (24, 48, 184, 208), 12),
+    (28, "tooth", "charm_h6_v1.png", (248, 56, 368, 208), 12),
+    (29, "magpie", "charm_h6_v1.png", (432, 64, 592, 200), 10),
 ]
 
 

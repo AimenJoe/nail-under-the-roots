@@ -3721,6 +3721,64 @@ fn magpie_wing_pushes_away_from_the_nest() {
     assert_eq!(w.player.hp, hp, "다치지 않는다");
 }
 
+/// 두두의 깃(0412): 날갯바람에 절반만 밀린다.
+#[test]
+fn the_stork_feather_halves_the_wing_push() {
+    let push = |feather: bool| {
+        let mut w = magpie_world();
+        if feather {
+            w.inv.charms = vec![crate::equipment::STORK_FEATHER];
+            w.refresh_stats();
+        }
+        let nest = w.keeper.unwrap().nest;
+        w.player.pos = nest + vec2(0.0, 36.0);
+        w.player.prev_pos = w.player.pos;
+        let d0 = w.player.pos.distance(nest);
+        w.magpie_push(w.player.pos + vec2(10.0, 0.0));
+        for _ in 0..(t::MAGPIE_PUSH_TIME / t::TICK_DT) as usize + 2 {
+            tick_quiet_magpies(&mut w);
+        }
+        w.player.pos.distance(nest) - d0
+    };
+    let (bare, worn) = (push(false), push(true));
+    assert!(bare > 24.0, "깃 없이: {bare}");
+    assert!((worn - bare * 0.5).abs() < 4.0, "절반: {bare} → {worn}");
+}
+
+/// 수수가 단 주머니(S7b G4, 0412): 기록이 새 승강대를 시작했으면 칸이 셋, 그 전엔 둘 — 낀 것을 빼지 않고 칸만 는다.
+#[test]
+fn the_pocket_adds_a_third_charm_slot() {
+    let mut p = crate::profile::Profile::default();
+    assert_eq!(crate::lore::charm_pockets(&p), 0);
+    let lift = crate::ventures::get("lift").unwrap();
+    crate::ventures::start(&mut p, lift);
+    assert_eq!(crate::lore::charm_pockets(&p), 1);
+    crate::ventures::finish(&mut p, lift);
+    assert_eq!(crate::lore::charm_pockets(&p), 1, "넷째는 없다");
+    let mut w = World::wild(crate::wild::BOUGHS, Some('1'));
+    w.refresh_stats();
+    assert_eq!(w.player.stats.charm_slots(), crate::equipment::CHARM_SLOTS);
+    w.inv.pockets = crate::lore::charm_pockets(&p);
+    w.refresh_stats();
+    assert_eq!(
+        w.player.stats.charm_slots(),
+        crate::equipment::CHARM_SLOTS + 1
+    );
+}
+
+/// 다루의 이빨 조각(0412): 솟는 구멍을 한 번에 두 배로 메운다(센 타면 한 번에 막힌다).
+#[test]
+fn the_beaver_tooth_plugs_holes_twice_as_fast() {
+    let mut sp = crate::wild::Seeps::new(&[vec2(100.0, 100.0)]);
+    assert_eq!(sp.plug(0, 1, false, true), Some(false));
+    assert_eq!(sp.holes[0].fill, 2);
+    let mut sp = crate::wild::Seeps::new(&[vec2(100.0, 100.0)]);
+    assert_eq!(sp.plug(0, 1, true, true), Some(true), "센 타 한 번에");
+    let mut sp = crate::wild::Seeps::new(&[vec2(100.0, 100.0)]);
+    assert_eq!(sp.plug(0, 1, false, false), Some(false));
+    assert_eq!(sp.holes[0].fill, 1, "이빨 없이는 한 칸");
+}
+
 /// 땅에 닿은 잡동사니는 `MAGPIE_JUNK_KEEP` 동안 걸림돌이고, 그 뒤엔 사라진다.
 #[test]
 fn magpie_junk_blocks_for_a_while() {

@@ -353,6 +353,10 @@ pub fn magpie_bargain(w: &World) -> Cutscene {
             n(|s| s.canopy5_n4),
             s(Nail, Wo, |s| s.canopy5_16),
             s(Popo, H, |s| s.canopy5_17),
+            // 주인의 것(0412): "떨어진 건 우리 거"의 거꾸로 — 모리가 고리 하나를 떨군다.
+            n(|s| s.canopy5_ring_n),
+            s(Mori, N, |s| s.canopy5_18),
+            Beat::Do(Step::GiveCharm(crate::equipment::MAGPIE_RING)),
             pan(None, 1.0),
         ],
     )
@@ -382,6 +386,9 @@ pub fn lift_open(w: &World) -> Cutscene {
             n(|s| s.canopy6_n2),
             s(fix, N, |s| s.canopy6_7),
             s(cut, N, |s| s.canopy6_8),
+            // 장신구 셋째 칸(S7b G4, 0412): 수수가 가방에 주머니를 단다 — 칸은 기록의 함수(`lore::charm_pockets`).
+            s(Susu, N, |s| s.canopy6_pocket),
+            n(|s| s.canopy6_pocket_n),
             n(|s| s.canopy6_n3),
             s(Susu, D, |s| s.canopy6_9),
             Beat::Do(Step::Cue {

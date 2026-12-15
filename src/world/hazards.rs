@@ -657,7 +657,8 @@ impl World {
             if self.dream {
                 continue;
             }
-            let roll = rand::gen_range(0.0, 1.0);
+            // 다루의 이빨 조각(0412): 무언가 나올 확률이 두 배(종류 비율은 그대로).
+            let roll = rand::gen_range(0.0, 1.0) / self.player.stats.breaker;
             let kind = if roll < t::BREAK_SEED {
                 Some(LootKind::Seed)
             } else if roll < t::BREAK_SEED + t::BREAK_BERRY {

@@ -1443,6 +1443,8 @@ impl App {
         self.world.player.burrow_knot = knots.burrow_cd_mul();
         // 저널 보상(0048): 상자에서 나올 장신구. 통계 기준은 새 월드에서 0부터.
         self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
+        // 수수가 단 주머니(S7b G4, 0412): 장신구 칸 하나 더 — 기록에서.
+        self.world.inv.pockets = crate::lore::charm_pockets(&self.profile);
         self.tally = Tally::of(&self.world);
         self.journal_ready = crate::journal::ready_count(&self.profile);
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).

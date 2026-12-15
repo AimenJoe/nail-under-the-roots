@@ -298,6 +298,9 @@ pub fn stork_end(w: &World) -> Cutscene {
             n(|s| s.hill6_n5),
             s(Popo, H, |s| s.hill6_12),
             s(Momo, N, |s| s.hill6_13),
+            // 주인의 것(0412): 두두가 남긴 깃 한 장.
+            n(|s| s.hill6_feather_n),
+            Beat::Do(Step::GiveCharm(crate::equipment::STORK_FEATHER)),
         ])
         .collect();
     scene(w, beats)

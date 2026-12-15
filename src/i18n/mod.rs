@@ -825,6 +825,19 @@ strings! {
     canopy7_8,
     canopy7_n6,
     ia_lift,
+    // 주인 장신구 셋과 건네는 줄, 수수의 주머니(0412)
+    c_stork,
+    c_stork_desc,
+    c_tooth,
+    c_tooth_desc,
+    c_magpie,
+    c_magpie_desc,
+    hill6_feather_n,
+    water7_tooth_n,
+    canopy5_ring_n,
+    canopy5_18,
+    canopy6_pocket,
+    canopy6_pocket_n,
 }
 
 #[cfg(test)]
