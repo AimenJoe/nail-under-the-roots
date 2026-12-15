@@ -863,6 +863,27 @@ strings! {
     canopy8_5,
     canopy8_6,
     c2_canopy_susu,
+    // 잊힌 정원 G-1(0417): 돌담 앞 garden1_*, 담을 넘는 길 garden1_n5·10~12, 정원의 도토 doto_g*, 말풍선 ia_plant
+    garden1_n1,
+    garden1_n2,
+    garden1_1,
+    garden1_2,
+    garden1_n3,
+    garden1_3,
+    garden1_4,
+    garden1_5,
+    garden1_6,
+    garden1_n4,
+    garden1_7,
+    garden1_8,
+    garden1_9,
+    garden1_n5,
+    garden1_10,
+    garden1_11,
+    garden1_12,
+    doto_g0,
+    doto_g1,
+    ia_plant,
 }
 
 #[cfg(test)]

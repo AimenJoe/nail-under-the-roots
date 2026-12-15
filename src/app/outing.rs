@@ -221,6 +221,11 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::canopy_lift_top(&self.world));
         }
+        // 돌담 틈의 덩굴이 다 섰다(G-1 끝, 0417): 담을 넘는 길. 여기가 이어하기 자리다.
+        if v.id == "trail" {
+            self.save_progress(true);
+            self.play(cutscene::garden_sown(&self.world));
+        }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
             self.save_progress(true);
@@ -253,6 +258,20 @@ impl App {
         self.sync_lore();
         self.save_progress(true);
         self.play(cutscene::canopy_fall(&self.world));
+    }
+
+    /// 잊힌 정원의 돌담 어귀에 처음 섰다(G-1, 0417): `trail`을 먼저 적어 도토가 돌담 앞에 서게 하고(`STANDS`), 장면을 튼다.
+    pub(super) fn garden_arrive(&mut self) {
+        let Some(v) = crate::ventures::get("trail") else {
+            return;
+        };
+        if !crate::ventures::start(&mut self.profile, v) {
+            return;
+        }
+        self.sync_lore();
+        self.world.apply_facts();
+        self.save_progress(true);
+        self.play(cutscene::garden_trail(&self.world));
     }
 
     /// 가지 층 광장에 닿았다(C-2, 0406): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
@@ -417,6 +436,9 @@ impl App {
                 cutscene::canopy_susu_chat(&self.world, self.folk_n - 1)
             }
             Meet::DotoFirst => cutscene::canopy_knots_open(&self.world),
+            Meet::DotoChat if self.world.adv.region == Some(crate::wild::GARDEN) => {
+                cutscene::garden_doto_chat(&self.world)
+            }
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
             Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
             Meet::MagpieChat => {

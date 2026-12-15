@@ -13,6 +13,7 @@ use crate::world::{Cue, World};
 
 mod beat;
 mod canopy;
+mod garden;
 mod hill;
 mod prologue;
 mod water;
@@ -26,6 +27,7 @@ pub use canopy::{
     momo_chat as canopy_momo_chat, pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel,
     susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
 };
+pub use garden::{doto_chat as garden_doto_chat, sown as garden_sown, trail_open as garden_trail};
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
     charm_found as hill_charm_found, dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open,

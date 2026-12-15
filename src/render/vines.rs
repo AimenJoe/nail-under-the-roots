@@ -3,12 +3,14 @@
 //! 시드는 뒤 반은 마른 덩굴(아직 밟힌다 — 곧 꺼진다는 표), 자리를 잡기 전엔 씨앗 → 싹.
 //! 바닥(`draw_vine_ground`): 펴진 가림막의 그늘(해 그림자 색 `SUN_SHADE` — 다른 그림자와 같은 쪽·같은 진하기),
 //! 길이 될 도랑과 거기 엮여 자라는 덩굴 깔개, 벽이 될 덩굴씨의 흙 자리. 선 것(정렬 그리기): 가림막·덩굴 벽.
+//! 세 곳의 풀(`trail`, 0417 — `draw_trail`): 돌담 어귀의 풀 무더기 셋과 그 한가운데 씨앗, 꼬리표 꽂힌 심는 자리, 무너진 돌담 틈
+//! (무너진 돌 — 덩굴이 깨면 그 위로 씨앗 → 싹 → 깔개).
 
 use macroquad::prelude::*;
 
 use super::actors::OUTLINE;
 use crate::art;
-use crate::vines::{Screen, Vine, Vines};
+use crate::vines::{Screen, Seed, Sprig, Vine, Vines};
 use crate::world::World;
 
 const LEAF: Color = Color::new(0.36, 0.62, 0.26, 1.0);
@@ -24,6 +26,17 @@ const POLE_DARK: Color = Color::new(0.58, 0.40, 0.20, 1.0);
 const MAT: Color = Color::new(0.92, 0.85, 0.64, 1.0);
 const MAT_LINE: Color = Color::new(0.78, 0.68, 0.46, 1.0);
 const CORD: Color = Color::new(0.95, 0.78, 0.24, 1.0);
+const STONE: Color = Color::new(0.60, 0.57, 0.50, 1.0);
+const STONE_LIT: Color = Color::new(0.76, 0.73, 0.64, 1.0);
+const STONE_DARK: Color = Color::new(0.40, 0.37, 0.33, 1.0);
+const MOSS: Color = Color::new(0.42, 0.56, 0.28, 1.0);
+/// 세 곳의 풀: 언덕 띠풀(밝은 연두) · 물가 부들(짙은 초록 잎 + 갈색 이삭) · 수관 덩굴(청록 잎 + 말린 덩굴손).
+const GRASS: Color = Color::new(0.66, 0.80, 0.36, 1.0);
+const GRASS_TIP: Color = Color::new(0.90, 0.86, 0.52, 1.0);
+const REED: Color = Color::new(0.30, 0.52, 0.30, 1.0);
+const REED_HEAD: Color = Color::new(0.50, 0.32, 0.18, 1.0);
+const IVY: Color = Color::new(0.26, 0.56, 0.46, 1.0);
+const IVY_LIT: Color = Color::new(0.44, 0.74, 0.58, 1.0);
 
 /// 덩굴 빛: 자라는 중이면 초록, 선 채 시드는 중이면 자람만큼 짚으로 바랜다.
 fn vine_color(v: &Vine, base: Color, dry: Color) -> Color {
@@ -62,6 +75,26 @@ pub(super) fn draw_vine_ground(w: &World) {
     };
     for vine in &v.vines {
         let (x, y) = (vine.at.x - 8.0, vine.at.y - 8.0);
+        // 무너진 돌담 틈: 돌무더기, 깨면 그 위로 덩굴(도랑이 아니다).
+        if vine.gap {
+            draw_rubble(vine.at, vine.cell);
+            if !vine.asleep {
+                let look = vine_look(vine);
+                if !art::draw_garden_vine(look, vec2(vine.at.x, vine.at.y + 6.0), 1.0)
+                    && vine.grow > 0.0
+                {
+                    let n = (14.0 * vine.grow).round();
+                    rect(
+                        vine.at.x - n / 2.0,
+                        vine.at.y - n / 2.0,
+                        n,
+                        n,
+                        vine_color(vine, LEAF, STRAW),
+                    );
+                }
+            }
+            continue;
+        }
         if art::has_garden_vine_art() {
             if !vine.wall {
                 rect(x, y, 16.0, 16.0, TRENCH);
@@ -105,6 +138,116 @@ pub(super) fn draw_vine_ground(w: &World) {
         }
     }
     draw_shade(v);
+}
+
+/// 무너진 돌담 틈의 돌무더기(칸 하나): 칸마다 조금씩 다르게 쌓인 둥근 돌 셋 + 이끼.
+fn draw_rubble(at: Vec2, cell: (i32, i32)) {
+    let k = (cell.0 * 7 + cell.1 * 3).rem_euclid(4) as f32;
+    let stones = [
+        (at.x - 6.0 + k, at.y - 1.0, 7.0, 6.0),
+        (at.x + 1.0 - k * 0.5, at.y + 1.0, 6.0, 5.0),
+        (at.x - 3.0, at.y - 6.0 + k * 0.5, 6.0, 5.0),
+    ];
+    for &(x, y, w, h) in &stones {
+        rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, OUTLINE);
+    }
+    for &(x, y, w, h) in &stones {
+        rect(x, y, w, h, STONE);
+        rect(x, y, w - 1.0, 1.0, STONE_LIT);
+        rect(x, y + 1.0, 1.0, h - 2.0, STONE_LIT);
+        rect(x + 1.0, y + h - 1.0, w - 1.0, 1.0, STONE_DARK);
+    }
+    rect(stones[0].0 + 1.0, stones[0].1 + 4.0, 2.0, 1.0, MOSS);
+    rect(stones[2].0 + 3.0, stones[2].1, 2.0, 1.0, MOSS);
+}
+
+/// 세 곳의 풀 무더기 하나(씨앗 자리 `at` 둘레): 그 곳의 풀이 대여섯 포기.
+fn draw_tuft(at: Vec2, sprig: Sprig) {
+    const SPOTS: [(f32, f32); 6] = [
+        (-9.0, -3.0),
+        (-4.0, -7.0),
+        (5.0, -6.0),
+        (9.0, -1.0),
+        (-7.0, 4.0),
+        (6.0, 5.0),
+    ];
+    for &(dx, dy) in &SPOTS {
+        let (x, y) = ((at.x + dx).round(), (at.y + dy).round());
+        match sprig {
+            // 띠풀: 가는 잎 셋이 부채꼴로, 끝이 바랜다.
+            Sprig::Grass => {
+                rect(x - 2.0, y - 4.0, 1.0, 4.0, GRASS);
+                rect(x, y - 6.0, 1.0, 6.0, GRASS);
+                rect(x + 2.0, y - 4.0, 1.0, 4.0, GRASS);
+                rect(x, y - 7.0, 1.0, 1.0, GRASS_TIP);
+                rect(x - 2.0, y - 5.0, 1.0, 1.0, GRASS_TIP);
+            }
+            // 부들: 곧은 잎 둘과 갈색 이삭.
+            Sprig::Reed => {
+                rect(x - 1.0, y - 5.0, 1.0, 5.0, REED);
+                rect(x + 1.0, y - 8.0, 1.0, 8.0, REED);
+                rect(x, y - 10.0, 3.0, 4.0, OUTLINE);
+                rect(x + 1.0, y - 9.0, 1.0, 2.0, REED_HEAD);
+            }
+            // 덩굴: 바닥을 기는 잎 둘과 말린 덩굴손.
+            Sprig::Vine => {
+                rect(x - 3.0, y - 2.0, 3.0, 2.0, IVY);
+                rect(x + 1.0, y - 3.0, 3.0, 2.0, IVY);
+                rect(x - 2.0, y - 2.0, 1.0, 1.0, IVY_LIT);
+                rect(x + 2.0, y - 3.0, 1.0, 1.0, IVY_LIT);
+                rect(x, y - 5.0, 1.0, 2.0, IVY);
+                rect(x + 1.0, y - 6.0, 1.0, 1.0, IVY);
+            }
+        }
+    }
+}
+
+/// 세 곳의 풀(`trail`): 풀 무더기 셋(늘), 놓인 씨앗(줍는 것 표시와 함께), 꼬리표 꽂힌 심는 자리(심었으면 싹).
+pub(super) fn draw_trail(w: &World) {
+    let seeds = w.trail_seeds();
+    if seeds.is_empty() {
+        return;
+    }
+    for (k, ((at, st), sprig)) in seeds.iter().zip(Sprig::ALL).enumerate() {
+        draw_tuft(*at, sprig);
+        if *st != Seed::Lying {
+            continue;
+        }
+        let bob = ((w.time * 2.4 + k as f32).sin() * 1.0).round();
+        let feet = *at + vec2(0.0, 4.0);
+        super::props::draw_pickup_mark(feet, feet - vec2(0.0, 12.0), w.time, k as f32, false);
+        if !art::draw_garden_small(
+            art::GARDEN_SMALL_SEED + k as u32,
+            feet + vec2(0.0, bob - 2.0),
+        ) {
+            rect(at.x - 3.0, at.y - 4.0 + bob, 6.0, 5.0, OUTLINE);
+            rect(at.x - 2.0, at.y - 3.0 + bob, 4.0, 3.0, GRASS_TIP);
+        }
+    }
+    for (k, (at, st)) in w.trail_beds().iter().enumerate() {
+        // 파인 흙(받은 그림의 심는 자리), 그 뒤에 꽂힌 꼬리표.
+        if !art::draw_garden_vine(art::GARDEN_VINE_SPOT, *at + vec2(0.0, 6.0), 1.0) {
+            rect(at.x - 6.0, at.y + 1.0, 12.0, 5.0, SOIL);
+        }
+        if *st == Seed::Planted {
+            art::draw_garden_vine(art::GARDEN_VINE_SEED, *at + vec2(0.0, 5.0), 1.0);
+        }
+        let tag = *at + vec2(-5.0, 1.0);
+        if !art::draw_garden_small(art::GARDEN_SMALL_TAG + k as u32, tag) {
+            rect(tag.x - 4.0, tag.y - 10.0, 8.0, 10.0, OUTLINE);
+            rect(tag.x - 3.0, tag.y - 9.0, 6.0, 8.0, MAT);
+        }
+        // 들고 있는 씨앗의 자리면 꼬리표 위에 반짝임(어디에 심을지).
+        if *st == Seed::Carried {
+            super::props::draw_pickup_mark(
+                *at + vec2(0.0, 4.0),
+                tag - vec2(0.0, 16.0),
+                w.time,
+                k as f32,
+                true,
+            );
+        }
+    }
 }
 
 /// 펴진 가림막의 그늘(칸마다 한 번 — 겹쳐도 진해지지 않는다). 접고 펴는 동안 옅어지거나 짙어진다.

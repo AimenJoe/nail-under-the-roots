@@ -474,6 +474,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     if ground {
         super::wild::draw_basins(w);
         super::vines::draw_vine_ground(w);
+        super::vines::draw_trail(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {

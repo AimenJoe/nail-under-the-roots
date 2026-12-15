@@ -186,6 +186,8 @@ pub enum AdvEvent {
     CanopyArrive,
     /// 가지 층 광장에 닿았다(C-2, 0406 — `fall`은 끝, `quarrel`은 아직): 앱이 `quarrel`을 시작하고 다투는 마을 장면을 튼다.
     CanopyPlaza,
+    /// 잊힌 정원의 돌담 어귀에 처음 섰다(G-1, 0417 — 수관을 다 풀었고 `trail`은 아직): 앱이 `trail`을 시작하고 장면을 튼다.
+    GardenArrive,
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
@@ -237,6 +239,8 @@ pub enum Interact {
     Boat,
     /// 승강 바구니(0411, `lore::lift_trip`): 가지 층의 틀 앞·꼭대기의 바구니에서 타고 오르내린다.
     Lift,
+    /// 잊힌 정원의 꼬리표 자리(`trail`, 0417 — `vines::Sprig` 번호): 들고 있는 맞는 씨앗을 심는다.
+    Plant(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -734,6 +738,9 @@ impl World {
             }
             if self.lift_near().is_some() {
                 return Some(Interact::Lift);
+            }
+            if let Some(i) = self.bed_near() {
+                return Some(Interact::Plant(i));
             }
             return None;
         }

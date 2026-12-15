@@ -26,6 +26,8 @@ pub enum Fact {
     NestSeen,
     /// 새 승강 바구니의 첫 오름을 지켜 내고 꼭대기에 닿았다(수관 마을 `lift` 끝, C-7, 0411).
     Summit,
+    /// 세 곳의 씨앗을 다 심어 돌담 틈의 덩굴이 담을 넘는 길이 됐다(잊힌 정원 `trail` 끝, G-1, 0417).
+    Sown,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -46,7 +48,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 17] = [
+pub const VENTURES: [Venture; 18] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -222,6 +224,17 @@ pub const VENTURES: [Venture; 17] = [
         keeper: false,
         reveals: &[(GARDEN, Know::Seen)],
         opens: &["canopy-garden"],
+    },
+    // 4. 잊힌 정원(M7, 0417): 돌담 어귀에 처음 서면 G-1 — 세 곳의 풀 무더기에서 씨앗을 줍고 꼬리표 자리에 맞게 심으면 돌담
+    // 틈에 덩굴 길이 자란다(다 서면 `Fact::Sown`).
+    Venture {
+        id: "trail",
+        site: GARDEN,
+        after: Some("lift"),
+        ends: Some(Fact::Sown),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
     },
 ];
 

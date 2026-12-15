@@ -347,6 +347,7 @@ impl App {
                 AdvEvent::Banter(id) => self.banter_said(id),
                 AdvEvent::SeepOpen => self.seep_open(),
                 AdvEvent::CanopyArrive => self.canopy_arrive(),
+                AdvEvent::GardenArrive => self.garden_arrive(),
                 AdvEvent::CanopyPlaza => self.canopy_plaza(),
                 // 나룻배로 댈 곳에 내렸다(0369): 발자국 "다섯 말뚝"의 기록.
                 AdvEvent::Docked(i) => self.docked(i),
@@ -513,6 +514,8 @@ impl App {
             Interact::Exit => self.world.use_exit(),
             // 새 승강대(0411): 가지 층 ↔ 꼭대기.
             Interact::Lift => self.world.use_lift(),
+            // 잊힌 정원(0417): 들고 있는 맞는 씨앗을 꼬리표 자리에.
+            Interact::Plant(i) => self.world.plant(i),
             // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
             Interact::Meet(who) => self.meet_folk(who),
             Interact::Read(i) => self.world.begin_read(i),
@@ -1257,6 +1260,7 @@ impl App {
             Interact::Boat if self.world.aboard => s.ia_moor,
             Interact::Boat => s.ia_board,
             Interact::Lift => s.ia_lift,
+            Interact::Plant(_) => s.ia_plant,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

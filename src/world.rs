@@ -301,6 +301,10 @@ pub struct World {
     pub sluices: Option<crate::wild::Sluices>,
     /// 볕과 자람(0415 — `vines::Vines`): 잊힌 정원의 가림막과 덩굴씨. 막는 덩굴 칸은 `World::wild_walls`.
     pub vines: Option<crate::vines::Vines>,
+    /// 세 곳의 씨앗(`trail`, 0417 — `vines::Sowing`): 정원 지도에서만. 끝난 뒤 다시 지으면 다 심은 채(`World::sync_sowing`).
+    pub sowing: Option<crate::vines::Sowing>,
+    /// 이 월드에서 `GardenArrive`(G-1)를 냈다 · `Fact::Sown`을 냈다(한 번씩).
+    pub garden_told: bool,
     /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
     pub creek: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
@@ -501,6 +505,8 @@ impl World {
             seeps: None,
             sluices: None,
             vines: None,
+            sowing: None,
+            garden_told: false,
             creek: None,
             boat_isle: false,
             pond: None,
@@ -642,6 +648,7 @@ impl World {
             self.seep_tick(dt, &mut deaths);
             self.sluice_tick(dt);
             self.vine_tick(dt);
+            self.sow_tick();
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);
@@ -654,6 +661,7 @@ impl World {
         self.air_falls(dt);
         self.canopy_tick();
         self.plaza_tick();
+        self.garden_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

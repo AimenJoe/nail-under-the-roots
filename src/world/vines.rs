@@ -1,12 +1,17 @@
 //! 볕과 자람(잊힌 정원, 0415)의 월드 쪽: 가림막을 치면 접히고 펴지고, 덩굴은 볕·그늘대로 자라고 시든다(규칙 `vines.rs`).
 //! 덩굴이 서거나 누워 막는 칸이 바뀌면 막는 자리를 다시 짓고(`wild_walls`), 새로 막힌 칸 위의 몸은 가까운 땅으로 민다
 //! (`systems.md` S5 "위에 선 것은 가까운 땅으로").
+//! 세 곳의 풀(`trail`, 0417): 돌담 어귀에 처음 서면 G-1(`GardenArrive`), 무더기의 씨앗은 닿으면 줍고(`sow_tick`), 꼬리표 자리에서
+//! 버튼으로 심는다(`plant`). 셋 다 심으면 돌담 틈의 덩굴씨가 깨고, 다 서면 `Fact::Sown`(`trail` 끝).
 
 use super::*;
+use crate::map::cell_center;
 
 /// 자라난 덩굴 잎 부스러기·시든 덩굴의 마른 짚.
 const LEAF: Color = Color::new(0.62, 0.86, 0.38, 1.0);
 const STRAW: Color = Color::new(0.86, 0.76, 0.46, 1.0);
+/// 심을 때 튀는 흙.
+const SOIL: Color = Color::new(0.50, 0.36, 0.22, 1.0);
 
 impl World {
     /// 한 틱: 자라고 시들고, 막는 칸이 바뀌면 그 칸 위의 것을 민다.
@@ -17,6 +22,15 @@ impl World {
         let step = v.tick(dt);
         if step.rose.is_empty() && step.fell.is_empty() {
             return;
+        }
+        // 돌담 틈의 덩굴이 다 섰다: 담을 넘는 길(`trail` 끝 — 하는 중일 때 한 번).
+        if v.gap_open()
+            && step.rose.iter().any(|&i| v.vines[i].gap)
+            && self.adv.lore.stage("trail") == crate::ventures::Stage::Doing
+        {
+            self.adv.events.push(crate::adventure::AdvEvent::Venture(
+                crate::ventures::Fact::Sown,
+            ));
         }
         // 새로 막는 칸: 선 벽 · 누운 길(도랑).
         let closed: Vec<Vec2> = step
@@ -91,6 +105,171 @@ impl World {
         }
     }
 
+    /// 정원의 씨앗을 기록에 맞춘다(`apply_facts`): 정원 지도에서만, `trail`이 끝났으면 다 심은 채 · 돌담 틈은 다 자란 채.
+    pub(super) fn sync_sowing(&mut self) {
+        if self.adv.region != Some(crate::wild::GARDEN) {
+            self.sowing = None;
+            return;
+        }
+        if self.adv.lore.stage("trail") == crate::ventures::Stage::Done {
+            self.sowing = Some(crate::vines::Sowing::sown());
+            if self.vines.as_mut().is_some_and(|v| v.wake_gap(true)) {
+                self.wild_walls();
+            }
+        } else if self.sowing.is_none() {
+            self.sowing = Some(crate::vines::Sowing::new());
+        }
+    }
+
+    /// 잊힌 정원(G-1, 0417): 수관을 다 풀었고 `trail`은 아직인데 돌담 어귀(담 서쪽)에 둘레를 볼 틈만큼 서 있으면 `GardenArrive` 한 번.
+    pub(super) fn garden_tick(&mut self) {
+        use crate::ventures::Stage;
+        if self.garden_told
+            || self.adv.region != Some(crate::wild::GARDEN)
+            || self.adv.place != Place::Wild
+            || self.adv.fade.is_some()
+        {
+            return;
+        }
+        let l = &self.adv.lore;
+        let outside = self.gap_x().is_some_and(|x| self.player.pos.x < x);
+        if l.stage("trail") == Stage::NotYet
+            && l.stage("lift") == Stage::Done
+            && outside
+            && self.time - self.here_since > t::CANOPY_ARRIVE_WAIT
+        {
+            self.garden_told = true;
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::GardenArrive);
+        }
+    }
+
+    /// 돌담 틈의 서쪽 끝(px) — 담 밖(어귀)인가를 가른다.
+    fn gap_x(&self) -> Option<f32> {
+        let v = self.vines.as_ref()?;
+        v.vines
+            .iter()
+            .filter(|vi| vi.gap)
+            .map(|vi| vi.at.x - 8.0)
+            .reduce(f32::min)
+    }
+
+    /// 돌담 틈의 한가운데(장면의 카메라).
+    pub fn trail_gap(&self) -> Option<Vec2> {
+        let v = self.vines.as_ref()?;
+        let gap: Vec<Vec2> = v.vines.iter().filter(|vi| vi.gap).map(|vi| vi.at).collect();
+        (!gap.is_empty()).then(|| gap.iter().sum::<Vec2>() / gap.len() as f32)
+    }
+
+    /// `trail`을 하는 중인가(씨앗을 줍고 심는 때).
+    fn sowing_now(&self) -> bool {
+        self.adv.region == Some(crate::wild::GARDEN)
+            && self.adv.lore.stage("trail") == crate::ventures::Stage::Doing
+    }
+
+    /// 무더기 한가운데 놓인 씨앗(`Sprig` 차례): 그 자리와 아직 놓여 있나.
+    pub fn trail_seeds(&self) -> Vec<(Vec2, crate::vines::Seed)> {
+        let Some(s) = self.sowing.as_ref() else {
+            return Vec::new();
+        };
+        crate::vines::TRAIL_SEEDS
+            .iter()
+            .zip(s.seeds)
+            .map(|(&(x, y), st)| (cell_center(x, y), st))
+            .collect()
+    }
+
+    /// 꼬리표가 꽂힌 심는 자리(`Sprig` 차례).
+    pub fn trail_beds(&self) -> Vec<(Vec2, crate::vines::Seed)> {
+        let Some(s) = self.sowing.as_ref() else {
+            return Vec::new();
+        };
+        crate::vines::TRAIL_BEDS
+            .iter()
+            .zip(s.seeds)
+            .map(|(&(x, y), st)| (cell_center(x, y), st))
+            .collect()
+    }
+
+    /// 무더기의 씨앗에 닿으면 줍는다(`trail` 하는 중).
+    pub(super) fn sow_tick(&mut self) {
+        if !self.sowing_now() || !self.player.is_alive() {
+            return;
+        }
+        let p = self.player.pos;
+        let took: Vec<(usize, Vec2)> = self
+            .trail_seeds()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (q, st))| {
+                *st == crate::vines::Seed::Lying && q.distance(p) < t::SOW_PICK_R
+            })
+            .map(|(i, (q, _))| (i, q))
+            .collect();
+        for (i, q) in took {
+            if self.sowing.as_mut().is_some_and(|s| s.take(i)) {
+                self.juice.audio.play(sfx::Id::Pickup);
+                self.juice
+                    .fx
+                    .push(super::fx::glint(q + vec2(0.0, -4.0), LEAF, 0.5));
+            }
+        }
+    }
+
+    /// 들고 있는 씨앗을 심을 꼬리표 자리 곁이면 그 번호(말풍선·버튼 `Interact::Plant`).
+    pub fn bed_near(&self) -> Option<usize> {
+        if !self.sowing_now() {
+            return None;
+        }
+        let p = self.player.pos;
+        self.trail_beds()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (q, st))| {
+                *st == crate::vines::Seed::Carried && q.distance(p) < t::INTERACT_RADIUS
+            })
+            .min_by(|a, b| a.1 .0.distance(p).total_cmp(&b.1 .0.distance(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// 꼬리표 자리 `i`에 심는다: 흙이 튀고, 셋째면 돌담 틈의 덩굴씨가 깬다(볕에서 `VINE_GROW` 뒤 길 — 다 서면 `Fact::Sown`).
+    pub fn plant(&mut self, i: usize) {
+        if !self.sowing_now() || !self.sowing.as_mut().is_some_and(|s| s.plant(i)) {
+            return;
+        }
+        let Some(&(x, y)) = crate::vines::TRAIL_BEDS.get(i) else {
+            return;
+        };
+        let at = cell_center(x, y);
+        self.juice.audio.play(sfx::Id::Burrow);
+        clods(&mut self.juice.fx, at, 4, SOIL, 40.0);
+        if self.sowing.as_ref().is_some_and(|s| s.done()) {
+            if let Some(v) = self.vines.as_mut() {
+                v.wake_gap(false);
+            }
+            self.juice.audio.play(sfx::Id::Unbind);
+        }
+    }
+
+    /// 포포가 앞서 가는 볼거리(`trail` 하는 중): 아직 놓인 씨앗, 들고 있는 씨앗의 꼬리표 자리.
+    pub(super) fn sowing_sights(&self) -> Vec<Vec2> {
+        if !self.sowing_now() {
+            return Vec::new();
+        }
+        use crate::vines::Seed;
+        self.trail_seeds()
+            .into_iter()
+            .filter(|(_, st)| *st == Seed::Lying)
+            .chain(
+                self.trail_beds()
+                    .into_iter()
+                    .filter(|(_, st)| *st == Seed::Carried),
+            )
+            .map(|(q, _)| q)
+            .collect()
+    }
+
     /// 막는 자리(`wild_walls`): 막는 덩굴 칸 + 가림막의 두 기둥 발.
     pub(super) fn vine_walls(&self) -> Vec<Rect> {
         let Some(v) = self.vines.as_ref() else {
@@ -149,5 +328,71 @@ mod tests {
         run(&mut w, 0.4);
         assert_ne!(w.player.pos, path[0]);
         assert!(!w.room.is_solid(w.player.pos, 5.0), "밀려난 자리는 땅");
+    }
+
+    /// 세 곳의 풀(0417): 수관을 다 풀고 돌담 어귀에 서면 `GardenArrive` 한 번. `trail`을 하는 중이면 씨앗을 줍고(닿으면),
+    /// 들고 있는 씨앗의 꼬리표 자리에서만 심기가 뜨고, 셋 다 심으면 돌담 틈이 4초 뒤 길 — `Fact::Sown` 한 번.
+    #[test]
+    fn three_seeds_planted_open_the_wall_and_end_the_trail() {
+        use crate::adventure::{AdvEvent, Interact};
+        use crate::lore::Lore;
+        use crate::ventures::{self, Fact};
+        let mut p = crate::profile::Profile::default();
+        for id in ["lift"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        let mut w = World::wild(crate::wild::GARDEN, Some('1'));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        let gap = w.trail_gap().expect("돌담 틈");
+        assert!(w.room.is_solid(gap, 5.0), "심기 전엔 무너진 돌이 막는다");
+        for _ in 0..((t::CANOPY_ARRIVE_WAIT + 0.5) / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        let told = |w: &World, e: AdvEvent| w.adv.events.iter().filter(|x| **x == e).count();
+        assert_eq!(told(&w, AdvEvent::GardenArrive), 1);
+        // 앱이 `trail`을 시작한다 → 도토가 돌담 앞에.
+        ventures::start(&mut p, ventures::get("trail").unwrap());
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        assert!(w
+            .folk_here()
+            .iter()
+            .any(|(f, _)| *f == crate::lore::Folk::Doto));
+        let beds: Vec<Vec2> = w.trail_beds().iter().map(|b| b.0).collect();
+        w.player.pos = beds[0];
+        assert_ne!(
+            w.interactable(),
+            Some(Interact::Plant(0)),
+            "들지 않은 씨앗은 못 심는다"
+        );
+        for (i, (q, _)) in w.trail_seeds().into_iter().enumerate() {
+            w.player.pos = q;
+            w.sow_tick();
+            assert_eq!(w.sowing.unwrap().seeds[i], crate::vines::Seed::Carried);
+        }
+        for (i, b) in beds.iter().enumerate() {
+            w.player.pos = *b;
+            assert_eq!(w.interactable(), Some(Interact::Plant(i)));
+            w.plant(i);
+        }
+        assert!(w.sowing.unwrap().done());
+        w.player.pos = beds[1];
+        w.adv.events.clear();
+        run(&mut w, t::VINE_GROW + 0.1);
+        assert!(!w.room.is_solid(gap, 5.0), "덩굴 길이 섰다");
+        assert_eq!(told(&w, AdvEvent::Venture(Fact::Sown)), 1);
+        // 끝난 뒤 다시 지은 정원은 길이 서 있는 채.
+        ventures::finish(&mut p, ventures::get("trail").unwrap());
+        let mut again = World::wild(crate::wild::GARDEN, Some('1'));
+        again.adv.lore = Lore::of(&p);
+        again.apply_facts();
+        assert!(!again.room.is_solid(gap, 5.0));
+        assert!(again
+            .folk_here()
+            .iter()
+            .all(|(f, _)| *f != crate::lore::Folk::Doto));
     }
 }

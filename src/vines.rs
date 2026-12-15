@@ -5,6 +5,10 @@
 //!
 //! 지도 글자는 정원 지도에서만 이 뜻이다(`wild::GARDEN` — 다른 지도에는 없는 글자). 가림막은 처음에 펴져 있고, 걷힌 채 시작하는 것은
 //! 지역마다 표(`ROLLED`)로. 순수 규칙 — 월드는 `world/vines.rs`가 얹고, 그림은 `render/vines.rs`.
+//!
+//! 세 곳의 풀(`trail`, 0417): 돌담 어귀에 언덕 띠풀·물가 부들·수관 덩굴이 돋은 무더기가 있고, 그 한가운데 씨앗(`TRAIL_SEEDS`).
+//! 돌담 문 앞의 파인 흙 셋에는 꼬리표가 꽂혀 있다(`TRAIL_BEDS` — 꼬리표의 무늬가 어느 곳의 씨앗인지 말한다, 자리 차례는 무더기와
+//! 다르다). 맞는 씨앗을 다 심으면 무너진 돌담 틈(`GAP_MARK` — 정원 지도에서만)의 잠든 덩굴씨가 깨어 볕에서 자라 담을 넘는 길이 된다.
 
 use macroquad::prelude::*;
 
@@ -17,6 +21,91 @@ pub const PATH_MARK: char = '"';
 pub const WALL_MARK: char = '/';
 /// 가림막(두 기둥과 갈대 발).
 pub const SCREEN_MARK: char = '\\';
+
+/// 무너진 돌담 틈(정원 지도에서만): 잠든 덩굴씨 — 세 곳의 씨앗을 다 심어야 깨어 자란다(그 전엔 무너진 돌이 막는다).
+pub const GAP_MARK: char = 'g';
+
+/// 세 곳의 풀(`trail`): 언덕 띠풀 · 물가 부들 · 수관 덩굴. 번호가 꼬리표·씨앗 그림의 차례(`art::GARDEN_SMALL_*`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sprig {
+    Grass,
+    Reed,
+    Vine,
+}
+
+impl Sprig {
+    pub const ALL: [Sprig; 3] = [Sprig::Grass, Sprig::Reed, Sprig::Vine];
+}
+
+/// 씨앗이 놓인 무더기의 한가운데(정원 지도 칸, `Sprig` 차례): 띠풀은 북쪽, 부들은 서쪽 야영 자리 곁, 덩굴은 남쪽.
+pub const TRAIL_SEEDS: [(usize, usize); 3] = [(5, 11), (4, 24), (15, 30)];
+/// 꼬리표가 꽂힌 심는 자리(`Sprig` 차례): 돌담 문 앞 위에서부터 덩굴 · 부들 · 띠풀 — 무더기와 거꾸로라 꼬리표를 읽어야 한다.
+pub const TRAIL_BEDS: [(usize, usize); 3] = [(18, 22), (18, 19), (18, 16)];
+
+/// 씨앗 하나의 자리.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seed {
+    /// 무더기 속에 놓여 있다.
+    Lying,
+    /// 주워 들었다.
+    Carried,
+    /// 맞는 자리에 심었다.
+    Planted,
+}
+
+/// 세 곳의 씨앗(`trail`): 줍고 심는다. 다 심으면 돌담 틈의 덩굴이 깬다(`Vines::wake_gap`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sowing {
+    pub seeds: [Seed; 3],
+}
+
+impl Sowing {
+    pub fn new() -> Sowing {
+        Sowing {
+            seeds: [Seed::Lying; 3],
+        }
+    }
+
+    /// 다 심은 채(`trail`이 끝난 뒤).
+    pub fn sown() -> Sowing {
+        Sowing {
+            seeds: [Seed::Planted; 3],
+        }
+    }
+
+    /// 놓인 씨앗을 줍는다. 주웠으면 true.
+    pub fn take(&mut self, i: usize) -> bool {
+        match self.seeds.get_mut(i) {
+            Some(s @ Seed::Lying) => {
+                *s = Seed::Carried;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 꼬리표 `i`의 자리에 심는다 — 그 씨앗을 들고 있을 때만. 심었으면 true.
+    pub fn plant(&mut self, i: usize) -> bool {
+        match self.seeds.get_mut(i) {
+            Some(s @ Seed::Carried) => {
+                *s = Seed::Planted;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 셋 다 심었나.
+    pub fn done(&self) -> bool {
+        self.seeds.iter().all(|s| *s == Seed::Planted)
+    }
+}
+
+impl Default for Sowing {
+    fn default() -> Self {
+        Sowing::new()
+    }
+}
 
 /// 걷힌 채 시작하는 가림막(지역 번호, 칸).
 pub const ROLLED: [(usize, (usize, usize)); 2] = [
@@ -46,6 +135,10 @@ pub struct Vine {
     pub grow: f32,
     /// 서 있는가: 다 자란 때 서고, 다 시든 때 눕는다.
     pub up: bool,
+    /// 무너진 돌담 틈의 덩굴씨인가(도랑이 아니라 무너진 돌 위 — 그림만 다르다, `GAP_MARK`).
+    pub gap: bool,
+    /// 잠들어 있나(돌담 틈 — 세 곳의 씨앗을 다 심을 때까지 자라지 않는다).
+    pub asleep: bool,
 }
 
 impl Vine {
@@ -119,9 +212,26 @@ impl Vines {
                     wall,
                     grow: 0.0,
                     up: false,
+                    gap: false,
+                    asleep: false,
                 })
             })
             .collect();
+        // 돌담 틈은 정원 지도에서만(`g`는 다른 지도에선 다른 뜻의 자리 글자).
+        let gap = if region == crate::wild::GARDEN {
+            cells(rows, GAP_MARK)
+        } else {
+            Vec::new()
+        };
+        vines.extend(gap.into_iter().map(|cell| Vine {
+            cell,
+            at: center(cell),
+            wall: false,
+            grow: 0.0,
+            up: false,
+            gap: true,
+            asleep: true,
+        }));
         if screens.is_empty() && vines.is_empty() {
             return None;
         }
@@ -129,7 +239,7 @@ impl Vines {
             screens,
             vines: Vec::new(),
         };
-        for vine in vines.iter_mut() {
+        for vine in vines.iter_mut().filter(|v| !v.asleep) {
             let sun = !v.shaded(vine.cell);
             vine.grow = f32::from(u8::from(sun));
             vine.up = sun;
@@ -148,7 +258,28 @@ impl Vines {
         self.vines.iter().filter(|v| v.blocks()).map(|v| v.at)
     }
 
-    /// 볕이면 자라고 그늘이면 시든다.
+    /// 돌담 틈의 잠든 덩굴씨를 깨운다(세 곳의 씨앗을 다 심었다). `grown`이면 다 자란 채(`trail`이 끝난 뒤 다시 지은 정원).
+    /// 깨운 게 있으면 true.
+    pub fn wake_gap(&mut self, grown: bool) -> bool {
+        let mut woke = false;
+        for v in self.vines.iter_mut().filter(|v| v.gap && v.asleep) {
+            v.asleep = false;
+            if grown {
+                v.grow = 1.0;
+                v.up = true;
+            }
+            woke = true;
+        }
+        woke
+    }
+
+    /// 돌담 틈의 덩굴이 다 서서 담을 넘는 길이 됐나(틈이 없는 지도는 false).
+    pub fn gap_open(&self) -> bool {
+        let mut gap = self.vines.iter().filter(|v| v.gap).peekable();
+        gap.peek().is_some() && gap.all(|v| v.up)
+    }
+
+    /// 볕이면 자라고 그늘이면 시든다(잠든 덩굴씨는 그대로).
     pub fn tick(&mut self, dt: f32) -> VineStep {
         let mut step = VineStep::default();
         for s in self.screens.iter_mut() {
@@ -156,6 +287,9 @@ impl Vines {
         }
         let shade: Vec<bool> = self.vines.iter().map(|v| self.shaded(v.cell)).collect();
         for (i, (v, shaded)) in self.vines.iter_mut().zip(shade).enumerate() {
+            if v.asleep {
+                continue;
+            }
             if shaded {
                 v.grow = (v.grow - dt / t::VINE_WITHER).max(0.0);
                 if v.up && v.grow <= 0.0 {
@@ -302,5 +436,48 @@ mod tests {
                 .count();
             assert!(under >= 3, "가림막 {:?} 아래 덩굴 {under}", s.cell);
         }
+    }
+
+    /// 세 곳의 풀(0417): 씨앗은 들어야 심고, 다 심어야 돌담 틈이 깬다 — 깨면 볕에서 4초 뒤 길(다 자란 채로도 깬다).
+    #[test]
+    fn the_wall_gap_sleeps_until_all_three_seeds_are_planted() {
+        let rows = crate::wild::REGIONS[crate::wild::GARDEN].rows;
+        let mut v = Vines::parse(crate::wild::GARDEN, rows).unwrap();
+        let gap: Vec<usize> = (0..v.vines.len()).filter(|&i| v.vines[i].gap).collect();
+        assert_eq!(gap.len(), 6, "두 칸 돌담 × 세 줄");
+        for _ in 0..600 {
+            v.tick(1.0 / 60.0);
+        }
+        assert!(gap.iter().all(|&i| v.vines[i].blocks()), "잠든 틈은 막는다");
+        assert!(!v.gap_open());
+        let mut s = Sowing::new();
+        assert!(!s.plant(0), "들지 않은 씨앗은 못 심는다");
+        assert!(s.take(0) && !s.take(0));
+        assert!(s.plant(0) && !s.plant(0));
+        for i in 1..3 {
+            s.take(i);
+            s.plant(i);
+        }
+        assert!(s.done());
+        assert!(v.wake_gap(false) && !v.wake_gap(false));
+        let mut rose = 0;
+        for _ in 0..(t::VINE_GROW * 60.0) as usize + 4 {
+            rose += v.tick(1.0 / 60.0).rose.len();
+        }
+        assert_eq!(rose, 6);
+        assert!(v.gap_open());
+        let mut again = Vines::parse(crate::wild::GARDEN, rows).unwrap();
+        again.wake_gap(true);
+        assert!(again.gap_open(), "끝난 뒤 다시 지은 정원은 다 자란 채");
+        // 꼬리표 자리와 무더기는 지도의 바닥 칸이고, 자리 차례는 무더기와 다르다.
+        for &(x, y) in TRAIL_SEEDS.iter().chain(TRAIL_BEDS.iter()) {
+            assert_eq!(rows[y].as_bytes()[x], b'.', "({x},{y})");
+        }
+        let order = |t: &[(usize, usize); 3]| {
+            let mut k = [0, 1, 2];
+            k.sort_by_key(|&i| t[i].1);
+            k
+        };
+        assert_ne!(order(&TRAIL_SEEDS), order(&TRAIL_BEDS));
     }
 }

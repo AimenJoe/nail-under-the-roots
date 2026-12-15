@@ -2,7 +2,7 @@
 //! 누가 어디에 서 있고 어느 읽을 것이 아직 남았는지는 **기록의 함수** `Lore::of` — 월드는 기록을 모르고 이 값만 든다
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
-use crate::atlas::{self, CANOPY, HEAD, HILL, WATER};
+use crate::atlas::{self, CANOPY, GARDEN, HEAD, HILL, WATER};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 use crate::wild;
@@ -186,7 +186,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 29] = [
+pub const STANDS: [Stand; 30] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -391,6 +391,13 @@ pub const STANDS: [Stand; 29] = [
         site: HEAD,
         mark: 'K',
         here: canopy_home_due,
+    },
+    // 잊힌 정원(G-1, 0417): 도토가 돌담 앞에서 흙을 본다 — 세 곳의 씨앗을 심는 동안(뒤의 자리는 뜰 셋 `yards`에서).
+    Stand {
+        who: Folk::Doto,
+        site: GARDEN,
+        mark: 'K',
+        here: |l| l.stage("trail") == Stage::Doing,
     },
 ];
 

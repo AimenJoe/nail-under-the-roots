@@ -40,6 +40,7 @@ SINGLE = [
     ("canopy_ai", None, "canopy.png", 48),
     ("garden_ai", None, "garden.png", 48),
     ("garden_ai", "vine", "garden_vine.png", 24),
+    ("garden_ai", "small", "garden_small.png", 16),
     ("dig_ai", "nail", "dig_nail.png", 73),
     ("dig_ai", "momo", "dig_momo.png", 73),
     ("dig_ai", "doto", "dig_doto.png", 73),

@@ -78,6 +78,8 @@ pub struct Art {
     pub garden: Option<Texture2D>,
     #[allow(dead_code)]
     pub garden_vine: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_small: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
     pub root_door: Option<Texture2D>,
@@ -507,7 +509,6 @@ pub const GARDEN_VINE_DRY: u32 = 4;
 pub const GARDEN_VINE_TRAP_UP: u32 = 5;
 #[allow(dead_code)]
 pub const GARDEN_VINE_TRAP_DOWN: u32 = 6;
-#[allow(dead_code)]
 pub const GARDEN_VINE_SPOT: u32 = 7;
 pub const GARDEN_VINE_SIZE: [(f32, f32); 8] = [
     (17.0, 9.0),
@@ -518,6 +519,28 @@ pub const GARDEN_VINE_SIZE: [(f32, f32); 8] = [
     (15.0, 17.0),
     (15.0, 9.0),
     (17.0, 9.0),
+];
+
+/// 정원의 작은 것(`garden_small.png`, 0417): 16칸 한 줄, 칸 바닥에 앉는다. 꼬리표 셋(`vines::Sprig` 차례 — 언덕 풀 · 물결 · 잎 무늬),
+/// 씨앗 셋(같은 차례 — 띠풀 씨 · 부들 솜 · 덩굴 꼬투리), 어치의 도토리 · 푸른 깃.
+pub const GARDEN_SMALL_CELL: f32 = 16.0;
+pub const GARDEN_SMALL_TAG: u32 = 0;
+pub const GARDEN_SMALL_SEED: u32 = 3;
+/// 어치의 도토리(선물) · 푸른 깃(장신구) — 그 조각에서 붙인다.
+#[allow(dead_code)]
+pub const GARDEN_SMALL_ACORN: u32 = 6;
+#[allow(dead_code)]
+pub const GARDEN_SMALL_FEATHER: u32 = 7;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const GARDEN_SMALL_SIZE: [(f32, f32); 8] = [
+    (14.0, 16.0),
+    (14.0, 16.0),
+    (14.0, 16.0),
+    (12.0, 13.0),
+    (13.0, 13.0),
+    (12.0, 11.0),
+    (11.0, 11.0),
+    (13.0, 13.0),
 ];
 
 /// 물가 숲에 남은 코드 그림을 바꾼 것(0382, `assets/art/water2.png`, `tools/art/water2_ai.py`): 64칸 한 줄, 모두 칸 바닥에 앉는다.
@@ -591,6 +614,7 @@ thread_local! {
     /// 잊힌 정원의 것 그림의 약한 손잡이(주인은 `Art::garden`·`Art::garden_vine`).
     static GARDEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_VINE: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
 }
@@ -830,6 +854,28 @@ pub fn draw_garden_vine(frame: u32, feet: Vec2, show: f32) -> bool {
             WHITE,
             DrawTextureParams {
                 source: Some(inset(Rect::new(frame as f32 * c, c - h, c, shown))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 작은 것(`garden_small.png`, 0417): 칸 하나를 발밑 `feet`에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_garden_small(frame: u32, feet: Vec2) -> bool {
+    GARDEN_SMALL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = GARDEN_SMALL_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
                 ..Default::default()
             },
         );
@@ -1249,6 +1295,7 @@ impl Art {
                 "art/canopy.png",
                 "art/garden.png",
                 "art/garden_vine.png",
+                "art/garden_small.png",
                 "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
@@ -1370,6 +1417,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         GARDEN_VINE.with(|c| *c.borrow_mut() = garden_vine.as_ref().map(|t| t.weak_clone()));
+        let garden_small = crate::loading::texture("art/garden_small.png").await.ok();
+        if let Some(h) = &garden_small {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_SMALL.with(|c| *c.borrow_mut() = garden_small.as_ref().map(|t| t.weak_clone()));
         let root_door = crate::loading::texture("art/root_door.png").await.ok();
         if let Some(d) = &root_door {
             d.set_filter(FilterMode::Nearest);
@@ -1470,6 +1522,7 @@ impl Art {
             canopy,
             garden,
             garden_vine,
+            garden_small,
             root_door,
             den_img,
             sig,
@@ -2587,6 +2640,11 @@ mod tests {
                 &include_bytes!("../assets/art/garden_vine.png")[..],
                 GARDEN_VINE_CELL as u32,
                 &GARDEN_VINE_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_small.png")[..],
+                GARDEN_SMALL_CELL as u32,
+                &GARDEN_SMALL_SIZE[..],
             ),
         ] {
             let img = Image::from_file_with_format(bytes, None).unwrap();

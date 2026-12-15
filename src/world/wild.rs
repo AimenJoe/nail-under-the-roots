@@ -467,6 +467,7 @@ impl World {
     /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
     pub fn apply_facts(&mut self) {
         self.apply_errands();
+        self.sync_sowing();
         // 떠내려가는 배의 짐은 다 지킨 그대로 섬에 닿는 장면까지 배에 남는다(0365 — 끝난 지키기는 그림만).
         // 오르는 바구니(0411)도 같다 — 꼭대기에 닿는 장면까지 수수는 도르래 곁에.
         let landing = (self.drift.is_some() || self.lift.is_some())
@@ -961,6 +962,8 @@ impl World {
         out.extend(self.camps());
         // 아직 안 읽은 것(0342): 포포가 먼저 가서 곁에 선다 — 말로 알려 주지 않고 몸으로(A4).
         out.extend(self.reads_here().into_iter().map(|(_, q)| q));
+        // 세 곳의 풀(0417): 놓인 씨앗 · 들고 있는 씨앗의 꼬리표 자리.
+        out.extend(self.sowing_sights());
         out
     }
 
