@@ -670,6 +670,7 @@ impl World {
         self.garden_tick();
         self.yard_tick();
         self.cellar_tick();
+        self.ditch_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

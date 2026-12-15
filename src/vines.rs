@@ -63,6 +63,16 @@ pub const CELLAR_MOUTH: char = 'v';
 pub const CELLAR_TAG: char = 'n';
 pub const CELLAR_GATE: char = 'j';
 pub const CELLAR_SHELF: char = 'J';
+/// 물 대는 도랑(뜰 셋 — 0420): 정원 잔디 남쪽 돌담의 트인 데(정원 지도에서만 — 길목, `wild::DITCH`로).
+pub const DITCH_MOUTH: char = 'y';
+
+/// 물 대는 도랑의 갈래 셋에 물이 다 찼나: 처음에 빠져 있던 묶음(`dry`)이 다 차고 다 오른 때(수위 `wild::Sluices`의 틀 그대로).
+pub fn ditches_watered(s: &crate::wild::Sluices, dry: &[usize]) -> bool {
+    !dry.is_empty()
+        && dry
+            .iter()
+            .all(|&i| s.basins.get(i).is_some_and(|b| b.full && b.turn.is_none()))
+}
 
 /// 뜰 하나를 끝낸 기록 비트를 더한다: 볕 드는 뜰의 화단 셋이 다 차면 볕 드는 뜰 몫도 켠다. 바뀐 비트.
 pub fn add_yard(bits: u8, bit: u8) -> u8 {

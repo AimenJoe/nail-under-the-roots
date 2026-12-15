@@ -468,6 +468,8 @@ impl World {
     pub fn apply_facts(&mut self) {
         self.apply_errands();
         self.sync_sowing();
+        // 물 대는 도랑(0420): 도랑 몫이 끝난 기록이면 갈래 셋에 물이 찬 채.
+        self.sync_ditch();
         // 씨앗 굴(0419): 굴 몫이 끝난 기록이면 문 덩굴은 처음부터 걷혀 있다.
         if self.adv.region == Some(wild::SEED_CELLAR) {
             self.wild_walls();

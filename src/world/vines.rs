@@ -440,8 +440,99 @@ impl World {
         }
     }
 
+    fn in_ditch(&self) -> bool {
+        self.adv.region == Some(crate::wild::DITCH) && self.adv.place == Place::Wild
+    }
+
+    /// 도랑 몫이 끝났나(기록 또는 이 월드에서 막 알린 것, `yards`가 끝났어도).
+    fn ditch_done(&self) -> bool {
+        self.adv.lore.stage("yards") == crate::ventures::Stage::Done
+            || self.yard_bits() & 1 << crate::vines::YARD_DITCH != 0
+    }
+
+    /// 물 대는 도랑의 갈래 셋 — 처음에 빠져 있던 묶음 번호(도랑에서만).
+    pub fn ditch_branches(&self) -> Vec<usize> {
+        let Some(s) = self.sluices.as_ref().filter(|_| self.in_ditch()) else {
+            return Vec::new();
+        };
+        let dry = crate::wild::cells_of(
+            crate::wild::REGIONS[crate::wild::DITCH].rows,
+            crate::wild::BASIN_DRY,
+        );
+        (0..s.basins.len())
+            .filter(|&i| s.basins[i].cells.iter().any(|c| dry.contains(c)))
+            .collect()
+    }
+
+    /// 도랑 몫이 끝난 기록이면 갈래 셋은 처음부터 물이 찬 채(`apply_facts`).
+    pub(super) fn sync_ditch(&mut self) {
+        if !self.in_ditch() || !self.ditch_done() {
+            return;
+        }
+        let branches = self.ditch_branches();
+        if let Some(s) = self.sluices.as_mut() {
+            for i in branches {
+                s.basins[i].full = true;
+                s.basins[i].turn = None;
+            }
+        }
+        self.wild_walls();
+    }
+
+    /// 물 대는 도랑(0420, `yards` 하는 중): 갈래 셋에 물이 다 차 오르면 도랑 몫을 알린다(앱이 기록하고 G-2 한마디).
+    pub(super) fn ditch_tick(&mut self) {
+        if !self.in_ditch()
+            || self.adv.fade.is_some()
+            || self.adv.lore.stage("yards") != crate::ventures::Stage::Doing
+            || self.ditch_done()
+        {
+            return;
+        }
+        let branches = self.ditch_branches();
+        let Some(s) = self.sluices.as_ref() else {
+            return;
+        };
+        if !crate::vines::ditches_watered(s, &branches) {
+            return;
+        }
+        let ends: Vec<Vec2> = branches
+            .iter()
+            .filter_map(|&i| s.basins[i].cells.last().copied())
+            .collect();
+        let bit = crate::vines::YARD_DITCH;
+        self.yard_seen |= 1 << bit;
+        self.juice.audio.play(sfx::Id::Unbind);
+        for at in ends {
+            clods(&mut self.juice.fx, at, 4, LEAF, 30.0);
+        }
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::GardenYard(bit));
+    }
+
     /// 포포가 앞서 가는 볼거리(`trail` 하는 중): 아직 놓인 씨앗, 들고 있는 씨앗의 꼬리표 자리.
     pub(super) fn sowing_sights(&self) -> Vec<Vec2> {
+        // 물 대는 도랑: 큰 물길이 막고 있으면 그 물목, 아니면 아직 빈 갈래의 물목.
+        if self.in_ditch() && !self.ditch_done() {
+            let branches = self.ditch_branches();
+            if let Some(s) = self.sluices.as_ref() {
+                let main_full =
+                    (0..s.basins.len()).any(|i| !branches.contains(&i) && s.basins[i].full);
+                return s
+                    .latches
+                    .iter()
+                    .filter(|l| {
+                        let branch = branches.contains(&l.basin);
+                        if main_full {
+                            !branch
+                        } else {
+                            branch && !s.basins[l.basin].full
+                        }
+                    })
+                    .map(|l| l.at)
+                    .collect();
+            }
+        }
         // 씨앗 굴: 아직 못 찾은 꼬리표, 다 찾았으면 항아리 줄.
         let tags = self.cellar_tags();
         if !tags.is_empty() {
@@ -622,6 +713,97 @@ mod tests {
         assert!(again.cellar_tags().is_empty());
         assert!(!again.cellar_gate_shut());
         assert!(!again.room.is_solid(gate[1], 3.0));
+    }
+
+    /// 물 대는 도랑(0420): 큰 물길을 빼야 북쪽으로 건너고, 가운데 갈래를 먼저 채우면 서쪽 방이 막히고, 갈래 셋에 물이 다
+    /// 오르면 한 번 알린다. 끝난 기록으로 다시 지으면 갈래 셋은 찬 채.
+    #[test]
+    fn three_branches_watered_end_the_ditch_and_the_middle_one_gates_the_west_room() {
+        use crate::adventure::AdvEvent;
+        use crate::lore::Lore;
+        use crate::ventures;
+        use crate::wild::{Spot, DITCH, GARDEN, REGIONS};
+        let mut p = crate::profile::Profile::default();
+        for id in ["lift", "trail"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        ventures::start(&mut p, ventures::get("yards").unwrap());
+        let g = World::wild(GARDEN, Some('7'));
+        let mouth = crate::wild::cells_of(REGIONS[GARDEN].rows, crate::vines::DITCH_MOUTH)[0];
+        assert_eq!(
+            REGIONS[GARDEN].way_at(mouth).map(|w| w.to),
+            Some(Spot::Region(DITCH))
+        );
+        assert!(!g.room.is_solid(mouth, 3.0));
+        let mut w = World::wild(DITCH, Some('1'));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        let branches = w.ditch_branches();
+        assert_eq!(branches.len(), 3, "갈래 셋");
+        let s = w.sluices.clone().unwrap();
+        let main = (0..s.basins.len()).find(|i| !branches.contains(i)).unwrap();
+        assert!(s.basins[main].full, "큰 물길은 처음에 찬다");
+        assert!(w.room.is_solid(s.basins[main].cells[0], 2.0));
+        for &b in &branches {
+            assert!(!s.basins[b].full, "갈래는 처음에 빠져 있다");
+            assert_eq!(
+                s.latches.iter().filter(|l| l.basin == b).count(),
+                1,
+                "갈래마다 물목 하나"
+            );
+        }
+        let latch_of = |b: usize| s.latches.iter().position(|l| l.basin == b).unwrap();
+        let mut key = 0;
+        let mut hit = |w: &mut World, b: usize| {
+            key += 1;
+            w.sluices.as_mut().unwrap().hit(latch_of(b), key);
+            for _ in 0..((crate::tuning::SLUICE_TURN + 0.2) * 60.0) as usize {
+                w.sluice_tick(1.0 / 60.0);
+                w.ditch_tick();
+            }
+        };
+        // 가운데 갈래 = 서쪽 방으로 드는 유일한 길(그 바닥이 막히면 서쪽 방 칸은 가운데 방에서 닿지 않는다).
+        let middle = branches
+            .iter()
+            .copied()
+            .find(|&b| {
+                let c = s.basins[b].cells[0];
+                c.x > 10.0 * 16.0 && c.x < 14.0 * 16.0
+            })
+            .expect("가운데 방 서쪽 벽의 갈래");
+        hit(&mut w, middle);
+        assert!(
+            w.room.is_solid(s.basins[middle].cells[0], 2.0),
+            "채우면 막는다"
+        );
+        hit(&mut w, middle);
+        assert!(
+            !w.room.is_solid(s.basins[middle].cells[0], 2.0),
+            "다시 치면 빠진다"
+        );
+        hit(&mut w, main);
+        assert!(
+            !w.room.is_solid(s.basins[main].cells[0], 2.0),
+            "큰 물길을 빼면 건넌다"
+        );
+        for (k, &b) in branches.iter().enumerate() {
+            hit(&mut w, b);
+            let n = w
+                .adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::GardenYard(crate::vines::YARD_DITCH))
+                .count();
+            assert_eq!(n, usize::from(k == 2), "셋째 갈래에서 한 번");
+        }
+        assert!(crate::lore::record_yard(&mut p, crate::vines::YARD_DITCH));
+        let mut again = World::wild(DITCH, Some('1'));
+        again.adv.lore = Lore::of(&p);
+        again.apply_facts();
+        let s2 = again.sluices.as_ref().unwrap();
+        assert!(crate::vines::ditches_watered(s2, &branches));
     }
 
     #[test]
