@@ -59,6 +59,8 @@ pub(super) enum Drawable {
     VineWall(usize),
     /// 덩굴 덫(0422, `Vines::snares` 번호).
     Snare(usize),
+    /// 어치의 묻을 자리에 선 것(0423, `jay::Grove::spots` 번호): 덩굴 벽 · 싹.
+    GroveSpot(usize),
     /// 못 바닥의 돌기둥(0374 — 칸 가운데): 키가 커 뒤로 지나는 몸을 가린다.
     StonePillar(Vec2),
     /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
@@ -322,6 +324,11 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
             list.push((sn.at.y + 5.0, Drawable::Snare(i)));
         }
     }
+    for (i, s) in w.grove.iter().flat_map(|g| g.spots.iter().enumerate()) {
+        if s.wall > 0.0 || s.sprout > 0.0 {
+            list.push((s.at.y + 7.0, Drawable::GroveSpot(i)));
+        }
+    }
     for (frame, feet) in super::canopy::standing_things(w) {
         list.push((feet.y, Drawable::CanopyThing(frame, feet)));
         if ground {
@@ -503,6 +510,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::vines::draw_trail(w);
         super::vines::draw_sun_beds(w);
         super::vines::draw_cellar_tags(w);
+        super::jay::draw_grove_ground(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
@@ -749,6 +757,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 super::vines::draw_snare(&v.snares[i], w.time);
             }
         }
+        Drawable::GroveSpot(i) => super::jay::draw_grove_stand(w, i),
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
@@ -1048,6 +1057,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         Drawable::Screen(i) => w.vines.as_ref().map_or(0.0, |v| v.screens[i].at.x),
         Drawable::VineWall(i) => w.vines.as_ref().map_or(0.0, |v| v.vines[i].at.x),
         Drawable::Snare(i) => w.vines.as_ref().map_or(0.0, |v| v.snares[i].at.x),
+        Drawable::GroveSpot(i) => w.grove.as_ref().map_or(0.0, |g| g.spots[i].at.x),
     }
 }
 

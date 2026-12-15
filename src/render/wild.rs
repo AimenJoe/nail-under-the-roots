@@ -1590,6 +1590,10 @@ pub(super) fn draw_nest(w: &World) {
     if w.is_duo() {
         return;
     }
+    // 어치 토리(0423)는 둥지가 아니라 참나무 가지에 앉는다(참나무는 정원 그림 `draw_oak`).
+    if w.grove.is_some() {
+        return;
+    }
     let calm = w.yard.as_ref().is_some_and(|y| y.calm);
     let c = k.tree().round();
     // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.

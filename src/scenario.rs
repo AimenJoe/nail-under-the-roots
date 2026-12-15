@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 166] = [
+pub const LIST: [Entry; 167] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1390,6 +1390,13 @@ pub const LIST: [Entry; 166] = [
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('1')),
         prep: Some(prep_c2_canopy_home),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 어치 토리",
+        desc: "뜰 셋을 다 끝낸 기록으로 담 안 잔디 서쪽에서 — 동쪽(오른쪽으로 열다섯 칸쯤) 참나무 밑이 어치 토리의 싸움터다(코드 그림 대역, 0423). 참나무 남쪽 잔디에 흙 자리 여섯과 가림막 넷(다 펴져 있다). 들어서면 깬다: 공중에 있는 동안은 안 맞는다 — 낮게 스쳐 지나가고(띠 — 받아치면 굴러떨어져 2초 땅에), 위에서 도토리 다섯을 차례로 떨군다(그림자 원판 — 맞으면 아프고, 흙 자리 곁에 떨어진 것은 박힌다). 내려앉아 흙 자리에 도토리를 묻는 동안(1.4초)이 칠 때다. 날개를 들면 볕 드는 흙 자리마다 덩굴 벽이 솟아 7초 막는다 — 그 자리의 가림막을 치면 그늘이 져 벽이 눕고, 어치가 그걸 보러 내려앉는다(2.2초). 가끔 가림막에 매달려(맞지만 단단하다) 끈을 당겨 걷는다. 체력 반 아래면 묻힌 도토리가 싹터 덩굴로 서고, 그 곁에만 내려앉는다. 다 깎으면 참나무 가지로 날아가 앉는다(장면 G-3·G-4는 다음 조각). 확인: 공중·땅의 차이가 읽히는지, 도토리 그림자가 피할 만한지, 가림막으로 벽을 눕히는 게 보이는지, 틈이 넉넉한지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('2')),
+        prep: Some(prep_c2_yards_done),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1758,6 +1765,12 @@ fn prep_c2_yards_two(p: &mut crate::profile::Profile) {
     prep_c2_trail_done(p);
     crate::lore::record_yard(p, crate::vines::YARD_SEED);
     crate::lore::record_yard(p, crate::vines::YARD_DITCH);
+}
+
+/// 뜰 셋을 다 끝냈다(`yards` 끝 — 어치 토리가 참나무 밑에서 기다린다, 0423).
+fn prep_c2_yards_done(p: &mut crate::profile::Profile) {
+    prep_c2_yards_two(p);
+    crate::lore::record_yard(p, crate::vines::YARD_SUN);
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

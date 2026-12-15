@@ -232,6 +232,10 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::garden_sown(&self.world));
         }
+        // 어치 토리가 물러나 참나무 가지에 앉았다(0423): 끝 장면 G-4는 다음 조각. 여기가 이어하기 자리다.
+        if v.id == "jay" {
+            self.save_progress(true);
+        }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
             self.save_progress(true);
@@ -316,6 +320,16 @@ impl App {
     /// 시작한다 — 장면이 끝나면 주인이 깬다(`World::keeper_tick`).
     pub(super) fn keeper_near(&mut self) {
         let site = crate::lore::site_of(self.world.adv.region);
+        // 어치 토리(0423): 장면 G-3은 다음 조각 — 지금은 기록만 적고 곧장 싸운다.
+        if self.world.keeper_kind() == crate::enemy::Kind::Jay {
+            if crate::lore::record_keeper_near(&mut self.profile, site) {
+                self.sync_lore();
+                if self.recording() {
+                    self.save_profile();
+                }
+            }
+            return;
+        }
         let c = if self.world.keeper_kind() == crate::enemy::Kind::Beaver {
             cutscene::water_beaver_open(&self.world)
         } else if self.world.is_duo() {

@@ -29,6 +29,7 @@ pub(crate) use fx::quest_item_shape;
 pub(crate) use hud::icon_mask;
 mod help;
 mod hud;
+mod jay;
 mod lights;
 pub mod minimap;
 pub mod node_icon;
@@ -559,6 +560,7 @@ impl Renderer {
             draw_fx(w);
             draw_pollen(w, cam);
             draw_gust(w, cam);
+            jay::draw_acorns_air(w);
             draw_falling_rocks(w);
             draw_waves(w);
             draw_ambient(w, cam, false);

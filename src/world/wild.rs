@@ -145,6 +145,10 @@ impl World {
         }
         // 다루네 마당(0373): 차오르는 물 칸 밑도 자갈 바닥 — 물은 수위와 같은 틀로 겹쳐 그린다.
         w.lodge = wild::Lodge::parse(r.rows);
+        // 어치 토리의 싸움터(0423): 묻을 자리 `*`는 정원 지도에서만 읽는다.
+        w.grove = (region == wild::GARDEN)
+            .then(|| crate::jay::Grove::parse(r.rows))
+            .flatten();
         if let Some(l) = w.lodge.as_ref() {
             w.room
                 .bed
@@ -757,8 +761,10 @@ impl World {
         let on_web = self.player.slow;
         for e in &mut self.enemies {
             // 주인(황새)도 거리로 깨지 않는다 — 싸움터에 들어서야(`keeper_tick`).
-            e.aggro = if matches!(e.kind, Kind::Spider | Kind::Stork | Kind::Beaver)
-                || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
+            e.aggro = if matches!(
+                e.kind,
+                Kind::Spider | Kind::Stork | Kind::Beaver | Kind::Jay
+            ) || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
             } else if e.kind == Kind::Caterpillar {
@@ -1671,6 +1677,7 @@ impl World {
             v.extend(l.blockers());
         }
         v.extend(self.vine_walls());
+        v.extend(self.grove_walls());
         if let Some(c) = self.branch_heap() {
             v.push(Rect::new(c.x - 11.0, c.y - 4.0, 22.0, 10.0));
         }
@@ -2056,6 +2063,14 @@ impl World {
                 e.hp = 0;
                 e.spent = true;
                 e.state = crate::enemy::State::Rest { time: 0.0 };
+                // 어치(0423)는 참나무 가지(`&`)에 앉아 있다.
+                if kind == Kind::Jay {
+                    e.pos = k.nest;
+                    e.prev_pos = k.nest;
+                    if let Some(g) = self.grove.as_mut() {
+                        g.calm = true;
+                    }
+                }
             }
             self.enemies.push(e);
         }
@@ -2075,11 +2090,13 @@ impl World {
         })
     }
 
-    /// 이 지도의 주인은 누구인가: 다루네 마당(`wild::Lodge`)이 있으면 비버 다루(0373), 까치 자리가 둘이면 까치 내외(0409 —
-    /// 먼저 나서는 마리로 센다), 아니면 황새 두두(0349).
+    /// 이 지도의 주인은 누구인가: 다루네 마당(`wild::Lodge`)이 있으면 비버 다루(0373), 어치의 묻을 자리(`jay::Grove`)가 있으면
+    /// 어치 토리(0423), 까치 자리가 둘이면 까치 내외(0409 — 먼저 나서는 마리로 센다), 아니면 황새 두두(0349).
     pub fn keeper_kind(&self) -> Kind {
         if self.lodge.is_some() {
             Kind::Beaver
+        } else if self.grove.is_some() {
+            Kind::Jay
         } else if self.is_duo() {
             Kind::Mari
         } else {
@@ -2133,6 +2150,7 @@ impl World {
                         y.laid = false;
                         y.pricked = false;
                     }
+                    self.grove_reset();
                 }
             }
             crate::lore::Keeper::Away | crate::lore::Keeper::Calm => {}

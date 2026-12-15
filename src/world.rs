@@ -26,6 +26,7 @@ mod chatter;
 mod deep;
 mod fx;
 mod hazards;
+mod jay;
 mod ledge;
 mod lift;
 mod lodge;
@@ -347,6 +348,8 @@ pub struct World {
     pub keeper: Option<crate::wild::Perch>,
     /// 물가 숲의 주인 다루네 마당(0373 — `wild::Lodge`): 굴러가는 통나무·쓰러진 나무·차오르는 물. 둑 지도에서만.
     pub lodge: Option<crate::wild::Lodge>,
+    /// 잊힌 정원의 주인 어치 토리의 싸움터(0423 — `jay::Grove`): 묻을 자리·떨어지는 도토리·덩굴 벽·싹. 정원 지도에서만.
+    pub grove: Option<crate::jay::Grove>,
     /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
     pub board_down: bool,
     /// 밤의 짙기(0..1, 0364): 들판은 기록의 함수 `lore::night_at`을 향해 `wild_pre`가 `NIGHT_FADE`초에 걸쳐 옮기고,
@@ -527,6 +530,7 @@ impl World {
             yard: None,
             keeper: None,
             lodge: None,
+            grove: None,
             board_down: false,
             night: 0.0,
             daru_slap: None,
@@ -661,6 +665,7 @@ impl World {
             self.stork_tick(dt);
             self.magpie_tick(dt);
             self.lodge_tick(dt);
+            self.grove_tick(dt);
         }
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
@@ -1496,6 +1501,7 @@ impl World {
         let mut pushes: Vec<Vec2> = Vec::new();
         let mut logs = Vec::new();
         let mut fells = Vec::new();
+        let mut jay: Vec<enemy::Event> = Vec::new();
         for ev in &self.enemy_events {
             match ev {
                 enemy::Event::Arrived(entry, at) => arrived.push((*entry, *at)),
@@ -1542,6 +1548,10 @@ impl World {
                 enemy::Event::Push(at) => pushes.push(*at),
                 enemy::Event::RollLog(at, dir) => logs.push((*at, *dir)),
                 enemy::Event::Fell(at, dir) => fells.push((*at, *dir)),
+                enemy::Event::Acorns
+                | enemy::Event::Raise
+                | enemy::Event::Cache(_)
+                | enemy::Event::Pull(_) => jay.push(*ev),
                 enemy::Event::Pollen(at) => {
                     self.hazards.pollen.push(hazards::Cloud {
                         pos: *at,
@@ -1566,6 +1576,16 @@ impl World {
         }
         for (at, dir) in fells {
             self.fell_tree(at, dir);
+        }
+        // 어치 토리(0423): 떨구기·일으키기·묻기·걷기.
+        for ev in jay {
+            match ev {
+                enemy::Event::Acorns => self.jay_volley(),
+                enemy::Event::Raise => self.jay_raise(),
+                enemy::Event::Cache(at) => self.jay_cache(at),
+                enemy::Event::Pull(at) => self.jay_pull(at),
+                _ => {}
+            }
         }
         for at in rouse {
             self.rouse_fx(at);

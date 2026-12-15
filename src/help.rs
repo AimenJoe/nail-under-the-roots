@@ -104,6 +104,11 @@ fn garden(p: &Profile) -> bool {
     crate::ventures::stage(p, "trail") >= crate::ventures::Stage::Doing
 }
 
+/// 어치 토리(0423): 참나무 밑에서 `jay`가 시작되면.
+fn jay(p: &Profile) -> bool {
+    crate::ventures::stage(p, "jay") >= crate::ventures::Stage::Doing
+}
+
 /// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
 fn weir(p: &Profile) -> bool {
     crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
@@ -177,9 +182,11 @@ pub enum Pic {
     Longhorn,
     /// 덩굴 덫(0422): 볕 든 덫에 감기고 → 가림막을 쳐 그늘이 지면 덫이 눕는다 → 지나간다.
     Snare,
+    /// 어치 토리(0423): 공중에서 떨군 도토리 그림자를 피하고 → 내려앉아 묻는 동안 친다.
+    Jay,
 }
 
-pub const TOPICS: [Topic; 41] = [
+pub const TOPICS: [Topic; 42] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -486,6 +493,14 @@ pub const TOPICS: [Topic; 41] = [
         body: |s| s.h_snare_d,
         pic: Pic::Snare,
         gate: Some(garden),
+    },
+    // 어치 토리(0423): 날 때는 안 맞고 땅에 있을 때만 — 도토리 그림자를 피하고 덩굴 벽은 그늘로 눕힌다.
+    Topic {
+        id: "jay",
+        title: |s| s.h_jay,
+        body: |s| s.h_jay_d,
+        pic: Pic::Jay,
+        gate: Some(jay),
     },
 ];
 

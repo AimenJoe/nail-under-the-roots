@@ -1530,6 +1530,11 @@ pub(super) fn draw_enemy(
         }
         _ => {}
     }
+    // 어치 토리(0423): 그림을 받는 중 — 코드 대역(`render/jay.rs`).
+    if e.kind == crate::enemy::Kind::Jay {
+        super::jay::draw_jay(e, pos, time);
+        return;
+    }
     // 황새: 두두 시트(0338)가 있으면 아래 칸 고르기로, 그림 파일이 없을 때만 코드 그림(`draw_stork`).
     if e.kind == crate::enemy::Kind::Stork && !art.is_some_and(|a| a.critter_is_big(sp.sheet_row)) {
         draw_stork(e, pos, time);

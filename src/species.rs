@@ -50,6 +50,11 @@ pub enum Behavior {
     /// 날개로 밀기(원판 — 둥지 쪽에서 바깥으로 민다, 벼랑으로)를 돈다. 몇 번째 내리꽂기마다 둘이 함께(띠 둘이 엇갈린다).
     /// 번갈아·함께·혼자 남으면 `rouse`는 월드가(`World::magpie_tick`). 황새처럼 쓰러지지 않고 물러난다(`Enemy::spent`).
     Magpie,
+    /// 어치 토리(2장 잊힌 정원의 주인, 0423): 날아 돌며(거리 두기) 낮은 활강(띠 — 받아치면 `JAY_TUMBLE`초 바닥을 구른다) →
+    /// 도토리 떨구기(원판 다섯 차례로 — 떨어진 도토리는 묻을 자리에 박힌다) → 내려앉아 묻기(빈틈) → 덩굴 일으키기(볕 든 묻을 자리마다
+    /// 벽 — 그늘이 눕히면 내려앉아 들여다본다) → 가림막 걷기(매달린 동안 땅에) → 내려앉아 묻기를 돈다. 날고 있으면 안 맞는다.
+    /// 반 아래면 묻은 도토리가 싹을 틔워 막고, 그 싹에만 내려앉는다. 쓰러지지 않고 참나무 가지에 앉는다(`Enemy::spent`).
+    Jay,
     /// 들쥐 대장(튜토리얼 보스): 돌진 ↔ 뛰어 찍기, 체력 반 아래면 생쥐를 부른다. 공격 중엔 안 멈춘다(enemy.rs).
     Chief,
     /// 모모(첫 길의 보스, 0046): 높이 뛰기 ↔ 뒷발 차기, 두 번째부터 굴로 숨었다 튀어나오기, 세 번째엔 이어 뛰기.
@@ -808,6 +813,31 @@ pub static MORI: Species = Species {
     ..MARI
 };
 
+/// 어치 토리(2장 잊힌 정원의 주인, 0423 — `regions.md` "체력 44"): 까치보다 조금 무겁고 느리게 돈다. 그림은 받는 중이라
+/// 코드 그림(`render/jay.rs draw_jay`) — 시트 줄은 까치의 것을 빌려 두되 그리지 않는다.
+pub static JAY: Species = Species {
+    name: |s| s.name_tori,
+    behavior: Behavior::Jay,
+    hp: 44,
+    radius: 9.0,
+    speed: 52.0,
+    damage: 1,
+    knock_mul: 0.25,
+    trigger: 160.0,
+    windup: 0.7,
+    dash_speed: 280.0,
+    dash_time: 0.45,
+    rest: 0.6,
+    wall_rest: 0.9,
+    keep: (56.0, 100.0),
+    fire_every: 1.6,
+    glowbugs: (0, 0),
+    seed_chance: 0.0,
+    color: Color::new(0.82, 0.62, 0.52, 1.0),
+    sheet_row: crate::art::MARI_ROW,
+    ..BASE
+};
+
 /// 2장 하늘소(0385, "체력 6, 뿔로 민다 — 맞으면 3칸 밀린다(벼랑으로), 느리다, 뒤가 약점"): 느리게 돌아서고(`LONGHORN_TURN`)
 /// 머리로 짧게 밀어 온다. 민 뒤에는 오래 쉬며 뒤를 드러낸다(그림 칸 8) — 뒤에서 친 타는 `LONGHORN_REAR_MUL`배. 무거워 덜 밀린다.
 pub static LONGHORN: Species = Species {
@@ -929,6 +959,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Mantis => &MANTIS,
         Kind::Mari => &MARI,
         Kind::Mori => &MORI,
+        Kind::Jay => &JAY,
     }
 }
 

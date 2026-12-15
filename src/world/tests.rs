@@ -4484,3 +4484,231 @@ fn snare_grabs_in_the_sun_and_lies_down_in_the_shade() {
         "누운 덫은 안 감는다"
     );
 }
+
+/// 어치 토리(0423)의 시험 판: 정원 서쪽에서 짓고, 어치를 제 자리(`!`)에 깨워 세운다(쉬는 채 — 움직이지 않게).
+fn jay_grove() -> (World, usize) {
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    // 기록: 뜰 셋을 다 끝냈고 어치 싸움을 하는 중(`sync_keeper`가 어치를 지우지 않게).
+    let mut p = crate::profile::Profile::default();
+    for id in ["trail", "yards", "jay"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        if id != "jay" {
+            crate::ventures::finish(&mut p, v);
+        }
+    }
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.enemies.clear();
+    let k = w.keeper.expect("참나무 밑의 주인 자리");
+    let mut e = Enemy::new(Kind::Jay, k.at);
+    e.asleep = false;
+    e.state = crate::enemy::State::Rest { time: 99.0 };
+    w.enemies.push(e);
+    w.player.hp = 999;
+    let i = w.enemies.len() - 1;
+    (w, i)
+}
+
+/// 싸움터의 뼈대(0423): 묻을 자리 여섯이 다 싸움터 안, 도랑으로 돌아오는 자리(`7`)는 밖. 주인은 어치.
+#[test]
+fn garden_has_a_jay_grove_with_six_spots() {
+    let w = World::wild(crate::wild::GARDEN, Some('2'));
+    assert_eq!(w.keeper_kind(), Kind::Jay);
+    let g = w.grove.as_ref().expect("정원에 어치의 묻을 자리");
+    assert_eq!(g.spots.len(), 6);
+    let k = w.keeper.expect("싸움터");
+    for s in &g.spots {
+        assert!(k.inside(s.at), "묻을 자리 {:?}는 싸움터 안", s.cell);
+        assert!(!w.room.is_solid(s.at, 2.0), "처음엔 걷는다");
+    }
+    assert!(
+        !k.inside(w.wild_mark('7').unwrap()),
+        "도랑에서 돌아오는 자리는 밖"
+    );
+    assert!(!k.inside(w.wild_mark('2').unwrap()), "시작 자리는 밖");
+}
+
+/// 날 때는 안 맞고 내려앉았을 때만 맞는다(0423). 받아친 활강은 바닥을 구른다(`JAY_TUMBLE`).
+#[test]
+fn jay_is_hittable_only_when_landed() {
+    use crate::enemy::State;
+    let mut e = Enemy::new(Kind::Jay, vec2(0.0, 0.0));
+    e.asleep = false;
+    for (s, hit) in [
+        (State::Approach, false),
+        (State::Howl { time: 0.0 }, false),
+        (State::Down { time: 1.0 }, true),
+        (State::Guard { time: 0.0 }, true),
+    ] {
+        e.state = s;
+        assert_eq!(e.hittable(), hit, "{s:?}");
+    }
+    e.state = State::Charge {
+        time: 0.1,
+        dir: vec2(1.0, 0.0),
+    };
+    assert!(!e.hittable());
+    e.on_parried();
+    assert!(
+        matches!(e.state, State::Down { time } if time == t::JAY_TUMBLE),
+        "받아치면 구른다: {:?}",
+        e.state
+    );
+    assert!(e.hittable());
+}
+
+/// 떨군 도토리(0423): 그림자 원판이 플레이어 자리를 겨누고 떨어지면 아프다. 묻을 자리 곁에 떨어진 것은 거기 박힌다.
+#[test]
+fn falling_acorns_hurt_and_stick_in_the_soil() {
+    let (mut w, _) = jay_grove();
+    let spot = w.grove.as_ref().unwrap().spots[0].at;
+    assert!(!w.grove.as_ref().unwrap().spots[0].acorn);
+    w.player.pos = spot + vec2(10.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    let hp = w.player.hp;
+    w.jay_volley();
+    for _ in 0..(1.4 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(w.player.hp < hp, "도토리에 맞았다");
+    assert!(
+        w.grove.as_ref().unwrap().spots[0].acorn,
+        "곁의 흙 자리에 박혔다"
+    );
+}
+
+/// 덩굴 벽(0423): 볕 든 자리마다 솟아 막고, 그 자리를 가림막으로 그늘지게 하면 눕는다 — 어치가 들여다보러 내려앉는다.
+#[test]
+fn shade_lays_a_vine_wall_and_the_jay_comes_to_look() {
+    let (mut w, i) = jay_grove();
+    // 북서 자리(42,23)를 그늘지게 하는 가림막(41,21)을 걷어 둔다.
+    let si = {
+        let v = w.vines.as_mut().unwrap();
+        let si = v
+            .screens
+            .iter()
+            .position(|s| s.cell == (41, 21))
+            .expect("북서 가림막");
+        v.screens[si].hung = false;
+        si
+    };
+    let spot = w
+        .grove
+        .as_ref()
+        .unwrap()
+        .spots
+        .iter()
+        .position(|s| s.cell == (42, 23))
+        .unwrap();
+    let at = w.grove.as_ref().unwrap().spots[spot].at;
+    // 플레이어는 싸움터 안(떠나면 싸움터가 처음으로 돌아간다 — `keeper_tick`), 묻을 자리 사이에 선다.
+    w.player.pos = vec2(50.0 * 16.0 + 8.0, 27.0 * 16.0 + 8.0);
+    w.player.prev_pos = w.player.pos;
+    w.jay_raise();
+    for _ in 0..(0.8 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.grove.as_ref().unwrap().spots[spot].blocks(),
+        "볕 든 자리에 벽"
+    );
+    assert!(w.room.is_solid(at, 2.0), "벽은 막는다");
+    w.vines.as_mut().unwrap().screens[si].hung = true;
+    let mut landed = false;
+    for _ in 0..(3.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        let e = &w.enemies[i];
+        if matches!(e.state, crate::enemy::State::Down { .. }) && e.pos.distance(at) < 24.0 {
+            landed = true;
+            break;
+        }
+    }
+    assert!(
+        !w.grove.as_ref().unwrap().spots[spot].blocks(),
+        "그늘이 벽을 눕혔다"
+    );
+    assert!(!w.room.is_solid(at, 2.0));
+    assert!(
+        landed,
+        "어치가 그 자리에 내려앉았다: {:?}",
+        w.enemies[i].state
+    );
+    assert!(w.enemies[i].hittable());
+}
+
+/// 반 아래(0423): 묻힌 도토리가 싹터 막고, 어치는 제 싹 곁에만 내려앉는다.
+#[test]
+fn a_roused_jay_sprouts_her_acorns() {
+    let (mut w, i) = jay_grove();
+    w.grove.as_mut().unwrap().spots[2].acorn = true;
+    w.enemies[i].roused = true;
+    w.player.pos = vec2(50.0 * 16.0 + 8.0, 27.0 * 16.0 + 8.0);
+    w.player.prev_pos = w.player.pos;
+    for _ in 0..(1.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    let g = w.grove.as_ref().unwrap();
+    assert!(g.sprouted);
+    let s = &g.spots[2];
+    assert!(s.sprouted() && s.blocks(), "싹이 섰다");
+    assert!(w.room.is_solid(s.at, 2.0), "싹은 막는다");
+    let land = g.landing(vec2(0.0, 0.0)).unwrap();
+    assert!(land.distance(s.at) < 16.0, "싹 곁에 내려앉는다: {land}");
+}
+
+/// 물러나면(0423) 참나무 가지(`&`)로 날아가 앉고, `Fact::KeeperCalm`이 한 번 나간다. 묻힌 도토리·싹은 남는다.
+#[test]
+fn a_spent_jay_perches_on_the_oak_once() {
+    use crate::adventure::AdvEvent;
+    use crate::ventures::Fact;
+    let (mut w, i) = jay_grove();
+    w.grove.as_mut().unwrap().spots[1].acorn = true;
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    for _ in 0..(3.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    let calm = w
+        .adv
+        .events
+        .iter()
+        .filter(|e| **e == AdvEvent::Venture(Fact::KeeperCalm))
+        .count();
+    assert_eq!(calm, 1, "한 번만");
+    let nest = w.keeper.unwrap().nest;
+    assert!(w.enemies[i].pos.distance(nest) < 1.0, "가지에 앉았다");
+    assert!(w.grove.as_ref().unwrap().calm);
+    assert!(
+        w.grove.as_ref().unwrap().spots[1].acorn,
+        "묻힌 도토리는 남는다"
+    );
+}
+
+/// 사건(0423): 뜰 셋 뒤 참나무 밑에서 기다리고, 들어서면 싸움, 물러나면 끝.
+#[test]
+fn the_jay_venture_follows_the_yards() {
+    use crate::lore::{keeper_at, record_keeper_near, Keeper, Lore};
+    use crate::ventures::{finish_on, Fact};
+    let site = Some(crate::atlas::GARDEN);
+    let mut p = crate::profile::Profile::default();
+    let trail = crate::ventures::get("trail").unwrap();
+    crate::ventures::start(&mut p, trail);
+    crate::ventures::finish(&mut p, trail);
+    let yards = crate::ventures::get("yards").unwrap();
+    crate::ventures::start(&mut p, yards);
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Away);
+    assert!(!record_keeper_near(&mut p, site), "뜰 셋 전엔");
+    for b in [
+        crate::vines::YARD_SEED,
+        crate::vines::YARD_DITCH,
+        crate::vines::YARD_SUN,
+    ] {
+        crate::lore::record_yard(&mut p, b);
+    }
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Waiting);
+    assert!(record_keeper_near(&mut p, site));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Fighting);
+    let done = finish_on(&mut p, crate::atlas::GARDEN, Fact::KeeperCalm);
+    assert_eq!(done.map(|v| v.id), Some("jay"));
+    assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Calm);
+}

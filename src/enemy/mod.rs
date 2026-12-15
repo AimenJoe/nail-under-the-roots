@@ -76,6 +76,8 @@ pub enum Kind {
     /// 2장 수관 마을의 주인(0409, `regions.md` "까치 내외 마리와 모리"): 꼭대기 둥지의 까치 둘 — 같은 손(`Behavior::Magpie`).
     Mari,
     Mori,
+    /// 2장 잊힌 정원의 주인(0423, `regions.md` "주인 — 어치 토리"): 참나무 밑에 도토리를 묻는 어치 — 날아다니다 내려앉았을 때만 맞는다.
+    Jay,
 }
 
 /// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
@@ -193,6 +195,14 @@ pub enum Event {
     RollLog(Vec2, Vec2),
     /// 다루가 갉던 나무가 쓰러졌다(밑동, 쓰러지는 쪽, 0373): 원판 셋 자리를 치고 벽으로 남는다.
     Fell(Vec2, Vec2),
+    /// 어치가 도토리를 떨군다(0423): 플레이어 자리를 차례로 겨눈 원판 `JAY_ACORNS`개 — 놓는 것은 월드가(`jay::Grove`).
+    Acorns,
+    /// 어치가 볕 든 묻을 자리에 덩굴 벽을 일으킨다(0423).
+    Raise,
+    /// 어치가 내려앉아 도토리를 묻었다(그 자리 — 가장 가까운 묻을 자리에, 0423).
+    Cache(Vec2),
+    /// 어치가 가림막을 걷어 올렸다(가림막 자리, 0423).
+    Pull(Vec2),
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -299,6 +309,8 @@ pub struct Enemy {
     /// 알아챔 "!"(0346, 사장 2026-12-08): 열린 싸움의 적이 처음 문을 넘어 쫓기 시작하면 머리 위에 남은 시간. 한 번만(`alerted`).
     pub alert: f32,
     pub alerted: bool,
+    /// 날아갈 자리(어치 0423): 걷어 올릴 가림막 — 없으면 None. 내려앉을 자리는 `origin`. 둘 다 월드가 틱마다 적는다(`World::grove_aim`).
+    pub goal: Option<Vec2>,
 }
 
 pub struct Projectile {
@@ -490,6 +502,7 @@ impl Enemy {
             orbit: 0.0,
             alert: 0.0,
             alerted: false,
+            goal: None,
         }
     }
 
@@ -541,6 +554,10 @@ impl Enemy {
             State::Howl { .. } if self.sp().behavior == Behavior::Stork => return None,
             // 까치의 잡동사니 물어 오기(0409): 떨어질 자리 X 원이 따로 예고한다(`Yard::branches`).
             State::Howl { .. } if self.sp().behavior == Behavior::Magpie => return None,
+            // 어치(0423): 도토리는 떨어질 자리 원판이, 덩굴은 일어설 자리가 따로 예고한다(`render/jay.rs`).
+            State::Howl { .. } | State::Thump { .. } if self.sp().behavior == Behavior::Jay => {
+                return None
+            }
             // 다루의 갉기(0373): 갉는 동안 쓰러질 자리 원판 셋이 찬다.
             State::Gather { time } if self.sp().behavior == Behavior::Beaver => {
                 (time, self.gnaw_time())
@@ -569,6 +586,8 @@ impl Enemy {
             }
             State::Aim { time } | State::Crouch { time, .. } => (time, self.windup()),
             // 울기(부하 부르기·도토리 묻기)는 맞는 공격이 아니라 빼고, 토끼풀의 발 구르기는 넣는다.
+            // 어치의 덩굴 일으키기(0423)는 맞는 공격이 아니다.
+            State::Thump { .. } if self.sp().behavior == Behavior::Jay => return None,
             State::Thump { time } => (time, self.thump_windup()),
             _ => return None,
         };
@@ -706,6 +725,10 @@ impl Enemy {
     }
 
     pub fn hittable(&self) -> bool {
+        // 어치(0423): 날고 있으면 발톱이 닿지 않는다 — 내려앉았을 때(묻기·버둥·들여다보기·가림막에 매달림)만.
+        if self.sp().behavior == Behavior::Jay && self.flying() {
+            return false;
+        }
         !self.spent
             && !self.hanging()
             && !matches!(self.state, State::Under { .. })
@@ -778,6 +801,10 @@ impl Enemy {
             Behavior::Bumble => !matches!(self.state, State::Down { .. }),
             // 까치(0409): 받아쳐 바닥에서 버둥대는 동안만 땅에, 물러난 뒤엔 둥지에 앉는다.
             Behavior::Magpie => !matches!(self.state, State::Down { .. }) && !self.spent,
+            // 어치(0423): 내려앉은 동안(`Down` — 묻기·버둥·들여다보기)과 가림막에 매달린 동안(`Guard`)만 땅에.
+            Behavior::Jay => {
+                !matches!(self.state, State::Down { .. } | State::Guard { .. }) && !self.spent
+            }
             _ => false,
         }
     }
@@ -944,6 +971,7 @@ impl Enemy {
                         | Behavior::Stork
                         | Behavior::Beaver
                         | Behavior::Magpie
+                        | Behavior::Jay
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -1053,6 +1081,9 @@ impl Enemy {
         if self.sp().behavior == Behavior::Magpie {
             return t::MAGPIE_PUSH_WINDUP * self.windup_mul;
         }
+        if self.sp().behavior == Behavior::Jay {
+            return t::JAY_RAISE_WINDUP * self.windup_mul;
+        }
         let base = if self.hurt_half() {
             t::CLOVER_THUMP_WINDUP_HURT
         } else {
@@ -1104,6 +1135,16 @@ impl Enemy {
             self.vel = Vec2::ZERO;
             self.state = State::Down {
                 time: t::MAGPIE_FLOP,
+            };
+            return;
+        }
+        // 어치(0423): 받아친 낮은 활강은 바닥을 구른다(`JAY_TUMBLE` — 명세 "2초 빈틈").
+        if self.sp().behavior == Behavior::Jay
+            && matches!(self.state, State::Charge { .. } | State::Windup { .. })
+        {
+            self.vel = Vec2::ZERO;
+            self.state = State::Down {
+                time: t::JAY_TUMBLE,
             };
             return;
         }
@@ -1199,6 +1240,7 @@ impl Enemy {
                 | Behavior::Stork
                 | Behavior::Beaver
                 | Behavior::Magpie
+                | Behavior::Jay
         )
     }
 
@@ -1350,7 +1392,7 @@ impl Enemy {
             let stun = stun * if self.roused { t::BOSS_P2_STUN } else { 1.0 };
             let stuck = matches!(self.state, State::Stunned { time } if self.sp().behavior == Behavior::Stork && time > stun * t::CHIEF_STUN_MUL)
                 // 받아쳐 바닥에서 버둥대는 까치(0409)는 맞아도 그 시간을 지킨다.
-                || matches!(self.state, State::Down { .. } if self.sp().behavior == Behavior::Magpie);
+                || matches!(self.state, State::Down { .. } | State::Guard { .. } if matches!(self.sp().behavior, Behavior::Magpie | Behavior::Jay));
             if !self.armored() && !stuck {
                 // 황새의 박힌 부리(2장 P4)는 맞아도 빨리 빠지지 않는다 — 위 `stuck`.
                 let left = match self.state {
@@ -1389,7 +1431,7 @@ impl Enemy {
     fn fall(&mut self) -> bool {
         if matches!(
             self.sp().behavior,
-            Behavior::Stork | Behavior::Beaver | Behavior::Magpie
+            Behavior::Stork | Behavior::Beaver | Behavior::Magpie | Behavior::Jay
         ) {
             self.hp = 0;
             self.spent = true;
@@ -1438,6 +1480,7 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Stork
         | Behavior::Beaver
         | Behavior::Magpie
+        | Behavior::Jay
         | Behavior::Darter
         | Behavior::Roller
         | Behavior::Beetle

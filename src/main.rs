@@ -42,6 +42,7 @@ mod i18n;
 mod illust;
 mod input;
 mod items;
+mod jay;
 mod journal;
 mod knots;
 mod lab;

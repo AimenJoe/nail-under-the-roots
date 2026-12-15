@@ -1230,6 +1230,8 @@ pub(super) fn draw_telegraphs(
         );
         draw_tele_disk(b.pos, rad, k);
     }
+    // 어치의 도토리(0423): 같은 피함 원판.
+    super::jay::draw_acorn_tells(w);
     for e in w.enemies.iter().filter(|e| e.alive && !e.asleep) {
         let sp = e.sp();
         let pos = lerp(e.prev_pos, e.pos, alpha);
@@ -1250,6 +1252,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Stork
                         | Behavior::Beaver
                         | Behavior::Magpie
+                        | Behavior::Jay
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1280,6 +1283,7 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Stork
                         | Behavior::Beaver
                         | Behavior::Magpie
+                        | Behavior::Jay
                         | Behavior::Beetle
                         | Behavior::Bumble
                 ) =>
@@ -1334,6 +1338,8 @@ pub(super) fn draw_telegraphs(
                 };
                 draw_aim_lane(w, pos, e.facing, e.radius(), reach, k);
             }
+            // 어치의 덩굴 일으키기(0423)는 일어설 자리가 따로 알린다(`render/jay.rs draw_grove_ground`).
+            enemy::State::Thump { .. } if sp.behavior == Behavior::Jay => {}
             enemy::State::Thump { .. } => {
                 // 토끼풀 발 구르기(0165)·무무의 꼬리 내리치기(0275 P5): 고리가 닿을 둘레.
                 // 황새의 날개 쓸기(2장 P4)는 날개가 닿는 둘레.

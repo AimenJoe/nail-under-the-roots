@@ -564,10 +564,15 @@ mod tests {
             assert!(!s.hung);
         }
         // 뜰마다 그늘에 든 덩굴씨가 있어야 한다(가림막 하나가 덩굴 한 무리를 맡는다) — 가림막마다 그 그늘에 덩굴이 셋 이상.
-        // 덩굴 덫도 친다(0422 — 북동 뜰 길목의 가림막은 덫 셋을 눕힌다).
+        // 덩굴 덫도 친다(0422 — 북동 뜰 길목의 가림막은 덫 셋을 눕힌다). 어치 싸움터의 가림막 넷(0423)은 묻을 자리 하나씩을 맡는다.
+        let grove =
+            crate::jay::Grove::parse(crate::wild::REGIONS[crate::wild::GARDEN].rows).unwrap();
         for s in &v.screens {
             let mut hung = *s;
             hung.hung = true;
+            if grove.spots.iter().any(|sp| hung.shades(sp.cell)) {
+                continue;
+            }
             let under = v.vines.iter().filter(|vi| hung.shades(vi.cell)).count()
                 + v.snares.iter().filter(|sn| hung.shades(sn.cell)).count();
             assert!(under >= 3, "가림막 {:?} 아래 덩굴 {under}", s.cell);

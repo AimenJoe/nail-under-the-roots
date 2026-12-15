@@ -23,10 +23,11 @@ impl Enemy {
                 Behavior::Stork => self.stork_next(dist, events),
                 Behavior::Beaver => self.beaver_next(dist, c.to_player),
                 Behavior::Magpie => self.magpie_next(dist),
+                Behavior::Jay => self.jay_next(dist),
                 _ => self.doto_next(dist, player_pos),
             };
             if matches!(self.state, State::Approach) {
-                if sp.behavior == Behavior::Magpie {
+                if matches!(sp.behavior, Behavior::Magpie | Behavior::Jay) {
                     // 까치(0409): 날아 돌며 거리를 둔다(멀면 다가오고 가까우면 물러나고, 그 사이에선 옆으로 돈다).
                     // 내리꽂기 차례는 시계 `fire_cd`가 — 짝과 번갈아(`World::magpie_tick`이 미룬다).
                     let (near, far) = sp.keep;
@@ -84,6 +85,10 @@ impl Enemy {
             // 다루(0373): 꼬리로 물을 친다 — 늘 두 겹(고리 사이에 선다).
             events.push(Event::Slam(self.pos, true));
             self.state = State::Rest { time: sp.rest };
+        } else if time >= self.thump_windup() && sp.behavior == Behavior::Jay {
+            // 어치(0423): 날개를 털어 볕 든 묻을 자리마다 덩굴 벽을 일으킨다 — 서는 것·눕는 것은 월드가(`jay::Grove`).
+            events.push(Event::Raise);
+            self.state = State::Rest { time: sp.rest };
         } else if time >= self.thump_windup() && sp.behavior == Behavior::Magpie {
             // 까치(0409): 날개로 한 번 크게 민다 — 미는 쪽은 월드가(둥지에서 바깥으로).
             events.push(Event::Push(self.pos));
@@ -111,6 +116,10 @@ impl Enemy {
         let dir_to_player = c.dir_to_player;
         let events = &mut *c.events;
         let sp = self.sp();
+        if sp.behavior == Behavior::Jay {
+            self.tick_jay_flit(c, time);
+            return;
+        }
         if sp.behavior == Behavior::Beaver {
             // 다루의 나무 쓰러뜨리기(0373): 그 자리에 서서 곁의 나무를 갉는다(빈틈 — 맞아도 멈추지 않는다, `armored`).
             // 다 갉으면 겨눈 쪽(네 쪽 가운데 하나)으로 쓰러진다 — 원판 셋 자리를 치고 벽으로 남는 것은 월드가.
@@ -168,7 +177,21 @@ impl Enemy {
         let dt = c.dt;
         let events = &mut *c.events;
         let sp = self.sp();
+        let was = time;
         let time = time + dt;
+        if sp.behavior == Behavior::Jay {
+            // 어치의 도토리 떨구기(0423): 날아오르자마자 원판 다섯을 차례로 놓고(월드가 — `Event::Acorns`) 다 떨어질 때까지 맴돈다.
+            if was <= 0.0 {
+                events.push(Event::Acorns);
+            }
+            let dur = t::JAY_ACORN_GAP * t::JAY_ACORNS as f32;
+            self.state = if time >= dur {
+                State::Rest { time: sp.rest }
+            } else {
+                State::Howl { time }
+            };
+            return;
+        }
         if sp.behavior == Behavior::Magpie {
             // 까치의 잡동사니(0409): 둥지에서 물어 와(`MAGPIE_CARRY_TIME`) 플레이어 둘레에 떨군다 — 떨어질 자리 X 원은 월드가.
             self.state = if time >= t::MAGPIE_CARRY_TIME * self.windup_mul {
@@ -242,6 +265,16 @@ impl Enemy {
         let dir_to_player = c.dir_to_player;
         let sp = self.sp();
         let time = time + dt;
+        if sp.behavior == Behavior::Jay {
+            // 어치(0423): 가림막에 매달려 걷어 올린다 — 맞아도 놓지 않는다(`armored`). 다 걷으면 `Event::Pull`.
+            self.state = if time >= t::JAY_PULL_TIME * self.windup_mul {
+                c.events.push(Event::Pull(self.goal.unwrap_or(self.pos)));
+                State::Rest { time: sp.rest }
+            } else {
+                State::Guard { time }
+            };
+            return;
+        }
         if player_targetable {
             self.facing = dir_to_player;
         }
@@ -509,6 +542,90 @@ impl Enemy {
             }
             _ => State::Approach,
         }
+    }
+
+    /// 어치의 다음 수(0423): 낮은 활강 → 도토리 떨구기 → 내려앉아 묻기 → 덩굴 일으키기 → 가림막 걷기 → 내려앉아 묻기를 돈다.
+    /// 활강은 제 시계(`fire_cd`)가 됐을 때만, 아니면 날아 돌며 기다린다. 걷을 가림막(`goal` — 월드가 적는다)이 없으면 걷기는
+    /// 건너뛴다. 내려앉을 자리(`origin`)도 월드가 적는다 — 반 아래면 싹 튼 자리만(`World::grove_aim`).
+    pub(super) fn jay_next(&mut self, dist: f32) -> State {
+        let sp = self.sp();
+        match self.pattern % 6 {
+            0 if self.fire_cd <= 0.0 && dist < sp.trigger => {
+                self.pattern += 1;
+                self.fire_cd = sp.fire_every;
+                State::Windup { time: 0.0 }
+            }
+            1 => {
+                self.pattern += 1;
+                State::Howl { time: 0.0 }
+            }
+            2 | 5 => {
+                self.pattern += 1;
+                self.chain = 0;
+                State::Gather { time: 0.0 }
+            }
+            3 => {
+                self.pattern += 1;
+                State::Thump { time: 0.0 }
+            }
+            4 if self.goal.is_some() => {
+                self.pattern += 1;
+                self.chain = 1;
+                State::Gather { time: 0.0 }
+            }
+            4 => {
+                self.pattern += 1;
+                State::Approach
+            }
+            _ => State::Approach,
+        }
+    }
+
+    /// 어치가 그늘이 눕힌 덩굴을 들여다보러 `at`으로 날아 내려온다(0423, `World::jay_look` — 닿으면 `JAY_LAND_LOOK` 빈틈).
+    pub fn jay_look(&mut self, at: Vec2) {
+        self.origin = at;
+        self.chain = 2;
+        self.state = State::Gather { time: 0.0 };
+    }
+
+    /// 어치가 날아간다(0423, `State::Gather`): `chain` 0이면 내려앉을 자리(`origin`)로 — 닿으면 묻고(`Event::Cache`) 내려앉는다
+    /// (`JAY_PERCH` 빈틈), 1이면 걷을 가림막(`goal`)으로 — 닿으면 매달린다(`State::Guard`), 2면 그늘이 눕힌 덩굴(`origin`)로 —
+    /// 내려앉아 들여다본다(`JAY_LAND_LOOK`). `JAY_FLIT_MAX`초 안에 못 닿으면 그 자리에서.
+    fn tick_jay_flit(&mut self, c: &mut Ctx<'_>, time: f32) {
+        let dt = c.dt;
+        let pull = self.chain == 1;
+        let to = if pull {
+            self.goal.unwrap_or(self.origin)
+        } else {
+            self.origin
+        };
+        let d = to - self.pos;
+        let step = self.speed() * t::JAY_FLIT_MUL * dt;
+        if d.length() > step {
+            self.facing = d.normalize();
+            self.pos += self.facing * step;
+        } else {
+            self.pos = to;
+        }
+        let time = time + dt;
+        let there = self.pos.distance(to) <= t::JAY_ARRIVE;
+        if !there && time < t::JAY_FLIT_MAX {
+            self.state = State::Gather { time };
+            return;
+        }
+        self.vel = Vec2::ZERO;
+        self.state = match self.chain {
+            1 => State::Guard { time: 0.0 },
+            // 그늘이 눕힌 덩굴을 들여다본다(`World::jay_look`) — 묻지 않는다.
+            2 => State::Down {
+                time: t::JAY_LAND_LOOK,
+            },
+            _ => {
+                c.events.push(Event::Cache(self.pos));
+                State::Down { time: t::JAY_PERCH }
+            }
+        };
+        self.chain = 0;
     }
 
     /// 날아 도는 쪽(+1 시계 반대, -1 시계) — 둘이 같은 쪽으로 겹쳐 돌지 않게 종마다 반대로.

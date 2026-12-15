@@ -174,6 +174,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Sluice => pic_sluice(c),
         Pic::Longhorn => pic_longhorn(c),
         Pic::Snare => pic_snare(c),
+        Pic::Jay => pic_jay(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
             c,
@@ -2278,4 +2279,81 @@ fn pic_sluice(c: PicCtx) {
     };
     let swing = (1.0..1.3).contains(&ph);
     nail(art, if swing { 5 } else { 0 }, u32::from(swing), at, false);
+}
+
+/// 어치 토리(0423): 공중의 어치가 도토리를 떨군다(그림자 원판이 차례로 차고 → 툭) → Naïl이 비켜 선다 →
+/// 어치가 흙 자리에 내려앉아 묻는 동안 다가가 친다. 날 때는 칠 수 없다는 것을 "공중 · 땅"의 차이로 보인다.
+fn pic_jay(c: PicCtx) {
+    use crate::enemy::{Enemy, Kind, State};
+    let PicCtx {
+        art, time, mid, y, ..
+    } = c;
+    let ph = time % 6.0;
+    let spot = vec2(mid + 16.0, y);
+    let soil = Color::new(0.36, 0.26, 0.16, 1.0);
+    draw_ellipse(spot.x, spot.y + 3.0, 6.0, 2.5, 0.0, soil);
+    // 도토리 셋: 0.3초 사이로 원판이 차고 0.9초 뒤 떨어진다 — 첫째는 Naïl이 섰던 자리.
+    let drops = [
+        vec2(mid - 22.0, y),
+        vec2(mid - 4.0, y + 2.0),
+        vec2(mid + 6.0, y - 2.0),
+    ];
+    for (i, at) in drops.iter().enumerate() {
+        let t0 = 0.2 + i as f32 * 0.3;
+        let k = (ph - t0) / 0.9;
+        if (0.0..1.0).contains(&k) {
+            super::fx::draw_tele_disk(*at, 8.0, k);
+        } else if (1.0..1.5).contains(&k) {
+            let p = *at;
+            draw_rectangle(
+                p.x - 2.0,
+                p.y - 5.0,
+                5.0,
+                5.0,
+                Color::new(0.66, 0.44, 0.20, 1.0),
+            );
+            draw_rectangle(
+                p.x - 2.0,
+                p.y - 6.0,
+                5.0,
+                2.0,
+                Color::new(0.42, 0.30, 0.18, 1.0),
+            );
+        }
+    }
+    // 어치: 위를 돌다(공중 — 안 맞는다) 2.6초에 흙 자리로 내려와 묻는다, 5.2초에 다시 날아오른다.
+    let sky = vec2(mid + 4.0 + (time * 1.3).sin() * 10.0, y - 4.0);
+    let (pos, state) = if ph < 2.6 {
+        (sky, State::Approach)
+    } else if ph < 3.0 {
+        (sky.lerp(spot, (ph - 2.6) / 0.4), State::Approach)
+    } else if ph < 5.2 {
+        (spot, State::Down { time: 0.0 })
+    } else {
+        (spot.lerp(sky, ((ph - 5.2) / 0.5).min(1.0)), State::Approach)
+    };
+    let mut e = Enemy::new(Kind::Jay, pos);
+    e.state = state;
+    e.facing = vec2(-1.0, 0.0);
+    let hit = (3.9..4.3).contains(&ph);
+    if hit {
+        e.flash = 0.1;
+    }
+    super::jay::draw_jay(&e, pos, time);
+    // Naïl: 첫 그림자에서 비켜 서고 → 내려앉은 어치에게 다가가 친다 → 물러선다.
+    let home = vec2(mid - 22.0, y);
+    let aside = vec2(mid - 36.0, y);
+    let near = vec2(spot.x - 14.0, y);
+    let (at, col) = if ph < 0.6 {
+        (home, 5)
+    } else if ph < 3.0 {
+        (home.lerp(aside, ((ph - 0.6) / 0.3).min(1.0)), 5)
+    } else if ph < 3.8 {
+        (aside.lerp(near, (ph - 3.0) / 0.8), 5)
+    } else if ph < 4.6 {
+        (near, if hit { 0 } else { 5 })
+    } else {
+        (near.lerp(home, ((ph - 4.6) / 1.0).min(1.0)), 5)
+    };
+    nail(art, col, 1, at, false);
 }

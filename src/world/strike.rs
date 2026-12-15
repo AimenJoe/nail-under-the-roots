@@ -756,6 +756,18 @@ impl World {
                     }
                 }
             }
+            // 어치 토리(0423)의 도토리: 원판 + X(피한다) — 떨어진 그 틱에 원판 안이면 맞는다. 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let rr = pr + t::JAY_ACORN_R;
+                if let Some(p) = self
+                    .grove
+                    .iter()
+                    .flat_map(|g| &g.thuds)
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                }
+            }
             // 다루네 마당(0373): 굴러오는 통나무는 띠로 예고하고 곧게 온다 — 앞에서 받아치면 되굴러가 다루를 친다(띠 =
             // 받아침, 0187), 아니면 맞고 구르는 쪽으로 밀린다(통나무는 거기서 멎는다). 쓰러지는 나무는 원판 + X(피한다) —
             // 넘어진 그 틱에 원판 안이면 맞고 옆으로 밀려난다. 땅속·뛰기는 밑·위로 지나간다.

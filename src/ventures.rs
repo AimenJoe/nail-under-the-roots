@@ -48,7 +48,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 19] = [
+pub const VENTURES: [Venture; 20] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -243,6 +243,16 @@ pub const VENTURES: [Venture; 19] = [
         after: Some("trail"),
         ends: None,
         keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 어치 토리(G-3·G-4, 0423): 뜰 셋 뒤 참나무 밑의 싸움터에 들어서면 시작 — 어치가 물러나 참나무 가지에 앉으면 끝.
+    Venture {
+        id: "jay",
+        site: GARDEN,
+        after: Some("yards"),
+        ends: Some(Fact::KeeperCalm),
+        keeper: true,
         reveals: &[],
         opens: &[],
     },
