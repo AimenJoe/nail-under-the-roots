@@ -5029,3 +5029,52 @@ fn the_drain_joins_the_ditch_and_the_pond_both_ways() {
     w.take_way();
     assert!(!w.adv.events.contains(&AdvEvent::DrainFound));
 }
+
+/// 바람 너머의 줄(0431): 바람이 다 불 때 줄을 따라 걸으면 밀려 떨어지고, 다치지 않고 디딘 바위 칸으로 돌아온다.
+/// 잦아든 틈에 걸으면 끝까지 건넌다.
+#[test]
+fn ridge_rope_drops_you_in_the_gust_and_carries_you_in_the_lull() {
+    use crate::input::Actions;
+    use crate::map::cell_center;
+    let east = Actions {
+        move_dir: vec2(1.0, 0.0),
+        ..Default::default()
+    };
+    let ledge = cell_center(21, 29);
+    let fresh = |time: f32| {
+        let mut w = World::wild(crate::wild::CLIMB, Some('2'));
+        w.player.pos = ledge;
+        w.player.prev_pos = ledge;
+        w.time = time;
+        w
+    };
+    // 다 부는 동안.
+    let mut w = fresh(t::WIND_RAMP);
+    let hp = w.player.hp;
+    let mut fell = false;
+    for _ in 0..(1.5 / t::TICK_DT) as usize {
+        w.tick(&east);
+        if w.air_fall.is_some() {
+            fell = true;
+            break;
+        }
+    }
+    assert!(fell, "다 불 때는 줄에서 밀려 떨어진다");
+    for _ in 0..((t::AIR_FALL_SINK + 0.1) / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+    }
+    assert!(w.air_fall.is_none());
+    assert_eq!(w.player.pos, ledge, "디딘 바위로 돌아온다");
+    assert_eq!(w.player.hp, hp, "다치지 않는다");
+    // 잦아든 틈.
+    let mut w = fresh(t::WIND_PERIOD - t::WIND_LULL + t::WIND_RAMP);
+    for _ in 0..(1.6 / t::TICK_DT) as usize {
+        w.tick(&east);
+        assert!(w.air_fall.is_none(), "잦아든 틈엔 떨어지지 않는다");
+    }
+    assert!(
+        w.player.pos.x > 29.0 * 16.0,
+        "줄 끝 너머까지 {}",
+        w.player.pos.x
+    );
+}

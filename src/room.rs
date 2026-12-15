@@ -89,6 +89,8 @@ pub struct Room {
     pub bridges: Vec<Vec2>,
     /// 바닥이 나무껍질인가(수관 마을의 줄기 속·가지, `wild::Layer::bark`).
     pub bark: bool,
+    /// 바람 너머(0431): 허공 틈의 옆면이 바위, 밑은 안개 낀 골짜기(`Baker::with_ridge`).
+    pub ridge: bool,
     /// 허공 칸의 칸마다 표(격자 너비 × 높이, `set_air`가 만든다) — `over_air`가 빨리 본다.
     air_map: Vec<bool>,
     /// 격자·소품 밖에서 막는 자리(마을의 돌 우물처럼 놓은 꾸미기). `set_blockers`로만 바꾼다.
@@ -150,6 +152,7 @@ impl Room {
             air: Vec::new(),
             bridges: Vec::new(),
             bark: false,
+            ridge: false,
             air_map: Vec::new(),
             blockers: Vec::new(),
             heights: None,
@@ -180,6 +183,7 @@ impl Room {
             air: Vec::new(),
             bridges: Vec::new(),
             bark: false,
+            ridge: false,
             air_map: Vec::new(),
             blockers: Vec::new(),
             heights: None,
@@ -322,6 +326,14 @@ impl Room {
         }
         let (x, y) = ((p.x / TILE).floor() as usize, (p.y / TILE).floor() as usize);
         x < g.w && y < g.h && self.air_map[y * g.w + x]
+    }
+
+    /// 이 자리 발밑이 밧줄 다리·줄 칸인가.
+    pub fn over_bridge(&self, p: Vec2) -> bool {
+        let (x, y) = ((p.x / TILE).floor(), (p.y / TILE).floor());
+        self.bridges
+            .iter()
+            .any(|c| (c.x / TILE).floor() == x && (c.y / TILE).floor() == y)
     }
 
     /// 이 위치의 칸(격자 방만).

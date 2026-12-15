@@ -701,6 +701,8 @@ pub struct Baker {
     air: Vec<bool>,
     /// 바닥이 나무껍질(수관 마을의 줄기 속·가지).
     bark: bool,
+    /// 바람 너머(0431): 허공의 옆면은 바위, 밑은 안개 낀 골짜기.
+    ridge: bool,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
     /// 벼랑 앞면 그림(2장 높낮이 시안).
@@ -765,6 +767,7 @@ impl Baker {
             deep: Vec::new(),
             air: Vec::new(),
             bark: false,
+            ridge: false,
             wild: None,
             cliff: Cliff::Drawn,
             side: Vec::new(),
@@ -847,6 +850,12 @@ impl Baker {
             }
         }
         self.air = m;
+        self
+    }
+
+    /// 바람 너머의 허공(0431): 옆면이 바위, 밑은 안개 낀 골짜기(`air_px_ridge`). 열쇠는 `Room::ridge`를 섞는다.
+    pub fn with_ridge(mut self, ridge: bool) -> Self {
+        self.ridge = ridge;
         self
     }
 
@@ -1029,6 +1038,7 @@ impl Baker {
             deep,
             air,
             bark,
+            ridge,
             img,
             cliff,
             side,
@@ -1036,6 +1046,7 @@ impl Baker {
             ..
         } = self;
         let bark = *bark;
+        let ridge = *ridge;
         // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
         let sheet = sunny.filter(|_| cliff.pack_faces());
         let raw = *cliff == Cliff::SunnyRaw;
@@ -1097,7 +1108,12 @@ impl Baker {
             }
             // 허공(수관 마을, 0384): 아득한 아래 숲 + 바로 위가 가지 바닥이면 가지의 옆면.
             if is_air(x, y) {
-                let px = air_px(x, y, &|x, y| !is_air(x, y) && !is_solid(x, y));
+                let floor = |x, y| !is_air(x, y) && !is_solid(x, y);
+                let px = if ridge {
+                    air_px_ridge(x, y, &floor)
+                } else {
+                    air_px(x, y, &floor)
+                };
                 let i = idx(x, y) * 4;
                 img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
                 continue;
@@ -1649,6 +1665,43 @@ fn air_px(x: i32, y: i32, floor: &dyn Fn(i32, i32) -> bool) -> Rgb {
     } else {
         AIR_LEAF[3]
     }
+}
+
+/// 바람 너머의 허공(0431): 위가 바위 띠면 바위의 옆면(볕 → 그늘, 세로 금), 아니면 아득한 아래 골짜기 — 옅은 안개 바탕에
+/// 먼 숲 얼룩과 더 밝은 구름 자락. 다 불투명한 색(KB 픽셀 아트 — 반투명 섞기는 얼룩이 된다).
+const RIDGE_SIDE: [Rgb; 3] = [(152, 142, 124), (120, 112, 100), (90, 84, 76)];
+const RIDGE_CRACK: Rgb = (74, 68, 62);
+const RIDGE_HAZE: [Rgb; 2] = [(158, 176, 182), (142, 162, 170)];
+const RIDGE_FAR: [Rgb; 2] = [(108, 134, 128), (90, 116, 112)];
+const RIDGE_CLOUD: Rgb = (204, 214, 218);
+/// 바위 옆면의 두께(px).
+const RIDGE_THICK: i32 = 8;
+
+fn air_px_ridge(x: i32, y: i32, floor: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if let Some(d) = (1..=RIDGE_THICK).find(|d| floor(x, y - d)) {
+        let crack = rnd(x, 0, 67) < 0.14;
+        if crack && d > 2 {
+            return RIDGE_CRACK;
+        }
+        return RIDGE_SIDE[((d - 1) * 3 / RIDGE_THICK) as usize];
+    }
+    // 틈의 옆 가장자리: 바위 테 두 줄(풀이 칼로 자른 듯 끝나지 않게).
+    if floor(x - 1, y) || floor(x + 1, y) {
+        return RIDGE_SIDE[2];
+    }
+    if floor(x - 2, y) || floor(x + 2, y) {
+        return RIDGE_SIDE[1];
+    }
+    let (xf, yf) = (x as f32, y as f32);
+    // 구름 자락: 가로로 길게 늘인 얼룩.
+    if vnoise(xf * 0.3, yf, 14.0, 94) > 0.80 {
+        return RIDGE_CLOUD;
+    }
+    // 먼 숲: 큰 덩어리 안에서만 나무 머리가 모인다.
+    if vnoise(xf, yf, 40.0, 95) > 0.58 && vnoise(xf, yf, 6.0, 96) > 0.5 {
+        return RIDGE_FAR[usize::from(vnoise(xf, yf, 3.0, 98) > 0.6)];
+    }
+    RIDGE_HAZE[usize::from(vnoise(xf * 0.4, yf, 30.0, 97) > 0.55)]
 }
 
 /// 나무껍질 바닥 한 점(0384): 가로 결(가지를 따라) + 이끼 얼룩 + 허공 쪽 끝의 테.

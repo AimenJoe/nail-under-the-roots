@@ -327,6 +327,8 @@ pub struct World {
     pub aboard: bool,
     /// 수관 마을(0384): 허공에 발이 닿아 떨어지는 중(지난 시간, 초) — `AIR_FALL_SINK` 뒤 아래 층으로.
     pub air_fall: Option<f32>,
+    /// 바람 너머(0431): 마지막으로 디딘 바위 칸의 가운데 — 줄·허공에서 떨어지면 여기로 돌아온다(다치지 않는다).
+    pub ridge_ledge: Option<Vec2>,
     /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
     pub canopy_told: bool,
     /// 이 월드에서 `CanopyPlaza`를 냈다(C-2, 0406 — 한 번만).
@@ -526,6 +528,7 @@ impl World {
             pilot: None,
             aboard: false,
             air_fall: None,
+            ridge_ledge: None,
             canopy_told: false,
             plaza_told: false,
             bell_rung: f32::NEG_INFINITY,
@@ -1440,8 +1443,13 @@ impl World {
             );
             // 2장 맴도는 바람: 걷는 적도 밀린다(나는 것·보스·숨은 것은 그대로).
             if gust > 0.0 && e.alive && e.hittable() && !e.flying() && !e.is_boss() {
-                if let Some(d) = self.room.wind.as_ref().and_then(|w| w.at(e.pos)) {
-                    e.pos += d * t::WIND_STRONG * gust * dt;
+                if let Some((d, strength)) = self
+                    .room
+                    .wind
+                    .as_ref()
+                    .and_then(|w| w.at(e.pos).map(|d| (d, w.strength)))
+                {
+                    e.pos += d * strength * gust * dt;
                     let r = e.radius();
                     self.room.resolve_circle(&mut e.pos, r);
                 }

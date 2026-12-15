@@ -1,0 +1,242 @@
+# 2장 다섯째 지역(바람 너머) 그림 프롬프트
+
+잊힌 정원과 같은 길(0379 "그림은 만들기 시작할 때 목록과 프롬프트를"). 누가 무엇인지는 `docs/chapter-2/regions.md` 5 "바람 너머"(적 표·주인 표·고르는 일)와 `docs/chapter-2.md` "사람"(조청 할배). 장면 글은 `docs/chapter-2/script.md` B-1~B-8, 맺음은 E-1·E-2.
+쓰는 법·지키는 것은 [`ch2-hill-prompts.md`](ch2-hill-prompts.md) 0장 그대로(2장의 적은 물들지 않았다 · 대화마다 새로 · 크기는 견줄 것을 짚어 · 가는 것은 굵게 · 적은 한 색 외곽선 · 바닥 위에서 읽혀야 한다 · 걷기는 영상에서 · ✦는 `strip_logo.py`로).
+
+**바닥이 바뀐다**: 바람 너머는 **짧은 고산 풀(초록)·회색 바위·옅은 회청색 안개 골짜기**다(지금 굽기 — 0431). 초록·회색·옅은 회청을 몸의 큰 빛깔로 쓰지 않는다 — 거미들은 꿀빛 호박색과 크림(줄은 밝은 크림 — 줄과 같은 빛이라 "줄을 치는 것"이 한눈에), 여행자 셋은 저마다 따뜻한 빛(살구·적갈색·밀빛).
+**지켜야 할 것**(`regions.md` 5 "하지 않는 것"): 거미는 무섭게 그리지 않는다 — 털이 보송한 둥근 몸, 큰 눈, 다리는 굵고 짧게. 조청 할배는 악당이 아니다(줄을 끊거나 쓰러뜨리지 않는다 — 넘겨받는다). 고개 너머의 들은 멀리 연기 하나까지만.
+
+## 목록과 차례
+| 차례 | 받는 것 | 붙일 그림 | 받을 원본 이름(`tools/art/sources/ai/` 아래) | Claude가 하는 것 |
+|---|---|---|---|---|
+| 1 | 잡몹 둘 시트(4×2씩): 새끼 거미 · 줄지기 거미 | `sprites/ref/ref_redo_style.png` | `sprites/spiderling_v1.png`·`ropekeeper_v1.png` | `mobs_ai.py` `MOBS` 한 줄씩(새끼 거미 16칸, 줄지기 24칸) |
+| 2 | 조청 할배(파수자, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/warden_concepts.png` | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) → `sprites/ref/ref_warden_pick.png` |
+| 3 | 고른 안으로 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/warden_v1.png`·`warden_v1b.png`·`sheets/warden.png`·`sheets/warden_portraits_v1.png` | 토리와 같은 길(`mobs_ai.py` 64칸) — 프롬프트는 **2를 받아 고른 뒤** 이 문서 3장에 |
+| 4 | 줄에 걸린 여행자 셋(한 장, 3×3) | `sprites/ref/ref_redo_style.png` | `sprites/travelers_v1.png` | `neighbors_ai.py` 표 한 줄씩(32칸) |
+| 5 | 바람 너머의 것 — 큰 것 다섯 · 작은 것 여덟 | `sprites/ref/ref_hub_style.png` | `sprites/beyond_big_v1.png`·`beyond_small_v1.png` | 정원 `garden_ai.py`와 같은 틀(`beyond_ai.py`) |
+| 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` | `ai_illust.py` `AI_SCENES` |
+| 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | 없음 | `illust/beyond_bridge.png` | 같음 |
+| 8 | 일러스트 `beyond_map` — 다 자란 지도(E-2 끝) | 없음 | `illust/beyond_map.png` | 같음 — 걷는 지도 그림(`render/atlas/paper.rs`)을 찍어 첨부로 줄 수 있다 |
+| — | 모모 · 콩이 · 수수 · 도토 · 라미 · 미루 · 까치 내외 · 포포 | 없음 — 지금 시트를 쓴다 | | |
+
+타일(고갯바위·줄·말뚝·안개 골짜기)은 코드로 먼저 짰다(0431 — `terrain.rs air_px_ridge`, `render/ridge.rs`). 모자라면 그때 목록을 낸다.
+곡 둘(고개 · 맺음)은 CC0에서 Claude가 고른다(`make_audio.py`).
+
+## 1. 잡몹 둘(새 대화마다 `ref_redo_style.png` 한 장)
+
+게임 크기(외곽선까지 키, 오른쪽을 본 옆모습): 새끼 거미 약 7px · 줄지기 거미 약 16px.
+칸은 1장 잡몹(0221)과 같은 뜻(1 서기 · 2·3 움직임 · 4 겨눔 · 5 침 · 6 다침 · 7 그 벌레만의 것 · 8 주저앉음). 4열 × 2줄.
+
+### 1-1. 새끼 거미 (체력 1 · 줄을 타고 위에서 내려온다 · 털기 — 지키는 것을 노린다) → `sprites/spiderling_v1.png`
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a tiny, round, fluffy BABY SPIDER, almost just a fuzzy ball: a soft round body of warm HONEY-AMBER fuzz
+with a paler cream belly, two big round glossy black eyes in front (each with one white highlight) and two tiny
+dots of eyes above them, and eight very short stubby legs (only four show from the side). A thin bright CREAM
+thread trails up from its back. It is a real bug drawn as a cute game creature: a busy little baby, cheeky and
+excitable, never scary. It is NOT evil or corrupted: no red glow, no purple threads, no fangs, no mouth line.
+Draw the legs THICK and short (at least 3 pixel blocks wide).
+Do NOT use green, grey or pale blue on the body (the game's ground is short mountain grass, grey rock and pale misty
+blue-grey valley). Dark plum outline (#2B1D2A) of one color around the whole silhouette.
+
+Size: the baby spider is about one quarter as tall as the raccoon in the reference.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT.
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects.
+1. standing, legs tucked   2. scurrying (legs on one side forward)   3. scurrying (legs on the other side forward)
+4. crouched low, bottom up, about to hop   5. hopping forward, legs spread   6. hurt (eyes squeezed shut, fuzz
+puffed out)   7. hanging upside down from its cream thread, legs waving (dropping down from above)
+8. knocked out: flopped on its back, legs curled up, eyes closed (dazed, not dead)
+```
+
+### 1-2. 줄지기 거미 (체력 5 · 줄을 쏘아 3초 묶는다 — 곧은 띠, 받아치면 줄이 되감겨 제가 묶인다) → `sprites/ropekeeper_v1.png`
+```
+Draw a new creature in EXACTLY the pixel art style of the attached sprites (a cute top-down action game: chunky
+pixels, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE
+reference: do not draw those animals.
+
+The creature: a ROPE-KEEPER SPIDER, a sturdy round spider like a little dockhand: a plump round abdomen of warm
+HONEY-AMBER fuzz with three paler CREAM stripes across it, a smaller round head with two big round glossy black eyes
+(each with one white highlight) and two small dot eyes above them, eight short thick legs, and a neat coil of bright
+CREAM rope slung across its body like a sailor's coil. It is a real bug drawn as a cute game creature: serious,
+dutiful and a bit grumpy, like a gatekeeper on duty, never scary. It is NOT evil or corrupted: no red glow, no purple
+threads, no fangs, no mouth line, no angry eyebrows. Draw the legs and the rope THICK (at least 3 pixel blocks wide).
+Do NOT use green, grey or pale blue on the body. Dark plum outline (#2B1D2A) of one color around the whole silhouette.
+
+Size: the spider is about half as tall as the raccoon in the reference and a little wider than tall.
+4 columns x 2 rows, 8 frames, every frame the same body size and the same pixel block size.
+EVERY frame is a side view facing RIGHT.
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects.
+1. standing, rope coil on its back   2. walking (legs on one side forward)   3. walking (legs on the other side
+forward)   4. reared back on its back legs, abdomen tipped forward under its body, aiming   5. shooting: a straight,
+thick bright cream rope shoots out forward from the tip of its abdomen (draw only the first short piece of the rope)
+6. hurt (eyes squeezed shut, legs pulled in)   7. tangled in its own rope: a cream rope wound around its body twice,
+legs sticking out, eyes wide and surprised   8. knocked out: on its back, legs curled up, eyes closed (dazed, not dead)
+```
+
+## 2. 조청 할배 — 1단계 생김새 여섯 안(새 대화, `ref_redo_style.png` 한 장)
+
+### 2-1. 조청 할배 (바람길의 파수자, 바람 너머의 주인 — 늙은 거미. 넘어간 것이 돌아오지 않는 것을 세다가, 마지막 남은 길을 줄로 막아 지킨다. 매듭 진 끈으로 센다. 악당이 아니다) → `sprites/warden_concepts.png`
+```
+Character design exploration for the BOSS of the last region in a cute top-down pixel art action game: GRANDPA
+JOCHEONG, a very OLD SPIDER who guards the last mountain pass. For years he counted everyone who crossed the pass and
+never came back, tying one knot for each on a long cord, and now he strings ropes across the pass so nobody can
+leave. He is not a villain: stern, tired, careful, a grandfather who is afraid of losing one more, and in the end he
+lets the friends turn his rope into a bridge.
+The attached sprites are the STYLE reference (chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light
+from the top-left, warm cozy colors). Do not redraw the attached characters.
+
+Draw SIX different designs of Grandpa Jocheong in a 3x2 grid, each in a 3/4 top-down view facing right, each about
+TWO times as tall as the raccoon in the reference (he is big and heavy). Solid magenta background (#FF00FF), no text,
+no shadows.
+Every design must read as a spider from its silhouette alone, even when shrunk to 64 pixels tall, and must look
+gentle and old, never scary: a big round soft abdomen of deep warm AMBER, like grain syrup with a glossy sheen
+(his name means "grain syrup"), shaggy pale cream "old man" fuzz around the face like eyebrows and a beard, two big
+round tired eyes with heavy lids and a white highlight, eight thick legs, and in one front leg a long CREAM cord
+covered in many small knots (his counting cord — make the knots big and clear).
+Vary the six: sitting heavy on a coil of rope / standing tall on his back legs, cord raised / thick white eyebrows
+hiding the eyes / a little round shell of spectacles / a shawl of old woven rope over the back / one leg resting
+on a wooden stake like a cane.
+Never draw green, grey or pale blue as the main color (the ground is short mountain grass, grey rock and a pale misty
+valley). No fangs, no red eyes, no purple threads.
+```
+
+## 3. 2단계 시트(고른 안으로)
+2를 받고 고르면 여기에(토리 3-1~3-4와 같은 꼴 — 열두 몸짓 두 장 3×2씩, 캐릭터 시트, 초상화 넷). 싸움의 수는 `regions.md` 5 "주인 — 바람길의 파수자": 미는 바람(틈이 있는 강풍) · 줄 쏘기(띠) · 다리 구르기(원판) · 줄을 하나씩 끊기(1초 떤다) · 가장 굵은 줄을 꽁무니에서 뽑아 던지기(받아친다).
+
+## 4. 줄에 걸린 여행자 셋 → `sprites/travelers_v1.png`
+B-2 "넘어가려던 것뿐인데." 셋 다 다치지 않았다 — 창피하고 배고프다. 풀려난 뒤엔 야영 자리에 앉아 있다가 짐을 찾아 주면 저마다 가려던 곳을 말한다.
+```
+Draw three new small characters in EXACTLY the pixel art style of the attached sprites (a cute top-down action game:
+chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The
+attached sprites are only a STYLE reference: do not redraw those characters.
+
+Three small travelers who tried to cross a windy mountain pass and got caught in a big spider's ropes. They are not
+hurt, only embarrassed and hungry. Each is about two thirds as tall as the raccoon in the reference.
+A) a young dormouse with big round ears, warm APRICOT fur and a small bundle tied on a stick over the shoulder.
+B) a little hedgehog with soft RUST-RED spines, a cream face and a rolled blanket strapped on the back.
+C) a young field vole with WHEAT-colored fur, a long scarf and a small woven backpack.
+Do NOT use green, grey or pale blue as the main color.
+
+3 columns (A, B, C) x 3 rows, one character per column, every frame the same size and the same pixel block size,
+all in a 3/4 top-down view facing right.
+Row 1: caught — wrapped loosely in a few loops of bright CREAM rope like a soft cocoon, hanging, only the head and
+feet poking out, a sheepish face.
+Row 2: freed — standing, stretching, rope loops lying at the feet.
+Row 3: sitting by a campfire spot (no fire drawn), hugging the knees, relieved and smiling.
+Solid magenta background (#FF00FF), figures well separated, no text, no grid lines, no shadows, no effects.
+```
+
+## 5. 바람 너머의 것 — 두 장(정원 4와 같은 틀)
+두 장 다 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+풀·바위·안개 위에 놓이는 것은 **초록 풀·회색 바위·옅은 회청 안개 위에서** 읽혀야 한다 — 밝은 꿀빛 나무·크림빛 줄·따뜻한 테라코타로, 회색·초록을 큰 빛깔로 쓰지 않는다.
+
+| 받는 것 | 받을 원본 이름 | 쓰는 곳 |
+|---|---|---|
+| 5-1 큰 것 다섯 | `sprites/beyond_big_v1.png` | 말뚝 셋의 자리(받은 줄을 거는 말뚝 — 빈 것·줄이 감긴 것) · 줄에 걸린 것 더미(씨앗·깃털·마른 잎) · 고개의 바람막이 돌 · 줄다리 한끝 |
+| 5-2 작은 것 여덟 | `sprites/beyond_small_v1.png` | 매듭 끈(선물) · 여행자 짐 셋 · 줄에 걸린 씨앗 셋(조사) · 푸른 깃(정원에서 날아온 것 — 장신구 그림을 다시 쓴다면 빼도 된다) |
+
+### 5-1. 바람 너머의 큰 것 다섯 → `sprites/beyond_big_v1.png`
+```
+Draw five new game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: big chunky shapes, at most 5 colors each, one bright highlight, a thick clear silhouette,
+NO thin lines, NO tiny details. Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Sizes compared to the mole in the reference: 1 and 2 are one mole wide and one and a half moles tall, 3 is two moles
+wide and one mole tall, 4 is two moles wide and one and a half moles tall, 5 is two moles wide and one mole tall.
+These objects sit on short green grass and grey rock beside a pale blue-grey misty drop, so use LIGHT honey-colored
+wood, bright cream rope and warm terracotta, never dark brown, grey or green as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, five objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no grass around them, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Empty stake: a thick honey-colored wooden stake driven into a small pile of pale stones, its top rounded and worn.
+2. Tied stake: the SAME stake, with a thick bright cream rope wound around it three times and tied in a big neat knot,
+   the rope's end leading off to the right.
+3. Things caught on a rope: a short piece of taut cream rope with a little clump caught on it: two fluffy seeds, a
+   small striped feather and a curled dry leaf.
+4. Windbreak rock: a big rounded pale rock with a hollow on the sheltered side, a few tufts of short grass at its foot.
+5. Rope bridge end: two short thick stakes side by side with three taut cream ropes running off to the right from
+   them, woven together with short cross-ropes like a simple net bridge.
+```
+
+### 5-2. 바람 너머의 작은 것 여덟 → `sprites/beyond_small_v1.png`
+```
+Draw eight new small game items in EXACTLY the same pixel art style as the attached sprites (a cute top-down action
+game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: each item fits in a square about half as tall as the mole in the reference, at most 4 colors
+each, one bright highlight, NO thin lines. Make EVERY part at least 3 blocks thick.
+Background: solid pure MAGENTA (#FF00FF). Two rows of four, well separated, no text, no shadows, no glow.
+Every item must be a COMPLETE closed shape with the dark outline all the way around it.
+1. Knot cord: a short coil of cream cord with four big round knots along it.
+2. A small bundle tied on a stick (apricot cloth).
+3. A rolled blanket with a strap (rust red).
+4. A small woven backpack (wheat yellow).
+5. A fluffy round thistle seed with a white puff.
+6. A flat winged maple seed (pale gold).
+7. A tiny round burr seed with little hooks (warm tan).
+8. A small blue-and-black barred jay feather.
+```
+
+## 6. 일러스트 셋
+16:9 그대로, 둘레는 검게(0325). 꼭 보여야 하는 것은 가운데에, 아래 1/3은 대사 창이 덮으니 조용하게.
+
+### 6-1. `beyond_caught` — 줄에 걸린 것들(B-2) → `illust/beyond_caught.png`
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game
+about a baby mole and his neighbors. This scene is from chapter 2, near its end: high on a windy mountain slope the
+friends find that the way over the pass is strung with ropes, and everything that tried to cross is caught in them.
+The mood is strange, quiet and a little sad, but not frightening.
+
+Layout: a landscape game screen. The important things sit in the upper two-thirds; the bottom third is calm and
+simple, because a dialogue box covers it. A clean, wordless illustration that fills the frame edge to edge.
+
+Scene: A steep grassy mountain slope with big grey rocks under a wide pale sky, strong wind bending the short grass.
+Between the rocks, many taut bright cream ropes are strung across a gap, crossing each other like the lines of a
+loom. Caught on the ropes, fluttering in the wind: fluffy seeds, small feathers, curled dry leaves — and in the
+middle, three small soft cream cocoons of rope hanging side by side, each with a small round furry head and a pair of
+feet poking out (a dormouse, a hedgehog, a vole — cute, sheepish, unhurt). Far below the ropes, a pale blue misty
+valley. High up at the top of the slope, a dark notch of the pass against the sky. No large spider is visible.
+Soft overcast afternoon light. Aspect ratio 16:9.
+```
+
+### 6-2. `beyond_bridge` — 줄다리 위의 황새(B-8) → `illust/beyond_bridge.png`
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game
+about a baby mole and his neighbors. This is the last big view of chapter 2: the friends have turned the old spider's
+ropes into a bridge across the mountain pass, and from its far end they see, for the first time, the land beyond.
+The mood is wide, calm and full of quiet hope.
+
+Layout: a landscape game screen. The important things sit in the upper two-thirds; the bottom third is calm and
+simple, because a dialogue box covers it. A clean, wordless illustration that fills the frame edge to edge.
+
+Scene: A simple bridge of three taut cream ropes woven together runs from the bottom-left corner out across a misty
+gap toward the right. Beyond the pass, a wide new land opens up below in soft layers: green fields, a winding
+silver stream, a few round trees, and far away a single thin line of smoke rising from somewhere — a home no one in
+the story has seen yet. In the sky above the bridge, a large white stork with black wing tips flies away toward that
+land, wings spread, seen from below and behind. Its shadow crosses the bridge. Late afternoon gold light, long soft
+shadows, a few small clouds. No characters on the bridge. Aspect ratio 16:9.
+```
+
+### 6-3. `beyond_map` — 다 자란 지도(E-2 끝) → `illust/beyond_map.png`
+걷는 지도를 다 그린 모습(모든 자리·모든 길·숨은 길 셋)을 찍어 첨부한다(`render/atlas/paper.rs`가 굽는 한 장 — 받기 전에 Claude가 찍어 둔다).
+```
+Purpose: the very last image of chapter 2 of "Naïl: Under the Roots", a cozy top-down pixel-art action game about a
+baby mole and his neighbors. The camera pulls back from a hand-drawn map that the friends filled in together, place
+by place. The mood is warm, finished, and quietly open-ended.
+
+Redraw the attached hand-drawn game map as a full painted illustration in the same cozy pixel-art style: a sheet of
+warm cream paper with soft watercolor patches, drawn by a raccoon with care — little drawings of a village with a
+big tree on the left, a sunny hill, a stream and a pond, a giant tree village, a round walled garden, and on the far
+right a mountain pass with a tiny rope bridge. Dotted and solid paths link them. Keep every place where the attached
+map puts it. At the right edge, beyond the pass, the paper is still blank, and a tiny curl of wind (a few small
+curved lines and one drifting flower seed) moves across that blank part. Seen from straight above, flat on a wooden
+table, with a small ink pot and a feather pen at one corner. No text, no letters. Aspect ratio 16:9.
+```

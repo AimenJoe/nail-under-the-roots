@@ -110,7 +110,12 @@ impl World {
         w.room.heights = Some(heights);
         w.room.cliff = crate::terrain::Cliff::Wild;
         w.room.grass = Grass::parse(r.rows);
-        w.room.wind = Wind::parse(r.rows);
+        // 바람 너머(0431): 바람은 허공 틈에만 — 고개에서 내리분다.
+        w.room.wind = if wild::is_ridge(Some(region)) {
+            Wind::gaps(r.rows)
+        } else {
+            Wind::parse(r.rows)
+        };
         w.room.webs = spider_webs(&w.room, &foes);
         w.room.thorns.extend(wild::thorn_cells(r.rows));
         // 웅덩이 칸 밑도 마른 바닥이다(물 가장자리와 자갈 사이에 풀이 비지 않게 — 물이 위에 그려진다).
@@ -179,6 +184,7 @@ impl World {
             wild::cells_of(r.rows, wild::BRIDGE_MARK),
         );
         w.room.bark = wild::layer_of(Some(region)).is_some_and(|l| l.bark);
+        w.room.ridge = wild::is_ridge(Some(region));
         // 줄기 속(옛 속길)의 벽은 숲이 아니라 나무 속 — 1장 굴처럼 그린 벽으로(숲 가장자리 나무도 세우지 않는다).
         if region == wild::TRUNK {
             w.room.cliff = crate::terrain::Cliff::Drawn;
@@ -866,9 +872,14 @@ impl World {
         }
         let gust = wild::gust(self.time);
         if gust > 0.0 && self.player.on_foot() && self.player.is_alive() {
-            if let Some(d) = self.room.wind.as_ref().and_then(|w| w.at(self.player.pos)) {
+            if let Some((d, w_strength)) = self
+                .room
+                .wind
+                .as_ref()
+                .and_then(|w| w.at(self.player.pos).map(|d| (d, w.strength)))
+            {
                 // 두두의 깃(0412)이면 절반만 밀린다.
-                self.player.pos += d * t::WIND_STRONG * gust * self.player.stats.wind * dt;
+                self.player.pos += d * w_strength * gust * self.player.stats.wind * dt;
                 let r = self.player.radius();
                 self.room.resolve_circle(&mut self.player.pos, r);
             }

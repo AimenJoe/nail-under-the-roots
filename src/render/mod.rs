@@ -34,6 +34,7 @@ mod lights;
 pub mod minimap;
 pub mod node_icon;
 mod props;
+mod ridge;
 mod shadow;
 mod shock;
 mod sorted;
@@ -462,7 +463,8 @@ impl Renderer {
                     ^ (u64::from(art.plants_img.is_some()) << 1)
                     ^ ((w.room.cliff as u64) << 2)
                     ^ crate::terrain::water_key(&air).rotate_left(19)
-                    ^ (u64::from(w.room.bark) << 5);
+                    ^ (u64::from(w.room.bark) << 5)
+                    ^ (u64::from(w.room.ridge) << 6);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
                     let hit = self.terrain.remove(i);
                     self.terrain.insert(0, hit);
@@ -479,7 +481,8 @@ impl Renderer {
                                 .with_deep(&w.room.deep)
                                 .with_wild(art.plants_img.as_ref())
                                 .with_cliff(w.room.cliff)
-                                .with_air(&air, w.room.bark),
+                                .with_air(&air, w.room.bark)
+                                .with_ridge(w.room.ridge),
                         ));
                     }
                     let (_, baker) = self.baking.as_mut().unwrap();

@@ -175,6 +175,15 @@ impl World {
             }
             return;
         }
+        // 바람 너머(0431): 마지막으로 디딘 바위 칸 — 떨어지면 거기로.
+        if self.room.ridge
+            && self.player.on_foot()
+            && !self.room.over_air(self.player.pos)
+            && !self.room.over_bridge(self.player.pos)
+        {
+            let c = (self.player.pos / crate::map::TILE).floor();
+            self.ridge_ledge = Some(crate::map::cell_center(c.x as usize, c.y as usize));
+        }
         if self.adv.fade.is_some()
             || self.aboard
             || !self.player.is_alive()
@@ -207,7 +216,12 @@ impl World {
                     self.magpie_fall();
                 }
                 self.air_fall = None;
-                let at = self.adv.save_pos;
+                // 바람 너머(0431): 디딘 턱으로 — 들어선 자리까지 되돌리면 줄 하나 놓친 값이 너무 크다.
+                let at = if self.room.ridge {
+                    self.ridge_ledge.unwrap_or(self.adv.save_pos)
+                } else {
+                    self.adv.save_pos
+                };
                 self.player.pos = at;
                 self.player.prev_pos = at;
                 self.snap_cam();

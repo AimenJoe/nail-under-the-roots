@@ -535,6 +535,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::wild::draw_drift_deck(w);
         super::wild::draw_pilot_boat(w, alpha);
         super::canopy::draw_canopy_ground(w);
+        super::ridge::draw_ridge_ground(w);
     }
     // 묻힌 도토리는 바닥에(세워 그리는 것들보다 먼저).
     for m in w.hazards.mines.iter().filter(|_| ground) {

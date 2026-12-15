@@ -185,7 +185,12 @@ pub const SITES: [Site; 8] = [
         at: vec2(916.0, 70.0),
         look: Look::Beyond,
         name: |s| s.site_beyond,
-        enter: None,
+        // 씨앗길의 끝(0431) — 오르막의 서쪽 어귀, 지도를 닫으면 `1`.
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(crate::wild::CLIMB),
+            arrive: Some('1'),
+        }),
     },
 ];
 
