@@ -81,6 +81,7 @@ mod vfx;
 mod view;
 mod village;
 mod village_notes;
+mod vines;
 mod web;
 mod wild;
 mod world;

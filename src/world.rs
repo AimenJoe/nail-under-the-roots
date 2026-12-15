@@ -33,6 +33,7 @@ pub(crate) mod magpie;
 mod story;
 mod strike;
 mod together;
+mod vines;
 pub use together::HAND_GLOW;
 mod wild;
 pub use deep::*;
@@ -298,6 +299,8 @@ pub struct World {
     pub seeps: Option<crate::wild::Seeps>,
     /// 수위(0370 — `wild::Sluices`): 물 칸 묶음과 물목. 찬 묶음의 칸은 막는 자리(`World::wild_walls`).
     pub sluices: Option<crate::wild::Sluices>,
+    /// 볕과 자람(0415 — `vines::Vines`): 잊힌 정원의 가림막과 덩굴씨. 막는 덩굴 칸은 `World::wild_walls`.
+    pub vines: Option<crate::vines::Vines>,
     /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
     pub creek: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
@@ -497,6 +500,7 @@ impl World {
             lift: None,
             seeps: None,
             sluices: None,
+            vines: None,
             creek: None,
             boat_isle: false,
             pond: None,
@@ -637,6 +641,7 @@ impl World {
             self.lift_tick(dt, &mut deaths);
             self.seep_tick(dt, &mut deaths);
             self.sluice_tick(dt);
+            self.vine_tick(dt);
             self.nest_tick();
             self.keeper_tick();
             self.stork_tick(dt);

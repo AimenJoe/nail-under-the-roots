@@ -50,6 +50,9 @@ pub(super) enum Drawable {
     /// 수위(0370): 물목(번호) · 같은 빛깔 말뚝(자리, 빛깔 0..3).
     Latch(usize),
     Stake(Vec2, u8),
+    /// 볕과 자람(0415): 가림막(번호) · 덩굴 벽(번호).
+    Screen(usize),
+    VineWall(usize),
     /// 못 바닥의 돌기둥(0374 — 칸 가운데): 키가 커 뒤로 지나는 몸을 가린다.
     StonePillar(Vec2),
     /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
@@ -282,6 +285,17 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
             list.push((at.y, Drawable::Stake(at, k)));
         }
     }
+    if let Some(v) = &w.vines {
+        for (i, s) in v.screens.iter().enumerate() {
+            list.push((s.at.y + 6.0, Drawable::Screen(i)));
+            if ground {
+                draw_ellipse(s.at.x, s.at.y + 6.0, 10.0, 2.0, 0.0, SHADOW_SOFT);
+            }
+        }
+        for (i, vi) in v.vines.iter().enumerate().filter(|(_, vi)| vi.wall) {
+            list.push((vi.at.y + 7.0, Drawable::VineWall(i)));
+        }
+    }
     for (frame, feet) in super::canopy::standing_things(w) {
         list.push((feet.y, Drawable::CanopyThing(frame, feet)));
         if ground {
@@ -459,6 +473,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     // 수위(0370): 찬 물 묶음은 굽기의 자갈 위에 물 양만큼 겹쳐 그린다.
     if ground {
         super::wild::draw_basins(w);
+        super::vines::draw_vine_ground(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
@@ -684,6 +699,16 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
+        Drawable::Screen(i) => {
+            if let Some(v) = &w.vines {
+                super::vines::draw_screen(&v.screens[i]);
+            }
+        }
+        Drawable::VineWall(i) => {
+            if let Some(v) = &w.vines {
+                super::vines::draw_vine_wall(&v.vines[i]);
+            }
+        }
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
@@ -971,6 +996,8 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::BoatFront(at) => at.x,
         Drawable::Grass(cx, _, _) | Drawable::Reed(cx, _, _) => cx as f32 * 16.0 + 8.0,
         Drawable::Latch(i) => w.sluices.as_ref().map_or(0.0, |s| s.latches[i].at.x),
+        Drawable::Screen(i) => w.vines.as_ref().map_or(0.0, |v| v.screens[i].at.x),
+        Drawable::VineWall(i) => w.vines.as_ref().map_or(0.0, |v| v.vines[i].at.x),
     }
 }
 

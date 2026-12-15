@@ -173,7 +173,12 @@ pub const SITES: [Site; 8] = [
         at: vec2(836.0, 236.0),
         look: Look::Garden,
         name: |s| s.site_garden,
-        enter: None,
+        // 숲 속 길의 끝(0415) — 지도를 닫으면 `1`.
+        enter: Some(Way {
+            mark: ' ',
+            to: Spot::Region(crate::wild::GARDEN),
+            arrive: Some('1'),
+        }),
     },
     Site {
         id: Some("beyond"),

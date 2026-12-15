@@ -125,6 +125,8 @@ impl World {
         w.room.bed.extend(w.room.pools.iter().copied());
         // 수위(0370): 물 묶음 칸 밑은 자갈 바닥(빠지면 드러난다) — 물은 그 위에 묶음마다 겹쳐 그린다.
         w.sluices = wild::Sluices::parse(r.rows);
+        // 볕과 자람(0415): 정원의 가림막·덩굴씨. 도랑(덩굴 길) 칸 밑도 흙 바닥으로 — 덩굴은 그 위에 그린다.
+        w.vines = crate::vines::Vines::parse(region, r.rows);
         if let Some(s) = w.sluices.as_ref() {
             w.room
                 .bed
@@ -1648,6 +1650,7 @@ impl World {
         if let Some(l) = self.lodge.as_ref() {
             v.extend(l.blockers());
         }
+        v.extend(self.vine_walls());
         if let Some(c) = self.branch_heap() {
             v.push(Rect::new(c.x - 11.0, c.y - 4.0, 22.0, 10.0));
         }

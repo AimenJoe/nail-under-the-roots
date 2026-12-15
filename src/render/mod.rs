@@ -36,6 +36,7 @@ mod props;
 mod shadow;
 mod shock;
 mod sorted;
+mod vines;
 mod wild;
 pub use actors::*;
 use deep::*;
