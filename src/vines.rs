@@ -56,6 +56,14 @@ pub const SUN_BEDS: [(usize, usize); 3] = [(41, 5), (63, 5), (73, 28)];
 /// 참나무 밑동 자리의 지도 글자(정원에서만, 0418).
 pub const OAK_MARK: char = 'O';
 
+/// 씨앗 굴(뜰 셋 — 0419): 정원 잔디 남서쪽의 흙 둔덕 구멍(정원 지도에서만 — 길목, `wild::SEED_CELLAR`로 내려간다).
+pub const CELLAR_MOUTH: char = 'v';
+/// 씨앗 굴 안의 글자(그 굴에서만): 흩어진 꼬리표 셋(굴 지도의 차례 = `Sprig` 차례 — 언덕 · 물가 · 수관) · 문 덩굴 · 씨앗 항아리 줄.
+/// 꼬리표 셋을 다 찾으면 문 덩굴이 걷히고, 항아리 줄 앞에 서면 씨앗 굴 몫(`YARD_SEED`)이 끝난다.
+pub const CELLAR_TAG: char = 'n';
+pub const CELLAR_GATE: char = 'j';
+pub const CELLAR_SHELF: char = 'J';
+
 /// 뜰 하나를 끝낸 기록 비트를 더한다: 볕 드는 뜰의 화단 셋이 다 차면 볕 드는 뜰 몫도 켠다. 바뀐 비트.
 pub fn add_yard(bits: u8, bit: u8) -> u8 {
     let mut b = bits | 1 << bit;

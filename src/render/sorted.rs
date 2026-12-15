@@ -23,6 +23,8 @@ pub(super) enum Drawable {
     Shelf(Vec2),
     /// 잊힌 정원의 참나무(0418)와 남은 덩굴 고리 수.
     Oak(Vec2, u8),
+    /// 정원의 서 있는 것(`garden.png` 칸, 발밑) — 씨앗 굴의 항아리 줄 · 문 덩굴(0419).
+    GardenThing(u32, Vec2),
     /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤). 둘째: 한 단 줄었나(까치 흥정 뒤, 0413).
     BranchHeap(Vec2, bool),
     /// 다루네 새끼(몇째, 발) — 다루가 꼬리를 내린 뒤 집 앞에.
@@ -273,6 +275,17 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
             Drawable::Oak(at + vec2(0.0, 7.0), w.oak_rings()),
         ));
     }
+    // 씨앗 굴(0419): 항아리 줄은 늘, 문 덩굴은 막는 동안(세 칸 가운데에 한 장).
+    if let Some(at) = w.cellar_shelf() {
+        let feet = at + vec2(0.0, 6.0);
+        list.push((feet.y, Drawable::GardenThing(crate::art::GARDEN_JARS, feet)));
+    }
+    let gate = w.cellar_gate();
+    if w.cellar_gate_shut() && !gate.is_empty() {
+        let mid = gate.iter().copied().sum::<Vec2>() / gate.len() as f32;
+        let feet = mid + vec2(0.0, 8.0);
+        list.push((feet.y, Drawable::GardenThing(crate::art::GARDEN_GATE, feet)));
+    }
     if let Some(at) = w.branch_heap() {
         list.push((at.y + 3.0, Drawable::BranchHeap(at, w.branch_heap_paid())));
     }
@@ -484,6 +497,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::vines::draw_vine_ground(w);
         super::vines::draw_trail(w);
         super::vines::draw_sun_beds(w);
+        super::vines::draw_cellar_tags(w);
         super::wild::draw_lodge_ground(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
@@ -701,6 +715,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
         Drawable::Oak(at, rings) => super::vines::draw_oak(at, rings),
+        Drawable::GardenThing(frame, feet) => super::vines::draw_garden_thing(frame, feet),
         Drawable::Shelf(at) => crate::render::wild::draw_shelf(
             at,
             w.time,
@@ -1005,6 +1020,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Board(at)
         | Drawable::Shelf(at)
         | Drawable::Oak(at, _)
+        | Drawable::GardenThing(_, at)
         | Drawable::BranchHeap(at, _)
         | Drawable::Kit(_, at)
         | Drawable::Stake(at, _)

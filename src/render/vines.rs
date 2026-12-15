@@ -251,6 +251,40 @@ pub(super) fn draw_trail(w: &World) {
     }
 }
 
+/// 씨앗 굴의 꼬리표(0419): 못 찾은 것만 — 줍는 것 표시 위에 그 무늬의 꼬리표(살짝 흔들린다).
+pub(super) fn draw_cellar_tags(w: &World) {
+    for (k, (at, found)) in w.cellar_tags().into_iter().enumerate() {
+        if found {
+            continue;
+        }
+        let feet = at + vec2(0.0, 4.0);
+        super::props::draw_pickup_mark(feet, feet - vec2(0.0, 14.0), w.time, k as f32, false);
+        let bob = ((w.time * 2.0 + k as f32).sin() * 1.0).round();
+        let tag = feet + vec2(0.0, bob - 1.0);
+        if !art::draw_garden_small(art::GARDEN_SMALL_TAG + k as u32, tag) {
+            rect(tag.x - 4.0, tag.y - 10.0, 8.0, 10.0, OUTLINE);
+            rect(tag.x - 3.0, tag.y - 9.0, 6.0, 8.0, MAT);
+        }
+    }
+}
+
+/// 정원의 서 있는 것(받은 그림 `garden.png`의 한 칸 — 씨앗 항아리 줄 · 문 덩굴, 0419). 그림이 없으면 코드 그림.
+pub(super) fn draw_garden_thing(frame: u32, feet: Vec2) {
+    if art::draw_garden_art(frame, feet, false) {
+        return;
+    }
+    let (w, h) = art::GARDEN_SIZE[frame as usize];
+    let col = if frame == art::GARDEN_GATE { IVY } else { SOIL };
+    rect(feet.x - w / 2.0, feet.y - h, w, h, OUTLINE);
+    rect(
+        feet.x - w / 2.0 + 1.0,
+        feet.y - h + 1.0,
+        w - 2.0,
+        h - 2.0,
+        col,
+    );
+}
+
 /// 볕 드는 뜰의 화단(0418): 파인 흙 위에 잠든 동안은 마른 줄기 셋, 깨면 꽃 셋(잎과 함께 살랑).
 pub(super) fn draw_sun_beds(w: &World) {
     const PETALS: [Color; 3] = [

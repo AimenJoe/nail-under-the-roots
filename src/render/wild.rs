@@ -249,8 +249,13 @@ const WATER_RIM_DEEP: Color = Color::new(14.0 / 255.0, 30.0 / 255.0, 42.0 / 255.
 const EDGE_TREE_HANG: f32 = 6.0;
 
 pub(super) fn collect_edge_trees(w: &World, list: &mut Vec<(f32, Drawable)>) {
-    // 줄기 속(수관 마을, 0384)은 숲이 아니다.
-    if w.adv.place != crate::adventure::Place::Wild || w.adv.region == Some(crate::wild::TRUNK) {
+    // 줄기 속(수관 마을, 0384)·씨앗 굴(0419)은 숲이 아니다.
+    if w.adv.place != crate::adventure::Place::Wild
+        || matches!(
+            w.adv.region,
+            Some(crate::wild::TRUNK | crate::wild::SEED_CELLAR)
+        )
+    {
         return;
     }
     let Some(g) = &w.room.grid else { return };
@@ -1140,7 +1145,16 @@ const ROOT_DARK: Color = Color::new(0.40, 0.30, 0.18, 1.0);
 /// 풀뿌리 굴 어귀(0355, 임시 코드 그림): 풀 덮인 둥근 흙 둔덕에 난 어두운 구멍, 위 입술에서 잔뿌리가 늘어져 흔들린다.
 /// 줄마다 폭을 정한 둥근 꼴(외곽선 → 흙 → 풀 지붕 → 구멍) — 모두 불투명한 점, 칸 한가운데가 구멍 한가운데.
 pub(super) fn draw_cave_mouth(w: &World) {
-    let Some(at) = w.cave_mouth() else { return };
+    if let Some(at) = w.cave_mouth() {
+        draw_burrow(at, w.time);
+    }
+    // 정원의 씨앗 굴 어귀(0419): 같은 둔덕 구멍(굴 어귀 그림을 빌린다 — 돌 문틀 그림이 오면 바꾼다).
+    if let Some(at) = w.cellar_mouth() {
+        draw_burrow(at, w.time);
+    }
+}
+
+fn draw_burrow(at: Vec2, time: f32) {
     let c = at.round();
     if camp_art(crate::art::CAMP_CAVE, c + vec2(0.0, 6.0)) {
         return;
@@ -1213,7 +1227,7 @@ pub(super) fn draw_cave_mouth(w: &World) {
         .into_iter()
         .enumerate()
     {
-        let sway = ((w.time * 1.6 + k as f32 * 1.3).sin() * 0.8).round();
+        let sway = ((time * 1.6 + k as f32 * 1.3).sin() * 0.8).round();
         draw_rectangle(c.x + dx, c.y - 5.0, 1.0, 2.0, ROOT_DARK);
         draw_rectangle(c.x + dx + sway, c.y - 3.0, 1.0, len, ROOT);
     }

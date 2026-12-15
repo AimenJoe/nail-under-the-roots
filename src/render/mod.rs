@@ -65,10 +65,10 @@ use wild::*;
 /// 싸우는 곳의 바닥인가(0346): 길의 굴·가장 깊은 곳의 격자 지도. 굽기와 어둠 뒤 다시 그리는 버섯이 같이 본다.
 pub(super) fn den_floor(w: &World) -> bool {
     w.room.grid.is_some()
-        && matches!(
+        && (matches!(
             w.adv.place,
             crate::adventure::Place::Dungeon | crate::adventure::Place::Deep
-        )
+        ) || w.adv.region == Some(crate::wild::SEED_CELLAR))
 }
 
 fn vw() -> u32 {

@@ -307,6 +307,8 @@ pub struct World {
     pub garden_told: bool,
     /// 뜰 셋(0418): 이 월드에서 막 깨운 화단·끝낸 뜰의 비트 — 앱이 기록에 적기 전에 다시 알리지 않게(`yard_bits`).
     pub yard_seen: u8,
+    /// 씨앗 굴(0419)에서 찾은 꼬리표(비트, 이 월드에서만 — 굴을 나가면 처음부터).
+    pub cellar_found: u8,
     /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
     pub creek: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
@@ -510,6 +512,7 @@ impl World {
             sowing: None,
             garden_told: false,
             yard_seen: 0,
+            cellar_found: 0,
             creek: None,
             boat_isle: false,
             pond: None,
@@ -666,6 +669,7 @@ impl World {
         self.plaza_tick();
         self.garden_tick();
         self.yard_tick();
+        self.cellar_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);

@@ -330,8 +330,127 @@ impl World {
             .push(crate::adventure::AdvEvent::GardenYard(bit));
     }
 
+    /// 정원 잔디의 씨앗 굴 어귀(흙 둔덕 구멍, 0419) — 정원에서만.
+    pub fn cellar_mouth(&self) -> Option<Vec2> {
+        (self.adv.region == Some(crate::wild::GARDEN) && self.adv.place == Place::Wild)
+            .then(|| {
+                crate::wild::cells_of(
+                    crate::wild::REGIONS[crate::wild::GARDEN].rows,
+                    crate::vines::CELLAR_MOUTH,
+                )
+                .first()
+                .copied()
+            })
+            .flatten()
+    }
+
+    fn in_cellar(&self) -> bool {
+        self.adv.region == Some(crate::wild::SEED_CELLAR) && self.adv.place == Place::Wild
+    }
+
+    /// 씨앗 굴 몫이 끝났나(기록 또는 이 월드에서 막 알린 것, `yards`가 끝났어도).
+    fn cellar_done(&self) -> bool {
+        self.adv.lore.stage("yards") == crate::ventures::Stage::Done
+            || self.yard_bits() & 1 << crate::vines::YARD_SEED != 0
+    }
+
+    fn cellar_cells(&self, mark: char) -> Vec<Vec2> {
+        crate::wild::cells_of(crate::wild::REGIONS[crate::wild::SEED_CELLAR].rows, mark)
+    }
+
+    /// 씨앗 굴의 꼬리표 셋(자리, 찾았나) — 굴 몫이 끝나기 전, 굴 안에서만. 차례가 `Sprig` 차례(그림).
+    pub fn cellar_tags(&self) -> Vec<(Vec2, bool)> {
+        if !self.in_cellar() || self.cellar_done() {
+            return Vec::new();
+        }
+        self.cellar_cells(crate::vines::CELLAR_TAG)
+            .into_iter()
+            .enumerate()
+            .map(|(i, q)| (q, self.cellar_found & 1 << i != 0))
+            .collect()
+    }
+
+    /// 문 덩굴이 아직 막고 있나(꼬리표 셋을 다 찾기 전).
+    pub fn cellar_gate_shut(&self) -> bool {
+        let tags = self.cellar_tags();
+        !tags.is_empty() && tags.iter().any(|(_, found)| !found)
+    }
+
+    /// 문 덩굴 칸(굴 안에서만 — 걷힌 뒤에도 자리는 남는다).
+    pub fn cellar_gate(&self) -> Vec<Vec2> {
+        if !self.in_cellar() {
+            return Vec::new();
+        }
+        self.cellar_cells(crate::vines::CELLAR_GATE)
+    }
+
+    /// 씨앗 항아리 줄의 자리(굴 안에서만).
+    pub fn cellar_shelf(&self) -> Option<Vec2> {
+        if !self.in_cellar() {
+            return None;
+        }
+        self.cellar_cells(crate::vines::CELLAR_SHELF)
+            .first()
+            .copied()
+    }
+
+    /// 씨앗 굴(0419, `yards` 하는 중): 꼬리표에 닿으면 줍고(이 월드에서만), 셋 다면 문 덩굴이 걷히고, 항아리 줄 앞에 서면
+    /// 씨앗 굴 몫을 알린다(앱이 기록하고 G-2 한마디).
+    pub(super) fn cellar_tick(&mut self) {
+        if !self.in_cellar()
+            || self.adv.fade.is_some()
+            || !self.player.is_alive()
+            || self.adv.lore.stage("yards") != crate::ventures::Stage::Doing
+            || self.cellar_done()
+        {
+            return;
+        }
+        let p = self.player.pos;
+        let was_shut = self.cellar_gate_shut();
+        let hit = self
+            .cellar_tags()
+            .into_iter()
+            .position(|(q, found)| !found && q.distance(p) < t::CELLAR_TAG_R);
+        if let Some(i) = hit {
+            self.cellar_found |= 1 << i;
+            let at = self.cellar_tags()[i].0;
+            self.juice.audio.play(sfx::Id::Pickup);
+            clods(&mut self.juice.fx, at, 4, STRAW, 24.0);
+        }
+        if was_shut && !self.cellar_gate_shut() {
+            // 셋 다: 문 덩굴이 시들어 걷힌다.
+            self.juice.audio.play(sfx::Id::Unbind);
+            for c in self.cellar_gate() {
+                clods(&mut self.juice.fx, c, 3, LEAF, 30.0);
+            }
+            self.wild_walls();
+        }
+        if self.cellar_gate_shut() {
+            return;
+        }
+        let near = self
+            .cellar_shelf()
+            .is_some_and(|q| q.distance(p) < t::CELLAR_SHELF_R);
+        if near {
+            let bit = crate::vines::YARD_SEED;
+            self.yard_seen |= 1 << bit;
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::GardenYard(bit));
+        }
+    }
+
     /// 포포가 앞서 가는 볼거리(`trail` 하는 중): 아직 놓인 씨앗, 들고 있는 씨앗의 꼬리표 자리.
     pub(super) fn sowing_sights(&self) -> Vec<Vec2> {
+        // 씨앗 굴: 아직 못 찾은 꼬리표, 다 찾았으면 항아리 줄.
+        let tags = self.cellar_tags();
+        if !tags.is_empty() {
+            let left: Vec<Vec2> = tags.iter().filter(|(_, f)| !f).map(|(q, _)| *q).collect();
+            if left.is_empty() {
+                return self.cellar_shelf().into_iter().collect();
+            }
+            return left;
+        }
         if self.yards_now() {
             return self
                 .sun_beds()
@@ -430,6 +549,79 @@ mod tests {
         assert_eq!(ventures::stage(&p, "yards"), ventures::Stage::Done);
         w.adv.lore = Lore::of(&p);
         assert_eq!(w.oak_rings(), 0);
+    }
+
+    /// 씨앗 굴(0419): 둔덕 구멍으로 내려가고, 꼬리표 셋을 주우면 문 덩굴이 걷히고, 항아리 줄 앞에서 한 번 알린다.
+    #[test]
+    fn three_tags_lift_the_door_vine_and_the_jars_end_the_seed_cellar() {
+        use crate::adventure::AdvEvent;
+        use crate::lore::Lore;
+        use crate::ventures;
+        use crate::wild::{Spot, GARDEN, REGIONS, SEED_CELLAR};
+        let mut p = crate::profile::Profile::default();
+        for id in ["lift", "trail"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        ventures::start(&mut p, ventures::get("yards").unwrap());
+        // 정원: 둔덕 구멍은 길목, 그 앞(`8`)에서 굴로 이어진다.
+        let g = World::wild(GARDEN, Some('8'));
+        let mouth = g.cellar_mouth().expect("둔덕 구멍");
+        let way = REGIONS[GARDEN].way_at(mouth).expect("구멍은 길목");
+        assert_eq!(way.to, Spot::Region(SEED_CELLAR));
+        assert!(
+            g.room.is_solid(mouth - vec2(0.0, 14.0), 3.0),
+            "둔덕 등은 막는다"
+        );
+        assert!(!g.room.is_solid(mouth, 3.0), "구멍 칸은 밟힌다");
+        let mut w = World::wild(SEED_CELLAR, Some('1'));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        w.wild_walls();
+        let tags: Vec<Vec2> = w.cellar_tags().iter().map(|t| t.0).collect();
+        assert_eq!(tags.len(), 3);
+        let gate = w.cellar_gate();
+        assert_eq!(gate.len(), 3);
+        let shelf = w.cellar_shelf().expect("항아리 줄");
+        assert!(
+            w.room.is_solid(gate[1], 3.0),
+            "꼬리표 전엔 문 덩굴이 막는다"
+        );
+        // 막힌 동안은 항아리 줄 앞에 서도 아무 일 없다(벽 너머 — 시험이라 옮겨 놓는다).
+        w.player.pos = shelf - vec2(0.0, 14.0);
+        w.cellar_tick();
+        assert!(w.adv.events.is_empty());
+        for (i, q) in tags.iter().enumerate() {
+            assert!(w.cellar_gate_shut(), "꼬리표 {i} 전엔 닫힘");
+            w.player.pos = *q;
+            w.cellar_tick();
+            assert!(w.cellar_tags()[i].1, "꼬리표 {i} 주움");
+        }
+        assert!(!w.cellar_gate_shut());
+        assert!(
+            !w.room.is_solid(gate[1], 3.0),
+            "셋 다 주우면 문 덩굴이 걷힌다"
+        );
+        w.player.pos = shelf - vec2(0.0, 14.0);
+        w.cellar_tick();
+        w.cellar_tick();
+        let bit = crate::vines::YARD_SEED;
+        let n = w
+            .adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::GardenYard(bit))
+            .count();
+        assert_eq!(n, 1, "항아리 줄은 한 번");
+        assert!(crate::lore::record_yard(&mut p, bit));
+        // 끝난 기록으로 다시 들어오면 꼬리표도 문 덩굴도 없다.
+        let mut again = World::wild(SEED_CELLAR, Some('1'));
+        again.adv.lore = Lore::of(&p);
+        again.apply_facts();
+        assert!(again.cellar_tags().is_empty());
+        assert!(!again.cellar_gate_shut());
+        assert!(!again.room.is_solid(gate[1], 3.0));
     }
 
     #[test]

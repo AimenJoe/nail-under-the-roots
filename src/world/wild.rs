@@ -468,6 +468,10 @@ impl World {
     pub fn apply_facts(&mut self) {
         self.apply_errands();
         self.sync_sowing();
+        // 씨앗 굴(0419): 굴 몫이 끝난 기록이면 문 덩굴은 처음부터 걷혀 있다.
+        if self.adv.region == Some(wild::SEED_CELLAR) {
+            self.wild_walls();
+        }
         // 떠내려가는 배의 짐은 다 지킨 그대로 섬에 닿는 장면까지 배에 남는다(0365 — 끝난 지키기는 그림만).
         // 오르는 바구니(0411)도 같다 — 꼭대기에 닿는 장면까지 수수는 도르래 곁에.
         let landing = (self.drift.is_some() || self.lift.is_some())
@@ -1659,6 +1663,20 @@ impl World {
         }
         if let Some(c) = self.shelf_here() {
             v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 6.0));
+        }
+        // 씨앗 굴(0419): 정원의 흙 둔덕(구멍 칸 위 — 앞과 옆으로 들어간다) · 굴 안의 문 덩굴(꼬리표 셋 전)과 항아리 줄.
+        if let Some(c) = self.cellar_mouth() {
+            v.push(Rect::new(c.x - 14.0, c.y - 18.0, 28.0, 10.0));
+        }
+        if self.cellar_gate_shut() {
+            v.extend(
+                self.cellar_gate()
+                    .into_iter()
+                    .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+            );
+        }
+        if let Some(c) = self.cellar_shelf() {
+            v.push(Rect::new(c.x - 17.0, c.y - 4.0, 34.0, 12.0));
         }
         // 참나무(0418): 밑동 둘레만 — 가지 밑은 지나간다.
         if let Some(c) = self.oak_here() {

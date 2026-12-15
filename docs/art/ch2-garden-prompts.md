@@ -14,6 +14,7 @@
 | 4 | 정원의 것 넷(큰 것 다섯 · 참나무 · 덩굴 여덟 · 작은 것 여덟) | `sprites/ref/ref_hub_style.png` | `sprites/garden_big_v1.png`·`garden_oak_v1.png`·`garden_vine_v1.png`·`garden_small_v1.png` — **받음(2026-12-15)** | 수관 `canopy_ai.py`와 같은 틀(`garden_ai.py`) |
 | 5 | 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) | 없음(사람 없는 풍경) | `illust/garden_buried.png` — **받음(2026-12-15)** | `ai_illust.py` `AI_SCENES` |
 | 6 | 일러스트 `garden_handover` — 자리를 부르는 어치와 받아 적는 라미(G-5) | 토리 캐릭터 시트 `sheets/jay.png` · 라미 캐릭터 시트 `sheets/rami.png` | `illust/garden_handover.png` | 같음 — **3을 받은 뒤에** |
+| 7 | 씨앗 굴 어귀(흙 둔덕의 돌 문틀 구멍) 한 장 — 0419에서 더함 | `sprites/ref/ref_hub_style.png` | `sprites/garden_cellar_v1.png` | 지금은 풀뿌리 굴 어귀(`CAMP_CAVE`)를 빌려 그린다 → `garden_ai.py`에 한 묶음(32칸, 30×19) |
 | — | 도토 동행 · 라미 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
 타일(돌담·도랑·두둑·볕 드는 칸의 밝기)은 먼저 코드로 짜 보고(`terrain.rs`), 모자라면 그때 목록을 낸다(수관과 같다).
@@ -299,6 +300,26 @@ IMPORTANT: draw ONLY the objects. No ground, no characters.
 7. Jay's acorn: one shiny round acorn with a neat little cap, polished and warm golden, with one bright highlight.
 8. Jay's blue feather: one short wide jay wing feather striped in bright BLUE, black and white bands (the only blue
    object on this sheet).
+```
+
+### 4-5. 씨앗 굴 어귀 → `sprites/garden_cellar_v1.png` (0419에서 더함)
+```
+Draw ONE new game object in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep it SIMPLE and BOLD: big chunky shapes, at most 5 colors, one bright highlight, a thick clear silhouette,
+NO thin lines, NO tiny details. Use very large pixel blocks and make EVERY part at least 3 blocks thick.
+Size compared to the mole in the reference: two moles wide and one and a half moles tall.
+This object sits on green grass, so use pale grey stone, warm light soil and pale gold straw, never dark brown or
+green as the main color. Do NOT use blue, pink or purple.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+No text, no shadows, no glow, no sparkles. The object must be a COMPLETE closed shape with the dark outline all the
+way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the object. No grass around it, no characters. Seen from the same top-down three-quarter view.
+Seed cellar entrance: a low rounded mound of light soil with a dark round doorway in its front face, the doorway
+framed by three chunky pale grey stones (two side stones and one lintel stone on top), a few dry pale-gold vine
+strands hanging over the lintel, and one small flat wooden tag on a string hanging from the lintel.
 ```
 
 ## 5. 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) → `illust/garden_buried.png`
