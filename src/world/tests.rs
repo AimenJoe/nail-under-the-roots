@@ -4088,3 +4088,87 @@ fn susu_at_the_frame_starts_the_lift_and_the_scene_boards_it() {
     w.take_lift();
     assert!(w.adv.way.is_some());
 }
+
+/// 기록을 `id` 사건 앞까지 다 끝낸 것(시험 도우미).
+fn profile_done_before(id: &str) -> crate::profile::Profile {
+    let mut p = crate::profile::Profile::default();
+    for v in crate::ventures::VENTURES.iter().take_while(|v| v.id != id) {
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    p
+}
+
+/// 수관 마을 풀린 뒤(0413): 새 바구니가 오르내리면(`lift` 끝) 까치 내외는 가지 층 승강대 곁에 앉아 있고(말을 걸면
+/// `MagpieChat`), 윗마을 세 쪽은 광장에서 바구니 내리는 자리 곁으로 줄을 선다(아이는 광장 그대로). 새로 지은 꼭대기에는
+/// 까치도, C-7의 셋도 없다. 그 전엔 승강대 곁에 아무도 없다.
+#[test]
+fn after_the_lift_runs_the_magpies_wait_by_it_and_the_top_empties() {
+    use crate::lore::{meet, Folk, Lore, Meet, UPPER_FIX, UPPER_KID};
+    use crate::wild::{BOUGHS, LIFT_BOUGHS, TOP};
+    let mut p = profile_done_before("lift");
+    let before = {
+        let mut w = World::wild(BOUGHS, None);
+        w.adv.lore = Lore::of(&p);
+        w.folk_here()
+    };
+    assert!(!before
+        .iter()
+        .any(|(f, _)| matches!(f, Folk::Mari | Folk::Mori)));
+    crate::ventures::start(&mut p, crate::ventures::get("lift").unwrap());
+    crate::ventures::finish(&mut p, crate::ventures::get("lift").unwrap());
+    let l = Lore::of(&p);
+    let mut w = World::wild(BOUGHS, None);
+    w.adv.lore = l;
+    w.apply_facts();
+    let folk = w.folk_here();
+    let frame = w.lift_frame_at().expect("틀");
+    for who in [Folk::Mari, Folk::Mori] {
+        let at = folk.iter().find(|(f, _)| *f == who).expect("까치").1;
+        assert!(at.distance(frame) < 64.0, "{who:?} 틀 곁");
+        assert!(!w.room.is_solid(at, 4.0), "{who:?} 바닥에");
+        assert_eq!(
+            meet(who, Some(crate::atlas::CANOPY), &w.adv.lore),
+            Meet::MagpieChat
+        );
+    }
+    let landing = w.wild_mark(LIFT_BOUGHS).expect("내린 자리");
+    for k in [UPPER_FIX, crate::lore::UPPER_CUT, crate::lore::UPPER_PATH] {
+        let at = folk.iter().find(|(f, _)| *f == Folk::Upper(k)).unwrap().1;
+        assert!(at.distance(landing) < 64.0, "{k} 승강대 앞에");
+        assert!(!w.room.is_solid(at, 4.0), "{k} 바닥에");
+    }
+    let kid = folk
+        .iter()
+        .find(|(f, _)| *f == Folk::Upper(UPPER_KID))
+        .unwrap()
+        .1;
+    assert_eq!(Some(kid), w.wild_mark('J'), "아이는 광장");
+    // 새로 지은 꼭대기: 둥지는 비고 셋도 내려갔다.
+    let mut top = World::wild(TOP, Some(crate::wild::LIFT_TOP));
+    top.adv.lore = Lore::of(&p);
+    top.apply_facts();
+    for _ in 0..5 {
+        top.tick(&Actions::default());
+    }
+    assert!(!top.enemies.iter().any(|e| super::magpie::is_magpie(e.kind)));
+    assert!(top.folk_here().is_empty(), "{:?}", top.folk_here());
+}
+
+/// 둑 밑 가지 더미(0374)는 까치 흥정(C-5) 뒤 한 단 준다(0413) — 쇠고리 값. 더미 자리·막는 것은 그대로.
+#[test]
+fn the_branch_heap_pays_one_bundle_for_the_ring() {
+    use crate::ventures::Fact;
+    let mut p = profile_done_before("magpie");
+    let mut w = World::wild(crate::wild::DAM, None);
+    w.adv.facts.push((crate::wild::DAM, Fact::KeeperCalm));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.apply_facts();
+    assert!(w.branch_heap().is_some());
+    assert!(!w.branch_heap_paid(), "흥정 전엔 두 단");
+    crate::ventures::start(&mut p, crate::ventures::get("magpie").unwrap());
+    crate::ventures::finish(&mut p, crate::ventures::get("magpie").unwrap());
+    w.adv.lore = crate::lore::Lore::of(&p);
+    assert!(w.branch_heap_paid(), "흥정 뒤엔 한 단");
+    assert!(w.branch_heap().is_some(), "더미는 남는다");
+}

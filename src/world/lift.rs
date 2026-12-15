@@ -119,6 +119,10 @@ impl World {
         if self.adv.region != Some(wild::TOP) || !self.lift_rode() {
             return Vec::new();
         }
+        // C-7을 본 이 월드에만(0413): 그 뒤 새로 지은 꼭대기는 빈다 — 셋은 내려가 제 일로(수수·도토는 길머리 쪽으로).
+        if crate::lore::lift_running(&self.adv.lore) && !self.canopy_told {
+            return Vec::new();
+        }
         let Some(q) = self.wild_mark(wild::LIFT_TOP) else {
             return Vec::new();
         };
@@ -134,5 +138,32 @@ impl World {
         (self.adv.region == Some(wild::TOP))
             .then(wild::far_clearing)
             .flatten()
+    }
+
+    /// 풀린 뒤 승강대 곁에 앉은 까치 내외(0413, `regions.md` 수관 마을 "풀린 뒤"): 바구니가 오르내리면(`lift` 끝) 틀 동쪽 곁에
+    /// 둘이 앉아 "떨어진 것"을 기다린다 — 꼭대기 둥지는 빈다(`sync_magpies`). 가지 층에서만.
+    pub(super) fn lift_magpies(&self) -> Vec<(crate::lore::Folk, Vec2)> {
+        use crate::lore::Folk;
+        if !crate::lore::lift_running(&self.adv.lore) {
+            return Vec::new();
+        }
+        let Some(q) = self.lift_frame_at() else {
+            return Vec::new();
+        };
+        vec![
+            (Folk::Mari, q + vec2(38.0, 0.0)),
+            (Folk::Mori, q + vec2(50.0, 12.0)),
+        ]
+    }
+
+    /// 풀린 뒤 윗마을 세 쪽이 바구니를 기다리는 자리(0413 — "여전히 투닥거리지만 같이 바구니를 탄다"): 바구니에서 내린 자리
+    /// (`LIFT_BOUGHS`) 남동쪽에 한 줄로(서쪽은 하미네 집). 아이는 광장에서 모모와 그대로. 아직이면 `None`(광장의 제자리).
+    pub(super) fn lift_queue(&self, k: u8) -> Option<Vec2> {
+        if !crate::lore::lift_running(&self.adv.lore) || k == crate::lore::UPPER_KID {
+            return None;
+        }
+        let off = [vec2(8.0, 18.0), vec2(22.0, 23.0), vec2(36.0, 18.0)];
+        self.wild_mark(wild::LIFT_BOUGHS)
+            .map(|q| q + off[k as usize % off.len()])
     }
 }

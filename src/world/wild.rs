@@ -1021,10 +1021,17 @@ impl World {
                         return Some((who, q));
                     }
                 }
+                // 풀린 뒤(0413): 윗마을 세 쪽은 승강대 앞에 줄을 선다.
+                if let crate::lore::Folk::Upper(k) = who {
+                    if let Some(q) = self.lift_queue(k) {
+                        return Some((who, q));
+                    }
+                }
                 self.wild_mark(c).map(|q| (who, q))
             })
             .chain(self.knot_susu().map(|q| (crate::lore::Folk::Susu, q)))
             .chain(self.top_crew())
+            .chain(self.lift_magpies())
             .collect()
     }
 
@@ -1552,6 +1559,11 @@ impl World {
                 self.creek = wild::Sluices::creek(REGIONS[r].rows);
             }
         }
+    }
+
+    /// 둑 밑 가지 더미가 한 단 줄었다(0413 — 수관 마을의 흥정 값, `lore::heap_paid`).
+    pub fn branch_heap_paid(&self) -> bool {
+        crate::lore::heap_paid(&self.adv.lore)
     }
 
     /// 걸린 가지를 걷어 쌓은 더미(0374 — 풀린 뒤 둑 밑 한쪽, `lore::BRANCHES_MARK`): 발 자리.

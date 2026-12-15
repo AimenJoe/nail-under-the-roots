@@ -46,7 +46,14 @@ impl World {
             self.yard = None;
             return;
         }
-        let perches = self.magpie_perches();
+        // 새 바구니가 오르내린 뒤(0413)엔 둘이 가지 층 승강대 곁에 가 있다 — 새로 지은 꼭대기에는 세우지 않는다
+        // (C-7을 본 이 월드엔 그대로 둔다: 둘이 둥지에서 내려다보는 장면).
+        let away = crate::lore::lift_running(&self.adv.lore) && !self.canopy_told;
+        let perches = if away {
+            Vec::new()
+        } else {
+            self.magpie_perches()
+        };
         for (kind, at) in [Kind::Mari, Kind::Mori].into_iter().zip(perches) {
             if self.enemies.iter().any(|e| e.kind == kind) {
                 continue;

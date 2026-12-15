@@ -838,6 +838,21 @@ strings! {
     canopy5_18,
     canopy6_pocket,
     canopy6_pocket_n,
+    // 수관 마을 풀린 뒤: 승강대 앞의 세 쪽·아이·까치 내외(0413)
+    upper_l_1,
+    upper_l_2,
+    upper_l_3,
+    upper_l_4,
+    upper_l_kid,
+    magpie_l1,
+    magpie_l2,
+    magpie_l3,
+    magpie_l4,
+    magpie_l5,
+    magpie_l6,
+    magpie_l_n,
+    magpie_l7,
+    magpie_l8,
 }
 
 #[cfg(test)]

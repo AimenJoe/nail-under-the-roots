@@ -157,6 +157,23 @@ pub fn quarrel(w: &World) -> Cutscene {
 
 /// 광장의 윗마을 사람(C-2): 쪽마다 한마디 — 다투기 전(장면 전에 먼저 말을 걸면)은 다투는 말, 뒤는 속말.
 pub fn upper_chat(w: &World, k: u8) -> Cutscene {
+    // 풀린 뒤(0413): 어른 셋은 승강대 앞에 줄을 서서 — 누구에게 말을 걸어도 셋이 투닥거린다. 아이는 광장에서 조개 이야기.
+    if crate::lore::lift_running(&w.adv.lore) {
+        use Face::{Happy as H, Normal as N, Worried as Wo};
+        use Speaker::Upper;
+        if k == UPPER_KID {
+            return talk(w, &[(Upper(k), |s| s.upper_l_kid, H)]);
+        }
+        return talk(
+            w,
+            &[
+                (Upper(UPPER_FIX), |s| s.upper_l_1, N),
+                (Upper(UPPER_CUT), |s| s.upper_l_2, Wo),
+                (Upper(UPPER_PATH), |s| s.upper_l_3, N),
+                (Upper(UPPER_CUT), |s| s.upper_l_4, Wo),
+            ],
+        );
+    }
     let after = w.adv.lore.stage("quarrel") == crate::ventures::Stage::Done;
     let (text, face): (Tr, Face) = match (k, after) {
         (UPPER_FIX, false) => (|s| s.canopy2_1, Face::Worried),
@@ -169,6 +186,31 @@ pub fn upper_chat(w: &World, k: u8) -> Cutscene {
         (_, true) => (|s| s.upper_c_kid, Face::Happy),
     };
     talk(w, &[(Speaker::Upper(k), text, face)])
+}
+
+/// 승강대 곁의 마리·모리(풀린 뒤, 0413): 바구니에서 떨어지는 것을 기다린다(차례로). 플레이어 배우의 말은 두지 않는다 —
+/// 들판은 풀린 뒤 모모·도토로도 걷는다(0330).
+pub fn magpie_chat(w: &World, turn: usize) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Mari, Mori, Popo};
+    let beats = match turn % 3 {
+        0 => vec![
+            s(Mari, N, |s| s.magpie_l1),
+            s(Mori, N, |s| s.magpie_l2),
+            s(Popo, Wo, |s| s.magpie_l3),
+        ],
+        1 => vec![
+            s(Mori, H, |s| s.magpie_l4),
+            s(Mari, N, |s| s.magpie_l5),
+            s(Popo, Wo, |s| s.magpie_l6),
+        ],
+        _ => vec![
+            n(|s| s.magpie_l_n),
+            s(Mari, H, |s| s.magpie_l7),
+            s(Mori, H, |s| s.magpie_l8),
+        ],
+    };
+    scene(w, beats)
 }
 
 /// 광장의 모모(C-2): 아이들과 노는 중(차례로).

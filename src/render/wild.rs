@@ -1490,19 +1490,22 @@ pub(super) fn draw_kit(w: &World, k: usize, at: Vec2) {
 }
 
 /// 걷어 쌓은 가지 더미(0374 — 풀린 뒤 둑 밑 한쪽, `World::branch_heap`): 걸린 가지 셋을 두 단으로 가지런히, 밑에 받침
-/// 돌 둘. 수관 마을의 흥정에 쓰일 것(`regions.md`).
-pub(super) fn draw_branch_heap(feet: Vec2) {
+/// 돌 둘. 수관 마을의 흥정에 쓰였다(`regions.md`) — `paid`면 한 단을 까치 내외에게 줘 밑단 둘만 남는다(0413).
+/// 한 단짜리는 받은 더미 그림이 아니라 받은 가지 그림(`HILL_BRANCH` — H-7에 떠내려간 그 가지) 둘을 나란히 놓아 짓는다.
+pub(super) fn draw_branch_heap(feet: Vec2, paid: bool) {
     let c = feet.round();
-    if crate::art::draw_water2_art(crate::art::WATER2_HEAP, c + vec2(0.0, 3.0), false, 0) {
+    if !paid && crate::art::draw_water2_art(crate::art::WATER2_HEAP, c + vec2(0.0, 3.0), false, 0) {
         return;
     }
     for dx in [-8.0, 7.0] {
         draw_rectangle(c.x + dx - 2.0, c.y + 1.0, 5.0, 3.0, BRANCH_DARK);
     }
-    for (k, (dx, dy)) in [(-4.0, 0.0), (4.0, 0.0), (0.0, -4.0)]
-        .into_iter()
-        .enumerate()
-    {
+    let tiers: &[(f32, f32)] = if paid {
+        &[(-4.0, 0.0), (4.0, 0.0)]
+    } else {
+        &[(-4.0, 0.0), (4.0, 0.0), (0.0, -4.0)]
+    };
+    for (k, &(dx, dy)) in tiers.iter().enumerate() {
         draw_branch(c + vec2(dx, dy), 0.0, k as f32 * 0.7 + 0.2);
     }
 }

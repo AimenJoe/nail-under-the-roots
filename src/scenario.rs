@@ -225,7 +225,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 155] = [
+pub const LIST: [Entry; 157] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1306,6 +1306,20 @@ pub const LIST: [Entry; 155] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 풀린 수관 마을",
+        desc: "새 바구니가 오르내리는 기록(`lift` 끝, 0413)으로 가지 층 동쪽 가지에서 — 서쪽으로 몇 걸음이면 승강대 틀. 틀 동쪽 곁에 까치 내외가 앉아 \"떨어진 것\"을 기다리고(말을 걸면 차례로 세 토막: \"떨어지면 우리 거야\" · 병뚜껑 · 바구니를 따라 올라가는 두 고개), 바구니 내리는 자리 남동쪽에 윗마을 어른 셋이 줄을 섰다(누구에게 말을 걸어도 셋이 \"맨 끝에 탈 거야\" 하고 투닥). 아이는 광장의 모모 곁에서 \"할머니가 바구니에 조개를 실어 보냈어!\". 바구니를 타고 꼭대기에 오르면 둥지가 비었다(까치는 아래에, C-7의 셋도 내려갔다). 확인: 까치 둘과 줄 선 셋이 틀·바구니를 가리지 않는지, 둥지가 빈 꼭대기가 이상하지 않은지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('2')),
+        prep: Some(prep_c2_lift_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 풀린 뒤: 둑 밑 가지 한 단",
+        desc: "까치 내외와 흥정한 기록(`magpie` 끝, 0413)으로 물가 숲 둑 밑 남쪽에서 — 개울을 따라 북쪽으로 열 칸쯤 가면 동쪽 기슭의 걷어 쌓은 가지 더미가 두 단에서 한 단(쇠고리 값 \"가지 한 단\")으로 줄어 있다. 확인: 줄어든 것이 「M5 물가 숲: 풀린 개울」의 두 단과 견주어 읽히는지, 받은 가지 그림 둘로 지은 한 단이 받은 더미 그림과 어울리는지.",
+        scenario: Scenario::Ch2Dam(Some('1')),
+        prep: Some(prep_c2_magpie_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 잡몹: 물방개",
         desc: "마른 개울 서쪽 기슭에서(언덕을 다 푼 기록). 동쪽 가운데 작은 웅덩이(오른쪽으로 열 칸쯤)에 물방개가 잠겨 있다 — 등과 눈만, 물결 고리. 다가가면 웅덩이 안에서 따라오다 물속에서 떨며(거품 · 내려앉을 자리 원판) 곁의 땅으로 솟아 덮친다(철썩). 내려앉으면 1.5초 버둥대고(칠 때) 느리게 물로 기어가 다시 잠긴다. 물속을 치면 물만 튀고(피해 없음), 강타·솟구치기로 물을 치면 놀라 튀어나와 뒤집힌다(1.6초 + 버둥). 안내 탭 끝 「물속의 적」도 열려 있다(물가 숲에 가 본 기록). 확인: 잠긴 동안·솟는 동안 안 맞는 게 읽히는지(헛친 게 아니라 물이 튀는지), 틈이 넉넉한지, 끌어내기가 통하는지, 안내 그림이 그 셋을 보여 주는지.",
         scenario: Scenario::Ch2Water(Some('3')),
@@ -1642,6 +1656,12 @@ fn prep_c2_lift_riding(p: &mut crate::profile::Profile) {
 fn prep_c2_lift_rode(p: &mut crate::profile::Profile) {
     prep_c2_lift_riding(p);
     crate::lore::record_lift_part(p, 1);
+}
+
+/// 새 바구니가 오르내리는 기록(`lift` 끝 — 수관 마을 풀린 뒤, 0413).
+fn prep_c2_lift_done(p: &mut crate::profile::Profile) {
+    prep_c2_lift_rode(p);
+    crate::ventures::finish(p, crate::ventures::get("lift").unwrap());
 }
 
 /// 마을에 들어설 때의 한마디(모두 한 번짜리)는 다 들은 것으로 한다: 확인하러 들어가면 대화 없이 바로 걷는다.

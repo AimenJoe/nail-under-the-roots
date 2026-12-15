@@ -418,6 +418,10 @@ impl App {
             Meet::DotoFirst => cutscene::canopy_knots_open(&self.world),
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
             Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
+            Meet::MagpieChat => {
+                self.folk_n += 1;
+                cutscene::canopy_magpie_chat(&self.world, self.folk_n - 1)
+            }
         };
         if crate::lore::record_meet(&mut self.profile, m) {
             self.sync_lore();

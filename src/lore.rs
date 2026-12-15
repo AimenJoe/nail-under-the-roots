@@ -36,6 +36,10 @@ pub enum Folk {
     Susu,
     /// 도토(C-3, M6): 나무 위는 제가 안다며 서쪽 다리 밑에서 길을 잡는다 — 말을 걸면 `knots` 시작, 그 뒤엔 다음 자리를 가리킨다.
     Doto,
+    /// 마리와 모리(풀린 뒤, 0413): 새 승강대가 오르내리면(`lift` 끝) 꼭대기 둥지를 비우고 가지 층 승강대 곁에 앉아 "떨어진 것"을
+    /// 기다린다. 서는 자리는 표가 아니라 월드(`World::lift_magpies` — 틀 곁).
+    Mari,
+    Mori,
 }
 
 /// 윗마을의 세 쪽과 아이(`Folk::Upper`의 번호).
@@ -550,6 +554,18 @@ pub fn record_lift_part(p: &mut Profile, n: u8) -> bool {
     ventures::stage(p, "lift") == Stage::Doing && ventures::pass_part(p, "lift", n)
 }
 
+/// 새 승강대가 오르내리나(`lift` 끝 — `regions.md` 수관 마을 "풀린 뒤"): 그 뒤 까치 내외는 꼭대기 둥지를 비우고 가지 층
+/// 승강대 곁에, 윗마을의 세 쪽은 광장에서 승강대 앞으로 옮겨 같이 바구니를 기다린다(0413).
+pub fn lift_running(l: &Lore) -> bool {
+    l.stage("lift") == Stage::Done
+}
+
+/// 물가 둑의 걷어 쌓은 가지(0374)가 한 단 줄었나: 까치 내외와의 흥정(C-5, 0410)에서 쇠고리 값으로 "가지 한 단"을 줬다 —
+/// `magpie`가 끝나면 둑 밑 더미는 두 단에서 한 단(0413).
+pub fn heap_paid(l: &Lore) -> bool {
+    l.stage("magpie") == Stage::Done
+}
+
 /// 장신구 칸을 더해 주는 주머니(S7b G4, 0412): 수수가 새 승강대를 짓기 시작하는 장면(C-6)에서 가방에 단다 — 한 번,
 /// 조건 없이, 넷째는 없다. 기록의 함수라 1장의 런·실의 꿈에서도 셋이다(가방은 하나). 앱이 `World::inv.pockets`에 넣는다.
 pub fn charm_pockets(p: &Profile) -> usize {
@@ -776,6 +792,8 @@ pub enum Meet {
     DotoChat,
     /// 까치 내외가 풀린 뒤 옛 승강대 틀 앞의 수수(C-6, 0411): `lift`가 시작된다 — 새 바구니를 짜 첫 오름.
     LiftBuild,
+    /// 승강대 곁의 마리·모리(풀린 뒤, 0413): 떨어진 것을 기다리며(차례로).
+    MagpieChat,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -803,6 +821,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     if who == Folk::Hami {
         return Meet::HamiChat;
+    }
+    if matches!(who, Folk::Mari | Folk::Mori) {
+        return Meet::MagpieChat;
     }
     if who == Folk::Doto {
         return if l.stage("knots") == Stage::NotYet {
@@ -832,6 +853,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         Folk::Upper(k) => Meet::UpperChat(k),
         Folk::Susu => Meet::SusuChat,
         Folk::Doto => Meet::DotoChat,
+        Folk::Mari | Folk::Mori => Meet::MagpieChat,
         Folk::Kongi => Meet::KongiStep,
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
@@ -862,6 +884,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::MomoCanopy
         | Meet::SusuChat
         | Meet::DotoChat
+        | Meet::MagpieChat
         | Meet::KongiStep => return false,
         Meet::DotoFirst => ("knots", true),
         Meet::LiftBuild => ("lift", true),

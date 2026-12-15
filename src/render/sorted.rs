@@ -21,8 +21,8 @@ pub(super) enum Drawable {
     Board(Vec2),
     /// 길머리의 선반과 미루의 조개(0374 — 물가 숲을 푼 뒤).
     Shelf(Vec2),
-    /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤).
-    BranchHeap(Vec2),
+    /// 둑 밑 한쪽에 걷어 쌓은 가지(0374 — 다루가 풀린 뒤). 둘째: 한 단 줄었나(까치 흥정 뒤, 0413).
+    BranchHeap(Vec2, bool),
     /// 다루네 새끼(몇째, 발) — 다루가 꼬리를 내린 뒤 집 앞에.
     Kit(usize, Vec2),
     /// 모모 자리 곁의 방울(고르는 일, 0354).
@@ -263,7 +263,7 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         list.push((at.y + 3.0, Drawable::Shelf(at)));
     }
     if let Some(at) = w.branch_heap() {
-        list.push((at.y + 3.0, Drawable::BranchHeap(at)));
+        list.push((at.y + 3.0, Drawable::BranchHeap(at, w.branch_heap_paid())));
     }
     for (k, at) in w.lodge_kits().into_iter().flatten().enumerate() {
         list.push((at.y, Drawable::Kit(k, at)));
@@ -676,7 +676,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         }
         Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
         Drawable::Shelf(at) => crate::render::wild::draw_shelf(at, w.time),
-        Drawable::BranchHeap(at) => crate::render::wild::draw_branch_heap(at),
+        Drawable::BranchHeap(at, paid) => crate::render::wild::draw_branch_heap(at, paid),
         Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),
         Drawable::Latch(i) => crate::render::wild::draw_latch(w, i),
         Drawable::Stake(at, k) => crate::render::wild::draw_stake(at, k),
@@ -746,6 +746,9 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 crate::lore::Folk::Susu => art::SUSU_ROW,
                 // 도토(C-3): 돌아온 모습 줄.
                 crate::lore::Folk::Doto => art::DOTO_ROW + 1,
+                // 승강대 곁의 까치 내외(풀린 뒤, 0413): 받은 시트의 숨 쉬는 칸.
+                crate::lore::Folk::Mari => art::MARI_ROW,
+                crate::lore::Folk::Mori => art::MORI_ROW,
             };
             // 물가 숲의 모모(W-1): 마른 바닥 쪽(동쪽)을 보고 낚싯대를 드리운다 — 물이 없어도.
             let fishing = who == crate::lore::Folk::Momo
@@ -954,7 +957,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Folk(_, at)
         | Drawable::Board(at)
         | Drawable::Shelf(at)
-        | Drawable::BranchHeap(at)
+        | Drawable::BranchHeap(at, _)
         | Drawable::Kit(_, at)
         | Drawable::Stake(at, _)
         | Drawable::StonePillar(at)
