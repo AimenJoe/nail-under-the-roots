@@ -517,6 +517,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::wild::draw_basins(w);
         super::vines::draw_vine_ground(w);
         super::vines::draw_trail(w);
+        super::vines::draw_survey(w);
         super::vines::draw_sun_beds(w);
         super::vines::draw_cellar_tags(w);
         super::jay::draw_grove_ground(w);

@@ -349,6 +349,9 @@ impl App {
                 AdvEvent::LostSeed => {
                     self.errand_found(crate::errands::LOST_FOUND, cutscene::garden_seed_found)
                 }
+                AdvEvent::SurveyOpen => {
+                    self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
+                }
                 AdvEvent::CaveCleared => self.cave_cleared(),
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),
@@ -524,6 +527,8 @@ impl App {
             Interact::Lift => self.world.use_lift(),
             // 잊힌 정원(0417): 들고 있는 맞는 씨앗을 꼬리표 자리에.
             Interact::Plant(i) => self.world.plant(i),
+            Interact::Graft(i) => self.graft(i),
+            Interact::Pluck(i) => self.world.pluck(i),
             // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
             Interact::Meet(who) => self.meet_folk(who),
             Interact::Read(i) => self.world.begin_read(i),
@@ -1268,7 +1273,8 @@ impl App {
             Interact::Boat if self.world.aboard => s.ia_moor,
             Interact::Boat => s.ia_board,
             Interact::Lift => s.ia_lift,
-            Interact::Plant(_) => s.ia_plant,
+            Interact::Plant(_) | Interact::Graft(_) => s.ia_plant,
+            Interact::Pluck(_) => s.ia_pluck,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

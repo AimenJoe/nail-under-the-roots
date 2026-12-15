@@ -195,6 +195,8 @@ pub enum AdvEvent {
     CharmFound,
     /// 어치의 씨앗(0427): 정원 담 안쪽 모퉁이의 싹을 찾았다.
     LostSeed,
+    /// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 앱이 `errands::SURVEY_ASK`를 적고 포포가 말을 꺼낸다.
+    SurveyOpen,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
 }
@@ -246,6 +248,10 @@ pub enum Interact {
     Lift,
     /// 잊힌 정원의 꼬리표 자리(`trail`, 0417 — `vines::Sprig` 번호): 들고 있는 맞는 씨앗을 심는다.
     Plant(usize),
+    /// 생태 조사(0428 — `vines::Sprig` 번호): 든 풀 포기를 이 꼬리표 자리에 꽂아 본다(맞으면 제자리, 틀리면 든 채로).
+    Graft(usize),
+    /// 생태 조사(0428 — 지도 글자 차례): 엉킨 풀 포기 하나를 꺾어 든다.
+    Pluck(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -749,6 +755,12 @@ impl World {
             }
             if let Some(i) = self.bed_near() {
                 return Some(Interact::Plant(i));
+            }
+            if let Some(i) = self.graft_near() {
+                return Some(Interact::Graft(i));
+            }
+            if let Some(i) = self.pluck_near() {
+                return Some(Interact::Pluck(i));
             }
             return None;
         }

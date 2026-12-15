@@ -543,6 +543,30 @@ impl App {
         self.play(c);
     }
 
+    /// 생태 조사(0428): 든 풀 포기를 꼬리표 자리 `bed`에 꽂아 본다. 맞으면 기록에 적고(일곱이면 포포의 한마디·수첩 한 쪽),
+    /// 틀리면 포포가 한 줄 — 포기는 든 채로.
+    pub(super) fn graft(&mut self, bed: usize) {
+        let Some((i, right)) = self.world.graft(bed) else {
+            return;
+        };
+        if !right {
+            let c = cutscene::garden_survey_wrong(&self.world);
+            self.play(c);
+            return;
+        }
+        if !crate::errands::sort_plant(&mut self.profile, i) {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        if crate::errands::survey_bits(&self.profile) == crate::errands::SURVEY_ALL {
+            let c = cutscene::garden_survey_done(&self.world);
+            self.play(c);
+        }
+    }
+
     /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
     /// 이 캐릭터의 언덕 무기(0358)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
     pub(super) fn cave_cleared(&mut self) {

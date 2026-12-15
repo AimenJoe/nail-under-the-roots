@@ -173,7 +173,35 @@ fn draw_tuft(at: Vec2, sprig: Sprig) {
         (6.0, 5.0),
     ];
     for &(dx, dy) in &SPOTS {
-        let (x, y) = ((at.x + dx).round(), (at.y + dy).round());
+        draw_sprig(at + vec2(dx, dy), sprig);
+    }
+}
+
+/// 풀 한 포기의 꼴을 한 색으로(외곽선용).
+fn draw_sprig_in(at: Vec2, sprig: Sprig, c: Color) {
+    let (x, y) = (at.x.round(), at.y.round());
+    match sprig {
+        Sprig::Grass => {
+            rect(x - 2.0, y - 5.0, 1.0, 5.0, c);
+            rect(x, y - 7.0, 1.0, 7.0, c);
+            rect(x + 2.0, y - 4.0, 1.0, 4.0, c);
+        }
+        Sprig::Reed => {
+            rect(x - 1.0, y - 5.0, 1.0, 5.0, c);
+            rect(x + 1.0, y - 8.0, 1.0, 8.0, c);
+            rect(x, y - 10.0, 3.0, 4.0, c);
+        }
+        Sprig::Vine => {
+            rect(x - 3.0, y - 3.0, 7.0, 3.0, c);
+            rect(x, y - 6.0, 2.0, 3.0, c);
+        }
+    }
+}
+
+/// 세 곳의 풀 한 포기(발밑 `at`) — 무더기·엉킨 풀(0428)·수첩 그림이 같이 쓴다.
+pub(super) fn draw_sprig(at: Vec2, sprig: Sprig) {
+    {
+        let (x, y) = (at.x.round(), at.y.round());
         match sprig {
             // 띠풀: 가는 잎 셋이 부채꼴로, 끝이 바랜다.
             Sprig::Grass => {
@@ -248,6 +276,99 @@ pub(super) fn draw_trail(w: &World) {
                 true,
             );
         }
+    }
+}
+
+/// 생태 조사(0428): 돌담 어귀의 엉킨 풀 포기(아직 제자리가 아닌 것 — 꺾을 수 있으면 줍는 것 표시), 꼬리표 자리 곁에
+/// 꽂힌 포기, 포기를 든 동안 꼬리표 셋 위의 반짝임(어느 것이 맞는지는 알려 주지 않는다).
+pub(super) fn draw_survey(w: &World) {
+    let plants = w.survey_plants();
+    if plants.is_empty() {
+        return;
+    }
+    let open = w.adv.lore.survey_asked() && w.survey_hold.is_none();
+    let mut at_bed = [0usize; 3];
+    for (i, (at, kind, done)) in plants.iter().enumerate() {
+        if *done {
+            // 꼬리표 자리의 오른쪽에 차례로(한 자리에 많아야 셋).
+            let k = Sprig::ALL.iter().position(|s| s == kind).unwrap_or(0);
+            let (x, y) = crate::vines::TRAIL_BEDS[k];
+            let bed = crate::map::cell_center(x, y);
+            draw_sprig_lined(bed + vec2(9.0 + 6.0 * at_bed[k] as f32, 5.0), *kind);
+            at_bed[k] += 1;
+            continue;
+        }
+        if w.survey_hold == Some(i) {
+            // 꺾인 자리: 흙 한 점.
+            rect(at.x.round() - 2.0, at.y.round() + 1.0, 4.0, 2.0, SOIL);
+            continue;
+        }
+        draw_tangle(*at, *kind);
+        if open {
+            let feet = *at + vec2(0.0, 4.0);
+            super::props::draw_pickup_mark(feet, feet - vec2(0.0, 13.0), w.time, i as f32, false);
+        }
+    }
+    if w.survey_hold.is_some() {
+        for (k, &(x, y)) in crate::vines::TRAIL_BEDS.iter().enumerate() {
+            let at = crate::map::cell_center(x, y);
+            let tag = at + vec2(-5.0, 1.0);
+            super::props::draw_pickup_mark(
+                at + vec2(0.0, 4.0),
+                tag - vec2(0.0, 16.0),
+                w.time,
+                k as f32,
+                true,
+            );
+        }
+    }
+}
+
+/// 엉킨 풀 한 포기(0428): 파인 흙 둔덕 위에 외곽선 두른 풀 넷 — 풀밭 위의 풀은 같은 명도라 묻혔다(KB "눈에 띄어야 하는
+/// 물체": 밝은 것 + 짙은 외곽선, 자리 둘레를 짙게). 불투명 색만.
+fn draw_tangle(at: Vec2, kind: Sprig) {
+    const CLUMP: [(f32, f32); 4] = [(-5.0, 1.0), (-1.0, -2.0), (3.0, 0.0), (6.0, 2.0)];
+    let (x, y) = (at.x.round(), at.y.round());
+    rect(x - 9.0, y + 1.0, 18.0, 5.0, OUTLINE);
+    rect(x - 8.0, y + 2.0, 16.0, 3.0, SOIL);
+    rect(x - 6.0, y + 2.0, 5.0, 1.0, TRENCH_LIP);
+    for &(dx, dy) in &CLUMP {
+        draw_sprig_lined(vec2(x + dx, y + dy + 2.0), kind);
+    }
+}
+
+/// 짙은 외곽선을 두른 풀 한 포기 — 풀밭 위에서도 묻히지 않게(엉킨 포기·든 포기·꽂힌 포기가 같이 쓴다).
+fn draw_sprig_lined(p: Vec2, kind: Sprig) {
+    for o in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0)] {
+        draw_sprig_in(p + o, kind, OUTLINE);
+    }
+    draw_sprig(p, kind);
+}
+
+/// 생태 조사: 든 포기를 머리 위에(살짝 흔들리며) — 정렬 그리기 뒤에 그려 몸에 가리지 않는다.
+pub(crate) fn draw_held_cutting(w: &World, alpha: f32) {
+    let Some(i) = w.survey_hold else {
+        return;
+    };
+    let Some(&kind) = crate::errands::SURVEY_KINDS.get(i) else {
+        return;
+    };
+    let bob = (w.time * 3.0).sin().round();
+    let at = w.player.prev_pos.lerp(w.player.pos, alpha);
+    let (x, y) = (at.x.round(), (at.y - 22.0 + bob).round());
+    // 밝은 깔개 한 장 위에(풀밭·덤불 위에서도 "든 것"으로 읽히게 — 같은 명도의 풀만으로는 묻혔다).
+    rect(x - 6.0, y - 12.0, 13.0, 15.0, OUTLINE);
+    rect(x - 7.0, y - 11.0, 15.0, 13.0, OUTLINE);
+    rect(x - 5.0, y - 11.0, 11.0, 13.0, MAT);
+    rect(x - 6.0, y - 10.0, 13.0, 11.0, MAT);
+    rect(x - 5.0, y, 11.0, 1.0, MAT_LINE);
+    draw_sprig(vec2(x, y), kind);
+}
+
+/// 수첩 "섞여 자란 풀"(0428): 세 곳의 풀 한 포기씩.
+pub(crate) fn draw_survey_note(foot: Vec2) {
+    for (k, sprig) in Sprig::ALL.into_iter().enumerate() {
+        draw_sprig(foot + vec2(-6.0 + 6.0 * k as f32, 0.0), sprig);
     }
 }
 

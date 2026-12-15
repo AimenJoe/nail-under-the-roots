@@ -286,6 +286,109 @@ impl World {
         }
     }
 
+    /// 생태 조사(0428)를 하는 때인가: 정원에서, 건네받은 자리(`handover`)가 끝난 뒤.
+    fn survey_now(&self) -> bool {
+        self.adv.region == Some(crate::wild::GARDEN)
+            && self.adv.lore.stage("handover") == crate::ventures::Stage::Done
+    }
+
+    /// 엉킨 풀 포기(지도 글자 차례): 자리 · 온 곳 · 제자리에 꽂았나. 조사 때가 아니면 없다.
+    pub fn survey_plants(&self) -> Vec<(Vec2, crate::vines::Sprig, bool)> {
+        if !self.survey_now() {
+            return Vec::new();
+        }
+        let done = self.adv.lore.survey();
+        self.errand_marks(crate::errands::SURVEY_MARK)
+            .into_iter()
+            .zip(crate::errands::SURVEY_KINDS)
+            .enumerate()
+            .map(|(i, (at, k))| (at, k, done & (1 << i) != 0))
+            .collect()
+    }
+
+    /// 생태 조사의 한 틱(`errand_tick`의 정원 갈래): 처음 엉킨 풀 곁에 서면 알린다.
+    pub(super) fn survey_tick(&mut self) {
+        if self.adv.lore.survey_asked() {
+            return;
+        }
+        let p = self.player.pos;
+        if self
+            .survey_plants()
+            .iter()
+            .any(|(at, _, _)| at.distance(p) < t::SURVEY_NOTICE_R)
+            && !self.told(crate::adventure::AdvEvent::SurveyOpen)
+        {
+            self.adv.events.push(crate::adventure::AdvEvent::SurveyOpen);
+        }
+    }
+
+    /// 빈손으로 꺾을 포기 곁이면 그 번호(말풍선·버튼 `Interact::Pluck`) — 포포가 말을 꺼낸 뒤, 아직 제자리가 아닌 것.
+    /// 엉킨 풀 사이를 지나가다 저절로 꺾지 않게 버튼으로(포기가 촘촘해 닿기만으로는 스쳐 지나갔다 — 화면 확인).
+    pub fn pluck_near(&self) -> Option<usize> {
+        if self.survey_hold.is_some() || !self.adv.lore.survey_asked() {
+            return None;
+        }
+        let p = self.player.pos;
+        self.survey_plants()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (at, _, done))| !*done && at.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1 .0.distance(p).total_cmp(&b.1 .0.distance(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// 포기 `i`를 꺾어 든다(머리 위에).
+    pub fn pluck(&mut self, i: usize) {
+        if self.pluck_near() != Some(i) {
+            return;
+        }
+        let Some(&(at, _, _)) = self.survey_plants().get(i) else {
+            return;
+        };
+        self.survey_hold = Some(i);
+        self.juice.audio.play(sfx::Id::Snip);
+        clods(&mut self.juice.fx, at, 2, LEAF, 30.0);
+    }
+
+    /// 든 포기를 꽂아 볼 꼬리표 자리 곁이면 그 번호(`Sprig` 차례 — 말풍선·버튼 `Interact::Graft`). 어느 꼬리표든 뜬다.
+    pub fn graft_near(&self) -> Option<usize> {
+        if self.survey_hold.is_none() || !self.survey_now() {
+            return None;
+        }
+        let p = self.player.pos;
+        crate::vines::TRAIL_BEDS
+            .iter()
+            .map(|&(x, y)| cell_center(x, y))
+            .enumerate()
+            .filter(|(_, q)| q.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// 든 포기를 꼬리표 자리 `bed`에 꽂아 본다: (포기 번호, 맞았나). 맞으면 손이 비고 흙이 튄다 — 기록은 앱이
+    /// (`errands::sort_plant`). 틀리면 든 채로.
+    pub fn graft(&mut self, bed: usize) -> Option<(usize, bool)> {
+        let i = self.survey_hold?;
+        if !self.survey_now() {
+            return None;
+        }
+        let &(x, y) = crate::vines::TRAIL_BEDS.get(bed)?;
+        let kind = *crate::errands::SURVEY_KINDS.get(i)?;
+        let right = crate::vines::Sprig::ALL.get(bed) == Some(&kind);
+        let at = cell_center(x, y);
+        if right {
+            self.survey_hold = None;
+            self.juice.audio.play(sfx::Id::Burrow);
+            clods(&mut self.juice.fx, at, 3, SOIL, 30.0);
+            self.juice
+                .fx
+                .push(super::fx::glint(at + vec2(0.0, -6.0), LEAF, 0.5));
+        } else {
+            self.juice.audio.play(sfx::Id::Deny);
+        }
+        Some((i, right))
+    }
+
     /// 참나무 밑동 자리(정원 지도의 `O`, 0418) — 그림의 발밑.
     pub fn oak_here(&self) -> Option<Vec2> {
         (self.adv.region == Some(crate::wild::GARDEN))

@@ -759,6 +759,9 @@ pub struct Lore {
     charm: u8,
     /// 어치의 씨앗(0427, `errands::lost_stage`).
     lost: u8,
+    /// 생태 조사(0428): 포포가 말을 꺼냈나 · 제자리에 꽂은 포기 비트(`errands::survey_bits`).
+    survey_asked: bool,
+    survey: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
@@ -799,6 +802,8 @@ impl Lore {
         l.bee = p.flag(crate::errands::BEE_KEY);
         l.charm = crate::errands::charm_stage(p);
         l.lost = crate::errands::lost_stage(p);
+        l.survey_asked = p.flag(crate::errands::SURVEY_ASK);
+        l.survey = crate::errands::survey_bits(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
@@ -878,6 +883,16 @@ impl Lore {
     /// 어치의 씨앗 단계(0427): 0 아직 · 1 찾는 중 · 2 찾았다 · 3 토리가 그냥 둔다.
     pub fn lost(&self) -> u8 {
         self.lost
+    }
+
+    /// 생태 조사(0428): 포포가 말을 꺼냈나.
+    pub fn survey_asked(&self) -> bool {
+        self.survey_asked
+    }
+
+    /// 생태 조사: 제자리에 꽂은 포기 비트(지도 글자 차례).
+    pub fn survey(&self) -> u8 {
+        self.survey
     }
 
     pub fn stage(&self, id: &str) -> Stage {

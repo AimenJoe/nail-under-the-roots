@@ -304,6 +304,8 @@ pub struct World {
     pub vines: Option<crate::vines::Vines>,
     /// 세 곳의 씨앗(`trail`, 0417 — `vines::Sowing`): 정원 지도에서만. 끝난 뒤 다시 지으면 다 심은 채(`World::sync_sowing`).
     pub sowing: Option<crate::vines::Sowing>,
+    /// 생태 조사(0428): 꺾어 든 엉킨 풀 포기(지도 글자 차례) — 기록에 남기지 않는다(나갔다 오면 다시 꺾는다).
+    pub survey_hold: Option<usize>,
     /// 이 월드에서 `GardenArrive`(G-1)를 냈다 · `Fact::Sown`을 냈다(한 번씩).
     pub garden_told: bool,
     /// 뜰 셋(0418): 이 월드에서 막 깨운 화단·끝낸 뜰의 비트 — 앱이 기록에 적기 전에 다시 알리지 않게(`yard_bits`).
@@ -513,6 +515,7 @@ impl World {
             sluices: None,
             vines: None,
             sowing: None,
+            survey_hold: None,
             garden_told: false,
             yard_seen: 0,
             cellar_found: 0,

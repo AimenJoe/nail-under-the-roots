@@ -868,7 +868,7 @@ strings! {
     garden4_10,
     garden4_11,
     garden4_12,
-    garden4_feather_n, garden5_n0, garden5_1, garden5_2, garden5_3, garden5_4, garden5_5, garden5_n1, garden5_n2, garden5_6, garden5_7, garden5_n3, garden5_n4, garden5_8, garden5_9, garden5_10, tori_chat0, tori_chat1, tori_glance_n, tori_seed_n, tori_seed_1, tori_seed_2, tori_seed_3, tori_seed_4, seed_found_1, tori_seed_5, tori_seed_n2, tori_seed_6, tori_seed_n3, tori_chat2, vn_lost_seed, vn_lost_seed_d, rami_g0, rami_g1, doto_g2, garden6_n1, garden6_1, garden6_2, garden6_3, garden6_n2, garden6_4, garden6_5, garden6_6, garden6_7, garden6_8, garden6_n3, garden6_9, garden6_10, garden6_11, garden6_12, garden6_n4, garden7_n1, garden7_1, garden7_2, garden7_3, garden7_4, garden7_5, c2_garden_halmae, c2_garden_doto,
+    garden4_feather_n, garden5_n0, garden5_1, garden5_2, garden5_3, garden5_4, garden5_5, garden5_n1, garden5_n2, garden5_6, garden5_7, garden5_n3, garden5_n4, garden5_8, garden5_9, garden5_10, tori_chat0, tori_chat1, tori_glance_n, tori_seed_n, tori_seed_1, tori_seed_2, tori_seed_3, tori_seed_4, seed_found_1, tori_seed_5, tori_seed_n2, tori_seed_6, tori_seed_n3, tori_chat2, vn_lost_seed, vn_lost_seed_d, survey_n, survey_1, survey_2, survey_wrong, survey_done_1, survey_done_n, vn_survey, vn_survey_d, rami_g0, rami_g1, doto_g2, garden6_n1, garden6_1, garden6_2, garden6_3, garden6_n2, garden6_4, garden6_5, garden6_6, garden6_7, garden6_8, garden6_n3, garden6_9, garden6_10, garden6_11, garden6_12, garden6_n4, garden7_n1, garden7_1, garden7_2, garden7_3, garden7_4, garden7_5, c2_garden_halmae, c2_garden_doto,
     hill6_feather_n,
     water7_tooth_n,
     canopy5_ring_n,
@@ -926,7 +926,7 @@ strings! {
     garden2_sun,
     garden2_n1,
     garden2_n2,
-    ia_plant,
+    ia_plant, ia_pluck,
 }
 
 #[cfg(test)]

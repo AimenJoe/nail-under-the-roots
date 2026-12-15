@@ -4843,6 +4843,85 @@ fn the_lost_seed_tells_once_after_tori_asks() {
     );
 }
 
+/// 생태 조사(0428): 건네받은 자리 뒤에만 엉킨 풀 일곱 — 처음 곁에 서면 한 번 알리고, 말을 꺼낸 뒤엔 버튼으로 꺾어 든다.
+/// 다른 곳의 꼬리표엔 들어가지 않고(든 채로), 맞는 꼬리표에 꽂으면 손이 빈다. 다 꽂은 기록이면 더 꺾을 것이 없다.
+#[test]
+fn the_survey_takes_a_plant_and_only_its_own_tag_keeps_it() {
+    use crate::adventure::{AdvEvent, Interact};
+    use crate::errands::{SURVEY_ALL, SURVEY_ASK, SURVEY_KEY, SURVEY_KINDS};
+    use crate::lore::Lore;
+    use crate::vines::{Sprig, TRAIL_BEDS};
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::GARDEN, Some('1'));
+        w.adv.lore = Lore::of(p);
+        w
+    };
+    assert!(
+        at(&profile_done_before("handover"))
+            .survey_plants()
+            .is_empty(),
+        "건네받은 자리 전엔 없다"
+    );
+    let mut p = profile_done_before("stone");
+    let mut w = at(&p);
+    let plants = w.survey_plants();
+    assert_eq!(plants.len(), SURVEY_KINDS.len());
+    for (q, _, done) in &plants {
+        assert!(
+            !w.room.is_solid(*q, 4.0) && !done,
+            "포기는 바닥에, 아직 제자리가 아니다"
+        );
+    }
+    w.player.pos = plants[0].0;
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::SurveyOpen)
+            .count(),
+        1,
+        "처음 곁에 서면 한 번"
+    );
+    assert_eq!(w.survey_hold, None, "말을 꺼내기 전엔 꺾지 않는다");
+    p.set(SURVEY_ASK);
+    let mut w = at(&p);
+    w.player.pos = plants[0].0;
+    w.errand_tick();
+    assert_eq!(w.survey_hold, None, "닿기만으로는 꺾지 않는다");
+    assert_eq!(w.interactable(), Some(Interact::Pluck(0)));
+    w.pluck(0);
+    assert_eq!(w.survey_hold, Some(0));
+    assert_eq!(w.pluck_near(), None, "든 동안엔 더 꺾지 않는다");
+    assert!(!w.adv.events.contains(&AdvEvent::SurveyOpen));
+    let home = Sprig::ALL
+        .iter()
+        .position(|s| *s == SURVEY_KINDS[0])
+        .unwrap();
+    let wrong = (home + 1) % Sprig::ALL.len();
+    let bed = |k: usize| crate::map::cell_center(TRAIL_BEDS[k].0, TRAIL_BEDS[k].1);
+    w.player.pos = bed(wrong);
+    assert_eq!(
+        w.interactable(),
+        Some(Interact::Graft(wrong)),
+        "어느 꼬리표든 꽂아 볼 수 있다"
+    );
+    assert_eq!(w.graft(wrong), Some((0, false)));
+    assert_eq!(w.survey_hold, Some(0), "틀리면 든 채로");
+    w.player.pos = bed(home);
+    assert_eq!(w.graft(home), Some((0, true)));
+    assert_eq!(w.survey_hold, None);
+    assert_eq!(w.graft(home), None, "빈손이면 없다");
+    p.set_count(SURVEY_KEY, SURVEY_ALL as u32);
+    let mut w = at(&p);
+    assert!(w.survey_plants().iter().all(|(_, _, d)| *d));
+    for (q, _, _) in w.survey_plants() {
+        w.player.pos = q;
+        assert_eq!(w.pluck_near(), None, "다 꽂은 뒤엔 꺾을 것이 없다");
+    }
+}
+
 /// 돌아온 길머리(G-7, 0426): 방울과 돌을 읽으면(`stone` 끝, C-8 뒤) 도토는 정원을 떠나 길머리에, 선반엔 어치의 도토리 —
 /// 도토·라미 누구에게 말을 걸어도 `GardenHome`. 본 뒤 도토는 떠나고 라미는 정원에도 없다(길머리 판자 곁만), 도토리는 남는다.
 #[test]

@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 172] = [
+pub const LIST: [Entry; 174] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1427,6 +1427,20 @@ pub const LIST: [Entry; 172] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 생태 조사",
+        desc: "라미가 씨앗길을 받아 적은 기록(`handover` 끝, 0428 고르는 일)으로 돌담 어귀 서쪽 끝에서 — 오른쪽 위 몇 걸음에 띠풀·부들·덩굴이 엉킨 포기 일곱. 곁에 서면 포포가 말을 꺼낸다(세 곳 것이 엉켰다 — 하나씩 꺾어 맞는 꼬리표에). 그 뒤 포기 곁에서 버튼(\"꺾기\")으로 하나 꺾어 머리 위에 들고, 돌담 틈 앞(오른쪽)의 꼬리표 자리 셋(위에서부터 잎·물결·풀 무늬) 곁에서 버튼으로 꽂아 본다: 다른 곳의 꼬리표면 포포가 한 줄 하고 든 채로, 맞으면 꼬리표 오른쪽에 꽂힌다. 일곱이면 포포의 한마디와 마을 수첩 \"섞여 자란 풀\". 확인: 포기의 생김새로 어디 것인지 읽히는지, 든 포기가 머리 위에서 보이는지, 꽂힌 포기가 꼬리표 곁에 쌓이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('1')),
+        prep: Some(prep_c2_handover_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 생태 조사(여섯 갈랐음)",
+        desc: "생태 조사를 시작해 여섯 포기를 가른 기록(0428)으로 돌담 어귀 서쪽 끝에서 — 꼬리표 자리 셋 오른쪽에 꽂힌 포기 둘씩(잎 무늬엔 덩굴, 물결 무늬엔 부들, 풀 무늬엔 띠풀), 어귀엔 띠풀 한 포기만 남았다. 그것을 꺾어(버튼) 맨 아래 풀 무늬 꼬리표에 꽂으면 포포의 \"일곱 다 제자리야!\"와 수첩 장면. 확인: 꽂힌 포기가 꼬리표·서로와 겹치지 않는지, 끝 장면 뒤 마을 창 수첩에 \"섞여 자란 풀\"이 생기는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('1')),
+        prep: Some(prep_c2_survey_six),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M7 돌아온 길머리(G-7)",
         desc: "방울과 돌을 읽은 기록(`stone` 끝, 0426)으로 길머리 바깥 길에서 — 선반의 조개 오른쪽에 도토리 하나(어치의 도토리), 판자 곁엔 라미, 콩이가 서던 자리엔 도토(정원엔 이제 없다). 도토·라미 누구에게 말을 걸어도 G-7: 선반 → 라미 \"손이 아파요. 그런데 다 적었어요.\" → 도토 \"누가 대신 기억해 주는 것도 있더라\" → 포포와 컵 이야기 → 도토는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 할매가 한 번 \"쥔 손은 펴기가 제일 어렵단다\", 마을의 도토에게 말을 걸면 한 번 \"토리가 아니까\". 확인: 도토리가 선반 위에서 조개·방울과 겹치지 않고 보이는지, 장면 뒤 도토가 다시 서 있지 않은지.",
         scenario: Scenario::Ch2Trailhead,
@@ -1826,6 +1840,15 @@ fn prep_c2_handover_done(p: &mut crate::profile::Profile) {
     prep_c2_jay_done(p);
     if let Some(v) = crate::ventures::get("handover") {
         crate::ventures::finish(p, v);
+    }
+}
+
+/// 생태 조사(0428) 확인: 말을 꺼냈고 일곱 중 여섯(마지막 띠풀 하나만 남김)을 가른 기록.
+fn prep_c2_survey_six(p: &mut crate::profile::Profile) {
+    prep_c2_handover_done(p);
+    p.set(crate::errands::SURVEY_ASK);
+    for i in 0..crate::errands::SURVEY_KINDS.len() - 1 {
+        crate::errands::sort_plant(p, i);
     }
 }
 

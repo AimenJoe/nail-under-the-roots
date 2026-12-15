@@ -384,6 +384,7 @@ impl World {
                 self.juice.audio.play(sfx::Id::Pickup);
                 self.adv.events.push(AdvEvent::LostSeed);
             }
+            self.survey_tick();
             return;
         }
         if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL) {
@@ -429,7 +430,7 @@ impl World {
         }
     }
 
-    fn told(&self, e: AdvEvent) -> bool {
+    pub(super) fn told(&self, e: AdvEvent) -> bool {
         self.adv.events.contains(&e)
     }
 

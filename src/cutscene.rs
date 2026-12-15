@@ -31,8 +31,9 @@ pub use garden::{
     doto_chat as garden_doto_chat, handover as garden_handover, home as garden_home,
     jay_end as garden_jay_end, jay_open as garden_jay_open, rami_chat as garden_rami_chat,
     seed_found as garden_seed_found, sown as garden_sown, stone as garden_stone,
-    tori_chat as garden_tori_chat, tori_seed as garden_tori_seed, trail_open as garden_trail,
-    yard_done as garden_yard,
+    survey_done as garden_survey_done, survey_open as garden_survey_open,
+    survey_wrong as garden_survey_wrong, tori_chat as garden_tori_chat,
+    tori_seed as garden_tori_seed, trail_open as garden_trail, yard_done as garden_yard,
 };
 pub use hill::{
     bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,

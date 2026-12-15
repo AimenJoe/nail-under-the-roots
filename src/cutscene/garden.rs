@@ -14,6 +14,7 @@
 //!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
 //! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
 //! - `tori_seed`·`seed_found`: 고르는 일 어치의 씨앗 — 토리의 부탁·모퉁이의 싹·그냥 두기(0427).
+//! - `survey_open`·`survey_wrong`·`survey_done`: 고르는 일 생태 조사 — 엉킨 풀 일곱을 꼬리표 자리에 갈라 꽂는다(0428).
 //! - `stone`: G-6 — 참나무 뿌리 곁의 방울과 긁힌 돌을 포포가 읽었다(앱이 `stone`을 시작하고 끝낸다). 틀린 읽기를 토리가 바로잡는다(0425).
 //! - `home`: G-7 — 돌아온 길머리의 도토·라미에게 말을 걸었다. 선반의 어치의 도토리, 도토는 마을로(0426).
 //!
@@ -361,6 +362,35 @@ pub fn tori_seed(w: &World) -> Cutscene {
 /// 어치의 씨앗(0427): 담 안쪽 모퉁이의 싹에 닿았다.
 pub fn seed_found(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.seed_found_1)])
+}
+
+/// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 포포가 말을 꺼낸다.
+pub fn survey_open(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.survey_n),
+            s(Speaker::Popo, N, |s| s.survey_1),
+            s(Speaker::Popo, H, |s| s.survey_2),
+        ],
+    )
+}
+
+/// 생태 조사: 든 포기를 다른 곳의 꼬리표에 꽂아 보았다 — 포포의 한 줄, 포기는 든 채로.
+pub fn survey_wrong(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Normal, |s| s.survey_wrong)])
+}
+
+/// 생태 조사: 일곱 다 제자리에 — 포포가 수첩에 적는다.
+pub fn survey_done(w: &World) -> Cutscene {
+    scene(
+        w,
+        vec![
+            s(Speaker::Popo, Face::Happy, |s| s.survey_done_1),
+            n(|s| s.survey_done_n),
+        ],
+    )
 }
 
 /// 건네받은 자리 뒤 참나무 동쪽의 라미(0424): 줄 그은 지도 곁에서(차례로).

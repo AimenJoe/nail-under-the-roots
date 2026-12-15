@@ -14,8 +14,12 @@
 //! - 어치의 씨앗: 건네받은 자리(`handover`) 뒤 토리에게 말을 걸면 자리가 떠오르지 않는 씨앗 하나 이야기(`LOST_ASK`) → 담 안쪽
 //!   모퉁이의 싹(`LOST_MARK`)에 닿으면 찾음(`LOST_FOUND`) → 토리에게 알리면 그 자리를 세지 않고 둔다(`LOST_LEFT`) — 수첩 한 쪽,
 //!   토리의 한마디가 바뀐다.
+//! - 생태 조사(0428): 건네받은 자리 뒤 돌담 어귀에 세 곳의 풀이 엉킨 포기 일곱(`SURVEY_MARK`) — 처음 다가가면 포포가 말을
+//!   꺼내고(`SURVEY_ASK`), 하나씩 꺾어 들고 `trail`의 꼬리표 자리 셋 중 그 풀이 온 곳의 무늬에 꽂는다(맞힌 것은 비트
+//!   `SURVEY_KEY`). 틀린 꼬리표면 포포가 한 줄 하고 든 채로 둔다. 일곱이면 수첩 한 쪽.
 
 use crate::profile::{key, Profile};
+use crate::vines::Sprig;
 
 /// 라미의 샛길 부탁: 0 아직 · 1 하는 중 · 2 끝.
 pub const PATHS_KEY: &str = "c2.errand.hill.paths";
@@ -43,6 +47,23 @@ pub const LOST_FOUND: &str = "c2.find.garden.seed";
 pub const LOST_LEFT: &str = "c2.errand.garden.seed.left";
 /// 담 안쪽 모퉁이의 싹 글자 — 정원 지도에서만 읽는다(씨앗 굴의 항아리 줄 `vines::CELLAR_SHELF`와 같은 글자, 지역이 다르다).
 pub const LOST_MARK: char = 'J';
+/// 생태 조사(0428): 포포가 말을 꺼냈다 · 제자리에 꽂은 포기(비트, 지도 글자 차례).
+pub const SURVEY_ASK: &str = "c2.errand.garden.survey";
+pub const SURVEY_KEY: &str = "c2.find.garden.survey";
+/// 엉킨 풀 포기 글자 — 정원 지도에서만 읽는다(씨앗 굴의 꼬리표 `vines::CELLAR_TAG`와 같은 글자, 지역이 다르다).
+pub const SURVEY_MARK: char = 'n';
+/// 포기마다 온 곳(지도 글자 차례 — 위 → 아래, 왼 → 오). 언덕 셋 · 물가 둘 · 수관 둘.
+pub const SURVEY_KINDS: [Sprig; 7] = [
+    Sprig::Reed,
+    Sprig::Grass,
+    Sprig::Vine,
+    Sprig::Grass,
+    Sprig::Reed,
+    Sprig::Vine,
+    Sprig::Grass,
+];
+/// 일곱 다 꽂았다.
+pub const SURVEY_ALL: u8 = (1 << SURVEY_KINDS.len()) - 1;
 
 pub fn path_key(i: usize) -> String {
     format!("c2.find.hill.path.{i}")
@@ -126,6 +147,25 @@ pub fn lost_stage(p: &Profile) -> u8 {
     } else {
         0
     }
+}
+
+/// 생태 조사: 제자리에 꽂은 포기 비트.
+pub fn survey_bits(p: &Profile) -> u8 {
+    (p.count(SURVEY_KEY) as u8) & SURVEY_ALL
+}
+
+/// 포기 `i`를 제자리에 꽂았다고 적는다(새로 적었으면 참).
+pub fn sort_plant(p: &mut Profile, i: usize) -> bool {
+    if i >= SURVEY_KINDS.len() {
+        return false;
+    }
+    let before = survey_bits(p);
+    let after = before | (1 << i);
+    if after == before {
+        return false;
+    }
+    p.set_count(SURVEY_KEY, after as u32);
+    true
 }
 
 /// 이 자리(`atlas::SITES` 번호)에서 야영 자리 사이를 건너다니나: 라미의 샛길이 다 지도에 들어갔다.
@@ -225,6 +265,29 @@ mod tests {
             1,
             "정원 지도에 싹 하나"
         );
+    }
+
+    /// 생태 조사(0428): 지도의 포기는 일곱, 세 곳이 다 있고, 비트는 한 번씩만 — 일곱이면 다.
+    #[test]
+    fn the_survey_sorts_seven_plants_from_three_places() {
+        let g = crate::map::parse(crate::wild::REGIONS[crate::wild::GARDEN].rows);
+        assert_eq!(
+            g.marks.iter().filter(|(m, _)| *m == SURVEY_MARK).count(),
+            SURVEY_KINDS.len(),
+            "정원 지도에 엉킨 포기 일곱"
+        );
+        for s in Sprig::ALL {
+            assert!(SURVEY_KINDS.contains(&s), "{s:?}의 풀이 섞여 있어야");
+        }
+        let mut p = Profile::default();
+        assert_eq!(survey_bits(&p), 0);
+        assert!(sort_plant(&mut p, 2));
+        assert!(!sort_plant(&mut p, 2), "같은 포기는 한 번");
+        assert!(!sort_plant(&mut p, 7), "없는 포기");
+        for i in 0..SURVEY_KINDS.len() {
+            sort_plant(&mut p, i);
+        }
+        assert_eq!(survey_bits(&p), SURVEY_ALL);
     }
 
     #[test]

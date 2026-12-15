@@ -601,6 +601,8 @@ pub const AIR_FALL_SINK: f32 = 0.6;
 pub const CANOPY_ARRIVE_WAIT: f32 = 1.2;
 /// 잊힌 정원(0417): 놓인 씨앗을 줍는 둘레(px) — 무더기 한가운데에 닿으면.
 pub const SOW_PICK_R: f32 = 11.0;
+/// 생태 조사(0428): 엉킨 풀 포기에서 이만큼 안에 처음 서면 포포가 말을 꺼낸다(한 칸 반 — 지나가다 스치면).
+pub const SURVEY_NOTICE_R: f32 = 24.0;
 /// 볕 드는 뜰의 잠든 화단(0418): 이만큼 다가가면 핀다.
 pub const YARD_BED_R: f32 = 14.0;
 /// 참나무의 덩굴 고리(0418): 맨 아래 고리의 바닥이 밑동에서 이만큼 위, 고리마다 이만큼 더 위.

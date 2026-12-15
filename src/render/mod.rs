@@ -551,6 +551,7 @@ impl Renderer {
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
             draw_nest(w);
+            vines::draw_held_cutting(w, alpha);
             if over_grass {
                 draw_telegraphs(w, alpha, floor);
                 draw_jump_aim(w, alpha);
@@ -1320,6 +1321,7 @@ impl Renderer {
             }
             Spot::Chime => wild::draw_chime(foot + vec2(-3.0, 1.0), t),
             Spot::LostSeed => wild::draw_sprout(foot + vec2(0.0, -2.0), 1, 1, t),
+            Spot::Survey => vines::draw_survey_note(foot),
             _ => {}
         }
     }
