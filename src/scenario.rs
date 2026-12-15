@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 170] = [
+pub const LIST: [Entry; 172] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1413,6 +1413,20 @@ pub const LIST: [Entry; 170] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 어치의 씨앗",
+        desc: "라미가 씨앗길을 받아 적은 기록(`handover` 끝, 0427 고르는 일)으로 참나무 밑에서 — 가지 위의 토리에게 말을 걸면(밑동 오른쪽 앞) 처음 한 번은 부탁: 자리가 떠오르지 않는 씨앗 하나, 담 밑 모퉁이. 그 뒤 담 안 잔디의 북서쪽 안 모퉁이(왼쪽으로 서른 칸, 위로 여섯 칸 — 왼쪽 돌담 틈 위)에 싹이 반짝인다 — 닿으면 포포의 한마디. 토리에게 다시 말을 걸면 알린다: 토리가 \"…하나쯤은.\" 하고 그 자리를 세지 않는다. 그 뒤 토리의 한마디가 바뀌고(둘째 줄), 싹은 반짝임 없이 남고, 마을 수첩에 \"줄 밖의 싹\" 한 쪽. 확인: 반짝임이 잔디에서 멀리서도 보이는지, 모퉁이라는 말로 찾아갈 만한지, 장면 글이 창에 들어가는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('!')),
+        prep: Some(prep_c2_handover_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 어치의 씨앗(찾은 뒤)",
+        desc: "모퉁이의 싹을 이미 찾은 기록(0427)으로 참나무 밑에서 — 가지 위의 토리에게 말을 걸면 알리는 장면: 포포 \"줄로 옮겨 심을까?\" → 토리가 고개를 기울이고 \"…하나쯤은.\" → 그 자리를 건너뛰고 다시 줄을 센다. 그 뒤 토리에게 말을 걸면 한마디가 둘을 번갈아(\"셋째 줄 일곱째…\"·\"모퉁이 그건 안 세.\"). 왼쪽 위 모퉁이의 싹은 반짝임 없이 남는다. 확인: 장면 글이 창에 들어가는지, \"…하나쯤은.\"이 무엇에 대한 대답인지 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('!')),
+        prep: Some(prep_c2_lost_found),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M7 돌아온 길머리(G-7)",
         desc: "방울과 돌을 읽은 기록(`stone` 끝, 0426)으로 길머리 바깥 길에서 — 선반의 조개 오른쪽에 도토리 하나(어치의 도토리), 판자 곁엔 라미, 콩이가 서던 자리엔 도토(정원엔 이제 없다). 도토·라미 누구에게 말을 걸어도 G-7: 선반 → 라미 \"손이 아파요. 그런데 다 적었어요.\" → 도토 \"누가 대신 기억해 주는 것도 있더라\" → 포포와 컵 이야기 → 도토는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 할매가 한 번 \"쥔 손은 펴기가 제일 어렵단다\", 마을의 도토에게 말을 걸면 한 번 \"토리가 아니까\". 확인: 도토리가 선반 위에서 조개·방울과 겹치지 않고 보이는지, 장면 뒤 도토가 다시 서 있지 않은지.",
         scenario: Scenario::Ch2Trailhead,
@@ -1813,6 +1827,13 @@ fn prep_c2_handover_done(p: &mut crate::profile::Profile) {
     if let Some(v) = crate::ventures::get("handover") {
         crate::ventures::finish(p, v);
     }
+}
+
+/// 어치의 씨앗(0427) 확인: 토리가 말했고 모퉁이의 싹을 찾은 기록 — 토리에게 알리기만 남았다.
+fn prep_c2_lost_found(p: &mut crate::profile::Profile) {
+    prep_c2_handover_done(p);
+    p.set(crate::errands::LOST_ASK);
+    p.set(crate::errands::LOST_FOUND);
 }
 
 /// 돌아온 길머리(0426) 확인: 방울과 돌까지 읽은 기록 — 길머리 선반에 어치의 도토리, 도토가 나와 있다.

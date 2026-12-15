@@ -193,6 +193,8 @@ pub enum AdvEvent {
     GardenYard(u8),
     /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
     CharmFound,
+    /// 어치의 씨앗(0427): 정원 담 안쪽 모퉁이의 싹을 찾았다.
+    LostSeed,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
 }

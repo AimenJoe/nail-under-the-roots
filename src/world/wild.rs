@@ -364,12 +364,29 @@ impl World {
         self.enemies.retain(|e| e.kind != Kind::Bumblebee);
     }
 
-    /// 고르는 일의 자리(0354): 부탁받은 표시 막대에 닿으면, 큰 풀 속의 방울을 밟으면, 꽃 둔덕의 호박벌이 쓰러지면 한 번 알린다.
+    /// 고르는 일의 자리(0354): 부탁받은 표시 막대에 닿으면, 큰 풀 속의 방울을 밟으면, 꽃 둔덕의 호박벌이 쓰러지면 한 번 알린다
+    /// (정원은 모퉁이의 싹, 0427).
     /// 그 뒤는 앱이 기록을 고치고 `sync_lore`로 돌려준다(그 전에 또 알리지 않게 그 자리에서 비켜 둔다).
     pub(super) fn errand_tick(&mut self) {
-        if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL)
-            || !self.player.is_alive()
-        {
+        if !self.player.is_alive() {
+            return;
+        }
+        // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹에 닿으면.
+        if self.adv.region == Some(wild::GARDEN) {
+            let p = self.player.pos;
+            if self.adv.lore.lost() == 1
+                && self
+                    .errand_marks(crate::errands::LOST_MARK)
+                    .first()
+                    .is_some_and(|at| p.distance(*at) < 12.0)
+                && !self.told(AdvEvent::LostSeed)
+            {
+                self.juice.audio.play(sfx::Id::Pickup);
+                self.adv.events.push(AdvEvent::LostSeed);
+            }
+            return;
+        }
+        if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL) {
             return;
         }
         let p = self.player.pos;

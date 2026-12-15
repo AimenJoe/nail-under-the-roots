@@ -13,6 +13,7 @@
 //! - `handover`: G-5 — 토리가 물러난 뒤 참나무 곁의 도토·토리에게 말을 걸었다(앱이 `handover`를 끝낸다). 라미가 받아 적고, 지도에
 //!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
 //! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
+//! - `tori_seed`·`seed_found`: 고르는 일 어치의 씨앗 — 토리의 부탁·모퉁이의 싹·그냥 두기(0427).
 //! - `stone`: G-6 — 참나무 뿌리 곁의 방울과 긁힌 돌을 포포가 읽었다(앱이 `stone`을 시작하고 끝낸다). 틀린 읽기를 토리가 바로잡는다(0425).
 //! - `home`: G-7 — 돌아온 길머리의 도토·라미에게 말을 걸었다. 선반의 어치의 도토리, 도토는 마을로(0426).
 //!
@@ -315,16 +316,51 @@ pub fn home(w: &World) -> Cutscene {
     c
 }
 
-/// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로 — 둘을 번갈아).
+/// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로 — 둘을 번갈아). 어치의 씨앗을 그냥 둔 뒤(0427)엔 둘째 줄이 그 싹 이야기.
 pub fn tori_chat(w: &World, turn: usize) -> Cutscene {
     use Face::Normal as N;
     use Speaker::Tori;
     let line: Tr = if turn.is_multiple_of(2) {
         |s| s.tori_chat0
+    } else if w.adv.lore.lost() >= 3 {
+        |s| s.tori_chat2
     } else {
         |s| s.tori_chat1
     };
     scene(w, vec![n(|s| s.tori_glance_n), s(Tori, N, line)])
+}
+
+/// 어치의 씨앗(0427): 건네받은 자리 뒤 처음 말을 건 토리 — 자리가 떠오르지 않는 씨앗 하나(처음이다), 담 안쪽 모퉁이.
+/// 싹을 찾은 뒤면 알린다 — 토리는 그 자리를 세지 않고 둔다. 앱이 장면을 짓고 나서 기록을 적는다(`lore::record_meet`).
+pub fn tori_seed(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Popo, Tori};
+    if w.adv.lore.lost() >= 2 {
+        return scene(
+            w,
+            vec![
+                s(Popo, H, |s| s.tori_seed_5),
+                n(|s| s.tori_seed_n2),
+                s(Tori, N, |s| s.tori_seed_6),
+                n(|s| s.tori_seed_n3),
+            ],
+        );
+    }
+    scene(
+        w,
+        vec![
+            n(|s| s.tori_seed_n),
+            s(Tori, N, |s| s.tori_seed_1),
+            s(Popo, N, |s| s.tori_seed_2),
+            s(Tori, N, |s| s.tori_seed_3),
+            s(Popo, H, |s| s.tori_seed_4),
+        ],
+    )
+}
+
+/// 어치의 씨앗(0427): 담 안쪽 모퉁이의 싹에 닿았다.
+pub fn seed_found(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.seed_found_1)])
 }
 
 /// 건네받은 자리 뒤 참나무 동쪽의 라미(0424): 줄 그은 지도 곁에서(차례로).

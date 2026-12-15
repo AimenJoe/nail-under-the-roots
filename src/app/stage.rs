@@ -340,8 +340,15 @@ impl App {
                 AdvEvent::KeeperNear => self.keeper_near(),
                 // 고르는 일(0354).
                 AdvEvent::PathSeen(i) => self.path_seen(i),
-                AdvEvent::BeeDown => self.errand_found(crate::errands::BEE_KEY, true),
-                AdvEvent::CharmFound => self.errand_found(crate::errands::CHARM_KEY, false),
+                AdvEvent::BeeDown => {
+                    self.errand_found(crate::errands::BEE_KEY, cutscene::hill_bee_down)
+                }
+                AdvEvent::CharmFound => {
+                    self.errand_found(crate::errands::CHARM_KEY, cutscene::hill_charm_found)
+                }
+                AdvEvent::LostSeed => {
+                    self.errand_found(crate::errands::LOST_FOUND, cutscene::garden_seed_found)
+                }
                 AdvEvent::CaveCleared => self.cave_cleared(),
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),

@@ -33,6 +33,8 @@ pub enum Spot {
     /// 2장 고르는 일(0354): 언덕 꽃 셋을 다 읽었다 · 모모의 방울이 걸렸다.
     Bloom,
     Chime,
+    /// 잊힌 정원의 고르는 일(0427): 어치가 자리를 잊은 씨앗 하나 — 그림은 싹.
+    LostSeed,
 }
 
 impl Spot {
@@ -71,7 +73,7 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
-pub const NOTES: [Note; 23] = [
+pub const NOTES: [Note; 24] = [
     Note {
         spot: Spot::Tree,
         title: |s| s.vn_tree,
@@ -214,6 +216,13 @@ pub const NOTES: [Note; 23] = [
         title: |s| s.vn_chime,
         body: |s| s.vn_chime_d,
         gate: Some(|p| crate::errands::charm_stage(p) == 3),
+    },
+    // 잊힌 정원의 고르는 일(0427): 토리가 세지 않고 둔 싹.
+    Note {
+        spot: Spot::LostSeed,
+        title: |s| s.vn_lost_seed,
+        body: |s| s.vn_lost_seed_d,
+        gate: Some(|p| crate::errands::lost_stage(p) == 3),
     },
 ];
 

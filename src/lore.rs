@@ -757,6 +757,8 @@ pub struct Lore {
     grow: [u8; 3],
     bee: bool,
     charm: u8,
+    /// 어치의 씨앗(0427, `errands::lost_stage`).
+    lost: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
@@ -796,6 +798,7 @@ impl Lore {
         }
         l.bee = p.flag(crate::errands::BEE_KEY);
         l.charm = crate::errands::charm_stage(p);
+        l.lost = crate::errands::lost_stage(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
@@ -870,6 +873,11 @@ impl Lore {
     /// 모모의 방울: 0 아직 · 1 큰 풀 속에 · 2 주웠다 · 3 건넸다.
     pub fn charm(&self) -> u8 {
         self.charm
+    }
+
+    /// 어치의 씨앗 단계(0427): 0 아직 · 1 찾는 중 · 2 찾았다 · 3 토리가 그냥 둔다.
+    pub fn lost(&self) -> u8 {
+        self.lost
     }
 
     pub fn stage(&self, id: &str) -> Stage {
@@ -953,6 +961,8 @@ pub enum Meet {
     Handover,
     /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로).
     ToriChat,
+    /// 건네받은 자리 뒤의 토리(0427 어치의 씨앗): 처음이면 자리가 떠오르지 않는 씨앗 하나 이야기, 싹을 찾은 뒤면 알린다.
+    ToriSeed,
     /// 건네받은 자리 뒤 정원의 라미(0424): 줄 그은 지도 곁에서(차례로).
     RamiGarden,
 }
@@ -981,6 +991,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         match who {
             Folk::Doto | Folk::Tori if l.stage("handover") == Stage::Doing => {
                 return Meet::Handover
+            }
+            Folk::Tori if l.stage("handover") == Stage::Done && matches!(l.lost(), 0 | 2) => {
+                return Meet::ToriSeed
             }
             Folk::Tori => return Meet::ToriChat,
             Folk::Doto => return Meet::DotoChat,
@@ -1080,6 +1093,13 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),
         Meet::RamiPaths => return crate::errands::ask_paths(p),
+        Meet::ToriSeed => {
+            return match crate::errands::lost_stage(p) {
+                0 => p.set(crate::errands::LOST_ASK),
+                2 => p.set(crate::errands::LOST_LEFT),
+                _ => false,
+            }
+        }
         Meet::MomoFirst => ("tracks", false),
         Meet::MomoHerd => ("herd", true),
     };
@@ -1144,10 +1164,29 @@ mod tests {
         let l = Lore::of(&p);
         assert!(acorn_buried(&l));
         assert_eq!(folk(&p), vec![(Folk::Doto, 'A'), (Folk::Rami, 'C')]);
-        assert_eq!(meet(Folk::Tori, Some(GARDEN), &l), Meet::ToriChat);
         assert_eq!(meet(Folk::Rami, Some(GARDEN), &l), Meet::RamiGarden);
         assert_eq!(meet(Folk::Doto, Some(GARDEN), &l), Meet::DotoChat);
         assert!(!record_meet(&mut p, Meet::ToriChat));
+        // 어치의 씨앗(0427): 풀린 뒤 토리의 첫 말은 부탁, 찾는 동안은 한마디, 싹을 찾았으면 알린다 → 그 뒤엔 한마디.
+        assert_eq!(meet(Folk::Tori, Some(GARDEN), &l), Meet::ToriSeed);
+        assert!(record_meet(&mut p, Meet::ToriSeed));
+        assert_eq!(Lore::of(&p).lost(), 1);
+        assert_eq!(
+            meet(Folk::Tori, Some(GARDEN), &Lore::of(&p)),
+            Meet::ToriChat
+        );
+        assert!(!record_meet(&mut p, Meet::ToriSeed), "찾기 전엔 그대로");
+        p.set(crate::errands::LOST_FOUND);
+        assert_eq!(
+            meet(Folk::Tori, Some(GARDEN), &Lore::of(&p)),
+            Meet::ToriSeed
+        );
+        assert!(record_meet(&mut p, Meet::ToriSeed));
+        assert_eq!(Lore::of(&p).lost(), 3);
+        assert_eq!(
+            meet(Folk::Tori, Some(GARDEN), &Lore::of(&p)),
+            Meet::ToriChat
+        );
     }
 
     #[test]

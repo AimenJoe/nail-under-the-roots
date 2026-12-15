@@ -4800,6 +4800,49 @@ fn the_jay_venture_follows_the_yards() {
     assert_eq!(keeper_at(site, &Lore::of(&p)), Keeper::Calm);
 }
 
+/// 어치의 씨앗(0427): 토리가 말한 뒤에만 모퉁이의 싹이 알린다 — 한 번, 정원에서만.
+#[test]
+fn the_lost_seed_tells_once_after_tori_asks() {
+    use crate::adventure::AdvEvent;
+    use crate::lore::Lore;
+    let mut p = profile_done_before("stone");
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+        w.adv.lore = Lore::of(p);
+        w
+    };
+    let mut w = at(&p);
+    let seed = w.errand_marks(crate::errands::LOST_MARK)[0];
+    assert!(!w.room.is_solid(seed, 4.0), "싹은 바닥에");
+    w.player.pos = seed;
+    w.errand_tick();
+    assert!(
+        !w.adv.events.contains(&AdvEvent::LostSeed),
+        "부탁 전엔 아무 일도"
+    );
+    p.set(crate::errands::LOST_ASK);
+    let mut w = at(&p);
+    w.player.pos = seed;
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::LostSeed)
+            .count(),
+        1
+    );
+    p.set(crate::errands::LOST_FOUND);
+    let mut w = at(&p);
+    w.player.pos = seed;
+    w.errand_tick();
+    assert!(
+        !w.adv.events.contains(&AdvEvent::LostSeed),
+        "찾은 뒤엔 그만"
+    );
+}
+
 /// 돌아온 길머리(G-7, 0426): 방울과 돌을 읽으면(`stone` 끝, C-8 뒤) 도토는 정원을 떠나 길머리에, 선반엔 어치의 도토리 —
 /// 도토·라미 누구에게 말을 걸어도 `GardenHome`. 본 뒤 도토는 떠나고 라미는 정원에도 없다(길머리 판자 곁만), 도토리는 남는다.
 #[test]

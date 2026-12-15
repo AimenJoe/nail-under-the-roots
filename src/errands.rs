@@ -9,6 +9,11 @@
 //! - 숨은 싸움: 꽃 둔덕의 호박벌을 이기면 그 꽃이 쉼 자리(꽃 그늘 — 야영 자리 하나 더)가 되고 씨앗을 떨군다.
 //! - 모모의 부탁: 마을의 모모가 바람에 날아간 방울 이야기를 하면(이야기 줄 `CHARM_ASK`) 큰 풀 속에 방울(`CHARM_MARK`) →
 //!   주워서 돌아가면 모모가 받는다(`CHARM_THANKS`) → 모모 자리에 방울이 걸린다(마을 흔적).
+//!
+//! 잊힌 정원(0427, `regions.md` 잊힌 정원 "고르는 일"):
+//! - 어치의 씨앗: 건네받은 자리(`handover`) 뒤 토리에게 말을 걸면 자리가 떠오르지 않는 씨앗 하나 이야기(`LOST_ASK`) → 담 안쪽
+//!   모퉁이의 싹(`LOST_MARK`)에 닿으면 찾음(`LOST_FOUND`) → 토리에게 알리면 그 자리를 세지 않고 둔다(`LOST_LEFT`) — 수첩 한 쪽,
+//!   토리의 한마디가 바뀐다.
 
 use crate::profile::{key, Profile};
 
@@ -32,6 +37,12 @@ pub const CHARM_THANKS: &str = "c2_momo_thanks";
 pub const BEE_SEEDS: u32 = 5;
 /// 언덕의 풀뿌리 굴(0355)을 끝방까지 다 잡고 나온 수(첫 완주에 포포의 한마디 — 지역 무기는 이 기록에 붙인다).
 pub const CAVE_KEY: &str = "c2.cave.hill.clears";
+/// 어치의 씨앗(0427): 토리가 말했다 · 싹을 찾았다 · 토리가 그 자리를 그냥 둔다.
+pub const LOST_ASK: &str = "c2.errand.garden.seed";
+pub const LOST_FOUND: &str = "c2.find.garden.seed";
+pub const LOST_LEFT: &str = "c2.errand.garden.seed.left";
+/// 담 안쪽 모퉁이의 싹 글자 — 정원 지도에서만 읽는다(씨앗 굴의 항아리 줄 `vines::CELLAR_SHELF`와 같은 글자, 지역이 다르다).
+pub const LOST_MARK: char = 'J';
 
 pub fn path_key(i: usize) -> String {
     format!("c2.find.hill.path.{i}")
@@ -98,6 +109,19 @@ pub fn charm_stage(p: &Profile) -> u8 {
     } else if p.flag(CHARM_KEY) {
         2
     } else if p.flag(&key::line(CHARM_ASK)) {
+        1
+    } else {
+        0
+    }
+}
+
+/// 어치의 씨앗: 0 아직 · 1 토리가 말했다(모퉁이에 싹) · 2 찾았다 · 3 토리에게 알렸다(그 자리를 세지 않는다).
+pub fn lost_stage(p: &Profile) -> u8 {
+    if p.flag(LOST_LEFT) {
+        3
+    } else if p.flag(LOST_FOUND) {
+        2
+    } else if p.flag(LOST_ASK) {
         1
     } else {
         0
@@ -183,6 +207,24 @@ mod tests {
             p.set(&find_key(READS[b].id));
         }
         assert!(blooms_read(&p));
+    }
+
+    #[test]
+    fn the_lost_seed_goes_from_tori_to_the_corner_and_back() {
+        let mut p = Profile::default();
+        assert_eq!(lost_stage(&p), 0);
+        p.set(LOST_ASK);
+        assert_eq!(lost_stage(&p), 1);
+        p.set(LOST_FOUND);
+        assert_eq!(lost_stage(&p), 2);
+        p.set(LOST_LEFT);
+        assert_eq!(lost_stage(&p), 3);
+        let g = crate::map::parse(crate::wild::REGIONS[crate::wild::GARDEN].rows);
+        assert_eq!(
+            g.marks.iter().filter(|(m, _)| *m == LOST_MARK).count(),
+            1,
+            "정원 지도에 싹 하나"
+        );
     }
 
     #[test]

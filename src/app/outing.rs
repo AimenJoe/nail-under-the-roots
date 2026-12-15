@@ -479,6 +479,7 @@ impl App {
             }
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
             Meet::Handover => cutscene::garden_handover(&self.world),
+            Meet::ToriSeed => cutscene::garden_tori_seed(&self.world),
             Meet::ToriChat => {
                 self.folk_n += 1;
                 cutscene::garden_tori_chat(&self.world, self.folk_n - 1)
@@ -530,7 +531,7 @@ impl App {
     }
 
     /// 꽃 둔덕의 호박벌을 이겼다 · 큰 풀 속의 방울을 주웠다(0354): 기록에 적고 포포의 한마디.
-    pub(super) fn errand_found(&mut self, key: &str, bee: bool) {
+    pub(super) fn errand_found(&mut self, key: &str, scene: fn(&World) -> Cutscene) {
         if !self.profile.set(key) {
             return;
         }
@@ -538,11 +539,7 @@ impl App {
         if self.recording() {
             self.save_profile();
         }
-        let c = if bee {
-            cutscene::hill_bee_down(&self.world)
-        } else {
-            cutscene::hill_charm_found(&self.world)
-        };
+        let c = scene(&self.world);
         self.play(c);
     }
 

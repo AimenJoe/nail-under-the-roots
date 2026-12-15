@@ -1078,6 +1078,16 @@ fn draw_home_sign(c: Vec2) {
 
 pub(super) fn draw_errands(w: &World) {
     let l = &w.adv.lore;
+    // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹 — 찾기 전엔 반짝, 그 뒤엔 싹만 남는다.
+    if w.adv.region == Some(crate::wild::GARDEN) && l.lost() >= 1 {
+        if let Some(at) = w.errand_marks(crate::errands::LOST_MARK).first() {
+            let c = at.round();
+            draw_sprout(c, 1, 1, w.time);
+            if l.lost() == 1 {
+                draw_read_glint(c - vec2(-3.0, 8.0), w.time);
+            }
+        }
+    }
     if crate::lore::site_of(w.adv.region) != Some(crate::atlas::HILL) {
         return;
     }
