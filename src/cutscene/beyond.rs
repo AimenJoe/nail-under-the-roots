@@ -16,6 +16,10 @@
 //! - `warden_beat`: B-5·B-6 싸움 한가운데의 한마디(단계·건너오는 이웃·굵은 줄·말뚝).
 //! - `warden_end`: B-6 끝 — 셋째 줄을 걸었다(앱이 `warden`을 끝낸다). 까치 내외 "셋." "이건 덤이야." 줄이 다리가 된다.
 //!
+//! - `home`: E-1 길머리 — 줄다리를 건넌 뒤 길머리의 보리·라미에게 말을 걸었다(0441). 방울, 선반의 매듭 끈, "다들 왔구나" —
+//!   보리는 마을로 걸어 나간다.
+//! - `home_fire`: E-1 마을 — 그 뒤 마을에 처음 들었다(앱이 토막 1을 적는다). 저녁 모닥불, 할매의 새 무늬, 포포의 물병.
+//!
 //! 포포·모모와 모인 사람들의 몸은 월드가 그린다(배우는 말만 한다).
 
 use super::beat::{n, pan, s, scene, Beat};
@@ -378,4 +382,115 @@ pub fn bridge_end(w: &World) -> Cutscene {
             pan(None, 0.8),
         ],
     )
+}
+
+/// E-1 다녀왔습니다 — 길머리(0441): 방울이 울리고, 선반에 매듭 끈 한 토막이 더해져 있다. 보리 "원정대 — 아니다. 다들
+/// 왔구나", 포포 "이번엔 인정할게", 라미가 끈을 잇겠다고. 그 뒤 보리는 마을로 걸어 나간다. 기록(`lore::BEYOND_HOME_KEY`)은
+/// 앱이 장면을 지은 뒤 적는다.
+pub fn home(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Bori, Popo, Rami};
+    let shelf = w.shelf_here().unwrap_or(w.player.pos);
+    let mut beats = vec![Beat::Do(Step::Face {
+        actor: 0,
+        dir: shelf - w.player.pos,
+    })];
+    if let Some(bell) = w.bell_here() {
+        beats.push(Beat::Do(Step::Cue {
+            cue: Cue::Bell,
+            at: bell,
+        }));
+        beats.push(Beat::Do(Step::Wait(0.6)));
+    }
+    beats.extend([
+        pan(Some(shelf), 0.8),
+        n(|s| s.home1_n1),
+        pan(None, 0.6),
+        s(Bori, H, |s| s.home1_1),
+        s(Popo, H, |s| s.home1_2),
+        s(Rami, N, |s| s.home1_3),
+    ]);
+    let mut c = scene(w, beats);
+    super::hill::walk_out(
+        &mut c,
+        w,
+        &[(Folk::Bori, i18n::s().bori_name, Some(Sprite::Bori), 140.0)],
+    );
+    c
+}
+
+/// E-1 다녀왔습니다 — 마을의 저녁 모닥불(0441): 이웃들의 이야기가 겹치고, 할매가 다섯 가지를 보고 새 무늬를 건다(선 셋이 한
+/// 점에서), 포포가 아이들과 실뜨기를 하다 물병을 내민다. 걷는 것은 배우 0뿐 — 모닥불 곁으로. 저녁은 `Step::Night`로 내렸다가
+/// 장면 끝에 걷는다(마을엔 밤을 옮기는 틱이 없다). 그림이 없는 몸짓은 내레이션으로(프롤로그와 같다).
+pub fn home_fire(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Halmae, Popo};
+    let at = super::prologue::village_spots();
+    let by_fire = at.fire + vec2(crate::map::TILE, crate::map::TILE);
+    let beats = vec![
+        Beat::Do(Step::Fade {
+            to_clear: false,
+            secs: 0.6,
+        }),
+        super::beat::walk(by_fire, 100_000.0),
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: at.fire - by_fire,
+        }),
+        Beat::Do(Step::Night {
+            to: HOME_DUSK,
+            secs: 0.01,
+        }),
+        pan(Some(at.fire), 0.01),
+        Beat::Do(Step::Fade {
+            to_clear: true,
+            secs: 1.0,
+        }),
+        n(|s| s.home1_n2),
+        n(|s| s.home1_n3),
+        s(Halmae, H, |s| s.home1_4),
+        n(|s| s.home1_n4),
+        s(Popo, N, |s| s.home1_5),
+        Beat::Do(Step::Fade {
+            to_clear: false,
+            secs: 0.8,
+        }),
+        Beat::Do(Step::Night {
+            to: 0.0,
+            secs: 0.01,
+        }),
+        pan(None, 0.01),
+        Beat::Do(Step::Fade {
+            to_clear: true,
+            secs: 0.8,
+        }),
+    ];
+    scene(w, beats)
+}
+
+/// E-1 마을 장면의 저녁(밤 0..1 가운데 — 모닥불 빛이 살 만큼만).
+const HOME_DUSK: f32 = 0.55;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// E-1 마을(0441): 저녁으로 내렸다가 끝엔 낮으로 — 마을엔 밤을 옮기는 틱이 없어 장면이 걷지 않으면 밤이 남는다.
+    #[test]
+    fn home_fire_ends_in_daylight() {
+        let w = World::village(crate::village::State::default());
+        let nights: Vec<f32> = home_fire(&w)
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Night { to, .. } => Some(*to),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            nights.first().is_some_and(|n| *n > 0.0),
+            "저녁으로 {nights:?}"
+        );
+        assert_eq!(nights.last(), Some(&0.0), "끝엔 낮으로");
+    }
 }

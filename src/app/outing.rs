@@ -392,6 +392,10 @@ impl App {
             return;
         }
         crate::ventures::finish(&mut self.profile, v);
+        // 맺음(E-1, 0441)이 시작된다 — 길머리에 보리가 나와 있고, 선반엔 매듭 끈.
+        if let Some(home) = crate::ventures::get("home") {
+            crate::ventures::start(&mut self.profile, home);
+        }
         self.sync_lore();
         self.save_progress(true);
         self.play(cutscene::beyond_bridge_end(&self.world));
@@ -563,6 +567,7 @@ impl App {
             Meet::WaterHome => cutscene::water_home(&self.world),
             Meet::CanopyHome => cutscene::canopy_home(&self.world),
             Meet::GardenHome => cutscene::garden_home(&self.world),
+            Meet::BeyondHome => cutscene::beyond_home(&self.world),
             Meet::HamiChat => {
                 self.folk_n += 1;
                 cutscene::canopy_hami_chat(&self.world, self.folk_n - 1)
@@ -783,6 +788,9 @@ impl App {
     /// 기록(뿌리 문 `c2.open` · 사건 `seed` 끝)은 장면을 틀기 전에 적는다 — 장면 도중에 앱이 꺼져도 다음엔 문이 열려 있다.
     /// 월드의 마을 모습은 장면 속 콩이가 뿌리를 밀 때(`Cue::RootOpen`) 기록에 맞춰진다.
     pub(super) fn village_story(&mut self) {
+        if self.home_fire() {
+            return;
+        }
         if !flow::prologue_due(&self.profile, self.world.character) {
             self.say_story(crate::story::When::Village);
             return;
@@ -816,5 +824,20 @@ impl App {
             self.clear_run();
         }
         self.sync_village();
+        self.home_fire();
+    }
+
+    /// 다녀왔습니다(E-1, 0441)의 마을 쪽: 길머리 장면을 본 뒤 처음 마을에 들면 저녁 모닥불 장면을 튼다(토막 1을 먼저 적는다).
+    /// 틀었으면 true.
+    fn home_fire(&mut self) -> bool {
+        if !flow::home_fire_due(&self.profile) {
+            return false;
+        }
+        crate::ventures::pass_part(&mut self.profile, "home", 1);
+        if self.recording() {
+            self.write_profile();
+        }
+        self.play(cutscene::beyond_home_fire(&self.world));
+        true
     }
 }

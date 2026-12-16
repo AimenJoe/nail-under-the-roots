@@ -6266,3 +6266,43 @@ fn calm_warden_sits_at_the_bridge_head_and_the_bridge_scenes_fire() {
     }
     assert!(fired, "맞은편 끝에서 B-8 ({:?} → {:?})", w.player.pos, end);
 }
+
+/// 맺음 E-1(0441): 줄다리를 건너면 길머리 선반에 매듭 끈이 놓이고 보리가 바닥에 나와 선다 — 장면 둘(길머리·마을 모닥불)이
+/// 지어진다(마을 장면의 저녁은 `cutscene/beyond.rs`의 시험).
+#[test]
+fn the_home_scene_has_bori_by_the_shelf_and_the_village_fire_ends_in_daylight() {
+    use crate::atlas::HEAD;
+    use crate::lore::{cord_on_shelf, meet, Folk, Lore, Meet};
+    use crate::wild::TRAILHEAD;
+    let mut p = profile_done_before("home");
+    let home = crate::ventures::get("home").unwrap();
+    crate::ventures::start(&mut p, home);
+    for k in [
+        crate::lore::HOME_KEY,
+        crate::lore::WATER_HOME_KEY,
+        crate::lore::CANOPY_HOME_KEY,
+        crate::lore::GARDEN_HOME_KEY,
+    ] {
+        p.set(k);
+    }
+    let mut w = World::wild(TRAILHEAD, Some('2'));
+    w.adv.lore = Lore::of(&p);
+    w.apply_facts();
+    w.wild_walls();
+    assert!(cord_on_shelf(HEAD, &w.adv.lore));
+    assert!(w.shelf_here().is_some());
+    let bori = w
+        .folk_here()
+        .into_iter()
+        .find(|(f, _)| *f == Folk::Bori)
+        .expect("보리가 길머리에")
+        .1;
+    assert!(!w.room.is_solid(bori, 4.0));
+    assert_eq!(meet(Folk::Bori, Some(HEAD), &w.adv.lore), Meet::BeyondHome);
+    let _ = crate::cutscene::beyond_home(&w);
+    let v = World::village(crate::village::State::of(
+        &p,
+        crate::equipment::Character::Mole,
+    ));
+    let _ = crate::cutscene::beyond_home_fire(&v);
+}

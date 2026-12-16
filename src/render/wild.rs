@@ -1464,7 +1464,7 @@ const CLAM_EDGE: Color = Color::new(0.45, 0.30, 0.26, 1.0);
 /// 길머리의 선반(0374 — 물가 숲을 푼 뒤, `World::shelf_here`): 판자 곁의 낮은 나무 선반(다리 둘, 판 하나 — 판자와 같은
 /// 나무 빛깔)과 그 위의 조개 하나(미루의 선물, `regions.md` "선물 두 가지"). 지역을 풀수록 선반에 하나씩 놓인다 — 지금은
 /// 조개뿐. 조개 등에 이따금 반짝.
-pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: bool) {
+pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: bool, cord: bool) {
     let c = feet.round();
     if let Some((hook, since)) = bell {
         draw_bell(hook, c.y, since);
@@ -1514,7 +1514,28 @@ pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: b
     if acorn {
         super::jay::draw_acorn(vec2(l + 17.0, top));
     }
+    // 파수자의 매듭 끈(E-1, 0441 — `lore::cord_on_shelf`): 판 앞으로 늘어뜨린 크림색 끈 한 토막, 매듭 셋(넘어간 것을 세던
+    // 매듭). 줄다리 밧줄과 같은 빛. 끝 한 가닥은 판 다리 쪽으로 처진다.
+    if cord {
+        const CORD: [&str; 6] = [
+            "c.....c.", "k.....c.", ".c...k..", "..ckc...", "......c.", "......k.",
+        ];
+        for (j, row) in CORD.iter().enumerate() {
+            for (i, ch) in row.chars().enumerate() {
+                let col = match ch {
+                    'c' => CORD_CREAM,
+                    'k' => CORD_KNOT,
+                    _ => continue,
+                };
+                draw_rectangle(l + 5.0 + i as f32, top + 3.0 + j as f32, 1.0, 1.0, col);
+            }
+        }
+    }
 }
+
+/// 매듭 끈의 빛(줄다리 밧줄 `ridge::ROPE_CREAM`과 같은 크림 + 매듭의 그늘).
+const CORD_CREAM: Color = super::ridge::ROPE_CREAM;
+const CORD_KNOT: Color = Color::new(0.59, 0.52, 0.39, 1.0);
 
 /// 윗마을의 방울(C-8, 0414 — `World::bell_here`): 선반 오른쪽의 가는 기둥과 팔(판자와 같은 나무), 팔 끝 고리에 받은 방울
 /// 그림(`art::CANOPY_BELL`). 친 지 `BELL_SWING`초 동안은 좌우로 흔들리며 잦아든다 — 점 격자를 지키려 정수 px로만 민다.

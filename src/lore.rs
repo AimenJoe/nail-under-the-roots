@@ -234,7 +234,9 @@ pub const STANDS: [Stand; 46] = [
         who: Folk::Bori,
         site: HEAD,
         mark: 'A',
-        here: |l| (l.stage("mark") == Stage::Done && !l.home()) || water_home_due(l),
+        here: |l| {
+            (l.stage("mark") == Stage::Done && !l.home()) || water_home_due(l) || beyond_home_due(l)
+        },
     },
     // 돌아온 길머리(W-9, 0374): 못 바닥의 기둥을 읽고(`pillar` 끝) 오면 콩이가 나와 있다(보리도 다시). 누구에게 말을 걸어도 W-9 —
     // 본 뒤엔 둘 다 마을로. 원정대 귀환(H-8)을 먼저 본 뒤에만(보리가 둘을 한 번에 맞지 않게).
@@ -562,6 +564,8 @@ pub const WATER_HOME_KEY: &str = "c2.met.water.home";
 pub const CANOPY_HOME_KEY: &str = "c2.met.canopy.home";
 /// 돌아온 길머리(G-7, 0426 — 어치의 도토리)를 본 기록. 키는 바꾸지 않는다(0041).
 pub const GARDEN_HOME_KEY: &str = "c2.met.garden.home";
+/// 다녀왔습니다(E-1 길머리, 0441 — 선반의 매듭 끈)를 본 기록. 키는 바꾸지 않는다(0041).
+pub const BEYOND_HOME_KEY: &str = "c2.met.beyond.home";
 /// 물문지기 차례(수): 다루가 풀린 뒤 나들이에서 마을로 돌아올 때마다 하나씩 — 홀수면 다루, 짝수면 미루. 키는 바꾸지 않는다.
 pub const GATE_TURN_KEY: &str = "c2.water.gate_turn";
 
@@ -583,6 +587,18 @@ pub fn canopy_home_due(l: &Lore) -> bool {
 /// 돌아온 길머리(G-7)를 볼 때인가: 방울과 돌을 읽었고(`stone` 끝) 수관의 C-8을 본 뒤, 아직 안 봤다.
 pub fn garden_home_due(l: &Lore) -> bool {
     l.stage("stone") == Stage::Done && l.canopy_home() && !l.garden_home()
+}
+
+/// 다녀왔습니다(E-1 길머리)를 볼 때인가: 줄다리를 건너 맺음이 시작됐고(`home`) 아직 안 봤다. 보리가 문 밖까지 나와 있다
+/// (H-8·W-9와 같은 자리). 앞의 "돌아온 길머리"(W-9·C-8·G-7)와 달리 앞 것을 보지 않아도 된다 — 맺음은 본편이라 막지 않는다.
+/// 아직 안 본 앞 것이 있으면 그 사람에게 말을 걸 때 그것이 먼저 나온다(`meet`의 차례).
+pub fn beyond_home_due(l: &Lore) -> bool {
+    l.stage("home") == Stage::Doing && !l.beyond_home()
+}
+
+/// 길머리 선반에 파수자의 매듭 끈이 놓였나(E-1, 0441 — 줄다리를 건너면 할배가 라미 편에 보낸 끈 한 토막).
+pub fn cord_on_shelf(site: usize, l: &Lore) -> bool {
+    shelf_at(site, l) && l.stage("bridge") == Stage::Done
 }
 
 /// 길머리 선반에 어치의 도토리가 놓였나(G-7 — 방울과 돌을 읽으면 토리가 도토 편에 보낸다, 0426). 마을 텃밭에 심으면 사라진다(0430).
@@ -897,6 +913,7 @@ pub struct Lore {
     /// 돌아온 길머리(C-8, 0414)를 봤다.
     canopy_home: bool,
     garden_home: bool,
+    beyond_home: bool,
     /// 어치의 도토리를 마을 텃밭에 심었다(0430 — 선반에서 사라진다).
     acorn_planted: bool,
     daru_turn: bool,
@@ -936,6 +953,7 @@ impl Lore {
         l.water_home = p.flag(WATER_HOME_KEY);
         l.canopy_home = p.flag(CANOPY_HOME_KEY);
         l.garden_home = p.flag(GARDEN_HOME_KEY);
+        l.beyond_home = p.flag(BEYOND_HOME_KEY);
         l.acorn_planted = p.flag(crate::garden::KEY_ACORN);
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
@@ -954,6 +972,11 @@ impl Lore {
     /// 돌아온 길머리(G-7)를 봤다.
     pub fn garden_home(&self) -> bool {
         self.garden_home
+    }
+
+    /// 다녀왔습니다(E-1 길머리)를 봤나.
+    pub fn beyond_home(&self) -> bool {
+        self.beyond_home
     }
 
     /// 오늘 물문 곁에 선 이가 다루다(아니면 미루, 0374).
@@ -1103,6 +1126,8 @@ pub enum Meet {
     CanopyHome,
     /// 길머리의 도토·라미(G-7, 0426): 선반의 어치의 도토리. 기록 `GARDEN_HOME_KEY`.
     GardenHome,
+    /// 길머리의 보리·라미(E-1, 0441): 다녀왔습니다 — 선반의 넷째 것 매듭 끈. 기록 `BEYOND_HOME_KEY`.
+    BeyondHome,
     /// 토리가 물러난 뒤 참나무 곁의 도토·토리(G-5, 0424): 라미가 지도판을 메고 오고, 토리가 자리를 부른다 — `handover`가 끝난다.
     Handover,
     /// 풀린 뒤 가지 위의 토리(0424): 흘끗 보고 한마디(차례로).
@@ -1133,6 +1158,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     if site == Some(HEAD) && garden_home_due(l) && matches!(who, Folk::Doto | Folk::Rami) {
         return Meet::GardenHome;
+    }
+    if site == Some(HEAD) && beyond_home_due(l) && matches!(who, Folk::Bori | Folk::Rami) {
+        return Meet::BeyondHome;
     }
     if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
         return Meet::GateChat(who);
@@ -1248,6 +1276,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::WaterHome => return p.set(WATER_HOME_KEY),
         Meet::CanopyHome => return p.set(CANOPY_HOME_KEY),
         Meet::GardenHome => return p.set(GARDEN_HOME_KEY),
+        Meet::BeyondHome => return p.set(BEYOND_HOME_KEY),
         Meet::MiruFirst => ("dry", true),
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),
@@ -1711,5 +1740,53 @@ mod tests {
         assert!(record_bridge_part(&mut p, 1));
         assert!(!record_bridge_part(&mut p, 1), "한 번");
         assert_eq!(Lore::of(&p).bridge_part(), 1);
+    }
+
+    /// 맺음(E-1, 0441): 줄다리를 건너면 `home`이 시작되고, 길머리에 보리가 나와 선반엔 매듭 끈 — 보리·라미 누구든 E-1,
+    /// 본 뒤엔 보리가 들어간다. 앞의 돌아온 길머리(G-7)를 안 봤어도 열린다(라미에겐 G-7이 먼저).
+    #[test]
+    fn the_home_follows_the_bridge_and_bori_waits_at_the_trailhead() {
+        let mut p = Profile::default();
+        for id in [
+            "mark", "pillar", "lift", "stone", "offmap", "caught", "gather", "warden",
+        ] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        for k in [HOME_KEY, WATER_HOME_KEY, CANOPY_HOME_KEY] {
+            p.set(k);
+        }
+        let bori = |p: &Profile| stands_at(HEAD, &Lore::of(p)).any(|s| s == (Folk::Bori, 'A'));
+        assert!(!cord_on_shelf(HEAD, &Lore::of(&p)), "다리 전엔 끈이 없다");
+        let bridge = ventures::get("bridge").unwrap();
+        ventures::start(&mut p, bridge);
+        ventures::finish(&mut p, bridge);
+        assert!(cord_on_shelf(HEAD, &Lore::of(&p)));
+        assert!(!cord_on_shelf(BEYOND, &Lore::of(&p)), "선반은 길머리에만");
+        assert!(!bori(&p), "맺음 전");
+        let home = ventures::get("home").unwrap();
+        assert_eq!(home.after, Some("bridge"));
+        assert_eq!(home.site, HEAD);
+        assert!(ventures::start(&mut p, home));
+        let l = Lore::of(&p);
+        assert!(beyond_home_due(&l));
+        assert!(bori(&p));
+        assert_eq!(
+            meet(Folk::Rami, Some(HEAD), &l),
+            Meet::GardenHome,
+            "안 본 G-7이 먼저"
+        );
+        assert_eq!(meet(Folk::Bori, Some(HEAD), &l), Meet::BeyondHome);
+        assert!(record_meet(&mut p, Meet::GardenHome));
+        assert_eq!(
+            meet(Folk::Rami, Some(HEAD), &Lore::of(&p)),
+            Meet::BeyondHome
+        );
+        assert!(record_meet(&mut p, Meet::BeyondHome));
+        let l = Lore::of(&p);
+        assert!(l.beyond_home() && !beyond_home_due(&l));
+        assert!(!bori(&p), "본 뒤 보리는 마을로");
+        assert!(cord_on_shelf(HEAD, &l), "끈은 남는다");
     }
 }

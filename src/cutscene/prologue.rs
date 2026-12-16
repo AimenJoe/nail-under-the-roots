@@ -13,13 +13,13 @@ use super::*;
 use crate::map::{cell_center, TILE};
 
 /// 마을 지도의 자리들(`village::ROWS`): 큰 나무('Y'), 모닥불(소품), 뿌리 문(`wild::ROOT_DOOR`).
-struct VillageSpots {
-    tree: Vec2,
-    fire: Vec2,
-    door: Vec2,
+pub(super) struct VillageSpots {
+    pub tree: Vec2,
+    pub fire: Vec2,
+    pub door: Vec2,
 }
 
-fn village_spots() -> VillageSpots {
+pub(super) fn village_spots() -> VillageSpots {
     let p = crate::village::parse();
     let tree = p
         .marks

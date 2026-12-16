@@ -52,7 +52,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 27] = [
+pub const VENTURES: [Venture; 28] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -331,6 +331,17 @@ pub const VENTURES: [Venture; 27] = [
         id: "bridge",
         site: BEYOND,
         after: Some("warden"),
+        ends: None,
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 6. 맺음(E-1·E-2, 0441): 줄다리를 건너면(`bridge` 끝) 앱이 시작 — 길머리에서 보리·라미에게 말을 걸면 E-1 길머리
+    // (기록 `lore::BEYOND_HOME_KEY`), 마을에 들면 E-1 모닥불(토막 1), 그 뒤 E-2 꽃씨로 끝(앱이 끝낸다).
+    Venture {
+        id: "home",
+        site: HEAD,
+        after: Some("bridge"),
         ends: None,
         keeper: false,
         reveals: &[],
