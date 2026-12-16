@@ -15,7 +15,7 @@
 | 4 | 줄에 걸린 여행자 셋(한 장, 3×3) | `sprites/ref/ref_redo_style.png` | `sprites/travelers_v1.png` | `neighbors_ai.py` 표 한 줄씩(32칸) |
 | 5 | 바람 너머의 것 — 큰 것 다섯 · 작은 것 여덟 | `sprites/ref/ref_hub_style.png` | `sprites/beyond_big_v1.png`·`beyond_small_v1.png` | 정원 `garden_ai.py`와 같은 틀(`beyond_ai.py`) |
 | 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` | `ai_illust.py` `AI_SCENES` |
-| 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | 없음 | `illust/beyond_bridge.png` | 같음 |
+| 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` | 같음 — 받으면 `cutscene/beyond.rs bridge_end`의 그림 자리에 `Step::Illust` |
 | 8 | 일러스트 `beyond_map` — 다 자란 지도(E-2 끝) | 없음 | `illust/beyond_map.png` | 같음 — 걷는 지도 그림(`render/atlas/paper.rs`)을 찍어 첨부로 줄 수 있다 |
 | — | 모모 · 콩이 · 수수 · 도토 · 라미 · 미루 · 까치 내외 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
@@ -208,22 +208,18 @@ Soft overcast afternoon light. Aspect ratio 16:9.
 ```
 
 ### 6-2. `beyond_bridge` — 줄다리 위의 황새(B-8) → `illust/beyond_bridge.png`
+게임 640×360. 장면 글은 `docs/chapter-2/script.md` B-8("다리 끝에서 고개 너머가 보였다. 들이 있었고, 연기가 오르는 데가 있었다" — 큰 날개 그림자, 딱 한 번). 다리 위에 사람은 그리지 않는다(대사 창 위로 초상화가 나온다). **첨부 둘**: ① `sprites/ref/ref_dudu.png` — 두두 생김새만 ② `sprites/ref/ref_bridge_game.png` — 게임 속 줄다리(0440: 널빤지를 크림색 밧줄 난간 둘 사이에 엮은 다리, 짧은 말뚝) 모양만. 그림체는 언덕의 `stork_nest`와 같게.
 ```
-Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game
-about a baby mole and his neighbors. This is the last big view of chapter 2: the friends have turned the old spider's
-ropes into a bridge across the mountain pass, and from its far end they see, for the first time, the land beyond.
-The mood is wide, calm and full of quiet hope.
-
-Layout: a landscape game screen. The important things sit in the upper two-thirds; the bottom third is calm and
-simple, because a dialogue box covers it. A clean, wordless illustration that fills the frame edge to edge.
-
-Scene: A simple bridge of three taut cream ropes woven together runs from the bottom-left corner out across a misty
-gap toward the right. Beyond the pass, a wide new land opens up below in soft layers: green fields, a winding
-silver stream, a few round trees, and far away a single thin line of smoke rising from somewhere — a home no one in
-the story has seen yet. In the sky above the bridge, a large white stork with black wing tips flies away toward that
-land, wings spread, seen from below and behind. Its shadow crosses the bridge. Late afternoon gold light, long soft
-shadows, a few small clouds. No characters on the bridge. Aspect ratio 16:9.
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This is the last big view of chapter 2: the friends have turned an old spider's ropes into a bridge across a windy mountain pass, and from its far end they see, for the first time, the land beyond. The mood is wide, calm and full of quiet hope; there are no villains.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Outlines in dark plum (#2B1D2A), about two pixels thick. Soft light comes from the upper left. A warm, muted, earthy limited palette of browns, moss greens, pale blue-grey mist, dusky lavender and soft gold.
+Layout: a landscape game screen. The important things sit in the upper two-thirds; the bottom third is calm and simple, because a dialogue box covers it. A clean, wordless illustration that fills the frame edge to edge.
+The bridge: match the second attached image for its design only — a narrow bridge of short warm-brown wooden slats lashed side by side between two thick cream rope rails, tied at each end to short wooden stakes, sagging gently in the middle. No metal, no planks wider than a slat.
+Dudu: a large white stork with black flight feathers at the wing tips, a long, thick red-orange beak, long red-orange legs tucked back in flight and a small dark gentle eye. Quiet and old-fashioned, never scary. Match the first attached image for the design only; draw Dudu as part of the full illustration, not as a sprite.
+Scene: The bridge runs from the lower-left corner out across a deep gap filled with soft pale blue-grey mist, toward a small grassy rock on the right. Beyond the pass, a wide new land opens up far below in soft layers: green fields, a winding silver stream, a few round trees, and far away a single thin line of smoke rising from somewhere — a home no one in the story has seen yet. Nothing else of that land is clear. In the sky above the bridge, Dudu flies away toward that land, wings spread wide, seen from below and behind; its long soft shadow falls across the slats of the bridge. Late-afternoon gold light, long soft shadows, a few small clouds, short alpine grass bending a little in the wind at the near end. No characters on the bridge and no other animals. Aspect ratio 16:9.
 ```
+- 다리가 밧줄 셋으로만 나오면: `… the bridge has a floor of short wooden slats between two cream rope rails, like the second attached image.`
+- 고개 너머가 마을·성처럼 또렷하면: `… the land beyond is only soft far fields, a stream and ONE thin line of smoke; no buildings are visible.`
+- 두두가 앞을 보고 나오면: `… Dudu is flying AWAY from the viewer toward the far land; we see its back and the undersides of its wings.`
 
 ### 6-3. `beyond_map` — 다 자란 지도(E-2 끝) → `illust/beyond_map.png`
 걷는 지도를 다 그린 모습(모든 자리·모든 길·숨은 길 셋)을 찍어 첨부한다(`render/atlas/paper.rs`가 굽는 한 장 — 받기 전에 Claude가 찍어 둔다).
