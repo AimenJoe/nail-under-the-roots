@@ -4879,6 +4879,72 @@ fn qa_tori_is_on_the_branch_when_g4_starts() {
     assert!(w.enemies[i].pos.distance(nest) < 0.5, "그때 토리는 가지 위");
 }
 
+/// QA 재확인(0435): 물러난 토리가 가지로 날아가는 사이(`KeeperCalm` 전)에 쓰러지면 싸움은 끝나지 않은 채로 다시 선다 —
+/// 어치는 처음 체력, 싸움터는 "끝남"이 아니다.
+#[test]
+fn qar_falling_during_the_perch_flight_keeps_the_fight_consistent() {
+    let (mut w, i) = jay_grove();
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    for _ in 0..5 {
+        w.tick(&Actions::default());
+    }
+    {
+        let g = w.grove.as_ref().unwrap();
+        assert!(g.calm && !g.told, "날아가는 중");
+    }
+    w.wild_respawn();
+    let g = w.grove.as_ref().unwrap();
+    assert!(!g.calm && !g.told, "싸움은 아직");
+    let j = w
+        .enemies
+        .iter()
+        .find(|e| e.kind == Kind::Jay)
+        .expect("어치가 다시 섰다");
+    assert!(j.hp > 0 && !j.spent, "처음 체력");
+}
+
+/// QA 재확인(0435): 날아가는 사이에 쓰러진 뒤 다시 이기면 덩굴 벽이 걷히고 가지에 앉을 때 `KeeperCalm`이 나간다.
+#[test]
+fn qar_rematch_after_falling_mid_flight_settles_the_grove() {
+    use crate::adventure::AdvEvent;
+    use crate::ventures::Fact;
+    let (mut w, i) = jay_grove();
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    for _ in 0..5 {
+        w.tick(&Actions::default());
+    }
+    w.wild_respawn();
+    w.adv.events.clear();
+    // 볕 든 자리의 벽(그늘이면 저절로 눕는다).
+    let k = (0..w.grove.as_ref().unwrap().spots.len())
+        .find(|&k| !w.grove_shaded(w.grove.as_ref().unwrap().spots[k].cell))
+        .expect("볕 든 묻을 자리");
+    {
+        let g = w.grove.as_mut().unwrap();
+        g.spots[k].up = true;
+        g.spots[k].wall = 1.0;
+    }
+    w.wild_walls();
+    let at = w.grove.as_ref().unwrap().spots[k].at;
+    assert!(w.room.is_solid(at, 2.0), "벽이 섰다");
+    let j = w.enemies.iter().position(|e| e.kind == Kind::Jay).unwrap();
+    w.enemies[j].asleep = false;
+    w.enemies[j].hp = 0;
+    w.enemies[j].spent = true;
+    let calm = AdvEvent::Venture(Fact::KeeperCalm);
+    for _ in 0..(5.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        if w.adv.events.contains(&calm) {
+            break;
+        }
+    }
+    assert!(!w.room.is_solid(at, 2.0), "벽이 걷혔다");
+    assert!(w.adv.events.contains(&calm), "다시 이기면 끝난다");
+    assert!(w.grove.as_ref().unwrap().told);
+}
+
 /// 물러나면(0423) 참나무 가지(`&`)로 날아가 앉고, `Fact::KeeperCalm`이 한 번 나간다. 묻힌 도토리·싹은 남는다.
 #[test]
 fn a_spent_jay_perches_on_the_oak_once() {

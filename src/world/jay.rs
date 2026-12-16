@@ -296,8 +296,12 @@ impl World {
     /// 쓰러져 다시 선다(`wild_respawn`, QA 0423): 싸움을 처음으로 — 싹·벽·도토리를 걷고, 어치가 걷어 올린 가림막도
     /// 지도의 처음 모습대로 다시 편다(볕과 그늘이 처음과 같아야 같은 싸움이다).
     pub(super) fn grove_respawn(&mut self) {
-        if self.grove.is_none() {
+        let Some(g) = self.grove.as_mut() else {
             return;
+        };
+        // 물러난 토리가 가지로 날아가는 동안 쓰러졌다면(아직 `KeeperCalm` 전) 싸움은 끝나지 않았다 — 다시 이기면 다시 걷는다(QA).
+        if g.calm && !g.told {
+            g.calm = false;
         }
         let first = self
             .adv

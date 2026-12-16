@@ -14,6 +14,7 @@
 | 5 [낮음] 0434 | 줄 위에서 묶이면 묶임 3초 > 바람 틈 1.7초라 반드시 떨어졌다 | 줄 다리·허공 위에서는 줄지기의 줄이 묶지 않는다(튕겨 나가기만 — `recoil`도 없다). 바위에서 묶인 채 밀려 떨어지면 디딘 턱에서는 풀린 채 선다 | `qa_ropekeeper_on_rock_ties_you_mid_rope` | `world/beyond.rs tie_player` 첫 줄, `world/canopy.rs start_air_fall`의 `bound = 0` |
 | 6 [낮음] | 어치를 달랜 뒤 동행 도토와 참나무 곁의 도토(`A`)가 둘 | 기록이 불러 세운 동행(`World::companion_lore`)은 기록이 더는 부르지 않으면 물러난다(`sync_companion`). 개발 줄이 손으로 세운 동행은 그대로 — 언덕의 모모(지키기 뒤)·물가의 콩이(다루 뒤)도 같은 규칙으로 물러난다 | `qa_only_one_doto_after_the_jay` | `World::companion_lore`, `sync_companion` 앞부분 |
 | 7 [낮음] G-4 | `KeeperCalm`이 토리가 가지에 닿기 전에 나가 G-4가 빈 가지를 비췄다 | 물러난 순간엔 떨어지는 것·벽만 걷고(`settle`), `KeeperCalm`(→ `jay` 끝·G-4)은 토리가 참나무 가지에 앉는 틱에 한 번(`jay::Grove::told`, `World::jay_told`). 다시 지을 때 이미 풀린 기록이면 `told`도 켠다 | `qa_tori_is_on_the_branch_when_g4_starts` | `world/jay.rs jay_phase`·`jay_told`, `jay.rs Grove::told` |
+| 재확인 [낮음] | 7번 고침이 만든 틈: 물러난 토리가 가지로 날아가는 사이(약 1초, `KeeperCalm` 전)에 쓰러지면 어치는 처음 체력으로 다시 서는데 `Grove::calm`은 참으로 남아, 다시 이겨도 `settle`·`grove_rebuild`가 안 돌아 덩굴 벽이 안 걷혔다 | `grove_respawn`이 `calm && !told`이면 `calm`을 되돌린다(아직 끝나지 않은 싸움) | `qar_falling_during_the_perch_flight_keeps_the_fight_consistent`·`qar_rematch_after_falling_mid_flight_settles_the_grove` | `world/jay.rs grove_respawn` 첫 줄 |
 
 ## 정할 것(멈추고 남김)
 - **8. 두두의 깃(바람 ×0.5)을 끼면 고개 바람을 버틴다.** 바람 너머의 줄 놀이(바람 틈에 건너기, 0431)가 장신구 하나로 거의 사라진다.
