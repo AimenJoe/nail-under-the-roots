@@ -83,6 +83,9 @@ pub enum Kind {
     Ropekeeper,
     /// 2장 잊힌 정원의 주인(0423, `regions.md` "주인 — 어치 토리"): 참나무 밑에 도토리를 묻는 어치 — 날아다니다 내려앉았을 때만 맞는다.
     Jay,
+    /// 2장 바람 너머의 주인(0437, `regions.md` "주인 — 바람길의 파수자, 조청 할배"): 바람 고개 가운데 섬의 늙은 거미 —
+    /// 줄을 쏘고·다리로 찍고·바람을 불고, 2단계부터 섬을 잇는 줄을 끊는다. 쓰러지지 않는다(`spent` — 그 뒤 굵은 줄을 던진다).
+    Warden,
 }
 
 /// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
@@ -208,6 +211,8 @@ pub enum Event {
     Cache(Vec2),
     /// 어치가 가림막을 걷어 올렸다(가림막 자리, 0423).
     Pull(Vec2),
+    /// 조청 할배가 다리로 찍었다(그 자리, 0437): 둘레 `WARDEN_STOMP_R`를 한 번 친다(피함).
+    Stomp(Vec2),
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -563,6 +568,8 @@ impl Enemy {
             State::Howl { .. } | State::Thump { .. } if self.sp().behavior == Behavior::Jay => {
                 return None
             }
+            // 조청 할배(0437): 바람은 싸움터의 바람 무늬가, 줄 끊기는 떠는 줄이 알린다(`render/warden.rs`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Warden => return None,
             // 다루의 갉기(0373): 갉는 동안 쓰러질 자리 원판 셋이 찬다.
             State::Gather { time } if self.sp().behavior == Behavior::Beaver => {
                 (time, self.gnaw_time())
@@ -977,6 +984,7 @@ impl Enemy {
                         | Behavior::Beaver
                         | Behavior::Magpie
                         | Behavior::Jay
+                        | Behavior::Warden
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -1088,6 +1096,9 @@ impl Enemy {
         }
         if self.sp().behavior == Behavior::Jay {
             return t::JAY_RAISE_WINDUP * self.windup_mul;
+        }
+        if self.sp().behavior == Behavior::Warden {
+            return t::WARDEN_STOMP_WINDUP * self.windup_mul;
         }
         let base = if self.hurt_half() {
             t::CLOVER_THUMP_WINDUP_HURT
@@ -1246,6 +1257,7 @@ impl Enemy {
                 | Behavior::Beaver
                 | Behavior::Magpie
                 | Behavior::Jay
+                | Behavior::Warden
         )
     }
 
@@ -1436,7 +1448,11 @@ impl Enemy {
     fn fall(&mut self) -> bool {
         if matches!(
             self.sp().behavior,
-            Behavior::Stork | Behavior::Beaver | Behavior::Magpie | Behavior::Jay
+            Behavior::Stork
+                | Behavior::Beaver
+                | Behavior::Magpie
+                | Behavior::Jay
+                | Behavior::Warden
         ) {
             self.hp = 0;
             self.spent = true;
@@ -1486,6 +1502,7 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Beaver
         | Behavior::Magpie
         | Behavior::Jay
+        | Behavior::Warden
         | Behavior::Darter
         | Behavior::Roller
         | Behavior::Beetle

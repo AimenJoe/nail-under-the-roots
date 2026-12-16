@@ -165,6 +165,10 @@ impl World {
         w.grove = (region == wild::GARDEN)
             .then(|| crate::jay::Grove::parse(r.rows))
             .flatten();
+        // 조청 할배의 싸움(0437): 바람 고개의 줄 셋.
+        w.pass = (region == wild::PASS)
+            .then(|| crate::warden::Pass::parse(r.rows))
+            .flatten();
         if let Some(l) = w.lodge.as_ref() {
             w.room
                 .bed
@@ -504,6 +508,8 @@ impl World {
         }
         // 어치 싸움터(0423)도 처음으로 — 싹·덩굴 벽·도토리·걷힌 가림막이 남은 채 다시 싸우지 않게(QA).
         self.grove_respawn();
+        // 바람 고개(0437)도 처음으로 — 끊긴 줄은 다 걸리고 단계도 처음부터.
+        self.pass_respawn();
         self.apply_facts();
         self.sync_keeper();
         let at = self.adv.save_pos;
@@ -733,7 +739,9 @@ impl World {
         }
         // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
         next.hand = self.hand;
-        if matches!(way.to, wild::Spot::Region(_)) {
+        // 바람 고개(0437)에서 건너온 이웃은 고개에 남는다(싸움의 동행 — 기록이 세운 것이 아니다).
+        let joiner = self.pass.is_some() && !self.companion_lore;
+        if matches!(way.to, wild::Spot::Region(_)) && !joiner {
             next.companion = self
                 .companion
                 .map(|c| wild::Companion::new(c.who, at + vec2(16.0, 4.0)));
@@ -820,7 +828,7 @@ impl World {
             // 주인(황새)도 거리로 깨지 않는다 — 싸움터에 들어서야(`keeper_tick`).
             e.aggro = if matches!(
                 e.kind,
-                Kind::Spider | Kind::Stork | Kind::Beaver | Kind::Jay
+                Kind::Spider | Kind::Stork | Kind::Beaver | Kind::Jay | Kind::Warden
             ) || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
@@ -2141,6 +2149,9 @@ impl World {
             e.asleep = true;
             e.facing = vec2(0.0, 1.0);
             e.apply_knots(self.knots, self.tell_mul);
+            if let Some(hp) = self.keeper_hp_once.take() {
+                e.hp = hp.clamp(1, e.max_hp);
+            }
             if calm {
                 // 풀린 뒤(0352): 주저앉은 채가 아니라 둥지 앞에서 가지를 다시 끼운다(칸 `STORK_TWIG` — 자는 표시 없음).
                 e.hp = 0;
@@ -2164,6 +2175,7 @@ impl World {
                 ..Default::default()
             });
         }
+        self.sync_pass(calm);
     }
 
     /// 주인이 깨어 싸우는 중인가(싸움 한가운데 — 길목·저장을 피한다).
@@ -2181,6 +2193,8 @@ impl World {
             Kind::Beaver
         } else if self.grove.is_some() {
             Kind::Jay
+        } else if self.pass.is_some() {
+            Kind::Warden
         } else if self.is_duo() {
             Kind::Mari
         } else {
@@ -2198,6 +2212,10 @@ impl World {
         let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);
         if self.is_duo() {
             self.magpie_keep(state);
+            return;
+        }
+        if self.pass.is_some() {
+            self.warden_keep(state);
             return;
         }
         let p = self.player.pos;

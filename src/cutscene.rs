@@ -21,7 +21,8 @@ mod water;
 pub use beyond::{
     caught as beyond_caught, crossed as beyond_crossed, freed as beyond_freed,
     gather as beyond_gather, gathered as beyond_gathered, momo_chat as beyond_momo_chat,
-    offmap as beyond_offmap,
+    offmap as beyond_offmap, warden_beat as beyond_warden_beat, warden_end as beyond_warden_end,
+    warden_open as beyond_warden_open,
 };
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
@@ -1104,6 +1105,8 @@ pub enum Speaker {
     Tori,
     /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
     Upper(u8),
+    /// 조청 할배(2장 바람 너머의 주인, B-4~B-6 — 0437): 몸은 월드의 적이 선다(가운데 섬), 초상화는 아직 없다(색 네모).
+    Warden,
     /// 줄에 걸려 있던 여행자(B-2, 0433 — 0 겨울잠쥐·1 고슴도치·2 들쥐): 몸은 월드가 그린다(고치·코드 그림 대역), 초상화는 없다(색 네모).
     Traveler(u8),
 }
@@ -1163,6 +1166,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
         Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
         Speaker::Tori => story_actor(i18n::s().name_tori, JAY_BUFF),
+        Speaker::Warden => story_actor(i18n::s().name_warden, WARDEN_AMBER),
         Speaker::Traveler(k) => {
             story_actor(i18n::s().name_traveler, crate::render::traveler_fur(k))
         }
@@ -1185,6 +1189,9 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         }
     }
 }
+
+/// 조청 할배의 빛(이름표·말풍선 테두리, 0437): 오래 묵은 조청 같은 짙은 호박색.
+const WARDEN_AMBER: Color = Color::new(0.66, 0.42, 0.18, 1.0);
 
 /// 라미의 털빛(이름표·말풍선 테두리, 0342): 볕에 그은 들쥐의 밝은 갈색.
 const RAMI_FUR: Color = Color::new(0.78, 0.58, 0.40, 1.0);

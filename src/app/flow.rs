@@ -111,6 +111,7 @@ pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
             | Scenario::Ch2Verge
             | Scenario::Ch2Water(_)
             | Scenario::Ch2Canopy(..)
+            | Scenario::Ch2Warden(_)
     );
     if in_arena || alive {
         Fall::Restart

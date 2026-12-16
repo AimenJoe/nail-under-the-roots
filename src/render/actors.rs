@@ -1530,6 +1530,11 @@ pub(super) fn draw_enemy(
         }
         _ => {}
     }
+    // 조청 할배(0437): 그림을 받는 중 — 코드 대역(`render/warden.rs`).
+    if e.kind == crate::enemy::Kind::Warden {
+        super::warden::draw_warden(e, pos, time);
+        return;
+    }
     // 어치 토리(0423): 그림을 받는 중 — 코드 대역(`render/jay.rs`).
     if e.kind == crate::enemy::Kind::Jay {
         super::jay::draw_jay(e, pos, time);
@@ -2205,7 +2210,10 @@ pub(super) fn draw_tongue(w: &World, e: &crate::enemy::Enemy, pos: Vec2, dir: Ve
     let start = pos + dir * e.radius();
     let reach = w.room.ray_len(start, dir, 1.0, e.lash_reach());
     let len = reach * crate::enemy::tongue_out(time);
-    if e.kind == crate::enemy::Kind::Ropekeeper {
+    if matches!(
+        e.kind,
+        crate::enemy::Kind::Ropekeeper | crate::enemy::Kind::Warden
+    ) {
         super::ridge::draw_shot_rope(start - vec2(0.0, 2.0), dir, len);
         return;
     }

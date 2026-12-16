@@ -11,9 +11,14 @@
 //!   까치 내외가 차례로 한마디, 푸른 깃이 바람에 실려 오고, 콩이가 걸어 올라온다. "왜 다 왔어?" — "네가 우리 데 왔었잖아."
 //! - `gathered`: B-3 뒤 모인 사람에게 말을 걸면, 올라와서 한 말을 다시(까치 내외는 셋의 흥정, 콩이는 모모와 투닥).
 //!
+//! - `warden_open`: B-4 — 바람 고개 가운데 섬의 조청 할배 곁에 섰다(앱이 `warden`을 시작한다, 0437). 줄이 하늘을 덮었다.
+//!   "넘어간 것은 돌아오지 않았다. 나는 세었다." — "닫아 두면 길이 아니잖아." 장면이 닫히면 할배가 깬다.
+//! - `warden_beat`: B-5·B-6 싸움 한가운데의 한마디(단계·건너오는 이웃·굵은 줄·말뚝).
+//! - `warden_end`: B-6 끝 — 셋째 줄을 걸었다(앱이 `warden`을 끝낸다). 까치 내외 "셋." "이건 덤이야." 줄이 다리가 된다.
+//!
 //! 포포·모모와 모인 사람들의 몸은 월드가 그린다(배우는 말만 한다).
 
-use super::beat::{n, pan, s, scene};
+use super::beat::{n, pan, s, scene, Beat};
 use super::*;
 use crate::lore::Folk;
 
@@ -174,4 +179,100 @@ pub fn gathered(w: &World, who: Folk) -> Cutscene {
         _ => &[(Miru, |s| s.gather_12, H)],
     };
     talk(w, lines)
+}
+
+/// 바람 고개의 할배 자리(없으면 플레이어 곁).
+fn warden_at(w: &World) -> Vec2 {
+    w.enemies
+        .iter()
+        .find(|e| e.alive && e.kind == crate::enemy::Kind::Warden)
+        .map_or(w.player.pos, |e| e.pos)
+}
+
+/// B-4: 바람 고개. 줄이 하늘을 덮었다. 한가운데 늙은 거미가 매듭 진 끈을 훑고 있다 — 조청 할배.
+pub fn warden_open(w: &World) -> Cutscene {
+    use Face::{Normal as N, Worried as Wo};
+    use Speaker::{Kongi, Nail, Popo, Warden};
+    let at = warden_at(w);
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Hush(true)),
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: at - w.player.pos,
+            }),
+            pan(Some(at), 1.1),
+            n(|s| s.warden_n1),
+            Beat::Do(Step::Card {
+                name: i18n::s().name_warden,
+                sub: |s| s.card_warden,
+                secs: 2.2,
+            }),
+            s(Warden, N, |s| s.warden_1),
+            s(Nail, N, |s| s.warden_2),
+            s(Warden, N, |s| s.warden_3),
+            s(Warden, N, |s| s.warden_4),
+            n(|s| s.warden_n2),
+            s(Warden, N, |s| s.warden_5),
+            s(Warden, Wo, |s| s.warden_6),
+            s(Popo, Wo, |s| s.warden_7),
+            s(Warden, N, |s| s.warden_8),
+            s(Kongi, Wo, |s| s.warden_9),
+            n(|s| s.warden_n3),
+            pan(None, 0.8),
+            Beat::Do(Step::Hush(false)),
+        ],
+    )
+}
+
+/// B-5·B-6 싸움 한가운데의 한마디.
+pub fn warden_beat(w: &World, b: crate::adventure::WardenBeat) -> Cutscene {
+    use crate::adventure::WardenBeat as B;
+    use crate::world::Who;
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Kongi, Miru, Momo, Popo, Susu, Warden};
+    let beats = match b {
+        B::Close => vec![s(Warden, Wo, |s| s.warden_close)],
+        B::Rise => vec![
+            s(Susu, H, |s| s.warden_rise1),
+            s(Warden, Wo, |s| s.warden_rise2),
+            s(Miru, H, |s| s.warden_rise3),
+            s(Momo, H, |s| s.warden_momo),
+        ],
+        B::Join(Who::Kongi) => vec![s(Kongi, H, |s| s.warden_kongi)],
+        B::Join(Who::Susu) => vec![s(Susu, H, |s| s.warden_susu)],
+        B::Join(Who::Doto) => vec![s(Doto, H, |s| s.warden_doto)],
+        B::Join(_) => vec![s(Momo, H, |s| s.warden_momo)],
+        B::Spent => {
+            let at = warden_at(w);
+            vec![
+                pan(Some(at), 0.8),
+                n(|s| s.warden_spent_n),
+                s(Warden, N, |s| s.warden_spent),
+                pan(None, 0.6),
+            ]
+        }
+        B::Caught => vec![s(Popo, H, |s| s.warden_caught)],
+        B::Tied(1) => vec![s(Miru, H, |s| s.warden_tie1)],
+        B::Tied(_) => vec![s(Susu, H, |s| s.warden_tie2)],
+    };
+    scene(w, beats)
+}
+
+/// B-6 끝: 셋째 줄. 가장 높은 말뚝. 까치 내외가 줄 끝을 물고 올라간다 — 세 가닥이 팽팽해지고 줄이 다리가 된다.
+pub fn warden_end(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Mari, Mori};
+    let at = warden_at(w);
+    scene(
+        w,
+        vec![
+            s(Mari, N, |s| s.warden_tie3),
+            s(Mori, H, |s| s.warden_tie4),
+            pan(Some(at), 1.2),
+            n(|s| s.warden_end_n),
+            pan(None, 1.0),
+        ],
+    )
 }

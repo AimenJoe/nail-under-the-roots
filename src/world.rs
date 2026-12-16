@@ -36,6 +36,7 @@ mod story;
 mod strike;
 mod together;
 mod vines;
+mod warden;
 pub use together::{HAND_GLOW, NUT_SHELL};
 mod wild;
 pub use deep::*;
@@ -359,6 +360,10 @@ pub struct World {
     pub lodge: Option<crate::wild::Lodge>,
     /// 잊힌 정원의 주인 어치 토리의 싸움터(0423 — `jay::Grove`): 묻을 자리·떨어지는 도토리·덩굴 벽·싹. 정원 지도에서만.
     pub grove: Option<crate::jay::Grove>,
+    /// 바람 너머의 주인 조청 할배의 싸움(0437 — `warden::Pass`): 섬을 잇는 줄 셋·단계·굵은 줄. 바람 고개 지도에서만.
+    pub pass: Option<crate::warden::Pass>,
+    /// 확인용 개발 줄(0437): 주인이 처음 설 때의 체력(단계 확인 — 한 번 쓰고 비운다).
+    pub keeper_hp_once: Option<i32>,
     /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
     pub board_down: bool,
     /// 밤의 짙기(0..1, 0364): 들판은 기록의 함수 `lore::night_at`을 향해 `wild_pre`가 `NIGHT_FADE`초에 걸쳐 옮기고,
@@ -544,6 +549,8 @@ impl World {
             keeper: None,
             lodge: None,
             grove: None,
+            pass: None,
+            keeper_hp_once: None,
             board_down: false,
             night: 0.0,
             daru_slap: None,
@@ -679,6 +686,7 @@ impl World {
             self.magpie_tick(dt);
             self.lodge_tick(dt);
             self.grove_tick(dt);
+            self.warden_tick(dt);
         }
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
@@ -1521,6 +1529,7 @@ impl World {
         let mut logs = Vec::new();
         let mut fells = Vec::new();
         let mut jay: Vec<enemy::Event> = Vec::new();
+        let mut stomps: Vec<Vec2> = Vec::new();
         for ev in &self.enemy_events {
             match ev {
                 enemy::Event::Arrived(entry, at) => arrived.push((*entry, *at)),
@@ -1564,6 +1573,7 @@ impl World {
                     self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
                 }
                 enemy::Event::Branches => drop_branches = true,
+                enemy::Event::Stomp(at) => stomps.push(*at),
                 enemy::Event::Push(at) => pushes.push(*at),
                 enemy::Event::RollLog(at, dir) => logs.push((*at, *dir)),
                 enemy::Event::Fell(at, dir) => fells.push((*at, *dir)),
@@ -1589,6 +1599,9 @@ impl World {
         }
         for at in pushes {
             self.magpie_push(at);
+        }
+        for at in stomps {
+            self.warden_stomp(at);
         }
         for (at, dir) in logs {
             self.roll_log(at, dir);

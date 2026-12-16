@@ -337,6 +337,7 @@ impl App {
                 AdvEvent::CampReached(i) => self.camp_reached(i),
                 AdvEvent::Vantage(site) => self.atlas_vantage(site),
                 AdvEvent::GuardBeat(b) => self.guard_beat(b),
+                AdvEvent::WardenBeat(b) => self.warden_beat(b),
                 AdvEvent::KeeperNear => self.keeper_near(),
                 // 고르는 일(0354).
                 AdvEvent::PathSeen(i) => self.path_seen(i),

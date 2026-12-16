@@ -164,6 +164,8 @@ pub enum Scenario {
     Ch2Drift,
     /// 2장 M6: 수관 마을의 층 지도(`wild::LAYERS`의 지역 번호)와 설 표시 자리(0384).
     Ch2Canopy(usize, Option<char>),
+    /// 2장 M8: 바람 고개 서쪽 섬에서, 조청 할배의 체력을 이만큼으로(0437 — 단계 확인).
+    Ch2Warden(i32),
 }
 
 /// 개발 목록의 묶음(0269: 53줄 한 목록이 중구난방이라 탭으로 가른다). 화면 위 탭 순서 = 이 순서.
@@ -227,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 184] = [
+pub const LIST: [Entry; 187] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1516,6 +1518,27 @@ pub const LIST: [Entry; 184] = [
         scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('1')),
         prep: Some(prep_c2_gather_doing),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 조청 할배(B-4)",
+        desc: "고개에 사람들이 모인 기록(gather 끝)으로 바람 고개 서쪽 섬에서(0437) — 동쪽 가운데 섬에 조청 할배(늙은 호박색 거미, 코드 그림 대역). 줄을 건너 가운데 섬에 들면 B-4(이름 카드·'이 고개는 아무나 넘는 데가 아니다') 뒤 싸움. 할배는 가운데 섬을 떠나지 않는다: 줄을 쏘고(띠 — 받아친다, 맞으면 발이 묶인다), 다리로 찍고(X 원판 — 피한다), 바람을 분다(틈이 있다 — 부는 동안 바깥으로 밀려 섬 끝이면 떨어진다, 다치지 않고 디딘 바위로). 체력 ⅔ 아래면 B-5 첫 토막: 섬 사이 줄을 끊으러 가 흔들다 끊는다(말뚝 곁 사람들이 15초 뒤 다시 건다). 확인: 줄을 끊으러 가는 할배가 '지금 칠 때'로 읽히는지, 끊긴 줄 너머에 갇혀도 억울하지 않은지, 바람의 틈이 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('1')),
+        prep: Some(prep_c2_gather_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 조청 할배 3단계",
+        desc: "조청 할배와 싸우는 기록(warden 하는 중)으로 바람 고개 서쪽 섬에서, 할배 체력 ⅓ 아래로(0437). 가운데 섬에 들어 할배가 깨면 B-5 '일어서는' 장면(미루·수수·까치·모모가 말뚝에서 소리친다, 끝에 모모 '띄워!') — 줄이 다 다시 걸리고 모모가 건너와 곁에서 함께 싸운다. 그 뒤 할배가 줄을 끊고 사람들이 다시 걸 때마다 다음 이웃이 건너온다(모모 → 콩이 → 수수 → 도토, 곁에는 하나씩). 끊으러 가는 동안(2.6초) 줄을 흔드는 할배가 가장 큰 틈. 확인: 장면이 하나씩 차례로 나오는지, 건너온 이웃이 줄 끝에서 나타나는지, 손 칸이 차 있어 바로 함께 치기가 되는지.",
+        scenario: Scenario::Ch2Warden(18),
+        prep: Some(prep_c2_warden_doing),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 조청 할배 끝(받아서 건다)",
+        desc: "같은 기록으로 할배 체력 1(0437) — 3단계라 할배가 깨면 B-5 일어서기 장면과 모모 동행이 먼저 온다. 가운데 섬에서 한 대면 할배가 주저앉고 B-6 첫 토막('…이 줄은 내가 처음 건 줄이다'), 곁의 이웃은 말뚝으로 돌아간다. 할배가 가장 굵은 줄을 던진다: 띠가 다 차기 직전에 받아치면 잡힌다(놓치면 다시 던진다). 쥔 채로 서쪽 섬 말뚝(빛 알맹이) → 남쪽 섬 → 동쪽 섬 차례로 걸어가 건다 — 쥔 동안 줄이 할배에게서 따라온다, 떨어지면 놓친다. 셋째를 걸면 바람이 그치고 B-6 끝(까치 내외 한마디). 확인: 잡는 때가 읽히는지, 다음 말뚝을 찾기 쉬운지, 건 줄 셋이 고개를 가로질러 보이는지.",
+        scenario: Scenario::Ch2Warden(1),
+        prep: Some(prep_c2_warden_doing),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1968,6 +1991,20 @@ fn prep_c2_gather_doing(p: &mut crate::profile::Profile) {
     crate::lore::record_gather(p);
 }
 
+/// 조청 할배(B-4, 0437) 확인: 고개에 사람들이 모인 기록(`gather` 끝) — 가운데 섬에 들면 `warden`이 시작된다.
+fn prep_c2_gather_done(p: &mut crate::profile::Profile) {
+    prep_c2_gather_doing(p);
+    if let Some(v) = crate::ventures::get("gather") {
+        crate::ventures::finish(p, v);
+    }
+}
+
+/// 조청 할배 단계 확인(0437): 할배와 싸우는 기록(`warden` 하는 중) — B-4는 이미 봤다.
+fn prep_c2_warden_doing(p: &mut crate::profile::Profile) {
+    prep_c2_gather_done(p);
+    crate::lore::record_keeper_near(p, Some(crate::atlas::BEYOND));
+}
+
 /// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.
 fn prep_c2_acorn_ready(p: &mut crate::profile::Profile) {
     prep_c2_stone_done(p);
@@ -2241,6 +2278,12 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
         Scenario::Ch2Canopy(region, start) => World::wild(region, start),
+        Scenario::Ch2Warden(hp) => {
+            // 할배는 기록을 보고 첫 틱에 선다(`sync_keeper`) — 그때의 체력을 맡겨 둔다.
+            let mut w = World::wild(crate::wild::PASS, Some('1'));
+            w.keeper_hp_once = Some(hp);
+            w
+        }
         Scenario::Ch2Dam(start) => {
             let mut w = World::wild(crate::wild::DAM, start);
             // 콩이 디딤돌 줄: 말린 콩이(`g`)와 겹치지 않게 한 칸 서쪽에 선다.

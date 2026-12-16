@@ -114,6 +114,11 @@ fn beyond(p: &Profile) -> bool {
     crate::ventures::stage(p, "offmap") >= crate::ventures::Stage::Doing
 }
 
+/// 조청 할배(0437): 바람 고개에서 `warden`이 시작되면.
+fn warden(p: &Profile) -> bool {
+    crate::ventures::stage(p, "warden") >= crate::ventures::Stage::Doing
+}
+
 /// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
 fn weir(p: &Profile) -> bool {
     crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
@@ -193,9 +198,10 @@ pub enum Pic {
     Rope,
     /// 줄지기 거미(0434): 날아온 줄에 발이 묶이고 → 다음 줄을 받아치면 거미가 제 줄에 감긴다.
     Ropekeeper,
+    Warden,
 }
 
-pub const TOPICS: [Topic; 44] = [
+pub const TOPICS: [Topic; 45] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -526,6 +532,14 @@ pub const TOPICS: [Topic; 44] = [
         body: |s| s.h_ropekeeper_d,
         pic: Pic::Ropekeeper,
         gate: Some(beyond),
+    },
+    // 조청 할배(0437): 바람 고개의 주인 — 끝에 던지는 굵은 줄을 받아쳐 잡고 말뚝에 건다.
+    Topic {
+        id: "warden",
+        title: |s| s.h_warden,
+        body: |s| s.h_warden_d,
+        pic: Pic::Warden,
+        gate: Some(warden),
     },
 ];
 

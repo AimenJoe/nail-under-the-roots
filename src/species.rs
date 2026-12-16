@@ -55,6 +55,8 @@ pub enum Behavior {
     /// 벽 — 그늘이 눕히면 내려앉아 들여다본다) → 가림막 걷기(매달린 동안 땅에) → 내려앉아 묻기를 돈다. 날고 있으면 안 맞는다.
     /// 반 아래면 묻은 도토리가 싹을 틔워 막고, 그 싹에만 내려앉는다. 쓰러지지 않고 참나무 가지에 앉는다(`Enemy::spent`).
     Jay,
+    /// 조청 할배(0437): 가운데 섬에서 줄 쏘기(띠)·다리로 찍기(원판)·바람(틈), 2단계부터 줄 끊기(`warden_next`).
+    Warden,
     /// 들쥐 대장(튜토리얼 보스): 돌진 ↔ 뛰어 찍기, 체력 반 아래면 생쥐를 부른다. 공격 중엔 안 멈춘다(enemy.rs).
     Chief,
     /// 모모(첫 길의 보스, 0046): 높이 뛰기 ↔ 뒷발 차기, 두 번째부터 굴로 숨었다 튀어나오기, 세 번째엔 이어 뛰기.
@@ -926,6 +928,31 @@ pub static SPIDERLING: Species = Species {
 /// 두꺼비 혀의 손(`Behavior::Tongue` — 거리 두기 → 겨눔 띠 → 곧게 뻗는 줄)을 더 멀리(`ROPE_REACH`), 맞으면 다치지 않고
 /// 발이 묶인다(`Player::bound`). 받아치면 줄이 되감겨 제가 묶인다(`ROPE_SELF_BIND` 멈칫). 그림(`ropekeeper_v1.png`) 전엔
 /// 작은 거미 시트 + 등에 감은 줄(코드 그림).
+/// 조청 할배(2장 바람 너머의 주인, 0437 — `regions.md` "체력 56"): 무겁고 느리다 — 가운데 섬을 떠나지 않는다(`WARDEN_LEASH`).
+/// 그림은 받기 전이라 코드 그림(`render/warden.rs draw_warden`) — 시트 줄은 거미의 것을 빌려 두되 그리지 않는다.
+pub static WARDEN: Species = Species {
+    name: |s| s.name_warden,
+    behavior: Behavior::Warden,
+    hp: crate::tuning::WARDEN_HP,
+    radius: 12.0,
+    speed: 30.0,
+    damage: 1,
+    knock_mul: 0.15,
+    trigger: 220.0,
+    windup: 0.8,
+    dash_speed: 200.0,
+    dash_time: 0.4,
+    rest: 0.75,
+    wall_rest: 0.9,
+    keep: (40.0, 120.0),
+    fire_every: 1.5,
+    glowbugs: (0, 0),
+    seed_chance: 0.0,
+    color: Color::new(0.52, 0.40, 0.30, 1.0),
+    sheet_row: crate::art::SPIDER_ROW,
+    ..BASE
+};
+
 pub static ROPEKEEPER: Species = Species {
     name: |s| s.mob_ropekeeper,
     behavior: Behavior::Tongue,
@@ -1002,6 +1029,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Mari => &MARI,
         Kind::Mori => &MORI,
         Kind::Jay => &JAY,
+        Kind::Warden => &WARDEN,
         Kind::Spiderling => &SPIDERLING,
         Kind::Ropekeeper => &ROPEKEEPER,
     }

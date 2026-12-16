@@ -40,6 +40,7 @@ mod shadow;
 mod shock;
 mod sorted;
 mod vines;
+mod warden;
 mod wild;
 pub use actors::*;
 use deep::*;

@@ -32,8 +32,33 @@ pub(super) fn draw_ridge_ground(w: &World) {
         return;
     };
     let gust = wild::gust(w.time);
+    // 조청 할배의 싸움(0437): 끊긴 줄은 말뚝과 끊긴 토막만, 끊으러 와서 흔드는 줄은 떤다.
+    let shaking = w.warden_shaking();
     for (x, y, n, down) in wild::rope_runs(wild::REGIONS[r].rows) {
-        draw_rope(x, y, n, down, gust, w.time);
+        let first = crate::map::cell_center(x as usize, y as usize);
+        let strand = w.pass.as_ref().and_then(|p| {
+            p.strands
+                .iter()
+                .position(|s| s.cells.first() == Some(&first))
+        });
+        let cut = strand
+            .and_then(|i| w.pass.as_ref().map(|p| !p.strands[i].whole()))
+            .unwrap_or(false);
+        if cut {
+            draw_cut_rope(x, y, n, down);
+            continue;
+        }
+        let shake = shaking
+            .filter(|(i, _)| strand == Some(*i))
+            .map_or(0.0, |(_, k)| k);
+        draw_rope(
+            x,
+            y,
+            n,
+            down,
+            gust + shake * (w.time * 41.0).sin() * 1.6,
+            w.time,
+        );
     }
     // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 아직 줄이 없는 굵은 말뚝.
     if r == wild::PASS {
@@ -46,7 +71,7 @@ pub(super) fn draw_ridge_ground(w: &World) {
 }
 
 /// 줄을 걸 말뚝(고개): 줄 끝 말뚝보다 굵고 높다, 머리는 비스듬히 깎았고 밑동에 돌 둘. `(x, y)` = 칸 한가운데.
-fn draw_post(x: f32, y: f32) {
+pub(super) fn draw_post(x: f32, y: f32) {
     let (x, y) = (x.round() - 3.0, y.round() - 10.0);
     // 밑동의 돌과 그늘.
     draw_rectangle(x - 2.0, y + 13.0, 10.0, 2.0, ROPE_SHADE);
@@ -103,6 +128,49 @@ fn draw_rope(cx: i32, cy: i32, n: i32, down: bool, gust: f32, time: f32) {
         }
         draw_stake(x0, y0);
         draw_stake(x0, y0 + len - 1.0);
+    }
+}
+
+/// 끊긴 줄(0437): 양 끝 말뚝에 짧은 토막만 늘어져 있다(밑은 허공).
+fn draw_cut_rope(cx: i32, cy: i32, n: i32, down: bool) {
+    let len = (n * 16 + 8) as f32;
+    let (x0, y0, step) = if down {
+        ((cx * 16 + 8) as f32, (cy * 16 - 4) as f32, vec2(0.0, 1.0))
+    } else {
+        ((cx * 16 - 4) as f32, (cy * 16 + 8) as f32, vec2(1.0, 0.0))
+    };
+    let a = vec2(x0, y0);
+    let b = a + step * (len - 1.0);
+    for (end, dir) in [(a, step), (b, -step)] {
+        for k in 0..5 {
+            // 끊긴 토막은 아래로 늘어진다.
+            let p = (end + dir * k as f32 + vec2(0.0, k as f32 * 0.6)).round();
+            draw_rectangle(p.x, p.y, 1.0, 1.0, if k == 4 { ROPE_HI } else { ROPE });
+            draw_rectangle(p.x, p.y + 1.0, 1.0, 1.0, ROPE_LO);
+        }
+        draw_stake(end.x, end.y);
+    }
+}
+
+/// 굵은 줄 한 가닥(0437 — 할배가 꽁무니에서 뽑아 던진 가장 오래된 줄): `a`에서 `b`까지, 꼰 줄보다 한 겹 굵다.
+pub(super) fn draw_thick_rope(a: Vec2, b: Vec2, sag: f32) {
+    let d = b - a;
+    let len = d.length();
+    if len < 1.0 {
+        return;
+    }
+    let n = len as i32;
+    for k in 0..=n {
+        let t = k as f32 / len.max(1.0);
+        let p = (a + d * t + vec2(0.0, (t * std::f32::consts::PI).sin() * sag)).round();
+        draw_rectangle(p.x, p.y + 5.0, 1.0, 1.0, ROPE_SHADE);
+        draw_rectangle(p.x, p.y - 1.0, 1.0, 1.0, ROPE_HI);
+        draw_rectangle(p.x, p.y, 1.0, 1.0, ROPE);
+        draw_rectangle(p.x, p.y + 1.0, 1.0, 1.0, ROPE);
+        draw_rectangle(p.x, p.y + 2.0, 1.0, 1.0, ROPE_LO);
+        if k % 3 == 0 {
+            draw_rectangle(p.x, p.y + (k % 2) as f32, 1.0, 1.0, ROPE_TWIST);
+        }
     }
 }
 

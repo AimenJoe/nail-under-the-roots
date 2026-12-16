@@ -627,7 +627,11 @@ impl World {
                         break;
                     }
                     // 줄지기 거미(0434): 다치지 않고 발이 묶인다 — 줄은 그 자리에서 거둬 들인다(한 번 쏘아 한 번).
-                    if e.kind == crate::enemy::Kind::Ropekeeper {
+                    // 조청 할배(0437)의 줄도 같다.
+                    if matches!(
+                        e.kind,
+                        crate::enemy::Kind::Ropekeeper | crate::enemy::Kind::Warden
+                    ) {
                         if let crate::enemy::State::Lash { dir, .. } = e.state {
                             e.state = crate::enemy::State::Lash {
                                 time: t::TOAD_EXTEND_TIME + t::TICK_DT,
@@ -769,6 +773,19 @@ impl World {
                     {
                         hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
                     }
+                }
+            }
+            // 조청 할배(0437)의 다리 찍기: 원판(피한다) — 찍은 그 틱에 원판 안이면 맞고 바깥으로 밀린다(섬 끝이면 허공으로).
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let rr = pr + t::WARDEN_STOMP_R;
+                if let Some(p) = self
+                    .pass
+                    .iter()
+                    .flat_map(|w| &w.stomps)
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                    pull = Some((ppos - *p).normalize_or(vec2(0.0, 1.0)) * t::WARDEN_STOMP_KNOCK);
                 }
             }
             // 어치 토리(0423)의 도토리: 원판 + X(피한다) — 떨어진 그 틱에 원판 안이면 맞는다. 땅속·뛰기는 안 맞는다.

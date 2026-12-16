@@ -176,6 +176,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Snare => pic_snare(c),
         Pic::Rope => pic_rope(c),
         Pic::Ropekeeper => pic_ropekeeper(c),
+        Pic::Warden => pic_warden(c),
         Pic::Jay => pic_jay(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
@@ -2491,5 +2492,61 @@ fn pic_ropekeeper(c: PicCtx) {
             at.round(),
             false,
         );
+    }
+}
+
+/// 조청 할배(0437): 기운이 빠진 할배가 굵은 줄을 던진다(띠가 찬다) → 닿기 직전에 받아쳐 잡는다 → 쥔 채 말뚝까지 걸어가 건다.
+/// 한 바퀴 6초.
+fn pic_warden(c: PicCtx) {
+    let PicCtx {
+        art,
+        time,
+        mid,
+        y,
+        mark,
+        ..
+    } = c;
+    use crate::enemy::Enemy;
+    let ph = time % 6.0;
+    let old = vec2(mid + 34.0, y + 1.0);
+    let me0 = vec2(mid - 6.0, y);
+    let post = vec2(mid - 44.0, y);
+    let mut e = Enemy::new(Kind::Warden, old);
+    e.spent = true;
+    e.facing = vec2(-1.0, 0.0);
+    super::ridge::draw_post(post.x, post.y);
+    let hand = |at: Vec2| at - vec2(0.0, 6.0);
+    let tail = old - vec2(0.0, 10.0);
+    super::warden::draw_warden(&e, old, time);
+    if ph < 2.0 {
+        // 줄이 날아온다 — 띠가 다 차기 직전에 휘두른다.
+        let k = (ph / 1.9).min(1.0);
+        super::fx::draw_tele_lane(old - vec2(10.0, 0.0), me0, 6.0, k);
+        let tip = old + (me0 - old) * k;
+        super::ridge::draw_thick_rope(tail, tip - vec2(0.0, 6.0), 6.0 * (1.0 - k));
+        let swing = ph >= 1.6;
+        nail(
+            art,
+            if swing { 0 } else { 5 },
+            if swing { 1 } else { 0 },
+            me0,
+            false,
+        );
+        if swing && ph < 1.85 {
+            let at = (me0 + vec2(10.0, -2.0)).round();
+            draw_rectangle(at.x - 1.0, at.y - 3.0, 2.0, 6.0, mark);
+            draw_rectangle(at.x - 3.0, at.y - 1.0, 6.0, 2.0, mark);
+        }
+    } else if ph < 4.6 {
+        // 쥔 채 말뚝으로 걸어간다.
+        let k = ((ph - 2.2) / 2.0).clamp(0.0, 1.0);
+        let at = me0.lerp(post + vec2(10.0, 0.0), k);
+        super::ridge::draw_thick_rope(tail, hand(at), 4.0);
+        let walk = 2 + ((time * 10.0) as u32) % 4;
+        nail(art, if k < 1.0 { walk } else { 0 }, 0, at.round(), true);
+    } else {
+        // 걸었다 — 줄이 할배에서 말뚝까지 팽팽하다.
+        super::ridge::draw_thick_rope(tail, post - vec2(0.0, 8.0), 2.0);
+        nail(art, 0, 0, (post + vec2(14.0, 0.0)).round(), false);
     }
 }

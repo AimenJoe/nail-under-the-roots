@@ -170,6 +170,8 @@ pub enum AdvEvent {
     Read(usize),
     /// 지키기 한가운데의 한 순간(0347, H-4): 앱이 그 사건이 하는 중이면 짧은 말을 튼다.
     GuardBeat(GuardBeat),
+    /// 조청 할배 싸움 한가운데의 한 순간(0437, B-5·B-6): 앱이 짧은 말을 튼다.
+    WardenBeat(WardenBeat),
     /// 2장 주인 앞에 섰다(0349, H-5): 앱이 그 사건(`stork`)을 시작하고 장면을 튼다. 끝나면 주인이 깬다.
     KeeperNear,
     /// 고르는 일(0354): 라미의 표시 막대(`errands::PATH_MARK` 차례 번호)에 닿았다.
@@ -205,6 +207,23 @@ pub enum AdvEvent {
     DrainFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
+}
+
+/// 조청 할배 싸움의 한 순간(0437 — `docs/chapter-2/script.md` B-5·B-6).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WardenBeat {
+    /// 2단계(체력 ⅔): 줄을 끊기 시작한다 — "건너오지 마라."
+    Close,
+    /// 3단계(체력 ⅓): 건너편에서 새 줄이 걸린다 — 수수·할배·미루.
+    Rise,
+    /// 새 줄로 이웃 하나가 건너왔다(모모 → 콩이 → 수수 → 도토).
+    Join(crate::world::Who),
+    /// 체력이 다했다: 가장 굵은 줄을 꽁무니에서 뽑아 든다.
+    Spent,
+    /// 굵은 줄을 처음 받아 잡았다 — 포포 "잡았다! 끊지 마! 걸어!"
+    Caught,
+    /// 몇째 줄을 말뚝에 걸었다(1·2 — 셋째는 끝 장면).
+    Tied(u8),
 }
 
 /// 지키기 한가운데의 한 순간(0347).

@@ -24,6 +24,7 @@ impl Enemy {
                 Behavior::Beaver => self.beaver_next(dist, c.to_player),
                 Behavior::Magpie => self.magpie_next(dist),
                 Behavior::Jay => self.jay_next(dist),
+                Behavior::Warden => self.warden_next(dist),
                 _ => self.doto_next(dist, player_pos),
             };
             if matches!(self.state, State::Approach) {
@@ -85,6 +86,10 @@ impl Enemy {
             // 다루(0373): 꼬리로 물을 친다 — 늘 두 겹(고리 사이에 선다).
             events.push(Event::Slam(self.pos, true));
             self.state = State::Rest { time: sp.rest };
+        } else if time >= self.thump_windup() && sp.behavior == Behavior::Warden {
+            // 조청 할배(0437): 다리로 찍는다 — 맞는지는 월드가(`warden::Pass::stomps`).
+            events.push(Event::Stomp(self.pos));
+            self.state = State::Rest { time: sp.rest };
         } else if time >= self.thump_windup() && sp.behavior == Behavior::Jay {
             // 어치(0423): 날개를 털어 볕 든 묻을 자리마다 덩굴 벽을 일으킨다 — 서는 것·눕는 것은 월드가(`jay::Grove`).
             events.push(Event::Raise);
@@ -118,6 +123,23 @@ impl Enemy {
         let sp = self.sp();
         if sp.behavior == Behavior::Jay {
             self.tick_jay_flit(c, time);
+            return;
+        }
+        if sp.behavior == Behavior::Warden {
+            // 조청 할배(0437): 끊을 줄 앞(`goal` — 월드가 `warden::Pass::goal`로 정한다)으로 걸어가 줄을 흔든다. 닿기 전엔 시계가
+            // 0에 머문다 — 흔든 시간이 다 차면 끊는 것은 월드가(`world/warden.rs`). 줄이 없어지면(다시 걸렸다·끊겼다) 쉰다.
+            let Some(g) = self.goal else {
+                self.state = State::Rest { time: sp.rest };
+                return;
+            };
+            let to = g - self.pos;
+            self.state = if to.length() > t::WARDEN_CUT_REACH * 0.5 {
+                self.facing = to.normalize();
+                self.pos += self.facing * self.speed() * 1.5 * dt;
+                State::Gather { time: 0.0 }
+            } else {
+                State::Gather { time: time + dt }
+            };
             return;
         }
         if sp.behavior == Behavior::Beaver {
@@ -186,6 +208,15 @@ impl Enemy {
             }
             let dur = t::JAY_ACORN_GAP * t::JAY_ACORNS as f32;
             self.state = if time >= dur {
+                State::Rest { time: sp.rest }
+            } else {
+                State::Howl { time }
+            };
+            return;
+        }
+        if sp.behavior == Behavior::Warden {
+            // 조청 할배의 바람(0437): 앞다리를 들고(`WARDEN_GUST_WARN`) 분다 — 미는 것(틈이 있다)은 월드가 이 상태를 보고.
+            self.state = if time >= t::WARDEN_GUST_WARN + t::WARDEN_GUST_TIME {
                 State::Rest { time: sp.rest }
             } else {
                 State::Howl { time }
@@ -512,6 +543,23 @@ impl Enemy {
                 events.push(Event::Branches);
                 State::Rest { time: sp.rest }
             }
+            _ => State::Approach,
+        }
+    }
+
+    /// 조청 할배의 다음 수(0437): 끊을 줄이 정해졌으면(`goal`) 끊으러 가고, 아니면 줄 쏘기 → 찍기(가까울 때) → 줄 쏘기 → 바람을 돈다.
+    /// 줄은 멀어도 닿는 데까지(`WARDEN_ROPE_REACH`), 찍기는 가까워야 — 멀면 건너뛴다(쫓아가 찍지 않는다).
+    pub(super) fn warden_next(&mut self, dist: f32) -> State {
+        if self.goal.is_some() {
+            return State::Gather { time: 0.0 };
+        }
+        let near = t::WARDEN_STOMP_R * 1.5;
+        let step = self.pattern % 4;
+        self.pattern += 1;
+        match step {
+            1 if dist < near => State::Thump { time: 0.0 },
+            3 => State::Howl { time: 0.0 },
+            _ if dist < t::WARDEN_ROPE_REACH => State::Aim { time: 0.0 },
             _ => State::Approach,
         }
     }

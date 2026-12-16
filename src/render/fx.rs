@@ -1232,6 +1232,8 @@ pub(super) fn draw_telegraphs(
     }
     // 어치의 도토리(0423): 같은 피함 원판.
     super::jay::draw_acorn_tells(w);
+    // 조청 할배(0437): 날아오는 굵은 줄(띠 — 받아친다)·바람 줄기.
+    super::warden::draw_warden_tells(w);
     for e in w.enemies.iter().filter(|e| e.alive && !e.asleep) {
         let sp = e.sp();
         let pos = lerp(e.prev_pos, e.pos, alpha);
@@ -1331,7 +1333,7 @@ pub(super) fn draw_telegraphs(
             }
             enemy::State::Aim { .. } => {
                 // 두꺼비 혀는 닿는 데까지만, 도토리는 멀리.
-                let reach = if sp.behavior == Behavior::Tongue {
+                let reach = if matches!(sp.behavior, Behavior::Tongue | Behavior::Warden) {
                     e.lash_reach()
                 } else {
                     150.0
@@ -1348,6 +1350,8 @@ pub(super) fn draw_telegraphs(
                     Behavior::Stork => t::STORK_SWEEP_R,
                     // 까치의 날갯바람(0409): 바람이 닿는 둘레 — 둥지 쪽(가운데)에 붙어 있으면 덜 밀린다.
                     Behavior::Magpie => t::MAGPIE_PUSH_R,
+                    // 조청 할배(0437)의 다리 찍기.
+                    Behavior::Warden => t::WARDEN_STOMP_R,
                     _ => t::CLOVER_WAVE_R,
                 };
                 draw_tele_disk(pos, r, k);
@@ -1360,7 +1364,8 @@ pub(super) fn draw_telegraphs(
                 }
             }
             enemy::State::Gather { time }
-                if time < t::CLOVER_THREAD_AT && sp.behavior != Behavior::Stork =>
+                if time < t::CLOVER_THREAD_AT
+                    && !matches!(sp.behavior, Behavior::Stork | Behavior::Warden) =>
             {
                 let k = (time / t::CLOVER_THREAD_AT).min(1.0);
                 draw_aim_lane(w, pos, e.facing, e.radius(), 150.0, k);

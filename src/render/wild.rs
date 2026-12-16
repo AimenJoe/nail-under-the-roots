@@ -1618,6 +1618,10 @@ pub(super) fn draw_nest(w: &World) {
     if w.grove.is_some() {
         return;
     }
+    // 조청 할배(0437)의 바람 고개엔 둥지가 없다 — `&`는 주인 틀의 쉬는 자리일 뿐.
+    if w.pass.is_some() {
+        return;
+    }
     let calm = w.yard.as_ref().is_some_and(|y| y.calm);
     let c = k.tree().round();
     // 굽기의 수풀 우듬지는 벽 칸보다 14px 위로 솟고 오른쪽으로 조금 치우친다 — 꼭대기에 얹는다.

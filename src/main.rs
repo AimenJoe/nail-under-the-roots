@@ -83,6 +83,7 @@ mod view;
 mod village;
 mod village_notes;
 mod vines;
+mod warden;
 mod web;
 mod wild;
 mod world;

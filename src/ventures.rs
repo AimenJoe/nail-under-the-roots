@@ -52,7 +52,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 25] = [
+pub const VENTURES: [Venture; 26] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -311,6 +311,17 @@ pub const VENTURES: [Venture; 25] = [
         after: Some("caught"),
         ends: Some(Fact::Pass),
         keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 바람길의 파수자(B-4~B-6, 0437): 모인 뒤 바람 고개 가운데 섬의 조청 할배 곁에 서면 시작 — 끊으려는 줄을 받아 말뚝 셋에
+    // 걸면 끝(할배는 쓰러지지 않는다 — `Fact::KeeperCalm`).
+    Venture {
+        id: "warden",
+        site: BEYOND,
+        after: Some("gather"),
+        ends: Some(Fact::KeeperCalm),
+        keeper: true,
         reveals: &[],
         opens: &[],
     },

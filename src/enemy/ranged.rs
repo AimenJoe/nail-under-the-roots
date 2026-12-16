@@ -19,6 +19,8 @@ impl Enemy {
     pub fn lash_reach(&self) -> f32 {
         if self.kind == Kind::Ropekeeper {
             t::ROPE_REACH
+        } else if self.kind == Kind::Warden {
+            t::WARDEN_ROPE_REACH
         } else {
             t::TOAD_TONGUE_REACH
         }
@@ -204,7 +206,7 @@ impl Enemy {
         if player_targetable {
             self.aim_toward(dir_to_player, time, dt);
         }
-        if time >= self.windup() && sp.behavior == Behavior::Tongue {
+        if time >= self.windup() && matches!(sp.behavior, Behavior::Tongue | Behavior::Warden) {
             // 두꺼비: 겨눈 쪽으로 혀를 내민다(맞았는지는 월드가 이 틱에 본다).
             events.push(Event::Tongue);
             self.fire_cd = sp.fire_every;

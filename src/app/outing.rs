@@ -267,6 +267,11 @@ impl App {
             self.save_progress(true);
             self.play(cutscene::garden_jay_end(&self.world));
         }
+        // 셋째 줄을 말뚝에 걸었다(B-6 끝, 0437): 까치 내외가 줄 끝을 물고 올라가고, 줄이 다리가 된다. 여기가 이어하기 자리다.
+        if v.id == "warden" {
+            self.save_progress(true);
+            self.play(cutscene::beyond_warden_end(&self.world));
+        }
         // 섬의 구멍을 다 막았다(W-4 끝, 0366): 날이 샌다 — 미루가 젖은 채 배에 걸터앉고, 끝에 배로 나루에 돌아간다.
         if v.id == "ferry" {
             self.save_progress(true);
@@ -380,7 +385,9 @@ impl App {
     /// 시작한다 — 장면이 끝나면 주인이 깬다(`World::keeper_tick`).
     pub(super) fn keeper_near(&mut self) {
         let site = crate::lore::site_of(self.world.adv.region);
-        let c = if self.world.keeper_kind() == crate::enemy::Kind::Jay {
+        let c = if self.world.keeper_kind() == crate::enemy::Kind::Warden {
+            cutscene::beyond_warden_open(&self.world)
+        } else if self.world.keeper_kind() == crate::enemy::Kind::Jay {
             cutscene::garden_jay_open(&self.world)
         } else if self.world.keeper_kind() == crate::enemy::Kind::Beaver {
             cutscene::water_beaver_open(&self.world)
@@ -396,6 +403,14 @@ impl App {
             }
         }
         self.play(c);
+    }
+
+    /// 조청 할배 싸움 한가운데의 한 순간(B-5·B-6, 0437): `warden`을 하는 중일 때만(개발 지도의 싸움은 말 없이).
+    pub(super) fn warden_beat(&mut self, b: crate::adventure::WardenBeat) {
+        if self.world.adv.lore.stage("warden") != crate::ventures::Stage::Doing {
+            return;
+        }
+        self.play(cutscene::beyond_warden_beat(&self.world, b));
     }
 
     /// 지키기 한가운데의 한 순간(H-4, 0347): 그 자리의 `herd`가 하는 중일 때만 말을 튼다(개발 지도의 지키기는 말 없이).

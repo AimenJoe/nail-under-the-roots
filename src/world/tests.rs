@@ -5821,3 +5821,169 @@ fn qa_skirting_the_cocoons_still_opens_caught() {
         "위 띠에선 안 열린다"
     );
 }
+
+/// 조청 할배(0437)의 기록: 모인 기록(`gather` 끝) — `fight`면 B-4도 본 기록(`warden` 하는 중).
+fn warden_world(fight: bool, hp: Option<i32>) -> (World, crate::profile::Profile) {
+    use crate::input::Actions;
+    let mut p = gather_profile(crate::ventures::Stage::Done);
+    if fight {
+        assert!(crate::lore::record_keeper_near(
+            &mut p,
+            Some(crate::atlas::BEYOND)
+        ));
+    }
+    let mut w = World::wild(crate::wild::PASS, Some('1'));
+    w.keeper_hp_once = hp;
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.tick(&Actions::default());
+    (w, p)
+}
+
+fn warden_at(w: &World) -> usize {
+    w.enemies
+        .iter()
+        .position(|e| e.kind == Kind::Warden)
+        .expect("할배가 가운데 섬에")
+}
+
+/// 모이기 전엔 고개가 빈다. 모인 뒤엔 가운데 섬에 할배가 자고, 곁(`WARDEN_NEAR_R`)에 서면 B-4가 한 번.
+#[test]
+fn warden_waits_on_the_middle_island_and_meets_once() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    let mut early = World::wild(crate::wild::PASS, Some('1'));
+    early.adv.lore = crate::lore::Lore::of(&gather_profile(crate::ventures::Stage::Doing));
+    early.tick(&Actions::default());
+    assert!(early.enemies.iter().all(|e| e.kind != Kind::Warden));
+
+    let (mut w, _) = warden_world(false, None);
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    assert!(w.enemies[i].asleep && !w.room.over_air(at));
+    assert!(w.pass.is_some(), "고개의 줄 셋");
+    assert_eq!(w.pass.as_ref().unwrap().strands.len(), 3);
+    let near = |w: &World| {
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::KeeperNear)
+            .count()
+    };
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(near(&w), 0, "서쪽 섬은 멀다");
+    let stand = at + vec2(0.0, 30.0);
+    assert!(!w.room.over_air(stand) && !w.room.is_solid(stand, 4.0));
+    w.player.pos = stand;
+    w.player.prev_pos = stand;
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(near(&w), 1, "한 번");
+}
+
+/// 2단계(체력 ⅔ 아래): 할배가 줄을 끊으러 가 흔들다 끊는다 — 그 줄 칸은 허공이 되고, `WARDEN_REHANG` 뒤 다시 걸린다.
+#[test]
+fn warden_cuts_a_rope_into_air_and_it_is_hung_again() {
+    use crate::input::Actions;
+    let (mut w, _) = warden_world(true, Some(t::WARDEN_HP / 2));
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    w.player.pos = at + vec2(0.0, 30.0);
+    w.player.prev_pos = w.player.pos;
+    let mut cut = None;
+    for _ in 0..(20.0 / t::TICK_DT) as usize {
+        w.player.hp = 3;
+        w.tick(&Actions::default());
+        let p = w.pass.as_ref().unwrap();
+        if let Some(k) = p.strands.iter().position(|s| s.cut.is_some()) {
+            cut = Some(k);
+            break;
+        }
+    }
+    let k = cut.expect("20초 안에 한 줄을 끊는다");
+    assert_eq!(w.pass.as_ref().unwrap().phase, 2);
+    let cells = w.pass.as_ref().unwrap().strands[k].cells.clone();
+    assert!(cells.iter().all(|c| w.room.over_air(*c)), "끊긴 줄은 허공");
+    for _ in 0..((t::WARDEN_REHANG + 0.5) / t::TICK_DT) as usize {
+        w.player.hp = 3;
+        w.tick(&Actions::default());
+        if w.pass.as_ref().unwrap().strands[k].whole() {
+            break;
+        }
+    }
+    assert!(w.pass.as_ref().unwrap().strands[k].whole(), "다시 걸렸다");
+    assert!(
+        cells.iter().all(|c| !w.room.over_air(*c)),
+        "다시 건널 수 있다"
+    );
+}
+
+/// 끝(받아서 건다): 주저앉은 할배가 굵은 줄을 던지고, 받아치면 잡힌다 — 쥔 채 말뚝 셋을 차례로 걸면 바람이 그친다.
+#[test]
+fn warden_rope_caught_and_hung_three_times_calms_the_pass() {
+    use crate::adventure::{AdvEvent, WardenBeat};
+    use crate::input::Actions;
+    use crate::ventures::Fact;
+    let (mut w, _) = warden_world(true, Some(1));
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    w.player.pos = at + vec2(0.0, 40.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    w.tick(&Actions::default());
+    assert_eq!(w.pass.as_ref().unwrap().phase, 4);
+    assert!(w
+        .adv
+        .events
+        .contains(&AdvEvent::WardenBeat(WardenBeat::Spent)));
+    let start = w.player.pos;
+    for n in 0..crate::warden::HANGS {
+        // 받아칠 때까지(던지는 줄 하나가 다 날아오는 사이에 잡는다).
+        let mut held = false;
+        for _ in 0..((t::WARDEN_THROW_FIRST.max(t::WARDEN_THROW_GAP) + t::WARDEN_THROW_TIME + 0.5)
+            / t::TICK_DT) as usize
+        {
+            let dir = (w.enemies[i].pos - w.player.pos).normalize();
+            w.player.open_parry_for_test(dir);
+            w.tick(&Actions::default());
+            if w.pass.as_ref().unwrap().held {
+                held = true;
+                break;
+            }
+        }
+        assert!(held, "{n}째 줄을 잡았다");
+        if n == 0 {
+            assert!(w
+                .adv
+                .events
+                .contains(&AdvEvent::WardenBeat(WardenBeat::Caught)));
+        }
+        let post = w
+            .wild_mark(crate::lore::POST_MARKS[n as usize])
+            .expect("말뚝");
+        assert!(
+            w.warden_rope().is_some_and(|(_, q)| q == Some(post)),
+            "다음 말뚝을 가리킨다"
+        );
+        w.player.pos = post + vec2(10.0, 0.0);
+        w.player.prev_pos = w.player.pos;
+        w.player.state = crate::player::State::Free;
+        // 받아친 멈춤(히트스톱)이 풀리면 건다.
+        for _ in 0..30 {
+            w.tick(&Actions::default());
+            if w.pass.as_ref().unwrap().hung > n {
+                break;
+            }
+        }
+        assert_eq!(w.pass.as_ref().unwrap().hung, n + 1);
+        w.player.pos = start;
+        w.player.prev_pos = start;
+    }
+    assert!(w.pass.as_ref().unwrap().calm);
+    assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::KeeperCalm)));
+    assert_eq!(w.warden_hung().len(), 3, "건 줄 셋");
+}

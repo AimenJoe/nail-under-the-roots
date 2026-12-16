@@ -1392,6 +1392,42 @@ pub const ROPE_REACH: f32 = 100.0;
 pub const ROPE_BIND: f32 = 3.0;
 pub const ROPE_SELF_BIND: f32 = 2.4;
 pub const CAUGHT_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (13.0, 5, 2), (26.0, 6, 3)];
+/// 조청 할배(바람 너머의 주인, 0437 — `regions.md` "체력 56"). 가운데 섬 밖으로는 나서지 않는다(허공·줄 위로 밀리면 되돌린다 —
+/// 섬 위에서 싸운다). 기다리는 할배 앞 `WARDEN_NEAR_R` 안에 서면 B-4·깬다.
+pub const WARDEN_HP: i32 = 56;
+pub const WARDEN_NEAR_R: f32 = 60.0;
+/// 줄 쏘기(띠 — 받아친다): 줄지기 거미의 줄보다 멀리 닿는다. 맞으면 발이 묶인다(줄지기 거미와 같은 `ROPE_BIND`).
+pub const WARDEN_ROPE_REACH: f32 = 150.0;
+/// 다리로 찍기(원판 + X — 피한다): 예고 뒤 둘레 이만큼(px)을 한 번.
+pub const WARDEN_STOMP_WINDUP: f32 = 0.85;
+pub const WARDEN_STOMP_R: f32 = 34.0;
+pub const WARDEN_STOMP_KNOCK: f32 = 150.0;
+/// 바람(틈이 있다): 다리를 들고(`WARDEN_GUST_WARN`) 분다 — `WARDEN_GUST_ON` 불고 `WARDEN_GUST_OFF` 잦아들기를 되풀이해 모두
+/// `WARDEN_GUST_TIME`. 부는 동안 걷는 플레이어를 할배에게서 바깥으로 민다(px/초, 두두의 깃이 줄인다) — 섬 끝이면 떨어진다.
+pub const WARDEN_GUST_WARN: f32 = 0.5;
+pub const WARDEN_GUST_ON: f32 = 0.55;
+pub const WARDEN_GUST_OFF: f32 = 0.45;
+pub const WARDEN_GUST_TIME: f32 = 3.0;
+pub const WARDEN_GUST_PUSH: f32 = 95.0;
+/// 줄 끊기(2단계부터): 끊을 줄의 가운데 섬 쪽 끝에 가서 `WARDEN_CUT_TIME` 동안 줄을 흔든 뒤 끊는다(3단계는 `_P3` — 끊으러 가는
+/// 할배가 가장 큰 빈틈). 끊는 자리에서 줄 끝까지 이만큼(px) 안이어야 끊긴다. 처음 끊기까지·그 뒤 다음 줄까지(초).
+pub const WARDEN_CUT_TIME: f32 = 1.0;
+pub const WARDEN_CUT_TIME_P3: f32 = 2.6;
+pub const WARDEN_CUT_REACH: f32 = 26.0;
+pub const WARDEN_CUT_FIRST: f32 = 2.5;
+pub const WARDEN_CUT_EVERY: f32 = 8.0;
+pub const WARDEN_CUT_EVERY_P3: f32 = 6.0;
+/// 끊긴 줄을 말뚝 곁의 사람들이 다시 거는 데(초, `regions.md` "15초 안에 돌아온다"). 3단계는 더 빨리.
+pub const WARDEN_REHANG: f32 = 15.0;
+pub const WARDEN_REHANG_P3: f32 = 7.0;
+/// 받아서 건다(끝): 쓰러지고 첫 줄까지 · 줄 사이(초), 던진 줄이 날아오는 시간(느리다 — 띠가 차는 동안), 줄 끝이 닿기 이만큼 전부터
+/// 받아치면 잡힌다. 쥔 줄을 거는 말뚝까지의 거리(px). 받아치기 창은 플레이어의 것 그대로.
+pub const WARDEN_THROW_FIRST: f32 = 1.4;
+pub const WARDEN_THROW_GAP: f32 = 1.6;
+pub const WARDEN_THROW_TIME: f32 = 1.9;
+pub const WARDEN_CATCH_EARLY: f32 = 0.45;
+pub const WARDEN_THROW_REACH: f32 = 220.0;
+pub const WARDEN_POST_R: f32 = 22.0;
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;
