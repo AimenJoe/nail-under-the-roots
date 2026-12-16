@@ -1684,6 +1684,17 @@ impl World {
         self.start_fade(crate::adventure::Transition::Way);
     }
 
+    /// 둑 위의 물벽에 쓸려 나루로 간다(W-3 끝 `Cue::Wash`, 0360) — 도착한 월드가 `Fact::Washed`. 장면을 건너뛰어도 이것만은 한다.
+    pub(crate) fn wash_away(&mut self) {
+        self.washing = true;
+        self.adv.way = Some(wild::Way {
+            mark: ' ',
+            to: wild::Spot::Region(wild::FERRY),
+            arrive: Some('1'),
+        });
+        self.start_fade(crate::adventure::Transition::Way);
+    }
+
     /// 지역의 막는 자리를 다시 짓는다: 집·깊은 물·(쓸려 가기 전) 통나무 더미 + 찬 물 묶음 칸(0370).
     /// 개울에 물이 돈다(0374): 이 지도의 마른 바닥을 물로 덮는다(한 번). 다루가 풀린 뒤 짓는 월드와 물문이 열리는 순간.
     pub(crate) fn let_creek_flow(&mut self) {

@@ -133,6 +133,11 @@ impl World {
             g.time = -0.08 * k as f32;
             self.juice.fx.push(g);
         }
+        self.nest_seen();
+    }
+
+    /// 둥지를 다들 올려다봤다 — `quarrel`을 끝내는 `Fact::NestSeen`(C-2 끝). 장면을 건너뛰어도 낸다.
+    pub(crate) fn nest_seen(&mut self) {
         self.adv.events.push(crate::adventure::AdvEvent::Venture(
             crate::ventures::Fact::NestSeen,
         ));

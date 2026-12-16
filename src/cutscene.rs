@@ -939,6 +939,17 @@ impl Cutscene {
                 } => w.climb_weir(),
                 // 물문(0374)도 건너뛰면 난 채로 — 못가는 바로 빠진다.
                 Step::Cue { cue: Cue::Gate, .. } => w.open_gate(true),
+                // 건너뛰어도 남아야 하는 것(QA 0440 뒤): 풀린 할배는 다리 한끝에 앉고, 둥지의 번쩍은 `quarrel`을 끝내고,
+                // 물벽은 나루로 쓸어 간다 — 안 그러면 할배가 가운데 섬에 남고, `quarrel`이 영영 안 끝나고, 걸린 가지를 다시 읽어야 했다.
+                Step::Cue {
+                    cue: Cue::WardenSeat,
+                    ..
+                } => w.seat_warden(),
+                Step::Cue {
+                    cue: Cue::NestGlint,
+                    ..
+                } => w.nest_seen(),
+                Step::Cue { cue: Cue::Wash, .. } => w.wash_away(),
                 _ => {}
             }
         }

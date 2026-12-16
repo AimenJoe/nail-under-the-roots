@@ -834,13 +834,7 @@ impl World {
                 }
                 splash(&mut self.juice.fx, p, 24, 110.0);
                 splash(&mut self.juice.fx, at, 10, 70.0);
-                self.washing = true;
-                self.adv.way = Some(crate::wild::Way {
-                    mark: ' ',
-                    to: crate::wild::Spot::Region(crate::wild::FERRY),
-                    arrive: Some('1'),
-                });
-                self.start_fade(crate::adventure::Transition::Way);
+                self.wash_away();
             }
             Cue::Boat => self.take_boat(),
             Cue::Lift => self.take_lift(),

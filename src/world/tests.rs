@@ -3332,6 +3332,11 @@ fn plaza_starts_the_quarrel_once_and_the_nest_glint_ends_it() {
     // 앱이 시작하고, 장면 끝의 번쩍이 끝낸다.
     ventures::start(&mut p, ventures::get("quarrel").unwrap());
     w.adv.lore = Lore::of(&p);
+    // 장면(C-2)을 건너뛰어도 끝의 번쩍이 `quarrel`을 끝낸다(QA 0440 뒤 — 전엔 영영 안 끝났다).
+    w.adv.events.clear();
+    skip_scene(crate::cutscene::canopy_quarrel(&w), &mut w);
+    assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::NestSeen)));
+    w.adv.events.clear();
     w.cue(Cue::NestGlint, nest);
     assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::NestSeen)));
     assert!(ventures::finish_on(&mut p, crate::atlas::CANOPY, Fact::NestSeen).is_some());
@@ -6204,6 +6209,38 @@ fn bridge_span_opens_when_the_third_rope_is_hung() {
             .all(|c| w.room.over_bridge(*c) && !w.room.over_air(*c)),
         "셋째 줄을 걸면 다리"
     );
+    // B-6 끝 장면을 건너뛰어도 할배는 다리 한끝에 앉는다(QA 0440 뒤 — 전엔 가운데 섬에 남았다).
+    let seat = w.wild_mark(crate::wild::WARDEN_SEAT).unwrap();
+    skip_scene(crate::cutscene::beyond_warden_end(&w), &mut w);
+    assert_eq!(w.enemies[warden_at(&w)].pos, seat, "건너뛰어도 다리 한끝");
+}
+
+/// W-3(걸린 가지)을 건너뛰어도 물벽이 나루로 쓸어 간다(QA 0440 뒤 — 전엔 둑 밑에 남아 다시 읽어야 했다).
+#[test]
+fn skipping_the_jam_scene_still_washes_to_the_ferry() {
+    let mut w = World::wild(crate::wild::DAM, None);
+    assert!(!w.washing && w.adv.way.is_none());
+    skip_scene(crate::cutscene::water_jam(&w), &mut w);
+    assert!(w.washing, "쓸려 간다");
+    assert_eq!(
+        w.adv.way.as_ref().map(|way| way.to),
+        Some(crate::wild::Spot::Region(crate::wild::FERRY))
+    );
+}
+
+/// 장면을 뒤로 버튼으로 끝까지 건너뛴다.
+fn skip_scene(mut c: crate::cutscene::Cutscene, w: &mut World) {
+    let skip = Actions {
+        cancel: true,
+        ..Default::default()
+    };
+    for _ in 0..600 {
+        c.update(&skip, t::TICK_DT, w);
+        if c.is_done() {
+            return;
+        }
+    }
+    panic!("장면이 건너뛰어지지 않았다");
 }
 
 /// 줄다리(0440): 풀린 기록으로 지은 고개 — 할배는 다리 한끝(`6`)에 앉아 있고 다리는 놓여 있다. 곁에 서면 B-7이 한 번, 토막을 넘긴
