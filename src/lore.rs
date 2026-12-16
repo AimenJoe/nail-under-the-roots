@@ -198,7 +198,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 45] = [
+pub const STANDS: [Stand; 46] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -446,7 +446,14 @@ pub const STANDS: [Stand; 45] = [
         who: Folk::Rami,
         site: BEYOND,
         mark: 'L',
-        here: |l| l.stage("gather") >= Stage::Doing,
+        here: |l| l.stage("gather") >= Stage::Doing && l.stage("warden") != Stage::Done,
+    },
+    // 줄다리(B-7, 0440): 할배가 풀리면 라미는 지도판을 들고 바람 고개의 다리 곁(`8`)으로 — 할배 맞은편.
+    Stand {
+        who: Folk::Rami,
+        site: BEYOND,
+        mark: BRIDGE_RAMI_MARK,
+        here: |l| l.stage("warden") == Stage::Done,
     },
     Stand {
         who: Folk::Doto,
@@ -787,6 +794,14 @@ pub fn record_lift_part(p: &mut Profile, n: u8) -> bool {
     ventures::stage(p, "lift") == Stage::Doing && ventures::pass_part(p, "lift", n)
 }
 
+/// 바람 고개의 줄다리 곁에 선 라미의 자리(0440, 바람 고개 지도에만 있다).
+pub const BRIDGE_RAMI_MARK: char = '8';
+
+/// 줄다리(0440)의 토막을 적는다 — `bridge`를 하는 중일 때만(B-7을 보면 1).
+pub fn record_bridge_part(p: &mut Profile, n: u8) -> bool {
+    ventures::stage(p, "bridge") == Stage::Doing && ventures::pass_part(p, "bridge", n)
+}
+
 /// 새 승강대가 오르내리나(`lift` 끝 — `regions.md` 수관 마을 "풀린 뒤"): 그 뒤 까치 내외는 꼭대기 둥지를 비우고 가지 층
 /// 승강대 곁에, 윗마을의 세 쪽은 광장에서 승강대 앞으로 옮겨 같이 바구니를 기다린다(0413).
 pub fn lift_running(l: &Lore) -> bool {
@@ -875,6 +890,8 @@ pub struct Lore {
     yards: u8,
     /// 새 승강대(M6 `lift`, 0411)에서 넘긴 토막 수 — 1이면 첫 오름을 지켜 냈다(꼭대기로).
     lift: u8,
+    /// 줄다리(M8 `bridge`, 0440)에서 넘긴 토막 수 — 1이면 다리 한끝의 B-7을 봤다.
+    bridge: u8,
     /// 돌아온 길머리(W-9, 0374)를 봤다 · 오늘 물문지기가 다루다.
     water_home: bool,
     /// 돌아온 길머리(C-8, 0414)를 봤다.
@@ -915,6 +932,7 @@ impl Lore {
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
         l.lift = ventures::part(p, "lift");
+        l.bridge = ventures::part(p, "bridge");
         l.water_home = p.flag(WATER_HOME_KEY);
         l.canopy_home = p.flag(CANOPY_HOME_KEY);
         l.garden_home = p.flag(GARDEN_HOME_KEY);
@@ -956,6 +974,11 @@ impl Lore {
     /// 새 승강대에서 넘긴 토막 수(0 = 바구니에 오르기 전, 1 = 첫 오름을 지켜 냈다 — 꼭대기로, 0411).
     pub fn lift_part(&self) -> u8 {
         self.lift
+    }
+
+    /// 줄다리에서 넘긴 토막 수(0 = 다리 한끝의 할배에게 아직, 1 = B-7을 봤다 — 건너가면 B-8, 0440).
+    pub fn bridge_part(&self) -> u8 {
+        self.bridge
     }
 
     /// 나루 지키기에서 넘긴 토막 수(0 = 선착의 짐부터, 1 = 떠내려가는 배부터, 2 = 섬의 구멍부터).
@@ -1658,5 +1681,35 @@ mod tests {
         assert_eq!(meet(Folk::Miru, Some(WATER), &l), Meet::MiruChat);
         let open: Vec<usize> = unread_at(WATER, &l).map(|(i, _)| i).collect();
         assert_eq!(open, DRY.to_vec());
+    }
+
+    /// 줄다리(0440): `bridge`는 `warden` 뒤 — 할배가 풀리면 라미가 야영(`L`)을 떠나 다리 곁(`8`)에 선다. 토막은 하는 중에만 적힌다.
+    #[test]
+    fn the_bridge_follows_the_warden_and_rami_moves_to_it() {
+        let mut p = Profile::default();
+        for id in ["stone", "offmap", "caught", "gather"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        let rami = |p: &Profile| {
+            stands_at(BEYOND, &Lore::of(p))
+                .filter(|s| s.0 == Folk::Rami)
+                .map(|s| s.1)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rami(&p), vec!['L']);
+        let bridge = ventures::get("bridge").unwrap();
+        assert_eq!(bridge.after, Some("warden"));
+        assert!(!record_bridge_part(&mut p, 1), "시작 전엔 안 적힌다");
+        let warden = ventures::get("warden").unwrap();
+        ventures::start(&mut p, warden);
+        ventures::finish(&mut p, warden);
+        assert_eq!(rami(&p), vec![BRIDGE_RAMI_MARK], "다리 곁으로");
+        assert!(ventures::start(&mut p, bridge));
+        assert_eq!(Lore::of(&p).bridge_part(), 0);
+        assert!(record_bridge_part(&mut p, 1));
+        assert!(!record_bridge_part(&mut p, 1), "한 번");
+        assert_eq!(Lore::of(&p).bridge_part(), 1);
     }
 }

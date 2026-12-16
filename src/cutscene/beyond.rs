@@ -272,7 +272,110 @@ pub fn warden_end(w: &World) -> Cutscene {
             s(Mori, H, |s| s.warden_tie4),
             pan(Some(at), 1.2),
             n(|s| s.warden_end_n),
+            // 줄다리(0440): 어두워진 동안 할배가 다리 한끝으로 가 앉는다 — 밝아지면 세 줄이 다리가 되어 있다.
+            Beat::Do(Step::Fade {
+                to_clear: false,
+                secs: 0.6,
+            }),
+            Beat::Do(Step::Cue {
+                cue: Cue::WardenSeat,
+                at,
+            }),
+            pan(Some(bridge_mid(w).unwrap_or(at)), 0.01),
+            Beat::Do(Step::Fade {
+                to_clear: true,
+                secs: 0.8,
+            }),
+            Beat::Do(Step::Wait(0.6)),
             pan(None, 1.0),
+        ],
+    )
+}
+
+/// 줄다리 한가운데(다리 한끝 `6`과 맞은편 끝 `7` 사이 — 없으면 `None`).
+fn bridge_mid(w: &World) -> Option<Vec2> {
+    let a = w.wild_mark(crate::wild::WARDEN_SEAT)?;
+    let b = w.wild_mark(crate::wild::BRIDGE_END)?;
+    Some((a + b) * 0.5)
+}
+
+/// B-7(0440): 줄다리 한끝. 파수자가 매듭 끈을 쥐고 앉아 있다 — "넘어간 걸 세신 거예요. 이제 넘어온 것도 세면 돼요."
+pub fn bridge_head(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Nail, Rami, Warden};
+    let at = warden_at(w);
+    let far = w
+        .wild_mark(crate::wild::BRIDGE_END)
+        .unwrap_or(at + vec2(160.0, 0.0));
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: at - w.player.pos,
+            }),
+            pan(Some(at), 0.9),
+            n(|s| s.bridge_n1),
+            s(Warden, N, |s| s.bridge_1),
+            s(Nail, N, |s| s.bridge_2),
+            s(Warden, N, |s| s.bridge_3),
+            // 고개 너머(동쪽)를 본다.
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: vec2(1.0, 0.0),
+            }),
+            pan(Some(far), 1.3),
+            Beat::Do(Step::Wait(0.7)),
+            s(Nail, N, |s| s.bridge_4),
+            s(Nail, N, |s| s.bridge_5),
+            pan(Some(at), 0.9),
+            n(|s| s.bridge_n2),
+            s(Warden, Wo, |s| s.bridge_6),
+            n(|s| s.bridge_n3),
+            s(Rami, N, |s| s.bridge_7),
+            s(Rami, H, |s| s.bridge_8),
+            s(Warden, N, |s| s.bridge_9),
+            s(Rami, H, |s| s.bridge_10),
+            pan(None, 0.8),
+        ],
+    )
+}
+
+/// B-8(0440): 줄다리 위. 고개 너머가 보인다 — 큰 날개 그림자가 지나가고 딱, 한 번. "다녀올게".
+/// 그림 자리: 일러스트 "줄다리 위의 황새"가 오면 날개 그림자 다음에 `Step::Illust`로.
+pub fn bridge_end(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Kongi, Momo, Nail, Popo, Rami};
+    let p = w.player.pos;
+    let beyond = p + vec2(96.0, -24.0);
+    scene(
+        w,
+        vec![
+            Beat::Do(Step::Face {
+                actor: 0,
+                dir: vec2(1.0, 0.0),
+            }),
+            pan(Some(beyond), 1.4),
+            n(|s| s.bridge_end_n1),
+            s(Nail, N, |s| s.bridge_end_1),
+            s(Popo, N, |s| s.bridge_end_2),
+            pan(Some(p), 0.8),
+            Beat::Do(Step::Cue {
+                cue: Cue::Wings,
+                at: p,
+            }),
+            Beat::Do(Step::Wait(1.5)),
+            n(|s| s.bridge_end_n2),
+            s(Momo, N, |s| s.bridge_end_3),
+            s(Rami, H, |s| s.bridge_end_4),
+            s(Popo, Wo, |s| s.bridge_end_5),
+            s(Rami, H, |s| s.bridge_end_6),
+            s(Popo, H, |s| s.bridge_end_7),
+            n(|s| s.bridge_end_n3),
+            s(Kongi, H, |s| s.bridge_end_8),
+            s(Popo, H, |s| s.bridge_end_9),
+            s(Nail, H, |s| s.bridge_end_10),
+            pan(None, 0.8),
         ],
     )
 }

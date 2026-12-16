@@ -43,6 +43,7 @@ impl World {
     /// `gather`를 하는 중에 바람 고개에 들어서면 `Fact::Pass`.
     pub(super) fn beyond_tick(&mut self) {
         use crate::ventures::Stage;
+        self.bridge_tick();
         if self.beyond_told
             || self.adv.place != Place::Wild
             || self.adv.fade.is_some()
@@ -123,6 +124,39 @@ impl World {
 }
 
 impl World {
+    /// 줄다리(0440): 할배가 풀린 뒤(`bridge` 하는 중) 다리 한끝에 앉은 할배 곁에 서면 `BridgeHead`(B-7), B-7 뒤 다리를 건너
+    /// 맞은편 끝에 발로 서면 `BridgeEnd`(B-8). 이 월드에서 한 번씩.
+    fn bridge_tick(&mut self) {
+        use crate::ventures::Stage;
+        if self.adv.region != Some(wild::PASS)
+            || self.adv.place != Place::Wild
+            || self.adv.fade.is_some()
+            || !self.player.is_alive()
+            || self.adv.lore.stage("bridge") != Stage::Doing
+        {
+            return;
+        }
+        let p = self.player.pos;
+        let part = self.adv.lore.bridge_part();
+        if part == 0 && self.bridge_told == 0 {
+            let near = self
+                .wild_mark(wild::WARDEN_SEAT)
+                .is_some_and(|q| q.distance(p) < t::BRIDGE_HEAD_R);
+            if near {
+                self.bridge_told = 1;
+                self.adv.events.push(crate::adventure::AdvEvent::BridgeHead);
+            }
+        } else if part >= 1 && self.bridge_told < 2 && self.player.on_foot() {
+            let near = self
+                .wild_mark(wild::BRIDGE_END)
+                .is_some_and(|q| q.distance(p) < t::BRIDGE_END_R);
+            if near {
+                self.bridge_told = 2;
+                self.adv.events.push(crate::adventure::AdvEvent::BridgeEnd);
+            }
+        }
+    }
+
     /// 줄지기 거미의 줄에 맞았다(0434): 다치지 않고 `ROPE_BIND` 동안 발이 묶인다(흰 실 매듭이 줄인다) — 걷지도 피하지도
     /// 못하고 휘두르기·받아치기는 된다, 특기로 끊는다(`Player::start_special`). 이미 묶였으면 다시 묶지 않는다.
     /// 줄 다리·허공 위에서는 묶지 않는다 — 묶이는 시간이 바람 틈보다 길어 반드시 떨어지기 때문이다(줄은 튕겨 나가기만).

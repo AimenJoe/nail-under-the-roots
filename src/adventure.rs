@@ -194,6 +194,10 @@ pub enum AdvEvent {
     BeyondArrive,
     /// 첫 줄을 건넌 뒤 가운데 띠의 고치 셋 곁에 섰다(B-2, 0433 — `caught`는 아직): 앱이 `caught`를 시작하고 장면을 튼다.
     BeyondCaught,
+    /// 줄다리 한끝에 앉은 할배 곁에 섰다(B-7, 0440 — `bridge` 첫 토막): 앱이 토막을 적고 장면을 튼다.
+    BridgeHead,
+    /// 줄다리를 건너 맞은편 끝에 섰다(B-8, 0440 — B-7 뒤): 앱이 `bridge`를 끝내고 장면을 튼다.
+    BridgeEnd,
     /// 뜰 셋(0418): 볕 드는 뜰의 잠든 화단을 깨웠다·뜰 하나를 끝냈다 — 기록 비트(`vines::YARD_*`·`SUN_BED_BIT + i`).
     /// 앱이 `lore::record_yard`로 적고 한마디·장면을 튼다.
     GardenYard(u8),

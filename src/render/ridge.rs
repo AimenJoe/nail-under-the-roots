@@ -60,6 +60,10 @@ pub(super) fn draw_ridge_ground(w: &World) {
             w.time,
         );
     }
+    // 줄다리(0440): 할배가 풀린 뒤 동쪽 허공에 놓인 판자 다리.
+    if let Some(p) = w.pass.as_ref().filter(|p| p.calm) {
+        draw_span(&p.span0);
+    }
     // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 아직 줄이 없는 굵은 말뚝.
     if r == wild::PASS {
         for m in crate::lore::POST_MARKS {
@@ -67,6 +71,61 @@ pub(super) fn draw_ridge_ground(w: &World) {
                 draw_post(c.x, c.y);
             }
         }
+    }
+}
+
+/// 판자.
+const PLANK: Color = Color::new(0.66, 0.50, 0.33, 1.0);
+const PLANK_HI: Color = Color::new(0.78, 0.62, 0.43, 1.0);
+const PLANK_LO: Color = Color::new(0.45, 0.33, 0.22, 1.0);
+
+/// 줄다리(0440 — 할배의 세 줄로 엮은 판자 다리): 칸 한가운데들(`Pass::span0`)이 덮는 네모에 가로로 판자를 깔고, 위·아래 가장자리에
+/// 굵은 난간 줄 둘, 판자 밑을 받치는 가운데 줄 하나. 판자 사이 틈으로 안개가 보인다. 가운데가 조금 처진다. 다 불투명한 색.
+fn draw_span(cells: &[Vec2]) {
+    if cells.is_empty() {
+        return;
+    }
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for c in cells {
+        x0 = x0.min(c.x - 8.0);
+        x1 = x1.max(c.x + 8.0);
+        y0 = y0.min(c.y - 8.0);
+        y1 = y1.max(c.y + 8.0);
+    }
+    // 판자 끝은 양쪽 바위에 4px씩 걸친다.
+    let (x0, x1) = (x0 - 4.0, x1 + 4.0);
+    let len = x1 - x0;
+    let sag = |x: f32| ((x - x0) / len * std::f32::consts::PI).sin() * SAG;
+    // 밑 안개의 그림자(다리 아래로 떨어진다).
+    let mut x = x0;
+    while x < x1 {
+        let dy = sag(x).round();
+        draw_rectangle(x, y1 + 6.0 + dy, 3.0, 3.0, ROPE_SHADE);
+        x += 4.0;
+    }
+    // 가운데 받침 줄.
+    let mid = ((y0 + y1) * 0.5).round();
+    draw_thick_rope(vec2(x0, mid + 2.0), vec2(x1, mid + 2.0), SAG);
+    // 판자: 3px 너비 + 1px 틈, 둘레 2px 안쪽까지(가장자리는 난간 줄 자리).
+    let mut x = x0;
+    let mut k = 0;
+    while x + 3.0 <= x1 {
+        let dy = sag(x).round();
+        let (top, h) = (y0 + 2.0 + dy, y1 - y0 - 4.0);
+        // 판자마다 길이가 조금씩 다르다.
+        let jag = [0.0, 1.0, 0.0, 2.0, 1.0][k % 5];
+        draw_rectangle(x, top + jag, 3.0, h - jag, PLANK);
+        draw_rectangle(x, top + jag, 3.0, 1.0, PLANK_HI);
+        draw_rectangle(x + 2.0, top + jag + 1.0, 1.0, h - jag - 1.0, PLANK_LO);
+        draw_rectangle(x, top + h - 1.0, 3.0, 1.0, PLANK_LO);
+        x += 4.0;
+        k += 1;
+    }
+    // 난간 줄 둘(위·아래 가장자리)과 양 끝 말뚝.
+    for y in [y0 + 1.0, y1 - 2.0] {
+        draw_thick_rope(vec2(x0, y), vec2(x1, y), SAG);
+        draw_stake(x0, y);
+        draw_stake(x1, y);
     }
 }
 

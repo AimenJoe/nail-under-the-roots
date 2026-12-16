@@ -365,6 +365,8 @@ impl App {
                 AdvEvent::GardenArrive => self.garden_arrive(),
                 AdvEvent::BeyondArrive => self.beyond_arrive(),
                 AdvEvent::BeyondCaught => self.beyond_caught(),
+                AdvEvent::BridgeHead => self.bridge_head(),
+                AdvEvent::BridgeEnd => self.bridge_end(),
                 AdvEvent::GardenYard(bit) => self.garden_yard(bit),
                 AdvEvent::CanopyPlaza => self.canopy_plaza(),
                 // 나룻배로 댈 곳에 내렸다(0369): 발자국 "다섯 말뚝"의 기록.

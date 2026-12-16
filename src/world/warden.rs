@@ -81,10 +81,25 @@ impl World {
             p.held = false;
             p.throw = None;
         }
+        // 줄다리(0440)도 풀린 기록이면 놓인 채.
+        self.warden_air();
+    }
+
+    /// 풀린 할배가 줄다리 한끝(지도 글자 `6`)에 앉는다(B-6 끝 `Cue::WardenSeat` · 풀린 기록으로 지은 월드의 `sync_keeper`, 0440).
+    /// 줄다리 쪽(동쪽)을 본다.
+    pub(crate) fn seat_warden(&mut self) {
+        let Some(at) = self.wild_mark(crate::wild::WARDEN_SEAT) else {
+            return;
+        };
+        let Some(i) = self.warden_index() else { return };
+        let e = &mut self.enemies[i];
+        e.pos = at;
+        e.prev_pos = at;
+        e.facing = vec2(1.0, 0.0);
     }
 
     /// 끊기고 걸린 줄대로 허공·줄 칸을 다시 놓는다.
-    fn warden_air(&mut self) {
+    pub(super) fn warden_air(&mut self) {
         if let Some(p) = self.pass.as_ref() {
             let (air, bridges) = p.air_and_bridges();
             self.room.set_air(air, bridges);
@@ -333,6 +348,8 @@ impl World {
             self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
             if n >= crate::warden::HANGS {
                 p.calm = true;
+                // 셋째 줄이 걸리는 순간 줄이 다리가 된다(B-6 → 0440 줄다리).
+                self.warden_air();
                 self.adv.events.push(AdvEvent::Venture(Fact::KeeperCalm));
                 if let Some(r) = self.adv.region {
                     self.adv.facts.push((r, Fact::KeeperCalm));

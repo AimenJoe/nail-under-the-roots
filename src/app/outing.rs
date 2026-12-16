@@ -268,7 +268,12 @@ impl App {
             self.play(cutscene::garden_jay_end(&self.world));
         }
         // 셋째 줄을 말뚝에 걸었다(B-6 끝, 0437): 까치 내외가 줄 끝을 물고 올라가고, 줄이 다리가 된다. 여기가 이어하기 자리다.
+        // 그 뒤엔 줄다리(`bridge`, 0440)가 바로 열린다 — 장면 끝에 할배가 다리 한끝에 가 앉는다.
         if v.id == "warden" {
+            if let Some(b) = crate::ventures::get("bridge") {
+                crate::ventures::start(&mut self.profile, b);
+                self.sync_lore();
+            }
             self.save_progress(true);
             self.play(cutscene::beyond_warden_end(&self.world));
         }
@@ -365,6 +370,31 @@ impl App {
         self.sync_lore();
         self.save_progress(true);
         self.play(cutscene::beyond_caught(&self.world));
+    }
+
+    /// 줄다리 한끝의 할배 곁에 섰다(B-7, 0440): 첫 토막을 적고 장면을 튼다 — "넘어간 걸 세신 거예요".
+    pub(super) fn bridge_head(&mut self) {
+        if !crate::lore::record_bridge_part(&mut self.profile, 1) {
+            return;
+        }
+        self.sync_lore();
+        self.save_progress(true);
+        self.play(cutscene::beyond_bridge_head(&self.world));
+    }
+
+    /// 줄다리를 건넜다(B-8, 0440): `bridge`를 끝내고 다리 위 장면을 튼다 — 고개 너머를 보고, 큰 날개 그림자가 지나간다.
+    /// 마을로 돌아가는 맺음은 E-1에서.
+    pub(super) fn bridge_end(&mut self) {
+        let Some(v) = crate::ventures::get("bridge") else {
+            return;
+        };
+        if crate::ventures::stage(&self.profile, "bridge") != crate::ventures::Stage::Doing {
+            return;
+        }
+        crate::ventures::finish(&mut self.profile, v);
+        self.sync_lore();
+        self.save_progress(true);
+        self.play(cutscene::beyond_bridge_end(&self.world));
     }
 
     /// 가지 층 광장에 닿았다(C-2, 0406): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이

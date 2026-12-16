@@ -198,6 +198,8 @@ impl World {
             wild::cells_of(r.rows, wild::AIR_MARK),
             wild::cells_of(r.rows, wild::BRIDGE_MARK),
         );
+        // 바람 고개(0437·0440): 끊긴 줄·아직 놓이지 않은 줄다리는 허공.
+        w.warden_air();
         w.room.bark = wild::layer_of(Some(region)).is_some_and(|l| l.bark);
         w.room.ridge = wild::is_ridge(Some(region));
         // 줄기 속(옛 속길)의 벽은 숲이 아니라 나무 속 — 1장 굴처럼 그린 벽으로(숲 가장자리 나무도 세우지 않는다).
@@ -2169,6 +2171,14 @@ impl World {
                         g.calm = true;
                         g.told = true;
                     }
+                }
+            }
+            // 조청 할배(0440)는 줄다리 한끝(`6`)에 앉아 다리 쪽을 본다.
+            if calm && kind == Kind::Warden {
+                if let Some(at) = self.wild_mark(wild::WARDEN_SEAT) {
+                    e.pos = at;
+                    e.prev_pos = at;
+                    e.facing = vec2(1.0, 0.0);
                 }
             }
             self.enemies.push(e);

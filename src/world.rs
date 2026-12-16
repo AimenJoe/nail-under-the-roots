@@ -335,6 +335,9 @@ pub struct World {
     pub ridge_ledge: Option<Vec2>,
     /// 바람 너머의 사건 알림(B-1 닿음 · 첫 줄 건넘, 0432)을 이 월드에서 이미 냈다 — 앱이 기록을 적기 전에 다시 알리지 않게.
     pub beyond_told: bool,
+    /// 줄다리(0440)의 장면 알림을 이 월드에서 몇째까지 냈나(1 = B-7 `BridgeHead`, 2 = B-8 `BridgeEnd`) — `beyond_told`와 따로라
+    /// 같은 월드에서 B-7 다음 B-8이 열린다.
+    pub bridge_told: u8,
     /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
     pub canopy_told: bool,
     /// 이 월드에서 `CanopyPlaza`를 냈다(C-2, 0406 — 한 번만).
@@ -541,6 +544,7 @@ impl World {
             air_fall: None,
             ridge_ledge: None,
             beyond_told: false,
+            bridge_told: 0,
             canopy_told: false,
             plaza_told: false,
             bell_rung: f32::NEG_INFINITY,

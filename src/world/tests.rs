@@ -6167,3 +6167,102 @@ fn qab4_joiners_in_phase_three() {
     assert!(!w.room.over_air(c.pos), "허공에 떠 있지 않다: {:?}", c.pos);
     assert!(c.pos.distance(edge) < 24.0, "곁에 있다");
 }
+
+/// 줄다리(0440): 지을 때 다리 칸은 허공이고, 셋째 줄을 거는 순간 밟는 다리가 된다(바람이 불지 않는 칸).
+#[test]
+fn bridge_span_opens_when_the_third_rope_is_hung() {
+    use crate::input::Actions;
+    let (mut w, _) = warden_world(true, Some(1));
+    let span = w.pass.as_ref().unwrap().span0.clone();
+    assert!(span.len() >= 16);
+    assert!(span.iter().all(|c| w.room.over_air(*c)), "풀리기 전엔 허공");
+    let i = warden_at(&w);
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    w.tick(&Actions::default());
+    assert_eq!(w.pass.as_ref().unwrap().phase, 4);
+    {
+        let p = w.pass.as_mut().unwrap();
+        p.hung = crate::warden::HANGS - 1;
+        p.held = true;
+    }
+    let post = w
+        .wild_mark(crate::lore::POST_MARKS[(crate::warden::HANGS - 1) as usize])
+        .unwrap();
+    w.player.pos = post + vec2(10.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    w.player.state = crate::player::State::Free;
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+        if w.pass.as_ref().unwrap().calm {
+            break;
+        }
+    }
+    assert!(w.pass.as_ref().unwrap().calm);
+    assert!(
+        span.iter()
+            .all(|c| w.room.over_bridge(*c) && !w.room.over_air(*c)),
+        "셋째 줄을 걸면 다리"
+    );
+}
+
+/// 줄다리(0440): 풀린 기록으로 지은 고개 — 할배는 다리 한끝(`6`)에 앉아 있고 다리는 놓여 있다. 곁에 서면 B-7이 한 번, 토막을 넘긴
+/// 뒤 다리를 걸어 건너도 떨어지지 않고, 맞은편 끝(`7`)에 서면 B-8이 한 번.
+#[test]
+fn calm_warden_sits_at_the_bridge_head_and_the_bridge_scenes_fire() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    use crate::ventures;
+    let mut p = gather_profile(ventures::Stage::Done);
+    for id in ["warden", "bridge"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        if id == "warden" {
+            ventures::finish(&mut p, v);
+        }
+    }
+    let mut w = World::wild(crate::wild::PASS, Some('O'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.tick(&Actions::default());
+    let seat = w.wild_mark(crate::wild::WARDEN_SEAT).unwrap();
+    let i = warden_at(&w);
+    assert_eq!(w.enemies[i].pos, seat, "다리 한끝에 앉았다");
+    assert!(w.enemies[i].spent);
+    let span = w.pass.as_ref().unwrap().span0.clone();
+    assert!(span.iter().all(|c| w.room.over_bridge(*c)), "다리가 놓였다");
+    assert!(!w.adv.events.contains(&AdvEvent::BridgeHead), "멀면 아직");
+    // B-7.
+    w.player.pos = seat + vec2(0.0, 24.0);
+    w.player.prev_pos = w.player.pos;
+    w.tick(&Actions::default());
+    assert!(w.adv.events.contains(&AdvEvent::BridgeHead));
+    w.adv.events.clear();
+    w.tick(&Actions::default());
+    assert!(!w.adv.events.contains(&AdvEvent::BridgeHead), "한 번");
+    // 토막을 넘기고(앱) 다리를 건넌다.
+    assert!(crate::lore::record_bridge_part(&mut p, 1));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    let end = w.wild_mark(crate::wild::BRIDGE_END).unwrap();
+    let y = span.iter().map(|c| c.y).sum::<f32>() / span.len() as f32;
+    let x0 = span.iter().map(|c| c.x).fold(f32::MAX, f32::min);
+    w.player.pos = vec2(x0 - 16.0, y);
+    w.player.prev_pos = w.player.pos;
+    let walk = Actions {
+        move_dir: vec2(1.0, 0.0),
+        ..Default::default()
+    };
+    let mut fired = false;
+    for _ in 0..(6.0 / t::TICK_DT) as usize {
+        w.tick(&walk);
+        assert!(
+            w.air_fall.is_none(),
+            "다리 위에서 떨어지지 않는다: {:?}",
+            w.player.pos
+        );
+        if w.adv.events.contains(&AdvEvent::BridgeEnd) {
+            fired = true;
+            break;
+        }
+    }
+    assert!(fired, "맞은편 끝에서 B-8 ({:?} → {:?})", w.player.pos, end);
+}

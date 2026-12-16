@@ -19,9 +19,10 @@ mod hill;
 mod prologue;
 mod water;
 pub use beyond::{
-    caught as beyond_caught, crossed as beyond_crossed, freed as beyond_freed,
-    gather as beyond_gather, gathered as beyond_gathered, momo_chat as beyond_momo_chat,
-    offmap as beyond_offmap, warden_beat as beyond_warden_beat, warden_end as beyond_warden_end,
+    bridge_end as beyond_bridge_end, bridge_head as beyond_bridge_head, caught as beyond_caught,
+    crossed as beyond_crossed, freed as beyond_freed, gather as beyond_gather,
+    gathered as beyond_gathered, momo_chat as beyond_momo_chat, offmap as beyond_offmap,
+    warden_beat as beyond_warden_beat, warden_end as beyond_warden_end,
     warden_open as beyond_warden_open,
 };
 pub use canopy::{

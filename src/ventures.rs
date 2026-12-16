@@ -52,7 +52,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 26] = [
+pub const VENTURES: [Venture; 27] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -322,6 +322,17 @@ pub const VENTURES: [Venture; 26] = [
         after: Some("gather"),
         ends: Some(Fact::KeeperCalm),
         keeper: true,
+        reveals: &[],
+        opens: &[],
+    },
+    // 줄다리(B-7·B-8, 0440): 할배가 풀리면 시작 — 다리 한끝에 앉은 할배에게 다가가면 B-7(토막 1), 다리를 건너 맞은편 끝에
+    // 서면 B-8로 끝(앱이 끝낸다 — 끝나는 일이 따로 없다). 마을로 돌아가는 맺음은 E-1.
+    Venture {
+        id: "bridge",
+        site: BEYOND,
+        after: Some("warden"),
+        ends: None,
+        keeper: false,
         reveals: &[],
         opens: &[],
     },

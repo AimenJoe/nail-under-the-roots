@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 187] = [
+pub const LIST: [Entry; 189] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1539,6 +1539,20 @@ pub const LIST: [Entry; 187] = [
         scenario: Scenario::Ch2Warden(1),
         prep: Some(prep_c2_warden_doing),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 줄다리 한끝(B-7)",
+        desc: "할배가 풀린 기록(warden 끝, bridge 하는 중)으로 바람 고개 동쪽 섬 남쪽 말뚝 곁에서(0440). 섬 동쪽 허공에 판자 다리(줄다리)가 놓여 있고, 그 한끝에 할배가 매듭 끈을 쥐고 앉아 다리 쪽을 본다 — 맞은편엔 라미. 할배 곁에 가면 B-7('내 줄로 길을 내었구나' … 라미 '넘어간 걸 세신 거예요. 이제 넘어온 것도 세면 돼요'). 확인: 다리가 '건널 수 있는 길'로 읽히는지(바람은 안 분다), 할배·라미가 다리 곁에 서 있는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('O')),
+        prep: Some(prep_c2_bridge_doing),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 줄다리 위(B-8)",
+        desc: "B-7을 본 기록으로 바람 고개 동쪽 섬에서(0440). 줄다리를 건너 맞은편 바위(다리 끝)에 서면 B-8 — 고개 너머의 들과 연기, '오늘은 말고. 보기만 하자', 큰 날개 그림자가 땅을 가로지르고 딱 한 번, 라미 '…다녀올게요', 콩이 '…이건 뛰어도 돼'. 끝나면 bridge 끝(마을로 가는 맺음 E-1은 다음 조각). 확인: 날개 그림자가 황새로 읽히는지, 다리 끝이 어딘지 찾기 쉬운지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('5')),
+        prep: Some(prep_c2_bridge_head),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -2003,6 +2017,23 @@ fn prep_c2_gather_done(p: &mut crate::profile::Profile) {
 fn prep_c2_warden_doing(p: &mut crate::profile::Profile) {
     prep_c2_gather_done(p);
     crate::lore::record_keeper_near(p, Some(crate::atlas::BEYOND));
+}
+
+/// 줄다리 한끝(B-7, 0440) 확인: 할배가 풀린 기록 — `bridge` 하는 중, 첫 토막은 아직.
+fn prep_c2_bridge_doing(p: &mut crate::profile::Profile) {
+    prep_c2_warden_doing(p);
+    if let Some(v) = crate::ventures::get("warden") {
+        crate::ventures::finish(p, v);
+    }
+    if let Some(v) = crate::ventures::get("bridge") {
+        crate::ventures::start(p, v);
+    }
+}
+
+/// 줄다리 위(B-8, 0440) 확인: B-7을 본 기록(첫 토막 넘김) — 다리를 건너면 B-8.
+fn prep_c2_bridge_head(p: &mut crate::profile::Profile) {
+    prep_c2_bridge_doing(p);
+    crate::lore::record_bridge_part(p, 1);
 }
 
 /// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.

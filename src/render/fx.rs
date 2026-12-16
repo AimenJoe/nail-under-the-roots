@@ -1571,6 +1571,66 @@ pub(super) fn draw_cloud(c: &world::Cloud, time: f32) {
     }
 }
 
+/// B-8의 큰 날개 그림자(0440): 동쪽으로 나는 황새를 땅에서 본 꼴 — 곧게 뻗은 목·부리, 위아래로 편 날개, 뒤로 뻗은 다리.
+/// 한 칸 = `WING_CELL`px. 반투명 그림자가 겹쳐 짙어지지 않게 줄마다 이어진 칸을 네모 하나로 그린다.
+const WING_SHADOW: [&str; 15] = [
+    "      #               ",
+    "      ##              ",
+    "      ###             ",
+    "      ####            ",
+    "      #####           ",
+    "     ######           ",
+    "     #######          ",
+    "############ #########",
+    "     #######          ",
+    "     ######           ",
+    "      #####           ",
+    "      ####            ",
+    "      ###             ",
+    "      ##              ",
+    "      #               ",
+];
+
+const WING_CELL: f32 = 3.0;
+
+fn draw_wing_shadow(pos: Vec2, p: f32) {
+    // 나타나고 사라질 때만 옅게 — 땅 그림자는 다른 그림자와 같은 색.
+    let a = (p / 0.15).min((1.0 - p) / 0.15).clamp(0.0, 1.0);
+    let c = Color::new(
+        SHADOW_SOFT.r,
+        SHADOW_SOFT.g,
+        SHADOW_SOFT.b,
+        SHADOW_SOFT.a * a,
+    );
+    // 날갯짓: 날개 끝 두 줄이 번갈아 접힌다.
+    let fold = (p * 6.0).fract() > 0.5;
+    let h = WING_SHADOW.len() as f32;
+    for (y, row) in WING_SHADOW.iter().enumerate() {
+        if fold && (y < 2 || y + 2 >= WING_SHADOW.len()) {
+            continue;
+        }
+        let b = row.as_bytes();
+        let mut x = 0;
+        while x < b.len() {
+            if b[x] != b'#' {
+                x += 1;
+                continue;
+            }
+            let x0 = x;
+            while x < b.len() && b[x] == b'#' {
+                x += 1;
+            }
+            draw_rectangle(
+                pos.x + (x0 as f32 - 11.0) * WING_CELL,
+                pos.y + (y as f32 - h / 2.0) * WING_CELL,
+                (x - x0) as f32 * WING_CELL,
+                WING_CELL,
+                c,
+            );
+        }
+    }
+}
+
 pub(super) fn draw_fx(w: &World) {
     for f in &w.juice.fx {
         let p = (f.time / f.dur).clamp(0.0, 1.0);
@@ -1646,6 +1706,7 @@ pub(super) fn draw_fx(w: &World) {
             FxKind::Wreck { .. } => {}
             // 화면 굽힘은 올리는 패스가(`render/shock.rs`).
             FxKind::Shock { .. } => {}
+            FxKind::Wing => draw_wing_shadow(pos, p),
             // 벤 풀잎: 길쭉한 세 점이 돈다(눕기·비스듬·서기). 땅에 닿으면 누운 채 옅어진다. 바닥엔 작은 그림자.
             FxKind::Blade { color, z, turn, .. } => {
                 let a = if p > 0.7 { (1.0 - p) / 0.3 } else { 1.0 };

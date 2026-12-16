@@ -58,6 +58,8 @@ pub struct Pass {
     /// 지도의 허공·줄 칸(처음 그대로) — 끊긴 줄을 허공으로 바꾸고 되돌릴 때 이것에서 다시 짓는다.
     pub air0: Vec<Vec2>,
     pub bridges0: Vec<Vec2>,
+    /// 고개 너머로 놓이는 줄다리 칸(`wild::SPAN_MARK`, 0440) — 다 걸기 전엔 허공, 다 걸면(`calm`) 다리.
+    pub span0: Vec<Vec2>,
     /// 지금 단계(1..=3, 4 = 끝 — 받아서 건다). 0이면 아직 싸움 전.
     pub phase: u8,
     /// 다음 줄을 끊으러 가기까지.
@@ -111,6 +113,7 @@ impl Pass {
             strands,
             air0: crate::wild::cells_of(rows, crate::wild::AIR_MARK),
             bridges0: crate::wild::cells_of(rows, crate::wild::BRIDGE_MARK),
+            span0: crate::wild::cells_of(rows, crate::wild::SPAN_MARK),
             phase: 0,
             cut_cd: t::WARDEN_CUT_FIRST,
             joined: 0,
@@ -124,7 +127,7 @@ impl Pass {
         })
     }
 
-    /// 지금 허공·줄 칸: 끊긴 줄의 칸은 허공으로.
+    /// 지금 허공·줄 칸: 끊긴 줄의 칸은 허공으로. 줄다리 칸은 다 걸기 전엔 허공, 다 걸면 다리(0440).
     pub fn air_and_bridges(&self) -> (Vec<Vec2>, Vec<Vec2>) {
         let cut: Vec<Vec2> = self
             .strands
@@ -134,12 +137,17 @@ impl Pass {
             .collect();
         let mut air = self.air0.clone();
         air.extend(cut.iter().copied());
-        let bridges = self
+        let mut bridges: Vec<Vec2> = self
             .bridges0
             .iter()
             .copied()
             .filter(|c| !cut.contains(c))
             .collect();
+        if self.calm {
+            bridges.extend(self.span0.iter().copied());
+        } else {
+            air.extend(self.span0.iter().copied());
+        }
         (air, bridges)
     }
 
@@ -332,6 +340,29 @@ mod tests {
     }
 
     #[test]
+    fn the_span_is_air_until_the_three_ropes_are_hung() {
+        let mut p = pass();
+        assert!(p.span0.len() >= 16, "고개 너머로 두 칸 너비 다리");
+        let (air, bridges) = p.air_and_bridges();
+        assert!(p
+            .span0
+            .iter()
+            .all(|c| air.contains(c) && !bridges.contains(c)));
+        p.calm = true;
+        let (air, bridges) = p.air_and_bridges();
+        assert!(p
+            .span0
+            .iter()
+            .all(|c| bridges.contains(c) && !air.contains(c)));
+        // 줄다리는 할배가 끊는 줄이 아니다.
+        assert_eq!(p.strands.len(), 3);
+        assert!(p
+            .strands
+            .iter()
+            .all(|s| s.cells.iter().all(|c| !p.span0.contains(c))));
+    }
+
+    #[test]
     fn phases_follow_thirds_of_the_health() {
         let m = t::WARDEN_HP;
         assert_eq!(phase_of(m, m), 1);
@@ -344,7 +375,8 @@ mod tests {
     #[test]
     fn cut_strands_turn_to_air_and_come_back() {
         let mut p = pass();
-        let all_air = p.air0.len();
+        // 줄다리 칸(0440)도 풀리기 전엔 허공.
+        let all_air = p.air0.len() + p.span0.len();
         p.enter(1);
         p.enter(2);
         assert!(
