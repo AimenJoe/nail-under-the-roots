@@ -902,6 +902,26 @@ pub static MANTIS: Species = Species {
     ..BASE
 };
 
+/// 새끼 거미(2장 바람 너머, 0433 · `regions.md` "새끼 거미 — 체력 1, 줄을 타고 내려온다. 털기"): 개미처럼 가볍고 빠르다 —
+/// 떼로 와서 걸린 것들의 줄을 다시 감는다. 그림(`spiderling_v1.png`)이 오기 전에는 작은 거미 시트가 대역.
+pub static SPIDERLING: Species = Species {
+    name: |s| s.mob_spiderling,
+    hp: 1,
+    radius: 4.0,
+    speed: 58.0,
+    trigger: 30.0,
+    windup: 0.3,
+    dash_speed: 170.0,
+    dash_time: 0.14,
+    rest: 0.35,
+    wall_rest: 0.6,
+    glowbugs: (1, 1),
+    seed_chance: 0.02,
+    color: Color::new(0.86, 0.62, 0.28, 1.0),
+    sheet_row: crate::art::SPIDER_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -960,6 +980,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Mari => &MARI,
         Kind::Mori => &MORI,
         Kind::Jay => &JAY,
+        Kind::Spiderling => &SPIDERLING,
     }
 }
 

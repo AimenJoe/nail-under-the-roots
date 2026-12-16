@@ -1375,6 +1375,15 @@ pub const RIDGE_GUST: f32 = 75.0;
 pub const BEYOND_ARRIVE_R: f32 = 40.0;
 /// 첫 줄을 건넜나: 줄 먼 끝 너머 바위 칸 한가운데에서 이만큼(px) 안의 바위에 섰다(줄의 가까운 끝 밖은 일곱 칸 넘게 멀다).
 pub const BEYOND_ACROSS_R: f32 = 40.0;
+/// 줄에 걸린 것들(B-2 `caught`, 0433): 고치 셋 곁 이만큼 안에 처음 서면 장면 — 지키기 시작(`GUARD_START_R`)보다 가까워
+/// 장면이 닫히자마자 지키기가 시작된다.
+pub const BEYOND_CAUGHT_R: f32 = 56.0;
+/// 고치 셋을 푸는 동안(`regions.md` caught "버팀 4, 새끼 거미 떼"): 새끼 거미가 고치에 닿아 실을 다시 감으면 버팀 −1.
+pub const CAUGHT_STURDY: u8 = 4;
+/// 다 푸는 데 걸리는 시간 — 셋째 고치가 이때 열린다(하나는 `CAUGHT_TIME / 3`마다).
+pub const CAUGHT_TIME: f32 = 42.0;
+/// 새끼 거미 물결: (언제, 몇 마리, 그 가운데 털기). 체력 1이라 한 번에 많이, 털기는 반까지(`Guard::due_wave`).
+pub const CAUGHT_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (13.0, 5, 2), (26.0, 6, 3)];
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;

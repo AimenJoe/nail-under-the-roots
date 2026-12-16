@@ -5143,3 +5143,72 @@ fn the_first_rope_opens_beyond_and_crossing_it_ends_offmap() {
     }
     assert_eq!(told(&w, crossed), 1, "맞은편 바위에서 한 번");
 }
+
+/// 줄에 걸린 것들(B-2, 0433): 첫 줄을 건넌 뒤 고치 곁에 서면 장면이 한 번 — `caught`가 시작되면 지키기가 열리고
+/// 새끼 거미가 내려온다. 끝나면(`caught` 끝) 다시 지은 월드에 고치가 없다.
+#[test]
+fn the_cocoons_open_caught_and_spiderlings_come_down() {
+    use crate::adventure::AdvEvent;
+    use crate::enemy::Kind;
+    use crate::input::Actions;
+    use crate::lore::Lore;
+    use crate::ventures;
+    let mut p = crate::profile::Profile::default();
+    for id in ["stone", "offmap"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+    }
+    let mut w = World::wild(crate::wild::CLIMB, Some('3'));
+    w.adv.lore = Lore::of(&p);
+    let told = |w: &World| {
+        w.adv
+            .events
+            .iter()
+            .filter(|x| **x == AdvEvent::BeyondCaught)
+            .count()
+    };
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(told(&w), 0, "가운데 띠 동쪽 끝에선 아직");
+    assert!(
+        w.guard.as_ref().is_some_and(|g| g.clock.is_none()),
+        "고치는 있지만 지키기 전"
+    );
+    let at = w.guard.as_ref().unwrap().at;
+    let stand = at + vec2(t::BEYOND_CAUGHT_R - 8.0, 0.0);
+    w.player.pos = stand;
+    w.player.prev_pos = stand;
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(told(&w), 1, "한 번");
+    assert!(
+        w.guard.as_ref().unwrap().clock.is_none(),
+        "사건이 열리기 전엔 지키기를 시작하지 않는다"
+    );
+    // 앱이 `caught`를 시작한다 — 장면 뒤 그 자리에서 지키기.
+    ventures::start(&mut p, ventures::get("caught").unwrap());
+    w.adv.lore = Lore::of(&p);
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    let g = w.guard.as_ref().unwrap();
+    assert!(g.clock.is_some() && g.whole, "버티는 지키기");
+    assert!(
+        w.enemies.iter().any(|e| e.kind == Kind::Spiderling),
+        "새끼 거미가 내려온다"
+    );
+    assert!(w
+        .enemies
+        .iter()
+        .all(|e| e.kind == Kind::Spiderling && !w.room.over_air(e.pos)));
+    assert_eq!(told(&w), 1, "장면은 한 번");
+    // 끝난 기록으로 다시 지으면 고치(지킬 것)가 없다.
+    ventures::finish(&mut p, ventures::get("caught").unwrap());
+    let mut w = World::wild(crate::wild::CLIMB, Some('3'));
+    w.adv.lore = Lore::of(&p);
+    w.apply_facts();
+    assert!(w.guard.is_none(), "풀린 뒤엔 고치가 없다");
+}

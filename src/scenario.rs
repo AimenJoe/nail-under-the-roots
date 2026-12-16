@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 180] = [
+pub const LIST: [Entry; 181] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1488,6 +1488,13 @@ pub const LIST: [Entry; 180] = [
         scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('1')),
         prep: Some(prep_c2_stone_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 줄에 걸린 것들",
+        desc: "첫 줄을 건넌 기록(offmap 끝)으로 오르막 가운데 띠 서쪽, 고치 셋 바로 곁에서(0433 — 걸어서는 가운데 띠 동쪽 끝에서 둘째 줄을 건너 온다). 말뚝 사이 줄에 매달린 고치 셋 — 서자마자 B-2(걸려 있던 여행자들·포포 '푸는 동안만 버텨!'), 곧 지키기: 새끼 거미가 세 물결로 내려온다(한 대에 쓰러진다). 고치에 닿은 거미는 다시 감아 버팀이 준다. 42초 동안 14초마다 하나씩 풀려 밑에 앉는다 — 버티든 털리든 끝나면 B-2 뒤 장면. 확인: 고치와 풀린 여행자가 읽히는지, 새끼 거미 떼가 억울하지 않은지(내려오는 자리·수), 다시 감기는 것이 줄의 엉킨 가닥으로 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('7')),
+        prep: Some(prep_c2_offmap_done),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1911,6 +1918,15 @@ fn prep_c2_lost_found(p: &mut crate::profile::Profile) {
 fn prep_c2_stone_done(p: &mut crate::profile::Profile) {
     prep_c2_handover_done(p);
     if let Some(v) = crate::ventures::get("stone") {
+        crate::ventures::start(p, v);
+        crate::ventures::finish(p, v);
+    }
+}
+
+/// 줄에 걸린 것들(0433) 확인: 첫 줄을 건넌 기록 — 오르막 가운데 띠의 고치 자리에 닿으면 `caught`가 열린다.
+fn prep_c2_offmap_done(p: &mut crate::profile::Profile) {
+    prep_c2_stone_done(p);
+    if let Some(v) = crate::ventures::get("offmap") {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }

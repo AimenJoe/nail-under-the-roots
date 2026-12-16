@@ -19,7 +19,8 @@ mod hill;
 mod prologue;
 mod water;
 pub use beyond::{
-    crossed as beyond_crossed, momo_chat as beyond_momo_chat, offmap as beyond_offmap,
+    caught as beyond_caught, crossed as beyond_crossed, freed as beyond_freed,
+    momo_chat as beyond_momo_chat, offmap as beyond_offmap,
 };
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
@@ -1102,6 +1103,8 @@ pub enum Speaker {
     Tori,
     /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
     Upper(u8),
+    /// 줄에 걸려 있던 여행자(B-2, 0433 — 0 겨울잠쥐·1 고슴도치·2 들쥐): 몸은 월드가 그린다(고치·코드 그림 대역), 초상화는 없다(색 네모).
+    Traveler(u8),
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1159,6 +1162,9 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
         Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
         Speaker::Tori => story_actor(i18n::s().name_tori, JAY_BUFF),
+        Speaker::Traveler(k) => {
+            story_actor(i18n::s().name_traveler, crate::render::traveler_fur(k))
+        }
         Speaker::Upper(k) => {
             let s = i18n::s();
             let name = match k {

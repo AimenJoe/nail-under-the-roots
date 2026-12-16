@@ -190,6 +190,8 @@ pub enum AdvEvent {
     GardenArrive,
     /// 바람 너머 오르막의 첫 줄 앞에 섰다(B-1, 0432 — 정원을 다 읽었고 `offmap`은 아직): 앱이 `offmap`을 시작하고 장면을 튼다.
     BeyondArrive,
+    /// 첫 줄을 건넌 뒤 가운데 띠의 고치 셋 곁에 섰다(B-2, 0433 — `caught`는 아직): 앱이 `caught`를 시작하고 장면을 튼다.
+    BeyondCaught,
     /// 뜰 셋(0418): 볕 드는 뜰의 잠든 화단을 깨웠다·뜰 하나를 끝냈다 — 기록 비트(`vines::YARD_*`·`SUN_BED_BIT + i`).
     /// 앱이 `lore::record_yard`로 적고 한마디·장면을 튼다.
     GardenYard(u8),

@@ -93,6 +93,184 @@ fn draw_stake(ax: f32, ay: f32) {
     draw_rectangle(x, y + 7.0, 4.0, 1.0, ROPE_LO);
 }
 
+/// 걸려 있던 여행자 셋(B-2, 0433)의 털빛: 겨울잠쥐 살구 · 고슴도치 녹 · 밭쥐 밀. 이름표·말풍선 테두리도 이 색.
+const TRAVELER: [Color; 3] = [
+    Color::new(0.92, 0.66, 0.44, 1.0),
+    Color::new(0.72, 0.36, 0.24, 1.0),
+    Color::new(0.88, 0.76, 0.50, 1.0),
+];
+const TRAVELER_DARK: [Color; 3] = [
+    Color::new(0.66, 0.42, 0.26, 1.0),
+    Color::new(0.46, 0.21, 0.14, 1.0),
+    Color::new(0.62, 0.50, 0.30, 1.0),
+];
+/// 여행자의 밝은 배·주둥이.
+const BELLY: [Color; 3] = [
+    Color::new(0.98, 0.88, 0.72, 1.0),
+    Color::new(0.90, 0.74, 0.58, 1.0),
+    Color::new(0.97, 0.92, 0.76, 1.0),
+];
+/// 고치(거미줄 감개): 몸 · 그늘 · 감은 띠.
+const SILK: Color = Color::new(0.94, 0.91, 0.84, 1.0);
+const SILK_LO: Color = Color::new(0.74, 0.71, 0.66, 1.0);
+const SILK_BAND: Color = Color::new(0.83, 0.80, 0.74, 1.0);
+const SILK_EDGE: Color = Color::new(0.52, 0.49, 0.45, 1.0);
+/// 매달린 고치의 땅 그림자(풀 위 — 불투명한 짙은 풀색).
+const SILK_SHADOW: Color = Color::new(0.24, 0.42, 0.22, 1.0);
+const INK: Color = Color::new(0.16, 0.13, 0.12, 1.0);
+
+/// 여행자 `k`의 털빛(`Speaker::Traveler` 이름표).
+pub fn traveler_fur(k: u8) -> Color {
+    TRAVELER[(k as usize).min(2)]
+}
+
+/// 줄에 걸린 것들(`caught`, 0433): 지킬 것 자리 위에 말뚝 둘 사이로 걸친 줄, 거기 매달린 고치 셋.
+/// 시간이 셋으로 나뉠 때마다 하나씩 풀려(`Guard::freed`) 고치 밑에 여행자가 앉는다. 새끼 거미가 닿아
+/// 다시 감으면(버팀이 줄면) 줄에 거미줄 가닥이 늘고, 막 감긴 동안(`shaken`) 고치가 떤다. 그림이 오기 전의 코드 그림.
+pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
+    const XS: [f32; 3] = [-17.0, 0.0, 17.0];
+    let c = g.at.round();
+    let top = c.y - 26.0;
+    let (x0, x1) = (c.x - 29.0, c.x + 29.0);
+    // 줄(처지게) + 말뚝 둘.
+    for k in 0..=(x1 - x0) as i32 {
+        let t = k as f32 / (x1 - x0);
+        let y = (top + (t * std::f32::consts::PI).sin() * SAG).round();
+        let x = x0 + k as f32;
+        draw_rectangle(x, y - 1.0, 1.0, 1.0, ROPE_HI);
+        draw_rectangle(x, y, 1.0, 1.0, ROPE);
+        if k % 4 == 0 {
+            draw_rectangle(x, y, 1.0, 1.0, ROPE_TWIST);
+        }
+    }
+    draw_stake(x0, top + 3.0);
+    draw_stake(x1, top + 3.0);
+    // 다시 감긴 만큼 줄에 엉킨 거미줄(대각선 가닥).
+    let tangled = g.max.saturating_sub(g.sturdy) as i32;
+    for j in 0..tangled {
+        let x = x0 + 6.0 + j as f32 * 11.0;
+        for d in 0..5 {
+            draw_rectangle(x + d as f32, top + 1.0 + d as f32, 1.0, 1.0, SILK_LO);
+            draw_rectangle(x + 4.0 - d as f32, top + 1.0 + d as f32, 1.0, 1.0, SILK);
+        }
+    }
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.0).round()
+    } else {
+        0.0
+    };
+    let freed = g.freed();
+    for (i, dx) in XS.iter().enumerate() {
+        let x = c.x + dx;
+        let hang = (top + (((dx + 29.0) / 58.0) * std::f32::consts::PI).sin() * SAG).round();
+        if i < freed {
+            // 끊긴 실 한 토막 + 밑에 앉은 여행자.
+            draw_rectangle(x, hang + 1.0, 1.0, 3.0, SILK_LO);
+            draw_sitting(x, c.y + 6.0, i, w.time);
+            continue;
+        }
+        let sway = ((w.time * 1.6 + i as f32 * 2.1).sin() * 1.0).round() + shake;
+        let cx = x + sway;
+        // 매단 실.
+        draw_rectangle(x, hang + 1.0, 1.0, 4.0, SILK_LO);
+        // 고치: 위아래가 가는 실패 꼴 — 줄마다 너비를 재서 테두리 → 몸 → 오른쪽 그늘, 비스듬히 감은 띠, 땅에 그림자.
+        let (cy, hw, hh) = (hang + 16.0, 5.0, 11.0);
+        draw_ellipse(cx, c.y + 6.0, 5.0, 2.0, 0.0, SILK_SHADOW);
+        let rows = (hh * 2.0) as i32;
+        for r in 0..rows {
+            let t = (r as f32 + 0.5) / rows as f32;
+            let half = (hw * (t * std::f32::consts::PI).sin().powf(0.55))
+                .round()
+                .max(1.0);
+            let y = cy - hh + r as f32;
+            draw_rectangle(cx - half - 1.0, y, half * 2.0 + 2.0, 1.0, SILK_EDGE);
+            draw_rectangle(cx - half, y, half * 2.0, 1.0, SILK);
+            draw_rectangle(cx + half - 2.0, y, 2.0, 1.0, SILK_LO);
+            // 비스듬한 감개 띠: 세 줄마다, 줄을 따라 한 점씩 밀린다.
+            if r > 3 && r % 3 == 0 {
+                draw_rectangle(cx - half, y, half * 2.0 - 2.0, 1.0, SILK_BAND);
+                draw_rectangle(
+                    cx - half + ((r / 3) % 3) as f32 * 2.0,
+                    y - 1.0,
+                    2.0,
+                    1.0,
+                    SILK_BAND,
+                );
+            }
+        }
+        draw_rectangle(cx - hw + 1.0, cy - hh - 1.0, hw * 2.0 - 2.0, 1.0, SILK_EDGE);
+        let fur = TRAVELER[i];
+        draw_rectangle(cx - 3.0, cy - hh + 3.0, 6.0, 4.0, TRAVELER_DARK[i]);
+        draw_rectangle(cx - 2.0, cy - hh + 3.0, 4.0, 3.0, fur);
+        draw_rectangle(cx - 2.0, cy - hh + 4.0, 1.0, 1.0, INK);
+        draw_rectangle(cx + 1.0, cy - hh + 4.0, 1.0, 1.0, INK);
+    }
+}
+
+/// 풀려난 여행자 하나(코드 그림 대역): 둥근 몸 위에 둥근 머리, 귀 둘(고슴도치는 등 가시), 밝은 배와 주둥이,
+/// 숨 쉬듯 한 점 오르내린다. `x`·`y` = 발밑 가운데.
+fn draw_sitting(x: f32, y: f32, i: usize, time: f32) {
+    let (fur, dark) = (TRAVELER[i], TRAVELER_DARK[i]);
+    let belly = BELLY[i];
+    let bob = ((time * 2.4 + i as f32).sin() * 0.6).round();
+    let (x, y) = (x.round(), y.round());
+    draw_ellipse(x, y, 6.0, 2.0, 0.0, SILK_SHADOW);
+    let y = y - bob;
+    if i == 1 {
+        // 고슴도치: 몸 둘레의 가시(머리 뒤 · 등).
+        blob(x, y - 5.0, 7.0, 5.0, INK, INK);
+        for k in 0..5 {
+            let sx = x - 6.0 + k as f32 * 3.0;
+            draw_rectangle(sx, y - 11.0 + (k as f32 - 2.0).abs(), 1.0, 2.0, INK);
+        }
+    }
+    blob(x, y - 4.0, 5.0, 4.0, fur, INK);
+    blob(x, y - 3.0, 3.0, 2.0, belly, belly);
+    if i != 1 {
+        // 귀 둘(둥근 귀, 안쪽은 짙게).
+        for ex in [-4.0, 2.0] {
+            draw_rectangle(x + ex - 1.0, y - 14.0, 4.0, 3.0, INK);
+            draw_rectangle(x + ex, y - 14.0, 2.0, 2.0, fur);
+            draw_rectangle(x + ex, y - 13.0, 2.0, 1.0, dark);
+        }
+    }
+    blob(x, y - 10.0, 4.0, 4.0, fur, INK);
+    draw_rectangle(x - 2.0, y - 8.0, 4.0, 2.0, belly);
+    draw_rectangle(x - 2.0, y - 10.0, 1.0, 2.0, INK);
+    draw_rectangle(x + 1.0, y - 10.0, 1.0, 2.0, INK);
+    draw_rectangle(x, y - 8.0, 1.0, 1.0, dark);
+}
+
+/// 가운데 `(x, cy)`, 반너비 `hw`·반높이 `hh`의 둥근 덩어리 — 줄마다 너비를 재서 칠하고 둘레 한 점은 `edge`.
+fn blob(x: f32, cy: f32, hw: f32, hh: f32, fill: Color, edge: Color) {
+    let rows = (hh * 2.0) as i32;
+    for r in 0..rows {
+        let t = (r as f32 + 0.5) / rows as f32 * 2.0 - 1.0;
+        let half = (hw * (1.0 - t * t).sqrt()).round().max(1.0);
+        let y = cy - hh + r as f32;
+        draw_rectangle(x - half - 1.0, y, half * 2.0 + 2.0, 1.0, edge);
+        if r > 0 && r < rows - 1 {
+            draw_rectangle(x - half, y, half * 2.0, 1.0, fill);
+        }
+    }
+}
+
+/// 풀린 뒤(`caught` 끝, 0433): 지킬 것이 걷힌 자리에 여행자 셋이 앉아 쉰다 — 다음 일(`gather`)이 데려갈 때까지.
+pub(super) fn draw_travelers_rest(w: &World) {
+    if w.adv.place != crate::adventure::Place::Wild
+        || w.adv.region != Some(wild::CLIMB)
+        || w.adv.lore.stage("caught") != crate::ventures::Stage::Done
+    {
+        return;
+    }
+    let Some(at) = w.wild_mark(wild::GUARD_MARK) else {
+        return;
+    };
+    for (i, dx) in [-15.0, 0.0, 15.0].iter().enumerate() {
+        draw_sitting(at.x + dx, at.y + 6.0 + (i % 2) as f32 * 2.0, i, w.time);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

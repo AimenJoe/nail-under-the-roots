@@ -499,7 +499,10 @@ pub(super) fn guard_dig(w: &World) -> Option<f32> {
 /// 갇힌 무리(지키기의 지킬 것): 밟힌 풀 자리 + 버팀 칸 수만큼의 어린 들쥐(`hill.png`, 0359 — 없으면 진딧물 꼴 벌레). 깎이면 잠깐 떨고,
 /// 털리면 빈 자리만, 지켜 내면 통통 뛴다. 바닥 다음, 배우 앞(작고 낮아서 정렬하지 않는다).
 pub(super) fn draw_guard(w: &World) {
-    let Some(g) = w.guard.as_ref() else { return };
+    let Some(g) = w.guard.as_ref() else {
+        super::ridge::draw_travelers_rest(w);
+        return;
+    };
     if crate::lore::site_of(w.adv.region) == Some(crate::atlas::WATER) {
         draw_cargo(w, g);
         return;
@@ -510,6 +513,10 @@ pub(super) fn draw_guard(w: &World) {
     }
     if crate::lore::site_of(w.adv.region) == Some(crate::atlas::CANOPY) {
         draw_knot_rope(w, g);
+        return;
+    }
+    if crate::lore::site_of(w.adv.region) == Some(crate::atlas::BEYOND) {
+        super::ridge::draw_cocoons(w, g);
         return;
     }
     let c = g.at.round();

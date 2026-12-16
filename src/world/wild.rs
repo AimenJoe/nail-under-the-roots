@@ -1322,6 +1322,8 @@ impl World {
         let canopy = self.adv.region == Some(wild::BOUGHS);
         // 오르는 바구니(0411)도 수관 마을의 무리 — 곁가지에서 실을 타고 떨어지는 송충이가 줄을 갉고, 말벌 떼가 덮친다.
         let canopy_mobs = canopy || self.adv.region == Some(wild::LIFT);
+        // 줄에 걸린 것들(B-2, 0433): 새끼 거미 떼가 줄을 타고 내려온다 — 털기도 막아서기도 새끼 거미.
+        let spiders = self.adv.region == Some(wild::CLIMB);
         let mut waves = Vec::new();
         while let Some(w) = g.due_wave() {
             waves.push(w);
@@ -1345,7 +1347,9 @@ impl World {
                 // 털러 오는 것은 개미(털기의 기본, 0337), 나머지는 풍뎅이(M4-3 — `regions.md` herd "개미·풍뎅이 물결").
                 // 나루의 밤(0364): 물가 숲의 잡몹(`chapter-2.md` 물가 숲 "가재·소금쟁이를 다시 쓰되 땅 위 물가의 것으로") — 가재가 털고 소금쟁이가 막아선다.
                 // 연결 자리(C-3 "송충이들이 실을 타고 내려온다"): 송충이가 감은 줄을 갉고, 말벌이 막아선다.
-                let (raider, fighter) = if water {
+                let (raider, fighter) = if spiders {
+                    (Kind::Spiderling, Kind::Spiderling)
+                } else if water {
                     (Kind::Crayfish, Kind::Strider)
                 } else if canopy_mobs {
                     (Kind::Caterpillar, Kind::Wasp)
@@ -1355,7 +1359,7 @@ impl World {
                 let kind = if i < raid { raider } else { fighter };
                 let mut e = Enemy::new(kind, pos);
                 e.raid = Some(Raider::new(i < raid, e.hp));
-                if canopy_mobs {
+                if canopy_mobs || spiders {
                     // 위 가지에서 실을 타고 내려온다(송충이 — 줄기 속의 그 등장, 말벌은 날아든다).
                     e.arrive(crate::enemy::Entry::Drop, t::BURROW_ARRIVE);
                 } else if deck.is_some() {
@@ -2345,6 +2349,7 @@ fn guard_of(region: usize, marks: &[(char, Vec2)]) -> Option<Guard> {
     Some(match region {
         wild::DRIFT => Guard::boat(at),
         wild::LIFT => Guard::lift(at),
+        wild::CLIMB => Guard::caught(at),
         _ => Guard::new(at),
     })
 }

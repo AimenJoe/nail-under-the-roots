@@ -635,6 +635,8 @@ pub fn guard_open(region: Option<usize>, l: &Lore) -> bool {
         (_, Some(HILL)) => l.stage("herd") >= Stage::Doing,
         (_, Some(WATER)) => night && l.ferry_part() == 0,
         (_, Some(CANOPY)) => l.stage("knots") == Stage::Doing,
+        // 줄에 걸린 것들(B-2, 0433): 고치 셋 곁의 장면 뒤에.
+        (_, Some(BEYOND)) => l.stage("caught") == Stage::Doing,
         _ => true,
     }
 }
@@ -649,6 +651,8 @@ pub fn guard_gone(region: Option<usize>, l: &Lore) -> bool {
         (Some(wild::LIFT), _) => l.stage("lift") == Stage::Done || l.lift_part() >= 1,
         (_, Some(WATER)) => done || l.ferry_part() >= 1,
         (_, Some(CANOPY)) => l.stage("knots") == Stage::Done,
+        // 풀려난 여행자 셋은 고치 자리를 떠났다(0433).
+        (_, Some(BEYOND)) => l.stage("caught") == Stage::Done,
         _ => false,
     }
 }

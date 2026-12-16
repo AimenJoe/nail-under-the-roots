@@ -1,4 +1,5 @@
-//! 바람 너머(M8)의 사건 자리(0432): 씨앗길의 끝에서 첫 줄을 만난다(B-1 `offmap`) · 첫 줄을 건넌다.
+//! 바람 너머(M8)의 사건 자리(0432): 씨앗길의 끝에서 첫 줄을 만난다(B-1 `offmap`) · 첫 줄을 건넌다 ·
+//! 가운데 띠에서 줄에 걸린 여행자 셋을 만난다(B-2 `caught`, 0433 — 지키기는 `guard_tick`).
 //!
 //! 월드는 기록을 모른다 — 알리기만 하고(`BeyondArrive`·`Fact::Crossed`), 시작·끝은 앱이 적는다.
 
@@ -27,7 +28,7 @@ impl World {
     }
 
     /// 바람 너머 한 틱(0432): 정원을 다 읽고(`stone` 끝) 오르막의 첫 줄 앞에 서면 `BeyondArrive` 한 번(B-1 — 앱이 `offmap`을
-    /// 시작한다), `offmap`을 하는 중에 첫 줄을 건너 맞은편 바위에 서면 `Fact::Crossed`.
+    /// 시작한다), `offmap`을 하는 중에 첫 줄을 건너 맞은편 바위에 서면 `Fact::Crossed`, 그 뒤 고치 셋 곁에 서면 `BeyondCaught`.
     pub(super) fn beyond_tick(&mut self) {
         use crate::ventures::Stage;
         if self.beyond_told
@@ -50,6 +51,20 @@ impl World {
                 self.adv
                     .events
                     .push(crate::adventure::AdvEvent::BeyondArrive);
+            }
+            return;
+        }
+        // 줄에 걸린 것들(B-2, 0433): 첫 줄을 건넌 뒤 고치 셋(`GUARD_MARK`) 곁에 처음 서면 `BeyondCaught` — 앱이 `caught`를 시작한다.
+        if offmap == Stage::Done {
+            let near = l.stage("caught") == Stage::NotYet
+                && self
+                    .wild_mark(wild::GUARD_MARK)
+                    .is_some_and(|q| q.distance(p) < t::BEYOND_CAUGHT_R);
+            if near {
+                self.beyond_told = true;
+                self.adv
+                    .events
+                    .push(crate::adventure::AdvEvent::BeyondCaught);
             }
             return;
         }

@@ -186,8 +186,16 @@ impl App {
         }
         // 바람 너머의 첫 줄을 건넜다(B-1 끝, 0432): 포포의 한마디 — 줄 위에서는 버티지 말고 잦아들 때.
         if v.id == "offmap" {
+            // 그 뒤 고치 셋 곁(B-2)을 같은 월드에서 알릴 수 있게.
+            self.world.beyond_told = false;
             self.save_progress(true);
             self.play(cutscene::beyond_crossed(&self.world));
+        }
+        // 고치 셋을 다 풀었다(B-2 끝, 0433 — 털렸어도 풀리는 것은 시간이다): 여행자들이 위의 큰 분을 말한다.
+        if v.id == "caught" {
+            self.world.apply_facts();
+            self.save_progress(true);
+            self.play(cutscene::beyond_freed(&self.world));
         }
         // 개미 굴 터를 비우면(`runner`) 떨어뜨린 가방과 쪽지(프롤로그 P-4, 0336).
         if v.id == "runner" {
@@ -327,6 +335,20 @@ impl App {
         // 첫 줄을 건넜나는 시작한 뒤부터 본다 — 같은 월드에서 다시 알릴 수 있게.
         self.world.beyond_told = false;
         self.play(cutscene::beyond_offmap(&self.world));
+    }
+
+    /// 줄에 걸린 여행자 셋 곁에 섰다(B-2, 0433): `caught`를 시작하고 장면을 튼다 — 장면이 닫히면 곁이라 바로 지키기가 시작된다
+    /// (`lore::guard_open`).
+    pub(super) fn beyond_caught(&mut self) {
+        let Some(v) = crate::ventures::get("caught") else {
+            return;
+        };
+        if !crate::ventures::start(&mut self.profile, v) {
+            return;
+        }
+        self.sync_lore();
+        self.save_progress(true);
+        self.play(cutscene::beyond_caught(&self.world));
     }
 
     /// 가지 층 광장에 닿았다(C-2, 0406): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
