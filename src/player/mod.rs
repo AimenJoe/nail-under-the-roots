@@ -252,6 +252,8 @@ pub struct Player {
     pub wade: bool,
     /// 그물에서 벗어난 뒤 발에 붙은 실이 남은 시간(0346, `WEB_STICK`).
     pub web_stick: f32,
+    /// 줄지기 거미의 줄에 발이 묶여 남은 시간(0434, `ROPE_BIND`): 걷지도 피하지도 못하고 휘두르기·받아치기만 — 특기로 끊는다.
+    pub bound: f32,
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
@@ -352,6 +354,7 @@ impl Player {
             slow: false,
             wade: false,
             web_stick: 0.0,
+            bound: 0.0,
             threat: false,
             ledge: None,
             ledge_hold: 0.0,
@@ -403,7 +406,9 @@ impl Player {
         } else {
             base
         };
-        if self.slow {
+        if self.bound > 0.0 {
+            0.0
+        } else if self.slow {
             base * t::WEB_SLOW
         } else {
             base
@@ -493,6 +498,10 @@ impl Player {
 
     /// 회피 시작(캐릭터마다): 굴파기 / 깡충 / 뒤로 뛰기.
     fn start_dodge(&mut self, move_dir: Vec2) {
+        // 발이 묶인 동안은 피하지 못한다(0434) — 눌러 둔 회피는 풀린 뒤에 나간다.
+        if self.bound > 0.0 {
+            return;
+        }
         match self.kit.def().dodge {
             crate::characters::Dodge::Hop => self.start_hop(move_dir),
             crate::characters::Dodge::Burrow => self.start_burrow(),
@@ -503,6 +512,8 @@ impl Player {
 
     /// 특기 시작(캐릭터마다): 드릴 / 이어 뛰기 / 도토리 묻기.
     fn start_special(&mut self, move_dir: Vec2) {
+        // 특기는 묶인 줄을 끊고 나간다(0434 — 덩굴 덫처럼).
+        self.bound = 0.0;
         self.special_buf = 0.0;
         self.special_sp = 0.0;
         match self.kit.def().special {
@@ -962,6 +973,7 @@ impl Player {
         self.item_cd = (self.item_cd - dt).max(0.0);
         self.parry_cd = (self.parry_cd - dt).max(0.0);
         self.no_attack = (self.no_attack - dt).max(0.0);
+        self.bound = (self.bound - dt).max(0.0);
         self.earth_claw = (self.earth_claw - dt).max(0.0);
         self.guard = (self.guard - dt).max(0.0);
         self.swing_age += dt;

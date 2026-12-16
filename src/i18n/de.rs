@@ -2294,4 +2294,7 @@ pub static DE: Strings = Strings {
     caught2_1: "Danke. Da oben wohnt jemand Großes. Er hat es gesagt, während er uns festband: „Wer hinübergeht, kommt nicht zurück.“",
     caught2_2: "Er wollte euch nicht fressen?",
     caught2_3: "Er hat uns jeden Tag Wasser gebracht. Das war noch unheimlicher.",
+    mob_ropekeeper: "Seilwächter",
+    h_ropekeeper: "Seilwächter",
+    h_ropekeeper_d: "Der Seilwächter schießt aus der Ferne ein Seil. Es tut nicht weh, fesselt aber deine Füße: Kurz kannst du weder laufen noch ausweichen — zuschlagen und abwehren geht noch, und eine Spezialattacke schneidet dich los. Wehr das Seil im Flug ab, dann verheddert sich die Spinne eine Weile im eigenen Seil.",
 };

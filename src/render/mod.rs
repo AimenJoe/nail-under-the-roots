@@ -22,7 +22,7 @@ mod actors;
 pub mod atlas;
 mod canopy;
 pub use canopy::upper_fur;
-pub use ridge::traveler_fur;
+pub use ridge::{traveler_fur, ROPE_CREAM};
 mod deep;
 mod descent;
 mod fx;

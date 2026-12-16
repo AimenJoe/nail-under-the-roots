@@ -2294,4 +2294,7 @@ pub static FR: Strings = Strings {
     caught2_1: "Merci. Il y a quelqu'un de grand là-haut. Il l'a dit en nous attachant : « Si vous passez, vous ne reviendrez pas. »",
     caught2_2: "Il ne voulait pas vous manger ?",
     caught2_3: "Il nous apportait de l'eau tous les jours. C'était encore plus effrayant.",
+    mob_ropekeeper: "Araignée cordière",
+    h_ropekeeper: "Araignées cordières",
+    h_ropekeeper_d: "L'araignée cordière lance une corde de loin. Ça ne fait pas mal, mais ça t'attache les pieds : un instant, tu ne peux ni marcher ni esquiver — tu peux encore frapper et parer, et une botte secrète coupe la corde. Pare la corde en vol et l'araignée s'emmêle un moment dans sa propre corde.",
 };

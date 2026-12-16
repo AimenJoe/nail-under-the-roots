@@ -2294,4 +2294,7 @@ pub static ES: Strings = Strings {
     caught2_1: "Gracias. Allá arriba vive alguien grande. Lo dijo mientras nos ataba: «Si cruzan, no vuelven».",
     caught2_2: "¿No era para comerlos?",
     caught2_3: "Nos traía agua todos los días. Eso daba más miedo.",
+    mob_ropekeeper: "Araña cordelera",
+    h_ropekeeper: "Arañas cordeleras",
+    h_ropekeeper_d: "La araña cordelera lanza una cuerda desde lejos. No hace daño, pero te ata los pies: por un momento no puedes andar ni esquivar; aún puedes golpear y repeler, y un Especial corta la cuerda. Repele la cuerda en el aire y la araña se enreda un rato en su propia cuerda.",
 };

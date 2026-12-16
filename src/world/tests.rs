@@ -5200,9 +5200,11 @@ fn the_cocoons_open_caught_and_spiderlings_come_down() {
         w.enemies.iter().any(|e| e.kind == Kind::Spiderling),
         "새끼 거미가 내려온다"
     );
+    // 줄지기 거미(0434)는 지도에 둔 것 — 지키기가 부른 것은 새끼 거미뿐.
     assert!(w
         .enemies
         .iter()
+        .filter(|e| e.kind != Kind::Ropekeeper)
         .all(|e| e.kind == Kind::Spiderling && !w.room.over_air(e.pos)));
     assert_eq!(told(&w), 1, "장면은 한 번");
     // 끝난 기록으로 다시 지으면 고치(지킬 것)가 없다.
@@ -5211,4 +5213,97 @@ fn the_cocoons_open_caught_and_spiderlings_come_down() {
     w.adv.lore = Lore::of(&p);
     w.apply_facts();
     assert!(w.guard.is_none(), "풀린 뒤엔 고치가 없다");
+}
+
+/// 줄지기 거미(0434): 줄에 맞으면 다치지 않고 발이 묶인다 — 묶인 동안 걷지 못하고, 줄은 한 번 쏘아 한 번(거둬 들인다).
+/// 특기는 줄을 끊는다. 날아오는 줄을 받아치면 거미가 제 줄에 감겨 `ROPE_SELF_BIND`만큼 멎는다.
+#[test]
+fn ropekeeper_rope_ties_feet_and_a_parry_ties_the_keeper() {
+    use crate::enemy::State;
+    use crate::input::Actions;
+    let right = vec2(1.0, 0.0);
+    let mut w = World::new();
+    w.enemies.clear();
+    let p = w.player.pos;
+    w.spawn_mob(Kind::Ropekeeper, p + right * 80.0);
+    w.enemies[0].state = State::Lash {
+        time: t::TOAD_EXTEND_TIME,
+        dir: -right,
+    };
+    let hp = w.player.hp;
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.hp, hp, "다치지 않는다");
+    assert!(
+        (w.player.bound - t::ROPE_BIND * w.player.stats.wrap_mul).abs() < 1e-4,
+        "발이 묶였다 {}",
+        w.player.bound
+    );
+    assert!(
+        !w.enemies[0].tongue_reaches(&w.room, w.player.pos, w.player.radius()),
+        "줄은 그 자리에서 거둔다"
+    );
+    // 묶인 동안은 걷지 못한다 — 풀리면 다시 걷는다.
+    w.enemies.clear();
+    let go = Actions {
+        move_dir: right,
+        ..Default::default()
+    };
+    let at = w.player.pos;
+    for _ in 0..30 {
+        w.tick(&go);
+    }
+    assert!(w.player.pos.distance(at) < 0.5, "묶인 채로는 제자리");
+    for _ in 0..(t::ROPE_BIND / t::TICK_DT) as usize {
+        w.tick(&go);
+    }
+    assert_eq!(w.player.bound, 0.0);
+    assert!(w.player.pos.distance(at) > 8.0, "풀리면 걷는다");
+
+    // 특기로 끊는다.
+    w.player.bound = t::ROPE_BIND;
+    w.player.sp = t::SP_MAX;
+    w.tick(&Actions {
+        special: true,
+        ..Default::default()
+    });
+    assert_eq!(w.player.bound, 0.0, "특기가 줄을 끊었다");
+
+    // 받아치면 거미가 제 줄에 감긴다(보통 받아치기보다 길게), 플레이어는 안 묶인다.
+    let mut w = World::new();
+    w.enemies.clear();
+    w.spawn_mob(Kind::Ropekeeper, p + right * 60.0);
+    w.enemies[0].state = State::Lash {
+        time: 0.0,
+        dir: -right,
+    };
+    w.player.open_parry_for_test(right);
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.bound, 0.0);
+    let State::Stunned { time } = w.enemies[0].state else {
+        panic!("받아쳐 멎었다 {:?}", w.enemies[0].state);
+    };
+    let trip = w.player.talents.parry_stun_mul();
+    assert!(time >= t::ROPE_SELF_BIND * trip - 1e-4 && t::ROPE_SELF_BIND > t::PARRY_STUN);
+}
+
+/// 줄지기 거미(0434)는 바람 너머 오르막에만 — 같은 글자 `j`가 수관 층에선 송충이다.
+#[test]
+fn ropekeepers_wait_on_the_climb() {
+    let w = World::wild(crate::wild::CLIMB, Some('1'));
+    let n = w
+        .enemies
+        .iter()
+        .filter(|e| e.kind == Kind::Ropekeeper)
+        .count();
+    assert_eq!(n, 2, "가운데 띠 동쪽·위 띠 서쪽");
+    assert!(w
+        .enemies
+        .iter()
+        .filter(|e| e.kind == Kind::Ropekeeper)
+        .all(|e| !w.room.over_air(e.pos) && e.asleep));
+    let w = World::wild(crate::wild::PASS, None);
+    assert!(
+        w.enemies.iter().all(|e| e.kind != Kind::Ropekeeper),
+        "고개(싸움터)엔 없다"
+    );
 }

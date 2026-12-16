@@ -175,6 +175,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Longhorn => pic_longhorn(c),
         Pic::Snare => pic_snare(c),
         Pic::Rope => pic_rope(c),
+        Pic::Ropekeeper => pic_ropekeeper(c),
         Pic::Jay => pic_jay(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
@@ -2410,4 +2411,85 @@ fn pic_rope(c: PicCtx) {
         (wait.lerp(there, k), if k < 1.0 { walk } else { 0 })
     };
     nail(art, col, 0, at.round(), false);
+}
+
+/// 줄지기 거미(0434): 날아온 줄에 발이 묶여 서 있다가 → 다음 줄을 받아치면 거미가 제 줄에 감긴다.
+fn pic_ropekeeper(c: PicCtx) {
+    let PicCtx {
+        art,
+        time,
+        mid,
+        y,
+        mark,
+        ..
+    } = c;
+    let ph = time % 5.0;
+    let keeper = vec2(mid + 30.0, y - 1.0);
+    let me = vec2(mid - 26.0, y);
+    let dir = vec2(-1.0, 0.0);
+    let from = keeper + dir * 7.0 - vec2(0.0, 2.0);
+    let span = from.x - me.x - 4.0;
+    if ph < 2.2 {
+        // 줄이 날아와 발을 묶는다 — 묶인 동안 서 있기만.
+        let out = (ph / 0.35).min(1.0);
+        let back = ((ph - 0.5) / 0.4).clamp(0.0, 1.0);
+        let len = span * out * (1.0 - back);
+        critter(
+            art,
+            Kind::Ropekeeper,
+            if ph < 0.9 { F::STRIKE } else { F::IDLE },
+            keeper,
+            true,
+            WHITE,
+        );
+        super::ridge::draw_keeper_rope(keeper, 6.0, false);
+        if len > 0.0 {
+            super::ridge::draw_shot_rope(from, dir, len);
+        }
+        nail(art, 0, 0, me, false);
+        if ph >= 0.35 {
+            super::ridge::draw_bound_feet(me, time);
+        }
+    } else if ph < 3.0 {
+        // 다음 줄 — 닿기 직전에 휘둘러 받아친다.
+        let out = ((ph - 2.2) / 0.35).min(1.0);
+        let len = span * out;
+        critter(art, Kind::Ropekeeper, F::STRIKE, keeper, true, WHITE);
+        super::ridge::draw_keeper_rope(keeper, 6.0, false);
+        super::ridge::draw_shot_rope(from, dir, len);
+        let swing = ph >= 2.5;
+        nail(
+            art,
+            if swing { 0 } else { 5 },
+            if swing { 1 } else { 0 },
+            me,
+            false,
+        );
+        if swing && ph < 2.7 {
+            let at = (me + vec2(10.0, -2.0)).round();
+            draw_rectangle(at.x - 1.0, at.y - 3.0, 2.0, 6.0, mark);
+            draw_rectangle(at.x - 3.0, at.y - 1.0, 6.0, 2.0, mark);
+        }
+    } else {
+        // 제 줄에 감긴 거미 — 다가가 친다.
+        let k = ((ph - 3.0) / 0.8).clamp(0.0, 1.0);
+        let at = me.lerp(keeper - vec2(16.0, 0.0), k);
+        critter(art, Kind::Ropekeeper, F::IDLE, keeper, true, WHITE);
+        super::ridge::draw_keeper_rope(keeper, 6.0, true);
+        let walk = 2 + ((time * 10.0) as u32) % 4;
+        let hit = ph > 4.1;
+        nail(
+            art,
+            if hit {
+                0
+            } else if k < 1.0 {
+                walk
+            } else {
+                5
+            },
+            if hit { 1 } else { 0 },
+            at.round(),
+            false,
+        );
+    }
 }

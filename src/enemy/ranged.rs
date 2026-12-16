@@ -15,6 +15,15 @@ pub fn tongue_out(time: f32) -> f32 {
 }
 
 impl Enemy {
+    /// 뻗는 것이 닿는 거리: 두꺼비 혀 `TOAD_TONGUE_REACH`, 줄지기 거미의 줄 `ROPE_REACH`(0434).
+    pub fn lash_reach(&self) -> f32 {
+        if self.kind == Kind::Ropekeeper {
+            t::ROPE_REACH
+        } else {
+            t::TOAD_TONGUE_REACH
+        }
+    }
+
     /// 두꺼비 혀(0146): 지금 뻗은 혀 줄이 `ppos`(반지름 `pr`)에 닿나. 벽에 막히면 거기까지.
     /// 뻗는 동안(`TOAD_EXTEND_TIME`)만 맞힌다 — 혀끝이 닿는 게 보인 뒤에 맞는다(0253). 말려 들어갈 때는 안 맞는다.
     pub fn tongue_reaches(&self, room: &Room, ppos: Vec2, pr: f32) -> bool {
@@ -25,7 +34,7 @@ impl Enemy {
             return false;
         }
         let start = self.pos + dir * self.radius();
-        let reach = room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH) * tongue_out(time);
+        let reach = room.ray_len(start, dir, 1.0, self.lash_reach()) * tongue_out(time);
         reach > 0.0
             && combat::dist_to_segment(ppos, start, start + dir * reach)
                 <= pr + t::TOAD_TONGUE_WIDTH
@@ -40,7 +49,7 @@ impl Enemy {
             return false;
         }
         let start = self.pos + dir * self.radius();
-        let reach = room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH);
+        let reach = room.ray_len(start, dir, 1.0, self.lash_reach());
         combat::dist_to_segment(ppos, start, start + dir * reach) <= pr + t::TOAD_TONGUE_WIDTH
     }
 

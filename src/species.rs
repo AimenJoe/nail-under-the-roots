@@ -922,6 +922,28 @@ pub static SPIDERLING: Species = Species {
     ..BASE
 };
 
+/// 줄지기 거미(2장 바람 너머 정예, 0434 · `regions.md` "줄지기 거미 — 체력 5, 줄을 쏘아 3초 묶는다(띠 — 받아치면 되감긴다)"):
+/// 두꺼비 혀의 손(`Behavior::Tongue` — 거리 두기 → 겨눔 띠 → 곧게 뻗는 줄)을 더 멀리(`ROPE_REACH`), 맞으면 다치지 않고
+/// 발이 묶인다(`Player::bound`). 받아치면 줄이 되감겨 제가 묶인다(`ROPE_SELF_BIND` 멈칫). 그림(`ropekeeper_v1.png`) 전엔
+/// 작은 거미 시트 + 등에 감은 줄(코드 그림).
+pub static ROPEKEEPER: Species = Species {
+    name: |s| s.mob_ropekeeper,
+    behavior: Behavior::Tongue,
+    hp: 5,
+    radius: 6.0,
+    speed: 26.0,
+    knock_mul: 0.6,
+    windup: 0.85,
+    rest: 1.1,
+    keep: (48.0, 86.0),
+    fire_every: 2.6,
+    glowbugs: (3, 4),
+    seed_chance: 0.15,
+    color: Color::new(0.86, 0.62, 0.28, 1.0),
+    sheet_row: crate::art::SPIDER_ROW,
+    ..BASE
+};
+
 /// 도감 순서(허수아비는 빼고).
 pub const BESTIARY: [Kind; 18] = [
     Kind::FieldMouse,
@@ -981,6 +1003,7 @@ pub fn of(kind: Kind) -> &'static Species {
         Kind::Mori => &MORI,
         Kind::Jay => &JAY,
         Kind::Spiderling => &SPIDERLING,
+        Kind::Ropekeeper => &ROPEKEEPER,
     }
 }
 

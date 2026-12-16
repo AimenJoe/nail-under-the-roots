@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 181] = [
+pub const LIST: [Entry; 182] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1493,6 +1493,13 @@ pub const LIST: [Entry; 181] = [
         name: "M8 바람 너머: 줄에 걸린 것들",
         desc: "첫 줄을 건넌 기록(offmap 끝)으로 오르막 가운데 띠 서쪽, 고치 셋 바로 곁에서(0433 — 걸어서는 가운데 띠 동쪽 끝에서 둘째 줄을 건너 온다). 말뚝 사이 줄에 매달린 고치 셋 — 서자마자 B-2(걸려 있던 여행자들·포포 '푸는 동안만 버텨!'), 곧 지키기: 새끼 거미가 세 물결로 내려온다(한 대에 쓰러진다). 고치에 닿은 거미는 다시 감아 버팀이 준다. 42초 동안 14초마다 하나씩 풀려 밑에 앉는다 — 버티든 털리든 끝나면 B-2 뒤 장면. 확인: 고치와 풀린 여행자가 읽히는지, 새끼 거미 떼가 억울하지 않은지(내려오는 자리·수), 다시 감기는 것이 줄의 엉킨 가닥으로 보이는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('7')),
+        prep: Some(prep_c2_offmap_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 줄지기 거미",
+        desc: "첫 줄을 건넌 기록으로 오르막 가운데 띠 동쪽 끝(둘째 줄 앞)에서 — 북동쪽에 줄지기 거미 하나(0434, 위 띠 서쪽에도 하나). 등에 줄 타래를 진 거미가 띠 예고 뒤 줄을 쏜다: 맞으면 안 아프고 발이 3초 묶인다(발목의 줄 두 바퀴 — 걷기·회피 못 함, 휘두르기·받아치기는 됨, 특기로 끊는다). 날아오는 줄을 받아치면 거미가 제 줄에 감겨 2.4초 멎는다. 확인: 묶인 것이 발의 줄로 읽히는지, 3초가 억울하지 않은지, 받아친 뒤 감긴 거미가 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('3')),
         prep: Some(prep_c2_offmap_done),
     },
 ];

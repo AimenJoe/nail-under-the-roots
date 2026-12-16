@@ -286,3 +286,90 @@ mod tests {
         assert_eq!(pass.iter().filter(|r| !r.3).count(), 2, "{pass:?}");
     }
 }
+
+/// 줄지기 거미(0434)의 줄 빛: 묶일 때 퍼지는 고리.
+pub const ROPE_CREAM: Color = ROPE_HI;
+
+/// 줄지기 거미가 쏜 줄: 꼰 줄 한 가닥이 곧게, 끝엔 작은 올가미 고리.
+pub(super) fn draw_shot_rope(start: Vec2, dir: Vec2, len: f32) {
+    if len < 1.0 {
+        return;
+    }
+    let side = vec2(-dir.y, dir.x);
+    let n = len as i32;
+    for k in 0..n {
+        let p = (start + dir * k as f32).round();
+        let up = (p - side).round();
+        let dn = (p + side).round();
+        draw_rectangle(up.x, up.y, 1.0, 1.0, ROPE_HI);
+        draw_rectangle(dn.x, dn.y, 1.0, 1.0, ROPE_LO);
+        let c = if k % 4 == 0 { ROPE_TWIST } else { ROPE };
+        draw_rectangle(p.x, p.y, 1.0, 1.0, c);
+    }
+    // 올가미: 끝에 속이 빈 고리.
+    let tip = (start + dir * len).round();
+    for (dx, dy) in [
+        (-1.0, -2.0),
+        (0.0, -2.0),
+        (1.0, -2.0),
+        (2.0, -1.0),
+        (2.0, 0.0),
+        (2.0, 1.0),
+        (1.0, 2.0),
+        (0.0, 2.0),
+        (-1.0, 2.0),
+        (-2.0, 1.0),
+        (-2.0, 0.0),
+        (-2.0, -1.0),
+    ] {
+        let c = if dy < 0.0 { ROPE_HI } else { ROPE_LO };
+        draw_rectangle(tip.x + dx, tip.y + dy, 1.0, 1.0, c);
+    }
+}
+
+/// 줄지기 거미의 표시(작은 거미 그림 위에): 등에 감은 줄 타래 — 받아쳐 제 줄에 감긴 동안(`Stunned`)은 몸을 두른 줄 두 가닥.
+pub(super) fn draw_keeper_rope(pos: Vec2, r: f32, wound: bool) {
+    let c = pos.round();
+    if wound {
+        let w = (r * 2.0 + 2.0) as i32;
+        for (row, hi) in [(-2.0, true), (1.0, false)] {
+            let y = c.y + row;
+            for i in 0..w {
+                let x = c.x - (w / 2) as f32 + i as f32;
+                let col = if i % 3 == 0 {
+                    ROPE_TWIST
+                } else if hi {
+                    ROPE_HI
+                } else {
+                    ROPE
+                };
+                draw_rectangle(x, y, 1.0, 1.0, col);
+            }
+        }
+        return;
+    }
+    // 등의 타래: 동그란 테 셋을 겹친 작은 덩이.
+    let (x, y) = (c.x - 2.0, c.y - r - 1.0);
+    draw_rectangle(x, y, 5.0, 3.0, ROPE_LO);
+    draw_rectangle(x + 1.0, y - 1.0, 3.0, 1.0, ROPE_HI);
+    draw_rectangle(x, y, 5.0, 1.0, ROPE_HI);
+    draw_rectangle(x + 1.0, y + 1.0, 3.0, 1.0, ROPE);
+    draw_rectangle(x + 2.0, y + 1.0, 1.0, 1.0, ROPE_TWIST);
+}
+
+/// 줄에 발이 묶인 플레이어: 발목을 감은 줄 두 바퀴와 늘어진 끝.
+pub(super) fn draw_bound_feet(pos: Vec2, time: f32) {
+    let c = pos.round();
+    let y = c.y + 4.0;
+    for (row, w) in [(0.0, 12.0), (2.0, 10.0)] {
+        let x0 = c.x - (w / 2.0f32).floor();
+        draw_rectangle(x0, y + row, w, 1.0, ROPE_HI);
+        draw_rectangle(x0, y + row + 1.0, w, 1.0, ROPE_LO);
+        draw_rectangle(x0 + 2.0, y + row, 1.0, 1.0, ROPE_TWIST);
+        draw_rectangle(x0 + w - 3.0, y + row + 1.0, 1.0, 1.0, ROPE_TWIST);
+    }
+    // 늘어진 끝이 바람에 살짝 흔들린다.
+    let flick = ((time * 6.0).sin() > 0.0) as i32 as f32;
+    draw_rectangle(c.x + 5.0, y + 1.0, 1.0, 2.0, ROPE);
+    draw_rectangle(c.x + 6.0, y + 2.0 + flick, 1.0, 2.0, ROPE_LO);
+}

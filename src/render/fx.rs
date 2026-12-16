@@ -1294,7 +1294,7 @@ pub(super) fn draw_telegraphs(
                 }
             }
             enemy::State::Lash { time, dir } => {
-                actors::draw_tongue(w, pos, e.radius(), dir, time);
+                actors::draw_tongue(w, e, pos, dir, time);
             }
             enemy::State::Aim { .. } if sp.behavior == Behavior::Skater => {
                 // 소금쟁이(0275 P4): 물결 고리가 다 퍼질 둘레(물 위면 크다) — 둘레 공격이라 원판(피함).
@@ -1332,7 +1332,7 @@ pub(super) fn draw_telegraphs(
             enemy::State::Aim { .. } => {
                 // 두꺼비 혀는 닿는 데까지만, 도토리는 멀리.
                 let reach = if sp.behavior == Behavior::Tongue {
-                    t::TOAD_TONGUE_REACH
+                    e.lash_reach()
                 } else {
                     150.0
                 };

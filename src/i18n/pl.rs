@@ -2294,4 +2294,7 @@ pub static PL: Strings = Strings {
     caught2_1: "Dziękujemy. Tam na górze mieszka ktoś duży. Powiedział to, kiedy nas wiązał: „Kto przejdzie, ten nie wróci”.",
     caught2_2: "Nie chciał was zjeść?",
     caught2_3: "Codziennie przynosił nam wodę. To było straszniejsze.",
+    mob_ropekeeper: "Pająk-powroźnik",
+    h_ropekeeper: "Pająki-powroźniki",
+    h_ropekeeper_d: "Pająk-powroźnik strzela liną z daleka. To nie boli, ale wiąże ci nogi: przez chwilę nie możesz chodzić ani robić uniku — możesz za to uderzać i odbijać, a specjał przecina linę. Odbij lecącą linę, a pająk na jakiś czas zaplącze się we własną.",
 };

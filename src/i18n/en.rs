@@ -2294,4 +2294,7 @@ pub static EN: Strings = Strings {
     caught2_1: "Thank you. Someone big lives up there. He said it while he tied us up: \"Cross over, and you won't come back.\"",
     caught2_2: "He wasn't going to eat you?",
     caught2_3: "He brought us water every day. That was scarier.",
+    mob_ropekeeper: "Rope Keeper",
+    h_ropekeeper: "Rope keepers",
+    h_ropekeeper_d: "Rope keepers shoot a rope from afar. It doesn't hurt, but it ties your feet: for a moment you can't walk or dodge — you can still swing and parry, and a Special cuts you free. Parry the rope as it flies and the spider gets tangled in its own line for a while.",
 };

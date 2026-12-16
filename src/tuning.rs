@@ -1383,6 +1383,11 @@ pub const CAUGHT_STURDY: u8 = 4;
 /// 다 푸는 데 걸리는 시간 — 셋째 고치가 이때 열린다(하나는 `CAUGHT_TIME / 3`마다).
 pub const CAUGHT_TIME: f32 = 42.0;
 /// 새끼 거미 물결: (언제, 몇 마리, 그 가운데 털기). 체력 1이라 한 번에 많이, 털기는 반까지(`Guard::due_wave`).
+/// 줄지기 거미(0434): 줄이 닿는 거리(두꺼비 혀 70보다 멀다 — 거리를 두는 정예), 맞으면 발이 묶이는 시간(`regions.md` "3초 묶는다",
+/// 흰 실 매듭이 줄인다), 받아치면 제가 묶여 멈칫하는 시간(받아치기 멈칫 `PARRY_STUN`보다 길다 — 다가가 칠 틈).
+pub const ROPE_REACH: f32 = 100.0;
+pub const ROPE_BIND: f32 = 3.0;
+pub const ROPE_SELF_BIND: f32 = 2.4;
 pub const CAUGHT_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (13.0, 5, 2), (26.0, 6, 3)];
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;

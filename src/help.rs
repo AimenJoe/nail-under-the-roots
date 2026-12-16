@@ -191,9 +191,11 @@ pub enum Pic {
     Jay,
     /// 줄 건너기(0431·0432): 바람이 부는 동안 바위 끝에서 기다리고 → 잦아들면 줄을 건넌다.
     Rope,
+    /// 줄지기 거미(0434): 날아온 줄에 발이 묶이고 → 다음 줄을 받아치면 거미가 제 줄에 감긴다.
+    Ropekeeper,
 }
 
-pub const TOPICS: [Topic; 43] = [
+pub const TOPICS: [Topic; 44] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -515,6 +517,14 @@ pub const TOPICS: [Topic; 43] = [
         title: |s| s.h_rope,
         body: |s| s.h_rope_d,
         pic: Pic::Rope,
+        gate: Some(beyond),
+    },
+    // 줄지기 거미(0434): 오르막의 정예 — 바람 너머에 들면.
+    Topic {
+        id: "ropekeeper",
+        title: |s| s.h_ropekeeper,
+        body: |s| s.h_ropekeeper_d,
+        pic: Pic::Ropekeeper,
         gate: Some(beyond),
     },
 ];

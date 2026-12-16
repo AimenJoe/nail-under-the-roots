@@ -1,5 +1,5 @@
 //! 바람 너머(M8)의 사건 자리(0432): 씨앗길의 끝에서 첫 줄을 만난다(B-1 `offmap`) · 첫 줄을 건넌다 ·
-//! 가운데 띠에서 줄에 걸린 여행자 셋을 만난다(B-2 `caught`, 0433 — 지키기는 `guard_tick`).
+//! 가운데 띠에서 줄에 걸린 여행자 셋을 만난다(B-2 `caught`, 0433 — 지키기는 `guard_tick`) · 줄지기 거미의 줄에 발이 묶인다(0434).
 //!
 //! 월드는 기록을 모른다 — 알리기만 하고(`BeyondArrive`·`Fact::Crossed`), 시작·끝은 앱이 적는다.
 
@@ -84,5 +84,23 @@ impl World {
                 self.adv.facts.push((r, crate::ventures::Fact::Crossed));
             }
         }
+    }
+}
+
+impl World {
+    /// 줄지기 거미의 줄에 맞았다(0434): 다치지 않고 `ROPE_BIND` 동안 발이 묶인다(흰 실 매듭이 줄인다) — 걷지도 피하지도
+    /// 못하고 휘두르기·받아치기는 된다, 특기로 끊는다(`Player::start_special`). 이미 묶였으면 다시 묶지 않는다.
+    pub(super) fn tie_player(&mut self, from: Vec2) {
+        if self.player.bound > 0.0 {
+            return;
+        }
+        self.player.bound = t::ROPE_BIND * self.player.stats.wrap_mul;
+        self.player.recoil(from, 0.0, 0.0);
+        let pp = self.player.pos;
+        self.juice.audio.play(sfx::Id::Snip);
+        self.juice.feel.add_trauma(t::SNARE_TRAUMA);
+        self.juice
+            .fx
+            .push(ring(pp, 4.0, 14.0, 0.25, crate::render::ROPE_CREAM));
     }
 }

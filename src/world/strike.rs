@@ -566,7 +566,7 @@ impl World {
                     if coming && d.dot(from) > t::PARRY_FRONT {
                         let counter = self.player.talents.parry_counter();
                         let trip = self.player.talents.parry_stun_mul();
-                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, parry_stun(e) * trip);
                         e.on_parried();
                         launch_parried(e, self.player.talents);
                         parried = true;
@@ -609,6 +609,7 @@ impl World {
             }
             // 두꺼비 혀(0146): 내민 틱에 혀 줄에 걸리면 맞고 두꺼비 쪽으로 끌려간다. 받아치면 두꺼비가 멈칫한다.
             let mut pull = shove;
+            let mut tied = None;
             // 독구름(포자 구름)은 스며드는 피해(0264): 밀리지도·멈추지도(히트스톱)·하던 것이 끊기지도 않는다.
             let mut seep = false;
             if hurt_from.is_none() && !parried {
@@ -620,9 +621,20 @@ impl World {
                     if parry.is_some_and(|d| d.dot(from) > t::PARRY_FRONT) {
                         let counter = self.player.talents.parry_counter();
                         let trip = self.player.talents.parry_stun_mul();
-                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, parry_stun(e) * trip);
                         launch_parried(e, self.player.talents);
                         parried = true;
+                        break;
+                    }
+                    // 줄지기 거미(0434): 다치지 않고 발이 묶인다 — 줄은 그 자리에서 거둬 들인다(한 번 쏘아 한 번).
+                    if e.kind == crate::enemy::Kind::Ropekeeper {
+                        if let crate::enemy::State::Lash { dir, .. } = e.state {
+                            e.state = crate::enemy::State::Lash {
+                                time: t::TOAD_EXTEND_TIME + t::TICK_DT,
+                                dir,
+                            };
+                        }
+                        tied = Some(e.pos);
                         break;
                     }
                     hurt_from = Some((e.pos, 1, crate::combat::HurtTier::Heavy));
@@ -632,6 +644,9 @@ impl World {
             }
             if parried {
                 self.parry_feedback();
+            }
+            if let Some(at) = tied {
+                self.tie_player(at);
             }
             if hurt_from.is_none() && !parried {
                 let rr = pr + t::SPORE_CLOUD_R;
@@ -1064,5 +1079,14 @@ impl World {
 fn launch_parried(e: &mut crate::enemy::Enemy, tal: crate::talents::Talents) {
     if tal.parry_launch() && !e.is_boss() {
         e.launched = t::LAUNCH_TIME * tal.launch_mul();
+    }
+}
+
+/// 받아친 적이 멈칫하는 시간: 줄지기 거미는 되감긴 줄에 제가 묶여 더 길다(0434).
+fn parry_stun(e: &crate::enemy::Enemy) -> f32 {
+    if e.kind == crate::enemy::Kind::Ropekeeper {
+        t::ROPE_SELF_BIND
+    } else {
+        t::PARRY_STUN
     }
 }

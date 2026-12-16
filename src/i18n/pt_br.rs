@@ -2294,4 +2294,7 @@ pub static PT_BR: Strings = Strings {
     caught2_1: "Agradecemos muito. Tem alguém grande lá em cima. Ele falou enquanto amarrava a gente: \"Quem atravessa não volta.\"",
     caught2_2: "Não era pra comer vocês?",
     caught2_3: "Ele trazia água pra gente todo dia. Isso dava mais medo.",
+    mob_ropekeeper: "Aranha cordoeira",
+    h_ropekeeper: "Aranhas cordoeiras",
+    h_ropekeeper_d: "A aranha cordoeira atira uma corda de longe. Não machuca, mas amarra seus pés: por um instante você não consegue andar nem desviar — ainda dá para golpear e rebater, e um Especial corta a corda. Rebata a corda no ar e a aranha se enrosca na própria corda por um tempo.",
 };

@@ -690,16 +690,34 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 draw_nail(art, &w.player, alpha, w.time);
                 gl.quad_gl.pop_model_matrix();
             }
-            None => draw_nail(art, &w.player, alpha, w.time),
+            None => {
+                draw_nail(art, &w.player, alpha, w.time);
+                // 줄지기 거미의 줄에 묶인 발(0434).
+                if w.player.bound > 0.0 && !super::shadow::shadow_pass() {
+                    let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
+                    super::ridge::draw_bound_feet(pp, w.time);
+                }
+            }
         },
-        Drawable::Enemy(i) => draw_enemy(
-            Some(art),
-            &w.enemies[i],
-            alpha,
-            w.time,
-            w.juice.feel.hitstop,
-            crate::world::in_pollen(&w.hazards.pollen, w.enemies[i].pos),
-        ),
+        Drawable::Enemy(i) => {
+            let e = &w.enemies[i];
+            draw_enemy(
+                Some(art),
+                e,
+                alpha,
+                w.time,
+                w.juice.feel.hitstop,
+                crate::world::in_pollen(&w.hazards.pollen, e.pos),
+            );
+            if e.kind == crate::enemy::Kind::Ropekeeper && e.hp > 0 && !super::shadow::shadow_pass()
+            {
+                super::ridge::draw_keeper_rope(
+                    lerp(e.prev_pos, e.pos, alpha),
+                    e.radius(),
+                    matches!(e.state, crate::enemy::State::Stunned { .. }),
+                );
+            }
+        }
         Drawable::Projectile(i) => draw_projectile(&w.projectiles[i], alpha),
         Drawable::Shot(i) => draw_shot(&w.toss.shots[i], alpha),
         Drawable::Npc => {

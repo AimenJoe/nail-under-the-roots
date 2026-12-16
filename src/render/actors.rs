@@ -2200,10 +2200,15 @@ pub(super) fn draw_facing_mark(p: Vec2, facing: Vec2, time: f32) {
 }
 
 /// 두꺼비 혀(0146): 뻗었다가 말려 들어간다. 길이는 맞는 판정과 같은 `enemy::tongue_out`(0253).
-pub(super) fn draw_tongue(w: &World, pos: Vec2, r: f32, dir: Vec2, time: f32) {
-    let start = pos + dir * r;
-    let reach = w.room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH);
+/// 줄지기 거미(0434)는 같은 길로 꼰 크림 줄 — 끝에 작은 고리(`render/ridge.rs draw_shot_rope`).
+pub(super) fn draw_tongue(w: &World, e: &crate::enemy::Enemy, pos: Vec2, dir: Vec2, time: f32) {
+    let start = pos + dir * e.radius();
+    let reach = w.room.ray_len(start, dir, 1.0, e.lash_reach());
     let len = reach * crate::enemy::tongue_out(time);
+    if e.kind == crate::enemy::Kind::Ropekeeper {
+        super::ridge::draw_shot_rope(start - vec2(0.0, 2.0), dir, len);
+        return;
+    }
     let (a, b) = (
         (start - vec2(0.0, 2.0)).round(),
         (start + dir * len - vec2(0.0, 2.0)).round(),
