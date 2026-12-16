@@ -19,7 +19,10 @@ impl App {
                 // 나루에서 쉬면 밤이 온다(W-4, 0364): `ferry`를 시작하고 — 쉰 자리가 밤의 이어하기 자리다.
                 let night = self.world.adv.region == Some(crate::wild::FERRY)
                     && crate::lore::record_ferry_night(&mut self.profile);
-                if night {
+                // 고개 밑 야영에서 쉬면 사람들이 온다(B-3, 0436): `gather`를 시작하고 — 모닥불 둘레에 선다(`STANDS`).
+                let gather = self.world.adv.region == Some(crate::wild::CLIMB)
+                    && crate::lore::record_gather(&mut self.profile);
+                if night || gather {
                     self.sync_lore();
                 }
                 // 쉰 자리가 이어하기의 자리다(0333): 기록과 나들이를 함께 적는다.
@@ -31,6 +34,10 @@ impl App {
                 if night {
                     self.world.juice.toast = None;
                     let c = cutscene::water_night(&self.world);
+                    self.play(c);
+                } else if gather {
+                    self.world.juice.toast = None;
+                    let c = cutscene::beyond_gather(&self.world);
                     self.play(c);
                 } else if let Some(b) = self.world.banter_pick(crate::banter::When::Rest) {
                     self.world.chatter.said.push(b.id);
@@ -196,6 +203,10 @@ impl App {
             self.world.apply_facts();
             self.save_progress(true);
             self.play(cutscene::beyond_freed(&self.world));
+        }
+        // 모인 뒤 바람 고개에 들어섰다(B-3 끝, 0436): 미루·수수·까치 내외가 말뚝 곁에 선다(`STANDS`) — 고개가 이어하기 자리.
+        if v.id == "gather" {
+            self.save_progress(true);
         }
         // 개미 굴 터를 비우면(`runner`) 떨어뜨린 가방과 쪽지(프롤로그 P-4, 0336).
         if v.id == "runner" {
@@ -485,6 +496,7 @@ impl App {
                 self.folk_n += 1;
                 cutscene::beyond_momo_chat(&self.world, self.folk_n - 1)
             }
+            Meet::Gathered(f) => cutscene::beyond_gathered(&self.world, f),
             Meet::MomoWait => {
                 self.folk_n += 1;
                 cutscene::water_momo_chat(&self.world, self.folk_n - 1)

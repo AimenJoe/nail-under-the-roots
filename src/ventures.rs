@@ -30,6 +30,8 @@ pub enum Fact {
     Sown,
     /// 오르막의 첫 줄을 건너 맞은편 바위에 섰다(바람 너머 `offmap` 끝, B-1, 0432).
     Crossed,
+    /// 사람들이 모인 뒤 바람 고개에 들어섰다(바람 너머 `gather` 끝, B-3, 0436).
+    Pass,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -50,7 +52,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 24] = [
+pub const VENTURES: [Venture; 25] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -297,6 +299,17 @@ pub const VENTURES: [Venture; 24] = [
         site: BEYOND,
         after: Some("offmap"),
         ends: Some(Fact::GuardEnded),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 사람들이 온다(B-3, 0436): 고개 밑 야영 자리에서 쉬면 시작(`lore::record_gather`) — 저마다 말뚝 하나씩 맡고, 바람 고개에
+    // 들어서면 끝.
+    Venture {
+        id: "gather",
+        site: BEYOND,
+        after: Some("caught"),
+        ends: Some(Fact::Pass),
         keeper: false,
         reveals: &[],
         opens: &[],

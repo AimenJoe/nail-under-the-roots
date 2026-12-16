@@ -926,7 +926,7 @@ strings! {
     garden2_sun,
     garden2_n1,
     garden2_n2,
-    ia_plant, ia_pluck, beyond1_n1, beyond1_1, beyond1_n2, beyond1_2, beyond1_3, beyond1_4, beyond1_5, beyond1_6, beyond1_n3, beyond1_7, beyond_cross, momo_b1, momo_b2, h_rope, h_rope_d, mob_spiderling, name_traveler, caught1_n1, caught1_1, caught1_2, caught1_3, caught1_n2, caught1_4, caught2_n1, caught2_1, caught2_2, caught2_3, mob_ropekeeper, h_ropekeeper, h_ropekeeper_d,
+    ia_plant, ia_pluck, beyond1_n1, beyond1_1, beyond1_n2, beyond1_2, beyond1_3, beyond1_4, beyond1_5, beyond1_6, beyond1_n3, beyond1_7, beyond_cross, momo_b1, momo_b2, h_rope, h_rope_d, mob_spiderling, name_traveler, caught1_n1, caught1_1, caught1_2, caught1_3, caught1_n2, caught1_4, caught2_n1, caught2_1, caught2_2, caught2_3, mob_ropekeeper, h_ropekeeper, h_ropekeeper_d, gather_n1, gather_1, gather_2, gather_3, gather_4, gather_5, gather_6, gather_n2, gather_7, gather_n3, gather_8, gather_9, gather_10, gather_11, gather_12,
 }
 
 #[cfg(test)]

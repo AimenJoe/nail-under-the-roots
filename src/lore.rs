@@ -198,7 +198,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 34] = [
+pub const STANDS: [Stand; 45] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -433,14 +433,96 @@ pub const STANDS: [Stand; 34] = [
         mark: 'K',
         here: garden_home_due,
     },
-    // 바람 너머(B-1, 0432): 모모가 먼저 와 고개 밑 바위에 기대앉아 있다 — "여기서부턴 못 가겠더라". 사람들이 모일 때까지(`gather`).
+    // 바람 너머(B-1, 0432): 모모가 먼저 와 고개 밑 바위에 기대앉아 있다 — "여기서부턴 못 가겠더라". 사람들이 모인 뒤에도(B-3 "난 걸었어") 거기.
     Stand {
         who: Folk::Momo,
         site: BEYOND,
         mark: MOMO_PASS_MARK,
-        here: |l| l.stage("offmap") >= Stage::Doing && l.stage("gather") == Stage::NotYet,
+        here: |l| l.stage("offmap") >= Stage::Doing,
+    },
+    // 사람들이 온다(B-3, 0436): 고개 밑 야영에서 쉬면 하나씩 올라와 모닥불 둘레에 선다. 라미(지도판)·도토(어치의 깃)·콩이는
+    // 야영에 남고, 미루·수수·까치 내외는 바람 고개로 먼저 가 말뚝 하나씩 맡는다(고개에 들어서면 — `gather` 끝).
+    Stand {
+        who: Folk::Rami,
+        site: BEYOND,
+        mark: 'L',
+        here: |l| l.stage("gather") >= Stage::Doing,
+    },
+    Stand {
+        who: Folk::Doto,
+        site: BEYOND,
+        mark: 'N',
+        here: |l| l.stage("gather") >= Stage::Doing,
+    },
+    Stand {
+        who: Folk::Kongi,
+        site: BEYOND,
+        mark: 'E',
+        here: |l| l.stage("gather") >= Stage::Doing,
+    },
+    Stand {
+        who: Folk::Miru,
+        site: BEYOND,
+        mark: 'A',
+        here: |l| l.stage("gather") == Stage::Doing,
+    },
+    Stand {
+        who: Folk::Susu,
+        site: BEYOND,
+        mark: 'C',
+        here: |l| l.stage("gather") == Stage::Doing,
+    },
+    Stand {
+        who: Folk::Mari,
+        site: BEYOND,
+        mark: 'J',
+        here: |l| l.stage("gather") == Stage::Doing,
+    },
+    Stand {
+        who: Folk::Mori,
+        site: BEYOND,
+        mark: 'Z',
+        here: |l| l.stage("gather") == Stage::Doing,
+    },
+    // 말뚝 셋(바람 고개, `POST_MARKS`): 서쪽 섬 = 미루 · 남쪽 섬 = 수수 · 동쪽 섬(고개 너머 쪽) = 까치 내외. 서는 자리는 말뚝 곁
+    // (`World::folk_here` — `world::post_side`).
+    Stand {
+        who: Folk::Miru,
+        site: BEYOND,
+        mark: POST_MARKS[0],
+        here: |l| l.stage("gather") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Susu,
+        site: BEYOND,
+        mark: POST_MARKS[1],
+        here: |l| l.stage("gather") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Mari,
+        site: BEYOND,
+        mark: POST_MARKS[2],
+        here: |l| l.stage("gather") == Stage::Done,
+    },
+    Stand {
+        who: Folk::Mori,
+        site: BEYOND,
+        mark: POST_MARKS[2],
+        here: |l| l.stage("gather") == Stage::Done,
     },
 ];
+
+/// 바람 고개의 말뚝 셋(고개 지도 글자, B-3 0436 — 받은 줄을 거는 자리, B-6): 서쪽 섬 · 남쪽 섬 · 동쪽 섬.
+pub const POST_MARKS: [char; 3] = ['W', 'V', 'O'];
+
+/// 고개 밑 야영 자리에서 쉬었다(B-3 앞, 0436): 줄에 걸린 것들(`caught`)이 끝났으면 `gather`를 시작한다 — 사람들이 온다.
+/// 기록이 바뀌었으면 true(한 번).
+pub fn record_gather(p: &mut Profile) -> bool {
+    if ventures::stage(p, "caught") != Stage::Done {
+        return false;
+    }
+    ventures::get("gather").is_some_and(|v| ventures::start(p, v))
+}
 
 /// 고개 밑 바위 앞의 모모(오르막 지도 글자, 0432).
 pub const MOMO_PASS_MARK: char = 'Q';
@@ -999,6 +1081,8 @@ pub enum Meet {
     RamiGarden,
     /// 바람 너머 고개 밑의 모모(B-1 뒤, 0432): 기다리는 중(차례로).
     MomoPass,
+    /// 바람 너머에 모인 사람(B-3 뒤, 0436): 그 사람이 올라와서 한 말을 다시(까치 내외는 셋의 흥정, 콩이는 모모와 투닥).
+    Gathered(Folk),
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -1035,8 +1119,12 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
             _ => {}
         }
     }
-    if site == Some(BEYOND) && who == Folk::Momo {
-        return Meet::MomoPass;
+    if site == Some(BEYOND) {
+        return if who == Folk::Momo {
+            Meet::MomoPass
+        } else {
+            Meet::Gathered(who)
+        };
     }
     if site == Some(WATER) {
         match who {
@@ -1120,6 +1208,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::ToriChat
         | Meet::RamiGarden
         | Meet::MomoPass
+        | Meet::Gathered(_)
         | Meet::KongiStep => return false,
         Meet::Handover => ("handover", false),
         Meet::DotoFirst => ("knots", true),

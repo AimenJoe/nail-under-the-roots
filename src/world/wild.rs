@@ -1130,6 +1130,12 @@ impl World {
                         return Some((who, q));
                     }
                 }
+                // 바람 고개의 말뚝 곁(B-3, 0436): 말뚝은 칸 한가운데, 사람은 곁에.
+                if self.adv.region == Some(wild::PASS) && crate::lore::POST_MARKS.contains(&c) {
+                    return self
+                        .wild_mark(c)
+                        .map(|q| (who, q + super::beyond::post_side(who)));
+                }
                 // 풀린 뒤(0413): 윗마을 세 쪽은 승강대 앞에 줄을 선다.
                 if let crate::lore::Folk::Upper(k) = who {
                     if let Some(q) = self.lift_queue(k) {

@@ -20,7 +20,8 @@ mod prologue;
 mod water;
 pub use beyond::{
     caught as beyond_caught, crossed as beyond_crossed, freed as beyond_freed,
-    momo_chat as beyond_momo_chat, offmap as beyond_offmap,
+    gather as beyond_gather, gathered as beyond_gathered, momo_chat as beyond_momo_chat,
+    offmap as beyond_offmap,
 };
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,

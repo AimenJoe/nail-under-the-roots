@@ -227,7 +227,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 182] = [
+pub const LIST: [Entry; 184] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1502,6 +1502,20 @@ pub const LIST: [Entry; 182] = [
         scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('3')),
         prep: Some(prep_c2_offmap_done),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 사람들이 온다(B-3)",
+        desc: "줄에 걸린 것들까지 끝낸 기록(caught 끝)으로 오르막 위 띠, 고개 들목 앞에서(0436). 서쪽 모닥불(고개 바로 밑 야영 자리)에서 쉬면 B-3: 발소리 — 라미(지도판)·미루·수수·까치 내외가 한마디씩, 푸른 깃이 바람에 실려 오고, 콩이가 셋째 줄 쪽에서 천천히 걸어 올라온다. '왜 다 왔어?' — '네가 우리 데 왔었잖아.' 장면 뒤엔 모닥불 둘레에 일곱이 서 있다(말을 걸면 그 사람이 한 말을 다시). 동쪽 끝 들목으로 바람 고개에 들어서면 끝 — 미루·수수·까치 내외는 섬의 말뚝 곁에. 확인: 모닥불 둘레가 붐비지 않고 야영 물건(좌판·지도 돌·표지)이 가려지지 않는지, 차례로 비추는 카메라가 어지럽지 않은지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('6')),
+        prep: Some(prep_c2_caught_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 바람 너머: 고개의 말뚝(B-3 뒤)",
+        desc: "사람들이 모인 기록(gather 하는 중)으로 바람 고개 서쪽 섬에서(0436) — 들어서자마자 gather 끝. 섬마다 줄을 걸 말뚝 하나(서쪽 섬 미루 · 남쪽 섬 수수 · 동쪽 섬 까치 내외). 파수자는 아직 없다(다음 조각). 확인: 말뚝이 '줄을 걸 자리'로 읽히는지, 곁의 사람이 누군지 보이는지, 서쪽 끝으로 나가면 야영 둘레엔 라미·도토·콩이·모모만 남아 있는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('1')),
+        prep: Some(prep_c2_gather_doing),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -1937,6 +1951,21 @@ fn prep_c2_offmap_done(p: &mut crate::profile::Profile) {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }
+}
+
+/// 사람들이 온다(B-3, 0436) 확인: 줄에 걸린 것들까지 끝낸 기록 — 고개 밑 야영에서 쉬면 `gather`가 시작된다.
+fn prep_c2_caught_done(p: &mut crate::profile::Profile) {
+    prep_c2_offmap_done(p);
+    if let Some(v) = crate::ventures::get("caught") {
+        crate::ventures::start(p, v);
+        crate::ventures::finish(p, v);
+    }
+}
+
+/// 고개의 말뚝(B-3 뒤, 0436) 확인: 사람들이 모인 기록(`gather` 하는 중) — 바람 고개에 들어서면 끝난다.
+fn prep_c2_gather_doing(p: &mut crate::profile::Profile) {
+    prep_c2_caught_done(p);
+    crate::lore::record_gather(p);
 }
 
 /// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.

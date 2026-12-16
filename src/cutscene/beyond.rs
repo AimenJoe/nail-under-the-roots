@@ -7,8 +7,11 @@
 //! - `caught`: B-2 — 가운데 띠의 고치 셋 곁(앱이 `caught`를 먼저 시작한다). 여행자가 내려 달라 하고, 새끼 거미가 내려온다 —
 //!   장면이 닫히면 곧 지키기(0433).
 //! - `freed`: B-2 끝 — 셋이 다 풀렸다(앱이 `caught`를 끝낸다). 위의 큰 분은 날마다 물을 갖다줬다.
+//! - `gather`: B-3 — 고개 밑 야영에서 쉬었다(앱이 `gather`를 먼저 시작해 모닥불 둘레에 사람들이 선다, 0436). 라미·미루·수수·
+//!   까치 내외가 차례로 한마디, 푸른 깃이 바람에 실려 오고, 콩이가 걸어 올라온다. "왜 다 왔어?" — "네가 우리 데 왔었잖아."
+//! - `gathered`: B-3 뒤 모인 사람에게 말을 걸면, 올라와서 한 말을 다시(까치 내외는 셋의 흥정, 콩이는 모모와 투닥).
 //!
-//! 포포·모모의 몸은 월드가 그린다(배우는 말만 한다).
+//! 포포·모모와 모인 사람들의 몸은 월드가 그린다(배우는 말만 한다).
 
 use super::beat::{n, pan, s, scene};
 use super::*;
@@ -99,4 +102,76 @@ pub fn freed(w: &World) -> Cutscene {
         pan(None, 0.6),
     ]);
     scene(w, beats)
+}
+
+fn folk_at(w: &World, who: Folk) -> Option<Vec2> {
+    w.folk_here()
+        .into_iter()
+        .find(|(f, _)| *f == who)
+        .map(|(_, q)| q)
+}
+
+/// B-3: 고개 밑 야영 자리. 쉬고 나면 발소리 — 하나씩 올라와 모닥불 둘레에 선다(서는 자리는 기록이 정한다, `lore::STANDS`).
+pub fn gather(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Kongi, Mari, Miru, Momo, Mori, Nail, Popo, Rami, Susu};
+    let mut beats = vec![n(|s| s.gather_n1)];
+    if let Some(q) = folk_at(w, Folk::Rami) {
+        beats.push(pan(Some(q), 0.8));
+    }
+    beats.extend([
+        s(Rami, N, |s| s.gather_1),
+        s(Miru, H, |s| s.gather_2),
+        s(Susu, Wo, |s| s.gather_3),
+    ]);
+    if let Some(q) = folk_at(w, Folk::Mari) {
+        beats.push(pan(Some(q), 0.8));
+    }
+    beats.extend([
+        s(Mari, N, |s| s.gather_4),
+        s(Popo, N, |s| s.gather_5),
+        s(Mori, N, |s| s.gather_6),
+        n(|s| s.gather_n2),
+    ]);
+    if let Some(q) = folk_at(w, Folk::Doto) {
+        beats.push(pan(Some(q), 0.8));
+    }
+    beats.push(s(Doto, H, |s| s.gather_7));
+    if let Some(q) = folk_at(w, Folk::Kongi) {
+        beats.push(pan(Some(q), 1.0));
+    }
+    beats.extend([
+        n(|s| s.gather_n3),
+        s(Kongi, N, |s| s.gather_8),
+        s(Momo, H, |s| s.gather_9),
+        s(Kongi, N, |s| s.gather_10),
+        pan(None, 0.8),
+        s(Nail, Wo, |s| s.gather_11),
+        s(Miru, H, |s| s.gather_12),
+    ]);
+    scene(w, beats)
+}
+
+/// B-3 뒤 모인 사람(바람 너머 — 야영 둘레·고개의 말뚝 곁): 올라와서 한 말을 다시.
+pub fn gathered(w: &World, who: Folk) -> Cutscene {
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Speaker::{Doto, Kongi, Mari, Miru, Momo, Mori, Popo, Rami, Susu};
+    let lines: &[(Speaker, Tr, Face)] = match who {
+        Folk::Rami => &[(Rami, |s| s.gather_1, N)],
+        Folk::Miru => &[(Miru, |s| s.gather_2, H)],
+        Folk::Susu => &[(Susu, |s| s.gather_3, Wo)],
+        Folk::Mari | Folk::Mori => &[
+            (Mari, |s| s.gather_4, N),
+            (Popo, |s| s.gather_5, N),
+            (Mori, |s| s.gather_6, N),
+        ],
+        Folk::Doto => &[(Doto, |s| s.gather_7, H)],
+        Folk::Kongi => &[
+            (Kongi, |s| s.gather_8, N),
+            (Momo, |s| s.gather_9, H),
+            (Kongi, |s| s.gather_10, N),
+        ],
+        _ => &[(Miru, |s| s.gather_12, H)],
+    };
+    talk(w, lines)
 }

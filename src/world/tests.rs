@@ -5634,3 +5634,190 @@ fn ropekeepers_wait_on_the_climb() {
         "고개(싸움터)엔 없다"
     );
 }
+
+/// 사람들이 온다(B-3, 0436)의 기록: `caught`까지 끝낸 기록이어야 `gather`가 시작된다(고개 밑에서 쉬면 — 한 번).
+fn gather_profile(stage: crate::ventures::Stage) -> crate::profile::Profile {
+    use crate::ventures::{self, Stage};
+    let mut p = crate::profile::Profile::default();
+    for id in ["stone", "offmap", "caught"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+    }
+    if stage >= Stage::Doing {
+        assert!(crate::lore::record_gather(&mut p));
+    }
+    if stage == Stage::Done {
+        ventures::finish(&mut p, ventures::get("gather").unwrap());
+    }
+    p
+}
+
+#[test]
+fn gather_starts_only_after_the_cocoons_and_once() {
+    use crate::ventures::{self, Stage};
+    let mut p = crate::profile::Profile::default();
+    for id in ["stone", "offmap"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+    }
+    assert!(!crate::lore::record_gather(&mut p), "고치 셋이 먼저");
+    let p = gather_profile(Stage::NotYet);
+    let mut p2 = p.clone();
+    assert!(crate::lore::record_gather(&mut p2));
+    assert!(!crate::lore::record_gather(&mut p2), "한 번");
+    assert_eq!(ventures::stage(&p2, "gather"), Stage::Doing);
+}
+
+/// 모인 사람들(B-3): 하는 중이면 야영 둘레에 일곱 + 모모 — 서로·야영 물건과 겹치지 않고 다 걸을 수 있는 바닥. 끝나면 미루·수수·
+/// 까치 내외는 오르막을 떠나 바람 고개의 말뚝 곁에, 라미·도토·콩이·모모는 야영에 남는다.
+#[test]
+fn gathered_folk_stand_round_the_camp_then_by_the_posts() {
+    use crate::lore::{Folk, Lore};
+    use crate::ventures::Stage;
+    let p = gather_profile(Stage::Doing);
+    let mut w = World::wild(crate::wild::CLIMB, Some('6'));
+    w.adv.lore = Lore::of(&p);
+    let folk = w.folk_here();
+    let who: Vec<Folk> = folk.iter().map(|(f, _)| *f).collect();
+    for f in [
+        Folk::Rami,
+        Folk::Miru,
+        Folk::Susu,
+        Folk::Mari,
+        Folk::Mori,
+        Folk::Doto,
+        Folk::Kongi,
+        Folk::Momo,
+    ] {
+        assert_eq!(who.iter().filter(|x| **x == f).count(), 1, "{f:?} 하나");
+    }
+    let fire = w.camps()[0];
+    let things = w.camp_things(0);
+    for (i, (f, q)) in folk.iter().enumerate() {
+        assert!(
+            !w.room.is_solid(*q, 4.0) && w.room.same_level(*q, fire),
+            "{f:?} 바닥"
+        );
+        assert!(q.distance(fire) < 160.0, "{f:?} 야영 둘레 {q:?} {fire:?}");
+        for (th, at) in &things {
+            assert!(q.distance(*at) >= 16.0, "{f:?}가 {th:?}를 가리지 않게");
+        }
+        for (g, r) in &folk[i + 1..] {
+            assert!(q.distance(*r) >= 16.0, "{f:?}·{g:?} 겹침");
+        }
+    }
+    // 장면은 모인 사람을 차례로 비추고, 말을 걸면 그 사람이 한 말을 다시(모모는 고개 밑 한마디 그대로).
+    let _ = crate::cutscene::beyond_gather(&w);
+    let l = Lore::of(&p);
+    assert_eq!(
+        crate::lore::meet(Folk::Rami, Some(crate::atlas::BEYOND), &l),
+        crate::lore::Meet::Gathered(Folk::Rami)
+    );
+    assert_eq!(
+        crate::lore::meet(Folk::Momo, Some(crate::atlas::BEYOND), &l),
+        crate::lore::Meet::MomoPass
+    );
+    let p = gather_profile(Stage::Done);
+    w.adv.lore = Lore::of(&p);
+    let mut left: Vec<Folk> = w.folk_here().iter().map(|(f, _)| *f).collect();
+    left.sort_by_key(|f| format!("{f:?}"));
+    assert_eq!(
+        left,
+        vec![Folk::Doto, Folk::Kongi, Folk::Momo, Folk::Rami],
+        "말뚝을 맡은 넷은 고개로"
+    );
+    let mut pass = World::wild(crate::wild::PASS, Some('1'));
+    pass.adv.lore = Lore::of(&p);
+    let at_posts = pass.folk_here();
+    assert_eq!(at_posts.len(), 4, "{at_posts:?}");
+    for (f, q) in &at_posts {
+        let post = crate::lore::POST_MARKS
+            .iter()
+            .filter_map(|m| pass.wild_mark(*m))
+            .min_by(|a, b| a.distance(*q).total_cmp(&b.distance(*q)))
+            .unwrap();
+        assert!(post.distance(*q) < 16.0, "{f:?} 말뚝 곁");
+        assert!(
+            !pass.room.is_solid(*q, 3.0) && !pass.room.over_air(*q),
+            "{f:?} 섬 위"
+        );
+    }
+}
+
+/// 모인 뒤(`gather` 하는 중) 바람 고개에 들어서면 `Fact::Pass`가 한 번 — 그 일이 `gather`를 끝낸다. 하기 전이면 없다.
+#[test]
+fn entering_the_pass_after_the_gathering_ends_gather() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    use crate::lore::Lore;
+    use crate::ventures::{self, Fact, Stage};
+    let pass = AdvEvent::Venture(Fact::Pass);
+    let count = |w: &World| w.adv.events.iter().filter(|e| **e == pass).count();
+    let mut w = World::wild(crate::wild::PASS, Some('1'));
+    w.adv.lore = Lore::of(&gather_profile(Stage::NotYet));
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(count(&w), 0, "모이기 전엔 아무 일 없다");
+    let mut p = gather_profile(Stage::Doing);
+    w.adv.lore = Lore::of(&p);
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(count(&w), 1, "한 번");
+    assert!(ventures::finish_on(&mut p, crate::atlas::BEYOND, Fact::Pass).is_some());
+    assert_eq!(ventures::stage(&p, "gather"), Stage::Done);
+}
+
+/// QA(0433 "그 밖"): 가운데 띠의 아래 끝으로 고치를 비켜 지나가도 B-2가 열린다 — `caught` 없이 위 띠로 가지 않는다.
+#[test]
+fn qa_skirting_the_cocoons_still_opens_caught() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    use crate::lore::Lore;
+    use crate::ventures;
+    let mut p = crate::profile::Profile::default();
+    for id in ["stone", "offmap"] {
+        let v = ventures::get(id).unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+    }
+    let mut w = World::wild(crate::wild::CLIMB, Some('3'));
+    w.adv.lore = Lore::of(&p);
+    let at = w.wild_mark(crate::wild::GUARD_MARK).unwrap();
+    // 띠의 아래 끝 바닥(고치에서 다섯 줄 아래·한 줄 동쪽 — 둥근 곁 56px 밖).
+    let stand = at + vec2(16.0, 72.0);
+    assert!(
+        !w.room.is_solid(stand, 4.0) && w.room.same_level(stand, at),
+        "띠 안 바닥"
+    );
+    assert!(stand.distance(at) > t::BEYOND_CAUGHT_R);
+    w.player.pos = stand;
+    w.player.prev_pos = stand;
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::BeyondCaught)
+            .count(),
+        1
+    );
+    // 위 띠(여섯 줄 위)는 아니다.
+    let mut w2 = World::wild(crate::wild::CLIMB, Some('3'));
+    w2.adv.lore = Lore::of(&p);
+    let up = at - vec2(0.0, 6.0 * 16.0);
+    w2.player.pos = up;
+    w2.player.prev_pos = up;
+    for _ in 0..10 {
+        w2.tick(&Actions::default());
+    }
+    assert!(
+        !w2.adv.events.contains(&AdvEvent::BeyondCaught),
+        "위 띠에선 안 열린다"
+    );
+}

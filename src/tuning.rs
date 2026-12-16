@@ -1378,6 +1378,9 @@ pub const BEYOND_ACROSS_R: f32 = 40.0;
 /// 줄에 걸린 것들(B-2 `caught`, 0433): 고치 셋 곁 이만큼 안에 처음 서면 장면 — 지키기 시작(`GUARD_START_R`)보다 가까워
 /// 장면이 닫히자마자 지키기가 시작된다.
 pub const BEYOND_CAUGHT_R: f32 = 56.0;
+/// 고치 곁의 세로 너비(px, QA 0433): 가운데 띠(고치 위 세 줄·아래 다섯 줄)를 다 덮고 위·아래 띠에는 닿지 않는다(여섯 줄 = 96 미만).
+/// 가로로 `BEYOND_CAUGHT_R` 안이면 띠의 끝으로 비켜 지나가도 장면이 열린다.
+pub const BEYOND_CAUGHT_BAND: f32 = 88.0;
 /// 고치 셋을 푸는 동안(`regions.md` caught "버팀 4, 새끼 거미 떼"): 새끼 거미가 고치에 닿아 실을 다시 감으면 버팀 −1.
 pub const CAUGHT_STURDY: u8 = 4;
 /// 다 푸는 데 걸리는 시간 — 셋째 고치가 이때 열린다(하나는 `CAUGHT_TIME / 3`마다).

@@ -35,6 +35,32 @@ pub(super) fn draw_ridge_ground(w: &World) {
     for (x, y, n, down) in wild::rope_runs(wild::REGIONS[r].rows) {
         draw_rope(x, y, n, down, gust, w.time);
     }
+    // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 아직 줄이 없는 굵은 말뚝.
+    if r == wild::PASS {
+        for m in crate::lore::POST_MARKS {
+            for c in wild::cells_of(wild::REGIONS[r].rows, m) {
+                draw_post(c.x, c.y);
+            }
+        }
+    }
+}
+
+/// 줄을 걸 말뚝(고개): 줄 끝 말뚝보다 굵고 높다, 머리는 비스듬히 깎았고 밑동에 돌 둘. `(x, y)` = 칸 한가운데.
+fn draw_post(x: f32, y: f32) {
+    let (x, y) = (x.round() - 3.0, y.round() - 10.0);
+    // 밑동의 돌과 그늘.
+    draw_rectangle(x - 2.0, y + 13.0, 10.0, 2.0, ROPE_SHADE);
+    draw_rectangle(x - 2.0, y + 11.0, 3.0, 2.0, STAKE_LO);
+    draw_rectangle(x + 5.0, y + 12.0, 3.0, 2.0, STAKE_LO);
+    draw_rectangle(x, y + 1.0, 6.0, 13.0, STAKE);
+    draw_rectangle(x, y + 1.0, 1.0, 13.0, STAKE_HI);
+    draw_rectangle(x + 5.0, y + 1.0, 1.0, 13.0, STAKE_LO);
+    // 비스듬히 깎은 머리.
+    draw_rectangle(x, y, 4.0, 1.0, STAKE_HI);
+    draw_rectangle(x + 4.0, y + 1.0, 2.0, 1.0, STAKE_HI);
+    // 나뭇결.
+    draw_rectangle(x + 2.0, y + 4.0, 1.0, 3.0, STAKE_LO);
+    draw_rectangle(x + 3.0, y + 9.0, 1.0, 2.0, STAKE_LO);
 }
 
 fn draw_rope(cx: i32, cy: i32, n: i32, down: bool, gust: f32, time: f32) {
