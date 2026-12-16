@@ -293,13 +293,17 @@ impl World {
             return;
         }
         let p = self.player.pos;
+        // 조청 할배(0439, QA): 싸움이 이는 동안(끝의 받아서 걸기까지) 고개를 나가는 길목은 닫힌다 — 지역을 나가면 월드를
+        // 새로 지어 싸움이 처음부터였다. 고개 전체가 싸움터다(0437).
+        let shut = self.warden_fighting();
         // 마을의 뿌리 문은 밟지 않고 버튼으로(`use_root_door`).
         let way = match self.adv.place {
             Place::Wild => self.adv.region.and_then(|r| REGIONS[r].way_at(p)),
             _ => None,
         }
         // 꼭대기로 오르는 줄사다리(0409)는 연결 자리 셋을 다 묶은 뒤에야 내려온다 — 그 전엔 걷어 올려져 있다.
-        .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down());
+        .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down())
+        .filter(|_| !shut);
         if let Some(way) = way {
             let kind = self.way_transition(&way);
             self.adv.way = Some(way);

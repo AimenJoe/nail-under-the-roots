@@ -355,7 +355,7 @@ impl World {
         } else {
             // 걸을 때 서는 자리 — 동행 콩이는 둑 허리 끝에서 디딤돌 자리로 먼저 간다(`kongi_park`).
             let parked = self.kongi_park();
-            let post = parked.unwrap_or(crate::wild::Companion::post(p, facing));
+            let post = parked.unwrap_or_else(|| self.companion_post(p, facing));
             let d = post - c.pos;
             if d.length() > t::TAIL_FAR {
                 // 멀리 떨어졌다(화면 밖): 곁에 다시 선다.
@@ -365,7 +365,11 @@ impl World {
                 // 가까울수록 느리게(거리에 비례, `COMP_EASE`) — 같은 빠르기로 따라잡고 2px 안에서 섰다 다시 걷던 것이
                 // 걷기·서기 칸을 몇 프레임마다 번갈아 떨리듯 보였다(◆4 뒤 사장 "모모 동행할 때 떨리는 것처럼 움직임").
                 let v = (d.length() * t::COMP_EASE).min(t::COMP_SPEED);
-                c.pos += d.normalize() * (v * dt).min(d.length());
+                let next = c.pos + d.normalize() * (v * dt).min(d.length());
+                // 허공 칸(벼랑 밖·끊긴 줄)으로는 걸어 나가지 않는다(0439) — 이미 허공 위면(옮겨 선 직후) 빠져나오기는 한다.
+                if !self.room.over_air(next) || self.room.over_air(c.pos) {
+                    c.pos = next;
+                }
                 // 몸 방향은 옆으로 뚜렷이 갈 때만 바꾼다(곁 자리가 플레이어 둘레를 돌 때 좌우로 깜빡이지 않게).
                 if d.x.abs() > 4.0 {
                     c.face_left = d.x < 0.0;
@@ -373,6 +377,27 @@ impl World {
             }
         }
         self.companion = Some(c);
+    }
+
+    /// 동행이 걸을 때 서는 자리(0439, QA): 보는 쪽의 비스듬히 뒤(`Companion::post`)가 허공·벽·다른 단이면 반대 옆 ·
+    /// 바로 뒤 · 옆 · 플레이어 자리 차례로 — 바람 고개 섬 끝에서 벼랑 밖 허공에 떠 보이던 것.
+    pub(super) fn companion_post(&self, p: Vec2, facing: Vec2) -> Vec2 {
+        let f = facing.normalize_or(vec2(1.0, 0.0));
+        let side = vec2(-f.y, f.x) * t::COMP_SIDE;
+        let back = f * 10.0;
+        [
+            p - back + side,
+            p - back - side,
+            p - back,
+            p + side,
+            p - side,
+            p + back,
+        ]
+        .into_iter()
+        .find(|q| {
+            !self.room.over_air(*q) && !self.room.is_solid(*q, 4.0) && self.room.same_level(p, *q)
+        })
+        .unwrap_or(p)
     }
 
     /// 이어 치기: 그 자리 곁의 가장 가까운 적을 한 번 찬다(작게).

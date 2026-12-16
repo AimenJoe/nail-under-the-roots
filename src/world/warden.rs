@@ -53,6 +53,12 @@ impl World {
         }
     }
 
+    /// 고개의 싸움이 이는 중인가: 할배가 깨어난 뒤(단계 1~3)부터 끝의 받아서 걸기가 다 끝나기 전까지(0439).
+    /// 그동안 고개를 나가는 길목은 닫힌다(`way_trigger`).
+    pub fn warden_fighting(&self) -> bool {
+        self.pass.as_ref().is_some_and(|p| p.phase > 0 && !p.calm)
+    }
+
     /// 쓰러져 다시 설 때(`wild_respawn`): 줄은 다 걸리고 단계도 처음부터, 건너온 이웃은 말뚝으로.
     pub(super) fn pass_respawn(&mut self) {
         if self.pass.is_none() {

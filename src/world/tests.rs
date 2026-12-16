@@ -6072,3 +6072,98 @@ fn warden_rope_caught_and_hung_three_times_calms_the_pass() {
     assert!(w.adv.events.contains(&AdvEvent::Venture(Fact::KeeperCalm)));
     assert_eq!(w.warden_hung().len(), 3, "건 줄 셋");
 }
+
+/// QA(0437 → 0439): 싸움이 이는 동안 서쪽 길목 `<`으로 오르막에 나가지 못한다 — 나갔다 오면 월드를 새로 지어 싸움이 처음부터였다
+/// (끝 단계에 줄을 들고 첫 말뚝을 지나치면 닿았다). 1단계에도 닫히고, 다 건 뒤엔 다시 열린다.
+#[test]
+fn qab4_leave_and_return_during_the_finale() {
+    use crate::input::Actions;
+    let way = crate::wild::cells_of(crate::wild::REGIONS[crate::wild::PASS].rows, '<')[1];
+    let stand = |w: &mut World, at: Vec2| {
+        w.player.pos = at;
+        w.player.prev_pos = at;
+        w.player.state = crate::player::State::Free;
+        for _ in 0..3 {
+            w.tick(&Actions::default());
+        }
+    };
+    // 싸움 전: 길목은 열려 있다.
+    let (mut w, _) = warden_world(false, None);
+    stand(&mut w, way);
+    assert!(w.adv.way.is_some(), "싸움 전엔 나간다");
+    // 1단계: 할배가 깨면 닫힌다.
+    let (mut w, _) = warden_world(true, None);
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    stand(&mut w, at + vec2(0.0, 40.0));
+    assert!(!w.enemies[i].asleep && w.warden_fighting(), "깼다");
+    stand(&mut w, way);
+    assert!(
+        w.adv.way.is_none() && w.adv.fade.is_none(),
+        "1단계엔 못 나간다"
+    );
+    // 끝 단계(받아서 건다): 주저앉은 뒤에도 닫혀 있다.
+    let (mut w, _) = warden_world(true, Some(1));
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    stand(&mut w, at + vec2(0.0, 40.0));
+    for _ in 0..10 {
+        w.enemies[i].hp = 0;
+        w.enemies[i].spent = true;
+        w.tick(&Actions::default());
+        if w.pass.as_ref().unwrap().phase == 4 {
+            break;
+        }
+    }
+    assert_eq!(w.pass.as_ref().unwrap().phase, 4);
+    stand(&mut w, way);
+    assert!(
+        w.adv.way.is_none() && w.adv.fade.is_none(),
+        "끝 단계엔 못 나간다"
+    );
+    // 다 걸면(풀림) 다시 열린다.
+    if let Some(p) = w.pass.as_mut() {
+        p.calm = true;
+    }
+    stand(&mut w, way + vec2(0.0, 2.0));
+    assert!(w.adv.way.is_some(), "풀린 뒤엔 나간다");
+}
+
+/// QA(0437 → 0439): 3단계에 건너온 이웃은 허공 칸에 서지 않는다 — 플레이어 뒤 자리가 벼랑 밖이면 다른 곁 자리로.
+#[test]
+fn qab4_joiners_in_phase_three() {
+    use crate::input::Actions;
+    let (mut w, _) = warden_world(true, Some(18));
+    let i = warden_at(&w);
+    let at = w.enemies[i].pos;
+    w.player.pos = at + vec2(0.0, 40.0);
+    w.player.prev_pos = w.player.pos;
+    for _ in 0..3 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(w.pass.as_ref().unwrap().phase, 3);
+    assert!(w.companion.is_some(), "건너온 이웃");
+    // 가운데 섬의 남쪽 끝(아래가 허공)에서 위를 보고 선다 — 비스듬히 뒤 자리는 벼랑 밖.
+    let edge = (0..200)
+        .map(|k| at + vec2(0.0, k as f32))
+        .take_while(|q| !w.room.over_air(*q))
+        .last()
+        .unwrap()
+        - vec2(0.0, 4.0);
+    assert!(
+        w.room
+            .over_air(crate::wild::Companion::post(edge, vec2(0.0, -1.0))),
+        "시험 자리: 뒤 자리가 허공"
+    );
+    w.enemies.clear();
+    for _ in 0..(2.0 / t::TICK_DT) as usize {
+        w.player.pos = edge;
+        w.player.prev_pos = edge;
+        w.player.facing = vec2(0.0, -1.0);
+        w.player.state = crate::player::State::Free;
+        w.tick(&Actions::default());
+    }
+    let c = w.companion.expect("이웃");
+    assert!(!w.room.over_air(c.pos), "허공에 떠 있지 않다: {:?}", c.pos);
+    assert!(c.pos.distance(edge) < 24.0, "곁에 있다");
+}
