@@ -19,6 +19,7 @@ use crate::tuning as t;
 pub mod toss;
 pub use camp::CampThing;
 pub use toss::Toss;
+mod beyond;
 mod camp;
 mod canopy;
 mod cave;
@@ -329,6 +330,8 @@ pub struct World {
     pub air_fall: Option<f32>,
     /// 바람 너머(0431): 마지막으로 디딘 바위 칸의 가운데 — 줄·허공에서 떨어지면 여기로 돌아온다(다치지 않는다).
     pub ridge_ledge: Option<Vec2>,
+    /// 바람 너머의 사건 알림(B-1 닿음 · 첫 줄 건넘, 0432)을 이 월드에서 이미 냈다 — 앱이 기록을 적기 전에 다시 알리지 않게.
+    pub beyond_told: bool,
     /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
     pub canopy_told: bool,
     /// 이 월드에서 `CanopyPlaza`를 냈다(C-2, 0406 — 한 번만).
@@ -529,6 +532,7 @@ impl World {
             aboard: false,
             air_fall: None,
             ridge_ledge: None,
+            beyond_told: false,
             canopy_told: false,
             plaza_told: false,
             bell_rung: f32::NEG_INFINITY,
@@ -680,6 +684,7 @@ impl World {
         self.canopy_tick();
         self.plaza_tick();
         self.garden_tick();
+        self.beyond_tick();
         self.yard_tick();
         self.cellar_tick();
         self.ditch_tick();

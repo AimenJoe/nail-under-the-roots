@@ -184,6 +184,11 @@ impl App {
         if self.recording() {
             self.save_profile();
         }
+        // 바람 너머의 첫 줄을 건넜다(B-1 끝, 0432): 포포의 한마디 — 줄 위에서는 버티지 말고 잦아들 때.
+        if v.id == "offmap" {
+            self.save_progress(true);
+            self.play(cutscene::beyond_crossed(&self.world));
+        }
         // 개미 굴 터를 비우면(`runner`) 떨어뜨린 가방과 쪽지(프롤로그 P-4, 0336).
         if v.id == "runner" {
             self.play(cutscene::prologue_bag(&self.world));
@@ -307,6 +312,21 @@ impl App {
         self.world.apply_facts();
         self.save_progress(true);
         self.play(cutscene::garden_trail(&self.world));
+    }
+
+    /// 바람 너머 오르막의 첫 줄 앞에 섰다(B-1, 0432): `offmap`을 먼저 적어 모모가 고개 밑에 앉게 하고(`STANDS`), 장면을 튼다.
+    pub(super) fn beyond_arrive(&mut self) {
+        let Some(v) = crate::ventures::get("offmap") else {
+            return;
+        };
+        if !crate::ventures::start(&mut self.profile, v) {
+            return;
+        }
+        self.sync_lore();
+        self.save_progress(true);
+        // 첫 줄을 건넜나는 시작한 뒤부터 본다 — 같은 월드에서 다시 알릴 수 있게.
+        self.world.beyond_told = false;
+        self.play(cutscene::beyond_offmap(&self.world));
     }
 
     /// 가지 층 광장에 닿았다(C-2, 0406): `quarrel`을 시작하고 다투는 마을 장면을 튼다 — 장면 끝의 번쩍(`Cue::NestGlint`)이
@@ -438,6 +458,10 @@ impl App {
             Meet::MiruChat => {
                 self.folk_n += 1;
                 cutscene::water_miru_chat(&self.world, self.folk_n - 1)
+            }
+            Meet::MomoPass => {
+                self.folk_n += 1;
+                cutscene::beyond_momo_chat(&self.world, self.folk_n - 1)
             }
             Meet::MomoWait => {
                 self.folk_n += 1;

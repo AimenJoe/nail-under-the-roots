@@ -5078,3 +5078,68 @@ fn ridge_rope_drops_you_in_the_gust_and_carries_you_in_the_lull() {
         w.player.pos.x
     );
 }
+
+/// 바람 너머 B-1(0432): 정원을 다 읽고 오르막의 첫 줄 앞에 서면 `BeyondArrive` 한 번 → (앱이 `offmap` 시작) 모모가 고개 밑에 →
+/// 잦아든 틈에 첫 줄을 건너 맞은편 바위에 서면 `Fact::Crossed` 한 번.
+#[test]
+fn the_first_rope_opens_beyond_and_crossing_it_ends_offmap() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    use crate::lore::{Folk, Lore};
+    use crate::ventures::{self, Fact};
+    let mut p = crate::profile::Profile::default();
+    let stone = ventures::get("stone").unwrap();
+    ventures::start(&mut p, stone);
+    ventures::finish(&mut p, stone);
+    let mut w = World::wild(crate::wild::CLIMB, Some('1'));
+    w.adv.lore = Lore::of(&p);
+    let told = |w: &World, e: AdvEvent| w.adv.events.iter().filter(|x| **x == e).count();
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(told(&w, AdvEvent::BeyondArrive), 0, "어귀에선 아직");
+    let mark = w.wild_mark(super::beyond::ROPE_FIRST_MARK).unwrap();
+    w.player.pos = mark;
+    w.player.prev_pos = mark;
+    for _ in 0..30 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(told(&w, AdvEvent::BeyondArrive), 1, "한 번");
+    // 앱이 `offmap`을 시작한다.
+    ventures::start(&mut p, ventures::get("offmap").unwrap());
+    w.adv.lore = Lore::of(&p);
+    w.beyond_told = false;
+    assert!(
+        w.folk_here().iter().any(|(f, _)| *f == Folk::Momo),
+        "고개 밑의 모모"
+    );
+    let (near, far) = w.first_rope().expect("첫 줄");
+    assert!(near.distance(mark) < far.distance(mark));
+    // 잦아든 틈에 건넌다.
+    w.player.pos = near;
+    w.player.prev_pos = near;
+    w.time = t::WIND_PERIOD - t::WIND_LULL + t::WIND_RAMP;
+    let east = Actions {
+        move_dir: (far - near).normalize(),
+        ..Default::default()
+    };
+    let crossed = AdvEvent::Venture(Fact::Crossed);
+    let mut at = None;
+    for _ in 0..(1.6 / t::TICK_DT) as usize {
+        w.tick(&east);
+        assert!(w.air_fall.is_none(), "잦아든 틈엔 떨어지지 않는다");
+        if told(&w, crossed) > 0 {
+            at = Some(w.player.pos);
+            break;
+        }
+    }
+    let at = at.expect("건넜다");
+    assert!(
+        !w.room.over_bridge(at) && !w.room.over_air(at) && at.distance(far) < at.distance(near),
+        "줄 끝 너머 바위에서 {at:?}"
+    );
+    for _ in 0..10 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(told(&w, crossed), 1, "맞은편 바위에서 한 번");
+}

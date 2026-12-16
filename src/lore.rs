@@ -2,7 +2,7 @@
 //! 누가 어디에 서 있고 어느 읽을 것이 아직 남았는지는 **기록의 함수** `Lore::of` — 월드는 기록을 모르고 이 값만 든다
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
-use crate::atlas::{self, CANOPY, GARDEN, HEAD, HILL, WATER};
+use crate::atlas::{self, BEYOND, CANOPY, GARDEN, HEAD, HILL, WATER};
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 use crate::wild;
@@ -198,7 +198,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 33] = [
+pub const STANDS: [Stand; 34] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -433,7 +433,17 @@ pub const STANDS: [Stand; 33] = [
         mark: 'K',
         here: garden_home_due,
     },
+    // 바람 너머(B-1, 0432): 모모가 먼저 와 고개 밑 바위에 기대앉아 있다 — "여기서부턴 못 가겠더라". 사람들이 모일 때까지(`gather`).
+    Stand {
+        who: Folk::Momo,
+        site: BEYOND,
+        mark: MOMO_PASS_MARK,
+        here: |l| l.stage("offmap") >= Stage::Doing && l.stage("gather") == Stage::NotYet,
+    },
 ];
+
+/// 고개 밑 바위 앞의 모모(오르막 지도 글자, 0432).
+pub const MOMO_PASS_MARK: char = 'Q';
 
 /// 도토가 담 밑 빈자리에 묻은 제 도토리(G-5 끝, 0424 — 정원 지도의 땅 층 글자). `acorn_buried`면 흙 둔덕이 선다.
 pub const ACORN_MARK: char = 'Z';
@@ -983,6 +993,8 @@ pub enum Meet {
     ToriSeed,
     /// 건네받은 자리 뒤 정원의 라미(0424): 줄 그은 지도 곁에서(차례로).
     RamiGarden,
+    /// 바람 너머 고개 밑의 모모(B-1 뒤, 0432): 기다리는 중(차례로).
+    MomoPass,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
@@ -1018,6 +1030,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
             Folk::Rami => return Meet::RamiGarden,
             _ => {}
         }
+    }
+    if site == Some(BEYOND) && who == Folk::Momo {
+        return Meet::MomoPass;
     }
     if site == Some(WATER) {
         match who {
@@ -1100,6 +1115,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::MagpieChat
         | Meet::ToriChat
         | Meet::RamiGarden
+        | Meet::MomoPass
         | Meet::KongiStep => return false,
         Meet::Handover => ("handover", false),
         Meet::DotoFirst => ("knots", true),
@@ -1157,6 +1173,24 @@ pub fn site_of(region: Option<usize>) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 바람 너머(B-1, 0432): `offmap`이 시작되면 모모가 고개 밑(`MOMO_PASS_MARK`)에 — 말을 걸면 기다리는 한마디(기록은 그대로).
+    #[test]
+    fn momo_waits_below_the_pass_from_offmap() {
+        let mut p = Profile::default();
+        let at = |p: &Profile| {
+            let l = Lore::of(p);
+            STANDS.iter().any(|s| {
+                s.site == BEYOND && s.who == Folk::Momo && s.mark == MOMO_PASS_MARK && (s.here)(&l)
+            })
+        };
+        assert!(!at(&p));
+        ventures::start(&mut p, ventures::get("offmap").unwrap());
+        assert!(at(&p));
+        let l = Lore::of(&p);
+        assert_eq!(meet(Folk::Momo, Some(BEYOND), &l), Meet::MomoPass);
+        assert!(!record_meet(&mut p, Meet::MomoPass));
+    }
 
     /// 건네받은 자리(0424): 토리가 물러나 `handover`가 시작되면 도토가 참나무 곁(`A`)에 — 도토·토리 누구에게 말을 걸어도
     /// G-5(`handover` 끝). 그 뒤 라미가 참나무 동쪽(`C`)에 서고, 도토리가 묻히고, 토리·라미·도토는 한마디.

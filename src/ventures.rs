@@ -28,6 +28,8 @@ pub enum Fact {
     Summit,
     /// 세 곳의 씨앗을 다 심어 돌담 틈의 덩굴이 담을 넘는 길이 됐다(잊힌 정원 `trail` 끝, G-1, 0417).
     Sown,
+    /// 오르막의 첫 줄을 건너 맞은편 바위에 섰다(바람 너머 `offmap` 끝, B-1, 0432).
+    Crossed,
 }
 
 /// 사건 한 줄. 앞 사건·주인 표시는 지금은 시험과 `current`·`solved`만 본다 — 실마리 화면(수첩·포포의 한마디, M4)이 쓴다.
@@ -48,7 +50,7 @@ pub struct Venture {
     pub opens: &'static [&'static str],
 }
 
-pub const VENTURES: [Venture; 22] = [
+pub const VENTURES: [Venture; 24] = [
     // 0. 프롤로그와 초록 가장자리
     Venture {
         id: "seed",
@@ -277,6 +279,27 @@ pub const VENTURES: [Venture; 22] = [
         keeper: false,
         reveals: &[(BEYOND, Know::Seen)],
         opens: &["garden-beyond"],
+    },
+    // 5. 바람 너머(M8, 0432): 씨앗길의 끝 — 오르막의 첫 줄 앞에 서면 B-1(포포가 줄을 만진다, 고개 밑의 모모). 첫 줄을 건너면 끝.
+    Venture {
+        id: "offmap",
+        site: BEYOND,
+        after: Some("stone"),
+        ends: Some(Fact::Crossed),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
+    },
+    // 줄에 걸린 것들(B-2): 오르막 가운데 줄에 걸린 여행자 셋 곁에 서면 시작 — 푸는 동안 지키기(버팀 4, 새끼 거미 떼).
+    // 지켜 냈든 털렸든 셋은 풀린다(S4 "다시 하기 없음").
+    Venture {
+        id: "caught",
+        site: BEYOND,
+        after: Some("offmap"),
+        ends: Some(Fact::GuardEnded),
+        keeper: false,
+        reveals: &[],
+        opens: &[],
     },
 ];
 

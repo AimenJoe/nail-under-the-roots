@@ -23,28 +23,6 @@ const STAKE_LO: Color = Color::new(0.33, 0.24, 0.17, 1.0);
 const SAG: f32 = 2.0;
 const SWAY: f32 = 1.5;
 
-/// 줄 칸의 이어진 줄 하나: 첫 칸(격자), 길이(칸), 세로인가.
-fn runs(rows: &[&str]) -> Vec<(i32, i32, i32, bool)> {
-    let cells: std::collections::HashSet<(i32, i32)> = wild::cells_of(rows, wild::BRIDGE_MARK)
-        .iter()
-        .map(|c| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32))
-        .collect();
-    let has = |x: i32, y: i32| cells.contains(&(x, y));
-    let mut out = Vec::new();
-    for &(x, y) in &cells {
-        let across = has(x - 1, y) || has(x + 1, y) || !(has(x, y - 1) || has(x, y + 1));
-        if across && !has(x - 1, y) {
-            let n = (0..).take_while(|k| has(x + k, y)).count() as i32;
-            out.push((x, y, n, false));
-        } else if !across && !has(x, y - 1) {
-            let n = (0..).take_while(|k| has(x, y + k)).count() as i32;
-            out.push((x, y, n, true));
-        }
-    }
-    out.sort_unstable();
-    out
-}
-
 /// 바닥 층(굽기 위, 배우 밑): 바람 너머 지도의 줄들.
 pub(super) fn draw_ridge_ground(w: &World) {
     if w.adv.place != crate::adventure::Place::Wild || !wild::is_ridge(w.adv.region) {
@@ -54,7 +32,7 @@ pub(super) fn draw_ridge_ground(w: &World) {
         return;
     };
     let gust = wild::gust(w.time);
-    for (x, y, n, down) in runs(wild::REGIONS[r].rows) {
+    for (x, y, n, down) in wild::rope_runs(wild::REGIONS[r].rows) {
         draw_rope(x, y, n, down, gust, w.time);
     }
 }
@@ -122,10 +100,10 @@ mod tests {
     /// 오르막의 줄은 가로 셋, 바람 고개의 줄은 가로 둘·세로 하나 — 이어진 줄 칸이 한 줄로 묶인다.
     #[test]
     fn ropes_group_into_runs() {
-        let climb = runs(wild::REGIONS[wild::CLIMB].rows);
+        let climb = wild::rope_runs(wild::REGIONS[wild::CLIMB].rows);
         assert_eq!(climb.len(), 3, "{climb:?}");
         assert!(climb.iter().all(|r| !r.3 && r.2 == 7), "{climb:?}");
-        let pass = runs(wild::REGIONS[wild::PASS].rows);
+        let pass = wild::rope_runs(wild::REGIONS[wild::PASS].rows);
         assert_eq!(pass.iter().filter(|r| r.3).count(), 1, "{pass:?}");
         assert_eq!(pass.iter().filter(|r| !r.3).count(), 2, "{pass:?}");
     }

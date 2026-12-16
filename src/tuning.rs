@@ -1371,6 +1371,10 @@ pub const WIND_STRONG: f32 = 60.0;
 /// 버티지는 못한다(대각선으로 걸어도 0.7초면 줄 한 칸 반 폭에서 밀려난다) — 잦아든 틈에 건넌다. 바위 위에는 불지 않는다.
 /// 맴도는 바람(`WIND_STRONG`)보다 센 것은 줄이 한 칸이라서다(◆1 m1-d-wind "억지로 거슬러 갈 수 있게"는 땅 위에서 그대로).
 pub const RIDGE_GUST: f32 = 75.0;
+/// 바람 너머 B-1(0432): 첫 줄 앞 턱 글자에서 이만큼(px) 안에 들면 장면 — 서쪽 어귀에서 걸어와 줄이 보이는 자리.
+pub const BEYOND_ARRIVE_R: f32 = 40.0;
+/// 첫 줄을 건넜나: 줄 먼 끝 너머 바위 칸 한가운데에서 이만큼(px) 안의 바위에 섰다(줄의 가까운 끝 밖은 일곱 칸 넘게 멀다).
+pub const BEYOND_ACROSS_R: f32 = 40.0;
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;

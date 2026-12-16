@@ -1,0 +1,73 @@
+//! 바람 너머(M8)의 사건 자리(0432): 씨앗길의 끝에서 첫 줄을 만난다(B-1 `offmap`) · 첫 줄을 건넌다.
+//!
+//! 월드는 기록을 모른다 — 알리기만 하고(`BeyondArrive`·`Fact::Crossed`), 시작·끝은 앱이 적는다.
+
+use super::*;
+use crate::wild;
+
+/// 첫 줄 앞 턱(오르막 지도 글자): 여기 다가가면 B-1.
+pub const ROPE_FIRST_MARK: char = '2';
+
+impl World {
+    /// 오르막의 첫 줄(`ROPE_FIRST_MARK`에 가장 가까운 줄): 그 줄의 (가까운 끝 밖, 먼 끝 밖) 바위 칸 한가운데.
+    pub fn first_rope(&self) -> Option<(Vec2, Vec2)> {
+        let r = self.adv.region.filter(|r| *r == wild::CLIMB)?;
+        let at = self.wild_mark(ROPE_FIRST_MARK)?;
+        wild::rope_runs(wild::REGIONS[r].rows)
+            .into_iter()
+            .map(wild::rope_ends)
+            .map(|(a, b)| {
+                if a.distance(at) <= b.distance(at) {
+                    (a, b)
+                } else {
+                    (b, a)
+                }
+            })
+            .min_by(|x, y| x.0.distance(at).total_cmp(&y.0.distance(at)))
+    }
+
+    /// 바람 너머 한 틱(0432): 정원을 다 읽고(`stone` 끝) 오르막의 첫 줄 앞에 서면 `BeyondArrive` 한 번(B-1 — 앱이 `offmap`을
+    /// 시작한다), `offmap`을 하는 중에 첫 줄을 건너 맞은편 바위에 서면 `Fact::Crossed`.
+    pub(super) fn beyond_tick(&mut self) {
+        use crate::ventures::Stage;
+        if self.beyond_told
+            || self.adv.region != Some(wild::CLIMB)
+            || self.adv.place != Place::Wild
+            || self.adv.fade.is_some()
+            || !self.player.is_alive()
+        {
+            return;
+        }
+        let l = &self.adv.lore;
+        let (offmap, stone) = (l.stage("offmap"), l.stage("stone"));
+        let p = self.player.pos;
+        if offmap == Stage::NotYet && stone == Stage::Done {
+            let near = self
+                .wild_mark(ROPE_FIRST_MARK)
+                .is_some_and(|q| q.distance(p) < t::BEYOND_ARRIVE_R);
+            if near {
+                self.beyond_told = true;
+                self.adv
+                    .events
+                    .push(crate::adventure::AdvEvent::BeyondArrive);
+            }
+            return;
+        }
+        if offmap != Stage::Doing {
+            return;
+        }
+        let on_rock = self.player.on_foot() && !self.room.over_air(p) && !self.room.over_bridge(p);
+        let across = self
+            .first_rope()
+            .is_some_and(|(_, far)| on_rock && far.distance(p) < t::BEYOND_ACROSS_R);
+        if across {
+            self.beyond_told = true;
+            self.adv.events.push(crate::adventure::AdvEvent::Venture(
+                crate::ventures::Fact::Crossed,
+            ));
+            if let Some(r) = self.adv.region {
+                self.adv.facts.push((r, crate::ventures::Fact::Crossed));
+            }
+        }
+    }
+}

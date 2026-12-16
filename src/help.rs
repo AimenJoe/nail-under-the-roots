@@ -109,6 +109,11 @@ fn jay(p: &Profile) -> bool {
     crate::ventures::stage(p, "jay") >= crate::ventures::Stage::Doing
 }
 
+/// 바람 너머(0432): 오르막의 첫 줄 앞에서 `offmap`이 시작되면.
+fn beyond(p: &Profile) -> bool {
+    crate::ventures::stage(p, "offmap") >= crate::ventures::Stage::Doing
+}
+
 /// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
 fn weir(p: &Profile) -> bool {
     crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
@@ -184,9 +189,11 @@ pub enum Pic {
     Snare,
     /// 어치 토리(0423): 공중에서 떨군 도토리 그림자를 피하고 → 내려앉아 묻는 동안 친다.
     Jay,
+    /// 줄 건너기(0431·0432): 바람이 부는 동안 바위 끝에서 기다리고 → 잦아들면 줄을 건넌다.
+    Rope,
 }
 
-pub const TOPICS: [Topic; 42] = [
+pub const TOPICS: [Topic; 43] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -501,6 +508,14 @@ pub const TOPICS: [Topic; 42] = [
         body: |s| s.h_jay_d,
         pic: Pic::Jay,
         gate: Some(jay),
+    },
+    // 줄 건너기(0431·0432): 바람 너머 오르막의 첫 줄 앞에서(`offmap` 시작).
+    Topic {
+        id: "rope",
+        title: |s| s.h_rope,
+        body: |s| s.h_rope_d,
+        pic: Pic::Rope,
+        gate: Some(beyond),
     },
 ];
 

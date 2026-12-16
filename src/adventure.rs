@@ -188,6 +188,8 @@ pub enum AdvEvent {
     CanopyPlaza,
     /// 잊힌 정원의 돌담 어귀에 처음 섰다(G-1, 0417 — 수관을 다 풀었고 `trail`은 아직): 앱이 `trail`을 시작하고 장면을 튼다.
     GardenArrive,
+    /// 바람 너머 오르막의 첫 줄 앞에 섰다(B-1, 0432 — 정원을 다 읽었고 `offmap`은 아직): 앱이 `offmap`을 시작하고 장면을 튼다.
+    BeyondArrive,
     /// 뜰 셋(0418): 볕 드는 뜰의 잠든 화단을 깨웠다·뜰 하나를 끝냈다 — 기록 비트(`vines::YARD_*`·`SUN_BED_BIT + i`).
     /// 앱이 `lore::record_yard`로 적고 한마디·장면을 튼다.
     GardenYard(u8),

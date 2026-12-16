@@ -174,6 +174,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Sluice => pic_sluice(c),
         Pic::Longhorn => pic_longhorn(c),
         Pic::Snare => pic_snare(c),
+        Pic::Rope => pic_rope(c),
         Pic::Jay => pic_jay(c),
         Pic::Memory => pic_pickup(c, crate::world::StoryItem::Memory),
         Pic::Quest => pic_pickup(
@@ -2356,4 +2357,57 @@ fn pic_jay(c: PicCtx) {
         (near.lerp(home, ((ph - 4.6) / 1.0).min(1.0)), 5)
     };
     nail(art, col, 1, at, false);
+}
+
+/// 줄 건너기(0431·0432): 바위 둘 사이 안개 위의 줄. 바람이 부는 동안(부스러기가 아래로 쓸려 간다) Naïl은 바위 끝에서
+/// 기다리고, 잦아들면(부스러기가 가라앉는다) 줄을 건넌다. 한 바퀴 6.4초.
+fn pic_rope(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    let rock = Color::new(0.55, 0.52, 0.47, 1.0);
+    let rock_hi = Color::new(0.68, 0.65, 0.58, 1.0);
+    let haze = Color::new(0.66, 0.74, 0.78, 1.0);
+    let streak = Color::new(0.86, 0.90, 0.90, 1.0);
+    let top = y - 22.0;
+    let gap = (w * 0.34).round();
+    let gap_w = 40.0;
+    draw_rectangle(6.0, top, w - 12.0, 28.0, haze);
+    draw_rectangle(6.0, top, gap - 6.0, 28.0, rock);
+    draw_rectangle(gap + gap_w, top, w - 6.0 - gap - gap_w, 28.0, rock);
+    draw_rectangle(gap - 2.0, top, 2.0, 28.0, rock_hi);
+    draw_rectangle(gap + gap_w, top, 2.0, 28.0, rock_hi);
+    let ph = time % 6.4;
+    // 0~3.2초 바람, 3.2~6.4 잦아듦.
+    let blowing = ph < 3.2;
+    // 바람이 부는 동안 틈에 아래로 흐르는 자락.
+    if blowing {
+        for k in 0..5 {
+            let x = gap + 4.0 + k as f32 * 8.0;
+            let yy = top + ((time * 40.0 + k as f32 * 11.0) % 26.0);
+            draw_rectangle(x.round(), yy.round(), 1.0, 3.0, streak);
+        }
+    }
+    let row = top + 10.0;
+    // 줄: 꼰 한 가닥(`render/ridge.rs`와 같은 세 빛), 바람이 불면 더 휜다.
+    for k in 0..gap_w as i32 + 4 {
+        let x = gap - 2.0 + k as f32;
+        let sag = ((k as f32 / (gap_w + 4.0)) * std::f32::consts::PI).sin()
+            * if blowing { 2.5 } else { 1.5 };
+        let yy = (row + sag).round();
+        draw_rectangle(x, yy - 1.0, 1.0, 1.0, Color::new(0.93, 0.89, 0.78, 1.0));
+        draw_rectangle(x, yy, 1.0, 1.0, Color::new(0.81, 0.75, 0.60, 1.0));
+        draw_rectangle(x, yy + 1.0, 1.0, 1.0, Color::new(0.59, 0.52, 0.39, 1.0));
+    }
+    // Naïl: 바람 동안 바위 끝에서 기다리고, 잦아들면 건너간다.
+    let wait = vec2(gap - 8.0, row);
+    let there = vec2(gap + gap_w + 10.0, row);
+    let (at, col) = if blowing {
+        (wait, 0)
+    } else {
+        let k = ((ph - 3.2) / 2.4).min(1.0);
+        let walk = 2 + ((time * 10.0) as u32) % 4;
+        (wait.lerp(there, k), if k < 1.0 { walk } else { 0 })
+    };
+    nail(art, col, 0, at.round(), false);
 }

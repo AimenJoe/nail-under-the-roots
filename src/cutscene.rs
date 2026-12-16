@@ -12,11 +12,15 @@ use crate::input::{Act, Actions};
 use crate::world::{Cue, World};
 
 mod beat;
+mod beyond;
 mod canopy;
 mod garden;
 mod hill;
 mod prologue;
 mod water;
+pub use beyond::{
+    crossed as beyond_crossed, momo_chat as beyond_momo_chat, offmap as beyond_offmap,
+};
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
     home as canopy_home, knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied,

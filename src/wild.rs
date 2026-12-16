@@ -257,6 +257,40 @@ pub const PASS: usize = 18;
 pub fn is_ridge(region: Option<usize>) -> bool {
     matches!(region, Some(CLIMB | PASS))
 }
+/// 줄 칸의 이어진 줄 하나(바람 너머, 0431): 첫 칸(격자 x·y), 길이(칸), 세로인가. 그림(`render/ridge.rs`)과 첫 줄을
+/// 건넜나(`World::ridge_tick`, 0432)가 같이 쓴다.
+pub fn rope_runs(rows: &[&str]) -> Vec<(i32, i32, i32, bool)> {
+    let cells: std::collections::HashSet<(i32, i32)> = cells_of(rows, BRIDGE_MARK)
+        .iter()
+        .map(|c| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32))
+        .collect();
+    let has = |x: i32, y: i32| cells.contains(&(x, y));
+    let mut out = Vec::new();
+    for &(x, y) in &cells {
+        let across = has(x - 1, y) || has(x + 1, y) || !(has(x, y - 1) || has(x, y + 1));
+        if across && !has(x - 1, y) {
+            let n = (0..).take_while(|k| has(x + k, y)).count() as i32;
+            out.push((x, y, n, false));
+        } else if !across && !has(x, y - 1) {
+            let n = (0..).take_while(|k| has(x, y + k)).count() as i32;
+            out.push((x, y, n, true));
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// 줄 하나의 두 끝 너머 바위 칸 한가운데(px): (앞 끝 밖, 뒤 끝 밖).
+pub fn rope_ends(run: (i32, i32, i32, bool)) -> (Vec2, Vec2) {
+    let (x, y, n, down) = run;
+    let c = |x: i32, y: i32| crate::map::cell_center(x as usize, y as usize);
+    if down {
+        (c(x, y - 1), c(x, y + n))
+    } else {
+        (c(x - 1, y), c(x + n, y))
+    }
+}
+
 /// 바람 너머의 틈에서 바람이 미는 쪽: 고개에서 아래로(화면 아래 = 비탈 아래). 줄은 가로로 놓였으니 밀리면 줄에서 떨어진다.
 pub const RIDGE_WIND: Vec2 = vec2(0.0, 1.0);
 
@@ -659,7 +693,7 @@ const CLIMB_ROWS: [&str; 40] = [
     "##############################       ###########################",
     "############...##...#..#....#.       .####......##...##......###",
     "############..................       ...................R....###",
-    "############........R.........       ................F.........>",
+    "############........R.........       ................F..Q......>",
     "############..................       ..........................>",
     "############..................-------......................6...>",
     "############......R...........       ..........................>",
