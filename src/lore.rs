@@ -485,30 +485,31 @@ pub const STANDS: [Stand; 45] = [
         here: |l| l.stage("gather") == Stage::Doing,
     },
     // 말뚝 셋(바람 고개, `POST_MARKS`): 서쪽 섬 = 미루 · 남쪽 섬 = 수수 · 동쪽 섬(고개 너머 쪽) = 까치 내외. 서는 자리는 말뚝 곁
-    // (`World::folk_here` — `world::post_side`).
+    // (`World::folk_here` — `world::post_side`). `gather` 중부터 선다 — 고개에 들어선 첫 화면에 이미 있다(그 틱의 `Fact::Pass`를
+    // 기다리면 화면이 밝아진 뒤 늦게 튀어나왔다, QA 0438).
     Stand {
         who: Folk::Miru,
         site: BEYOND,
         mark: POST_MARKS[0],
-        here: |l| l.stage("gather") == Stage::Done,
+        here: |l| l.stage("gather") >= Stage::Doing,
     },
     Stand {
         who: Folk::Susu,
         site: BEYOND,
         mark: POST_MARKS[1],
-        here: |l| l.stage("gather") == Stage::Done,
+        here: |l| l.stage("gather") >= Stage::Doing,
     },
     Stand {
         who: Folk::Mari,
         site: BEYOND,
         mark: POST_MARKS[2],
-        here: |l| l.stage("gather") == Stage::Done,
+        here: |l| l.stage("gather") >= Stage::Doing,
     },
     Stand {
         who: Folk::Mori,
         site: BEYOND,
         mark: POST_MARKS[2],
-        here: |l| l.stage("gather") == Stage::Done,
+        here: |l| l.stage("gather") >= Stage::Doing,
     },
 ];
 

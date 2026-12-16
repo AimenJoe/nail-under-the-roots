@@ -1140,6 +1140,13 @@ impl Enemy {
 
     /// 패링에 받아쳐졌다: 구르던 콩이는 멈춰 어질어질(다른 보스는 `hurt`가 다룬다).
     pub fn on_parried(&mut self) {
+        // 사마귀(0422 → 0438): 받아친 첫 칼도 둘째를 끊지 않는다 — "받아치기 둘"을 연습시킨다.
+        // 밀려난 만큼 처음부터 다시 겨눈다(띠가 새로 차오른다). 둘째 칼을 받아치면 여느 멈칫.
+        if self.kind == Kind::Mantis && self.chain > 0 {
+            self.chain -= 1;
+            self.state = State::Windup { time: 0.0 };
+            return;
+        }
         // 토끼풀(0165): 첫 발을 받아치면 둘째 차기가 끊긴다.
         if self.sp().behavior == Behavior::Clover {
             self.chain = 0;

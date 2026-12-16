@@ -4477,6 +4477,72 @@ fn mantis_slashes_twice_then_backs_off() {
     assert!(second && backed, "둘째 베기 칸 · 뒷걸음");
 }
 
+/// 사마귀(0422 → 0438, QA): 첫 칼을 받아쳐도 둘째 칼은 온다(다시 겨누고 벤다 — 받아치기 둘 연습). 둘째 칼을 받아치면 멈칫.
+#[test]
+fn mantis_second_slash_still_comes_after_a_parried_first() {
+    use crate::enemy::State;
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    w.enemies.clear();
+    w.no_damage = true;
+    let p = w.player.pos;
+    let right = vec2(1.0, 0.0);
+    let gap = w.player.radius() + 6.0 + t::PARRY_REACH * 0.5;
+    let mut e = Enemy::new(Kind::Mantis, p + right * 36.0);
+    e.asleep = false;
+    e.facing = -right;
+    w.enemies.push(e);
+    // 겨누고 첫 칼을 내민 틱까지 — 그 자리에서 받아친다.
+    for _ in 0..(2.0 / t::TICK_DT) as usize {
+        w.tick(&Actions::default());
+        if matches!(w.enemies[0].state, State::Charge { .. }) {
+            break;
+        }
+    }
+    assert!(
+        matches!(w.enemies[0].state, State::Charge { .. }) && !w.enemies[0].second_slash(),
+        "첫 칼 {:?}",
+        w.enemies[0].state
+    );
+    let e = &mut w.enemies[0];
+    e.pos = w.player.pos + right * gap;
+    e.state = State::Charge {
+        time: 0.0,
+        dir: -right,
+    };
+    w.player.open_parry_for_test(right);
+    w.hit_player(&[], &[]);
+    assert!(
+        matches!(w.enemies[0].state, State::Windup { .. }),
+        "받아친 첫 칼 뒤 다시 겨눈다 {:?}",
+        w.enemies[0].state
+    );
+    // 히트스톱이 풀린 뒤 1.5초 안에 둘째 칼.
+    let mut second = false;
+    for _ in 0..(1.5 / t::TICK_DT) as usize + 30 {
+        w.tick(&Actions::default());
+        let Some(e) = w.enemies.first() else { break };
+        if e.second_slash() {
+            second = true;
+            break;
+        }
+    }
+    assert!(second, "둘째 칼이 온다: {:?}", w.enemies[0].state);
+    // 둘째 칼을 받아치면 여느 멈칫.
+    let e = &mut w.enemies[0];
+    e.pos = w.player.pos + right * gap;
+    e.state = State::Charge {
+        time: 0.0,
+        dir: -right,
+    };
+    w.player.open_parry_for_test(right);
+    w.hit_player(&[], &[]);
+    assert!(
+        matches!(w.enemies[0].state, State::Stunned { .. }),
+        "둘째 칼은 받아치면 멈칫 {:?}",
+        w.enemies[0].state
+    );
+}
+
 /// 덩굴 덫(0422): 선 덫에 닿으면 감긴다(서서 손을 못 쓴다), 감은 덫은 잠깐 늘어진다. 가림막을 쳐 그늘이 되면 눕고, 누운 덫은 안 감는다.
 #[test]
 fn snare_grabs_in_the_sun_and_lies_down_in_the_shade() {
@@ -5744,6 +5810,25 @@ fn gathered_folk_stand_round_the_camp_then_by_the_posts() {
             "{f:?} 섬 위"
         );
     }
+}
+
+/// 말뚝 곁 넷(0436 → 0438, QA): `gather` 하는 중에 바람 고개에 들어서면 첫 화면부터 서 있다 — 들어선 틱의 `Fact::Pass`를
+/// 기다리지 않는다(밝아진 뒤 0.3초 늦게 튀어나왔다). 모이기 전이면 없다.
+#[test]
+fn post_folk_are_on_the_pass_from_the_first_frame_of_the_gathering() {
+    use crate::lore::{Folk, Lore};
+    use crate::ventures::Stage;
+    let mut pass = World::wild(crate::wild::PASS, Some('1'));
+    pass.adv.lore = Lore::of(&gather_profile(Stage::NotYet));
+    assert!(pass.folk_here().is_empty(), "모이기 전엔 없다");
+    pass.adv.lore = Lore::of(&gather_profile(Stage::Doing));
+    let mut who: Vec<Folk> = pass.folk_here().iter().map(|(f, _)| *f).collect();
+    who.sort_by_key(|f| format!("{f:?}"));
+    assert_eq!(
+        who,
+        vec![Folk::Mari, Folk::Miru, Folk::Mori, Folk::Susu],
+        "틱 하나 전에도 말뚝 곁 넷"
+    );
 }
 
 /// 모인 뒤(`gather` 하는 중) 바람 고개에 들어서면 `Fact::Pass`가 한 번 — 그 일이 `gather`를 끝낸다. 하기 전이면 없다.
