@@ -276,6 +276,8 @@ pub struct World {
     pub trail: crate::wild::Trail,
     /// 2장 T3: 같이 싸우는 동행(지역의 1장 이웃 — `wild::Companion`)과 맞잡은 손 칸.
     pub companion: Option<crate::wild::Companion>,
+    /// 지금 동행은 기록이 불러 세운 것인가(`sync_companion`) — 기록이 더는 부르지 않으면 물러난다(개발 줄이 손으로 세운 동행은 남는다).
+    pub companion_lore: bool,
     pub hand: crate::wild::Hand,
     /// 지키기 동안 처음 함께 치기를 띄웠다 — 차기가 끝나면 `GuardBeat::Together`를 낸다(0347).
     pub(crate) cheer_due: bool,
@@ -500,6 +502,7 @@ impl World {
             adv: Adventure::default(),
             trail: crate::wild::Trail::default(),
             companion: None,
+            companion_lore: false,
             hand: crate::wild::Hand::default(),
             cheer_due: false,
             vantage: None,

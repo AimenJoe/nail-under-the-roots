@@ -171,18 +171,13 @@ impl World {
                 g.settle();
             }
             self.grove_rebuild();
-            self.adv
-                .events
-                .push(crate::adventure::AdvEvent::Venture(Fact::KeeperCalm));
-            if let Some(r) = self.adv.region {
-                self.adv.facts.push((r, Fact::KeeperCalm));
-            }
             burst(&mut self.juice.fx, at, 10, JAY_BUFF, 55.0);
             burst(&mut self.juice.fx, at, 4, JAY_BLUE, 45.0);
             self.juice.audio.play(sfx::Id::Unbind);
         }
-        // 참나무 가지(`&`)로 천천히 날아오른다 — 가 앉으면 그대로.
+        // 참나무 가지(`&`)로 천천히 날아오른다 — 가 앉으면 그대로. 앉는 틱에 `KeeperCalm`(G-4가 가지 위의 토리를 비춘다).
         let Some(perch) = self.keeper.map(|k| k.nest) else {
+            self.jay_told();
             return;
         };
         let (time, player) = (self.time, self.player.pos);
@@ -195,6 +190,7 @@ impl World {
         } else {
             // 가지에 앉아 줄을 센다(좌우를 번갈아) — 손님이 곁에 오면 가끔 흘끗(0424).
             e.pos = perch;
+            e.prev_pos = perch;
             let near = player.distance(perch) < t::TORI_GLANCE_NEAR;
             let side = if crate::jay::glances(time, near) {
                 player.x - perch.x
@@ -204,6 +200,21 @@ impl World {
                 -1.0
             };
             e.facing = vec2(if side < 0.0 { -1.0 } else { 1.0 }, 0.0);
+            self.jay_told();
+        }
+    }
+
+    /// 물러난 어치가 가지에 앉았다: `Fact::KeeperCalm` 한 번(앱이 `jay`를 끝내고 G-4).
+    fn jay_told(&mut self) {
+        let Some(g) = self.grove.as_mut().filter(|g| g.calm && !g.told) else {
+            return;
+        };
+        g.told = true;
+        self.adv
+            .events
+            .push(crate::adventure::AdvEvent::Venture(Fact::KeeperCalm));
+        if let Some(r) = self.adv.region {
+            self.adv.facts.push((r, Fact::KeeperCalm));
         }
     }
 
@@ -280,6 +291,29 @@ impl World {
             g.reset();
             self.wild_walls();
         }
+    }
+
+    /// 쓰러져 다시 선다(`wild_respawn`, QA 0423): 싸움을 처음으로 — 싹·벽·도토리를 걷고, 어치가 걷어 올린 가림막도
+    /// 지도의 처음 모습대로 다시 편다(볕과 그늘이 처음과 같아야 같은 싸움이다).
+    pub(super) fn grove_respawn(&mut self) {
+        if self.grove.is_none() {
+            return;
+        }
+        let first = self
+            .adv
+            .region
+            .and_then(|r| crate::vines::Vines::parse(r, crate::wild::REGIONS[r].rows));
+        if let (Some(v), Some(first)) = (self.vines.as_mut(), first) {
+            for s in &mut v.screens {
+                if let Some(f) = first.screens.iter().find(|f| f.cell == s.cell) {
+                    if s.hung != f.hung {
+                        s.hung = f.hung;
+                        s.since = 0.0;
+                    }
+                }
+            }
+        }
+        self.grove_reset();
     }
 
     /// 그늘이 어치 싸움터의 묻을 자리에 지는가(그림 — 덩굴 벽이 곧 누울 자리를 옅게).

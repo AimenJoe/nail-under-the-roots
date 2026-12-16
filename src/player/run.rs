@@ -30,6 +30,12 @@ impl Player {
     /// 달리기: 입력 쪽으로 빠르게. 움직이는 동안만 도움닫기가 찬다. 떼면 멀리뛰기(짧으면 그냥 선다).
     pub(super) fn tick_run(&mut self, c: &Ctx<'_>, time: f32) -> Option<Strike> {
         let a = c.a;
+        // 줄에 발이 묶이면(0434) 달리기가 끝난다 — 떼어도 멀리 뛰지 못한다(특기로 끊는 것은 선 채로).
+        if self.bound > 0.0 {
+            self.burrow_cd = self.burrow_cd_full();
+            self.state = State::Free;
+            return None;
+        }
         // 2장 T2: 달리다 턱 쪽으로 가면 기다리지 않고 바로 뛰어내린다.
         if let Some(d) = self.ledge {
             self.burrow_cd = self.burrow_cd_full();
@@ -298,6 +304,33 @@ mod tests {
             }
         }
         (strikes, events, p.pos.x - x0)
+    }
+
+    /// QA(0434): 달리던 모모·도토가 줄에 발이 묶이면 달리기가 끝나고, 떼어도 멀리 뛰지 못한다(턱에서 내려뛰기도 못 한다).
+    #[test]
+    fn qa_bound_runner_cannot_jump_away() {
+        for kit in [Character::Momo, Character::Doto] {
+            let (mut p, room) = player(kit);
+            p.update(&act(true, true, false), &room, t::TICK_DT);
+            while !matches!(p.state, State::Run { .. }) {
+                p.update(&act(false, true, false), &room, t::TICK_DT);
+            }
+            for _ in 0..((t::RUN_MIN / t::TICK_DT) as usize + 2) {
+                p.update(&act(false, true, false), &room, t::TICK_DT);
+            }
+            p.bound = t::ROPE_BIND;
+            let at = p.pos;
+            for _ in 0..30 {
+                p.update(&Actions::default(), &room, t::TICK_DT);
+                assert!(
+                    !matches!(p.state, State::Jump { .. } | State::Drop { .. }),
+                    "{kit:?}: 묶인 채 뛰었다 {:?}",
+                    p.state
+                );
+            }
+            assert_eq!(p.state, State::Free, "{kit:?}");
+            assert!(p.pos.distance(at) < 4.0, "{kit:?}: 제자리");
+        }
     }
 
     /// 톡 누르면 지금과 같다: 깡충만, 달리기 없이 대기가 돈다(회피는 누르는 순간 나가고 늦어지지 않는다).

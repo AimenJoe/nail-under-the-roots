@@ -994,7 +994,12 @@ impl Player {
         }
 
         let move_dir = a.move_dir;
-        self.ledge = room.drop_toward(self.pos, move_dir);
+        // 줄지기 거미의 줄에 발이 묶이면(0434) 턱에서도 뛰어내리지 못한다.
+        self.ledge = if self.bound > 0.0 {
+            None
+        } else {
+            room.drop_toward(self.pos, move_dir)
+        };
         if move_dir != Vec2::ZERO
             && !matches!(self.state, State::Attack { .. } | State::Heavy { .. })
         {

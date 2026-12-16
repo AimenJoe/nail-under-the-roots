@@ -4543,6 +4543,48 @@ fn jay_grove() -> (World, usize) {
     (w, i)
 }
 
+/// QA(0424): 뜰 셋 동안 곁에 있던 도토는 어치를 달랜 뒤 동행에서 물러난다 — 참나무 곁의 도토(`A`)와 둘이 되지 않는다.
+/// 개발 줄이 손으로 세운 동행은 기록과 상관없이 남는다.
+#[test]
+fn qa_only_one_doto_after_the_jay() {
+    use crate::lore::Folk;
+    let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+    let mut p = crate::profile::Profile::default();
+    let go = |p: &mut crate::profile::Profile, id: &str, done: bool| {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(p, v);
+        if done {
+            crate::ventures::finish(p, v);
+        }
+    };
+    go(&mut p, "trail", true);
+    go(&mut p, "yards", false);
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.sync_companion();
+    assert_eq!(
+        w.companion.map(|c| c.who),
+        Some(Who::Doto),
+        "뜰 셋 동안 동행"
+    );
+    crate::ventures::finish(&mut p, crate::ventures::get("yards").unwrap());
+    go(&mut p, "jay", true);
+    go(&mut p, "handover", false);
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.sync_companion();
+    assert!(w.companion.is_none(), "동행에서 물러난다");
+    let dotos = w
+        .folk_here()
+        .iter()
+        .filter(|(f, _)| *f == Folk::Doto)
+        .count();
+    assert_eq!(dotos, 1, "도토는 하나");
+    // 손으로 세운 동행은 남는다.
+    w.companion = Some(crate::wild::Companion::new(Who::Momo, w.player.pos));
+    w.companion_lore = false;
+    w.sync_companion();
+    assert_eq!(w.companion.map(|c| c.who), Some(Who::Momo));
+}
+
 /// 풀린 뒤의 토리(0424): 참나무 가지에 앉아 줄을 센다 — 밑동 앞(걸어 닿는 땅)에서 말을 걸면 토리, 곁에 서 있으면 가끔
 /// 손님 쪽으로 고개를 돌린다. 도토리 둔덕은 G-5를 본 뒤에만.
 #[test]
@@ -4741,6 +4783,100 @@ fn a_roused_jay_sprouts_her_acorns() {
     assert!(w.room.is_solid(s.at, 2.0), "싹은 막는다");
     let land = g.landing(vec2(0.0, 0.0)).unwrap();
     assert!(land.distance(s.at) < 16.0, "싹 곁에 내려앉는다: {land}");
+}
+
+/// QA(0423): 쓰러져 다시 서면 어치 싸움도 처음부터 — 싹·덩굴 벽·떨어지는 도토리·어치가 걷은 가림막이 남지 않는다.
+#[test]
+fn qa_jay_grove_resets_when_you_fall() {
+    let (mut w, _) = jay_grove();
+    let first: Vec<bool> = w
+        .vines
+        .as_ref()
+        .unwrap()
+        .screens
+        .iter()
+        .map(|s| s.hung)
+        .collect();
+    let hung_at = w
+        .vines
+        .as_ref()
+        .unwrap()
+        .screens
+        .iter()
+        .find(|s| s.hung)
+        .map(|s| s.at)
+        .expect("펴진 가림막");
+    w.jay_pull(hung_at);
+    {
+        let g = w.grove.as_mut().unwrap();
+        g.volley();
+        g.sprouted = true;
+        g.spots[0].up = true;
+        g.spots[0].wall = 1.0;
+        g.spots[1].acorn = true;
+        g.spots[1].sprout = 1.0;
+    }
+    w.wild_walls();
+    let now: Vec<bool> = w
+        .vines
+        .as_ref()
+        .unwrap()
+        .screens
+        .iter()
+        .map(|s| s.hung)
+        .collect();
+    assert_ne!(now, first, "어치가 하나 걷었다");
+    w.wild_respawn();
+    let g = w.grove.as_ref().unwrap();
+    assert!(g.acorns.is_empty() && !g.sprouted, "도토리·싹이 걷혔다");
+    assert!(g
+        .spots
+        .iter()
+        .all(|s| !s.up && s.wall == 0.0 && s.sprout == 0.0));
+    assert!(g.spots[1].acorn, "묻힌 도토리는 남는다");
+    assert!(!w.room.is_solid(g.spots[0].at, 2.0), "벽이 막지 않는다");
+    let after: Vec<bool> = w
+        .vines
+        .as_ref()
+        .unwrap()
+        .screens
+        .iter()
+        .map(|s| s.hung)
+        .collect();
+    assert_eq!(after, first, "가림막은 처음 모습대로");
+}
+
+/// QA(G-4): `KeeperCalm`(→ 앱이 G-4를 연다)은 물러난 토리가 참나무 가지에 닿은 틱에 나간다 — 장면이 빈 가지를 비추지 않게.
+/// 떨어지는 것·벽은 물러난 순간 걷힌다.
+#[test]
+fn qa_tori_is_on_the_branch_when_g4_starts() {
+    use crate::adventure::AdvEvent;
+    use crate::ventures::Fact;
+    let (mut w, i) = jay_grove();
+    let nest = w.keeper.unwrap().nest;
+    assert!(
+        w.enemies[i].pos.distance(nest) > 16.0,
+        "가지에서 먼 데서 물러난다"
+    );
+    w.grove.as_mut().unwrap().volley();
+    w.enemies[i].hp = 0;
+    w.enemies[i].spent = true;
+    w.tick(&Actions::default());
+    assert!(
+        w.grove.as_ref().unwrap().acorns.is_empty(),
+        "떨어지는 것은 바로 걷힌다"
+    );
+    let calm = AdvEvent::Venture(Fact::KeeperCalm);
+    let mut told = false;
+    for _ in 0..(5.0 / t::TICK_DT) as usize {
+        if w.adv.events.contains(&calm) {
+            told = true;
+            break;
+        }
+        w.tick(&Actions::default());
+    }
+    assert!(told, "가 앉으면 나간다");
+    assert!(w.enemies[i].pos.distance(nest) < 0.5, "그때 토리는 가지 위");
 }
 
 /// 물러나면(0423) 참나무 가지(`&`)로 날아가 앉고, `Fact::KeeperCalm`이 한 번 나간다. 묻힌 도토리·싹은 남는다.
@@ -4980,6 +5116,60 @@ fn the_trailhead_shelf_gets_the_jays_acorn_and_doto_comes_home_once() {
     assert!(!acorn_on_shelf(HEAD, &at(TRAILHEAD, &p).adv.lore));
 }
 
+/// QA(0429): 나루 쪽 숨은 길로 도랑에 나오면 큰 물길이 다시 차 있어도 갇히지 않는다 — 큰 물길의 물목과 아래로 나가는
+/// 길목(`yy`)까지 걸어 닿는다(쓰러지거나 이어해도 같은 자리라 갇히면 빠져나갈 수 없었다).
+#[test]
+fn qa_drain_arrival_in_the_ditch_can_walk_out() {
+    use crate::map::{cell_center, TILE};
+    use crate::wild::{cells_of, DITCH, FERRY, REGIONS};
+    let mut w = World::wild(FERRY, Some('1'));
+    w.player.pos = cells_of(REGIONS[FERRY].rows, crate::errands::DRAIN_POND)[0];
+    w.way_trigger();
+    w.take_way();
+    assert_eq!(w.adv.region, Some(DITCH));
+    let rows = REGIONS[DITCH].rows;
+    assert!(
+        w.room.is_solid(cell_center(10, 12), 4.0),
+        "큰 물길은 차 있다"
+    );
+    // 선 자리에서 걸어 닿는 칸(몸 반지름으로 막힘을 본다).
+    let (wd, ht) = (rows[0].len(), rows.len());
+    let start = (w.player.pos / TILE).floor();
+    let mut seen = vec![false; wd * ht];
+    let mut todo = vec![(start.x as usize, start.y as usize)];
+    while let Some((x, y)) = todo.pop() {
+        if seen[y * wd + x] {
+            continue;
+        }
+        seen[y * wd + x] = true;
+        for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+            if nx < 0 || ny < 0 || nx as usize >= wd || ny as usize >= ht {
+                continue;
+            }
+            let (nx, ny) = (nx as usize, ny as usize);
+            if !seen[ny * wd + nx] && !w.room.is_solid(cell_center(nx, ny), 4.0) {
+                todo.push((nx, ny));
+            }
+        }
+    }
+    let reach = |c: Vec2| {
+        let q = (c / TILE).floor();
+        [(0i32, 0i32), (1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .any(|(dx, dy)| {
+                let (x, y) = (q.x as i32 + dx, q.y as i32 + dy);
+                x >= 0 && y >= 0 && seen[y as usize * wd + x as usize]
+            })
+    };
+    let latch = cell_center(22, 15);
+    assert_eq!(rows[15].as_bytes()[22], b'}', "큰 물길의 물목");
+    assert!(reach(latch), "물목 곁에 닿는다");
+    let out = cells_of(rows, crate::vines::DITCH_MOUTH);
+    assert!(!out.is_empty());
+    assert!(out.iter().any(|c| reach(*c)), "나가는 길목에 닿는다");
+}
+
 /// 숨은 길(0429): 도랑 큰 물길 서쪽 끝의 땅속 물길 ↔ 나루 못 남서쪽 기슭 — 어느 쪽으로든 건너면 앱에 한 번 알린다.
 /// 도랑 쪽 어귀엔 흙길을 굽지 않는다(물길 바닥에 숨은 길).
 #[test]
@@ -5077,6 +5267,45 @@ fn ridge_rope_drops_you_in_the_gust_and_carries_you_in_the_lull() {
         "줄 끝 너머까지 {}",
         w.player.pos.x
     );
+}
+
+/// QA(0432): 턱(`2`)을 건너뛰고 줄 앞 바위로 바로 오르거나 줄 위에 서도 B-1이 열린다 — 안 열리면 모모·안내·B-2가 다 막힌다.
+#[test]
+fn qa_first_rope_can_be_crossed_without_opening_offmap() {
+    use crate::adventure::AdvEvent;
+    use crate::input::Actions;
+    use crate::lore::Lore;
+    use crate::ventures;
+    let mut p = crate::profile::Profile::default();
+    let stone = ventures::get("stone").unwrap();
+    ventures::start(&mut p, stone);
+    ventures::finish(&mut p, stone);
+    let mark = World::wild(crate::wild::CLIMB, Some('1'))
+        .wild_mark(super::beyond::ROPE_FIRST_MARK)
+        .unwrap();
+    let (rock, _) = World::wild(crate::wild::CLIMB, Some('1'))
+        .first_rope()
+        .unwrap();
+    let mid = crate::map::cell_center(24, 29);
+    for at in [rock, mid] {
+        assert!(
+            at.distance(mark) > t::BEYOND_ARRIVE_R,
+            "턱에서 먼 자리 {at}"
+        );
+        let mut w = World::wild(crate::wild::CLIMB, Some('1'));
+        w.adv.lore = Lore::of(&p);
+        w.time = t::WIND_PERIOD - t::WIND_LULL + t::WIND_RAMP;
+        w.player.pos = at;
+        w.player.prev_pos = at;
+        w.tick(&Actions::default());
+        let n = w
+            .adv
+            .events
+            .iter()
+            .filter(|x| **x == AdvEvent::BeyondArrive)
+            .count();
+        assert_eq!(n, 1, "{at}에서 B-1");
+    }
 }
 
 /// 바람 너머 B-1(0432): 정원을 다 읽고 오르막의 첫 줄 앞에 서면 `BeyondArrive` 한 번 → (앱이 `offmap` 시작) 모모가 고개 밑에 →
@@ -5217,6 +5446,38 @@ fn the_cocoons_open_caught_and_spiderlings_come_down() {
 
 /// 줄지기 거미(0434): 줄에 맞으면 다치지 않고 발이 묶인다 — 묶인 동안 걷지 못하고, 줄은 한 번 쏘아 한 번(거둬 들인다).
 /// 특기는 줄을 끊는다. 날아오는 줄을 받아치면 거미가 제 줄에 감겨 `ROPE_SELF_BIND`만큼 멎는다.
+/// QA(0434): 줄 위에서는 묶지 않는다(묶이는 시간이 바람 틈보다 길어 반드시 떨어진다), 떨어지면 감긴 줄도 풀린다.
+#[test]
+fn qa_ropekeeper_on_rock_ties_you_mid_rope() {
+    use crate::enemy::State;
+    use crate::map::cell_center;
+    let mut w = World::wild(crate::wild::CLIMB, Some('2'));
+    w.enemies.clear();
+    let mid = cell_center(24, 29);
+    assert!(w.room.over_bridge(mid), "첫 줄 위");
+    w.player.pos = mid;
+    w.player.prev_pos = mid;
+    let right = vec2(1.0, 0.0);
+    w.spawn_mob(Kind::Ropekeeper, mid - right * 70.0);
+    w.enemies[0].state = State::Lash {
+        time: t::TOAD_EXTEND_TIME,
+        dir: right,
+    };
+    assert!(
+        w.enemies[0].tongue_reaches(&w.room, mid, w.player.radius()),
+        "줄은 닿는다"
+    );
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.bound, 0.0, "줄 위에서는 안 묶인다");
+    // 바위에서 묶인 뒤 떨어졌다면(밀려서) 디딘 턱에서는 풀린 채 선다.
+    w.enemies.clear();
+    w.player.bound = t::ROPE_BIND;
+    w.air_fall = Some(t::AIR_FALL_SINK);
+    w.tick(&crate::input::Actions::default());
+    assert!(w.air_fall.is_none());
+    assert_eq!(w.player.bound, 0.0, "떨어지면 줄이 풀린다");
+}
+
 #[test]
 fn ropekeeper_rope_ties_feet_and_a_parry_ties_the_keeper() {
     use crate::enemy::State;

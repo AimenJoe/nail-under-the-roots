@@ -27,7 +27,7 @@ impl World {
             .min_by(|x, y| x.0.distance(at).total_cmp(&y.0.distance(at)))
     }
 
-    /// 바람 너머 한 틱(0432): 정원을 다 읽고(`stone` 끝) 오르막의 첫 줄 앞에 서면 `BeyondArrive` 한 번(B-1 — 앱이 `offmap`을
+    /// 바람 너머 한 틱(0432): 정원을 다 읽고(`stone` 끝) 오르막의 첫 줄 앞(턱·줄 앞 바위·줄 위)에 서면 `BeyondArrive` 한 번(B-1 — 앱이 `offmap`을
     /// 시작한다), `offmap`을 하는 중에 첫 줄을 건너 맞은편 바위에 서면 `Fact::Crossed`, 그 뒤 고치 셋 곁에 서면 `BeyondCaught`.
     pub(super) fn beyond_tick(&mut self) {
         use crate::ventures::Stage;
@@ -43,9 +43,14 @@ impl World {
         let (offmap, stone) = (l.stage("offmap"), l.stage("stone"));
         let p = self.player.pos;
         if offmap == Stage::NotYet && stone == Stage::Done {
+            // 턱(`2`)을 건너뛰고 줄 앞 바위나 줄 위로 바로 올라도 열린다(QA 0432).
             let near = self
                 .wild_mark(ROPE_FIRST_MARK)
-                .is_some_and(|q| q.distance(p) < t::BEYOND_ARRIVE_R);
+                .is_some_and(|q| q.distance(p) < t::BEYOND_ARRIVE_R)
+                || self
+                    .first_rope()
+                    .is_some_and(|(rock, _)| rock.distance(p) < t::BEYOND_ARRIVE_R)
+                || self.room.over_bridge(p);
             if near {
                 self.beyond_told = true;
                 self.adv
@@ -90,8 +95,10 @@ impl World {
 impl World {
     /// 줄지기 거미의 줄에 맞았다(0434): 다치지 않고 `ROPE_BIND` 동안 발이 묶인다(흰 실 매듭이 줄인다) — 걷지도 피하지도
     /// 못하고 휘두르기·받아치기는 된다, 특기로 끊는다(`Player::start_special`). 이미 묶였으면 다시 묶지 않는다.
+    /// 줄 다리·허공 위에서는 묶지 않는다 — 묶이는 시간이 바람 틈보다 길어 반드시 떨어지기 때문이다(줄은 튕겨 나가기만).
     pub(super) fn tie_player(&mut self, from: Vec2) {
-        if self.player.bound > 0.0 {
+        let p = self.player.pos;
+        if self.player.bound > 0.0 || self.room.over_bridge(p) || self.room.over_air(p) {
             return;
         }
         self.player.bound = t::ROPE_BIND * self.player.stats.wrap_mul;

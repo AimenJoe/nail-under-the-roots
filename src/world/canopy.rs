@@ -216,6 +216,8 @@ impl World {
                     self.magpie_fall();
                 }
                 self.air_fall = None;
+                // 떨어지면 발에 감긴 줄도 풀린다(0434) — 디딘 턱에서 묶인 채 다시 서지 않게.
+                self.player.bound = 0.0;
                 // 바람 너머(0431): 디딘 턱으로 — 들어선 자리까지 되돌리면 줄 하나 놓친 값이 너무 크다.
                 let at = if self.room.ridge {
                     self.ridge_ledge.unwrap_or(self.adv.save_pos)

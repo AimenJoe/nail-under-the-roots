@@ -502,6 +502,8 @@ impl World {
             k.asked = false;
             self.yard = None;
         }
+        // 어치 싸움터(0423)도 처음으로 — 싹·덩굴 벽·도토리·걷힌 가림막이 남은 채 다시 싸우지 않게(QA).
+        self.grove_respawn();
         self.apply_facts();
         self.sync_keeper();
         let at = self.adv.save_pos;
@@ -735,6 +737,7 @@ impl World {
             next.companion = self
                 .companion
                 .map(|c| wild::Companion::new(c.who, at + vec2(16.0, 4.0)));
+            next.companion_lore = self.companion_lore;
         }
         // 나들이에서 길머리로 돌아왔다(C-8 뒤, 0414): 방울이 한 번 운다 — "다녀왔다고".
         let back_home = matches!(way.to, wild::Spot::Region(r) if r == wild::TRAILHEAD)
@@ -1053,13 +1056,23 @@ impl World {
     /// 기록이 정한 동행을 세운다(S11 T3, 0347): 그 자리의 사건이 동행을 부르는데 아직 없으면, 그 이가 서 있던 자리
     /// (둥지 어귀의 모모 `Q`)나 플레이어 곁에 선다. 없애지는 않는다 — 떠나는 것은 그 사건의 장면이 한다(개발 줄의 동행도 그대로).
     pub fn sync_companion(&mut self) {
-        if self.companion.is_some() || self.adv.place != Place::Wild {
+        if self.adv.place != Place::Wild {
             return;
         }
         let Some(site) = crate::lore::site_of(self.adv.region) else {
             return;
         };
-        let Some(who) = crate::lore::companion_at(site, &self.adv.lore) else {
+        let want = crate::lore::companion_at(site, &self.adv.lore);
+        // 기록이 불러 세운 동행은 그 일이 끝나면 물러난다(QA 0424 — 뜰 셋 뒤의 도토가 참나무 곁의 도토와 둘이 되었다).
+        if let Some(c) = self.companion {
+            if self.companion_lore && want != Some(c.who) {
+                self.companion = None;
+                self.companion_lore = false;
+            } else {
+                return;
+            }
+        }
+        let Some(who) = want else {
             return;
         };
         let at = crate::lore::STANDS
@@ -1074,6 +1087,7 @@ impl World {
             .or_else(|| (who == Who::Susu).then(|| self.knot_at()).flatten())
             .unwrap_or(self.player.pos + vec2(16.0, 4.0));
         self.companion = Some(wild::Companion::new(who, at));
+        self.companion_lore = true;
     }
 
     pub fn folk_here(&self) -> Vec<(crate::lore::Folk, Vec2)> {
@@ -2132,6 +2146,7 @@ impl World {
                     e.prev_pos = k.nest;
                     if let Some(g) = self.grove.as_mut() {
                         g.calm = true;
+                        g.told = true;
                     }
                 }
             }

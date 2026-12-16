@@ -91,8 +91,10 @@ pub struct Grove {
     pub thuds: Vec<Vec2>,
     /// 반 아래의 싹을 틔웠다(한 번).
     pub sprouted: bool,
-    /// 싸움이 끝났다(어치가 참나무 가지에 앉았다).
+    /// 싸움이 끝났다(어치가 물러났다 — 떨어지는 것·벽은 걷혔다).
     pub calm: bool,
+    /// 물러난 어치가 참나무 가지에 가 앉아 `Fact::KeeperCalm`을 냈다(G-4는 그 뒤에 — 빈 가지를 비추지 않게, QA).
+    pub told: bool,
 }
 
 impl Grove {
