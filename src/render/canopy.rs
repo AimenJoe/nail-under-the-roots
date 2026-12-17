@@ -70,6 +70,9 @@ pub(super) fn draw_canopy_ground(w: &World) {
     if r == wild::LIFT {
         draw_lift(w);
     }
+    if r == wild::TRUNK {
+        draw_ring_room(w);
+    }
     // 새 승강대(0411): 옛 틀에 새 바구니가 걸려 있다(`lift`를 시작한 뒤).
     if let Some(q) = w
         .lift_frame_at()
@@ -1051,4 +1054,136 @@ fn draw_tree_folk(c: &TreeFur, at: Vec2, left: bool, time: f32, low: f32, kid: b
         r(3.0, -14.0 - bob, 1.0, 1.0, SHINE);
     }
     r(5.0, -12.0 - bob, 1.0, 1.0, NOSE);
+}
+
+/// 나이테 방 바닥의 결(0455): 둥근 방 한가운데 둘레로 껍질 바닥보다 한 단 짙은 금(가끔 한 단 밝은 금)이 겹겹이 돈다 —
+/// 3/4 시점이라 위아래로 조금 눌린 둥근 꼴. 바닥 칸 위에만, 불투명 점으로.
+const RING_LINE: Color = Color::new(0.42, 0.30, 0.21, 1.0);
+const RING_LIT: Color = Color::new(0.52, 0.39, 0.27, 1.0);
+/// 벽 새김(0455): 먼지에 덮인 자리 · 드러난 판 · 새긴 금.
+const CARVE_DUST: Color = Color::new(0.50, 0.42, 0.34, 1.0);
+const CARVE_DUST_HI: Color = Color::new(0.64, 0.56, 0.46, 1.0);
+/// 새김 판의 파인 테두리(벽 속살보다 짙게 — 벽에 파 넣은 자리로 읽히게).
+const CARVE_RIM: Color = Color::new(0.20, 0.13, 0.09, 1.0);
+const CARVE_SLAB: Color = Color::new(0.74, 0.60, 0.42, 1.0);
+const CARVE_CUT: Color = Color::new(0.26, 0.17, 0.11, 1.0);
+
+fn draw_ring_room(w: &World) {
+    let Some(h) = w.rings_heart() else {
+        return;
+    };
+    let floor = |q: Vec2| matches!(w.room.cell_at(q), Some(crate::map::Cell::Floor));
+    for k in 1..=6 {
+        let r = 9.0 * k as f32 - 2.0;
+        let col = if k == 4 { RING_LIT } else { RING_LINE };
+        // 둘레 길이만큼 점을 찍는다(빈틈 없이 — 반올림한 같은 점은 겹칠 뿐).
+        let n = (r * 7.0) as i32;
+        for i in 0..n {
+            // 한 줄의 결이 끊겼다 이어진다(나무의 금은 한 바퀴를 다 돌지 않는다).
+            let a = i as f32 / n as f32 * std::f32::consts::TAU;
+            if (a * 3.0 + k as f32 * 1.7).sin() > 0.82 {
+                continue;
+            }
+            let q = (h + vec2(a.cos() * r, a.sin() * r * 0.8)).round();
+            if floor(q) {
+                draw_rectangle(q.x, q.y, 1.0, 1.0, col);
+            }
+        }
+    }
+    // 한가운데 속심.
+    let c = h.round();
+    draw_rectangle(c.x - 1.0, c.y - 1.0, 3.0, 2.0, RING_LINE);
+    let asked = w.adv.lore.rings_asked();
+    for (i, (at, done)) in w.ring_carvings().into_iter().enumerate() {
+        draw_carving(i, at, done, asked, w.time);
+    }
+}
+
+/// 새김 하나: 앞 바닥 칸 바로 위 벽 낯에 15×10 판. 드러내기 전엔 먼지 자국(말을 꺼낸 뒤면 테가 깜박여 "문질러 볼 데"),
+/// 드러낸 뒤엔 밝은 판에 짙은 금 — 0 도르래(가지에 걸린 바퀴와 넘어가는 줄) · 1 맞돌(줄 끝의 돌과 내려가는 화살) · 2 바구니(넷이 탄).
+fn draw_carving(i: usize, at: Vec2, done: bool, asked: bool, t: f32) {
+    let o = (at + vec2(-7.0, -19.0)).round();
+    let px = |x: f32, y: f32, c: Color| draw_rectangle(o.x + x, o.y + y, 1.0, 1.0, c);
+    let line = |x: f32, y: f32, w: f32, h: f32, c: Color| draw_rectangle(o.x + x, o.y + y, w, h, c);
+    // 파인 테두리(모서리를 둥글게 — 벽에 움푹 파 넣은 판).
+    line(1.0, -1.0, 13.0, 1.0, CARVE_RIM);
+    line(-1.0, 1.0, 1.0, 8.0, CARVE_RIM);
+    line(15.0, 1.0, 1.0, 8.0, CARVE_RIM);
+    line(1.0, 10.0, 13.0, 1.0, CARVE_RIM);
+    px(0.0, 0.0, CARVE_RIM);
+    px(14.0, 0.0, CARVE_RIM);
+    px(0.0, 9.0, CARVE_RIM);
+    px(14.0, 9.0, CARVE_RIM);
+    if !done {
+        line(1.0, 0.0, 13.0, 10.0, CARVE_DUST);
+        line(0.0, 1.0, 15.0, 8.0, CARVE_DUST);
+        for (x, y) in [(3.0, 3.0), (7.0, 5.0), (10.0, 2.0), (12.0, 6.0), (5.0, 7.0)] {
+            px(x, y, CARVE_DUST_HI);
+        }
+        if asked && (t * 2.5 + i as f32).sin() > 0.3 {
+            line(1.0, -1.0, 13.0, 1.0, CARVE_DUST_HI);
+            line(1.0, 10.0, 13.0, 1.0, CARVE_DUST_HI);
+        }
+        return;
+    }
+    line(1.0, 0.0, 13.0, 10.0, CARVE_SLAB);
+    line(0.0, 1.0, 15.0, 8.0, CARVE_SLAB);
+    match i {
+        0 => {
+            // 가지 · 바퀴(속이 빈 네모 원) · 양쪽으로 내려가는 줄.
+            line(1.0, 2.0, 13.0, 1.0, CARVE_CUT);
+            line(6.0, 3.0, 3.0, 1.0, CARVE_CUT);
+            line(5.0, 4.0, 1.0, 2.0, CARVE_CUT);
+            line(9.0, 4.0, 1.0, 2.0, CARVE_CUT);
+            line(6.0, 6.0, 3.0, 1.0, CARVE_CUT);
+            px(7.0, 5.0, CARVE_CUT);
+            line(4.0, 5.0, 1.0, 4.0, CARVE_CUT);
+            line(10.0, 5.0, 1.0, 4.0, CARVE_CUT);
+        }
+        1 => {
+            // 줄 · 매달린 돌 · 아래로 가는 화살.
+            line(4.0, 1.0, 1.0, 3.0, CARVE_CUT);
+            line(2.0, 4.0, 5.0, 4.0, CARVE_CUT);
+            line(11.0, 2.0, 1.0, 5.0, CARVE_CUT);
+            line(9.0, 6.0, 5.0, 1.0, CARVE_CUT);
+            line(10.0, 7.0, 3.0, 1.0, CARVE_CUT);
+            px(11.0, 8.0, CARVE_CUT);
+        }
+        _ => {
+            // 줄 · 바구니 · 탄 넷의 머리.
+            line(7.0, 1.0, 1.0, 2.0, CARVE_CUT);
+            for x in [4.0, 6.0, 8.0, 10.0] {
+                px(x, 3.0, CARVE_CUT);
+            }
+            line(3.0, 4.0, 9.0, 1.0, CARVE_CUT);
+            line(3.0, 5.0, 1.0, 3.0, CARVE_CUT);
+            line(11.0, 5.0, 1.0, 3.0, CARVE_CUT);
+            line(4.0, 8.0, 7.0, 1.0, CARVE_CUT);
+        }
+    }
+}
+
+/// 마을 수첩 "옛 승강대 그림"(0455): 가지의 도르래 하나, 넘어가는 줄 하나 — 왼끝 바구니, 오른끝 맞돌.
+pub(super) fn draw_rings_note(foot: Vec2) {
+    let o = (foot + vec2(-11.0, -16.0)).round();
+    let r = |x: f32, y: f32, w: f32, h: f32, c: Color| draw_rectangle(o.x + x, o.y + y, w, h, c);
+    r(0.0, 1.0, 23.0, 2.0, BARK);
+    r(0.0, 1.0, 23.0, 1.0, BARK_RIDGE);
+    r(9.0, 3.0, 5.0, 1.0, PLANK_DARK);
+    r(8.0, 4.0, 1.0, 3.0, PLANK_DARK);
+    r(14.0, 4.0, 1.0, 3.0, PLANK_DARK);
+    r(9.0, 7.0, 5.0, 1.0, PLANK_DARK);
+    r(9.0, 4.0, 5.0, 3.0, PLANK_HI);
+    r(11.0, 5.0, 1.0, 1.0, PLANK_DARK);
+    r(7.0, 5.0, 1.0, 6.0, ROPE);
+    r(15.0, 5.0, 1.0, 9.0, ROPE);
+    // 바구니(왼쪽, 위로 오른다).
+    r(3.0, 11.0, 9.0, 1.0, WEAVE_DARK);
+    r(3.0, 12.0, 9.0, 3.0, WEAVE);
+    r(4.0, 12.0, 7.0, 1.0, WEAVE_HI);
+    r(4.0, 15.0, 7.0, 1.0, WEAVE_DARK);
+    // 맞돌(오른쪽, 내려간다).
+    r(13.0, 14.0, 5.0, 2.0, BARK_SHADE);
+    r(14.0, 13.0, 3.0, 1.0, BARK_SHADE);
+    r(14.0, 14.0, 3.0, 1.0, BARK_HI);
 }

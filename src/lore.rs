@@ -658,10 +658,12 @@ pub enum Small {
     Shell,
     /// 물가 숲: 숨은 못의 물고기 떼가 남긴 은빛 비늘 하나(생태 조사, 0449).
     Scale,
+    /// 수관: 나이테 방 바닥에서 주운 나이테 조각(생태 조사, 0455).
+    RingChip,
 }
 
-/// 선반 곁의 작은 것들(지역 차례 — 언덕·물가 숲·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2
-/// "지역마다 고른 일 하나에 작은 것 하나"). 수관·바람 너머는 고르는 일을 만들 때 줄을 더한다. 선반이 서기 전엔 없다.
+/// 선반 곁의 작은 것들(지역 차례 — 언덕·물가 숲·수관·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2
+/// "지역마다 고른 일 하나에 작은 것 하나"). 바람 너머는 고르는 일을 만들 때 줄을 더한다(수관은 나이테 방, 0455). 선반이 서기 전엔 없다.
 pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
     if !shelf_at(site, l) {
         return Vec::new();
@@ -677,12 +679,13 @@ pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
         (l.cave, Small::RootBit),
     ];
     let water = [(l.shell >= 3, Small::Shell), (l.fish >= 2, Small::Scale)];
+    let canopy = [(l.rings == crate::errands::RINGS_ALL, Small::RingChip)];
     let garden = [
         (l.lost >= 3, Small::Sprout),
         (l.survey == crate::errands::SURVEY_ALL, Small::Herbs),
         (l.drain, Small::Pebble),
     ];
-    [&hill[..], &water[..], &garden[..]]
+    [&hill[..], &water[..], &canopy[..], &garden[..]]
         .iter()
         .filter_map(|region| region.iter().find(|(done, _)| *done).map(|(_, k)| *k))
         .collect()
@@ -973,6 +976,9 @@ pub struct Lore {
     /// 생태 조사(0428): 포포가 말을 꺼냈나 · 제자리에 꽂은 포기 비트(`errands::survey_bits`).
     survey_asked: bool,
     survey: u8,
+    /// 수관 생태 조사(0455): 포포가 나이테 방 이야기를 꺼냈나 · 드러낸 새김 비트(`errands::rings_bits`).
+    rings_asked: bool,
+    rings: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
@@ -1027,6 +1033,8 @@ impl Lore {
         l.mumu = p.flag(crate::profile::key::MUMU_FREED);
         l.survey_asked = p.flag(crate::errands::SURVEY_ASK);
         l.survey = crate::errands::survey_bits(p);
+        l.rings_asked = p.flag(crate::errands::RINGS_ASK);
+        l.rings = crate::errands::rings_bits(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
@@ -1151,6 +1159,16 @@ impl Lore {
     /// 생태 조사: 제자리에 꽂은 포기 비트(지도 글자 차례).
     pub fn survey(&self) -> u8 {
         self.survey
+    }
+
+    /// 수관 생태 조사(0455): 포포가 나이테 방 이야기를 꺼냈나.
+    pub fn rings_asked(&self) -> bool {
+        self.rings_asked
+    }
+
+    /// 나이테 방: 드러낸 새김 비트(지도 글자 차례).
+    pub fn rings(&self) -> u8 {
+        self.rings
     }
 
     pub fn stage(&self, id: &str) -> Stage {

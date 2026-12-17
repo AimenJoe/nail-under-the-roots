@@ -214,6 +214,8 @@ pub enum AdvEvent {
     FishFound,
     /// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 앱이 `errands::SURVEY_ASK`를 적고 포포가 말을 꺼낸다.
     SurveyOpen,
+    /// 수관 생태 조사(0455): 줄기 속 나이테 방에 처음 들어섰다 — 포포가 말을 꺼낸다.
+    RingsOpen,
     /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
     DrainFound,
     /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
@@ -292,6 +294,8 @@ pub enum Interact {
     Graft(usize),
     /// 생태 조사(0428 — 지도 글자 차례): 엉킨 풀 포기 하나를 꺾어 든다.
     Pluck(usize),
+    /// 나이테 방의 벽 새김을 문지른다(0455, 지도 글자 차례).
+    Rub(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -804,6 +808,9 @@ impl World {
             }
             if let Some(i) = self.pluck_near() {
                 return Some(Interact::Pluck(i));
+            }
+            if let Some(i) = self.rub_near() {
+                return Some(Interact::Rub(i));
             }
             return None;
         }

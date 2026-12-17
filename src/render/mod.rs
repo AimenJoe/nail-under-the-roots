@@ -1328,6 +1328,7 @@ impl Renderer {
             Spot::LostSeed => wild::draw_sprout(foot + vec2(0.0, -2.0), 1, 1, t),
             Spot::Survey => vines::draw_survey_note(foot),
             Spot::Fish => wild::draw_school_note(foot, t),
+            Spot::Rings => canopy::draw_rings_note(foot),
             _ => {}
         }
     }

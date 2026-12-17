@@ -190,6 +190,42 @@ pub fn upper_chat(w: &World, k: u8) -> Cutscene {
     talk(w, &[(Speaker::Upper(k), text, face)])
 }
 
+/// 수관 생태 조사(0455): 줄기 속 나이테 방에 처음 들어섰다 — 포포가 나이테를 세다 벽의 새김을 알아본다.
+pub fn rings_open(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.rings_n),
+            s(Speaker::Popo, H, |s| s.rings_1),
+            s(Speaker::Popo, N, |s| s.rings_2),
+        ],
+    )
+}
+
+/// 나이테 방의 새김 `i`(도르래·맞돌·바구니)를 문질러 드러냈다. `all`이면 셋을 다 본 것 — 옛 승강대가 어떻게 올랐는지
+/// 포포가 이어 말하고 수첩에 옮긴다. 새 승강대(`lift` 끝)를 본 기록이면 수수의 두 줄과 견준다(C-6 "줄을 둘로 걸어").
+pub fn ring_carving(w: &World, i: usize, all: bool) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    let (look, say): (Tr, Tr) = match i {
+        0 => (|s| s.rings_p0_n, |s| s.rings_p0),
+        1 => (|s| s.rings_p1_n, |s| s.rings_p1),
+        _ => (|s| s.rings_p2_n, |s| s.rings_p2),
+    };
+    let mut beats = vec![n(look), s(Speaker::Popo, N, say)];
+    if all {
+        beats.push(s(Speaker::Popo, H, |s| s.rings_done_1));
+        let lift_done = w.adv.lore.stage("lift") == crate::ventures::Stage::Done;
+        beats.push(if lift_done {
+            s(Speaker::Popo, N, |s| s.rings_done_lift)
+        } else {
+            s(Speaker::Popo, N, |s| s.rings_done_wait)
+        });
+        beats.push(n(|s| s.rings_done_n));
+    }
+    scene(w, beats)
+}
+
 /// 윗마을 아이의 부탁(0454, `regions.md` 수관 마을 "고르는 일" 주민의 부탁): 아랫세상 것을 하나 보여 달라 — 지나온 곳에서
 /// 받은 것 가운데 하나를 고른다(`errands::kid_gifts`의 차례 = 답 차례). 고른 것은 앱이 적고(`Ask::KidGift`), 아이가 그려
 /// 광장에 건다. 플레이어 배우의 말은 두지 않는다 — 다툼 뒤의 광장은 모모·도토로도 걷는다(0330).

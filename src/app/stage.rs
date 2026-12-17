@@ -362,6 +362,9 @@ impl App {
                 AdvEvent::SurveyOpen => {
                     self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
                 }
+                AdvEvent::RingsOpen => {
+                    self.errand_found(crate::errands::RINGS_ASK, cutscene::canopy_rings_open)
+                }
                 AdvEvent::DrainFound => self.errand_found(
                     &crate::atlas::path_key(crate::errands::DRAIN_PATH),
                     cutscene::garden_drain_found,
@@ -551,6 +554,7 @@ impl App {
             Interact::Plant(i) => self.world.plant(i),
             Interact::Graft(i) => self.graft(i),
             Interact::Pluck(i) => self.world.pluck(i),
+            Interact::Rub(i) => self.rub_ring(i),
             // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
             Interact::Meet(who) => self.meet_folk(who),
             Interact::Read(i) => self.world.begin_read(i),
@@ -1299,6 +1303,7 @@ impl App {
             Interact::Lift => s.ia_lift,
             Interact::Plant(_) | Interact::Graft(_) => s.ia_plant,
             Interact::Pluck(_) => s.ia_pluck,
+            Interact::Rub(_) => s.ia_rub,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

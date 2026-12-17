@@ -16,6 +16,76 @@ const BARK: Color = Color::new(0.48, 0.34, 0.22, 1.0);
 const BARK_DUST: Color = Color::new(0.70, 0.60, 0.46, 1.0);
 
 impl World {
+    /// 나이테 방(0455)이 열린 줄기 속인가.
+    fn rings_now(&self) -> bool {
+        self.adv.region == Some(wild::TRUNK) && crate::errands::rings_open(&self.adv.lore)
+    }
+
+    /// 나이테 방 한가운데(줄기 속에서만).
+    pub fn rings_heart(&self) -> Option<Vec2> {
+        (self.adv.region == Some(wild::TRUNK)).then(|| {
+            let (x, y) = crate::errands::RINGS_HEART;
+            crate::map::cell_center(x, y)
+        })
+    }
+
+    /// 벽 새김 셋(지도 글자 차례): 앞 바닥 자리 · 드러냈나. 다툼 전엔 아직 먼지에 묻혀 있다(없다).
+    pub fn ring_carvings(&self) -> Vec<(Vec2, bool)> {
+        if !self.rings_now() {
+            return Vec::new();
+        }
+        let done = self.adv.lore.rings();
+        self.errand_marks(crate::errands::RINGS_MARK)
+            .into_iter()
+            .take(crate::errands::RINGS_COUNT)
+            .enumerate()
+            .map(|(i, at)| (at, done & (1 << i) != 0))
+            .collect()
+    }
+
+    /// 생태 조사의 한 틱(`errand_tick`의 줄기 속 갈래): 처음 둥근 방에 들어서면 알린다.
+    pub(super) fn rings_tick(&mut self) {
+        if !self.rings_now() || self.adv.lore.rings_asked() {
+            return;
+        }
+        if self
+            .rings_heart()
+            .is_some_and(|h| h.distance(self.player.pos) < t::RINGS_NOTICE_R)
+            && !self.told(crate::adventure::AdvEvent::RingsOpen)
+        {
+            self.adv.events.push(crate::adventure::AdvEvent::RingsOpen);
+        }
+    }
+
+    /// 문지를 새김 곁이면 그 번호(말풍선·버튼 `Interact::Rub`) — 포포가 말을 꺼낸 뒤, 아직 드러내지 않은 것.
+    pub fn rub_near(&self) -> Option<usize> {
+        if !self.adv.lore.rings_asked() {
+            return None;
+        }
+        let p = self.player.pos;
+        self.ring_carvings()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (at, done))| !*done && at.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1 .0.distance(p).total_cmp(&b.1 .0.distance(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// 새김 `i`를 문질러 먼지를 턴다 — 기록은 앱이(`errands::rub_ring`). 곁이 아니면 false.
+    pub fn rub(&mut self, i: usize) -> bool {
+        if self.rub_near() != Some(i) {
+            return false;
+        }
+        let Some(&(at, _)) = self.ring_carvings().get(i) else {
+            return false;
+        };
+        let wall = at + vec2(0.0, -14.0);
+        self.juice.audio.play(sfx::Id::Snip);
+        super::fx::petals(&mut self.juice.fx, wall, 6, BARK_DUST, 22.0);
+        self.juice.fx.push(super::fx::glint(wall, BARK_DUST, 0.5));
+        true
+    }
+
     /// 길목이 수관 마을의 층 사이면 오르내리는 전환, 아니면 그냥 어두워졌다 밝아지는 전환.
     pub(crate) fn way_transition(&self, way: &wild::Way) -> Transition {
         let wild::Spot::Region(to) = way.to else {

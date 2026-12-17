@@ -420,6 +420,11 @@ impl World {
             self.fish_tick();
             return;
         }
+        // 수관 생태 조사(0455): 줄기 속 나이테 방.
+        if self.adv.region == Some(wild::TRUNK) {
+            self.rings_tick();
+            return;
+        }
         // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹에 닿으면.
         if self.adv.region == Some(wild::GARDEN) {
             let p = self.player.pos;

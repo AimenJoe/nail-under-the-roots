@@ -33,6 +33,7 @@ pub use canopy::{
     lift_wasps as canopy_lift_wasps, magpie_bargain as canopy_magpie_bargain,
     magpie_chat as canopy_magpie_chat, magpie_open as canopy_magpie_open,
     momo_chat as canopy_momo_chat, pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel,
+    ring_carving as canopy_ring_carving, rings_open as canopy_rings_open,
     susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
 };
 pub use garden::{

@@ -677,6 +677,20 @@ impl App {
         }
     }
 
+    /// 수관 생태 조사(0455): 나이테 방의 새김 `i`를 문질렀다 — 기록에 적고 포포가 그림을 읽는다(셋이면 옛 승강대 이야기·수첩 한 쪽).
+    pub(super) fn rub_ring(&mut self, i: usize) {
+        if !self.world.rub(i) || !crate::errands::rub_ring(&mut self.profile, i) {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        let all = crate::errands::rings_bits(&self.profile) == crate::errands::RINGS_ALL;
+        let c = cutscene::canopy_ring_carving(&self.world, i, all);
+        self.play(c);
+    }
+
     /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
     /// 이 캐릭터의 그 지역 무기(0358·0452)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
     pub(super) fn cave_cleared(&mut self, region: usize) {

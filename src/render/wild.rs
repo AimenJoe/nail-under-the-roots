@@ -1655,6 +1655,8 @@ fn draw_shelf_small(small: crate::lore::Small, feet: Vec2) {
         Small::Pebble => ["......", "......", ".ssss.", "sSSsss", "ssssss", ".ssss."],
         Small::Shell => ["......", ".hhhh.", "hHhHhH", "hHhHhH", ".hhhh.", "..hh.."],
         Small::Scale => ["......", "..qq..", ".qvqq.", "qQqqQq", ".qQQq.", "..qq.."],
+        // 나이테 조각(0455): 둥근 나무 조각에 짙고 밝은 결이 번갈아.
+        Small::RingChip => ["......", ".wwww.", "wWwwWw", "wwWWww", "wWwwWw", ".wwww."],
     };
     let top = foot.y - rows.len() as f32;
     for (j, row) in rows.iter().enumerate() {

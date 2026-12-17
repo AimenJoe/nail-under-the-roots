@@ -6519,3 +6519,59 @@ fn a_boat_following_the_fish_reaches_the_hidden_pond() {
     );
     assert!(s.home(), "닿은 곳은 숨은 못");
 }
+
+/// 나이테 방(0455): 다툼 전엔 새김이 없고, 둥근 방에 들어서면 한 번 알리고, 말을 꺼낸 뒤에만 곁에서 문지르고, 드러낸 것은 다시 안 뜬다.
+#[test]
+fn the_ring_room_carvings_are_rubbed_one_by_one() {
+    use crate::adventure::{AdvEvent, Interact};
+    use crate::errands::{RINGS_ASK, RINGS_COUNT, RINGS_KEY};
+    use crate::lore::Lore;
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::TRUNK, Some('P'));
+        w.adv.lore = Lore::of(p);
+        w
+    };
+    assert!(
+        at(&profile_done_before("quarrel"))
+            .ring_carvings()
+            .is_empty(),
+        "다툼 전엔 먼지에 묻혀 있다"
+    );
+    let mut p = profile_done_before("knots");
+    let mut w = at(&p);
+    let marks = w.ring_carvings();
+    assert_eq!(marks.len(), RINGS_COUNT);
+    for (q, done) in &marks {
+        assert!(!w.room.is_solid(*q, 4.0) && !done, "새김 앞은 바닥");
+    }
+    w.errand_tick();
+    assert!(
+        !w.adv.events.contains(&AdvEvent::RingsOpen),
+        "방 밖에선 아직"
+    );
+    w.player.pos = w.rings_heart().unwrap();
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::RingsOpen)
+            .count(),
+        1,
+        "처음 들어서면 한 번"
+    );
+    w.player.pos = marks[0].0;
+    assert_eq!(w.rub_near(), None, "말을 꺼내기 전엔 문지르지 않는다");
+    p.set(RINGS_ASK);
+    let mut w = at(&p);
+    w.player.pos = marks[2].0;
+    assert_eq!(w.interactable(), Some(Interact::Rub(2)));
+    assert!(!w.rub(0), "곁이 아닌 것은 못 문지른다");
+    assert!(w.rub(2));
+    p.set_count(RINGS_KEY, 0b100);
+    let mut w = at(&p);
+    w.player.pos = marks[2].0;
+    assert_eq!(w.rub_near(), None, "드러낸 것은 다시 뜨지 않는다");
+    assert!(w.ring_carvings()[2].1);
+}

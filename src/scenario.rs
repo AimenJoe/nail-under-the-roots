@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 201] = [
+pub const LIST: [Entry; 203] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1317,6 +1317,20 @@ pub const LIST: [Entry; 201] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 수관: 줄기 속 나이테 방",
+        desc: "C-2를 본 기록(`quarrel` 끝), 줄기 속 옛 속길 아래 끝에서(0455) — 위로 조금 올라 동쪽 둥근 방에 들어서면 바닥의 나이테 결 둘레에서 포포가 말을 꺼낸다(\"나이테야!\" → \"벽에 뭐가 새겨져 있어. 셋이야\"). 벽의 먼지 자국 셋(테가 깜박인다) 앞에서 버튼 \"문지르기\" — 하나씩 드러나는 그림(도르래·맞돌·바구니)과 포포의 한마디. 셋째에서 \"옛 승강대는 돌 하나, 줄 하나로\" → \"수수한테 이 그림 얘기 해 줘야겠다\" → 수첩 한 쪽. 확인: 바닥 결이 나이테로 읽히는지, 먼지 자국이 문지를 데로 보이는지, 드러난 그림 셋이 무엇인지 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TRUNK, Some('P')),
+        prep: Some(prep_c2_canopy_quarreled),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 수관: 나이테 방(새 승강대 뒤, 둘 드러냄)",
+        desc: "새 승강대(`lift`)까지 끝낸 기록에 포포가 말을 꺼냈고 새김 둘(도르래·맞돌)을 드러낸 채로, 줄기 속 아래 끝에서(0455) — 둥근 방 동쪽의 남은 새김(바구니)을 문지르면 마지막 말이 수수의 두 줄과 견주는 쪽(\"수수 승강대는 줄이 둘이지\")으로 나온다. 마을 수첩 \"옛 승강대 그림\"과 길머리 선반 앞의 나이테 조각도 이 기록 뒤에 보인다. 확인: 끝 말이 새 승강대를 본 사람에게 맞는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TRUNK, Some('P')),
+        prep: Some(prep_c2_canopy_rings_two),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M6 연결 자리(C-3)",
         desc: "C-2를 본 기록(`quarrel` 끝), 가지 층 서쪽 밧줄 다리 밑 — 도토 곁에서. 도토에게 말을 걸면 C-3 「연결 자리」: 도토가 \"나무 위는 내가 알아\" → 가지 틈에 포포의 컵을 묻는다 → 카메라가 북서 끝 가지를 비춘다. 다리를 건너 북쪽 끝 가지 말뚝에 가면 수수가 줄을 감기 시작하고 지키기(30초, 버팀 셋): 위 가지에서 송충이가 실을 타고 내려와 줄을 갉고, 말벌이 덮친다. 다 지키면(갉혔어도) 수수가 다음 자리(동쪽 끝 가지)를 일러 주고 먼저 간다. 도토에게 다시 말을 걸면 다음 자리. 확인: 말뚝 곁 수수와 감긴 줄 바퀴(= 버팀)가 읽히는지, 송충이가 줄 쪽으로 가는 게 보이는지, 허공 곁 싸움이 억울하지 않은지.",
         scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some(crate::lore::DOTO_MARK)),
@@ -1963,6 +1977,19 @@ fn prep_c2_canopy_quarreled(p: &mut crate::profile::Profile) {
 fn prep_c2_canopy_kid_map(p: &mut crate::profile::Profile) {
     prep_c2_canopy_quarreled(p);
     p.set_count(crate::errands::KID_KEY, crate::errands::KidGift::Map as u32);
+}
+
+/// "M6 수관: 나이테 방(새 승강대 뒤, 둘 드러냄)": 새 승강대까지 끝냈고, 포포가 말을 꺼냈고 새김 0·1을 드러냈다(0455).
+fn prep_c2_canopy_rings_two(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_quarreled(p);
+    for id in ["knots", "magpie", "lift"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(p, v);
+        crate::ventures::finish(p, v);
+    }
+    p.set(crate::errands::RINGS_ASK);
+    crate::errands::rub_ring(p, 0);
+    crate::errands::rub_ring(p, 1);
 }
 
 /// 연결 자리 둘을 묶은 기록(`knots` 하는 중, 토막 2 — 셋째 자리 앞).

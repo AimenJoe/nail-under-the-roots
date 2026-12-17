@@ -27,6 +27,9 @@
 //! 수관 마을(0454, `regions.md` 수관 마을 "고르는 일"):
 //! - 윗마을 아이의 부탁: 다툼(`quarrel`)이 끝난 뒤 광장의 아이에게 말을 걸면 아랫세상 것을 보여 달라고 한다 — 지나온 곳에서
 //!   받은 것 가운데 하나를 고른다(컷씬의 물음, `kid_gifts`). 고른 것을 아이가 그려 광장에 건다(`KID_KEY`의 값 = `KidGift`).
+//! - 생태 조사(0455): 다툼 뒤 줄기 속(`wild::TRUNK`) 동쪽 둥근 방 — 나이테 방. 처음 들어서면 포포가 말을 꺼내고(`RINGS_ASK`),
+//!   벽의 새김 셋(`RINGS_MARK`)을 하나씩 문질러 드러낸다(비트 `RINGS_KEY` — 도르래·맞돌·바구니). 셋이면 옛 승강대가 어떻게
+//!   올랐는지의 그림 — 수첩 한 쪽, 길머리 선반 앞에 나이테 조각(`lore::Small::RingChip`).
 //!
 //! 물가 숲(0448, `regions.md` 물가 숲 "고르는 일"):
 //! - 수달 아이의 조개 목걸이: 물문이 열린 뒤(`beaver` 끝) 아랫마을 집 앞의 수달 아이가 못에 빠뜨린 목걸이 이야기(`SHELL_ASK`) →
@@ -146,6 +149,39 @@ pub fn show_kid(p: &mut Profile, l: &crate::lore::Lore, pick: u8) -> bool {
 
 /// 아이의 그림이 걸리는 자리(가지 층 `wild::BOUGHS`의 칸 — 광장 서쪽, 아이 `J` 오른쪽 위의 빈 바닥).
 pub const KID_PICTURE: (usize, usize) = (34, 26);
+
+/// 수관 생태 조사(0455): 포포가 말을 꺼냈다 · 문질러 드러낸 새김(비트, 지도 글자 차례 — 도르래·맞돌·바구니).
+pub const RINGS_ASK: &str = "c2.errand.canopy.rings";
+pub const RINGS_KEY: &str = "c2.find.canopy.carvings";
+/// 벽 새김 앞의 바닥 칸 — 줄기 속 지도에서만 읽는다(정원의 엉킨 풀 `SURVEY_MARK`·씨앗 굴의 꼬리표와 같은 글자, 지역이 다르다).
+pub const RINGS_MARK: char = 'n';
+pub const RINGS_COUNT: usize = 3;
+pub const RINGS_ALL: u8 = (1 << RINGS_COUNT) - 1;
+/// 나이테의 한가운데(줄기 속 지도의 칸 — 둥근 방의 가운데, 바닥 그림이 이 둘레로 돈다). 들어선 것은 여기서 `RINGS_NOTICE_R`.
+pub const RINGS_HEART: (usize, usize) = (24, 36);
+
+/// 나이테 방이 열렸나: 다툼(`quarrel`)이 끝나 옛 승강대가 왜 끊겼는지가 마을의 이야기가 된 뒤.
+pub fn rings_open(l: &crate::lore::Lore) -> bool {
+    l.stage("quarrel") == crate::ventures::Stage::Done
+}
+
+pub fn rings_bits(p: &Profile) -> u8 {
+    (p.count(RINGS_KEY) as u8) & RINGS_ALL
+}
+
+/// 새김 `i`를 드러냈다 — 처음이면 true.
+pub fn rub_ring(p: &mut Profile, i: usize) -> bool {
+    if i >= RINGS_COUNT {
+        return false;
+    }
+    let before = rings_bits(p);
+    let after = before | (1 << i);
+    if after == before {
+        return false;
+    }
+    p.set_count(RINGS_KEY, after as u32);
+    true
+}
 
 /// 생태 조사(0449): 포포가 물고기 떼를 알아보았다 · 떼를 따라 숨은 못에 닿았다.
 pub const FISH_SEEN: &str = "c2.errand.water.school";
@@ -450,6 +486,8 @@ mod tests {
             SURVEY_ASK,
             SURVEY_KEY,
             KID_KEY,
+            RINGS_ASK,
+            RINGS_KEY,
         ];
         for r in READS.iter() {
             let k = find_key(r.id);
@@ -457,6 +495,35 @@ mod tests {
                 !keys.contains(&k.as_str()),
                 "{k}는 읽을 것과 고르는 일이 같이 쓴다"
             );
+        }
+    }
+
+    /// 나이테 방(0455): 다툼 뒤에 열리고, 새김마다 한 번, 셋이면 다 — 줄기 속 지도의 새김 글자는 셋이고 둥근 방 바닥이다.
+    #[test]
+    fn the_ring_room_opens_after_the_quarrel_and_counts_three_carvings() {
+        use crate::lore::Lore;
+        use crate::ventures::{finish, get, start};
+        let mut p = Profile::default();
+        assert!(!rings_open(&Lore::of(&p)));
+        let q = get("quarrel").unwrap();
+        start(&mut p, q);
+        assert!(!rings_open(&Lore::of(&p)), "다투는 동안엔 아직");
+        finish(&mut p, q);
+        assert!(rings_open(&Lore::of(&p)));
+        assert!(rub_ring(&mut p, 1));
+        assert!(!rub_ring(&mut p, 1), "한 번만");
+        assert!(!rub_ring(&mut p, RINGS_COUNT));
+        assert!(rub_ring(&mut p, 0) && rub_ring(&mut p, 2));
+        assert_eq!(rings_bits(&p), RINGS_ALL);
+        let rows = crate::wild::REGIONS[crate::wild::TRUNK].rows;
+        let marks = crate::wild::cells_of(rows, RINGS_MARK);
+        assert_eq!(marks.len(), RINGS_COUNT);
+        let heart = crate::map::cell_center(RINGS_HEART.0, RINGS_HEART.1);
+        for m in marks {
+            assert!(m.distance(heart) < 72.0, "새김은 둥근 방에: {m}");
+            let (x, y) = ((m.x / TILE) as usize, (m.y / TILE) as usize);
+            let above = rows[y - 1].as_bytes()[x];
+            assert_eq!(above, b'#', "새김 앞 칸의 위는 벽(그림이 벽 낯에 선다)");
         }
     }
 
