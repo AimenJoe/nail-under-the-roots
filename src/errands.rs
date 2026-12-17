@@ -20,6 +20,10 @@
 //! - 숨은 길(0429): 정원 도랑 큰 물길의 서쪽 끝 땅속 물길 ↔ 나루 못 남서쪽 기슭(`DRAIN_*`) — 어느 쪽으로든 처음 지나면
 //!   `AdvEvent::DrainFound` → 걷는 지도의 길 `c2.path.garden-water.drain`(점선).
 //!
+//! - 숨은 길(0453): 언덕 풀뿌리 굴의 끝방을 다 잡으면 나가는 구멍 곁에 물구멍이 하나 더 열린다(물가 숲에 닿은 기록이면 —
+//!   `burrow_open`) → 들어가면 굴을 끝내고 물가 숲 마른 개울의 넘치는 웅덩이 서쪽 기슭(`BURROW_POND`)으로 나온다 →
+//!   `AdvEvent::BurrowFound` → 걷는 지도의 길 `c2.path.hill-water.burrow`(점선). 못 쪽 구멍은 물이 솟아 나와 들어가지 못한다.
+//!
 //! 물가 숲(0448, `regions.md` 물가 숲 "고르는 일"):
 //! - 수달 아이의 조개 목걸이: 물문이 열린 뒤(`beaver` 끝) 아랫마을 집 앞의 수달 아이가 못에 빠뜨린 목걸이 이야기(`SHELL_ASK`) →
 //!   둑 밑 지도의 빠진 못가 북서 모퉁이(`Lodge::shell_spot`)에 닿으면 주움(`SHELL_FOUND`) → 돌려주면(`SHELL_BACK`) 아이가 조개
@@ -96,6 +100,27 @@ pub const DRAIN_DITCH: char = '<';
 pub const DRAIN_DITCH_ARRIVE: char = '6';
 pub const DRAIN_POND: char = 'v';
 pub const DRAIN_POND_ARRIVE: char = '6';
+
+/// 숨은 길(0453): 언덕 굴 끝방의 물구멍 → 물가 숲 마른 개울(`wild::WATERWOOD`)의 넘치는 웅덩이 서쪽 가. 못 쪽 구멍은 지도 글자
+/// 없이 칸으로(웅덩이 바로 서쪽의 마른 바닥 — 글자를 박으면 그 칸이 표시가 되어 다른 지도 규칙이 읽는다), 나오는 자리는 그 왼쪽 아래 기슭.
+pub const BURROW_PATH: &str = "hill-water.burrow";
+pub const BURROW_POND: (usize, usize) = (39, 17);
+
+/// 못 쪽 물구멍(들판 좌표)과 나와 서는 자리.
+pub fn burrow_pond() -> Vec2 {
+    vec2(
+        (BURROW_POND.0 as f32 + 0.5) * TILE,
+        (BURROW_POND.1 as f32 + 0.5) * TILE,
+    )
+}
+pub fn burrow_arrive() -> Vec2 {
+    burrow_pond() + vec2(-14.0, 14.0)
+}
+
+/// 언덕 굴의 끝방에 물구멍이 열리나: 물가 숲에 이미 닿았다(`dry`가 시작됐다) — 그 전엔 걸어서 처음 닿는 길을 앞지르지 않는다.
+pub fn burrow_open(l: &crate::lore::Lore) -> bool {
+    l.stage("dry") != crate::ventures::Stage::NotYet
+}
 
 /// 생태 조사(0428): 포포가 말을 꺼냈다 · 제자리에 꽂은 포기(비트, 지도 글자 차례).
 pub const SURVEY_ASK: &str = "c2.errand.garden.survey";
@@ -516,6 +541,28 @@ mod tests {
             .expect("걷는 지도의 길");
         assert_eq!((p.a, p.b), (crate::atlas::GARDEN, crate::atlas::WATER));
         assert!(DRAIN_PATH.contains('.'), "숨은 길은 점선");
+    }
+
+    /// 숨은 길(0453): 키는 걷는 지도의 언덕 ↔ 물가 숲 숨은 길, 못 쪽 구멍은 마른 개울의 넘치는 웅덩이 곁 바닥(글자 없는 칸),
+    /// 나와 서는 자리도 바닥이다.
+    #[test]
+    fn the_burrow_is_the_atlas_hidden_path_from_hill_to_water_pond() {
+        let p = crate::atlas::PATHS
+            .iter()
+            .find(|p| p.key == Some(BURROW_PATH))
+            .expect("걷는 지도의 길");
+        assert_eq!((p.a, p.b), (crate::atlas::HILL, crate::atlas::WATER));
+        assert!(BURROW_PATH.contains('.'), "숨은 길은 점선");
+        let rows = crate::wild::REGIONS[crate::wild::WATERWOOD].rows;
+        let at = |x: usize, y: usize| rows[y].chars().nth(x).unwrap();
+        let (x, y) = BURROW_POND;
+        assert!(matches!(at(x, y), '.' | '_'), "구멍 칸은 글자 없는 바닥");
+        assert!(
+            (x.saturating_sub(2)..=x + 3).any(|xx| (y - 2..=y + 1).any(|yy| at(xx, yy) == '~')),
+            "넘치는 웅덩이 곁"
+        );
+        let a = burrow_arrive();
+        assert_eq!(at((a.x / TILE) as usize, (a.y / TILE) as usize), '.');
     }
 
     #[test]

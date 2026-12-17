@@ -20,6 +20,8 @@ pub struct CaveAside {
     entrance_pos: Vec2,
     /// 굴 어귀(들판 좌표).
     pub mouth: Vec2,
+    /// 끝방의 물구멍(숨은 길, 0453 — 언덕 굴에서 끝방을 다 잡으면 열린다, 굴 좌표).
+    pub burrow: Option<Vec2>,
 }
 
 impl World {
@@ -64,6 +66,7 @@ impl World {
             save_pos: self.adv.save_pos,
             entrance_pos: self.adv.entrance_pos,
             mouth,
+            burrow: None,
         });
         self.reading = None;
         self.trail = Default::default();
@@ -134,6 +137,60 @@ impl World {
         })
     }
 
+    /// 숨은 길(0453): 이 굴의 끝방에 물구멍이 열리나 — 언덕의 풀뿌리 굴이고, 물가 숲에 이미 닿은 기록.
+    pub(crate) fn burrow_opens(&self) -> bool {
+        self.in_cave()
+            && self.adv.region.and_then(crate::atlas::site_of_region) == Some(crate::atlas::HILL)
+            && crate::errands::burrow_open(&self.adv.lore)
+    }
+
+    /// 끝방을 다 잡은 자리에서(`dungeon_rooms`): 물구멍을 연다 — 물이 솟는 고리와 젖은 흙.
+    pub(crate) fn open_burrow(&mut self, at: Vec2) {
+        let Some(c) = self.cave.as_mut() else {
+            return;
+        };
+        c.burrow = Some(at);
+        self.juice
+            .fx
+            .push(ring(at, 4.0, 22.0, 0.6, Color::new(0.62, 0.84, 0.96, 1.0)));
+        puff(
+            &mut self.juice.fx,
+            at,
+            4,
+            Color::new(0.55, 0.74, 0.86, 1.0),
+            8.0,
+            0.6,
+        );
+    }
+
+    /// 끝방의 물구멍(굴 안에서만).
+    pub fn burrow_hole(&self) -> Option<Vec2> {
+        if !self.in_cave() {
+            return None;
+        }
+        self.cave.as_ref()?.burrow
+    }
+
+    /// 곁의 물구멍(말풍선 "물구멍으로").
+    pub fn burrow_near(&self) -> bool {
+        self.burrow_hole()
+            .is_some_and(|q| q.distance(self.player.pos) < t::INTERACT_RADIUS)
+    }
+
+    /// 앱이 부른다: 물구멍으로 — 어두워졌다가 물가 숲 마른 개울의 넘치는 웅덩이 곁으로(`take_way`가 굴을 끝낸다).
+    pub fn use_burrow(&mut self) {
+        if !self.burrow_near() || self.adv.fade.is_some() {
+            return;
+        }
+        self.burrowing = true;
+        self.adv.way = Some(crate::wild::Way {
+            mark: ' ',
+            to: crate::wild::Spot::Region(crate::wild::WATERWOOD),
+            arrive: None,
+        });
+        self.start_fade(crate::adventure::Transition::Way);
+    }
+
     /// 굴 안인가(들판에서 들어온 굴).
     pub fn in_cave(&self) -> bool {
         self.cave.is_some() && self.adv.place == Place::Dungeon
@@ -143,6 +200,8 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adventure::{AdvEvent, Interact};
+    use crate::map::Cell;
 
     fn at_mouth() -> World {
         let mut w = World::wild(crate::wild::HILL_FULL, Some('6'));
@@ -192,7 +251,8 @@ mod tests {
             let got = w
                 .adv
                 .events
-                .contains(&crate::adventure::AdvEvent::CaveCleared);
+                .iter()
+                .any(|e| matches!(e, crate::adventure::AdvEvent::CaveCleared(_)));
             assert_eq!(got, clear);
         }
     }
@@ -240,5 +300,96 @@ mod tests {
             Some(crate::errands::CAVE_KEY)
         );
         assert_eq!(crate::errands::cave_key(crate::wild::GARDEN), None);
+    }
+
+    /// 언덕 굴의 끝방을 실제로 비운다: 끝방 한가운데에 서서 잠긴 채 적이 없으면 `dungeon_rooms`가 열고 구멍을 낸다.
+    fn clear_end_room(w: &mut World) {
+        let d = w.adv.dungeon.as_mut().unwrap();
+        let end = d
+            .rooms
+            .iter_mut()
+            .find(|r| r.kind == crate::dungeon::RoomKind::Boss)
+            .unwrap();
+        end.visited = true;
+        end.enemies.clear();
+        end.reserve.clear();
+        let (at, mid) = (end.at, end.interior().center());
+        w.adv.current_room = at;
+        w.player.pos = mid;
+        w.player.prev_pos = mid;
+        w.enemies.clear();
+        w.room.set_doors_locked(true);
+        w.adventure_post();
+    }
+
+    /// 숨은 길(0453): 물가 숲에 닿은 기록이면 언덕 굴의 끝방을 비울 때 나가는 구멍과 떨어진 자리에 물구멍이 열리고, 들어가면
+    /// 굴을 끝내고 물가 숲 마른 개울의 웅덩이 곁으로 — 완주는 언덕 굴로 세고, 포포가 함께 건너오고, 첫 들판 틱에 찾음.
+    /// 물가 숲에 닿기 전엔 열리지 않는다. 물가 숲의 바위 밑 굴에는 없다.
+    #[test]
+    fn the_end_room_water_hole_comes_out_by_the_waterside_pool() {
+        for reached in [false, true] {
+            let mut w = at_mouth();
+            let mut p = crate::profile::Profile::default();
+            if reached {
+                crate::ventures::start(&mut p, crate::ventures::get("dry").unwrap());
+            }
+            w.adv.lore = crate::lore::Lore::of(&p);
+            w.build_cave();
+            clear_end_room(&mut w);
+            // 시작방의 나가기 구멍 + 끝방에 막 열린 구멍(`exit_at`).
+            let exits = w.room.grid.as_ref().unwrap().find(Cell::Exit);
+            assert_eq!(exits.len(), 2, "끝방의 나가는 구멍은 그대로 열린다");
+            let exit = w.exit_at.expect("끝방 구멍");
+            assert_eq!(w.burrow_hole().is_some(), reached);
+            if !reached {
+                continue;
+            }
+            let hole = w.burrow_hole().unwrap();
+            assert!(hole.distance(exit) > 16.0, "나가는 구멍과 떨어져");
+            assert!(!w.room.is_solid(hole, 7.0));
+            w.player.pos = hole;
+            w.player.prev_pos = hole;
+            assert_eq!(w.interactable(), Some(Interact::Burrow));
+            assert!(w.interact_anchor().is_some(), "말풍선 자리");
+            w.adv.events.clear();
+            w.use_burrow();
+            assert!(w.adv.fade.is_some());
+            w.take_way();
+            assert_eq!(w.adv.place, Place::Wild);
+            assert_eq!(w.adv.region, Some(crate::wild::WATERWOOD));
+            assert!(w.cave.is_none() && !w.in_cave());
+            assert_eq!(w.player.pos, crate::errands::burrow_arrive());
+            assert_eq!(w.adv.save_pos, crate::errands::burrow_arrive());
+            assert!(w.npc.is_some(), "포포가 함께");
+            assert!(w
+                .adv
+                .events
+                .contains(&AdvEvent::CaveCleared(crate::wild::HILL_FULL)));
+            assert!(!w.adv.events.contains(&AdvEvent::BurrowFound));
+            w.adv.events.clear();
+            w.adv.fade = None;
+            w.step(&Actions::default());
+            assert!(w.adv.events.contains(&AdvEvent::BurrowFound));
+            w.step(&Actions::default());
+            assert_eq!(
+                w.adv
+                    .events
+                    .iter()
+                    .filter(|e| **e == AdvEvent::BurrowFound)
+                    .count(),
+                1,
+                "한 번만"
+            );
+        }
+        // 물가 숲의 바위 밑 굴은 끝방을 비워도 물구멍이 없다.
+        let mut w = World::wild(crate::wild::WATERWOOD, Some('5'));
+        let mut p = crate::profile::Profile::default();
+        crate::ventures::start(&mut p, crate::ventures::get("dry").unwrap());
+        w.adv.lore = crate::lore::Lore::of(&p);
+        let m = w.cave_mouth().unwrap();
+        w.player.pos = m + vec2(0.0, 10.0);
+        w.build_cave();
+        clear_end_room(&mut w);
+        assert!(w.burrow_hole().is_none());
     }
 }

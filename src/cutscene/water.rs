@@ -518,6 +518,21 @@ pub fn fish_found(w: &World) -> Cutscene {
     scene(w, beats)
 }
 
+/// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 기어 나오니 마른 개울의 웅덩이 곁 — 굴 어귀에서 기다리던 포포는 땅 밑 물소리를
+/// 따라 땅 위로 쫓아와 있다. 걷는 지도에 점선.
+pub fn burrow_found(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.burrow_n),
+            s(Speaker::Popo, H, |s| s.burrow_1),
+            s(Speaker::Popo, N, |s| s.burrow_2),
+            s(Speaker::Popo, H, |s| s.burrow_3),
+        ],
+    )
+}
+
 /// W-9 돌아온 길머리(0374): 선반에 조개 하나 — 라미가 물길을 그렸고, 가지 더미도 그린다. 콩이·보리의 한마디 뒤 둘은
 /// 마을로 걸어 나간다(월드의 자리는 기록이 비운다 — 장면 끝).
 pub fn home(w: &World) -> Cutscene {

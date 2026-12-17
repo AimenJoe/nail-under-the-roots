@@ -366,7 +366,11 @@ impl App {
                     &crate::atlas::path_key(crate::errands::DRAIN_PATH),
                     cutscene::garden_drain_found,
                 ),
-                AdvEvent::CaveCleared => self.cave_cleared(),
+                AdvEvent::BurrowFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::BURROW_PATH),
+                    cutscene::water_burrow_found,
+                ),
+                AdvEvent::CaveCleared(region) => self.cave_cleared(region),
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),
                 AdvEvent::SeepOpen => self.seep_open(),
@@ -653,6 +657,7 @@ impl App {
             Interact::Camp(i, th) => self.use_camp(i, th),
             // 들판의 굴 어귀(0355).
             Interact::Cave => self.world.enter_cave(),
+            Interact::Burrow => self.world.use_burrow(),
             Interact::RootDoor => self.world.use_root_door(),
             // 나룻배(0365).
             Interact::Boat => self.world.use_boat(),
@@ -1286,6 +1291,7 @@ impl App {
             Interact::Camp(k, CampThing::Hop) if self.hop_target(k).is_some() => s.ia_hop,
             Interact::Camp(_, CampThing::Hop) => s.ia_look,
             Interact::Cave => s.ia_cave,
+            Interact::Burrow => s.ia_burrow,
             Interact::RootDoor => s.ia_out,
             Interact::Boat if self.world.drift.is_some() => s.ia_land,
             Interact::Boat if self.world.aboard => s.ia_moor,

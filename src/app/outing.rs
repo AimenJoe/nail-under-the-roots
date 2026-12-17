@@ -678,10 +678,7 @@ impl App {
 
     /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
     /// 이 캐릭터의 그 지역 무기(0358·0452)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
-    pub(super) fn cave_cleared(&mut self) {
-        let Some(region) = self.world.adv.region else {
-            return;
-        };
+    pub(super) fn cave_cleared(&mut self, region: usize) {
         let Some(key) = crate::errands::cave_key(region) else {
             return;
         };

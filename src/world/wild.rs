@@ -720,6 +720,14 @@ impl World {
                 .push(crate::adventure::AdvEvent::AtlasOpen(site));
             return;
         }
+        // 언덕 굴 끝방의 물구멍(숨은 길, 0453): 먼저 굴을 끝낸다 — 들판을 돌려받아 포포·동행을 되찾고(그래야 함께 건너간다),
+        // 끝방을 다 잡았으면 완주로 센다.
+        let burrow = std::mem::take(&mut self.burrowing) && self.in_cave();
+        let cleared = self.adv.region.filter(|_| burrow && self.cave_cleared());
+        if burrow {
+            self.restore_field();
+            self.leave_cave(true);
+        }
         let home = self.adv.village.or(self.adv.left_village);
         let mut next = match way.to {
             wild::Spot::Village => {
@@ -742,7 +750,13 @@ impl World {
             }
             wild::Spot::Atlas(_) => return,
         };
-        let at = next.player.pos;
+        let at = if burrow {
+            let a = crate::errands::burrow_arrive();
+            next.adv.save_pos = a;
+            a
+        } else {
+            next.player.pos
+        };
         std::mem::swap(&mut next.player, &mut self.player);
         std::mem::swap(&mut next.inv, &mut self.inv);
         std::mem::swap(&mut next.story, &mut self.story);
@@ -781,6 +795,12 @@ impl World {
         if drain {
             next.adv.events.push(crate::adventure::AdvEvent::DrainFound);
         }
+        if let Some(r) = cleared {
+            next.adv
+                .events
+                .push(crate::adventure::AdvEvent::CaveCleared(r));
+        }
+        next.burrow_due = burrow;
         next.apply_facts();
         // 밤은 들어선 그 자리의 밤으로 바로(0390): 밤에서 밤으로 건너며 낮으로 번쩍이지 않게.
         next.night = if crate::lore::night_at(crate::lore::site_of(next.adv.region), &next.adv.lore)
@@ -962,6 +982,12 @@ impl World {
     pub(super) fn wild_post(&mut self, strike: Option<&Strike>, dt: f32) {
         if self.adv.place != Place::Wild {
             return;
+        }
+        // 물구멍으로 나온 첫 틱(0453): 굴 완주 장면이 있었으면 그것이 다 돈 뒤다(장면 동안 월드는 멈춘다).
+        if std::mem::take(&mut self.burrow_due) {
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::BurrowFound);
         }
         let gust = wild::gust(self.time);
         if gust > 0.0 && self.player.on_foot() && self.player.is_alive() {

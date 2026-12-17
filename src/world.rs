@@ -378,6 +378,10 @@ pub struct World {
     pub daru_slap: Option<f32>,
     /// 물벽에 떠밀리는 중(W-3 `Cue::Wash`): 나루에 닿으면 `AdvEvent::Venture(Fact::Washed)`.
     pub washing: bool,
+    /// 언덕 굴 끝방의 물구멍으로 드는 중(0453): 건너가면 굴을 끝내고 물가 숲 웅덩이 곁으로.
+    pub burrowing: bool,
+    /// 물구멍으로 막 나왔다: 들판의 첫 틱에 `AdvEvent::BurrowFound`(굴 완주 장면이 먼저 돌고 난 뒤 — 장면 동안 월드는 멈춘다).
+    pub burrow_due: bool,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -562,6 +566,8 @@ impl World {
             night: 0.0,
             daru_slap: None,
             washing: false,
+            burrowing: false,
+            burrow_due: false,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,

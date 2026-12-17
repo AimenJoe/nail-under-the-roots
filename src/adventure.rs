@@ -178,8 +178,9 @@ pub enum AdvEvent {
     PathSeen(usize),
     /// 고르는 일(0354): 꽃 둔덕의 호박벌을 이겼다 — 그 꽃이 꽃 그늘(쉼 자리)이 된다.
     BeeDown,
-    /// 들판의 굴(0355)을 끝방까지 다 잡고 나왔다 — 앱이 기록(`errands::CAVE_KEY`)을 센다.
-    CaveCleared,
+    /// 들판의 굴(0355)을 끝방까지 다 잡고 나왔다 — 앱이 그 굴이 있는 지역(번호)의 기록(`errands::cave_key`)을 센다.
+    /// 지역을 실어 보낸다: 물구멍(0453)으로 나오면 지금 지역은 이미 물가 숲이다.
+    CaveCleared(usize),
     /// 동행 수다 하나를 다 했다(0357) — 앱이 기록 `c2.banter.<id>`에.
     Banter(&'static str),
     /// 섬의 솟는 구멍이 열렸다(나루의 밤 셋째 토막, 0366): 앱이 처음이면 포포의 장면을 틀고 토막을 적는다.
@@ -215,6 +216,8 @@ pub enum AdvEvent {
     SurveyOpen,
     /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
     DrainFound,
+    /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
+    BurrowFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
 }
@@ -274,6 +277,8 @@ pub enum Interact {
     Read(usize),
     /// 2장 들판의 굴 어귀(0355): 들어가기.
     Cave,
+    /// 언덕 굴 끝방의 물구멍(숨은 길, 0453): 물가 숲 웅덩이 곁으로 나간다.
+    Burrow,
     /// 마을 뒤편 열린 뿌리 문(2장, `wild::ROOT_DOOR`): 버튼으로 나간다 — 밟으면 나가던 것을 바꿈(사장 2026-12-09
     /// "마을 떠날때도 상호작용 버튼이 없네" — 굴 출구·상자처럼 버튼과 말풍선).
     RootDoor,
@@ -747,6 +752,9 @@ impl World {
         if let Some(i) = self.chest_near() {
             return Some(Interact::Chest(i));
         }
+        if self.burrow_near() {
+            return Some(Interact::Burrow);
+        }
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
         }
@@ -952,6 +960,9 @@ impl World {
             }
         }
         if let Some(q) = self.exit_near() {
+            consider(q, 14.0);
+        }
+        if let Some(q) = self.burrow_hole() {
             consider(q, 14.0);
         }
         // 굴 어귀·뿌리 문은 닿는 거리가 조금 넉넉하다(`cave_near`·`root_door_near`) — 그 거리 안이면 늘 그 위에.
@@ -1593,7 +1604,7 @@ impl World {
     }
 
     /// 맡겨 둔 필드·쉼터로 돌아온다.
-    fn restore_field(&mut self) {
+    pub(crate) fn restore_field(&mut self) {
         self.sweep_pickups();
         if let Some(s) = self.adv.field.take() {
             self.room = s.room;
@@ -1733,8 +1744,8 @@ impl World {
         self.player.pos = self.adv.entrance_pos + vec2(0.0, 22.0);
         self.player.prev_pos = self.player.pos;
         self.leave_cave(true);
-        if cleared {
-            self.adv.events.push(AdvEvent::CaveCleared);
+        if let Some(r) = self.adv.region.filter(|_| cleared) {
+            self.adv.events.push(AdvEvent::CaveCleared(r));
         }
         self.snap_cam();
     }
@@ -1846,6 +1857,7 @@ impl World {
         }
         let at = dungeon::room_at(self.player.pos);
         let nest = self.node_kind() == Some(NodeKind::Nest);
+        let burrow_ok = self.burrow_opens();
         let Some(d) = self.adv.dungeon.as_mut() else {
             return;
         };
@@ -1999,6 +2011,7 @@ impl World {
             }
         }
         let mut gift_at = None;
+        let mut burrow_at = None;
         let mut hall_cleared = false;
         let mut bounty = None;
         let held = self.adv.fight.as_ref().is_some_and(Fight::holds);
@@ -2051,6 +2064,16 @@ impl World {
                     .push(ring(ep, 4.0, 24.0, 0.5, Color::new(1.0, 0.92, 0.6, 1.0)));
                 clods(&mut self.juice.fx, ep, 10, DIRT, 70.0);
                 puff(&mut self.juice.fx, ep, 3, self.biome.dust(), 7.0, 0.5);
+                // 언덕 굴의 끝방(숨은 길, 0453): 나가는 구멍과 떨어진 바닥에 물구멍이 하나 더 열린다.
+                if burrow_ok {
+                    let (bx, by) = exit_cell(
+                        &self.room,
+                        inside,
+                        room.rect().center(),
+                        &[at, self.player.pos, ep],
+                    );
+                    burrow_at = Some(vec2(bx as f32 * 16.0 + 8.0, by as f32 * 16.0 + 8.0));
+                }
                 if goal == Goal::Boss {
                     self.loot.push(Loot::place(LootKind::RootHeart, at));
                     for _ in 0..t::BOSS_SEEDS {
@@ -2078,6 +2101,9 @@ impl World {
                     }
                 }
             }
+        }
+        if let Some(p) = burrow_at {
+            self.open_burrow(p);
         }
         if hall_cleared {
             for m in &mates {

@@ -1189,6 +1189,56 @@ pub(super) fn draw_cave_mouth(w: &World) {
     }
 }
 
+/// 숨은 길(0453)의 물구멍 둘: 언덕 굴 끝방에 열린 것(들어간다) · 물가 숲 마른 개울 웅덩이 곁(물이 솟아 나온다). 코드 그림 — 불투명한 점만.
+pub(super) fn draw_burrow_holes(w: &World) {
+    if let Some(at) = w.burrow_hole() {
+        draw_water_hole(at, w.time, false);
+    }
+    if w.adv.place == crate::adventure::Place::Wild && w.adv.region == Some(crate::wild::WATERWOOD)
+    {
+        draw_water_hole(crate::errands::burrow_pond(), w.time, true);
+    }
+}
+
+/// 젖은 돌 테 · 어두운 구멍 · 물낯의 반짝 셋. `spring`이면 물이 솟아 넘쳐 아래(웅덩이 쪽)로 흐르는 줄기, 아니면 물이 빨려
+/// 드는 고리(굴 안 — 들어갈 수 있다).
+fn draw_water_hole(at: Vec2, time: f32, spring: bool) {
+    const STONE_EDGE: Color = Color::new(0.20, 0.18, 0.17, 1.0);
+    const STONE: Color = Color::new(0.42, 0.40, 0.37, 1.0);
+    const STONE_LIT: Color = Color::new(0.58, 0.56, 0.52, 1.0);
+    const DEEP: Color = Color::new(0.04, 0.07, 0.10, 1.0);
+    const WATER: Color = Color::new(0.16, 0.30, 0.40, 1.0);
+    const GLINT: Color = Color::new(0.70, 0.88, 0.96, 1.0);
+    let c = at.round();
+    // 젖은 돌 테(바깥 → 안), 왼쪽 위가 밝다.
+    draw_ellipse(c.x, c.y + 1.0, 11.0, 7.0, 0.0, STONE_EDGE);
+    draw_ellipse(c.x, c.y + 1.0, 10.0, 6.0, 0.0, STONE);
+    for (dx, dy, len) in [(-8.0, -2.0, 3.0), (-6.0, -4.0, 4.0), (-2.0, -5.0, 4.0)] {
+        draw_rectangle(c.x + dx, c.y + dy, len, 1.0, STONE_LIT);
+    }
+    draw_ellipse(c.x, c.y + 1.0, 7.0, 4.0, 0.0, DEEP);
+    draw_ellipse(c.x, c.y + 2.0, 6.0, 3.0, 0.0, WATER);
+    draw_rectangle(c.x - 3.0, c.y + 2.0, 6.0, 1.0, DEEP);
+    // 물낯의 반짝: 차례로 하나씩 켜진다.
+    let k = (time * 3.0) as usize % 3;
+    let (gx, gy) = [(-4.0, 1.0), (1.0, 3.0), (3.0, 1.0)][k];
+    draw_rectangle(c.x + gx, c.y + gy, 2.0, 1.0, GLINT);
+    if spring {
+        // 넘쳐 동쪽 웅덩이로 흐르는 줄기: 테 오른쪽에서 물길 한 줄 + 흘러가는 반짝 셋.
+        draw_rectangle(c.x + 9.0, c.y, 7.0, 3.0, WATER);
+        for i in 0..3 {
+            let ph = (time * 1.2 + i as f32 / 3.0).fract();
+            let x = (c.x + 8.0 + ph * 8.0).round();
+            draw_rectangle(x, c.y + (i % 2) as f32, 2.0, 1.0, GLINT);
+        }
+    } else {
+        // 빨려 드는 고리: 테에서 구멍으로 좁아지는 물결 하나.
+        let ph = 1.0 - (time * 0.8).fract();
+        let (rx, ry) = (4.0 + ph * 5.0, 2.0 + ph * 3.0);
+        draw_ellipse_lines(c.x, c.y + 1.5, rx.round(), ry.round(), 0.0, 1.0, GLINT);
+    }
+}
+
 fn draw_burrow(at: Vec2, time: f32) {
     let c = at.round();
     if camp_art(crate::art::CAMP_CAVE, c + vec2(0.0, 6.0)) {
