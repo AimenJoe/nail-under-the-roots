@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 195] = [
+pub const LIST: [Entry; 196] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1135,6 +1135,13 @@ pub const LIST: [Entry; 195] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 숨은 못의 물고기 떼",
+        desc: "나루의 밤이 끝난 기록(`ferry` 끝)으로 나루 기슭(`4`)에서. 선착 끝 나룻배의 남동쪽 트인 물에 물고기 떼(은빛 물고기 일곱이 맴돌고 잔물결 고리)가 있다. 배에 올라 오른쪽 아래로 저어 곁에 가면 포포 \"저기, 물고기 떼야…\"·\"배로 따라가 볼까?\" — 그 뒤 떼는 배가 가까울 때만 다음 자리로 헤엄쳐(배의 3/4 빠르기) 남동쪽 갈대밭 미로의 서쪽 어귀 → 동쪽 물길 → 남쪽으로 꺾어 모래톱 둘레의 숨은 못에서 맴돈다. 거기서 떼 곁에 가면 숨은 못 장면(물길 굴의 무무를 풀어 준 기록이라 포포의 한마디 \"무무가 지키는 물이랑 같은 냄새야.\"가 하나 더) → 마을 수첩 \"숨은 못\". 확인: 떼가 깊은 물 위에서 보이는지, 기다리고 이끄는 게 읽히는지(너무 빠르거나 느리지 않은지), 미로 길잡이가 되는지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_fish),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 물가 숲: 콩이가 온다",
         desc: "나루의 밤이 끝난 기록(`ferry` 끝)으로 나루 기슭(`4`)에서 — 아침. 모닥불 곁에 콩이가 와 있다. 말을 걸면 W-5: 콩이 \"찾았다. 둘 다 젖었네.\" … \"물은 싫어. 미끄러워.\" → 포포 \"돌아서 와. 둑 위에서 만나.\" — `weir` 시작, 콩이는 사라진다(둘러 간다). 나룻배로 동쪽 기슭의 말뚝에 내려 오른쪽 끝(둑길)으로 나가면 둑 허리 서쪽 끝. 안내 탭 끝 「물목」이 열린다. 확인: 콩이 말투(\"뛰지 마\"·물이 싫은 것), 동쪽 기슭에서 둑길이 보이는지.",
         scenario: Scenario::Ch2Ferry(Some('4')),
@@ -1815,6 +1822,12 @@ fn prep_c2_water_pond(p: &mut crate::profile::Profile) {
         p,
         crate::ventures::get("ferry").unwrap()
     ));
+}
+
+/// 물가 숲 생태 조사(0449) 확인: 나루의 밤 뒤 + 물길 굴의 무무를 풀어 준 기록(숨은 못에서 포포의 한마디가 하나 더).
+fn prep_c2_fish(p: &mut crate::profile::Profile) {
+    prep_c2_water_pond(p);
+    p.set(crate::profile::key::MUMU_FREED);
 }
 
 /// "M5 물가 숲: 둑 허리 물목": 나루의 밤 뒤 콩이를 만났다(`weir` 하는 중, 0371).

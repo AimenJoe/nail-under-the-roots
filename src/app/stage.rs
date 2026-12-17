@@ -353,6 +353,12 @@ impl App {
                 AdvEvent::ShellFound => {
                     self.errand_found(crate::errands::SHELL_FOUND, cutscene::water_shell_found)
                 }
+                AdvEvent::FishSeen => {
+                    self.errand_found(crate::errands::FISH_SEEN, cutscene::water_fish_seen)
+                }
+                AdvEvent::FishFound => {
+                    self.errand_found(crate::errands::FISH_FOUND, cutscene::water_fish_found)
+                }
                 AdvEvent::SurveyOpen => {
                     self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
                 }

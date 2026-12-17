@@ -24,9 +24,15 @@
 //! - 수달 아이의 조개 목걸이: 물문이 열린 뒤(`beaver` 끝) 아랫마을 집 앞의 수달 아이가 못에 빠뜨린 목걸이 이야기(`SHELL_ASK`) →
 //!   둑 밑 지도의 빠진 못가 북서 모퉁이(`Lodge::shell_spot`)에 닿으면 주움(`SHELL_FOUND`) → 돌려주면(`SHELL_BACK`) 아이가 조개
 //!   하나를 떼어 준다 — 길머리 선반 앞에 조개 하나 더(`lore::Small::Shell`), 아이의 한마디가 바뀐다.
+//! - 생태 조사(0449): 나루의 밤 뒤 못에 물고기 떼(`School`) — 배를 타고 곁에 가면 포포가 알아보고(`FISH_SEEN`), 떼는 배가
+//!   가까이 있을 때만 다음 자리로 헤엄쳐 갈대밭 미로 속 모래톱 둘레의 숨은 못으로 이끈다(`FISH_WAY`). 거기서 맴도는 떼 곁에
+//!   배가 닿으면 찾음(`FISH_FOUND`) — 수첩 한 쪽. 물길 굴의 무무를 풀어 준 기록이면 포포의 한마디가 하나 더.
 
+use crate::map::TILE;
 use crate::profile::{key, Profile};
+use crate::tuning as t;
 use crate::vines::Sprig;
+use macroquad::prelude::{vec2, Vec2};
 
 /// 라미의 샛길 부탁: 0 아직 · 1 하는 중 · 2 끝.
 pub const PATHS_KEY: &str = "c2.errand.hill.paths";
@@ -58,6 +64,20 @@ pub const LOST_MARK: char = 'J';
 pub const SHELL_ASK: &str = "c2.errand.water.shell";
 pub const SHELL_FOUND: &str = "c2.find.water.shell";
 pub const SHELL_BACK: &str = "c2.errand.water.shell.back";
+/// 생태 조사(0449): 포포가 물고기 떼를 알아보았다 · 떼를 따라 숨은 못에 닿았다.
+pub const FISH_SEEN: &str = "c2.errand.water.school";
+pub const FISH_FOUND: &str = "c2.find.water.school";
+/// 떼가 지나는 자리(나루 지도 `wild::FERRY`의 칸 — .5는 칸 가운데): 선착 앞 트인 물(배에 오른 자리에서는 알아봄 거리
+/// 밖 — 저어 가야 보인다) → 갈대밭 미로 서쪽 어귀 → 미로 안 동쪽 물길 → 남쪽으로 꺾어 → 모래톱 둘레의 숨은 못. 지도 글자를 두지 않는다 — 깊은 물 칸에 글자를 박으면 배가 못 지난다
+/// (`wild::is_sailable`은 글자로 읽는다). 미로의 두 칸 물길은 그 가운데(칸 경계 .0)로 — 배 몸(`BOAT_HALF`)이 양쪽
+/// 갈대에 걸리지 않게. 이은 선이 배가 지나는 물인지·진짜 배로 따라가 닿는지는 시험이 본다.
+pub const FISH_WAY: [(f32, f32); 5] = [
+    (31.5, 27.5),
+    (38.5, 30.0),
+    (51.0, 30.0),
+    (51.0, 35.5),
+    (45.5, 36.0),
+];
 /// 숨은 길(0429): 정원 도랑의 큰 물길 서쪽 끝 땅속 물길(`DRAIN_DITCH`, 도랑 지도에서만 — 물을 빼야 닿는다) ↔ 나루 못 남서쪽
 /// 기슭의 어귀(`DRAIN_POND`, 나루 지도에서만). 어느 쪽으로든 처음 지나면 걷는 지도의 길 `c2.path.garden-water.drain`이 열린다.
 pub const DRAIN_PATH: &str = "garden-water.drain";
@@ -219,10 +239,120 @@ pub fn camp_name(site: usize, camp: usize) -> Option<crate::i18n::Tr> {
     }
 }
 
+/// 생태 조사: 0 아직 · 1 포포가 떼를 알아봤다(따라가는 중) · 2 숨은 못에 닿았다(수첩 한 쪽).
+pub fn fish_stage(p: &Profile) -> u8 {
+    if p.flag(FISH_FOUND) {
+        2
+    } else if p.flag(FISH_SEEN) {
+        1
+    } else {
+        0
+    }
+}
+
+/// 물고기 떼(0449)의 순수 규칙: `FISH_WAY`의 자리에서 기다리다 이끄는 것(배)이 `FISH_LEAD_R` 안에 오면 다음 자리로
+/// `FISH_SPEED`로 헤엄친다(한 구간을 떠나면 끝까지 간다). 마지막 자리(숨은 못)에 닿으면 거기서 맴돈다.
+#[derive(Clone, Copy, Debug)]
+pub struct School {
+    pub pos: Vec2,
+    /// 가고 있는(닿았으면 머무는) `FISH_WAY` 번호.
+    pub leg: usize,
+    /// 맴돌기·꼬리 흔들기 시계.
+    pub t: f32,
+}
+
+impl School {
+    pub fn way(i: usize) -> Vec2 {
+        let (x, y) = FISH_WAY[i.min(FISH_WAY.len() - 1)];
+        vec2(x * TILE, y * TILE)
+    }
+
+    /// 첫 자리에서(아직 숨은 못에 닿지 않은 기록).
+    pub fn start() -> School {
+        School {
+            pos: School::way(0),
+            leg: 0,
+            t: 0.0,
+        }
+    }
+
+    /// 숨은 못에서 맴도는 채로(찾은 기록).
+    pub fn home_now() -> School {
+        let last = FISH_WAY.len() - 1;
+        School {
+            pos: School::way(last),
+            leg: last,
+            t: 0.0,
+        }
+    }
+
+    fn arrived(&self) -> bool {
+        self.pos.distance(School::way(self.leg)) < 0.5
+    }
+
+    /// 숨은 못에 닿아 맴도는 중.
+    pub fn home(&self) -> bool {
+        self.leg == FISH_WAY.len() - 1 && self.arrived()
+    }
+
+    /// 헤엄치는 중(그림이 떼를 늘인다).
+    pub fn moving(&self) -> bool {
+        !self.arrived()
+    }
+
+    /// 한 틱. `follow`면 이끄는 것이 `lead`에 있다(포포가 알아보기 전엔 기다리기만).
+    pub fn tick(&mut self, lead: Vec2, follow: bool, dt: f32) {
+        self.t += dt;
+        if self.arrived() {
+            if follow && self.leg + 1 < FISH_WAY.len() && lead.distance(self.pos) < t::FISH_LEAD_R {
+                self.leg += 1;
+            } else {
+                return;
+            }
+        }
+        let to = School::way(self.leg) - self.pos;
+        let step = t::FISH_SPEED * dt;
+        self.pos = if to.length() <= step {
+            School::way(self.leg)
+        } else {
+            self.pos + to.normalize() * step
+        };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::lore::{find_key, READS, SEEDS};
+
+    /// 고르는 일의 기록 키는 읽을 것의 "찾음" 키(`c2.find.<id>`)와 겹치지 않는다 — 겹치면 그 글을 읽은 것만으로 일이
+    /// 끝난 것이 된다(0449: 마른 개울의 "water.fish"를 읽은 기록이 물고기 떼를 이미 찾은 것으로 보였다).
+    #[test]
+    fn errand_keys_do_not_shadow_reads() {
+        let keys = [
+            PATHS_KEY,
+            BEE_KEY,
+            CHARM_KEY,
+            CAVE_KEY,
+            LOST_ASK,
+            LOST_FOUND,
+            LOST_LEFT,
+            SHELL_ASK,
+            SHELL_FOUND,
+            SHELL_BACK,
+            FISH_SEEN,
+            FISH_FOUND,
+            SURVEY_ASK,
+            SURVEY_KEY,
+        ];
+        for r in READS.iter() {
+            let k = find_key(r.id);
+            assert!(
+                !keys.contains(&k.as_str()),
+                "{k}는 읽을 것과 고르는 일이 같이 쓴다"
+            );
+        }
+    }
 
     /// 언덕의 모닥불 셋 + 꽃 그늘 = 이름 넷, 표시 막대는 지도에 셋.
     #[test]
@@ -282,6 +412,50 @@ mod tests {
                 .is_some_and(|e| e.basins.iter().any(|b| b.cells.contains(&at))),
             "목걸이는 물문이 열려야 드러나는 칸에"
         );
+    }
+
+    #[test]
+    fn the_fish_school_swims_through_open_water_into_the_reed_pocket() {
+        let mut p = Profile::default();
+        assert_eq!(fish_stage(&p), 0);
+        p.set(FISH_SEEN);
+        assert_eq!(fish_stage(&p), 1);
+        p.set(FISH_FOUND);
+        assert_eq!(fish_stage(&p), 2);
+        // 이은 선이 모두 배가 지나는 물(갈대·땅·벽을 넘지 않는다).
+        let rows = crate::wild::REGIONS[crate::wild::FERRY].rows;
+        let sail = |v: Vec2| {
+            let (x, y) = ((v.x / TILE) as usize, (v.y / TILE) as usize);
+            crate::wild::is_sailable(rows[y].as_bytes()[x] as char)
+        };
+        for i in 0..FISH_WAY.len() - 1 {
+            let (a, b) = (School::way(i), School::way(i + 1));
+            for k in 0..=40 {
+                let v = a.lerp(b, k as f32 / 40.0);
+                assert!(sail(v), "{i}→{} 사이 {v:?}가 배가 못 지나는 칸", i + 1);
+            }
+        }
+        // 마지막 자리는 갈대에 둘러싸인 못(트인 물에서 곧게 닿지 않는다): 바로 위 칸들이 갈대.
+        let (lx, ly) = FISH_WAY[FISH_WAY.len() - 1];
+        assert_eq!(
+            rows[ly as usize - 2].as_bytes()[lx as usize] as char,
+            crate::wild::REED_MARK
+        );
+        // 이끄는 것이 없으면 기다리고, 곁에 있으면 끝까지 이끈다.
+        let mut s = School::start();
+        for _ in 0..600 {
+            s.tick(School::way(0), false, 1.0 / 60.0);
+        }
+        assert_eq!(s.leg, 0, "알아보기 전엔 첫 자리에서 기다린다");
+        for _ in 0..600 {
+            s.tick(School::way(0) + vec2(500.0, 0.0), true, 1.0 / 60.0);
+        }
+        assert_eq!(s.leg, 0, "배가 멀면 기다린다");
+        for _ in 0..60 * 60 {
+            let lead = s.pos;
+            s.tick(lead, true, 1.0 / 60.0);
+        }
+        assert!(s.home(), "배가 곁에 있으면 숨은 못까지");
     }
 
     #[test]

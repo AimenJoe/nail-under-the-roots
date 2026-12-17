@@ -15,6 +15,7 @@
 | 4 | 물가의 것 세 장(큰 것 다섯 · 물목과 말뚝 다섯 · 작은 것 셋) | `sprites/ref/ref_hub_style.png` | `sprites/water_big_v1.png`·`water_weir_v1.png`·`water_small_v1.png` | 언덕 10-2·10-3과 같은 틀(`hill_ai.py`처럼) |
 | 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | `sheets/daru.png`·`sheets/miru.png`·`sheets/kongi.png`·`sprites/kits_v1.png` | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
 | 7 | 수달 아이 시트(1×3) · 선반의 조개 하나 — 고르는 일 ① 조개 목걸이(0448) | `sheets/miru.png`·`sprites/ref/ref_redo_style.png` / `sprites/ref/ref_hub_style.png` | `sprites/otter_kid_v1.png`·`sprites/ending_small_shell_v1.png` | `neighbors_ai.py` 한 줄 · 선반 작은 것 변환기 표 한 칸 |
+| 8 | 선반의 물고기 비늘 하나 — 고르는 일 ② 숨은 못의 물고기 떼(0449) | `sprites/ref/ref_hub_style.png` | `sprites/ending_small_scale_v1.png` | 선반 작은 것 변환기 표 한 칸 |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
 
 타일(둑·선착·물목·수위 두 장)은 먼저 팩(Sunnyside 물가)과 코드로 짜 보고, 모자라면 그때 목록을 낸다.
@@ -566,4 +567,21 @@ bright highlight. Keep it SIMPLE and BOLD: about half as tall as the mole in the
 lines, every part at least 3 blocks thick, a COMPLETE closed shape with the dark outline all the way around it.
 It lies on short green grass, so do not use green. Background: solid pure MAGENTA (#FF00FF), centered, no text, no
 shadows, no glow.
+```
+
+## 8. 숨은 못의 물고기 떼 — 고르는 일 ② 생태 조사(0449)
+나루 못의 물고기 떼와 길머리 선반 앞의 비늘 하나. 떼는 물고기 하나가 4점(은빛 등 셋 + 꼬리)인 코드 그림(`render/wild.rs draw_school`)이라 그림을 받지 않는다 — 시트로 받아 줄이면 점 하나 크기의 물고기가 남지 않는다. 받는 것은 선반의 비늘 하나뿐(`draw_shelf_small` `Small::Scale` 대역 자리).
+
+### 8-1. 선반의 물고기 비늘 → `sprites/ending_small_scale_v1.png`
+7-2(조개)와 같은 크기·같은 길 — 같은 대화에서 이어 받아도 된다. 받으면 변환기 표에 한 칸 더하고 `draw_shelf_small`이 칸을 고른다.
+첨부: `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+```
+Draw one small game item in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The
+attached sprites are only a STYLE reference: do not redraw them.
+The item: a single big round fish scale, like a small silver-blue coin with a pearly shine, lying flat, with one
+bright white highlight and two or three soft curved growth rings shown as broad bands (not thin lines). Keep it
+SIMPLE and BOLD: about half as tall as the mole in the reference, at most 4 colors, every part at least 3 blocks
+thick, a COMPLETE closed shape with the dark outline all the way around it. It lies on short green grass, so do not
+use green. Background: solid pure MAGENTA (#FF00FF), centered, no text, no shadows, no glow.
 ```

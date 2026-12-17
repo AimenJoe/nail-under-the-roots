@@ -656,6 +656,8 @@ pub enum Small {
     Pebble,
     /// 물가 숲: 수달 아이가 목걸이에서 떼어 준 조개 하나(0448).
     Shell,
+    /// 물가 숲: 숨은 못의 물고기 떼가 남긴 은빛 비늘 하나(생태 조사, 0449).
+    Scale,
 }
 
 /// 선반 곁의 작은 것들(지역 차례 — 언덕·물가 숲·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2
@@ -674,7 +676,7 @@ pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
         (l.charm >= 3, Small::ChimePair),
         (l.cave, Small::RootBit),
     ];
-    let water = [(l.shell >= 3, Small::Shell)];
+    let water = [(l.shell >= 3, Small::Shell), (l.fish >= 2, Small::Scale)];
     let garden = [
         (l.lost >= 3, Small::Sprout),
         (l.survey == crate::errands::SURVEY_ALL, Small::Herbs),
@@ -962,6 +964,10 @@ pub struct Lore {
     lost: u8,
     /// 수달 아이의 조개 목걸이(0448, `errands::shell_stage`).
     shell: u8,
+    /// 물가 숲 생태 조사(0449, `errands::fish_stage`).
+    fish: u8,
+    /// 물길 굴의 무무를 풀어 주었다(`key::MUMU_FREED` — 숨은 못에서 포포의 한마디가 하나 더).
+    mumu: bool,
     /// 생태 조사(0428): 포포가 말을 꺼냈나 · 제자리에 꽂은 포기 비트(`errands::survey_bits`).
     survey_asked: bool,
     survey: u8,
@@ -1014,6 +1020,8 @@ impl Lore {
         l.charm = crate::errands::charm_stage(p);
         l.lost = crate::errands::lost_stage(p);
         l.shell = crate::errands::shell_stage(p);
+        l.fish = crate::errands::fish_stage(p);
+        l.mumu = p.flag(crate::profile::key::MUMU_FREED);
         l.survey_asked = p.flag(crate::errands::SURVEY_ASK);
         l.survey = crate::errands::survey_bits(p);
         l.ferry = ventures::part(p, "ferry");
@@ -1115,6 +1123,16 @@ impl Lore {
     /// 수달 아이의 조개 목걸이 단계(0448): 0 아직 · 1 찾는 중 · 2 주웠다 · 3 돌려주었다.
     pub fn shell(&self) -> u8 {
         self.shell
+    }
+
+    /// 물가 숲 생태 조사 단계(0449): 0 아직 · 1 떼를 따라가는 중 · 2 숨은 못에 닿았다.
+    pub fn fish(&self) -> u8 {
+        self.fish
+    }
+
+    /// 물길 굴의 무무를 풀어 주었나(0449 숨은 못의 한마디).
+    pub fn mumu(&self) -> bool {
+        self.mumu
     }
 
     /// 생태 조사(0428): 포포가 말을 꺼냈나.
@@ -1470,6 +1488,12 @@ mod tests {
         ventures::start(&mut p, v);
         ventures::finish(&mut p, v);
         assert_eq!(smalls_on_shelf(HEAD, &Lore::of(&p)), vec![Small::Shell]);
+        // 숨은 못(생태 조사, 0449)도 찾았으면 표에서 앞의 것(조개) 하나만 — 조개 없이 숨은 못만이면 비늘.
+        p.set(crate::errands::FISH_FOUND);
+        assert_eq!(smalls_on_shelf(HEAD, &Lore::of(&p)), vec![Small::Shell]);
+        let mut q = p.clone();
+        q.unset(crate::errands::SHELL_BACK);
+        assert_eq!(smalls_on_shelf(HEAD, &Lore::of(&q)), vec![Small::Scale]);
     }
 
     #[test]

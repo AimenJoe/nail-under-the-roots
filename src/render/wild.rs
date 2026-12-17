@@ -1093,6 +1093,13 @@ pub(super) fn draw_errands(w: &World) {
             draw_read_glint(c - vec2(-3.0, 7.0), w.time);
         }
     }
+    // 물가 숲 생태 조사(0449): 나루 못의 물고기 떼.
+    if let Some(s) = w.school {
+        let heading = s
+            .moving()
+            .then(|| (crate::errands::School::way(s.leg) - s.pos).normalize_or_zero());
+        draw_school(s.pos, s.t, heading);
+    }
     // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹 — 찾기 전엔 반짝, 그 뒤엔 싹만 남는다.
     if w.adv.region == Some(crate::wild::GARDEN) && l.lost() >= 1 {
         if let Some(at) = w.errand_marks(crate::errands::LOST_MARK).first() {
@@ -1574,6 +1581,9 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
     const NUT_DK: Color = Color::new(0.38, 0.24, 0.12, 1.0);
     const STONE: Color = Color::new(0.52, 0.60, 0.66, 1.0);
     const STONE_LIT: Color = Color::new(0.70, 0.78, 0.82, 1.0);
+    // 물고기 비늘: 은빛 도는 푸른 잿빛(풀밭 위의 조약돌보다 밝게).
+    const SCALE: Color = Color::new(0.76, 0.85, 0.90, 1.0);
+    const SCALE_DK: Color = Color::new(0.44, 0.56, 0.68, 1.0);
     let rows: [&str; 6] = match small {
         Small::YellowCord => ["......", ".yyyy.", "y....y", "y.dd.y", ".yddy.", "..yy.d"],
         Small::Bloom => [".p.p..", "ppcpp.", ".ppp..", "..g...", ".gg.g.", "..ggg."],
@@ -1584,6 +1594,7 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
         Small::Herbs => ["l.G.l.", "GlGlG.", ".GtG..", ".lGl..", "lG.Gl.", "......"],
         Small::Pebble => ["......", "......", ".ssss.", "sSSsss", "ssssss", ".ssss."],
         Small::Shell => ["......", ".hhhh.", "hHhHhH", "hHhHhH", ".hhhh.", "..hh.."],
+        Small::Scale => ["......", "..qq..", ".qvqq.", "qQqqQq", ".qQQq.", "..qq.."],
     };
     let top = foot.y - rows.len() as f32;
     for (j, row) in rows.iter().enumerate() {
@@ -1609,6 +1620,9 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
                 's' => STONE,
                 'h' => SHELL,
                 'H' => SHELL_RIB,
+                'q' => SCALE,
+                'Q' => SCALE_DK,
+                'v' => WHITE,
                 'S' => STONE_LIT,
                 _ => continue,
             };
@@ -1644,6 +1658,92 @@ fn draw_shell_necklace(c: Vec2) {
         draw_rectangle(c.x + x, c.y + y, 3.0, 2.0, SHELL);
         draw_rectangle(c.x + x + 1.0, c.y + y, 1.0, 2.0, SHELL_RIB);
     }
+}
+
+/// 물고기 떼의 빛(0449 — 코드 대역): 깊은 물(짙은 남색) 위에서 읽히게 값(밝기) 대비가 먼저 — 은빛 등 + 한 점 밑의 짙은
+/// 그림자(KB "눈에 띄어야 하는 물체"), 떼 둘레의 잔물결.
+const FISH_BACK: Color = Color::new(0.84, 0.92, 0.95, 1.0);
+const FISH_TAIL: Color = Color::new(0.52, 0.66, 0.74, 1.0);
+const FISH_SHADE: Color = Color::new(0.04, 0.10, 0.17, 1.0);
+const FISH_FLASH: Color = WHITE;
+const FISH_RIPPLE: Color = Color::new(0.70, 0.84, 0.90, 1.0);
+const FISH_COUNT: usize = 7;
+
+/// 물고기 떼(0449, 코드 그림 대역): 맴돌 때(`heading` 없음)는 둥글게 돌고, 헤엄칠 때는 가는 쪽으로 줄지어 흔들린다.
+/// 물고기 하나 = 은빛 등 셋 + 꼬리 하나, 밑에 짙은 그림자 한 줄. 돌 때마다 하나씩 번쩍(움직임이 크기보다 먼저 보인다),
+/// `t`의 1.6초마다 물결 고리 하나.
+pub(super) fn draw_school(c: Vec2, t: f32, heading: Option<Vec2>) {
+    use std::f32::consts::TAU;
+    let fish: Vec<(Vec2, Vec2)> = (0..FISH_COUNT)
+        .map(|i| {
+            let k = i as f32;
+            match heading {
+                Some(h) => {
+                    let side = vec2(-h.y, h.x);
+                    let back = 3.0 + k * 3.0;
+                    let sway = (t * 7.0 + k * 1.3).sin() * (1.0 + (i % 2) as f32);
+                    (
+                        c - h * back + side * ((i % 3) as f32 - 1.0) * 3.0 + side * sway,
+                        h,
+                    )
+                }
+                None => {
+                    let r = 6.0 + (i % 3) as f32 * 3.0;
+                    let a = t * (1.1 + (i % 2) as f32 * 0.4) + k * TAU / FISH_COUNT as f32;
+                    let at = c + vec2(a.cos() * r, a.sin() * r * 0.6);
+                    (at, vec2(-a.sin(), a.cos() * 0.6).normalize_or_zero())
+                }
+            }
+        })
+        .collect();
+    let step_of = |dir: Vec2| {
+        let st = vec2(
+            dir.x.signum() * (dir.x.abs() > 0.4) as i32 as f32,
+            dir.y.signum() * (dir.y.abs() > 0.4) as i32 as f32,
+        );
+        if st == Vec2::ZERO {
+            vec2(1.0, 0.0)
+        } else {
+            st
+        }
+    };
+    // 그림자 먼저(모두), 그 위에 물고기 — 겹쳐도 그림자가 다른 물고기의 등을 덮지 않게.
+    for (at, dir) in &fish {
+        let (head, st) = (at.round(), step_of(*dir));
+        for j in 0..4 {
+            let p = head - st * j as f32;
+            draw_rectangle(p.x, p.y + 1.0, 1.0, 1.0, FISH_SHADE);
+        }
+    }
+    for (i, (at, dir)) in fish.iter().enumerate() {
+        let (head, st) = (at.round(), step_of(*dir));
+        let flash = ((t * 0.9 + i as f32 * 0.37).fract()) < 0.08;
+        let back = if flash { FISH_FLASH } else { FISH_BACK };
+        for j in 0..3 {
+            let p = head - st * j as f32;
+            draw_rectangle(p.x, p.y, 1.0, 1.0, back);
+        }
+        let tail = head - st * 3.0;
+        draw_rectangle(tail.x, tail.y, 1.0, 1.0, FISH_TAIL);
+    }
+    let phase = (t / 1.6).fract();
+    if phase < 0.5 {
+        let r = 8.0 + phase * 18.0;
+        for j in 0..14 {
+            let a = j as f32 * TAU / 14.0;
+            let p = (c + vec2(a.cos() * r, a.sin() * r * 0.6)).round();
+            draw_rectangle(p.x, p.y, 1.0, 1.0, FISH_RIPPLE);
+        }
+    }
+}
+
+/// 마을 수첩 "숨은 못"의 그림: 작은 물 웅덩이 위에 맴도는 떼.
+pub(super) fn draw_school_note(foot: Vec2, t: f32) {
+    const POOL: Color = Color::new(0.20, 0.36, 0.48, 1.0);
+    let c = (foot + vec2(0.0, -4.0)).round();
+    draw_rectangle(c.x - 9.0, c.y - 4.0, 19.0, 9.0, POOL);
+    draw_rectangle(c.x - 11.0, c.y - 2.0, 23.0, 5.0, POOL);
+    draw_school(c, t, None);
 }
 
 /// 매듭 끈의 빛(줄다리 밧줄 `ridge::ROPE_CREAM`과 같은 크림 + 매듭의 그늘).

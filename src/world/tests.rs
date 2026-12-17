@@ -6404,3 +6404,118 @@ fn the_home_scene_has_bori_by_the_shelf_and_the_village_fire_ends_in_daylight() 
         &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
     );
 }
+
+/// 물가 숲 생태 조사(0449): 나루의 밤 뒤 못에 물고기 떼 — 배를 타고 곁에 가야 포포가 알아보고, 그 뒤 배가 곁에 있으면
+/// 떼가 갈대밭 속 숨은 못까지 이끈다. 닿으면 한 번 알리고, 찾은 기록이면 처음부터 숨은 못에서 맴돈다.
+#[test]
+fn the_fish_school_leads_the_boat_to_the_hidden_pond() {
+    use crate::adventure::AdvEvent;
+    use crate::errands::School;
+    use crate::lore::Lore;
+    let mut p = crate::profile::Profile::default();
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::FERRY, Some('4'));
+        w.adv.lore = Lore::of(p);
+        w
+    };
+    let count = |w: &World, e: AdvEvent| w.adv.events.iter().filter(|x| **x == e).count();
+    let mut w = at(&p);
+    w.errand_tick();
+    assert!(w.school.is_none(), "나루의 밤이 끝나기 전엔 떼가 없다");
+    let ferry = crate::ventures::get("ferry").unwrap();
+    crate::ventures::start(&mut p, ferry);
+    crate::ventures::finish(&mut p, ferry);
+    let mut w = at(&p);
+    w.player.pos = School::way(0);
+    w.errand_tick();
+    assert!(w.school.is_some(), "나루의 밤 뒤엔 못에 떼");
+    assert_eq!(
+        count(&w, AdvEvent::FishSeen),
+        0,
+        "걸어서는(배 밖) 알아보지 않는다"
+    );
+    w.aboard = true;
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        count(&w, AdvEvent::FishSeen),
+        1,
+        "배를 타고 곁에 가면 한 번"
+    );
+    assert_eq!(w.school.unwrap().leg, 0, "알아보기 전엔 이끌지 않는다");
+    p.set(crate::errands::FISH_SEEN);
+    let mut w = at(&p);
+    w.aboard = true;
+    for _ in 0..60 * 60 {
+        if let Some(s) = w.school {
+            w.player.pos = s.pos;
+        }
+        w.errand_tick();
+        if w.school.is_some_and(|s| s.home()) {
+            break;
+        }
+    }
+    assert!(w.school.unwrap().home(), "배가 곁에 있으면 숨은 못까지");
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        count(&w, AdvEvent::FishFound),
+        1,
+        "숨은 못의 떼 곁이면 한 번"
+    );
+    p.set(crate::errands::FISH_FOUND);
+    let mut w = at(&p);
+    w.errand_tick();
+    assert!(w.school.unwrap().home(), "찾은 기록이면 숨은 못에서 맴돈다");
+    w.aboard = true;
+    w.player.pos = School::way(crate::errands::FISH_WAY.len() - 1);
+    w.errand_tick();
+    assert_eq!(count(&w, AdvEvent::FishFound), 0, "찾은 뒤엔 그만");
+}
+
+/// 물고기 떼(0449)를 진짜 배(장대 배의 몰기·갈대에 부딪힘)로 따라가면 갈대밭 미로의 숨은 못에 닿는다 — 배가 미로의
+/// 두 칸 물길을 지나는지, 떼가 기다리고 이끄는 자리들이 배로 닿는 자리인지.
+#[test]
+fn a_boat_following_the_fish_reaches_the_hidden_pond() {
+    use crate::adventure::AdvEvent;
+    let mut p = crate::profile::Profile::default();
+    let ferry = crate::ventures::get("ferry").unwrap();
+    crate::ventures::start(&mut p, ferry);
+    crate::ventures::finish(&mut p, ferry);
+    p.set(crate::errands::FISH_SEEN);
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.tick(&Actions::default());
+    let boat = w.pilot.expect("나루의 밤 뒤엔 배").pos;
+    w.player.pos = boat;
+    w.use_boat();
+    assert!(w.aboard, "배에 오른다");
+    let mut found = None;
+    for i in 0..60 * 60 {
+        let s = w.school.expect("떼");
+        let me = w.player.pos;
+        // 떼를 쫓는다: 헤엄치는 동안은 떼가, 기다리는 동안은 떼 자리가 겨눌 곳.
+        let to = s.pos - me;
+        let dir = if to.length() > 6.0 {
+            to.normalize()
+        } else {
+            Vec2::ZERO
+        };
+        w.tick(&Actions {
+            move_dir: dir,
+            ..Default::default()
+        });
+        if w.adv.events.contains(&AdvEvent::FishFound) {
+            found = Some(i);
+            break;
+        }
+    }
+    let s = w.school.unwrap();
+    assert!(
+        found.is_some(),
+        "숨은 못에 못 닿았다: 배 {:?} 떼 {:?}",
+        w.player.pos / crate::map::TILE,
+        s
+    );
+    assert!(s.home(), "닿은 곳은 숨은 못");
+}

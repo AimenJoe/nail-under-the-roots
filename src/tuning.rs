@@ -603,6 +603,12 @@ pub const CANOPY_ARRIVE_WAIT: f32 = 1.2;
 pub const SOW_PICK_R: f32 = 11.0;
 /// 생태 조사(0428): 엉킨 풀 포기에서 이만큼 안에 처음 서면 포포가 말을 꺼낸다(한 칸 반 — 지나가다 스치면).
 pub const SURVEY_NOTICE_R: f32 = 24.0;
+/// 물가 숲 생태 조사(0449): 물고기 떼가 배를 기다리다 다음 자리로 가는 거리 · 헤엄 빠르기(배 `BOAT_SPEED`의 3/4 —
+/// 배가 따라잡아 곁에서 같이 간다) · 포포가 떼를 알아보는 거리 · 숨은 못의 떼 곁에 닿았다고 보는 거리.
+pub const FISH_LEAD_R: f32 = 64.0;
+pub const FISH_SPEED: f32 = BOAT_SPEED * 0.75;
+pub const FISH_NOTICE_R: f32 = 80.0;
+pub const FISH_FOUND_R: f32 = 40.0;
 /// 볕 드는 뜰의 잠든 화단(0418): 이만큼 다가가면 핀다.
 pub const YARD_BED_R: f32 = 14.0;
 /// 참나무의 덩굴 고리(0418): 맨 아래 고리의 바닥이 밑동에서 이만큼 위, 고리마다 이만큼 더 위.

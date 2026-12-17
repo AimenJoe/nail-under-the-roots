@@ -415,6 +415,11 @@ impl World {
             self.adv.events.push(AdvEvent::ShellFound);
             return;
         }
+        // 물가 숲 생태 조사(0449): 나루 못의 물고기 떼.
+        if self.adv.region == Some(wild::FERRY) {
+            self.fish_tick();
+            return;
+        }
         // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹에 닿으면.
         if self.adv.region == Some(wild::GARDEN) {
             let p = self.player.pos;
@@ -478,7 +483,41 @@ impl World {
         self.adv.events.contains(&e)
     }
 
-    /// 이 지도의 그 글자 칸들(지도 글자 차례).
+    /// 물가 숲 생태 조사(0449): 나루의 밤이 끝난 나루 못에 물고기 떼 — 찾은 기록이면 숨은 못에서 맴도는 채로 세운다.
+    /// 배를 타고 곁에 가면 포포가 알아보고(`AdvEvent::FishSeen`), 그 뒤 떼는 배가 가까울 때만 다음 자리로 헤엄쳐
+    /// 갈대밭 미로 속 숨은 못으로 이끈다. 거기서 맴도는 떼 곁에 배가 닿으면 `AdvEvent::FishFound`.
+    fn fish_tick(&mut self) {
+        let open = self.adv.place == Place::Wild
+            && self.adv.lore.stage("ferry") == crate::ventures::Stage::Done;
+        if !open {
+            self.school = None;
+            return;
+        }
+        let stage = self.adv.lore.fish();
+        let school = self.school.get_or_insert_with(|| {
+            if stage >= 2 {
+                crate::errands::School::home_now()
+            } else {
+                crate::errands::School::start()
+            }
+        });
+        let p = self.player.pos;
+        school.tick(p, stage == 1 && self.aboard, t::TICK_DT);
+        let near = school.pos.distance(p);
+        let home = school.home();
+        if stage == 0 && self.aboard && near < t::FISH_NOTICE_R && !self.told(AdvEvent::FishSeen) {
+            self.adv.events.push(AdvEvent::FishSeen);
+        } else if stage == 1
+            && home
+            && self.aboard
+            && near < t::FISH_FOUND_R
+            && !self.told(AdvEvent::FishFound)
+        {
+            self.juice.audio.play(sfx::Id::Pickup);
+            self.adv.events.push(AdvEvent::FishFound);
+        }
+    }
+
     /// 수달 아이의 조개 목걸이 자리(0448): 둑 밑 지도에서, 빠지는 못가가 그 칸까지 말랐을 때만.
     pub fn shell_spot(&self) -> Option<Vec2> {
         if self.adv.region != Some(wild::DAM) {
@@ -493,6 +532,7 @@ impl World {
         (!wet).then_some(at)
     }
 
+    /// 이 지도의 그 글자 칸들(지도 글자 차례).
     pub fn errand_marks(&self, mark: char) -> Vec<Vec2> {
         self.wild_marks
             .iter()

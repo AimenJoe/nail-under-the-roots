@@ -490,6 +490,34 @@ pub fn shell_found(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.shell_found_1)])
 }
 
+/// 물가 숲 생태 조사(0449): 배를 타고 나루 못의 물고기 떼 곁에 처음 왔다 — 포포가 알아본다.
+pub fn fish_seen(w: &World) -> Cutscene {
+    let mut beats = Vec::new();
+    // 떼가 있는 쪽을 먼저 보여 준다 — 배에서 막 알아본 거리면 말 칸 밑에 가려진다.
+    if let Some(school) = w.school {
+        beats.push(pan(Some(school.pos.lerp(w.player.pos, 0.35)), 0.8));
+    }
+    beats.push(s(Speaker::Popo, Face::Happy, |s| s.fish_seen_1));
+    beats.push(s(Speaker::Popo, Face::Normal, |s| s.fish_seen_2));
+    if w.school.is_some() {
+        beats.push(pan(None, 0.6));
+    }
+    scene(w, beats)
+}
+
+/// 물고기 떼를 따라 갈대밭 속 숨은 못에 닿았다 — 무무를 풀어 준 기록이면 포포의 한마디가 하나 더(`regions.md`).
+pub fn fish_found(w: &World) -> Cutscene {
+    let mut beats = vec![
+        n(|s| s.fish_found_n),
+        s(Speaker::Popo, Face::Happy, |s| s.fish_found_1),
+    ];
+    if w.adv.lore.mumu() {
+        beats.push(s(Speaker::Popo, Face::Normal, |s| s.fish_found_mumu));
+    }
+    beats.push(s(Speaker::Popo, Face::Happy, |s| s.fish_found_2));
+    scene(w, beats)
+}
+
 /// W-9 돌아온 길머리(0374): 선반에 조개 하나 — 라미가 물길을 그렸고, 가지 더미도 그린다. 콩이·보리의 한마디 뒤 둘은
 /// 마을로 걸어 나간다(월드의 자리는 기록이 비운다 — 장면 끝).
 pub fn home(w: &World) -> Cutscene {

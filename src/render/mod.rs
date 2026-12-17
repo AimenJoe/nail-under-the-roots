@@ -1327,6 +1327,7 @@ impl Renderer {
             Spot::Chime => wild::draw_chime(foot + vec2(-3.0, 1.0), t),
             Spot::LostSeed => wild::draw_sprout(foot + vec2(0.0, -2.0), 1, 1, t),
             Spot::Survey => vines::draw_survey_note(foot),
+            Spot::Fish => wild::draw_school_note(foot, t),
             _ => {}
         }
     }
