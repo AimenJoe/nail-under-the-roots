@@ -81,4 +81,4 @@ IMPORTANT: draw ONLY the objects. No heads, no legs, no paws, no insects, no cha
 3. Maple seed: one maple "helicopter" seed: a round fat orange-tan seed at the bottom-left with ONE long wide wing sweeping up to the right, the wing lighter tan with three thick darker veins.
 4. Longhorn-beetle helmet: a small round dome helmet seen from the side, front pointing right, glossy dark chestnut-brown with a few thick pale-cream spots, and two long thick curved horns rising from the front and sweeping back over the top, each horn made of four or five chunky segments.
 ```
-- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 28~31(말벌 침 발톱 28·휘는 가지 각반 29·단풍 씨앗 30·하늘소 뿔 투구 31), `art::GEAR_H`의 끝 넷(지금 0 — 옛 코드 그림). 하늘소 투구는 뿔까지 넣으면 옆으로 넓어 키를 낮춘다(G6의 말조개처럼).
+- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 28~31(**넣음 0458** — 말벌 침 발톱 28·휘는 가지 각반 29·단풍 씨앗 30·하늘소 뿔 투구 31), `art::GEAR_H`의 끝 넷(13·12·14·12). 하늘소 투구는 뿔까지 넣으면 옆으로 넓어 키를 낮춘다(G6의 말조개처럼).
