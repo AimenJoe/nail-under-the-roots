@@ -891,38 +891,45 @@ impl App {
         let s = i18n::s();
         let desc_x = x0 + cols as f32 * (slot + gap) + 8.0;
         let desc_w = c.right() - desc_x;
+        let bottom = c.bottom();
         match &self.inventory.slots[self.inv_cursor] {
             Some(Item::Weapon(w)) => {
                 let wp = &WEAPONS[*w];
                 ui.text(tr(wp.name), desc_x, y0, FONT_PX, ui::ACCENT);
-                let mut y = y0 + 16.0;
-                for l in ui::wrap(ui, tr(wp.desc), desc_w, FONT_PX).iter() {
-                    ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
-                    y += 14.0;
-                }
                 let ms = wp.moveset;
                 let last = &ms.hits[ms.last()];
                 // 언어마다 길이가 달라 칸 폭에서 두 줄까지(한 줄로 자르면 영어·포르투갈어에서 "마지막 타 피해"가 잘렸다, 0084·0089).
                 let combo = fill(s.bag_combo, &[&ms.hits.len(), &last.damage]);
                 let lines = ui::wrap_n(ui, &combo, desc_w, FONT_PX, 2);
+                let extra = 13.0 * (lines.len().clamp(1, 2) - 1) as f32;
+                let desc = ui::wrap(ui, tr(wp.desc), desc_w, FONT_PX);
+                // 다섯 줄 설명 + 두 줄 연타면 안내가 가방 아래로 나갔다(포르투갈어 단풍 씨앗, 0459) — 그때만 줄 사이를 좁힌다.
+                let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0) - extra);
+                let mut y = y0 + 16.0;
+                for l in desc.iter() {
+                    ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
+                    y += fit.pitch;
+                }
                 for (k, l) in lines.iter().enumerate() {
-                    ui.text(l, desc_x, y + 4.0 + k as f32 * 13.0, FONT_PX, ui::TEXT_DIM);
+                    let ly = y + fit.under + k as f32 * 13.0;
+                    ui.text(l, desc_x, ly, FONT_PX, ui::TEXT_DIM);
                 }
                 let hint = if self.inventory.equipped == Some(*w) {
                     s.equipped.to_string()
                 } else {
                     vfill(s.equip_hint, &[Verb::Confirm])
                 };
-                let extra = 13.0 * (lines.len().clamp(1, 2) - 1) as f32;
-                ui.text(&hint, desc_x, y + 18.0 + extra, FONT_PX, ui::ACCENT);
+                ui.text(&hint, desc_x, y + fit.hint + extra, FONT_PX, ui::ACCENT);
             }
             Some(Item::Charm(c)) => {
                 let ch = &CHARMS[*c];
                 ui.text(tr(ch.name), desc_x, y0, FONT_PX, ui::ACCENT);
+                let desc = ui::wrap(ui, tr(ch.desc), desc_w, FONT_PX);
+                let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0));
                 let mut y = y0 + 16.0;
-                for l in ui::wrap(ui, tr(ch.desc), desc_w, FONT_PX).iter() {
+                for l in desc.iter() {
                     ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
-                    y += 14.0;
+                    y += fit.pitch;
                 }
                 ui.text(
                     &fill(
@@ -933,7 +940,7 @@ impl App {
                         ],
                     ),
                     desc_x,
-                    y + 4.0,
+                    y + fit.under,
                     FONT_PX,
                     ui::TEXT_DIM,
                 );
@@ -943,7 +950,7 @@ impl App {
                     s.charm_equip
                 };
                 let hint = vfill(hint, &[Verb::Confirm]);
-                ui.text(&hint, desc_x, y + 18.0, FONT_PX, ui::ACCENT);
+                ui.text(&hint, desc_x, y + fit.hint, FONT_PX, ui::ACCENT);
             }
             None => {
                 ui.text(s.empty_slot, desc_x, y0, FONT_PX, ui::TEXT_DIM);
@@ -1288,6 +1295,40 @@ fn draw_reward_icon(ui: &Ui, r: crate::journal::Reward, x: f32, y: f32) {
     }
 }
 
+/// 가방 자세히 칸의 설명 줄 사이와 그 아래 두 줄(연타·칸 수, 안내) 자리. 보통은 14px 줄 사이,
+/// 안내 글자의 아래끝이 칸 밖으로 나가면 그때만 12px로 좁힌다(0459 — 다섯 줄 설명 + 두 줄 연타).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct BagFit {
+    pitch: f32,
+    under: f32,
+    hint: f32,
+}
+
+impl BagFit {
+    /// `lines` = 설명 줄 수, `room` = 설명 첫 줄 위에서 칸 아래끝까지(연타 둘째 줄 몫은 뺀 높이).
+    fn of(lines: usize, room: f32) -> BagFit {
+        let roomy = BagFit {
+            pitch: 14.0,
+            under: 4.0,
+            hint: 18.0,
+        };
+        let snug = BagFit {
+            pitch: 12.0,
+            under: 2.0,
+            hint: 15.0,
+        };
+        let ends = |f: BagFit| lines as f32 * f.pitch + f.hint + BAG_GLYPH_H;
+        if ends(roomy) <= room {
+            roomy
+        } else {
+            snug
+        }
+    }
+}
+
+/// 글자 한 줄이 차지하는 높이(윗끝에서 아래끝까지, `FONT_PX` 기준 — 0346의 기준선 11/12).
+const BAG_GLYPH_H: f32 = 11.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1303,5 +1344,19 @@ mod tests {
             .map(|t| (t.name)(ko))
             .collect();
         assert_eq!(lr, vec![ko.tab_talents, ko.tab_bag]);
+    }
+
+    #[test]
+    fn bag_details_stay_inside_the_bag() {
+        // 내용 칸은 패널 156 - 38 = 118, 설명 첫 줄은 그 위에서 18 아래 → 100.
+        let room = 118.0 - 18.0;
+        for lines in 1..=5 {
+            for extra in [0.0, 13.0] {
+                let f = BagFit::of(lines, room - extra);
+                let bottom = lines as f32 * f.pitch + f.hint + BAG_GLYPH_H;
+                assert!(bottom <= room - extra, "{lines}줄 + 연타 {extra}: {bottom}");
+            }
+        }
+        assert_eq!(BagFit::of(3, room).pitch, 14.0, "넉넉하면 늘 쓰던 줄 사이");
     }
 }

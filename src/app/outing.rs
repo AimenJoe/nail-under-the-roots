@@ -497,6 +497,8 @@ impl App {
         }
         // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
         self.world.sync_companion();
+        // 선반·방울 기둥이 막 섰으면(장면 끝에 기록이 바뀐다) 걸어서 지나가지 못하게(QA 0459).
+        self.world.refresh_shelf_walls();
         // 한 번 한 수다는 런을 넘어 다시 하지 않는다(0357) — 기록이 정본, 월드는 사본만.
         self.world.chatter.said = crate::banter::BANTERS
             .iter()

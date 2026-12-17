@@ -2664,7 +2664,18 @@ impl App {
         };
         let k = (g.t / 0.2).min(1.0);
         let at = gift_card_rect();
-        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h);
+        // 다른 캐릭터 것이면(0246) 누구 가방에 갔는지 아래 한 줄. 설명이 칸보다 길면(긴 언어) 자르지 않고 카드가 아래로
+        // `GIFT_MORE_ROWS`줄까지 자란다(QA 0458 — 칸 셋에 갇혀 무기 설명 끝이 "…"로 잘렸다).
+        let owner = match g.item {
+            Card::Gear(item) => self.gift_owner(item),
+            Card::Found(_) => None,
+        };
+        let base_rows = if owner.is_some() { 2 } else { 3 };
+        let desc_w = at.w - 48.0;
+        let need = ui::wrap(ui, desc, desc_w, FONT_PX).len();
+        let rows = need.clamp(base_rows, base_rows + GIFT_MORE_ROWS);
+        let grow = (rows - base_rows) as f32 * 13.0;
+        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h + grow);
         ui.panel(r, None);
         ui.text_center(title, r.x + r.w / 2.0, r.y + 5.0, FONT_PX, ui::ACCENT);
         let icon = Rect::new(r.x + 10.0, r.y + 22.0, 22.0, 22.0);
@@ -2676,18 +2687,12 @@ impl App {
             Card::Found(f) => draw_found_icon(ui, icon, f),
         }
         ui.text(name, icon.right() + 8.0, r.y + 22.0, FONT_PX, ui::TEXT);
-        // 다른 캐릭터 것이면(0246) 설명을 두 줄로 줄이고 누구 가방에 갔는지 아래에.
-        let owner = match g.item {
-            Card::Gear(item) => self.gift_owner(item),
-            Card::Found(_) => None,
-        };
-        let rows = if owner.is_some() { 2 } else { 3 };
         if let Some(o) = owner {
             let note = fill(s.gift_elsewhere, &[&o.name()]);
             let note = ui.fit(&note, r.w - 36.0, FONT_PX);
             ui.text(&note, r.x + 10.0, r.bottom() - 15.0, FONT_PX, ui::ACCENT);
         }
-        let lines = ui::wrap_n(ui, desc, r.right() - icon.right() - 16.0, FONT_PX, rows);
+        let lines = ui::wrap_n(ui, desc, desc_w, FONT_PX, rows);
         for (i, l) in lines.iter().enumerate() {
             ui.text(
                 l,
@@ -2867,7 +2872,7 @@ mod bag_tests {
     fn gift_card_sits_in_the_middle() {
         let r = gift_card_rect();
         assert_eq!(r.x + r.w / 2.0, t::VIEW_W / 2.0);
-        assert!(r.y > 0.0 && r.bottom() < t::VIEW_H);
+        assert!(r.y > 0.0 && r.bottom() + GIFT_MORE_ROWS as f32 * 13.0 + 8.0 < t::VIEW_H);
     }
 
     /// 저장은 한 곳(0269 R31 → 0307 R43): 앱 코드에서 지금 기록을 슬롯에 쓰는 호출은 `App::write` 안 하나뿐이다.
@@ -2972,6 +2977,9 @@ fn page_lines(lines: &[String], d: &cutscene::Dialogue) -> Vec<(String, String)>
 fn gift_card_rect() -> Rect {
     Rect::new(56.0, 42.0, 208.0, 86.0)
 }
+
+/// 획득 창이 긴 설명에 아래로 더 자랄 수 있는 줄 수(한 줄 13px — 다 자라도 화면 안).
+const GIFT_MORE_ROWS: usize = 2;
 
 fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     use crate::world::Found;

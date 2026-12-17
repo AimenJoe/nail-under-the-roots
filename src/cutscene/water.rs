@@ -527,7 +527,12 @@ pub fn burrow_found(w: &World) -> Cutscene {
         vec![
             n(|s| s.burrow_n),
             s(Speaker::Popo, H, |s| s.burrow_1),
-            s(Speaker::Popo, N, |s| s.burrow_2),
+            // 개울이 다시 흐른 뒤(0374)면 "이 웅덩이만 물이 차 있던 게"가 안 맞는다(QA 0459).
+            if w.creek.is_some() {
+                s(Speaker::Popo, N, |s| s.burrow_2_flow)
+            } else {
+                s(Speaker::Popo, N, |s| s.burrow_2)
+            },
             s(Speaker::Popo, H, |s| s.burrow_3),
         ],
     )

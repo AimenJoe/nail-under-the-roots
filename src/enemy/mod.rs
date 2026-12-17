@@ -1411,6 +1411,12 @@ impl Enemy {
         if self.is_boss() {
             return;
         }
+        // 가재는 맞은 순간 꼬리를 쳐 멀어지려 한다(0275 P4) — 집게에 잡힌 몸은 못 빠져나가고 끌려와 멈칫한다(QA 0459).
+        if self.sp().behavior == Behavior::Pincer && matches!(self.state, State::Flip { .. }) {
+            self.state = State::Stunned {
+                time: t::PINCER_HOLD,
+            };
+        }
         let to = at - self.pos;
         let far = to.length() - self.radius() - gap;
         if far <= 0.0 {

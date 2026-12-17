@@ -309,8 +309,6 @@ pub(super) fn draw_grid_art(
         super::wild::draw_camp_things(w);
         super::wild::draw_otter_houses(w);
     }
-    // 숨은 길의 물구멍(0453): 굴 끝방 · 물가 숲 웅덩이 곁.
-    super::wild::draw_burrow_holes(w);
     let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
     // 특별한 칸
     for cy in y0..y1 {

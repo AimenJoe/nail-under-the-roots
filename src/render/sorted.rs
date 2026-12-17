@@ -530,6 +530,8 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     // 수위(0370): 찬 물 묶음은 굽기의 자갈 위에 물 양만큼 겹쳐 그린다.
     if ground {
         super::wild::draw_basins(w);
+        // 숨은 길의 물구멍(0453): 굴 끝방 · 물가 숲 웅덩이 곁 — 다시 흐르는 개울 물 위에(QA 0459, 물 밑에 가렸다).
+        super::wild::draw_burrow_holes(w);
         super::vines::draw_vine_ground(w);
         super::vines::draw_trail(w);
         super::vines::draw_survey(w);

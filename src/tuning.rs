@@ -1037,6 +1037,8 @@ pub const BURR_RADIUS: f32 = 3.0;
 /// (`KNOCKBACK_FRICTION` — 마찰로 서는 거리가 곧 남은 거리)이고 `PINCER_PULL_MAX`를 넘지 않는다(약 60px까지).
 pub const PINCER_STOP: f32 = 3.0;
 pub const PINCER_PULL_MAX: f32 = 540.0;
+/// 집게에 끌려온 가재(꼬리 치기로 달아나려던 몸)가 멈칫하는 시간 — 끌려오는 동안(약 0.3초) + 칠 틈(0459).
+pub const PINCER_HOLD: f32 = 0.6;
 /// 갈대 각반(모모): 길게 닿는 차기 — 여느 뒷발(15.6~20.4)·황새 깃(16.8~21)보다 멀다.
 pub const REED_RANGE: f32 = 22.8;
 /// 물수제비 돌(도토): 탄이 처음 맞은 적에서 튀어 이만큼 더 적을 치고, 튈 때마다 남은 거리를 `SKIP_REACH_KEEP`배로.

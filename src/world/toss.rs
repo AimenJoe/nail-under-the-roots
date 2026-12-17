@@ -957,6 +957,27 @@ mod tests {
         }
     }
 
+    /// 가재 집게(0452 · QA 0459): 가재는 맞으면 꼬리를 쳐 달아나지만, 집게 마무리에 잡히면 끌려온다.
+    #[test]
+    fn the_pincer_pulls_in_a_crayfish_too() {
+        let mut w = doto();
+        arm(&mut w, Character::Mole, crate::equipment::PINCER);
+        let at = w.player.pos + vec2(22.0, 0.0);
+        w.spawn_mob(Kind::Crayfish, at);
+        let e = w.enemies.len() - 1;
+        w.enemies[e].max_hp = 99;
+        w.enemies[e].hp = 99;
+        w.enemies[e].asleep = false;
+        let before = (w.enemies[e].pos - w.player.pos).length();
+        let s = w.player.hit_strike_for_test(2, vec2(1.0, 0.0));
+        let mut deaths = Vec::new();
+        w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+        w.player.vel = Vec2::ZERO;
+        run(&mut w, &Actions::default(), 20);
+        let after = (w.enemies[e].pos - w.player.pos).length();
+        assert!(after < before, "{before} → {after}");
+    }
+
     /// 말조개 투구(0452): 첫 박치기에도 맞은 적이 미끄러진다(볼링). 나무껍질 투구의 첫 타는 아니다.
     #[test]
     fn the_mussel_helm_sends_every_hit_sliding() {

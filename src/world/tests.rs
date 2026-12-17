@@ -6579,3 +6579,28 @@ fn the_ring_room_carvings_are_rubbed_one_by_one() {
     assert_eq!(w.rub_near(), None, "드러낸 것은 다시 뜨지 않는다");
     assert!(w.ring_carvings()[2].1);
 }
+
+/// 길머리 선반(QA 0459): 기록을 넣고 `apply_facts`만 해도 판·방울 기둥·판 앞의 작은 것 위로 걸어 지나가지 못한다
+/// (전엔 `wild_walls`를 따로 불러야 막혔다 — 판 곁을 지나 벼랑 끝·작은 것 위에 섰다).
+#[test]
+fn the_trailhead_shelf_blocks_without_a_rebuild() {
+    use crate::lore::Lore;
+    let mut p = profile_done_before("home");
+    p.set(crate::errands::SHELL_FOUND);
+    p.set(crate::errands::SHELL_BACK);
+    let mut w = World::wild(crate::wild::TRAILHEAD, None);
+    let shelf_free = |w: &World| {
+        let c = w.wild_mark(crate::lore::SHELF_MARK).unwrap();
+        !w.room.is_solid(c, 2.0) && !w.room.is_solid(c + vec2(0.0, 9.0), 2.0)
+    };
+    assert!(shelf_free(&w), "선반이 서기 전엔 빈 땅");
+    w.adv.lore = Lore::of(&p);
+    w.apply_facts();
+    let c = w.shelf_here().expect("pillar 뒤엔 선반");
+    assert!(
+        !crate::lore::smalls_on_shelf(crate::atlas::HEAD, &w.adv.lore).is_empty(),
+        "작은 것이 놓였다"
+    );
+    assert!(w.room.is_solid(c, 2.0), "판");
+    assert!(w.room.is_solid(c + vec2(0.0, 9.0), 2.0), "판 앞의 작은 것");
+}

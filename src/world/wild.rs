@@ -652,6 +652,9 @@ impl World {
             }
             self.wild_walls();
         }
+        // 길머리 선반·방울 기둥(0374·C-8)은 기록이 세운다 — 기록을 넣은 뒤 막는 칸을 다시 짓는다(QA 0459: 걸어서 판 뒤
+        // 벼랑 끝까지·작은 것 위로 지나갔다).
+        self.refresh_shelf_walls();
         if self.has_fact(Fact::NestCleared) {
             if let Some(n) = self.nest.take() {
                 self.enemies
@@ -1836,6 +1839,14 @@ impl World {
             .flatten()
     }
 
+    /// 길머리 선반이 선 들판이면 막는 칸을 다시 짓는다(선반·방울 기둥·선반 앞의 작은 것 — `wild_walls`). 들판에서 들어온 굴 안은
+    /// 들판의 막는 칸을 쓰지 않으니 건드리지 않는다. 앱이 기록을 넣은 뒤(`sync_lore`)·`apply_facts`가 부른다.
+    pub fn refresh_shelf_walls(&mut self) {
+        if self.adv.place == crate::adventure::Place::Wild && self.shelf_here().is_some() {
+            self.wild_walls();
+        }
+    }
+
     /// 길머리 선반 곁의 윗마을 방울(C-8, 0414 — `lore::bell_at`): 방울이 매달린 고리 자리(방울 끈 끝). 선반 오른쪽에 선
     /// 작은 기둥의 팔 끝이다(`render/wild.rs draw_shelf`).
     pub fn bell_here(&self) -> Option<Vec2> {
@@ -1901,6 +1912,15 @@ impl World {
         }
         if let Some(c) = self.shelf_here() {
             v.push(Rect::new(c.x - 10.0, c.y - 2.0, 20.0, 6.0));
+            // 선반 앞 땅의 작은 것(E-2c, 0447 — `render/wild.rs draw_shelf`: 판 가운데에서 11px 간격, 발은 판 아래 7~11px)
+            // 위에 서지 않게 그 줄도 막는다(QA 0459 — 판 곁을 지나 작은 것 위에 섰다).
+            let n = crate::lore::site_of(self.adv.region)
+                .map(|site| crate::lore::smalls_on_shelf(site, &self.adv.lore).len())
+                .unwrap_or(0);
+            if n > 0 {
+                let half = 11.0 * (n as f32 - 1.0) / 2.0 + 6.0;
+                v.push(Rect::new(c.x - half, c.y + 2.0, half * 2.0, 10.0));
+            }
         }
         // 씨앗 굴(0419): 정원의 흙 둔덕(구멍 칸 위 — 앞과 옆으로 들어간다) · 굴 안의 문 덩굴(꼬리표 셋 전)과 항아리 줄.
         if let Some(c) = self.cellar_mouth() {
