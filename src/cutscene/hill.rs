@@ -493,6 +493,7 @@ pub fn cave_back(w: &World, region: usize, first: bool, gift: Option<usize>) -> 
     if first {
         let line: crate::i18n::Tr = match crate::errands::cave_key(region) {
             Some(crate::errands::WATER_CAVE_KEY) => |s| s.cave_water_1,
+            Some(crate::errands::CANOPY_CAVE_KEY) => |s| s.cave_wood_1,
             _ => |s| s.cave_1,
         };
         beats.push(s(Speaker::Popo, Face::Happy, line));

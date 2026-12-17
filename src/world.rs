@@ -814,6 +814,10 @@ impl World {
         );
         self.web_tick();
         self.wild_pre(dt);
+        // 나무 속 굴(0456)의 말벌도 번갈아 찌른다 — 들판은 `wild_pre`가 이미 했다.
+        if self.adv.place != Place::Wild {
+            self.wasp_turns();
+        }
         self.player.threat = self.parry_threat();
         self.player.parry_aim = self.parry_aim();
         let strike = self.player.update(a, &self.room, dt);

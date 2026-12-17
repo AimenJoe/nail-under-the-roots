@@ -67,12 +67,15 @@ pub const BEE_SEEDS: u32 = 5;
 pub const CAVE_KEY: &str = "c2.cave.hill.clears";
 /// 물가 숲의 바위 밑 굴(물길, 0450 다음 — 마른 개울 동쪽 기슭 바위 밑)을 끝방까지 다 잡고 나온 수.
 pub const WATER_CAVE_KEY: &str = "c2.cave.water.clears";
+/// 수관 마을의 나무 속 굴(0456 — 밑동 동쪽 뿌리 틈)을 끝방까지 다 잡고 나온 수.
+pub const CANOPY_CAVE_KEY: &str = "c2.cave.canopy.clears";
 
 /// 이 들판 지역의 굴 완주 기록 키(굴이 없는 지역은 없음). 굴 어귀 `wild::CAVE_MARK`가 있는 지도마다 한 줄.
 pub fn cave_key(region: usize) -> Option<&'static str> {
     match crate::atlas::site_of_region(region)? {
         crate::atlas::HILL => Some(CAVE_KEY),
         crate::atlas::WATER => Some(WATER_CAVE_KEY),
+        crate::atlas::CANOPY => Some(CANOPY_CAVE_KEY),
         _ => None,
     }
 }
@@ -475,6 +478,7 @@ mod tests {
             CHARM_KEY,
             CAVE_KEY,
             WATER_CAVE_KEY,
+            CANOPY_CAVE_KEY,
             LOST_ASK,
             LOST_FOUND,
             LOST_LEFT,

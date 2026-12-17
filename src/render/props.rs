@@ -2383,6 +2383,7 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
             crate::biome::Biome::Deep => roll < 0.8,
             crate::biome::Biome::Silk => roll < 0.6,
             crate::biome::Biome::Water => roll < 0.35,
+            crate::biome::Biome::Wood => roll < 0.45,
         };
         let src = if roots {
             tile_src(2, 1)

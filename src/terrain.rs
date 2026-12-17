@@ -139,6 +139,25 @@ fn palette(b: Biome) -> Palette {
             roots_on_top: false,
             stone_top: true,
         },
+        // 나무 속 굴(0456): 갉아 낸 속나무 바닥(밝은 나뭇결)에 짙은 송진 얼룩, 벽 윗면은 껍질빛(줄기 속 `BARK_GRAIN` 결),
+        // 옆면은 속나무 결. 굵은 뿌리 대신 덩굴뿌리가 조금.
+        Biome::Wood => Palette {
+            floor: [
+                (176, 132, 90),
+                (188, 144, 100),
+                (160, 118, 80),
+                (204, 162, 116),
+            ],
+            soil: [(122, 84, 54), (106, 72, 46), (138, 98, 64)],
+            patch_is_soil: false,
+            patch_at: 0.64,
+            path: [(196, 156, 110), (174, 134, 92)],
+            top: [(118, 88, 64), (134, 102, 74), (98, 72, 54), (152, 118, 86)],
+            face: [(140, 100, 66), (118, 84, 56), (164, 122, 82), (96, 66, 44)],
+            roots_on_face: 0.25,
+            roots_on_top: false,
+            stone_top: false,
+        },
     }
 }
 
@@ -414,7 +433,7 @@ pub fn calm(b: Biome, den: bool) -> Calm {
         cluster: 1,
     };
     match b {
-        Biome::Meadow | Biome::Roots | Biome::Water => base,
+        Biome::Meadow | Biome::Roots | Biome::Water | Biome::Wood => base,
         Biome::Deep => Calm { glow: 3, ..base },
         // 흰 실 굴은 바닥 무늬를 실 그물이 맡는다(0346 2) — 얼룩의 결은 더 줄인다.
         Biome::Silk => Calm {

@@ -947,7 +947,7 @@ impl World {
 
     /// 말벌은 번갈아 찌른다(0385, `regions.md` "셋이 번갈아"): 하나가 겨누거나 찌르는 동안 다른 말벌은 겨누지 않고 돈다.
     /// 같은 틱에 둘이 차례가 되면 먼저 센 하나만.
-    fn wasp_turns(&mut self) {
+    pub(super) fn wasp_turns(&mut self) {
         use crate::enemy::State;
         // 하나가 깨면 곁의 무리도 깬다.
         let awake: Vec<Vec2> = self

@@ -349,6 +349,12 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
             ),
             // 흰 실 굴은 위에서 따로 그렸다(`draw_silk_fluff`).
             Biome::Silk => return,
+            // 나무 속 굴(0456): 톱밥 가루가 천천히 내려앉는다 — 포자보다 굵고 따뜻한 빛.
+            Biome::Wood => (
+                vec2((t * (0.4 + hs) + hs * 5.0).sin() * 3.0, 4.0 + hs * 3.0),
+                Color::new(0.92, 0.76, 0.52, 0.42),
+                1.0,
+            ),
             // 물안개: 물살 따라 옆으로 천천히, 위아래로 살짝(0275).
             Biome::Water => (
                 vec2(4.0 + hs * 4.0, (t * (0.5 + hs) + hs * 7.0).sin() * 2.0),
@@ -1797,7 +1803,7 @@ pub(super) fn draw_light_shafts(w: &World, cam: Vec2, k: f32) {
 /// 뽑았을 때는 떨어지는 0.8초 동안 카메라가 움직이면 물방울이 화면에 붙어 따라다녔다(빛줄기·떠다니는 입자처럼 월드에).
 pub(super) fn draw_overhead_falls(w: &World, cam: Vec2) {
     let drip = match w.biome {
-        Biome::Roots | Biome::Silk => false,
+        Biome::Roots | Biome::Silk | Biome::Wood => false,
         Biome::Deep | Biome::Water => true,
         Biome::Meadow => return,
     };

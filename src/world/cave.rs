@@ -88,10 +88,12 @@ impl World {
     }
 
     /// 지역마다 굴의 깊이(적 뽑기)·지대: 언덕의 풀뿌리 굴은 뿌리 지대 1(0355), 물가 숲의 바위 밑 굴은 물길 지대 2
-    /// (1장 옆 굴의 물줄기·웅덩이·가재·소금쟁이 — 둘째 지역이라 한 단 깊게).
+    /// (1장 옆 굴의 물줄기·웅덩이·가재·소금쟁이 — 둘째 지역이라 한 단 깊게), 수관 마을의 나무 속 굴은 나무 속 지대 3(0456 —
+    /// 송충이·말벌·하늘소).
     fn cave_kind(region: Option<usize>) -> (u32, Biome) {
         match region.and_then(crate::atlas::site_of_region) {
             Some(crate::atlas::WATER) => (2, Biome::Water),
+            Some(crate::atlas::CANOPY) => (3, Biome::Wood),
             _ => (1, Biome::Roots),
         }
     }
@@ -300,6 +302,52 @@ mod tests {
             Some(crate::errands::CAVE_KEY)
         );
         assert_eq!(crate::errands::cave_key(crate::wild::GARDEN), None);
+    }
+
+    /// 수관 마을의 나무 속 굴(0456): 밑동 동쪽 뿌리 틈에 어귀가 있고, 들어가면 나무 속 지대(깊이 3 — 수관의 잡몹이 나온다),
+    /// 나오면 밑동 그대로. 완주 기록은 언덕·물가 숲과 따로.
+    #[test]
+    fn the_tree_cave_is_a_heartwood_cave_with_canopy_mobs() {
+        let mut w = World::wild(crate::wild::CANOPY_ROOT, Some('6'));
+        let m = w.cave_mouth().expect("밑동의 어귀");
+        w.player.pos = m + vec2(0.0, 10.0);
+        w.player.prev_pos = w.player.pos;
+        assert!(w.cave_near());
+        w.build_cave();
+        assert!(w.in_cave());
+        assert_eq!(w.biome, Biome::Wood);
+        assert_eq!(
+            World::cave_kind(Some(crate::wild::CANOPY_ROOT)),
+            (3, Biome::Wood)
+        );
+        let kinds: Vec<crate::enemy::Kind> = w
+            .adv
+            .dungeon
+            .as_ref()
+            .unwrap()
+            .rooms
+            .iter()
+            .flat_map(|r| {
+                r.enemies
+                    .iter()
+                    .chain(r.reserve.iter().flatten())
+                    .map(|e| e.0)
+            })
+            .collect();
+        use crate::enemy::Kind;
+        assert!(
+            kinds
+                .iter()
+                .any(|k| matches!(k, Kind::Caterpillar | Kind::Wasp | Kind::Longhorn)),
+            "수관의 잡몹이 나온다: {kinds:?}"
+        );
+        w.exit_dungeon();
+        assert_eq!(w.adv.place, Place::Wild);
+        assert_eq!(w.adv.region, Some(crate::wild::CANOPY_ROOT));
+        assert_eq!(
+            crate::errands::cave_key(crate::wild::CANOPY_ROOT),
+            Some(crate::errands::CANOPY_CAVE_KEY)
+        );
     }
 
     /// 언덕 굴의 끝방을 실제로 비운다: 끝방 한가운데에 서서 잠긴 채 적이 없으면 `dungeon_rooms`가 열고 구멍을 낸다.

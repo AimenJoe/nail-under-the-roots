@@ -12,6 +12,9 @@ pub enum Biome {
     Silk,
     /// 물길 굴(0275): 옆 굴. 지하 냇물이 흐르는 젖은 돌 굴 — 넷째 길(`route::Leg::Side`)에만. 장애물은 물살(`Room::streams`).
     Water,
+    /// 나무 속 굴(0456): 2장 수관 마을 밑동의 굴 어귀에서 드는 큰 나무의 속 — 속나무 벽·나뭇결 바닥·송진빛, 송충이·말벌·하늘소.
+    /// 1장 길에는 나오지 않는다(발견한 굴 `World::cave_kind`만).
+    Wood,
 }
 
 /// 장식 타일(tiles.png 칸).
@@ -44,6 +47,7 @@ impl Biome {
             Biome::Deep => |s| s.biome_deep,
             Biome::Silk => |s| s.biome_silk,
             Biome::Water => |s| s.biome_water,
+            Biome::Wood => |s| s.biome_wood,
         }
     }
 
@@ -54,6 +58,7 @@ impl Biome {
             Biome::Deep => Color::new(0.05, 0.04, 0.08, 1.0),
             Biome::Silk => Color::new(0.09, 0.07, 0.12, 1.0),
             Biome::Water => Color::new(0.04, 0.07, 0.09, 1.0),
+            Biome::Wood => Color::new(0.12, 0.08, 0.05, 1.0),
         }
     }
 
@@ -66,6 +71,8 @@ impl Biome {
             Biome::Silk => Color::new(0.80, 0.76, 0.88, 1.0),
             // 물길 굴: 젖은 돌에서 튀는 물보라빛.
             Biome::Water => Color::new(0.62, 0.74, 0.80, 1.0),
+            // 나무 속: 갉아 낸 톱밥빛.
+            Biome::Wood => Color::new(0.78, 0.62, 0.42, 1.0),
         }
     }
 
@@ -76,6 +83,7 @@ impl Biome {
             Biome::Deep => Color::new(0.48, 0.48, 0.62, 1.0),
             Biome::Silk => Color::new(0.72, 0.68, 0.82, 1.0),
             Biome::Water => Color::new(0.60, 0.70, 0.80, 1.0),
+            Biome::Wood => Color::new(0.86, 0.76, 0.66, 1.0),
         }
     }
 
@@ -86,12 +94,13 @@ impl Biome {
             Biome::Deep => Color::new(0.42, 0.40, 0.56, 1.0),
             Biome::Silk => Color::new(0.64, 0.60, 0.78, 1.0),
             Biome::Water => Color::new(0.50, 0.60, 0.74, 1.0),
+            Biome::Wood => Color::new(0.80, 0.68, 0.58, 1.0),
         }
     }
 
     /// 바닥 기본이 흙인가(심층). 아니면 풀.
     pub fn dirt_floor(self) -> bool {
-        matches!(self, Biome::Deep | Biome::Silk | Biome::Water)
+        matches!(self, Biome::Deep | Biome::Silk | Biome::Water | Biome::Wood)
     }
 
     /// 기본 바닥 위에 반대 재질 얼룩(풀 위 흙, 흙 위 풀)을 덮을 확률. 칸 경계가 안 보이게 한다.
@@ -102,6 +111,7 @@ impl Biome {
             Biome::Deep => 0.22,
             Biome::Silk => 0.30,
             Biome::Water => 0.26,
+            Biome::Wood => 0.24,
         }
     }
 
@@ -117,6 +127,8 @@ impl Biome {
             Biome::Silk => (0.50, 124.0),
             // 물빛이 조금 밝혀 심층보다는 덜 어둡다.
             Biome::Water => (0.56, 114.0),
+            // 나무 속: 껍질 틈으로 빛줄기가 스미는 곳 — 뿌리 지대와 흰 실 사이.
+            Biome::Wood => (0.46, 132.0),
         }
     }
 
@@ -128,6 +140,7 @@ impl Biome {
             Biome::Meadow => 0.0,
             Biome::Roots => 0.26,
             Biome::Silk | Biome::Water => 0.20,
+            Biome::Wood => 0.24,
             Biome::Deep => 0.16,
         }
     }
@@ -140,6 +153,7 @@ impl Biome {
             Biome::Meadow => 1.0,
             Biome::Roots => 0.6,
             Biome::Silk | Biome::Water => 0.3,
+            Biome::Wood => 0.45,
             Biome::Deep => 0.0,
         }
     }
@@ -152,6 +166,8 @@ impl Biome {
             Biome::Deep => (0.030, 0.018, 0.070),
             Biome::Silk => (0.040, 0.034, 0.062),
             Biome::Water => (0.008, 0.032, 0.066),
+            // 송진빛 그늘.
+            Biome::Wood => (0.046, 0.026, 0.012),
         }
     }
 
@@ -193,6 +209,13 @@ impl Biome {
                 (0.16, &[Decor::Moss]),
                 (0.24, &[Decor::Pebble]),
                 (0.30, &[Decor::Mushroom]),
+            ],
+            // 나무 속 굴(0456): 나뭇결 바닥 위에 이끼·버섯(썩은 속나무)·굵은 덩굴뿌리가 드문드문.
+            Biome::Wood => &[
+                (0.06, &[Decor::Mushroom]),
+                (0.16, &[Decor::Moss]),
+                (0.24, &[Decor::RootVine]),
+                (0.28, &[Decor::Pebble]),
             ],
         };
         for (limit, opts) in table {

@@ -1093,6 +1093,16 @@ pub fn roll(r: f32, depth: u32, biome: crate::biome::Biome) -> Kind {
             (Kind::Crayfish, 18.0 + d * 2.0),
             (Kind::Strider, 14.0 + d * 2.0),
         ],
+        // 나무 속 굴(0456): 수관의 잡몹 셋(송충이·말벌·하늘소, 0386)이 대표, 나무를 타는 다람쥐·청설모와 줄기 속 박쥐가 섞인다.
+        Biome::Wood => vec![
+            (Kind::FieldMouse, 8.0),
+            (Kind::Chipmunk, 10.0),
+            (Kind::RedSquirrel, 10.0 + d),
+            (Kind::Bat, 10.0 + d),
+            (Kind::Caterpillar, 18.0 + d * 2.0),
+            (Kind::Wasp, 12.0 + d * 2.0),
+            (Kind::Longhorn, 8.0 + d * 2.0),
+        ],
     };
     let total: f32 = table.iter().map(|e| e.1).sum();
     let mut x = r.clamp(0.0, 0.9999) * total;
@@ -1120,12 +1130,12 @@ pub struct Squad {
 
 /// 지대마다의 무리 줄. 지대 표(`roll`)에 없는 종은 그 지대 무리에 넣지 않는다.
 pub const SQUADS: &[Squad] = {
-    use crate::biome::Biome::{Deep, Meadow, Roots, Silk, Water};
+    use crate::biome::Biome::{Deep, Meadow, Roots, Silk, Water, Wood};
     use Kind::*;
     &[
         // 섞인 무리: 예전처럼 한 마리씩 지대 표에서.
         Squad {
-            biomes: &[Meadow, Roots, Deep, Silk, Water],
+            biomes: &[Meadow, Roots, Deep, Silk, Water, Wood],
             min_depth: 0,
             weight: 2.0,
             core: &[],
@@ -1226,6 +1236,46 @@ pub const SQUADS: &[Squad] = {
             weight: 1.5,
             core: &[Toad, Crayfish],
             fill: &[Crayfish, Shrew],
+        },
+        // 말벌 둥지(0456): 셋이 번갈아 찌르고(`World::wasp_turns`) 발밑엔 송충이.
+        Squad {
+            biomes: &[Wood],
+            min_depth: 0,
+            weight: 2.5,
+            core: &[Wasp, Wasp, Wasp],
+            fill: &[Caterpillar],
+        },
+        // 하늘소 앞장(0456): 느리게 돌아 들이받는 하늘소 뒤로 송충이가 따라온다 — 등을 잡으려면 송충이를 먼저.
+        Squad {
+            biomes: &[Wood],
+            min_depth: 0,
+            weight: 2.5,
+            core: &[Longhorn],
+            fill: &[Caterpillar, Caterpillar, FieldMouse],
+        },
+        // 송충이 떼(0456): 천천히 몰려오는 셋, 위에서 박쥐.
+        Squad {
+            biomes: &[Wood],
+            min_depth: 0,
+            weight: 2.0,
+            core: &[Caterpillar, Caterpillar, Caterpillar],
+            fill: &[Bat],
+        },
+        // 나무 타는 것들(0456): 청설모가 뛰어 내려앉고 다람쥐가 뒤에서 던진다.
+        Squad {
+            biomes: &[Wood],
+            min_depth: 0,
+            weight: 2.0,
+            core: &[RedSquirrel, Chipmunk],
+            fill: &[Caterpillar, FieldMouse],
+        },
+        // 위아래로(0456): 박쥐가 내리꽂고 말벌이 찌른다 — 솟구치기가 둘 다 안 닿는다.
+        Squad {
+            biomes: &[Wood],
+            min_depth: 1,
+            weight: 1.5,
+            core: &[Bat, Wasp],
+            fill: &[Caterpillar],
         },
         // 박쥐와 버섯: 위에서 내리꽂고 아래는 포자.
         Squad {
@@ -1342,6 +1392,7 @@ mod tests {
             Biome::Deep,
             Biome::Silk,
             Biome::Water,
+            Biome::Wood,
         ] {
             let table: Vec<Kind> = (0..4000).map(|i| roll(i as f32 / 4000.0, 4, b)).collect();
             let mine: Vec<&Squad> = SQUADS.iter().filter(|q| q.biomes.contains(&b)).collect();
