@@ -876,7 +876,12 @@ impl Cutscene {
                     self.type_text(text, a, dt);
                     false
                 } else {
-                    self.choice_wait += dt;
+                    // 가드는 "누르지 않은 시간"을 센다 — 대사를 넘기던 연타가 가드 동안 이어지면 처음부터 다시(QA 0446).
+                    if (a.confirm || a.attack) && self.choice_wait < CHOICE_GUARD {
+                        self.choice_wait = 0.0;
+                    } else {
+                        self.choice_wait += dt;
+                    }
                     let n = answers.len();
                     if a.up && self.cursor > 0 {
                         self.cursor -= 1;
@@ -957,6 +962,13 @@ impl Cutscene {
     }
 
     fn finish_fast(&mut self, w: &mut World) {
+        // 이미 물음에 서 있으면 물음 글만 다 찍는다 — 글을 처음부터·커서를 첫 답으로 돌리지 않는다(QA 0446).
+        if let Some(Step::Choose { ask, .. }) = self.steps.get(self.idx) {
+            let total = i18n::tr(*ask).chars().count();
+            let (_, end, _) = self.page_bounds(total);
+            self.shown = self.shown.max(end as f32);
+            return;
+        }
         // 다음 멈춤 자리(Checkpoint)까지만, 없으면 끝까지. 멈춤 자리가 있으면 거기서 다시 재생한다.
         // 물음(`Step::Choose`)에서도 멈춘다 — 물음 앞까지만 건너뛰고 답은 플레이어가 고른다.
         let stop = self.steps[self.idx..]
@@ -3058,6 +3070,49 @@ mod choose_tests {
         }
         assert!(c.is_done());
         assert_eq!(c.chosen(), Some(2));
+    }
+
+    /// QA 0446: 대사를 넘기던 연타가 답 판까지 이어져도 첫 답이 저절로 골라지지 않는다(가드는 누르지 않은 시간을 센다),
+    /// 물음에서 다시 건너뛰기를 눌러도 커서가 첫 답으로 돌아가지 않는다.
+    #[test]
+    fn mashing_through_the_lines_never_picks_an_answer() {
+        let mut w = World::village(crate::village::State::default());
+        let mut c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        let ok = Actions {
+            confirm: true,
+            ..Default::default()
+        };
+        let idle = Actions::default();
+        // 다섯 틱마다 한 번씩 3초 동안 연타.
+        for i in 0..180 {
+            c.update(if i % 5 == 0 { &ok } else { &idle }, 1.0 / 60.0, &mut w);
+        }
+        assert!(c.choice().is_some(), "답 판이 떠 있다");
+        assert_eq!(c.chosen(), None, "연타로는 고르지 않는다");
+        let down = Actions {
+            down: true,
+            ..Default::default()
+        };
+        c.update(&down, 1.0 / 60.0, &mut w);
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        assert_eq!(
+            c.choice().map(|(_, k)| k),
+            Some(1),
+            "건너뛰기가 커서를 되돌리지 않는다"
+        );
+        for _ in 0..40 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        c.update(&ok, 1.0 / 60.0, &mut w);
+        assert_eq!(c.chosen(), Some(1), "가드가 지나면 고른다");
     }
 
     /// 세 답 모두 한마디 뒤 같은 꽃씨 장면을 지나 제 끝 그림 자리로 — 포포는 셋 다 기뻐한다(endings.md 3, A14).

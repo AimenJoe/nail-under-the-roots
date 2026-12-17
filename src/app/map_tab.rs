@@ -296,7 +296,11 @@ impl App {
             let y = p.y + crate::render::atlas::NAME_BELOW;
             let name = (site.name)(s);
             let half = ui.text_w(name, FONT_PX) / 2.0;
-            if p.x - half < area.x || p.x + half > area.right() || y + FONT_PX > area.bottom() {
+            if p.x - half < area.x
+                || p.x + half > area.right()
+                || y < area.y
+                || y + FONT_PX > area.bottom()
+            {
                 continue;
             }
             ui.text_center(name, p.x, y, FONT_PX, Color::new(0.30, 0.22, 0.15, 0.9));

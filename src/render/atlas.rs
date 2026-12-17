@@ -78,6 +78,9 @@ fn site_life(look: Look, at: Vec2, a: f32, t: f32) {
     }
 }
 
+/// 일시정지 지도의 핀이 칸 안에 그려지려면 핀 자리에서 칸 끝까지 이만큼(머리 4 + 숨 1.5 + 다리 5).
+const PIN_REACH: f32 = 7.0;
+
 /// 일시정지 지도 탭의 들판 지도 카메라(왼쪽 위, 게임 px): 지금 자리를 가운데에 두고 둘러본 만큼(`look`) 비킨다,
 /// 종이 밖으로는 안 나간다.
 pub fn inset_cam(r: Rect, here: usize, look: Vec2) -> Vec2 {
@@ -167,17 +170,20 @@ impl Renderer {
                 site_life(s.look, s.at, a, time);
             }
         }
-        // 여기: 붉은 핀이 숨 쉰다(걷는 지도의 짚은 자리 X와 같은 빨강).
+        // 여기: 붉은 핀이 숨 쉰다(걷는 지도의 짚은 자리 X와 같은 빨강). 끌어서 핀이 칸 밖으로 나가면 그리지 않는다 —
+        // 칸 밖엔 탭 줄·목록이 있다(QA 0446). 머리 반지름 4 + 숨 1.5 + 다리 5를 다 품을 때만.
         let pin = focus + vec2(0.0, -paper::ICON_FOOT - 6.0);
-        let bob = ((time * 3.0).sin() * 1.5).round();
-        let red = Color::new(0.82, 0.24, 0.20, 1.0);
-        dot(pin + vec2(0.0, bob), 4.0, red);
-        dot(
-            pin + vec2(-1.0, bob - 1.0),
-            1.0,
-            Color::new(1.0, 0.75, 0.70, 1.0),
-        );
-        draw_line(pin.x, pin.y + bob + 2.0, pin.x, pin.y + bob + 5.0, 1.0, INK);
+        if inside(pin, PIN_REACH) {
+            let bob = ((time * 3.0).sin() * 1.5).round();
+            let red = Color::new(0.82, 0.24, 0.20, 1.0);
+            dot(pin + vec2(0.0, bob), 4.0, red);
+            dot(
+                pin + vec2(-1.0, bob - 1.0),
+                1.0,
+                Color::new(1.0, 0.75, 0.70, 1.0),
+            );
+            draw_line(pin.x, pin.y + bob + 2.0, pin.x, pin.y + bob + 5.0, 1.0, INK);
+        }
         drop(paper);
         gl.quad_gl.pop_model_matrix();
         cam
