@@ -1078,10 +1078,10 @@ impl App {
                     // 컷씬에서 받은 무기는 컷씬이 끝난 뒤 창으로 보여 준다.
                     self.gift_queue.append(&mut self.world.inv.gifts);
                     if c.is_done() {
-                        let chosen = c.chosen();
+                        let (chosen, ask) = (c.chosen(), c.ask());
                         self.cutscene = None;
                         if let Some(pick) = chosen {
-                            self.answered(pick);
+                            self.answered(ask, pick);
                         }
                         match std::mem::replace(&mut self.after_cutscene, AfterCut::Game) {
                             AfterCut::Game => self.scene = Scene::Game,

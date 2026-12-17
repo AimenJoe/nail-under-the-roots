@@ -1303,6 +1303,20 @@ impl World {
             .flatten()
     }
 
+    /// 윗마을 아이의 그림(0454): 보여 준 것을 그린 나무껍질 판이 광장(가지 층)에 선다 — 발 자리.
+    pub fn kid_picture(&self) -> Option<(crate::errands::KidGift, Vec2)> {
+        if self.adv.region != Some(wild::BOUGHS) {
+            return None;
+        }
+        let g = self.adv.lore.kid()?;
+        let (x, y) = crate::errands::KID_PICTURE;
+        let tile = crate::map::TILE;
+        Some((
+            g,
+            vec2((x as f32 + 0.5) * tile, (y as f32 + 0.5) * tile + 6.0),
+        ))
+    }
+
     /// 셋을 다 묶은 뒤 틀 앞에 선 자리(동쪽 곁 = 수수, 틀 앞 = 도토). 아직이면 없다.
     fn lift_side(&self, east: bool) -> Option<Vec2> {
         if self.adv.lore.stage("knots") != crate::ventures::Stage::Done {

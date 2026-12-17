@@ -67,6 +67,8 @@ pub(super) enum Drawable {
     StonePillar(Vec2),
     /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
     CanopyThing(u32, Vec2),
+    /// 윗마을 아이의 그림(0454): 그린 것, 발 자리.
+    KidPicture(crate::errands::KidGift, Vec2),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -333,6 +335,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     }
     for (frame, feet) in super::canopy::standing_things(w) {
         list.push((feet.y, Drawable::CanopyThing(frame, feet)));
+        if ground {
+            draw_ellipse(feet.x, feet.y, 7.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    if let Some((g, feet)) = w.kid_picture() {
+        list.push((feet.y, Drawable::KidPicture(g, feet)));
         if ground {
             draw_ellipse(feet.x, feet.y, 7.0, 2.0, 0.0, SHADOW_SOFT);
         }
@@ -806,6 +814,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::GroveSpot(i) => super::jay::draw_grove_stand(w, i),
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
+        Drawable::KidPicture(g, feet) => super::canopy::draw_kid_picture(g, feet),
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
@@ -1103,6 +1112,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::Stake(at, _)
         | Drawable::StonePillar(at)
         | Drawable::CanopyThing(_, at)
+        | Drawable::KidPicture(_, at)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
         | Drawable::BoatFront(at) => at.x,

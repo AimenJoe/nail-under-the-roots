@@ -24,6 +24,10 @@
 //!   `burrow_open`) → 들어가면 굴을 끝내고 물가 숲 마른 개울의 넘치는 웅덩이 서쪽 기슭(`BURROW_POND`)으로 나온다 →
 //!   `AdvEvent::BurrowFound` → 걷는 지도의 길 `c2.path.hill-water.burrow`(점선). 못 쪽 구멍은 물이 솟아 나와 들어가지 못한다.
 //!
+//! 수관 마을(0454, `regions.md` 수관 마을 "고르는 일"):
+//! - 윗마을 아이의 부탁: 다툼(`quarrel`)이 끝난 뒤 광장의 아이에게 말을 걸면 아랫세상 것을 보여 달라고 한다 — 지나온 곳에서
+//!   받은 것 가운데 하나를 고른다(컷씬의 물음, `kid_gifts`). 고른 것을 아이가 그려 광장에 건다(`KID_KEY`의 값 = `KidGift`).
+//!
 //! 물가 숲(0448, `regions.md` 물가 숲 "고르는 일"):
 //! - 수달 아이의 조개 목걸이: 물문이 열린 뒤(`beaver` 끝) 아랫마을 집 앞의 수달 아이가 못에 빠뜨린 목걸이 이야기(`SHELL_ASK`) →
 //!   둑 밑 지도의 빠진 못가 북서 모퉁이(`Lodge::shell_spot`)에 닿으면 주움(`SHELL_FOUND`) → 돌려주면(`SHELL_BACK`) 아이가 조개
@@ -79,6 +83,70 @@ pub const LOST_MARK: char = 'J';
 pub const SHELL_ASK: &str = "c2.errand.water.shell";
 pub const SHELL_FOUND: &str = "c2.find.water.shell";
 pub const SHELL_BACK: &str = "c2.errand.water.shell.back";
+/// 윗마을 아이에게 보여 준 아랫세상의 것(0454): 0 아직 · 그 밖은 `KidGift`의 번호.
+pub const KID_KEY: &str = "c2.errand.canopy.kid";
+
+/// 윗마을 아이에게 보여 줄 수 있는 것 — 지나온 곳에서 받은 것(`regions.md` "지나온 곳의 선물 아무거나").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KidGift {
+    /// 두두의 깃(언덕의 주인 장신구 — `stork`가 끝났으면).
+    Feather = 1,
+    /// 다루의 이빨 조각(물가 숲의 주인 장신구 — `beaver`가 끝났으면).
+    Tooth = 2,
+    /// 포포가 그린 들판 지도(늘 — 지도는 늘 들고 다닌다).
+    Map = 3,
+}
+
+impl KidGift {
+    pub fn from_id(id: u32) -> Option<KidGift> {
+        match id {
+            1 => Some(KidGift::Feather),
+            2 => Some(KidGift::Tooth),
+            3 => Some(KidGift::Map),
+            _ => None,
+        }
+    }
+}
+
+/// 아이가 부탁할 때인가: 광장의 다툼(C-2)이 끝났고 아직 아무것도 보여 주지 않았다.
+pub fn kid_asks(l: &crate::lore::Lore) -> bool {
+    l.stage("quarrel") == crate::ventures::Stage::Done && l.kid().is_none()
+}
+
+/// 지금 보여 줄 수 있는 것(물음의 답 차례 그대로): 받은 주인 장신구들, 끝에 늘 지도.
+pub fn kid_gifts(l: &crate::lore::Lore) -> Vec<KidGift> {
+    use crate::ventures::Stage::Done;
+    let mut v = Vec::new();
+    if l.stage("stork") == Done {
+        v.push(KidGift::Feather);
+    }
+    if l.stage("beaver") == Done {
+        v.push(KidGift::Tooth);
+    }
+    v.push(KidGift::Map);
+    v
+}
+
+/// 보여 준 것.
+pub fn kid_gift(p: &Profile) -> Option<KidGift> {
+    KidGift::from_id(p.count(KID_KEY))
+}
+
+/// 물음의 답 `pick`(`kid_gifts`의 차례)을 적는다 — 처음 한 번만. 적었으면 참.
+pub fn show_kid(p: &mut Profile, l: &crate::lore::Lore, pick: u8) -> bool {
+    if kid_gift(p).is_some() {
+        return false;
+    }
+    let Some(&g) = kid_gifts(l).get(pick as usize) else {
+        return false;
+    };
+    p.set_count(KID_KEY, g as u32);
+    true
+}
+
+/// 아이의 그림이 걸리는 자리(가지 층 `wild::BOUGHS`의 칸 — 광장 서쪽, 아이 `J` 오른쪽 위의 빈 바닥).
+pub const KID_PICTURE: (usize, usize) = (34, 26);
+
 /// 생태 조사(0449): 포포가 물고기 떼를 알아보았다 · 떼를 따라 숨은 못에 닿았다.
 pub const FISH_SEEN: &str = "c2.errand.water.school";
 pub const FISH_FOUND: &str = "c2.find.water.school";
@@ -381,6 +449,7 @@ mod tests {
             FISH_FOUND,
             SURVEY_ASK,
             SURVEY_KEY,
+            KID_KEY,
         ];
         for r in READS.iter() {
             let k = find_key(r.id);
@@ -389,6 +458,41 @@ mod tests {
                 "{k}는 읽을 것과 고르는 일이 같이 쓴다"
             );
         }
+    }
+
+    /// 윗마을 아이의 부탁(0454): 다툼 뒤에 묻고, 답은 받은 장신구 + 지도 차례 그대로 적히고, 한 번뿐. 그림 자리는 광장 바닥.
+    #[test]
+    fn the_upper_kid_asks_after_the_quarrel_and_keeps_one_gift() {
+        use crate::lore::Lore;
+        use crate::ventures::{finish, get, start};
+        let mut p = Profile::default();
+        assert!(!kid_asks(&Lore::of(&p)), "다툼 전엔 묻지 않는다");
+        let q = get("quarrel").unwrap();
+        start(&mut p, q);
+        finish(&mut p, q);
+        let l = Lore::of(&p);
+        assert!(kid_asks(&l));
+        assert_eq!(kid_gifts(&l), vec![KidGift::Map], "장신구가 없으면 지도만");
+        for id in ["stork", "beaver"] {
+            let v = get(id).unwrap();
+            start(&mut p, v);
+            finish(&mut p, v);
+        }
+        let l = Lore::of(&p);
+        assert_eq!(
+            kid_gifts(&l),
+            vec![KidGift::Feather, KidGift::Tooth, KidGift::Map]
+        );
+        assert!(!show_kid(&mut p, &l, 3), "없는 답은 적지 않는다");
+        assert!(show_kid(&mut p, &l, 1));
+        assert_eq!(kid_gift(&p), Some(KidGift::Tooth));
+        let l = Lore::of(&p);
+        assert!(!show_kid(&mut p, &l, 0), "한 번뿐");
+        assert_eq!(kid_gift(&p), Some(KidGift::Tooth));
+        assert!(!kid_asks(&Lore::of(&p)));
+        let rows = crate::wild::REGIONS[crate::wild::BOUGHS].rows;
+        let (x, y) = KID_PICTURE;
+        assert_eq!(rows[y].as_bytes()[x], b'.', "그림은 광장 바닥에 선다");
     }
 
     /// 언덕의 모닥불 셋 + 꽃 그늘 = 이름 넷, 표시 막대는 지도에 셋.

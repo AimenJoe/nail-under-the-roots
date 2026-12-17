@@ -27,8 +27,8 @@ pub use beyond::{
 };
 pub use canopy::{
     doto_chat as canopy_doto_chat, fall as canopy_fall, hami_chat as canopy_hami_chat,
-    home as canopy_home, knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied,
-    knots_end as canopy_knots_end, knots_open as canopy_knots_open,
+    home as canopy_home, kid_gift as canopy_kid_gift, knot_begin as canopy_knot_begin,
+    knot_tied as canopy_knot_tied, knots_end as canopy_knots_end, knots_open as canopy_knots_open,
     lift_arrive as canopy_lift_arrive, lift_open as canopy_lift_open, lift_top as canopy_lift_top,
     lift_wasps as canopy_lift_wasps, magpie_bargain as canopy_magpie_bargain,
     magpie_chat as canopy_magpie_chat, magpie_open as canopy_magpie_open,
@@ -582,6 +582,17 @@ pub struct Cutscene {
     cursor: usize,
     choice_wait: f32,
     chosen: Option<u8>,
+    /// 고른 답을 앱이 어디에 적나(0454).
+    ask: Ask,
+}
+
+/// 물음(`Step::Choose`)의 답을 앱이 어디에 적나(0454): 맺음의 대답(E-2, 0443) · 윗마을 아이에게 보여 준 것.
+/// 월드·장면은 기록을 모르니 장면은 꼬리표만 단다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ask {
+    #[default]
+    Ending,
+    KidGift,
 }
 
 /// 렌더용: 지금 열린 대화창.
@@ -630,7 +641,18 @@ impl Cutscene {
             cursor: 0,
             choice_wait: 0.0,
             chosen: None,
+            ask: Ask::Ending,
         }
+    }
+
+    /// 물음의 쓰임새를 단다(기본은 맺음의 대답).
+    pub(crate) fn asking(mut self, ask: Ask) -> Self {
+        self.ask = ask;
+        self
+    }
+
+    pub fn ask(&self) -> Ask {
+        self.ask
     }
 
     /// 짠 장면 끝에 걸음을 더 붙인다(배우를 장면 뒤에 고친 다음 — `hill::momo_first`).
@@ -2974,6 +2996,44 @@ mod owner_charm_tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// 윗마을 아이의 부탁(0454): 물음의 답은 보여 줄 수 있는 것과 같은 수·같은 차례, 장면은 아이 꼬리표를 단다
+    /// (맺음의 대답으로 적히지 않게). 다툼 뒤 아이에게 말을 걸면 이 장면, 보여 준 뒤엔 한마디.
+    #[test]
+    fn the_upper_kid_scene_asks_with_one_answer_per_gift() {
+        use crate::lore::{meet, Folk, Lore, Meet, UPPER_KID};
+        let mut p = crate::profile::Profile::default();
+        for id in ["stork", "beaver", "fall", "quarrel"] {
+            let v = crate::ventures::get(id).unwrap();
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+        }
+        let mut w = World::wild(crate::wild::BOUGHS, Some('P'));
+        w.adv.lore = Lore::of(&p);
+        let kid = Folk::Upper(UPPER_KID);
+        let site = Some(crate::atlas::CANOPY);
+        assert_eq!(meet(kid, site, &w.adv.lore), Meet::KidGift);
+        let c = canopy::kid_gift(&w);
+        assert_eq!(c.ask(), Ask::KidGift);
+        let answers = c
+            .steps
+            .iter()
+            .find_map(|st| match st {
+                Step::Choose { answers, .. } => Some(answers.len()),
+                _ => None,
+            })
+            .expect("물음이 있다");
+        assert_eq!(answers, crate::errands::kid_gifts(&w.adv.lore).len());
+        assert_eq!(canopy::upper_chat(&w, UPPER_KID).ask(), Ask::Ending);
+        let l = w.adv.lore;
+        assert!(crate::errands::show_kid(&mut p, &l, 2));
+        w.adv.lore = Lore::of(&p);
+        assert_eq!(meet(kid, site, &w.adv.lore), Meet::UpperChat(UPPER_KID));
+        assert_eq!(
+            w.kid_picture().map(|(g, _)| g),
+            Some(crate::errands::KidGift::Map)
+        );
     }
 
     /// 주인이 물러난 뒤의 장면(0412)이 그 주인의 장신구 하나를 건넨다 — 표(`OWNER_CHARMS`)와 같은 짝.

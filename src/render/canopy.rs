@@ -137,6 +137,74 @@ pub(super) fn draw_standing_thing(frame: u32, feet: Vec2) {
     }
 }
 
+/// 윗마을 아이의 그림(0454): 두 다리로 선 나무껍질 판에 숯과 열매 물감으로 그린 것 — 깃 · 이빨 · 지도. 받은 그림이 오기 전의
+/// 코드 대역(불투명 점만, 빛은 왼쪽 위).
+pub(super) fn draw_kid_picture(g: crate::errands::KidGift, feet: Vec2) {
+    use crate::errands::KidGift;
+    const CHAR: Color = Color::new(0.16, 0.12, 0.10, 1.0);
+    const SLAB: Color = Color::new(0.86, 0.76, 0.58, 1.0);
+    const VANE: Color = Color::new(0.97, 0.96, 0.92, 1.0);
+    const EDGE: Color = Color::new(0.56, 0.56, 0.60, 1.0);
+    const TOOTH: Color = Color::new(0.93, 0.60, 0.24, 1.0);
+    const WATER: Color = Color::new(0.38, 0.58, 0.84, 1.0);
+    const MARK: Color = Color::new(0.82, 0.26, 0.22, 1.0);
+    let (x, y) = (feet.x.round(), feet.y.round());
+    let px = |dx: f32, dy: f32, c: Color| draw_rectangle(x + dx, y + dy, 1.0, 1.0, c);
+    // 다리 둘(앞으로 살짝 벌어진다).
+    draw_rectangle(x - 6.0, y - 7.0, 2.0, 7.0, WEAVE_DARK);
+    draw_rectangle(x + 4.0, y - 7.0, 2.0, 7.0, WEAVE_DARK);
+    draw_rectangle(x - 5.0, y - 7.0, 1.0, 6.0, WEAVE);
+    // 판: 테두리 · 껍질 바탕 · 위 볕.
+    draw_rectangle(x - 8.0, y - 19.0, 16.0, 13.0, PLANK_DARK);
+    draw_rectangle(x - 7.0, y - 18.0, 14.0, 11.0, SLAB);
+    draw_rectangle(x - 7.0, y - 18.0, 14.0, 1.0, PLANK_HI);
+    // 꼭대기의 못 하나(걸어 둔 것).
+    px(0.0, -20.0, CHAR);
+    match g {
+        KidGift::Feather => {
+            // 비스듬한 깃대 양쪽으로 흰 깃(바깥은 잿빛 테), 끝은 황새 깃처럼 검다.
+            for i in 1..8 {
+                let (dx, dy) = (-4.0 + i as f32, -8.0 - i as f32);
+                let (vane, edge) = if i >= 6 { (CHAR, CHAR) } else { (VANE, EDGE) };
+                for (ax, ay) in [(-1.0, 0.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0)] {
+                    px(dx + ax, dy + ay, vane);
+                }
+                if (2..7).contains(&i) {
+                    px(dx - 1.0, dy - 1.0, edge);
+                    px(dx + 1.0, dy + 1.0, edge);
+                }
+            }
+            for i in 0..8 {
+                px(
+                    -4.0 + i as f32,
+                    -8.0 - i as f32,
+                    if i >= 6 { VANE } else { CHAR },
+                );
+            }
+        }
+        KidGift::Tooth => {
+            // 주황 앞니 두 개(숯 테두리, 가운데 틈).
+            draw_rectangle(x - 4.0, y - 16.0, 8.0, 8.0, CHAR);
+            draw_rectangle(x - 3.0, y - 15.0, 6.0, 6.0, TOOTH);
+            draw_rectangle(x, y - 15.0, 1.0, 6.0, CHAR);
+            px(-3.0, -15.0, VANE);
+        }
+        KidGift::Map => {
+            // 풀밭 · 물 · 점선 길 · 붉은 X(큰 나무 자리).
+            draw_rectangle(x - 6.0, y - 17.0, 5.0, 4.0, LEAF);
+            draw_rectangle(x - 5.0, y - 13.0, 3.0, 2.0, LEAF_DARK);
+            draw_rectangle(x + 1.0, y - 12.0, 5.0, 4.0, WATER);
+            for i in 0..4 {
+                px(-3.0 + i as f32 * 2.0, -10.0 - (i % 2) as f32, CHAR);
+            }
+            for d in 0..3 {
+                px(3.0 + d as f32, -17.0 + d as f32, MARK);
+                px(5.0 - d as f32, -17.0 + d as f32, MARK);
+            }
+        }
+    }
+}
+
 /// 큰 나무의 줄기(지도 글자 `Y`): 지도 위끝까지 솟은 둥근 기둥 — 왼쪽 볕, 오른쪽 그늘, 세로 결·갈라진 틈·이끼.
 /// 줄기 안의 길목 칸(`^`·`v`)은 둥근 문. 밑동은 뿌리가 바닥으로 퍼진다.
 fn draw_great_trunk(rows: &[&str]) {

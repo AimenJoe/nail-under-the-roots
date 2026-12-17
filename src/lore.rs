@@ -964,6 +964,8 @@ pub struct Lore {
     lost: u8,
     /// 수달 아이의 조개 목걸이(0448, `errands::shell_stage`).
     shell: u8,
+    /// 윗마을 아이에게 보여 준 것(0454, `errands::kid_gift`).
+    kid: Option<crate::errands::KidGift>,
     /// 물가 숲 생태 조사(0449, `errands::fish_stage`).
     fish: u8,
     /// 물길 굴의 무무를 풀어 주었다(`key::MUMU_FREED` — 숨은 못에서 포포의 한마디가 하나 더).
@@ -1020,6 +1022,7 @@ impl Lore {
         l.charm = crate::errands::charm_stage(p);
         l.lost = crate::errands::lost_stage(p);
         l.shell = crate::errands::shell_stage(p);
+        l.kid = crate::errands::kid_gift(p);
         l.fish = crate::errands::fish_stage(p);
         l.mumu = p.flag(crate::profile::key::MUMU_FREED);
         l.survey_asked = p.flag(crate::errands::SURVEY_ASK);
@@ -1125,6 +1128,11 @@ impl Lore {
         self.shell
     }
 
+    /// 윗마을 아이에게 보여 준 것(0454) — 그림이 광장에 걸려 있다.
+    pub fn kid(&self) -> Option<crate::errands::KidGift> {
+        self.kid
+    }
+
     /// 물가 숲 생태 조사 단계(0449): 0 아직 · 1 떼를 따라가는 중 · 2 숨은 못에 닿았다.
     pub fn fish(&self) -> u8 {
         self.fish
@@ -1206,6 +1214,8 @@ pub enum Meet {
     HamiChat,
     /// 광장의 윗마을 사람(C-2, 0406): 저마다 한마디(쪽마다 — 다투기 전이면 다투는 말, 뒤면 속말).
     UpperChat(u8),
+    /// 윗마을 아이의 부탁(0454): 아랫세상 것을 보여 달라 — 물음으로 고른다.
+    KidGift,
     /// 광장의 모모(C-2, 0406): 아이들과 노는 중(차례로).
     MomoCanopy,
     /// 줄기 곁의 수수(C-2 뒤, 0406): 줄을 꼬며(차례로).
@@ -1313,6 +1323,8 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         };
     }
     match who {
+        // 윗마을 아이의 부탁(0454): 다툼 뒤 아직 아무것도 안 보여 줬으면 — 보여 준 것은 물음의 답으로 적는다(`App::answered`).
+        Folk::Upper(UPPER_KID) if crate::errands::kid_asks(l) => return Meet::KidGift,
         Folk::Upper(k) => return Meet::UpperChat(k),
         Folk::Susu
             if site == Some(CANOPY)
@@ -1363,6 +1375,7 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::GateChat(_)
         | Meet::HamiChat
         | Meet::UpperChat(_)
+        | Meet::KidGift
         | Meet::MomoCanopy
         | Meet::SusuChat
         | Meet::DotoChat

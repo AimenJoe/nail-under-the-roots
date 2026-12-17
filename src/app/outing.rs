@@ -573,6 +573,7 @@ impl App {
                 cutscene::canopy_hami_chat(&self.world, self.folk_n - 1)
             }
             Meet::UpperChat(k) => cutscene::canopy_upper_chat(&self.world, k),
+            Meet::KidGift => cutscene::canopy_kid_gift(&self.world),
             Meet::MomoCanopy => {
                 self.folk_n += 1;
                 cutscene::canopy_momo_chat(&self.world, self.folk_n - 1)
@@ -851,8 +852,18 @@ impl App {
         true
     }
 
-    /// 컷씬의 물음에 답했다(0443, 지금은 E-2 "이제 어디로 갈 거야?" 하나): 답을 적고, 맺음(`home`)이 돌던 중이면 끝낸다.
-    pub(super) fn answered(&mut self, pick: u8) {
+    /// 컷씬의 물음에 답했다: 맺음(E-2 "이제 어디로 갈 거야?", 0443)이면 답을 적고 맺음(`home`)이 돌던 중이면 끝낸다.
+    /// 윗마을 아이의 부탁(0454)이면 보여 준 것을 적는다 — 아이의 그림이 광장에 선다.
+    pub(super) fn answered(&mut self, ask: cutscene::Ask, pick: u8) {
+        if ask == cutscene::Ask::KidGift {
+            if crate::errands::show_kid(&mut self.profile, &self.world.adv.lore, pick) {
+                self.sync_lore();
+                if self.recording() {
+                    self.save_profile();
+                }
+            }
+            return;
+        }
         crate::endings::record_answer(&mut self.profile, pick);
         if crate::ventures::stage(&self.profile, "home") == crate::ventures::Stage::Doing {
             if let Some(home) = crate::ventures::get("home") {

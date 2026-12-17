@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 199] = [
+pub const LIST: [Entry; 201] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1303,6 +1303,20 @@ pub const LIST: [Entry; 199] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M6 수관: 윗마을 아이의 부탁",
+        desc: "C-2를 본 기록(`quarrel` 끝, 언덕·물가 숲은 다 풂), 광장 한가운데서 — 서쪽 구석 모모 곁의 작은 아이에게 말을 걸면(0454): \"아랫세상 거 하나만 보여 줘!\" → 포포 \"가방에 뭐가 있더라\" → 물음 \"뭐 보여 줄 거야?\" 답 셋(두두의 깃 · 다루의 이빨 조각 · 포포의 지도) — 고른 것마다 아이·포포가 한 마디씩 → \"그려 둘래!\" → 숯으로 그리기 시작. 장면이 끝나면 아이 오른쪽 위에 나무껍질 판이 서고 고른 것이 그려져 있다(코드 대역). 다시 말을 걸면 \"내 그림 봤어?\". 확인: 답 셋이 고르기 쉬운지, 고른 것과 판의 그림이 맞는지, 판이 광장에 어울리는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('P')),
+        prep: Some(prep_c2_canopy_quarreled),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M6 수관: 아이의 그림(지도)",
+        desc: "윗마을 아이에게 포포의 지도를 보여 준 기록(0454), 광장 한가운데서 — 아이 오른쪽 위 판에 풀밭·물·점선 길·붉은 X. 아이에게 말을 걸면 \"내 그림 봤어?\". 확인: 판 그림이 지도로 읽히는지, 지나다닐 때 판과 몸의 앞뒤가 맞는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some('P')),
+        prep: Some(prep_c2_canopy_kid_map),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M6 연결 자리(C-3)",
         desc: "C-2를 본 기록(`quarrel` 끝), 가지 층 서쪽 밧줄 다리 밑 — 도토 곁에서. 도토에게 말을 걸면 C-3 「연결 자리」: 도토가 \"나무 위는 내가 알아\" → 가지 틈에 포포의 컵을 묻는다 → 카메라가 북서 끝 가지를 비춘다. 다리를 건너 북쪽 끝 가지 말뚝에 가면 수수가 줄을 감기 시작하고 지키기(30초, 버팀 셋): 위 가지에서 송충이가 실을 타고 내려와 줄을 갉고, 말벌이 덮친다. 다 지키면(갉혔어도) 수수가 다음 자리(동쪽 끝 가지)를 일러 주고 먼저 간다. 도토에게 다시 말을 걸면 다음 자리. 확인: 말뚝 곁 수수와 감긴 줄 바퀴(= 버팀)가 읽히는지, 송충이가 줄 쪽으로 가는 게 보이는지, 허공 곁 싸움이 억울하지 않은지.",
         scenario: Scenario::Ch2Canopy(crate::wild::BOUGHS, Some(crate::lore::DOTO_MARK)),
@@ -1943,6 +1957,12 @@ fn prep_c2_canopy_quarreled(p: &mut crate::profile::Profile) {
     let q = crate::ventures::get("quarrel").unwrap();
     crate::ventures::start(p, q);
     crate::ventures::finish(p, q);
+}
+
+/// "M6 수관: 아이의 그림(지도)": 다툼 뒤 윗마을 아이에게 포포의 지도를 보여 줬다(0454).
+fn prep_c2_canopy_kid_map(p: &mut crate::profile::Profile) {
+    prep_c2_canopy_quarreled(p);
+    p.set_count(crate::errands::KID_KEY, crate::errands::KidGift::Map as u32);
 }
 
 /// 연결 자리 둘을 묶은 기록(`knots` 하는 중, 토막 2 — 셋째 자리 앞).

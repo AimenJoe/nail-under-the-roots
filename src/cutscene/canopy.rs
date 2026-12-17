@@ -183,9 +183,63 @@ pub fn upper_chat(w: &World, k: u8) -> Cutscene {
         (UPPER_CUT, true) => (|s| s.upper_c_cut, Face::Worried),
         (UPPER_PATH, true) => (|s| s.upper_c_path, Face::Normal),
         (_, false) => (|s| s.canopy2_5, Face::Normal),
+        // 그림을 건 뒤(0454): 아이는 제 그림 이야기.
+        (_, true) if w.adv.lore.kid().is_some() => (|s| s.kid_gift_chat, Face::Happy),
         (_, true) => (|s| s.upper_c_kid, Face::Happy),
     };
     talk(w, &[(Speaker::Upper(k), text, face)])
+}
+
+/// 윗마을 아이의 부탁(0454, `regions.md` 수관 마을 "고르는 일" 주민의 부탁): 아랫세상 것을 하나 보여 달라 — 지나온 곳에서
+/// 받은 것 가운데 하나를 고른다(`errands::kid_gifts`의 차례 = 답 차례). 고른 것은 앱이 적고(`Ask::KidGift`), 아이가 그려
+/// 광장에 건다. 플레이어 배우의 말은 두지 않는다 — 다툼 뒤의 광장은 모모·도토로도 걷는다(0330).
+pub fn kid_gift(w: &World) -> Cutscene {
+    use crate::errands::KidGift;
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{Popo, Upper};
+    let kid = Upper(UPPER_KID);
+    let answers = crate::errands::kid_gifts(&w.adv.lore)
+        .into_iter()
+        .map(|g| -> (Tr, Vec<Beat>) {
+            match g {
+                KidGift::Feather => (
+                    crate::equipment::CHARMS[crate::equipment::STORK_FEATHER].name,
+                    vec![
+                        n(|s| s.kid_gift_n1),
+                        s(kid, H, |s| s.kid_gift_f1),
+                        s(Popo, N, |s| s.kid_gift_f2),
+                    ],
+                ),
+                KidGift::Tooth => (
+                    crate::equipment::CHARMS[crate::equipment::BEAVER_TOOTH].name,
+                    vec![
+                        n(|s| s.kid_gift_n1),
+                        s(kid, H, |s| s.kid_gift_t1),
+                        s(Popo, N, |s| s.kid_gift_t2),
+                    ],
+                ),
+                KidGift::Map => (
+                    |s| s.kid_gift_map,
+                    vec![
+                        n(|s| s.kid_gift_n2),
+                        s(kid, H, |s| s.kid_gift_m1),
+                        s(Popo, H, |s| s.kid_gift_m2),
+                    ],
+                ),
+            }
+        })
+        .collect();
+    scene(
+        w,
+        vec![
+            s(kid, H, |s| s.kid_gift_1),
+            s(Popo, N, |s| s.kid_gift_2),
+            Beat::Choose(kid, N, |s| s.kid_gift_ask, answers),
+            s(kid, H, |s| s.kid_gift_3),
+            n(|s| s.kid_gift_n3),
+        ],
+    )
+    .asking(Ask::KidGift)
 }
 
 /// 승강대 곁의 마리·모리(풀린 뒤, 0413): 바구니에서 떨어지는 것을 기다린다(차례로). 플레이어 배우의 말은 두지 않는다 —
