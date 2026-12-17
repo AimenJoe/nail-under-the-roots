@@ -238,7 +238,7 @@ table, with a small ink pot and a feather pen at one corner. No text, no letters
 ```
 
 ## 7. 맺음: 선반 앞의 작은 것 여덟 → `sprites/ending_small_v1.png` (E-2c, 0447)
-길머리 선반 앞 땅에 놓이는 것 — 지역마다 끝낸 고르는 일 하나에 하나(`lore::smalls_on_shelf`). 지금은 코드 대역(`render/wild.rs draw_shelf_small`, 6×6).
+길머리 선반 앞 땅에 놓이는 것 — 지역마다 끝낸 고르는 일 하나에 하나(`lore::smalls_on_shelf`). **받아 붙임**(2026-12-17, 0450 — `tools/art/ending_small_ai.py` → `assets/art/ending_small.png`, 그 전엔 코드 대역 6×6).
 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만). **짧은 초록 풀 위에** 놓이니 초록을 큰 빛깔로 쓰지 않는다(싹·풀 다발은 밝은 연두 + 짙은 둘레).
 게임 칸은 16칸 한 줄(줍는 것 `loot.png`와 같은 크기) — 받으면 변환기 표에 한 줄 더하고 `draw_shelf_small`이 칸을 고른다.
 ```

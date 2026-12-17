@@ -42,6 +42,7 @@ SINGLE = [
     ("garden_ai", "vine", "garden_vine.png", 24),
     ("garden_ai", "small", "garden_small.png", 16),
     ("garden_ai", "oak", "garden_oak.png", 64),
+    ("ending_small_ai", None, "ending_small.png", 16),
     ("dig_ai", "nail", "dig_nail.png", 73),
     ("dig_ai", "momo", "dig_momo.png", 73),
     ("dig_ai", "doto", "dig_doto.png", 73),

@@ -81,6 +81,8 @@ pub struct Art {
     #[allow(dead_code)]
     pub garden_small: Option<Texture2D>,
     #[allow(dead_code)]
+    pub ending_small: Option<Texture2D>,
+    #[allow(dead_code)]
     pub garden_oak: Option<Texture2D>,
     /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
     #[allow(dead_code)]
@@ -527,6 +529,21 @@ pub const GARDEN_SMALL_SEED: u32 = 3;
 pub const GARDEN_SMALL_ACORN: u32 = 6;
 #[allow(dead_code)]
 pub const GARDEN_SMALL_FEATHER: u32 = 7;
+/// 2장 맺음: 길머리 선반 앞 땅의 작은 것(`ending_small.png`, E-2c 0447 — `tools/art/ending_small_ai.py`): 16칸 한 줄, 칸 바닥에
+/// 앉는다. 칸 번호 = `lore::Small` 차례(노란 끈 · 핀 꽃 · 꽃잎 · 방울 짝 · 뿌리 조각 · 깍정이의 싹 · 풀 다발 · 조약돌). 조개·비늘은
+/// 그림이 오기 전이라 칸이 없다(코드 그림).
+pub const ENDING_SMALL_CELL: f32 = 16.0;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const ENDING_SMALL_SIZE: [(f32, f32); 8] = [
+    (12.0, 9.0),
+    (11.0, 9.0),
+    (12.0, 8.0),
+    (12.0, 9.0),
+    (11.0, 10.0),
+    (10.0, 10.0),
+    (10.0, 10.0),
+    (10.0, 7.0),
+];
 /// 정원의 참나무(`garden_oak.png`, 0418): 64칸 한 줄, 칸 바닥(발 = 칸 아래 가운데 = 밑동 자리)에 앉는다. 0 참나무 · 1 감은 덩굴 고리
 /// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다) · 2 어린 참나무(마을 텃밭에서 자란 어치의 도토리, 0430 — 같은 나무를 반 키로).
 pub const GARDEN_OAK_CELL: f32 = 64.0;
@@ -619,6 +636,7 @@ thread_local! {
     static GARDEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_VINE: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static ENDING_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static GARDEN_OAK: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
     static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
@@ -874,6 +892,31 @@ pub fn draw_garden_oak(frame: u32, feet: Vec2) -> bool {
             return false;
         };
         let c = GARDEN_OAK_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 선반 앞의 작은 것(`ending_small.png`, 0447): 칸 하나를 발밑 `feet`(칸 아래 가운데)에. 그림이 없거나 칸이 없으면 false(코드 그림으로).
+pub fn draw_ending_small(frame: u32, feet: Vec2) -> bool {
+    if frame as usize >= ENDING_SMALL_SIZE.len() {
+        return false;
+    }
+    ENDING_SMALL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = ENDING_SMALL_CELL;
         draw_texture_ex(
             tex,
             (feet.x - c / 2.0).round(),
@@ -1323,6 +1366,7 @@ impl Art {
                 "art/garden.png",
                 "art/garden_vine.png",
                 "art/garden_small.png",
+                "art/ending_small.png",
                 "art/garden_oak.png",
                 "art/root_door.png",
                 "art/sig.png",
@@ -1450,6 +1494,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         GARDEN_SMALL.with(|c| *c.borrow_mut() = garden_small.as_ref().map(|t| t.weak_clone()));
+        let ending_small = crate::loading::texture("art/ending_small.png").await.ok();
+        if let Some(h) = &ending_small {
+            h.set_filter(FilterMode::Nearest);
+        }
+        ENDING_SMALL.with(|c| *c.borrow_mut() = ending_small.as_ref().map(|t| t.weak_clone()));
         let garden_oak = crate::loading::texture("art/garden_oak.png").await.ok();
         if let Some(h) = &garden_oak {
             h.set_filter(FilterMode::Nearest);
@@ -1556,6 +1605,7 @@ impl Art {
             garden,
             garden_vine,
             garden_small,
+            ending_small,
             garden_oak,
             root_door,
             den_img,
@@ -2683,6 +2733,11 @@ mod tests {
                 &include_bytes!("../assets/art/garden_small.png")[..],
                 GARDEN_SMALL_CELL as u32,
                 &GARDEN_SMALL_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/ending_small.png")[..],
+                ENDING_SMALL_CELL as u32,
+                &ENDING_SMALL_SIZE[..],
             ),
             (
                 &include_bytes!("../assets/art/garden_oak.png")[..],

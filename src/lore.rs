@@ -635,7 +635,7 @@ pub fn shelf_at(site: usize, l: &Lore) -> bool {
 }
 
 /// 선반 곁 땅에 놓인 작은 것(E-2c, 0447 — `docs/chapter-2/endings.md` 2 "선반"): 지역마다 끝낸 고르는 일(0354) 하나에 하나.
-/// 그림은 코드 대역(`render/wild.rs draw_shelf_small`) — 받은 그림이 오면 칸으로.
+/// 그림은 받은 시트 `ending_small.png`의 칸 = 이 차례(`art::draw_ending_small` — 조개·비늘은 아직 코드 대역 `render/wild.rs draw_shelf_small`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Small {
     /// 언덕: 라미의 노란 끈(샛길 셋).

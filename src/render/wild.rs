@@ -1553,17 +1553,27 @@ pub(super) fn draw_shelf(
             }
         }
     }
-    // 선반 앞 땅의 작은 것(E-2c, 0447 — `lore::smalls_on_shelf`): 판 앞, 끈 끝 바로 아래에 지역 차례로 왼쪽부터. 왼쪽 다리
-    // 바깥엔 라미(`Z`)가, 오른쪽엔 방울 기둥이 선다.
+    // 선반 앞 땅의 작은 것(E-2c, 0447 — `lore::smalls_on_shelf`): 판 앞, 끈 끝 바로 아래에 지역 차례로 왼쪽부터, 판 가운데에
+    // 맞춰 11px 간격(받은 그림은 가로 10~12px — 셋이면 판 양끝을 조금 넘는다). 왼쪽 다리 바깥엔 라미(`Z`)가, 오른쪽엔 방울
+    // 기둥(판 가운데 +22)이 선다.
+    let mid = (smalls.len() as f32 - 1.0) / 2.0;
     for (k, &small) in smalls.iter().enumerate() {
-        draw_shelf_small(small, vec2(l + 3.0 + 8.0 * k as f32, c.y + 7.0));
+        draw_shelf_small(
+            small,
+            vec2((c.x + 11.0 * (k as f32 - mid)).round(), c.y + 7.0),
+        );
     }
 }
 
-/// 선반 곁의 작은 것 하나 — 코드 대역(받은 그림이 오면 칸으로, 프롬프트 `docs/art/ch2-beyond-prompts.md` "맺음"). `foot` = 왼쪽 아래.
-/// 6×6 안의 불투명한 점 그림, 빛깔은 그 일의 것(라미의 노란 끈 · 모모의 방울 놋쇠 · 정원의 풀빛 …).
-fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
+/// 선반 곁의 작은 것 하나. `feet` = 아래 가운데. 받은 그림(`ending_small.png`, 칸 = `Small` 차례)이 있으면 그 칸, 없거나
+/// 칸이 아직 없는 것(조개·비늘)은 코드 대역 — 6×6 안의 불투명한 점 그림, 빛깔은 그 일의 것(프롬프트
+/// `docs/art/ch2-beyond-prompts.md` 7·`ch2-waterwood-prompts.md` 8).
+fn draw_shelf_small(small: crate::lore::Small, feet: Vec2) {
     use crate::lore::Small;
+    if crate::art::draw_ending_small(small as u32, feet) {
+        return;
+    }
+    let foot = feet - vec2(3.0, 0.0);
     const YELLOW: Color = Color::new(0.95, 0.80, 0.27, 1.0);
     const YELLOW_DK: Color = Color::new(0.64, 0.49, 0.14, 1.0);
     const PINK: Color = Color::new(0.95, 0.56, 0.66, 1.0);
