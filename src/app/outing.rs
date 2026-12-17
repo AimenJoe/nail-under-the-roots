@@ -827,17 +827,28 @@ impl App {
         self.home_fire();
     }
 
-    /// 다녀왔습니다(E-1, 0441)의 마을 쪽: 길머리 장면을 본 뒤 처음 마을에 들면 저녁 모닥불 장면을 튼다(토막 1을 먼저 적는다).
-    /// 틀었으면 true.
+    /// 다녀왔습니다(E-1, 0441)·꽃씨(E-2, 0443)의 마을 쪽: 길머리 장면을 본 뒤 처음 마을에 들면 저녁 모닥불 장면을 튼다.
+    /// 장면 안의 물음에 답하면(`answered`) `home`이 끝난다 — 그 전에 앱이 꺼지면 다음 마을에서 장면을 처음부터. 틀었으면 true.
     fn home_fire(&mut self) -> bool {
         if !flow::home_fire_due(&self.profile) {
             return false;
         }
-        crate::ventures::pass_part(&mut self.profile, "home", 1);
+        self.play(cutscene::beyond_home_fire(&self.world));
+        true
+    }
+
+    /// 컷씬의 물음에 답했다(0443, 지금은 E-2 "이제 어디로 갈 거야?" 하나): 답을 적고, 맺음(`home`)이 돌던 중이면 끝낸다.
+    pub(super) fn answered(&mut self, pick: u8) {
+        crate::endings::record_answer(&mut self.profile, pick);
+        if crate::ventures::stage(&self.profile, "home") == crate::ventures::Stage::Doing {
+            if let Some(home) = crate::ventures::get("home") {
+                crate::ventures::finish(&mut self.profile, home);
+            }
+        }
+        self.sync_lore();
+        self.sync_village();
         if self.recording() {
             self.write_profile();
         }
-        self.play(cutscene::beyond_home_fire(&self.world));
-        true
     }
 }

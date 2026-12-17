@@ -410,6 +410,8 @@ enum Hit {
     Close,
     /// 컷씬 건너뛰기 안내.
     Skip,
+    /// 컷씬 물음의 답 줄(0443).
+    Choice(usize),
     /// 앨범 칸.
     AlbumItem(usize),
     /// 실뜨기: 단계 내리기·올리기·시작.
@@ -1047,6 +1049,14 @@ impl App {
                 if a.tap.is_some_and(|p| self.hit_at(p) == Some(Hit::Skip)) {
                     a.tap = None;
                 }
+                // 물음의 답 줄(0443)을 짚으면 그 줄을 고른다.
+                if let Some(Some(Hit::Choice(i))) = a.tap.map(|p| self.hit_at(p)) {
+                    if let Some(c) = self.cutscene.as_mut() {
+                        c.point_choice(i);
+                        a.confirm = true;
+                    }
+                    a.tap = None;
+                }
                 self.skip_hold = if holding { self.skip_hold + dt } else { 0.0 };
                 a.cancel = self.skip_hold >= t::SKIP_HOLD;
                 a.menu = false;
@@ -1068,7 +1078,11 @@ impl App {
                     // 컷씬에서 받은 무기는 컷씬이 끝난 뒤 창으로 보여 준다.
                     self.gift_queue.append(&mut self.world.inv.gifts);
                     if c.is_done() {
+                        let chosen = c.chosen();
                         self.cutscene = None;
+                        if let Some(pick) = chosen {
+                            self.answered(pick);
+                        }
                         match std::mem::replace(&mut self.after_cutscene, AfterCut::Game) {
                             AfterCut::Game => self.scene = Scene::Game,
                             AfterCut::Title => {
@@ -2446,6 +2460,49 @@ impl App {
                 );
             }
         }
+        // 물음(0443): 대화창 위 오른쪽에 붙인 답 판(이름표 위) — 위아래로 고르고 확인(커서 없는 UI), 짚어도 된다.
+        // 답은 자르지 않는다: 판은 대화창 폭까지 넓어지고, 그래도 길면 두 줄로.
+        if let Some((answers, cursor)) = c.choice() {
+            const ROW: f32 = 13.0;
+            const PAD: f32 = 20.0;
+            let wrapped: Vec<Vec<String>> = answers
+                .iter()
+                .map(|t| ui::wrap_n(ui, t, CHOICE_W - PAD, FONT_PX, 2))
+                .collect();
+            let widest = wrapped
+                .iter()
+                .flatten()
+                .map(|l| ui.text_w(l, FONT_PX))
+                .fold(0.0, f32::max);
+            let w = (widest + PAD + 2.0).min(CHOICE_W);
+            let rows: usize = wrapped.iter().map(Vec::len).sum();
+            let h = rows as f32 * ROW + 6.0;
+            let panel = Rect::new(312.0 - w, CHOICE_BOTTOM - h, w, h);
+            ui.panel(panel, None);
+            let (dx, dy) = ((ui.ox - base.ox) / ui.scale, (ui.oy - base.oy) / ui.scale);
+            let mut y = panel.y + 3.0;
+            for (i, lines) in wrapped.iter().enumerate() {
+                let on = i == cursor;
+                if on {
+                    ui.text("▶", panel.x + 4.0, y, FONT_PX, ui::ACCENT);
+                }
+                let tall = lines.len() as f32 * ROW;
+                for (k, l) in lines.iter().enumerate() {
+                    ui.text(
+                        l,
+                        panel.x + 14.0,
+                        y + k as f32 * ROW,
+                        FONT_PX,
+                        if on { ui::TEXT } else { ui::TEXT_DIM },
+                    );
+                }
+                self.hits.push((
+                    Rect::new(panel.x + dx, y - 1.0 + dy, w, tall),
+                    Hit::Choice(i),
+                ));
+                y += tall;
+            }
+        }
         // 0325: 건너뛰기 안내는 화면 위 가장자리에(그림 장면은 그림 위 그대로).
         let top = if ui.oy == base.oy {
             base.clone()
@@ -2873,6 +2930,9 @@ mod bag_tests {
 /// 컷씬 대화창의 글 폭: 대사(초상화 오른쪽)·내레이션(가운데). 대사는 상자 안 글 칸(238)에서 "▼" 자리(12 + 틈 2)를
 /// 오른쪽에 비운다 — 꽉 찬 셋째 줄 끝과 ▼가 겹치지 않고, ▼가 상자 밖으로 나가지 않게(F3 검사, 0271).
 const SAY_TEXT_W: f32 = 234.0;
+/// 컷씬 물음의 답 판(0443): 너비의 끝(대화창 폭)과 아래 끝(대화창 이름표 위).
+const CHOICE_W: f32 = 304.0;
+const CHOICE_BOTTOM: f32 = 114.0;
 const NARRATE_TEXT_W: f32 = 280.0;
 
 /// 대사 글 전체를 대화창 폭으로 나눈 줄(장 경계와 그리기가 같이 쓴다).

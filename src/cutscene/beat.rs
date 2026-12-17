@@ -5,6 +5,8 @@ use super::*;
 pub(super) enum Beat {
     Say(Speaker, Face, Tr),
     Do(Step),
+    /// 물음과 답(0443): 말하는 이·얼굴·물음, 답마다 (답 글, 고르면 이어지는 장면).
+    Choose(Speaker, Face, Tr, Vec<(Tr, Vec<Beat>)>),
 }
 
 pub(super) fn s(who: Speaker, face: Face, text: Tr) -> Beat {
@@ -15,42 +17,62 @@ pub(super) fn n(text: Tr) -> Beat {
     Beat::Do(Step::Narrate(text))
 }
 
-/// 말하는 이웃은 나오는 차례대로 배우가 된다(`talk`와 같은 틀), 배우 0은 늘 플레이어.
-pub(super) fn scene(w: &World, beats: Vec<Beat>) -> Cutscene {
-    let mut order = vec![Speaker::Nail];
-    for b in &beats {
-        if let Beat::Say(who, ..) = b {
-            if !order.contains(who) {
-                order.push(*who);
+/// 말하는 차례(갈래 안까지): 배우 0은 늘 플레이어.
+fn speakers(beats: &[Beat], order: &mut Vec<Speaker>) {
+    for b in beats {
+        match b {
+            Beat::Say(who, ..) | Beat::Choose(who, ..) => {
+                if !order.contains(who) {
+                    order.push(*who);
+                }
+            }
+            Beat::Do(_) => {}
+        }
+        if let Beat::Choose(_, _, _, answers) = b {
+            for (_, branch) in answers {
+                speakers(branch, order);
             }
         }
     }
-    let actors = order.iter().map(|s| speaker_actor(w, *s)).collect();
-    let steps = beats
+}
+
+fn order_of(beats: &[Beat]) -> Vec<Speaker> {
+    let mut order = vec![Speaker::Nail];
+    speakers(beats, &mut order);
+    order
+}
+
+fn to_steps(beats: Vec<Beat>, order: &[Speaker]) -> Vec<Step> {
+    let actor = |who: Speaker| order.iter().position(|s| *s == who).unwrap_or(0);
+    beats
         .into_iter()
         .map(|b| match b {
-            Beat::Say(who, face, text) => say(
-                order.iter().position(|s| *s == who).unwrap_or(0),
-                face,
-                text,
-            ),
+            Beat::Say(who, face, text) => say(actor(who), face, text),
             Beat::Do(step) => step,
+            Beat::Choose(who, face, ask, answers) => Step::Choose {
+                actor: actor(who),
+                face,
+                ask,
+                answers: answers
+                    .into_iter()
+                    .map(|(t, branch)| (t, to_steps(branch, order)))
+                    .collect(),
+            },
         })
-        .collect();
+        .collect()
+}
+
+/// 말하는 이웃은 나오는 차례대로 배우가 된다(`talk`와 같은 틀), 배우 0은 늘 플레이어.
+pub(super) fn scene(w: &World, beats: Vec<Beat>) -> Cutscene {
+    let order = order_of(&beats);
+    let actors = order.iter().map(|s| speaker_actor(w, *s)).collect();
+    let steps = to_steps(beats, &order);
     Cutscene::new(actors, steps)
 }
 
 /// `scene`이 그 화자에게 줄 배우 번호(배우 0은 플레이어, 나머지는 처음 말하는 차례) — 말하기 전에 몸을 세울 때(`Step::Show`).
 pub(super) fn actor_of(beats: &[Beat], who: Speaker) -> usize {
-    let mut order = vec![Speaker::Nail];
-    for b in beats {
-        if let Beat::Say(w, ..) = b {
-            if !order.contains(w) {
-                order.push(*w);
-            }
-        }
-    }
-    order.iter().position(|s| *s == who).unwrap_or(0)
+    order_of(beats).iter().position(|s| *s == who).unwrap_or(0)
 }
 
 /// 나일을 그 자리로 옮긴다: 어두운 동안이면 순간 이동, 밝으면 걷는다.

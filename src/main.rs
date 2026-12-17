@@ -30,6 +30,7 @@ mod cutscene;
 mod depth;
 mod dream;
 mod dungeon;
+mod endings;
 mod enemy;
 mod epic;
 mod equipment;

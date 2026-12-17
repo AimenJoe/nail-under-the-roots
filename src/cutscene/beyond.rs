@@ -18,7 +18,8 @@
 //!
 //! - `home`: E-1 길머리 — 줄다리를 건넌 뒤 길머리의 보리·라미에게 말을 걸었다(0441). 방울, 선반의 매듭 끈, "다들 왔구나" —
 //!   보리는 마을로 걸어 나간다.
-//! - `home_fire`: E-1 마을 — 그 뒤 마을에 처음 들었다(앱이 토막 1을 적는다). 저녁 모닥불, 할매의 새 무늬, 포포의 물병.
+//! - `home_fire`: E-1·E-2 마을 — 그 뒤 마을에 처음 들었다. 저녁 모닥불, 할매의 새 무늬, 포포의 물병(E-1b), 이어 큰 나무
+//!   밑에서 포포가 묻는다 "이제 어디로 갈 거야?" — 세 답(`Step::Choose`), 꽃씨가 문 너머로, 답마다 끝 그림(E-2, 0443).
 //!
 //! 포포·모모와 모인 사람들의 몸은 월드가 그린다(배우는 말만 한다).
 
@@ -420,18 +421,43 @@ pub fn home(w: &World) -> Cutscene {
 }
 
 /// E-1 다녀왔습니다 — 마을의 저녁 모닥불(0441): 이웃들의 이야기가 겹치고, 할매가 다섯 가지를 보고 새 무늬를 건다(선 셋이 한
-/// 점에서), 포포가 아이들과 실뜨기를 하다 물병을 내민다. 걷는 것은 배우 0뿐 — 모닥불 곁으로. 저녁은 `Step::Night`로 내렸다가
-/// 장면 끝에 걷는다(마을엔 밤을 옮기는 틱이 없다). 그림이 없는 몸짓은 내레이션으로(프롤로그와 같다).
+/// 점에서), 포포가 아이들과 실뜨기를 하다 물병을 내민다. 이어 E-2(0443): 큰 나무 밑 새싹 곁에서 포포의 물음과 세 답 — 고른
+/// 답을 앱이 `Cutscene::chosen`으로 읽어 적고 `home`을 끝낸다. 건너뛰기는 물음에서 멈춘다. 걷는 것은 배우 0뿐. 저녁은
+/// `Step::Night`로 내렸다가 장면 끝에 걷는다(마을엔 밤을 옮기는 틱이 없다). 그림이 없는 몸짓은 내레이션으로(프롤로그와 같다).
 pub fn home_fire(w: &World) -> Cutscene {
+    use crate::map::TILE;
     use Face::{Happy as H, Normal as N};
-    use Speaker::{Halmae, Popo};
+    use Speaker::{Doto, Halmae, Nail, Popo};
     let at = super::prologue::village_spots();
-    let by_fire = at.fire + vec2(crate::map::TILE, crate::map::TILE);
+    let by_fire = at.fire + vec2(TILE, TILE);
+    // 새싹 곁(프롤로그 P-1과 같은 자리) — 꽃이 지고 씨앗이 바람을 탄다.
+    let by_tree = at.tree + vec2(-TILE, 2.0 * TILE);
+    let sprout = at.tree + vec2(0.0, TILE);
+    let fade = |to_clear: bool, secs: f32| Beat::Do(Step::Fade { to_clear, secs });
+    // 세 답이 다 지나는 한가운데(E-2 "공통"): 꽃이 지고, 도토가 일어서다 앉고, 꽃씨가 문 너머로.
+    let common = || {
+        vec![
+            n(|s| s.home2_n2),
+            Beat::Do(Step::Cue {
+                cue: Cue::Petals(true),
+                at: sprout,
+            }),
+            n(|s| s.home2_n3),
+            s(Doto, N, |s| s.home2_d),
+            pan(Some(at.door), 1.6),
+            n(|s| s.home2_n4),
+        ]
+    };
+    // 그림 자리: 끝 그림 셋(`docs/chapter-2/endings.md` E-2)은 아직 없어 카메라로 대신한다 — 오면 `cut_to`로.
+    let end = |reply: Vec<Beat>, tail: Vec<Beat>| {
+        let mut v = reply;
+        v.extend(common());
+        v.extend(tail);
+        v.push(Beat::Do(Step::Wait(0.6)));
+        v
+    };
     let beats = vec![
-        Beat::Do(Step::Fade {
-            to_clear: false,
-            secs: 0.6,
-        }),
+        fade(false, 0.6),
         super::beat::walk(by_fire, 100_000.0),
         Beat::Do(Step::Face {
             actor: 0,
@@ -442,28 +468,76 @@ pub fn home_fire(w: &World) -> Cutscene {
             secs: 0.01,
         }),
         pan(Some(at.fire), 0.01),
-        Beat::Do(Step::Fade {
-            to_clear: true,
-            secs: 1.0,
-        }),
+        fade(true, 1.0),
+        // E-1b 마을 저녁
         n(|s| s.home1_n2),
         n(|s| s.home1_n3),
         s(Halmae, H, |s| s.home1_4),
         n(|s| s.home1_n4),
         s(Popo, N, |s| s.home1_5),
-        Beat::Do(Step::Fade {
-            to_clear: false,
-            secs: 0.8,
+        // E-2 큰 나무 밑 — 이제 어디로?
+        fade(false, 0.8),
+        super::beat::walk(by_tree, 100_000.0),
+        Beat::Do(Step::Face {
+            actor: 0,
+            dir: vec2(0.0, -1.0),
         }),
+        pan(Some(sprout), 0.01),
+        fade(true, 1.0),
+        n(|s| s.home2_n1),
+        Beat::Choose(
+            Popo,
+            N,
+            |s| s.home2_ask,
+            vec![
+                (
+                    |s| s.home2_a1,
+                    end(
+                        vec![
+                            s(Popo, H, |s| s.home2_1a),
+                            s(Nail, N, |s| s.home2_1b),
+                            s(Popo, H, |s| s.home2_1c),
+                            s(Nail, H, |s| s.home2_1d),
+                        ],
+                        // 그림 자리: 다 자란 지도
+                        vec![
+                            pan(Some(at.door - vec2(0.0, 3.0 * TILE)), 1.4),
+                            n(|s| s.home2_e1),
+                        ],
+                    ),
+                ),
+                (
+                    |s| s.home2_a2,
+                    end(
+                        vec![s(Popo, H, |s| s.home2_2a), s(Nail, H, |s| s.home2_2b)],
+                        // 그림 자리: 등불이 켜지는 마을
+                        vec![
+                            pan(Some(at.fire), 1.2),
+                            Beat::Do(Step::Cue {
+                                cue: Cue::Sparkle,
+                                at: at.fire - vec2(0.0, TILE),
+                            }),
+                            n(|s| s.home2_e2),
+                        ],
+                    ),
+                ),
+                (
+                    |s| s.home2_a3,
+                    end(
+                        vec![s(Popo, H, |s| s.home2_3a), s(Nail, H, |s| s.home2_3b)],
+                        // 그림 자리: 빈 종이의 첫 선
+                        vec![pan(None, 1.0), n(|s| s.home2_e3)],
+                    ),
+                ),
+            ],
+        ),
+        fade(false, 0.8),
         Beat::Do(Step::Night {
             to: 0.0,
             secs: 0.01,
         }),
         pan(None, 0.01),
-        Beat::Do(Step::Fade {
-            to_clear: true,
-            secs: 0.8,
-        }),
+        fade(true, 0.8),
     ];
     scene(w, beats)
 }

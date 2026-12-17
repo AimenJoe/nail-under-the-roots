@@ -81,6 +81,8 @@ pub fn page_ends(lines: &[String]) -> Vec<usize> {
 const START_GUARD: f32 = 1.0;
 /// 대사 한 줄이 뜨고 이 시간 안의 확인도 버린다(연타로 줄을 건너뛰지 않게).
 const LINE_GUARD: f32 = 0.3;
+/// 물음이 다 찍힌 뒤 답을 받기까지(0443): 대사를 눌러 넘기던 손이 첫 답을 그냥 고르지 않게.
+const CHOICE_GUARD: f32 = 0.4;
 
 // 초상화 칸 번호는 그림 표(`art.rs`)에(0170 R14: 캐릭터 표가 쓴다).
 pub use crate::art::{Face, Portrait};
@@ -533,6 +535,15 @@ pub enum Step {
     Illust(Option<Illust>),
     /// 내레이션: 이름·초상화 없이 아래에 글만. 넘기기는 대화와 같다.
     Narrate(Tr),
+    /// 물음과 답(0443, `docs/chapter-2/endings.md` 3): 말하는 이의 대화창에 물음이 다 찍히면 그 위에 답 줄 — 위아래 + 확인
+    /// (터치는 줄을 짚는다). 고른 답의 스텝이 바로 뒤에 끼어들고, 고른 번호는 `Cutscene::chosen`으로 앱이 읽는다(월드는 기록을 모른다).
+    /// 건너뛰기는 여기서 멈춘다 — 답은 플레이어가 고른다.
+    Choose {
+        actor: usize,
+        face: Face,
+        ask: Tr,
+        answers: Vec<(Tr, Vec<Step>)>,
+    },
 }
 
 pub struct Cutscene {
@@ -565,6 +576,10 @@ pub struct Cutscene {
     /// 빛이 떠나는 자리·반지름(0190): 새 자리로 미끄러지듯 옮긴다(한 번에 뛰면 어색했다, 사장).
     gloom_at0: Vec2,
     gloom_r0: f32,
+    /// 물음(`Step::Choose`): 답 줄의 커서, 물음이 다 찍힌 뒤 흐른 시간(눌러 넘기던 손이 바로 답을 고르지 않게), 고른 답.
+    cursor: usize,
+    choice_wait: f32,
+    chosen: Option<u8>,
 }
 
 /// 렌더용: 지금 열린 대화창.
@@ -610,6 +625,9 @@ impl Cutscene {
             night_from: 0.0,
             gloom_at0: Vec2::ZERO,
             gloom_r0: 0.0,
+            cursor: 0,
+            choice_wait: 0.0,
+            chosen: None,
         }
     }
 
@@ -620,6 +638,36 @@ impl Cutscene {
 
     pub fn is_done(&self) -> bool {
         self.done
+    }
+
+    /// 고른 답(`Step::Choose`, 0443) — 고르기 전이면 `None`. 한 장면에 물음은 하나.
+    pub fn chosen(&self) -> Option<u8> {
+        self.chosen
+    }
+
+    /// 지금 열린 답 줄(물음이 다 찍힌 뒤): 답 글과 커서.
+    pub fn choice(&self) -> Option<(Vec<&'static str>, usize)> {
+        let Step::Choose { ask, answers, .. } = self.steps.get(self.idx)? else {
+            return None;
+        };
+        let (_, end, _) = self.page_bounds(i18n::tr(*ask).chars().count());
+        if (self.shown as usize) < end {
+            return None;
+        }
+        Some((
+            answers.iter().map(|(t, _)| i18n::tr(*t)).collect(),
+            self.cursor,
+        ))
+    }
+
+    /// 손가락이 답 줄을 짚었다: 커서를 거기로(고르기는 같은 프레임의 확인으로).
+    pub fn point_choice(&mut self, i: usize) {
+        if let Some(Step::Choose { answers, .. }) = self.steps.get(self.idx) {
+            if i < answers.len() {
+                self.cursor = i;
+                self.choice_wait = self.choice_wait.max(CHOICE_GUARD);
+            }
+        }
     }
 
     /// 지금 대사의 장 경계(`page_ends`). 그리는 쪽이 매 프레임 알려 준다(같은 글·같은 언어면 같은 값).
@@ -646,6 +694,8 @@ impl Cutscene {
     fn reset_text(&mut self) {
         self.t = 0.0;
         self.shown = 0.0;
+        self.cursor = 0;
+        self.choice_wait = 0.0;
         self.page = 0;
         self.page_ends.clear();
         self.fresh = true;
@@ -817,6 +867,38 @@ impl Cutscene {
                 w.juice.boss_card = Some((name, sub, secs));
                 true
             }
+            Step::Choose {
+                ask, ref answers, ..
+            } => {
+                let text = i18n::tr(ask);
+                let (_, end, _) = self.page_bounds(text.chars().count());
+                if self.shown < end as f32 {
+                    self.type_text(text, a, dt);
+                    false
+                } else {
+                    self.choice_wait += dt;
+                    let n = answers.len();
+                    if a.up && self.cursor > 0 {
+                        self.cursor -= 1;
+                        w.juice.audio.play(crate::sfx::Id::UiMove);
+                    }
+                    if a.down && self.cursor + 1 < n {
+                        self.cursor += 1;
+                        w.juice.audio.play(crate::sfx::Id::UiMove);
+                    }
+                    if (a.confirm || a.attack) && self.choice_wait >= CHOICE_GUARD && n > 0 {
+                        let pick = self.cursor.min(n - 1);
+                        let branch = answers[pick].1.clone();
+                        let at = self.idx + 1;
+                        self.steps.splice(at..at, branch);
+                        self.chosen = Some(pick as u8);
+                        w.juice.audio.play(crate::sfx::Id::UiConfirm);
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
         };
         let walked_from = match step {
             Step::Move { actor: 0, .. } if !advance => Some(before),
@@ -876,10 +958,18 @@ impl Cutscene {
 
     fn finish_fast(&mut self, w: &mut World) {
         // 다음 멈춤 자리(Checkpoint)까지만, 없으면 끝까지. 멈춤 자리가 있으면 거기서 다시 재생한다.
+        // 물음(`Step::Choose`)에서도 멈춘다 — 물음 앞까지만 건너뛰고 답은 플레이어가 고른다.
         let stop = self.steps[self.idx..]
             .iter()
-            .position(|s| matches!(s, Step::Checkpoint));
-        let end = stop.map_or(self.steps.len(), |k| self.idx + k + 1);
+            .position(|s| matches!(s, Step::Checkpoint | Step::Choose { .. }));
+        let end = stop.map_or(self.steps.len(), |k| {
+            let at = self.idx + k;
+            if matches!(self.steps[at], Step::Choose { .. }) {
+                at
+            } else {
+                at + 1
+            }
+        });
         let rest: Vec<Step> = self.steps.drain(self.idx..end).collect();
         if stop.is_some() {
             self.reset_text();
@@ -995,6 +1085,25 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: shown >= end,
                     narration: true,
+                    page: self.page,
+                })
+            }
+            // 물음은 말하는 이의 대화창 — ▼ 대신 답 줄(`choice`)이 뜬다.
+            Step::Choose {
+                actor, face, ask, ..
+            } => {
+                let text = i18n::tr(*ask).to_string();
+                let (_, end, _) = self.page_bounds(text.chars().count());
+                let shown = (self.shown as usize).min(end);
+                let a = &self.actors[*actor];
+                Some(Dialogue {
+                    name: a.name,
+                    color: a.color,
+                    portrait: a.portrait.map(|p| p.frame(*face)),
+                    text,
+                    shown_chars: shown,
+                    complete: false,
+                    narration: false,
                     page: self.page,
                 })
             }
@@ -2870,5 +2979,107 @@ mod owner_charm_tests {
             [STORK_FEATHER, BEAVER_TOOTH, MAGPIE_RING, JAY_FEATHER],
             OWNER_CHARMS.map(|(_, c)| c)
         );
+    }
+}
+
+#[cfg(test)]
+mod choose_tests {
+    use super::*;
+
+    fn says(steps: &[Step]) -> Vec<&'static str> {
+        steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Say { text, .. } => Some(i18n::tr(*text)),
+                Step::Narrate(text) => Some(i18n::tr(*text)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// 물음(0443): 건너뛰기는 물음 앞에서 멈추고, 답 줄은 물음이 다 찍힌 뒤에 — 아래로 둘 내려 고르면 그 갈래가 이어지고
+    /// 고른 번호가 남는다. 다른 갈래는 나오지 않는다.
+    #[test]
+    fn choosing_splices_the_picked_branch_and_skip_stops_at_the_question() {
+        let mut w = World::village(crate::village::State::default());
+        let mut c = beyond::home_fire(&w);
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        assert!(!c.is_done(), "물음에서 멈춘다");
+        assert!(matches!(c.steps[c.idx], Step::Choose { .. }));
+        assert_eq!(c.chosen(), None);
+        // 물음이 다 찍히기 전엔 답 줄이 없다.
+        assert!(c.choice().is_none());
+        let idle = Actions::default();
+        for _ in 0..600 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+            if c.choice().is_some() {
+                break;
+            }
+        }
+        let (answers, cursor) = c.choice().expect("답 줄");
+        assert_eq!(answers.len(), 3);
+        assert_eq!(cursor, 0);
+        let down = Actions {
+            down: true,
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            c.update(&down, 1.0 / 60.0, &mut w);
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        assert_eq!(c.choice().unwrap().1, 2);
+        for _ in 0..60 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        let ok = Actions {
+            confirm: true,
+            ..Default::default()
+        };
+        c.update(&ok, 1.0 / 60.0, &mut w);
+        assert_eq!(c.chosen(), Some(2));
+        let s = i18n::s();
+        let rest = says(&c.steps[c.idx..]);
+        assert!(
+            rest.contains(&s.home2_3a) && rest.contains(&s.home2_e3),
+            "셋째 갈래"
+        );
+        assert!(rest.contains(&s.home2_n4), "세 답이 다 지나는 꽃씨");
+        assert!(!rest.contains(&s.home2_1a) && !rest.contains(&s.home2_e2));
+        // 고른 뒤엔 건너뛰기가 끝까지 간다.
+        for _ in 0..10 {
+            c.update(&skip, 1.0 / 60.0, &mut w);
+        }
+        assert!(c.is_done());
+        assert_eq!(c.chosen(), Some(2));
+    }
+
+    /// 세 답 모두 한마디 뒤 같은 꽃씨 장면을 지나 제 끝 그림 자리로 — 포포는 셋 다 기뻐한다(endings.md 3, A14).
+    #[test]
+    fn every_answer_reaches_the_seed_and_its_own_end() {
+        let w = World::village(crate::village::State::default());
+        let c = beyond::home_fire(&w);
+        let s = i18n::s();
+        let Some(Step::Choose { answers, .. }) =
+            c.steps.iter().find(|st| matches!(st, Step::Choose { .. }))
+        else {
+            panic!("물음");
+        };
+        let ends = [s.home2_e1, s.home2_e2, s.home2_e3];
+        for (k, (_, branch)) in answers.iter().enumerate() {
+            let lines = says(branch);
+            assert!(
+                lines.contains(&s.home2_n2) && lines.contains(&s.home2_d),
+                "{k}"
+            );
+            assert_eq!(lines.last(), Some(&ends[k]), "{k}");
+            let popo_sad = branch.iter().any(|st| {
+                matches!(st, Step::Say { actor, face, .. } if c.actors[*actor].name == s.popo_name && *face == Face::Worried)
+            });
+            assert!(!popo_sad, "{k}");
+        }
     }
 }
