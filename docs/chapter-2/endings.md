@@ -37,8 +37,8 @@
 |---|---|
 | 맺음의 조각 | 새 순수 함수 `endings::Epilogue::of(&Profile) -> Epilogue`(선반 물건 목록·동행마다 한마디 키·대답·걷는 이) — `Lore::of`·`village::State::of`처럼 기록의 함수, 시험으로 조합을 본다 |
 | 장면 | `cutscene/ending2.rs` — `Epilogue`를 받아 4.6의 뼈대에 조각을 끼운다 |
-| 대답 | `Step::Choose` + `AfterCut::Answer(n)` → `App`이 `c2.end.answer` |
-| 동행의 한마디 | `banter.rs`에 `When::Farewell` — 수다 표와 같은 규칙(`Need::Heard(동행, 토막 수)`) |
+| 대답 | `Step::Choose` → 장면이 고른 번호 `Cutscene::chosen` → `App::answered`가 `c2.end.answer` (0443 — 처음엔 `AfterCut::Answer(n)`로 적었다) |
+| 동행의 한마디 | `endings.rs`의 표 `FAREWELLS` — 수다 표와 같은 규칙(조건이 가장 많은 줄), 조건은 들은 모닥불 이야기 `Heard::Talk(id)`·수 `Heard::AtLeast(n)` (0445 — 처음엔 `banter.rs`의 `When::Farewell`로 적었다: 다시 볼 때마다 다시 고르고 말하는 이가 수다보다 많아 따로 둔다) |
 | 선반 | 길머리 지도의 선반 그림이 `Epilogue`의 목록을 그린다(`render/wild.rs`) |
 
 ## 6. 하지 않는 것

@@ -6341,5 +6341,8 @@ fn the_home_scene_has_bori_by_the_shelf_and_the_village_fire_ends_in_daylight() 
         &p,
         crate::equipment::Character::Mole,
     ));
-    let _ = crate::cutscene::beyond_home_fire(&v);
+    let _ = crate::cutscene::beyond_home_fire(
+        &v,
+        &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+    );
 }

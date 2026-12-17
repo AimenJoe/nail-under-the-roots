@@ -25,6 +25,7 @@
 
 use super::beat::{n, pan, s, scene, Beat};
 use super::*;
+use crate::endings::{Companion, Epilogue};
 use crate::lore::Folk;
 
 fn momo_at(w: &World) -> Option<Vec2> {
@@ -425,7 +426,7 @@ pub fn home(w: &World) -> Cutscene {
 /// 점에서), 포포가 아이들과 실뜨기를 하다 물병을 내민다. 이어 E-2(0443): 큰 나무 밑 새싹 곁에서 포포의 물음과 세 답 — 고른
 /// 답을 앱이 `Cutscene::chosen`으로 읽어 적고 `home`을 끝낸다. 건너뛰기는 물음에서 멈춘다. 걷는 것은 배우 0뿐. 저녁은
 /// `Step::Night`로 내렸다가 장면 끝에 걷는다(마을엔 밤을 옮기는 틱이 없다). 그림이 없는 몸짓은 내레이션으로(프롤로그와 같다).
-pub fn home_fire(w: &World) -> Cutscene {
+pub fn home_fire(w: &World, ep: &Epilogue) -> Cutscene {
     use crate::map::TILE;
     use Face::{Happy as H, Normal as N};
     use Speaker::{Doto, Halmae, Nail, Popo};
@@ -457,7 +458,7 @@ pub fn home_fire(w: &World) -> Cutscene {
         v.push(Beat::Do(Step::Wait(0.6)));
         v
     };
-    let beats = vec![
+    let mut beats = vec![
         fade(false, 0.6),
         super::beat::walk(by_fire, 100_000.0),
         Beat::Do(Step::Face {
@@ -472,6 +473,14 @@ pub fn home_fire(w: &World) -> Cutscene {
         fade(true, 1.0),
         // E-1b 마을 저녁
         n(|s| s.home1_n2),
+        n(|s| s.home1_nf),
+    ];
+    // 동행의 한마디(E-2b, 0445): 들은 모닥불 이야기를 되짚는 줄, 적게 들었으면 따뜻한 기본 말 — 기록이 고른다.
+    beats.extend(
+        ep.farewells
+            .map(|(who, text)| s(farewell_speaker(who), H, text)),
+    );
+    beats.extend(vec![
         n(|s| s.home1_n3),
         s(Halmae, H, |s| s.home1_4),
         n(|s| s.home1_n4),
@@ -539,8 +548,19 @@ pub fn home_fire(w: &World) -> Cutscene {
         }),
         pan(None, 0.01),
         fade(true, 0.8),
-    ];
+    ]);
     scene(w, beats)
+}
+
+/// 맺음의 한마디를 하는 이의 대화창 이름표.
+fn farewell_speaker(who: Companion) -> Speaker {
+    match who {
+        Companion::Momo => Speaker::Momo,
+        Companion::Kongi => Speaker::Kongi,
+        Companion::Susu => Speaker::Susu,
+        Companion::Doto => Speaker::Doto,
+        Companion::Popo => Speaker::Popo,
+    }
 }
 
 /// E-1 마을 장면의 저녁(밤 0..1 가운데 — 모닥불 빛이 살 만큼만).
@@ -578,7 +598,7 @@ mod tests {
     #[test]
     fn home_fire_ends_in_daylight() {
         let w = World::village(crate::village::State::default());
-        let nights: Vec<f32> = home_fire(&w)
+        let nights: Vec<f32> = home_fire(&w, &Epilogue::of(&crate::profile::Profile::default()))
             .steps
             .iter()
             .filter_map(|st| match st {
@@ -591,5 +611,34 @@ mod tests {
             "저녁으로 {nights:?}"
         );
         assert_eq!(nights.last(), Some(&0.0), "끝엔 낮으로");
+    }
+
+    /// E-2b(0445): 마을 모닥불에서 동행 다섯이 한 줄씩, 할매의 무늬 앞에 — 들은 이야기가 바뀌면 줄도 바뀐다.
+    #[test]
+    fn home_fire_gives_each_companion_a_farewell() {
+        let w = World::village(crate::village::State::default());
+        let k = crate::i18n::Lang::Ko.strings();
+        let lines = |p: &crate::profile::Profile| -> Vec<&'static str> {
+            home_fire(&w, &Epilogue::of(p))
+                .steps
+                .iter()
+                .filter_map(|st| match st {
+                    Step::Say { text, .. } => Some(text(k)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut p = crate::profile::Profile::default();
+        let base = lines(&p);
+        let at = |v: &[&str], t: &str| v.iter().position(|x| *x == t);
+        let first = at(&base, k.fw_momo).expect("모모의 한마디");
+        assert_eq!(
+            base[first..first + 5],
+            [k.fw_momo, k.fw_kongi, k.fw_susu, k.fw_doto, k.fw_popo]
+        );
+        assert!(first < at(&base, k.home1_4).unwrap(), "할매의 무늬 앞에");
+        p.set(&crate::banter::key("camp_hill_stall"));
+        let heard = lines(&p);
+        assert!(at(&heard, k.fw_popo_half).is_some() && at(&heard, k.fw_popo).is_none());
     }
 }

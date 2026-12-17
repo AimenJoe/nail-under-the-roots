@@ -833,7 +833,10 @@ impl App {
         if !flow::home_fire_due(&self.profile) {
             return false;
         }
-        self.play(cutscene::beyond_home_fire(&self.world));
+        self.play(cutscene::beyond_home_fire(
+            &self.world,
+            &crate::endings::Epilogue::of(&self.profile),
+        ));
         true
     }
 

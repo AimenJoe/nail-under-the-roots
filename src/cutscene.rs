@@ -3002,7 +3002,10 @@ mod choose_tests {
     #[test]
     fn choosing_splices_the_picked_branch_and_skip_stops_at_the_question() {
         let mut w = World::village(crate::village::State::default());
-        let mut c = beyond::home_fire(&w);
+        let mut c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
         let skip = Actions {
             cancel: true,
             ..Default::default()
@@ -3061,7 +3064,10 @@ mod choose_tests {
     #[test]
     fn every_answer_reaches_the_seed_and_its_own_end() {
         let w = World::village(crate::village::State::default());
-        let c = beyond::home_fire(&w);
+        let c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
         let s = i18n::s();
         let Some(Step::Choose { answers, .. }) =
             c.steps.iter().find(|st| matches!(st, Step::Choose { .. }))
