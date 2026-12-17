@@ -1632,6 +1632,7 @@ pub static PT_BR: Strings = Strings {
     ia_cave: "{0} entrar",
     ia_out: "{0} sair",
     cave_1: "Você foi até o fim da toca das raízes! Está com cheiro de terra. Da próxima vez ela vai ter outro formato.",
+    cave_water_1: "Você foi até o fim da toca debaixo das pedras! Seu pelo está ensopado. Então era dali que vinha aquele som de água.",
     w_twig: "Garras de Graveto",
     w_twig_desc: "3 golpes de gravetos amarrados com uma fita amarela. Alcançam mais longe que as garras básicas, mas empurram menos.",
     w_feather: "Perneiras de Pena de Cegonha",

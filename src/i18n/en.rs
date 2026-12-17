@@ -1632,6 +1632,7 @@ pub static EN: Strings = Strings {
     ia_cave: "{0} enter",
     ia_out: "{0} go out",
     cave_1: "You went all the way through the root cave! You smell like fresh dirt. It'll branch differently next time.",
+    cave_water_1: "You made it to the end of the cave under the rocks! You're soaked. So that's where the water sound was coming from.",
     w_twig: "Twig Claws",
     w_twig_desc: "3 hits of twigs tied with a yellow ribbon. Reaches farther than the basic claws, but pushes less.",
     w_feather: "Stork-Feather Anklets",

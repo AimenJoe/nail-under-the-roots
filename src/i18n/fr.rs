@@ -1632,6 +1632,7 @@ pub static FR: Strings = Strings {
     ia_cave: "{0} entrer",
     ia_out: "{0} sortir",
     cave_1: "Tu es allé jusqu'au bout du terrier des racines ! Tu sens la terre fraîche. La prochaine fois, il aura poussé autrement.",
+    cave_water_1: "Tu as traversé la grotte sous les rochers jusqu'au bout ! Ton pelage est trempé. Alors c'est de là que venait ce bruit d'eau.",
     w_twig: "Griffes de brindilles",
     w_twig_desc: "3 coups de brindilles nouées d'un ruban jaune. Portent plus loin que les griffes de base, mais repoussent moins.",
     w_feather: "Jambières en plumes de cigogne",

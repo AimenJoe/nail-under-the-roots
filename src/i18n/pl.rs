@@ -1632,6 +1632,7 @@ pub static PL: Strings = Strings {
     ia_cave: "{0} wejdź",
     ia_out: "{0} wyjdź",
     cave_1: "Udało ci się dojść do końca korzennej nory! Pachniesz świeżą ziemią. Następnym razem rozrośnie się inaczej.",
+    cave_water_1: "Udało ci się dojść do końca jaskini pod skałami! Futro masz całe mokre. Więc stamtąd dochodził ten szum wody.",
     w_twig: "Pazury z gałązek",
     w_twig_desc: "3 ciosy gałązkami związanymi żółtą wstążką. Sięgają dalej niż zwykłe pazury, ale słabiej odpychają.",
     w_feather: "Nagolenniki z piór bociana",

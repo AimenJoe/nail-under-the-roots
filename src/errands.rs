@@ -54,6 +54,17 @@ pub const CHARM_THANKS: &str = "c2_momo_thanks";
 pub const BEE_SEEDS: u32 = 5;
 /// 언덕의 풀뿌리 굴(0355)을 끝방까지 다 잡고 나온 수(첫 완주에 포포의 한마디 — 지역 무기는 이 기록에 붙인다).
 pub const CAVE_KEY: &str = "c2.cave.hill.clears";
+/// 물가 숲의 바위 밑 굴(물길, 0450 다음 — 마른 개울 동쪽 기슭 바위 밑)을 끝방까지 다 잡고 나온 수.
+pub const WATER_CAVE_KEY: &str = "c2.cave.water.clears";
+
+/// 이 들판 지역의 굴 완주 기록 키(굴이 없는 지역은 없음). 굴 어귀 `wild::CAVE_MARK`가 있는 지도마다 한 줄.
+pub fn cave_key(region: usize) -> Option<&'static str> {
+    match crate::atlas::site_of_region(region)? {
+        crate::atlas::HILL => Some(CAVE_KEY),
+        crate::atlas::WATER => Some(WATER_CAVE_KEY),
+        _ => None,
+    }
+}
 /// 어치의 씨앗(0427): 토리가 말했다 · 싹을 찾았다 · 토리가 그 자리를 그냥 둔다.
 pub const LOST_ASK: &str = "c2.errand.garden.seed";
 pub const LOST_FOUND: &str = "c2.find.garden.seed";
@@ -334,6 +345,7 @@ mod tests {
             BEE_KEY,
             CHARM_KEY,
             CAVE_KEY,
+            WATER_CAVE_KEY,
             LOST_ASK,
             LOST_FOUND,
             LOST_LEFT,

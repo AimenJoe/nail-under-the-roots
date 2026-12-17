@@ -1632,6 +1632,7 @@ pub static ES: Strings = Strings {
     ia_cave: "{0} entrar",
     ia_out: "{0} salir",
     cave_1: "¡Llegaste al fondo de la madriguera de raíces! Hueles a tierra. La próxima vez tendrá otra forma.",
+    cave_water_1: "¡Llegaste al fondo de la cueva bajo las rocas! Tienes el pelo empapado. Así que de ahí venía ese ruido de agua.",
     w_twig: "Garras de ramita",
     w_twig_desc: "3 golpes de ramitas atadas con una cinta amarilla. Llegan más lejos que las garras básicas, pero empujan menos.",
     w_feather: "Espinilleras de pluma de cigüeña",

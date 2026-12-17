@@ -70,6 +70,7 @@ impl World {
         self.adv.entrance_pos = mouth;
         self.adv.save_pos = mouth + vec2(0.0, 22.0);
         self.adv.node = None;
+        let (depth, biome) = Self::cave_kind(self.adv.region);
         let prm = Params {
             rooms: t::CAVE_ROOMS,
             goal: Goal::Pack,
@@ -78,9 +79,18 @@ impl World {
             treasure: true,
             halls: 1,
             passages: 1,
-            ..Params::new(1)
+            ..Params::new(depth)
         };
-        self.build_dungeon(&prm, Biome::Roots);
+        self.build_dungeon(&prm, biome);
+    }
+
+    /// 지역마다 굴의 깊이(적 뽑기)·지대: 언덕의 풀뿌리 굴은 뿌리 지대 1(0355), 물가 숲의 바위 밑 굴은 물길 지대 2
+    /// (1장 옆 굴의 물줄기·웅덩이·가재·소금쟁이 — 둘째 지역이라 한 단 깊게).
+    fn cave_kind(region: Option<usize>) -> (u32, Biome) {
+        match region.and_then(crate::atlas::site_of_region) {
+            Some(crate::atlas::WATER) => (2, Biome::Water),
+            _ => (1, Biome::Roots),
+        }
     }
 
     /// 굴에서 들판으로 돌아왔다(`restore_field` 뒤): 포포·동행을 어귀에 다시 세운다. `exit`면 걸어 나온 것 —
@@ -200,5 +210,35 @@ mod tests {
         assert!(w.player.pos.distance(mouth) < 30.0, "어귀에서 깬다");
         assert!(w.cave.is_none());
         assert_eq!(w.adv.save_pos, save, "다음엔 원래 쉰 자리");
+    }
+
+    /// 물가 숲의 바위 밑 굴: 마른 개울 지도에 어귀가 있고, 들어가면 물길 지대(물줄기가 흐른다), 나오면 들판 그대로.
+    /// 완주 기록은 언덕과 따로(`errands::cave_key`).
+    #[test]
+    fn the_water_cave_is_a_stream_cave_counted_apart() {
+        let mut w = World::wild(crate::wild::WATERWOOD, Some('5'));
+        let m = w.cave_mouth().expect("마른 개울의 어귀");
+        w.player.pos = m + vec2(0.0, 10.0);
+        w.player.prev_pos = w.player.pos;
+        assert!(w.cave_near());
+        w.build_cave();
+        assert!(w.in_cave());
+        assert_eq!(w.biome, Biome::Water);
+        assert!(
+            !w.room.streams.is_empty(),
+            "물길 굴의 싸움방엔 물줄기가 흐른다"
+        );
+        w.exit_dungeon();
+        assert_eq!(w.adv.place, Place::Wild);
+        assert_eq!(w.adv.region, Some(crate::wild::WATERWOOD));
+        assert_eq!(
+            crate::errands::cave_key(crate::wild::WATERWOOD),
+            Some(crate::errands::WATER_CAVE_KEY)
+        );
+        assert_eq!(
+            crate::errands::cave_key(crate::wild::HILL_FULL),
+            Some(crate::errands::CAVE_KEY)
+        );
+        assert_eq!(crate::errands::cave_key(crate::wild::GARDEN), None);
     }
 }

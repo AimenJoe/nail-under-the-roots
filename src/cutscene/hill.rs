@@ -486,11 +486,16 @@ pub fn charm_found(w: &World) -> Cutscene {
 /// 풀뿌리 굴(0355)을 처음 끝까지 다녀왔다 — 어귀에서 기다린 포포.
 /// 풀뿌리 굴을 다녀왔다(0355): 처음이면 포포의 한마디. 이 캐릭터로 처음이면 언덕의 무기를 건넨다(0358 — `gift`는
 /// `equipment::hill_weapon`의 번호, 말은 무기마다).
-pub fn cave_back(w: &World, first: bool, gift: Option<usize>) -> Cutscene {
+/// `region`은 굴이 있는 들판 지도 — 첫 완주의 말은 지역마다(물가 숲의 바위 밑 굴은 젖은 털).
+pub fn cave_back(w: &World, region: usize, first: bool, gift: Option<usize>) -> Cutscene {
     use crate::equipment as eq;
     let mut beats = Vec::new();
     if first {
-        beats.push(s(Speaker::Popo, Face::Happy, |s| s.cave_1));
+        let line: crate::i18n::Tr = match crate::errands::cave_key(region) {
+            Some(crate::errands::WATER_CAVE_KEY) => |s| s.cave_water_1,
+            _ => |s| s.cave_1,
+        };
+        beats.push(s(Speaker::Popo, Face::Happy, line));
     }
     if let Some(g) = gift {
         let line: crate::i18n::Tr = match g {
@@ -563,10 +568,18 @@ mod tests {
     #[test]
     fn cave_back_hands_over_the_hill_weapon() {
         let mut w = hill();
-        let c = cave_back(&w, true, None);
+        let c = cave_back(&w, crate::wild::HILL_FULL, true, None);
         play(&mut w, c);
         assert!(w.inv.gifts.is_empty());
-        let c = cave_back(&w, false, Some(crate::equipment::BURR));
+        let c = cave_back(&w, crate::wild::WATERWOOD, true, None);
+        play(&mut w, c);
+        assert!(w.inv.gifts.is_empty());
+        let c = cave_back(
+            &w,
+            crate::wild::HILL_FULL,
+            false,
+            Some(crate::equipment::BURR),
+        );
         play(&mut w, c);
         assert_eq!(
             w.inv.gifts,

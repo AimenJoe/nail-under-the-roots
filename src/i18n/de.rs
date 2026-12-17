@@ -1632,6 +1632,7 @@ pub static DE: Strings = Strings {
     ia_cave: "{0} hinein",
     ia_out: "{0} hinaus",
     cave_1: "Du warst bis ganz hinten im Wurzelbau! Du riechst nach frischer Erde. Nächstes Mal wächst er wieder anders.",
+    cave_water_1: "Du warst bis ganz hinten in der Höhle unter den Felsen! Dein Fell ist klatschnass. Von dort kam also das Wasserrauschen.",
     w_twig: "Zweigkrallen",
     w_twig_desc: "3 Hiebe aus Zweigen, mit gelbem Band verschnürt. Reichen weiter als die einfachen Krallen, stoßen aber weniger weg.",
     w_feather: "Storchenfeder-Gamaschen",
