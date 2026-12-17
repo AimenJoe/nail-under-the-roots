@@ -34,8 +34,7 @@ pub fn answer(p: &Profile) -> Option<u8> {
     }
 }
 
-/// 본 답의 수. 발자국 "세 답을 다 들었다"(E-2c)가 읽는다.
-#[cfg_attr(not(test), allow(dead_code))]
+/// 본 답의 수 — 앨범의 맺음 칸(본 답의 점, 0447)이 읽는다. 발자국 "세 답을 다 들었다"는 같은 깃발을 `journal::C2_ANSWERS`로 센다.
 pub fn answers_seen(p: &Profile) -> u8 {
     (1..=ANSWERS).filter(|n| p.flag(&seen_key(*n))).count() as u8
 }

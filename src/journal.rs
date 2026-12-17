@@ -850,6 +850,27 @@ pub const GOALS: &[Goal] = &[
         Some("c2_dawn"),
         Light(40)
     ),
+    // 맺음(E-2c, 0447 — `endings.md` 4 "다 보게 하되 강요하지 않는다"): 포포의 물음에 답했다 · 세 답을 다 해 봤다(앨범에서 다시 묻는다).
+    goal!(
+        "c2_home",
+        Wild,
+        jg_c2_home,
+        jg_c2_home_d,
+        Done("home"),
+        1,
+        Some("c2_dawn"),
+        Light(80)
+    ),
+    goal!(
+        "c2_answers",
+        Wild,
+        jg_c2_answers,
+        jg_c2_answers_d,
+        Flags(&C2_ANSWERS),
+        3,
+        Some("c2_home"),
+        Light(40)
+    ),
 ];
 
 /// 언덕의 첫 사건(`c2.ev.tracks` — `atlas::ev_key("tracks")`와 같은 글, 시험이 본다).
@@ -869,6 +890,9 @@ const C2_CREEK: [&str; 3] = [
     "c2.find.water.fish",
     "c2.find.water.rock",
 ];
+
+/// 본 답 셋(`endings::seen_key(1..=3)`와 같은 글 — 시험이 본다).
+const C2_ANSWERS: [&str; 3] = ["c2.end.seen.1", "c2.end.seen.2", "c2.end.seen.3"];
 
 /// 실뜨기가 열린 단계(2 = 1단계로 깼다). profile::key::knots_open(Mole)와 같은 문자열.
 pub const KNOTS_OPEN: &str = "knots.Mole";
@@ -1212,6 +1236,9 @@ mod tests {
         assert!(by_id("c2_together").unwrap().done(&p) && by_id("c2_hill").unwrap().done(&p));
         // 물가 숲(0369): 언덕이 끝나야 보이고, 나루의 밤이 끝나야 다섯 말뚝이 보인다.
         assert_eq!(C2_DRY, crate::atlas::ev_key("dry"));
+        for (i, k) in C2_ANSWERS.iter().enumerate() {
+            assert_eq!(*k, crate::endings::seen_key(i as u8 + 1));
+        }
         for (i, k) in crate::lore::DRY.iter().enumerate() {
             assert_eq!(C2_CREEK[i], find_key(READS[*k].id));
         }

@@ -1464,7 +1464,14 @@ const CLAM_EDGE: Color = Color::new(0.45, 0.30, 0.26, 1.0);
 /// 길머리의 선반(0374 — 물가 숲을 푼 뒤, `World::shelf_here`): 판자 곁의 낮은 나무 선반(다리 둘, 판 하나 — 판자와 같은
 /// 나무 빛깔)과 그 위의 조개 하나(미루의 선물, `regions.md` "선물 두 가지"). 지역을 풀수록 선반에 하나씩 놓인다 — 지금은
 /// 조개뿐. 조개 등에 이따금 반짝.
-pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: bool, cord: bool) {
+pub(super) fn draw_shelf(
+    feet: Vec2,
+    t: f32,
+    bell: Option<(Vec2, f32)>,
+    acorn: bool,
+    cord: bool,
+    smalls: &[crate::lore::Small],
+) {
     let c = feet.round();
     if let Some((hook, since)) = bell {
         draw_bell(hook, c.y, since);
@@ -1530,6 +1537,76 @@ pub(super) fn draw_shelf(feet: Vec2, t: f32, bell: Option<(Vec2, f32)>, acorn: b
                 draw_rectangle(l + 5.0 + i as f32, top + 3.0 + j as f32, 1.0, 1.0, col);
             }
         }
+    }
+    // 선반 앞 땅의 작은 것(E-2c, 0447 — `lore::smalls_on_shelf`): 판 앞, 끈 끝 바로 아래에 지역 차례로 왼쪽부터. 왼쪽 다리
+    // 바깥엔 라미(`Z`)가, 오른쪽엔 방울 기둥이 선다.
+    for (k, &small) in smalls.iter().enumerate() {
+        draw_shelf_small(small, vec2(l + 3.0 + 8.0 * k as f32, c.y + 7.0));
+    }
+}
+
+/// 선반 곁의 작은 것 하나 — 코드 대역(받은 그림이 오면 칸으로, 프롬프트 `docs/art/ch2-beyond-prompts.md` "맺음"). `foot` = 왼쪽 아래.
+/// 6×6 안의 불투명한 점 그림, 빛깔은 그 일의 것(라미의 노란 끈 · 모모의 방울 놋쇠 · 정원의 풀빛 …).
+fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
+    use crate::lore::Small;
+    const YELLOW: Color = Color::new(0.95, 0.80, 0.27, 1.0);
+    const YELLOW_DK: Color = Color::new(0.64, 0.49, 0.14, 1.0);
+    const PINK: Color = Color::new(0.95, 0.56, 0.66, 1.0);
+    const LEAF: Color = Color::new(0.38, 0.62, 0.27, 1.0);
+    const LEAF_DK: Color = Color::new(0.22, 0.42, 0.18, 1.0);
+    // 풀밭 위에서도 읽히는 밝은 연두(싹·풀 다발 — 둘레는 짙은 잎빛).
+    const SPROUT: Color = Color::new(0.74, 0.91, 0.44, 1.0);
+    const PETAL: Color = Color::new(0.98, 0.70, 0.32, 1.0);
+    const BRASS: Color = Color::new(0.86, 0.68, 0.30, 1.0);
+    const BRASS_DK: Color = Color::new(0.50, 0.36, 0.14, 1.0);
+    const RIBBON: Color = Color::new(0.82, 0.30, 0.28, 1.0);
+    const ROOT: Color = Color::new(0.55, 0.38, 0.23, 1.0);
+    const ROOT_LIT: Color = Color::new(0.74, 0.56, 0.36, 1.0);
+    const NUT: Color = Color::new(0.62, 0.42, 0.22, 1.0);
+    const NUT_DK: Color = Color::new(0.38, 0.24, 0.12, 1.0);
+    const STONE: Color = Color::new(0.52, 0.60, 0.66, 1.0);
+    const STONE_LIT: Color = Color::new(0.70, 0.78, 0.82, 1.0);
+    let rows: [&str; 6] = match small {
+        Small::YellowCord => ["......", ".yyyy.", "y....y", "y.dd.y", ".yddy.", "..yy.d"],
+        Small::Bloom => [".p.p..", "ppcpp.", ".ppp..", "..g...", ".gg.g.", "..ggg."],
+        Small::Petal => ["......", "......", ".oo...", "oOo.o.", ".o.oOo", "....o."],
+        Small::ChimePair => ["..r...", ".r.r..", "bb.bb.", "bBbbB.", "bbbbbb", ".k..k."],
+        Small::RootBit => ["......", "w.....", ".ww...", "..wWww", ".w...w", "w....."],
+        Small::Sprout => ["l...l.", "GlGlG.", "..G...", ".nnnn.", "nNNNNn", ".nnnn."],
+        Small::Herbs => ["l.G.l.", "GlGlG.", ".GtG..", ".lGl..", "lG.Gl.", "......"],
+        Small::Pebble => ["......", "......", ".ssss.", "sSSsss", "ssssss", ".ssss."],
+    };
+    let top = foot.y - rows.len() as f32;
+    for (j, row) in rows.iter().enumerate() {
+        for (i, ch) in row.chars().enumerate() {
+            let col = match ch {
+                'y' => YELLOW,
+                'd' => YELLOW_DK,
+                'p' => PINK,
+                'c' | 'O' => YELLOW,
+                'g' => LEAF,
+                'l' => SPROUT,
+                'G' => LEAF_DK,
+                'o' => PETAL,
+                'b' => BRASS,
+                'B' => BRASS_DK,
+                'k' => BRASS_DK,
+                'r' => RIBBON,
+                'w' => ROOT,
+                'W' => ROOT_LIT,
+                'n' => NUT_DK,
+                'N' => NUT,
+                't' => CORD_CREAM,
+                's' => STONE,
+                'S' => STONE_LIT,
+                _ => continue,
+            };
+            draw_rectangle(foot.x + i as f32, top + j as f32, 1.0, 1.0, col);
+        }
+    }
+    // 조약돌의 반짝.
+    if small == Small::Pebble {
+        draw_rectangle(foot.x + 2.0, top + 3.0, 1.0, 1.0, WHITE);
     }
 }
 

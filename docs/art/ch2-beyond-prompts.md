@@ -236,3 +236,38 @@ map puts it. At the right edge, beyond the pass, the paper is still blank, and a
 curved lines and one drifting flower seed) moves across that blank part. Seen from straight above, flat on a wooden
 table, with a small ink pot and a feather pen at one corner. No text, no letters. Aspect ratio 16:9.
 ```
+
+## 7. 맺음: 선반 앞의 작은 것 여덟 → `sprites/ending_small_v1.png` (E-2c, 0447)
+길머리 선반 앞 땅에 놓이는 것 — 지역마다 끝낸 고르는 일 하나에 하나(`lore::smalls_on_shelf`). 지금은 코드 대역(`render/wild.rs draw_shelf_small`, 6×6).
+새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만). **짧은 초록 풀 위에** 놓이니 초록을 큰 빛깔로 쓰지 않는다(싹·풀 다발은 밝은 연두 + 짙은 둘레).
+게임 칸은 16칸 한 줄(줍는 것 `loot.png`와 같은 크기) — 받으면 변환기 표에 한 줄 더하고 `draw_shelf_small`이 칸을 고른다.
+```
+Draw eight new small game items in EXACTLY the same pixel art style as the attached sprites (a cute top-down action
+game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors).
+The attached sprites are only a STYLE reference: do not redraw them.
+
+Keep them SIMPLE and BOLD: each item fits in a square about half as tall as the mole in the reference, at most 4 colors
+each, one bright highlight, NO thin lines. Make EVERY part at least 3 blocks thick.
+They lie on short green grass, so never use green as the main color of an item (items 6 and 7 use a very light
+lime green with a dark outline).
+Background: solid pure MAGENTA (#FF00FF). Two rows of four, well separated, no text, no shadows, no glow.
+Every item must be a COMPLETE closed shape with the dark outline all the way around it.
+1. A small loop of bright yellow string tied in a bow.
+2. A single pink flower with a short stem, lying on its side.
+3. Three loose orange-yellow petals in a little heap.
+4. Two tiny brass bells tied together with a short red ribbon.
+5. A short twisted piece of brown root.
+6. An acorn cup holding a tiny light-lime sprout with two leaves.
+7. A small bundle of seven different grass stems tied in the middle with cream string.
+8. A smooth rounded blue-grey river pebble with one white shine.
+```
+| 칸 | 무엇 | 끝낸 일(지역 — 표에서 앞의 것 하나) |
+|---|---|---|
+| 1 | 라미의 노란 끈 | 언덕 — 샛길 셋 |
+| 2 | 핀 꽃 한 송이 | 언덕 — 읽은 씨앗이 다 자람 |
+| 3 | 꽃잎 | 언덕 — 호박벌 꽃 그늘 |
+| 4 | 방울 짝 | 언덕 — 모모의 방울 |
+| 5 | 뿌리 조각 | 언덕 — 풀뿌리 굴 |
+| 6 | 깍정이에 든 싹 | 정원 — 토리의 씨앗(맡김) |
+| 7 | 풀 다발 | 정원 — 생태 조사 일곱 |
+| 8 | 조약돌 | 정원 — 숨은 물길 |

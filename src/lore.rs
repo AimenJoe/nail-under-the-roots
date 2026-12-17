@@ -621,6 +621,55 @@ pub fn shelf_at(site: usize, l: &Lore) -> bool {
     site == HEAD && l.stage("pillar") == Stage::Done
 }
 
+/// 선반 곁 땅에 놓인 작은 것(E-2c, 0447 — `docs/chapter-2/endings.md` 2 "선반"): 지역마다 끝낸 고르는 일(0354) 하나에 하나.
+/// 그림은 코드 대역(`render/wild.rs draw_shelf_small`) — 받은 그림이 오면 칸으로.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Small {
+    /// 언덕: 라미의 노란 끈(샛길 셋).
+    YellowCord,
+    /// 언덕: 읽은 씨앗에서 핀 꽃 한 송이.
+    Bloom,
+    /// 언덕: 호박벌 꽃 그늘의 꽃잎.
+    Petal,
+    /// 언덕: 모모의 방울 짝.
+    ChimePair,
+    /// 언덕: 풀뿌리 굴에서 주운 뿌리 조각.
+    RootBit,
+    /// 정원: 토리에게 맡긴 씨앗 — 도토리 깍정이에 든 싹.
+    Sprout,
+    /// 정원: 생태 조사 일곱 포기를 묶은 풀 다발.
+    Herbs,
+    /// 정원: 숨은 물길(도랑 → 못)의 매끈한 조약돌.
+    Pebble,
+}
+
+/// 선반 곁의 작은 것들(지역 차례 — 언덕·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2 "지역마다
+/// 고른 일 하나에 작은 것 하나"). 물가 숲·수관·바람 너머는 고르는 일을 만들 때 줄을 더한다. 선반이 서기 전엔 없다.
+pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
+    if !shelf_at(site, l) {
+        return Vec::new();
+    }
+    let hill = [
+        (l.paths >= 2, Small::YellowCord),
+        (
+            l.grow.iter().any(|&g| g >= crate::errands::GROW_FULL),
+            Small::Bloom,
+        ),
+        (l.bee, Small::Petal),
+        (l.charm >= 3, Small::ChimePair),
+        (l.cave, Small::RootBit),
+    ];
+    let garden = [
+        (l.lost >= 3, Small::Sprout),
+        (l.survey == crate::errands::SURVEY_ALL, Small::Herbs),
+        (l.drain, Small::Pebble),
+    ];
+    [&hill[..], &garden[..]]
+        .iter()
+        .filter_map(|region| region.iter().find(|(done, _)| *done).map(|(_, k)| *k))
+        .collect()
+}
+
 /// 라미의 판자(H-8 뒤): 길머리의 땅 층 글자 `E`에 선다.
 pub const BOARD_MARK: char = 'E';
 
@@ -916,6 +965,9 @@ pub struct Lore {
     beyond_home: bool,
     /// 어치의 도토리를 마을 텃밭에 심었다(0430 — 선반에서 사라진다).
     acorn_planted: bool,
+    /// 풀뿌리 굴을 한 번이라도 끝까지(`errands::CAVE_KEY`) · 숨은 물길을 찾았다(`errands::DRAIN_PATH`) — 선반의 작은 것(0447).
+    cave: bool,
+    drain: bool,
     daru_turn: bool,
 }
 
@@ -955,6 +1007,8 @@ impl Lore {
         l.garden_home = p.flag(GARDEN_HOME_KEY);
         l.beyond_home = p.flag(BEYOND_HOME_KEY);
         l.acorn_planted = p.flag(crate::garden::KEY_ACORN);
+        l.cave = p.count(crate::errands::CAVE_KEY) > 0;
+        l.drain = p.flag(&crate::atlas::path_key(crate::errands::DRAIN_PATH));
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
     }
@@ -1740,6 +1794,38 @@ mod tests {
         assert!(record_bridge_part(&mut p, 1));
         assert!(!record_bridge_part(&mut p, 1), "한 번");
         assert_eq!(Lore::of(&p).bridge_part(), 1);
+    }
+
+    /// 선반의 작은 것(E-2c, 0447): 선반이 선 뒤에만, 지역마다 끝낸 고르는 일 가운데 표에서 앞의 것 하나 — 언덕 다음 정원 차례.
+    #[test]
+    fn the_shelf_gets_one_small_thing_per_region_errand() {
+        let mut p = Profile::default();
+        p.add(crate::errands::CAVE_KEY, 1);
+        p.set(crate::errands::BEE_KEY);
+        assert!(smalls_on_shelf(HEAD, &Lore::of(&p)).is_empty(), "선반 전");
+        let pillar = ventures::get("pillar").unwrap();
+        ventures::start(&mut p, pillar);
+        ventures::finish(&mut p, pillar);
+        assert_eq!(
+            smalls_on_shelf(HEAD, &Lore::of(&p)),
+            vec![Small::Petal],
+            "꽃잎이 뿌리 조각보다 앞"
+        );
+        assert!(
+            smalls_on_shelf(BEYOND, &Lore::of(&p)).is_empty(),
+            "선반은 길머리에만"
+        );
+        p.set(&crate::atlas::path_key(crate::errands::DRAIN_PATH));
+        assert_eq!(
+            smalls_on_shelf(HEAD, &Lore::of(&p)),
+            vec![Small::Petal, Small::Pebble]
+        );
+        p.set(crate::errands::LOST_LEFT);
+        assert_eq!(
+            smalls_on_shelf(HEAD, &Lore::of(&p)),
+            vec![Small::Petal, Small::Sprout],
+            "정원도 하나만"
+        );
     }
 
     /// 맺음(E-1, 0441): 줄다리를 건너면 `home`이 시작되고, 길머리에 보리가 나와 선반엔 매듭 끈 — 보리·라미 누구든 E-1,

@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 191] = [
+pub const LIST: [Entry; 192] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1567,6 +1567,13 @@ pub const LIST: [Entry; 191] = [
         scenario: Scenario::Village,
         prep: Some(prep_c2_home_fire),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 맺음: 선반의 작은 것(E-2c)",
+        desc: "맺음을 다 본 기록(답 하나)에 고르는 일 둘을 끝낸 기록으로 길머리에서(0447) — 라미의 샛길 셋(언덕)·토리의 씨앗(정원). 선반 왼쪽 다리 바깥 땅에 노란 끈 고리와 깍정이에 든 싹이 지역 차례로 놓여 있다(코드 대역). 지역마다 끝낸 고르는 일 가운데 표에서 앞의 것 하나만. 확인: 둘이 조개·도토리·끈·방울과 겹치지 않고 따로 읽히는지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_shelf_smalls),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -2074,6 +2081,17 @@ fn prep_c2_home_fire(p: &mut crate::profile::Profile) {
     prep_c2_home_doing(p);
     p.set(crate::lore::BEYOND_HOME_KEY);
     hear_village_lines(p);
+}
+
+/// 선반의 작은 것(0447) 확인: 맺음을 본 기록(답 하나) + 라미의 샛길 셋·토리의 씨앗.
+fn prep_c2_shelf_smalls(p: &mut crate::profile::Profile) {
+    prep_c2_home_fire(p);
+    if let Some(v) = crate::ventures::get("home") {
+        crate::ventures::finish(p, v);
+    }
+    crate::endings::record_answer(p, 0);
+    p.set_count(crate::errands::PATHS_KEY, 2);
+    p.set(crate::errands::LOST_LEFT);
 }
 
 /// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.

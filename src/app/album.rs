@@ -1,6 +1,7 @@
 //! 앨범: 본 일러스트 고르기·크게 보기. 일러스트 뒤에 실의 기억 여섯(0273 A), 그 뒤에 이야기 조각(0273 C) —
 //! 칸은 그 조각의 그림, 크게 보면 조각 글(이야기 조각은 제목도). 맨 뒤는 이웃 등불 이야기(0304, 이웃 × 셋) —
-//! 칸은 그 이웃, 고르면 마을을 배경으로 그 장면을 대화창으로 다시 튼다.
+//! 칸은 그 이웃, 고르면 마을을 배경으로 그 장면을 대화창으로 다시 튼다. 끝 칸은 2장 맺음(E-2c, 0447) — 고르면 마을 저녁부터
+//! 다시 틀고 포포가 다시 묻는다(지금 기록으로 짓는다 — 그 뒤 더 들은 모닥불 이야기가 한마디에 들어간다).
 
 use super::*;
 
@@ -27,6 +28,8 @@ enum AlbumKind {
     Tale(Tr, Tr),
     /// 이웃 등불 이야기(이웃 번호, 단계).
     Lamp(usize, usize),
+    /// 2장 맺음(E-1b·E-2, 0447): 다시 틀면 다시 묻는다.
+    Ending,
 }
 
 impl App {
@@ -66,7 +69,14 @@ impl App {
                 kind: AlbumKind::Tale(tale.title, tale.text),
             };
         }
-        let l = (t - crate::tales::ALL.len()).min(LAMP_ITEMS - 1);
+        let l = t - crate::tales::ALL.len();
+        if l >= LAMP_ITEMS {
+            return AlbumItem {
+                illust: Some(Illust::BeyondBridge),
+                seen: crate::endings::answers_seen(&self.profile) > 0,
+                kind: AlbumKind::Ending,
+            };
+        }
         let (who, stage) = (l / 3, l % 3);
         AlbumItem {
             illust: None,
@@ -80,6 +90,7 @@ impl App {
             + crate::world::MEMORIES as usize
             + crate::tales::ALL.len()
             + LAMP_ITEMS
+            + 1
     }
 
     /// 들은 등불 이야기를 다시 튼다: 마을(이웃 모두 제자리, Naïl로 걷는 모습)을 배경으로, 끝나면 앨범으로.
@@ -99,10 +110,23 @@ impl App {
         self.scene = Scene::Cutscene;
     }
 
+    /// 2장 맺음을 다시 튼다(0447): 마을 저녁 모닥불부터 큰 나무 밑 포포의 물음까지 — 지금 기록의 조각으로, 고르면 답을 다시
+    /// 적는다(`App::answered` — `home`은 이미 끝나 있어 답과 본 답 깃발만). 등불 이야기처럼 Naïl로 걷는 마을을 배경으로.
+    fn replay_ending(&mut self) {
+        self.world = World::village(crate::village::State::of(&self.profile, Character::Mole));
+        self.tally = Tally::of(&self.world);
+        self.cutscene = Some(cutscene::beyond_home_fire(
+            &self.world,
+            &crate::endings::Epilogue::of(&self.profile),
+        ));
+        self.after_cutscene = AfterCut::Album;
+        self.scene = Scene::Cutscene;
+    }
+
     /// 크게 볼 수 있는 칸인가: 본 그림 칸(등불 이야기는 크게 보지 않고 다시 튼다).
     fn album_viewable(&self, i: usize) -> bool {
         let item = self.album_item(i);
-        item.seen && !matches!(item.kind, AlbumKind::Lamp(..))
+        item.seen && !matches!(item.kind, AlbumKind::Lamp(..) | AlbumKind::Ending)
     }
 
     /// 앨범: 5×2 칸에서 고르고, 본 그림은 크게(패닝·입자 그대로). 크게 보는 동안 좌우(위아래)로 본 그림을 넘기고(4차 QA),
@@ -175,6 +199,7 @@ impl App {
             let item = self.album_item(i);
             match item.kind {
                 AlbumKind::Lamp(who, stage) if item.seen => self.replay_lamp(who, stage),
+                AlbumKind::Ending if item.seen => self.replay_ending(),
                 _ if item.seen => self.album_view = Some(0.0),
                 _ => {}
             }
@@ -193,7 +218,7 @@ impl App {
             }
             // 실의 기억·이야기 조각은 그림 아래에 글(컷씬의 내레이션처럼 어두운 띠 위에). 이야기 조각은 제목이 한 줄 위에.
             let (title, text) = match item.kind {
-                AlbumKind::Illust | AlbumKind::Lamp(..) => (None, None),
+                AlbumKind::Illust | AlbumKind::Lamp(..) | AlbumKind::Ending => (None, None),
                 AlbumKind::Memory(text) => (None, Some(text)),
                 AlbumKind::Tale(title, text) => (Some(title), Some(text)),
             };
@@ -297,6 +322,29 @@ impl App {
                 // 그림이 일러스트와 겹치니 모서리 표시: 실의 기억은 흰 실, 이야기 조각은 펼친 책.
                 match item.kind {
                     AlbumKind::Illust | AlbumKind::Lamp(..) => {}
+                    // 맺음: 아래에 본 답의 점 셋(등불 이야기의 단계 점과 같은 꼴) + 오른쪽 위 꽃씨 하나.
+                    AlbumKind::Ending => {
+                        let seen = crate::endings::answers_seen(&self.profile);
+                        for k in 0..crate::endings::ANSWERS {
+                            let c = if k < seen { ui::ACCENT } else { ui::BORDER };
+                            ui.rect(
+                                Rect::new(
+                                    r.right() - 16.0 + f32::from(k) * 5.0,
+                                    r.bottom() - 5.0,
+                                    3.0,
+                                    3.0,
+                                ),
+                                c,
+                            );
+                        }
+                        let (fx, fy) = (r.right() - 7.0, r.y + 3.0);
+                        ui.rect(Rect::new(fx + 1.0, fy, 1.0, 3.0), ui::TEXT);
+                        ui.rect(Rect::new(fx, fy + 1.0, 3.0, 1.0), ui::TEXT);
+                        ui.rect(
+                            Rect::new(fx + 1.0, fy + 3.0, 1.0, 2.0),
+                            Color::new(0.62, 0.48, 0.30, 1.0),
+                        );
+                    }
                     AlbumKind::Memory(_) => {
                         ui.rect(Rect::new(r.right() - 7.0, r.y + 2.0, 5.0, 3.0), ui::TEXT);
                         ui.rect(

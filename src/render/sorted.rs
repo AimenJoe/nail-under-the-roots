@@ -780,6 +780,9 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 .is_some_and(|site| crate::lore::acorn_on_shelf(site, &w.adv.lore)),
             crate::lore::site_of(w.adv.region)
                 .is_some_and(|site| crate::lore::cord_on_shelf(site, &w.adv.lore)),
+            &crate::lore::site_of(w.adv.region)
+                .map(|site| crate::lore::smalls_on_shelf(site, &w.adv.lore))
+                .unwrap_or_default(),
         ),
         Drawable::BranchHeap(at, paid) => crate::render::wild::draw_branch_heap(at, paid),
         Drawable::Kit(k, at) => crate::render::wild::draw_kit(w, k, at),
