@@ -61,6 +61,9 @@ pub enum Illust {
     /// 2장 G-1(잊힌 정원 `trail` 첫머리, 0416): 풀에 묻힌 돌담 — 언덕의 풀·물가의 부들·수관의 덩굴이 뒤섞여 자라고, 담 밑에
     /// 빈 흙 자리 셋. 사람은 없다(대화는 그림 위에서). 그리는 곳은 M7 `trail` — 지금은 `LOADED`에만.
     GardenBuried,
+    /// 2장 B-8(바람 너머 `bridge` 끝, 0444): 줄다리 위의 황새 — 고개 너머 들판과 연기 한 줄, 다리 위를 지나는 두두의 날개
+    /// 그림자. 다리 위에 사람은 없다(대화는 그림 위에서).
+    BeyondBridge,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -105,7 +108,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 22] = [
+    pub const LOADED: [Illust; 23] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -128,6 +131,7 @@ impl Illust {
         Illust::StorkNest,
         Illust::WaterGate,
         Illust::GardenBuried,
+        Illust::BeyondBridge,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -178,6 +182,7 @@ impl Illust {
             Illust::StorkNest => ("stork_nest", still, 1.0, Fx::Leaves),
             Illust::WaterGate => ("water_gate", still, 1.0, Fx::Leaves),
             Illust::GardenBuried => ("garden_buried", still, 1.0, Fx::Spores),
+            Illust::BeyondBridge => ("beyond_bridge", still, 1.0, Fx::Leaves),
         };
         Spec {
             file,

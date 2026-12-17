@@ -102,6 +102,7 @@ AI_SCENES = [
     'stork_nest',   # 2장 H-6: 제 둥지를 부리로 푸는 황새 두두(0339)
     'water_gate',   # 2장 W-7: 물문 앞의 수달과 비버(물가 숲 `beaver` 끝)
     'garden_buried',   # 2장 G-1: 풀에 묻힌 돌담(잊힌 정원 `trail` 첫머리, 0416)
+    'beyond_bridge',   # 2장 B-8: 줄다리 위의 황새(바람 너머 `bridge` 끝, 0444)
 ]
 # 코드로 그리는 것.
 CODE_SCENES = {

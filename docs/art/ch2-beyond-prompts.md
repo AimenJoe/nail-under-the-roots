@@ -15,7 +15,7 @@
 | 4 | 줄에 걸린 여행자 셋(한 장, 3×3) | `sprites/ref/ref_redo_style.png` | `sprites/travelers_v1.png` | `neighbors_ai.py` 표 한 줄씩(32칸) |
 | 5 | 바람 너머의 것 — 큰 것 다섯 · 작은 것 여덟 | `sprites/ref/ref_hub_style.png` | `sprites/beyond_big_v1.png`·`beyond_small_v1.png` | 정원 `garden_ai.py`와 같은 틀(`beyond_ai.py`) |
 | 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` | `ai_illust.py` `AI_SCENES` |
-| 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` | 같음 — 받으면 `cutscene/beyond.rs bridge_end`의 그림 자리에 `Step::Illust` |
+| 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` — **받음(2026-12-17)** | 같음 — `cutscene/beyond.rs bridge_end`의 `Illust::BeyondBridge`(0444) |
 | 8 | 일러스트 `beyond_map` — 다 자란 지도(E-2 끝) | 없음 | `illust/beyond_map.png` | 같음 — 걷는 지도 그림(`render/atlas/paper.rs`)을 찍어 첨부로 줄 수 있다 |
 | — | 모모 · 콩이 · 수수 · 도토 · 라미 · 미루 · 까치 내외 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 

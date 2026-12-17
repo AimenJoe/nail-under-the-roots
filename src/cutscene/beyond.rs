@@ -346,43 +346,44 @@ pub fn bridge_head(w: &World) -> Cutscene {
     )
 }
 
-/// B-8(0440): 줄다리 위. 고개 너머가 보인다 — 큰 날개 그림자가 지나가고 딱, 한 번. "다녀올게".
-/// 그림 자리: 일러스트 "줄다리 위의 황새"가 오면 날개 그림자 다음에 `Step::Illust`로.
+/// B-8(0440 · 그림 0444): 줄다리 위. 일러스트 「줄다리 위의 황새」 — 고개 너머가 보이고, 큰 날개가 지나가고 딱, 한 번.
+/// "다녀올게". 콩이가 다리 앞에서 망설이는 데부터 다시 월드.
 pub fn bridge_end(w: &World) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Kongi, Momo, Nail, Popo, Rami};
+    // 일러스트 「줄다리 위의 황새」(0444) 위에서 고개 너머와 날개 — 그림이 날개 그림자를 그리고, 소리만 월드 큐로.
+    // 콩이가 다리 앞에서 망설이는 데부터는 다시 월드.
     let p = w.player.pos;
-    let beyond = p + vec2(96.0, -24.0);
-    scene(
-        w,
-        vec![
-            Beat::Do(Step::Face {
-                actor: 0,
-                dir: vec2(1.0, 0.0),
-            }),
-            pan(Some(beyond), 1.4),
-            n(|s| s.bridge_end_n1),
-            s(Nail, N, |s| s.bridge_end_1),
-            s(Popo, N, |s| s.bridge_end_2),
-            pan(Some(p), 0.8),
-            Beat::Do(Step::Cue {
-                cue: Cue::Wings,
-                at: p,
-            }),
-            Beat::Do(Step::Wait(1.5)),
-            n(|s| s.bridge_end_n2),
-            s(Momo, N, |s| s.bridge_end_3),
-            s(Rami, H, |s| s.bridge_end_4),
-            s(Popo, Wo, |s| s.bridge_end_5),
-            s(Rami, H, |s| s.bridge_end_6),
-            s(Popo, H, |s| s.bridge_end_7),
-            n(|s| s.bridge_end_n3),
-            s(Kongi, H, |s| s.bridge_end_8),
-            s(Popo, H, |s| s.bridge_end_9),
-            s(Nail, H, |s| s.bridge_end_10),
-            pan(None, 0.8),
-        ],
-    )
+    let beats = [Beat::Do(Step::Face {
+        actor: 0,
+        dir: vec2(1.0, 0.0),
+    })]
+    .into_iter()
+    .chain(super::cut_to(Some(Illust::BeyondBridge)).map(Beat::Do))
+    .chain([
+        n(|s| s.bridge_end_n1),
+        s(Nail, N, |s| s.bridge_end_1),
+        s(Popo, N, |s| s.bridge_end_2),
+        Beat::Do(Step::Cue {
+            cue: Cue::Wings,
+            at: p,
+        }),
+        n(|s| s.bridge_end_n2),
+        s(Momo, N, |s| s.bridge_end_3),
+        s(Rami, H, |s| s.bridge_end_4),
+        s(Popo, Wo, |s| s.bridge_end_5),
+        s(Rami, H, |s| s.bridge_end_6),
+        s(Popo, H, |s| s.bridge_end_7),
+    ])
+    .chain(super::cut_to(None).map(Beat::Do))
+    .chain([
+        n(|s| s.bridge_end_n3),
+        s(Kongi, H, |s| s.bridge_end_8),
+        s(Popo, H, |s| s.bridge_end_9),
+        s(Nail, H, |s| s.bridge_end_10),
+    ])
+    .collect();
+    scene(w, beats)
 }
 
 /// E-1 다녀왔습니다 — 길머리(0441): 방울이 울리고, 선반에 매듭 끈 한 토막이 더해져 있다. 보리 "원정대 — 아니다. 다들
@@ -548,6 +549,30 @@ const HOME_DUSK: f32 = 0.55;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-8(0444): 일러스트 「줄다리 위의 황새」 위에서 고개 너머와 날개 소리, 콩이 대목 전에 월드로 돌아온다.
+    #[test]
+    fn bridge_end_plays_over_the_bridge_illustration() {
+        let w = World::wild(crate::wild::PASS, None);
+        let c = bridge_end(&w);
+        let at = |f: &dyn Fn(&Step) -> bool| c.steps.iter().position(f);
+        let open = at(&|s| matches!(s, Step::Illust(Some(Illust::BeyondBridge)))).expect("그림");
+        let wings = at(&|s| {
+            matches!(
+                s,
+                Step::Cue {
+                    cue: Cue::Wings,
+                    ..
+                }
+            )
+        })
+        .expect("날개 소리");
+        let close = at(&|s| matches!(s, Step::Illust(None))).expect("월드로");
+        let kongi =
+            at(&|s| matches!(s, Step::Narrate(t) if i18n::tr(*t) == i18n::s().bridge_end_n3))
+                .expect("콩이 대목");
+        assert!(open < wings && wings < close && close < kongi);
+    }
 
     /// E-1 마을(0441): 저녁으로 내렸다가 끝엔 낮으로 — 마을엔 밤을 옮기는 틱이 없어 장면이 걷지 않으면 밤이 남는다.
     #[test]

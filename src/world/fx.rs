@@ -62,8 +62,6 @@ pub enum FxKind {
     },
     /// 화면을 휘는 충격 고리(0382, PoE의 화면 굽힘): 그림이 아니라 올리는 패스가 `r1`까지 퍼지는 고리 자리의 점을
     /// 통째로 민다(`render::shock`). 월드는 자리만 낸다 — `draw_fx`는 건너뛴다.
-    /// 큰 날개 그림자(0440 B-8): 하늘을 지나는 황새의 그림자가 땅을 가로지른다. 그림은 `render/fx.rs draw_wing_shadow`.
-    Wing,
     Shock {
         r1: f32,
     },
@@ -207,7 +205,7 @@ pub enum Cue {
     Bell,
     /// 풀린 조청 할배가 줄다리 한끝(`6`)에 가 앉는다(B-6 끝 → B-7, 0440 — `World::seat_warden`). 어두워진 동안 부른다.
     WardenSeat,
-    /// 큰 날개 그림자가 지나간다(B-8, 0440): 황새 모양 그림자가 `at` 곁을 서쪽에서 동쪽으로 가로지르고, 휙 + 딱 한 번.
+    /// 큰 날개가 지나가는 소리(B-8, 0440 → 0444): 휙 + 딱, 한 번. 그림자는 일러스트 「줄다리 위의 황새」가 그린다.
     Wings,
 }
 
@@ -456,7 +454,6 @@ impl World {
                         | FxKind::Flash
                         | FxKind::Wreck { .. }
                         | FxKind::Shock { .. }
-                        | FxKind::Wing
                         | FxKind::Sheet {
                             vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
                             ..
@@ -657,8 +654,6 @@ impl World {
                     f.vel.x = f.vel.x * 0.96 + phase.sin() * 14.0 * dt;
                     f.vel.y = (f.vel.y + 40.0 * dt).min(16.0);
                 }
-                // 날개 그림자(0440)는 곧게 같은 빠르기로 지나간다.
-                FxKind::Wing => {}
                 _ => f.vel *= 0.9,
             }
         }
@@ -844,17 +839,10 @@ impl World {
             Cue::NestGlint => self.nest_glint(at),
             Cue::Bell => self.ring_bell(),
             Cue::WardenSeat => self.seat_warden(),
+            // 날개 소리(B-8): 그림자는 일러스트(`Illust::BeyondBridge`)가 그린다 — 휙 + 딱, 한 번.
             Cue::Wings => {
                 self.juice.audio.play(sfx::Id::Dodge);
                 self.juice.audio.play(sfx::Id::BeatTick);
-                self.juice.fx.push(Fx {
-                    pos: at + vec2(-t::WING_SHADOW_RUN, t::WING_SHADOW_RISE),
-                    vel: vec2(t::WING_SHADOW_RUN * 2.0, -t::WING_SHADOW_RISE * 2.0)
-                        / t::WING_SHADOW_TIME,
-                    time: 0.0,
-                    dur: t::WING_SHADOW_TIME,
-                    kind: FxKind::Wing,
-                });
             }
             Cue::Gust => {
                 self.juice.audio.play(sfx::Id::Dodge);

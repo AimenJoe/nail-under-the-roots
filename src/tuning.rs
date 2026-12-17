@@ -1431,10 +1431,6 @@ pub const WARDEN_POST_R: f32 = 22.0;
 /// 줄다리(0440 — B-7·B-8): 풀린 할배가 앉은 다리 한끝(`6`) 이 안에 서면 B-7, 다리 맞은편 끝(`7`) 이 안에 서면 B-8.
 pub const BRIDGE_HEAD_R: f32 = 44.0;
 pub const BRIDGE_END_R: f32 = 28.0;
-/// B-8의 큰 날개 그림자: 지나는 시간(초), 지나는 자리에서 왼쪽으로 떨어져 시작하는 거리·아래에서 오르는 높이(px — 비스듬히 날아간다).
-pub const WING_SHADOW_TIME: f32 = 1.4;
-pub const WING_SHADOW_RUN: f32 = 190.0;
-pub const WING_SHADOW_RISE: f32 = 26.0;
 /// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
 pub const WIND_PERIOD: f32 = 6.0;
 pub const WIND_LULL: f32 = 2.0;
