@@ -591,7 +591,9 @@ strings! {
     // 언덕의 무기 셋(0358)
     w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
     w_rootcap, w_rootcap_desc, w_pincer, w_pincer_desc, w_reed, w_reed_desc, w_skip, w_skip_desc, w_mussel, w_mussel_desc,
+    w_sting, w_sting_desc, w_bough, w_bough_desc, w_samara, w_samara_desc, w_horn, w_horn_desc,
     cave_gift_rootcap, cave_gift_pincer, cave_gift_reed, cave_gift_skip, cave_gift_mussel,
+    cave_gift_sting, cave_gift_bough, cave_gift_samara, cave_gift_horn,
     // 콩이 플레이어블(0372)
     pick_kongi,
     act_dodge_kongi,

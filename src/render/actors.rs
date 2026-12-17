@@ -674,11 +674,39 @@ fn draw_burr(p: Vec2) {
     );
 }
 
+/// 단풍 씨앗(0458): 짙은 갈색 씨 한 알에 날개 하나 — 날개가 씨를 축으로 돈다(맴도는 동안은 천천히 보이게 `spin`으로).
+/// 불투명한 점 그림: 테두리 · 씨 · 날개(밝은 살구빛, 끝 한 점 더 밝게).
+fn draw_samara(pos: Vec2, spin: f32) {
+    let p = pos.round();
+    let a = spin * 14.0;
+    let d = Vec2::from_angle(a);
+    for k in 1..=5 {
+        let q = (p + d * k as f32).round();
+        let side = (q + vec2(-d.y, d.x)).round();
+        draw_rectangle(side.x, side.y, 1.0, 1.0, OUTLINE);
+        draw_rectangle(
+            q.x,
+            q.y,
+            1.0,
+            1.0,
+            if k == 5 { SAMARA_TIP } else { SAMARA_WING },
+        );
+    }
+    draw_circle(p.x, p.y, 2.0, OUTLINE);
+    draw_circle(p.x, p.y, 1.2, SAMARA_SEED);
+}
+
+const SAMARA_WING: Color = Color::new(0.90, 0.66, 0.36, 1.0);
+const SAMARA_TIP: Color = Color::new(0.98, 0.84, 0.56, 1.0);
+const SAMARA_SEED: Color = Color::new(0.46, 0.26, 0.14, 1.0);
+
 pub(super) fn draw_shot(s: &world::toss::Shot, alpha: f32) {
     let pos = lerp(s.prev, s.pos, alpha);
     let spin = (pos.x + pos.y) * 0.25;
     if s.strike.burr > 0.0 && s.splash <= 0.0 {
         draw_burr(pos);
+    } else if s.samara {
+        draw_samara(pos, s.spin);
     } else if s.stone {
         // 물수제비 돌(0452): 납작한 회색 강돌 — 옆으로 긴 타원에 윗면 빛 한 줄. 돌지 않고 수면을 스치듯 납작하게.
         let p = pos.round();

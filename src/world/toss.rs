@@ -24,6 +24,11 @@ pub struct Shot {
     /// 물수제비 돌(0452): 맞은 적에서 튀어 더 날 횟수(`SKIP_PASSES`), 납작한 돌 그림. 튄 적은 다시 안 친다(`id`로 표시).
     pub skip: u8,
     pub stone: bool,
+    /// 단풍 씨앗(0458): 닿는 거리 끝에서 한 번 느려져 `SAMARA_HOVER`초 떠 있다(`hovered`). 날개 씨앗 그림.
+    pub samara: bool,
+    pub hovered: bool,
+    /// 난 시간(그림의 도는 날개).
+    pub spin: f32,
     /// 맞을 때 쓸 타격(모양·번호는 맞는 순간 정한다).
     pub strike: Strike,
     /// 날아가는 동안 그물·고치·매듭·부술 것에 쓰는 번호(같은 탄이 같은 것을 두 번 치지 않게).
@@ -89,6 +94,8 @@ pub(crate) const ACORN: Color = Color::new(0.78, 0.52, 0.26, 1.0);
 pub(crate) const THORN_GREEN: Color = Color::new(0.42, 0.62, 0.30, 1.0);
 /// 물수제비 돌이 튀는 자리의 물보라 고리(0452).
 const SKIP_SPLASH: Color = Color::new(0.80, 0.90, 0.96, 1.0);
+/// 단풍 씨앗이 멈춰 떠오르는 자리의 작은 고리(0458) — 씨앗 날개의 밝은 빛.
+const SAMARA_GLINT: Color = Color::new(0.98, 0.80, 0.46, 1.0);
 
 impl World {
     /// 플레이어가 이번 틱에 내놓은 탄·묻은 도토리를 받는다.
@@ -107,6 +114,7 @@ impl World {
                     seed,
                     skip,
                     stone,
+                    samara,
                     mut strike,
                 } => {
                     let id = self.toss.id();
@@ -125,6 +133,9 @@ impl World {
                         seed,
                         skip,
                         stone,
+                        samara,
+                        hovered: false,
+                        spin: 0.0,
                         strike,
                         id,
                     });
@@ -249,6 +260,7 @@ impl World {
     /// 탄 한 틱: 움직이고, 벽·적·그물·고치·부술 것·매듭에 닿는지. 계속 날면 true.
     fn fly(&mut self, s: &mut Shot, dt: f32, deaths: &mut Vec<(Vec2, Kind)>) -> bool {
         let step = s.vel * dt;
+        s.spin += dt;
         s.prev = s.pos;
         s.pos += step;
         s.left -= step.length();
@@ -275,6 +287,16 @@ impl World {
             }
         });
         if !(enemy || wall || stopped || s.left <= 0.0) {
+            return true;
+        }
+        // 단풍 씨앗(0458): 닿는 거리 끝에서 한 번 — 벽·적·부술 것이 아니면 느려져 떠 있다(`SAMARA_DRIFT`로 `SAMARA_HOVER`초).
+        if s.samara && !s.hovered && !(enemy || wall || stopped) {
+            s.hovered = true;
+            s.vel = dir * t::SAMARA_DRIFT;
+            s.left = t::SAMARA_DRIFT * t::SAMARA_HOVER;
+            self.juice
+                .fx
+                .push(ring(s.pos, 1.5, 5.0, 0.16, SAMARA_GLINT));
             return true;
         }
         // 물수제비 돌(0452): 적에 맞으면 그 적을 치고(번호 = 탄의 `id`라 다시 안 맞는다) 튀어 계속 난다.
@@ -340,6 +362,9 @@ impl World {
                     seed: false,
                     skip: 0,
                     stone: false,
+                    samara: false,
+                    hovered: false,
+                    spin: 0.0,
                     strike: Strike {
                         damage: 1 + self.player.stats.damage,
                         knockback: 60.0,
@@ -946,6 +971,113 @@ mod tests {
             let mut deaths = Vec::new();
             w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
             assert_eq!(w.enemies[e].launched > 0.0, slides, "무기 {weapon}");
+        }
+    }
+
+    /// 단풍 씨앗(0458): 아무것도 안 맞히면 닿는 거리 끝에서 떠 있다가(도토리는 사라진다), 그 자리로 온 적을 맞힌다.
+    /// 떠 있는 시간이 지나면 사라진다.
+    #[test]
+    fn samara_hovers_at_reach_end_and_catches_what_comes() {
+        for (weapon, hovers) in [
+            (crate::equipment::SAMARA, true),
+            (crate::equipment::ACORN, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Doto, weapon);
+            w.tick(&press());
+            run(&mut w, &Actions::default(), 45);
+            assert_eq!(!w.toss.shots.is_empty(), hovers, "무기 {weapon}");
+            if !hovers {
+                continue;
+            }
+            assert!(w.toss.shots[0].hovered);
+            assert!(w.toss.shots[0].vel.length() <= t::SAMARA_DRIFT + 1e-3);
+            // 떠 있는 자리로 적이 온다 → 맞고 씨앗은 진다.
+            let at = w.toss.shots[0].pos;
+            let off = at - w.player.pos;
+            let e = dummy(&mut w, off);
+            run(&mut w, &Actions::default(), 3);
+            assert!(w.enemies[e].hp < 99, "떠 있는 씨앗에 맞는다");
+            assert!(w.toss.shots.is_empty());
+        }
+        // 아무도 안 오면 떠 있는 시간 뒤에 사라진다.
+        let mut w = doto();
+        arm(&mut w, Character::Doto, crate::equipment::SAMARA);
+        w.tick(&press());
+        run(&mut w, &Actions::default(), 45);
+        assert!(!w.toss.shots.is_empty());
+        run(
+            &mut w,
+            &Actions::default(),
+            (t::SAMARA_HOVER / t::TICK_DT) as usize + 10,
+        );
+        assert!(w.toss.shots.is_empty());
+    }
+
+    /// 말벌 침 발톱(0458): 적이 보는 쪽의 반대(등)에서 친 타는 두 배, 앞에서는 그대로. 기본 발톱은 어디서든 같다.
+    #[test]
+    fn the_sting_doubles_a_hit_from_behind() {
+        for (weapon, rear_mul) in [
+            (crate::equipment::STING, t::STING_REAR_MUL),
+            (crate::equipment::Character::Mole.starting_weapon(), 1),
+        ] {
+            let mut dealt = Vec::new();
+            for look in [vec2(-1.0, 0.0), vec2(1.0, 0.0)] {
+                let mut w = doto();
+                arm(&mut w, Character::Mole, weapon);
+                let e = dummy(&mut w, vec2(14.0, 0.0));
+                // 플레이어는 왼쪽: 적이 왼쪽을 보면 앞, 오른쪽을 보면 등.
+                w.enemies[e].facing = look;
+                let s = w.player.hit_strike_for_test(0, vec2(1.0, 0.0));
+                let mut deaths = Vec::new();
+                w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+                dealt.push(99 - w.enemies[e].hp);
+            }
+            assert!(dealt[0] > 0, "무기 {weapon}");
+            assert_eq!(dealt[1], dealt[0] * rear_mul, "무기 {weapon}: {dealt:?}");
+        }
+    }
+
+    /// 휘는 가지 각반(0458): 차기가 맞으면 맞은 적의 반대쪽으로 튕겨 물러난다(마무리는 더 멀리). 다른 각반은 그 자리에 선다.
+    #[test]
+    fn the_bough_kick_rebounds_off_the_foe() {
+        for (weapon, idx, speed) in [
+            (crate::equipment::BOUGH, 0, t::REBOUND_SPEED),
+            (crate::equipment::BOUGH, 2, t::REBOUND_FINISH),
+            (crate::equipment::Character::Momo.starting_weapon(), 0, 0.0),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Momo, weapon);
+            dummy(&mut w, vec2(14.0, 0.0));
+            let s = w.player.hit_strike_for_test(idx, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            let v = w.player.vel;
+            assert!(
+                (v.length() - speed).abs() < 1e-3,
+                "무기 {weapon} {idx}: {v}"
+            );
+            assert!(speed == 0.0 || v.x < 0.0, "적의 반대쪽으로: {v}");
+        }
+    }
+
+    /// 하늘소 뿔 투구(0458): 마무리가 맞힌 적은 콩이의 등 뒤로 넘어간다. 나무껍질 투구의 마무리는 앞으로 민다.
+    #[test]
+    fn the_horn_finisher_tosses_the_foe_behind() {
+        for (weapon, behind) in [
+            (crate::equipment::HORN, true),
+            (crate::equipment::BARK, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Kongi, weapon);
+            let e = dummy(&mut w, vec2(14.0, 0.0));
+            let s = w.player.hit_strike_for_test(2, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            w.player.vel = Vec2::ZERO;
+            run(&mut w, &Actions::default(), 30);
+            let x = w.enemies[e].pos.x - w.player.pos.x;
+            assert_eq!(x < 0.0, behind, "무기 {weapon}: {x}");
         }
     }
 }

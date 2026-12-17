@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// 말벌 침이 등을 친 자리의 노란 불똥(0458) — 말벌의 노랑.
+const STING_SPARK: Color = Color::new(1.0, 0.86, 0.30, 1.0);
+
 /// 맞혔을 때의 손맛(0168): 멈춤·흔들림, 맞힌 쪽으로 카메라 킥(박자·딱 맞춤이면 조금 더), 강공격은 번쩍.
 pub(super) fn strike_feel(feel: &mut Feel, player: &Player, s: &Strike, dir: Vec2) {
     feel.add_hitstop(s.hitstop);
@@ -263,6 +266,9 @@ impl World {
                 );
             let launch = (!ranged && self.character.def().launch && big) || slide;
             let pull = knack == crate::moveset::Knack::Pull && big;
+            // 수관 굴의 무기(0458): 하늘소 뿔 투구는 마무리·강타가 등 뒤로 넘기고, 말벌 침 발톱은 등을 친 타가 세다.
+            let toss = knack == crate::moveset::Knack::Toss && big;
+            let rear_knack = knack == crate::moveset::Knack::Rear;
             // 2장 T3: 손 타격이 처음 맞힌 자리 — 곁의 동행이 이어 찬다.
             let mut first_hit: Option<Vec2> = None;
             for e in &mut self.enemies {
@@ -276,6 +282,16 @@ impl World {
                 let mut hit = s;
                 if sneak {
                     hit.damage *= t::SNEAK_MUL;
+                }
+                // 말벌 침(0458): 적이 보는 쪽의 반대에서 — 하늘소는 제 뒤 판정이 이미 세게 받으니 겹치지 않게 뺀다.
+                let stung = rear_knack
+                    && e.kind != Kind::Longhorn
+                    && e.facing
+                        .normalize_or_zero()
+                        .dot((origin - e.pos).normalize_or_zero())
+                        < t::LONGHORN_REAR_COS;
+                if stung {
+                    hit.damage *= t::STING_REAR_MUL;
                 }
                 // 닿나·튕기나·얼마나 밀리나는 적이 정한다(0170 R10). 월드는 결과로 연출·통계만.
                 let dir = match e.receive(&hit, origin, facing) {
@@ -326,6 +342,9 @@ impl World {
                                 0.35,
                             );
                         }
+                        if stung {
+                            puff(&mut self.juice.fx, e.pos, 5, STING_SPARK, 16.0, 0.3);
+                        }
                         dir
                     }
                 };
@@ -358,6 +377,19 @@ impl World {
                 }
                 if pull && e.alive {
                     e.pull_toward(origin, t::PLAYER_RADIUS + t::PINCER_STOP);
+                }
+                // 몸끼리는 지나가지 못하니 머리 너머로 넘긴다: 콩이 등 뒤 바로 곁에 내려놓고 그쪽으로 민다.
+                // 등 뒤가 벽이면 넘기지 않는다(그냥 앞으로 밀린다).
+                if toss && e.alive && !e.is_boss() {
+                    let back = (origin - e.pos).normalize_or(-facing);
+                    let land = origin + back * (t::PLAYER_RADIUS + e.radius() + t::HORN_TOSS_GAP);
+                    if !self.room.is_solid(land, e.radius()) {
+                        puff(&mut self.juice.fx, e.pos, 4, DIRT, 14.0, 0.3);
+                        e.pos = land;
+                        e.prev_pos = land;
+                        e.vel = back * e.vel.length() * t::HORN_TOSS_KEEP;
+                        puff(&mut self.juice.fx, land, 4, DIRT, 14.0, 0.3);
+                    }
                 }
                 if s.finisher {
                     self.stats.finisher_hits += 1;
@@ -412,6 +444,21 @@ impl World {
             if hit_any && !ranged {
                 // 맞히면 전진이 멈춘다(0168): 빗나감과 맞힘이 손에서 다르다.
                 self.player.vel = Vec2::ZERO;
+                // 휘는 가지 각반(0458): 차기가 맞으면 처음 맞은 적의 반대쪽으로 튕겨 물러난다.
+                if knack == crate::moveset::Knack::Rebound
+                    && matches!(
+                        s.kind,
+                        crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+                    )
+                {
+                    let away = first_hit.map_or(-facing, |at| (origin - at).normalize_or(-facing));
+                    let speed = if big {
+                        t::REBOUND_FINISH
+                    } else {
+                        t::REBOUND_SPEED
+                    };
+                    self.player.vel = away * speed;
+                }
             }
             if let Some(at) = first_hit {
                 self.together_on_hit(at, self.player.on_beat);

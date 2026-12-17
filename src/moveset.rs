@@ -96,6 +96,14 @@ pub enum Knack {
     Slide,
     /// 물수제비 돌: 탄이 처음 맞은 적에서 튀어 멈추지 않고 날아가 다음 적을 친다(`SKIP_PASSES`번).
     Skip,
+    /// 말벌 침 발톱(0458): 적이 보는 쪽의 반대(등)에서 친 손 타격은 `STING_REAR_MUL`배.
+    Rear,
+    /// 휘는 가지 각반(0458): 차기가 맞으면 플레이어가 맞은 쪽 반대로 튕겨 물러난다(`REBOUND_*`) — 치고 빠지기.
+    Rebound,
+    /// 단풍 씨앗(0458): 탄이 닿는 거리 끝에서 맴돌며 떠 있다(`SAMARA_*`).
+    Hover,
+    /// 하늘소 뿔 투구(0458): 마무리·강타가 맞은 적을 머리 너머 등 뒤로 넘긴다(보스 빼고, 등 뒤가 벽이면 그냥 민다 — `HORN_TOSS_GAP`·`HORN_TOSS_KEEP`).
+    Toss,
 }
 
 impl Moveset {
@@ -1635,4 +1643,190 @@ pub static ROOTCAP: Moveset = Moveset {
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
     knack: Knack::None,
+};
+
+// 수관 굴의 무기 넷(0458) — 나무 속 굴(`errands::CANOPY_CAVE_KEY`)을 그 캐릭터로 처음 끝까지. 굴에서 만나는 것들의 몸에서.
+
+/// Naïl 말벌 침 발톱: 가늘고 날카롭다 — 기본 발톱과 같은 3연타에, 적이 보는 쪽의 반대(등)에서 친 타는 두 배(`Knack::Rear`).
+/// 돌진·찌르기 틈에 등 뒤로 돌아 들어가는 손. 마무리는 조금 짧다(침).
+pub static STING: Moveset = Moveset {
+    hits: &[
+        claw(0),
+        claw(1),
+        Hit {
+            range: t::CLAW_RANGE - 1.0,
+            ..claw(2)
+        },
+    ],
+    combo_window: t::CLAW_COMBO_WINDOW,
+    move_factor: t::CLAW_MOVE_FACTOR,
+    mark: Color::new(1.0, 0.86, 0.30, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Rear,
+};
+
+/// 모모 휘는 가지 각반: 가지의 탄력 — 깊이 뛰어들어 차고, 맞으면 튕겨 물러난다(`Knack::Rebound`). 물러나니 덜 밀고 오래 세운다.
+pub static BOUGH: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.11,
+            active: (0.02, 0.07),
+            knockback: 60.0,
+            stun: 0.2,
+            range: 15.6,
+            lunge: 40.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.12,
+            active: (0.03, 0.08),
+            knockback: 70.0,
+            stun: 0.22,
+            range: 16.8,
+            lunge: 46.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.26,
+            active: (0.10, 0.17),
+            recovery: 0.10,
+            damage: 2,
+            knockback: 240.0,
+            stun: 0.52,
+            hitstop: 0.14,
+            shake: 0.5,
+            range: 20.4,
+            lunge: 34.0,
+            dodge_cancel_after: 0.17,
+            ..BASE
+        },
+    ],
+    combo_window: 0.30,
+    move_factor: 0.5,
+    mark: Color::new(0.62, 0.78, 0.40, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Rebound,
+};
+
+/// 날개 달린 단풍 씨앗 하나.
+const fn samara(count: u8, spread: f32) -> Throw {
+    Throw::Shot {
+        count,
+        spread,
+        speed: t::SAMARA_SPEED,
+        reach: t::SAMARA_REACH,
+        radius: t::SAMARA_RADIUS,
+        splash: 0.0,
+        bounce: 0,
+        split: 0,
+        thorns: false,
+        seed: false,
+    }
+}
+
+/// 도토 단풍 씨앗: 도토리 틀의 3타(셋째는 둘)인데 느리고 조금 짧게 날아, 끝에서 맴돌며 떠 있다(`Knack::Hover`) — 지나가는
+/// 적이 걸린다. 길목에 뿌려 두는 손.
+pub static SAMARA: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 40.0,
+            stun: 0.16,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: samara(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 45.0,
+            stun: 0.16,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: samara(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.24,
+            active: (0.07, 0.14),
+            recovery: 0.10,
+            knockback: 90.0,
+            stun: 0.3,
+            hitstop: 0.07,
+            shake: 0.2,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            dodge_cancel_after: 0.14,
+            throw: samara(2, t::ACORN_FAN_SPREAD),
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.65,
+    mark: Color::new(0.92, 0.66, 0.36, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_THROW,
+    knack: Knack::Hover,
+};
+
+/// 콩이 하늘소 뿔 투구: 굽은 뿔 둘 — 나무껍질 투구 틀의 3연타인데, 마무리·강타가 맞은 적을 머리 너머 등 뒤로 넘긴다
+/// (`Knack::Toss`). 앞을 비우고 무리를 가른다. 마무리는 등딱지도 연다.
+pub static HORN: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 110.0,
+            stun: 0.2,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 15.6,
+            lunge: 56.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 120.0,
+            stun: 0.22,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 16.8,
+            lunge: 60.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.29,
+            active: (0.10, 0.18),
+            recovery: 0.14,
+            damage: 3,
+            knockback: 320.0,
+            stun: 0.6,
+            hitstop: 0.16,
+            shake: 0.6,
+            range: 19.2,
+            lunge: 84.0,
+            dodge_cancel_after: 0.18,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.45,
+    mark: Color::new(0.40, 0.30, 0.24, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Toss,
 };

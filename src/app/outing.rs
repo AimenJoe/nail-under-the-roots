@@ -702,11 +702,12 @@ impl App {
         if self.recording() {
             self.save_profile();
         }
-        // 지역의 무기(0358·0452): 언덕은 `hill_weapon`, 물가 숲은 `water_weapon`.
+        // 지역의 무기(0358·0452·0458): 언덕은 `hill_weapon`, 물가 숲은 `water_weapon`, 수관은 `canopy_weapon`.
         let kind = self.world.character.weapon_kind();
         let weapon = match key {
             crate::errands::CAVE_KEY => crate::equipment::hill_weapon(kind),
             crate::errands::WATER_CAVE_KEY => Some(crate::equipment::water_weapon(kind)),
+            crate::errands::CANOPY_CAVE_KEY => Some(crate::equipment::canopy_weapon(kind)),
             _ => None,
         };
         let gift = weapon.filter(|&w| {

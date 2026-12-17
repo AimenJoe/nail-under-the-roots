@@ -143,8 +143,13 @@ pub const PINCER: usize = 24;
 pub const REED: usize = 25;
 pub const SKIP: usize = 26;
 pub const MUSSEL: usize = 27;
+/// 수관 굴의 무기 넷(0458) — `canopy_weapon`.
+pub const STING: usize = 28;
+pub const BOUGH: usize = 29;
+pub const SAMARA: usize = 30;
+pub const HORN: usize = 31;
 
-pub static WEAPONS: [Weapon; 28] = [
+pub static WEAPONS: [Weapon; 32] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -404,6 +409,43 @@ pub static WEAPONS: [Weapon; 28] = [
         key: Some("weapon.mussel"),
         found_on_road: false,
     },
+    // 수관 굴의 무기 넷(0458) — `canopy_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_sting,
+        desc: |s| s.w_sting_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::STING,
+        color: Color::new(0.96, 0.80, 0.26, 1.0),
+        key: Some("weapon.sting"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_bough,
+        desc: |s| s.w_bough_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::BOUGH,
+        color: Color::new(0.58, 0.44, 0.28, 1.0),
+        key: Some("weapon.bough"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_samara,
+        desc: |s| s.w_samara_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::SAMARA,
+        color: Color::new(0.90, 0.62, 0.32, 1.0),
+        key: Some("weapon.samara"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_horn,
+        desc: |s| s.w_horn_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::HORN,
+        color: Color::new(0.30, 0.24, 0.22, 1.0),
+        key: Some("weapon.horn"),
+        found_on_road: false,
+    },
 ];
 
 /// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
@@ -424,6 +466,16 @@ pub fn water_weapon(kind: WeaponKind) -> usize {
         WeaponKind::Kick => REED,
         WeaponKind::Acorn => SKIP,
         WeaponKind::Bash => MUSSEL,
+    }
+}
+
+/// 수관의 무기(0458): 나무 속 굴(`errands::CANOPY_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn canopy_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => STING,
+        WeaponKind::Kick => BOUGH,
+        WeaponKind::Acorn => SAMARA,
+        WeaponKind::Bash => HORN,
     }
 }
 
@@ -1134,6 +1186,7 @@ mod tests {
             for w in [
                 hill_weapon(d.weapon_kind).expect("언덕 무기는 넷 다(0452)"),
                 water_weapon(d.weapon_kind),
+                canopy_weapon(d.weapon_kind),
             ] {
                 assert!(seen.insert(w), "지역 무기는 겹치지 않는다");
                 let w = &WEAPONS[w];
@@ -1154,6 +1207,16 @@ mod tests {
         assert_eq!(moveset::PINCER.knack, moveset::Knack::Pull);
         assert_eq!(moveset::SKIP.knack, moveset::Knack::Skip);
         assert_eq!(moveset::MUSSEL.knack, moveset::Knack::Slide);
+        // 수관(0458): 솜씨 넷, 가지 각반은 맞고 물러나니 덜 밀고 오래 세운다, 단풍 씨앗은 도토리보다 느리고 짧다.
+        assert_eq!(moveset::STING.knack, moveset::Knack::Rear);
+        assert_eq!(moveset::BOUGH.knack, moveset::Knack::Rebound);
+        assert_eq!(moveset::SAMARA.knack, moveset::Knack::Hover);
+        assert_eq!(moveset::HORN.knack, moveset::Knack::Toss);
+        for (b, k) in moveset::BOUGH.hits.iter().zip(moveset::KICKS.hits) {
+            assert!(b.knockback < k.knockback && b.stun > k.stun);
+        }
+        assert!(crate::tuning::SAMARA_SPEED < crate::tuning::ACORN_SPEED);
+        assert!(crate::tuning::SAMARA_REACH < crate::tuning::ACORN_REACH);
     }
 
     /// 캐릭터의 첫 무기는 그 캐릭터가 쓰는 종류다(0056).

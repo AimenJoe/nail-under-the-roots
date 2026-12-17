@@ -507,6 +507,10 @@ pub fn cave_back(w: &World, region: usize, first: bool, gift: Option<usize>) -> 
             eq::REED => |s| s.cave_gift_reed,
             eq::SKIP => |s| s.cave_gift_skip,
             eq::MUSSEL => |s| s.cave_gift_mussel,
+            eq::STING => |s| s.cave_gift_sting,
+            eq::BOUGH => |s| s.cave_gift_bough,
+            eq::SAMARA => |s| s.cave_gift_samara,
+            eq::HORN => |s| s.cave_gift_horn,
             _ => |s| s.cave_gift_twig,
         };
         beats.push(s(Speaker::Popo, Face::Happy, line));
@@ -598,6 +602,10 @@ mod tests {
             crate::equipment::REED,
             crate::equipment::SKIP,
             crate::equipment::MUSSEL,
+            crate::equipment::STING,
+            crate::equipment::BOUGH,
+            crate::equipment::SAMARA,
+            crate::equipment::HORN,
         ] {
             w.inv.gifts.clear();
             let c = cave_back(&w, crate::wild::WATERWOOD, false, Some(g));

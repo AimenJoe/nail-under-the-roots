@@ -1045,6 +1045,22 @@ pub const SKIP_REACH_KEEP: f32 = 0.8;
 pub const SKIP_SPEED: f32 = 300.0;
 pub const SKIP_REACH: f32 = 124.0;
 pub const SKIP_RADIUS: f32 = 3.0;
+/// 수관 굴의 무기(0458). 말벌 침 발톱(Naïl): 적이 보는 쪽의 반대에서 친 손 타격은 `STING_REAR_MUL`배(하늘소의 뒤 판정
+/// `LONGHORN_REAR_COS`와 같은 넓이 — 하늘소에게는 겹치지 않고 한 번만).
+pub const STING_REAR_MUL: i32 = 2;
+/// 휘는 가지 각반(모모): 차기가 맞으면 맞은 쪽 반대로 튕겨 물러난다 — 이음 타 · 마무리·강타(px/s, 넉백 마찰로 선다).
+pub const REBOUND_SPEED: f32 = 130.0;
+pub const REBOUND_FINISH: f32 = 210.0;
+/// 단풍 씨앗(도토): 느리게 날아 닿는 거리 끝에서 `SAMARA_DRIFT`px/s로 `SAMARA_HOVER`초 떠 있다 — 그동안 닿는 첫 적을 친다.
+pub const SAMARA_SPEED: f32 = 200.0;
+pub const SAMARA_REACH: f32 = 92.0;
+pub const SAMARA_RADIUS: f32 = 3.5;
+pub const SAMARA_DRIFT: f32 = 10.0;
+pub const SAMARA_HOVER: f32 = 2.4;
+/// 하늘소 뿔 투구(콩이): 마무리·강타가 맞은 적을 머리 너머 등 뒤로 넘긴다 — 콩이 몸 뒤 이만큼 떨어진 자리에 내려놓고,
+/// 미는 속도는 이만큼 남겨 등 뒤 쪽으로.
+pub const HORN_TOSS_GAP: f32 = 2.0;
+pub const HORN_TOSS_KEEP: f32 = 0.9;
 /// 뒤로 뛰기(회피): 시간·거리·높이. 서 있으면 겨눈 쪽 반대로, 움직이면 그쪽으로. 공중에서는 안 맞는다.
 pub const BACKLEAP_TIME: f32 = 0.32;
 pub const BACKLEAP_DIST: f32 = 62.0;

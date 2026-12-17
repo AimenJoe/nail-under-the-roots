@@ -11,6 +11,7 @@
 |---|---|---|---|
 | H6 | 주인 장신구 다섯 | `charm_h6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
 | G6 | 지역 무기 다섯 | `gear_g6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
+| G7 | 수관 굴의 무기 넷(0458) | `gear_g7_v1.png` | `ref/ref_hub_style.png`(마젠타) + 받은 G6 원본 `gear_g6_v1.png`(같은 크기로 맞추게) |
 
 ## 정한 것(생김새 — 효과 수치는 만들 때)
 - 주인 장신구: 효과는 systems S7 출발안 그대로. 생김새만 여기서 정한다.
@@ -60,3 +61,24 @@ IMPORTANT: draw ONLY the objects. No heads, no legs, no characters, no ground.
 5. Skipping stone: one flat oval grey river stone seen at a slight angle so it looks like a thick disk, smooth, with one pale highlight across the top.
 ```
 - 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 23~27(**넣음 0452** — 풀뿌리 투구 23·가재 집게 24·갈대 각반 25·물수제비 돌 26·말조개 투구 27), `art::GEAR_H`.
+
+## G7 — 수관 굴의 무기 넷(마젠타 판, 0458)
+나무 속 굴(수관, `errands::CANOPY_CAVE_KEY`) 첫 완주 — Naïl **말벌 침 발톱**(등 뒤에서 치면 두 배) · 모모 **휘는 가지 각반**(차면 튕겨 물러난다) · 도토 **단풍 씨앗**(끝에서 떠 있다) · 콩이 **하늘소 뿔 투구**(마무리가 등 뒤로 넘긴다). 그 굴에서 만나는 것들(말벌·하늘소·수관의 가지와 씨앗)의 몸에서.
+분홍·빨강·보라가 든 물건이 없어 G6처럼 마젠타 바탕(단풍 씨앗은 붉은 단풍 대신 주황 갈색, 하늘소는 검정 대신 짙은 밤색으로 적었다 — 어두운 외곽선과 갈리게).
+```
+Draw four new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is ONE small piece of gear for a little forest animal. The four must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink, red or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, four items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No heads, no legs, no paws, no insects, no characters, no ground.
+1. Wasp-sting claws: three short thick curved claws side by side, pointing up and to the right, each one striped in bright yellow and dark brown bands, the middle claw ending in one long sharp dark sting tip.
+2. Springy bough leggings: one short tube made of a thick brown bark branch bent round into a ring and wrapped twice, with one fresh green leaf tied on the front and one short springy twig curling out of the top.
+3. Maple seed: one maple "helicopter" seed: a round fat orange-tan seed at the bottom-left with ONE long wide wing sweeping up to the right, the wing lighter tan with three thick darker veins.
+4. Longhorn-beetle helmet: a small round dome helmet seen from the side, front pointing right, glossy dark chestnut-brown with a few thick pale-cream spots, and two long thick curved horns rising from the front and sweeping back over the top, each horn made of four or five chunky segments.
+```
+- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 28~31(말벌 침 발톱 28·휘는 가지 각반 29·단풍 씨앗 30·하늘소 뿔 투구 31), `art::GEAR_H`의 끝 넷(지금 0 — 옛 코드 그림). 하늘소 투구는 뿔까지 넣으면 옆으로 넓어 키를 낮춘다(G6의 말조개처럼).
