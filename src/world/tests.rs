@@ -4124,6 +4124,7 @@ fn susu_at_the_frame_starts_the_lift_and_the_scene_boards_it() {
     w.enemies.clear();
     w.player.pos = frame + vec2(0.0, 14.0);
     assert!(w.lift_near().is_some(), "틀 앞에서 바구니를 탄다");
+    assert!(w.interact_anchor().is_some(), "바구니 말풍선 자리(0457)");
     w.take_lift();
     assert!(w.adv.way.is_some());
 }
@@ -5222,6 +5223,7 @@ fn the_survey_takes_a_plant_and_only_its_own_tag_keeps_it() {
     w.errand_tick();
     assert_eq!(w.survey_hold, None, "닿기만으로는 꺾지 않는다");
     assert_eq!(w.interactable(), Some(Interact::Pluck(0)));
+    assert!(w.interact_anchor().is_some(), "뽑기 말풍선 자리(0457)");
     w.pluck(0);
     assert_eq!(w.survey_hold, Some(0));
     assert_eq!(w.pluck_near(), None, "든 동안엔 더 꺾지 않는다");
@@ -5238,6 +5240,7 @@ fn the_survey_takes_a_plant_and_only_its_own_tag_keeps_it() {
         Some(Interact::Graft(wrong)),
         "어느 꼬리표든 꽂아 볼 수 있다"
     );
+    assert!(w.interact_anchor().is_some(), "꽂기 말풍선 자리(0457)");
     assert_eq!(w.graft(wrong), Some((0, false)));
     assert_eq!(w.survey_hold, Some(0), "틀리면 든 채로");
     w.player.pos = bed(home);
@@ -6567,6 +6570,7 @@ fn the_ring_room_carvings_are_rubbed_one_by_one() {
     let mut w = at(&p);
     w.player.pos = marks[2].0;
     assert_eq!(w.interactable(), Some(Interact::Rub(2)));
+    assert!(w.interact_anchor().is_some(), "문지르기 말풍선 자리(0457)");
     assert!(!w.rub(0), "곁이 아닌 것은 못 문지른다");
     assert!(w.rub(2));
     p.set_count(RINGS_KEY, 0b100);

@@ -12,7 +12,7 @@
 //! 하미·윗마을 사람·모모의 몸은 월드가 그린다(배우는 말만 한다 — 하미·윗마을 사람은 초상화가 아직 없다). 수수만은 장면 안에서
 //! 줄기를 뚫고 나오는 배우로 선다(`quarrel` 끝에 월드의 수수가 같은 자리에 선다).
 
-use super::beat::{actor_of, n, pan, s, scene, Beat};
+use super::beat::{actor_of, n, pan, s, scene, walk, Beat};
 use super::*;
 use crate::lore::{Folk, UPPER_CUT, UPPER_FIX, UPPER_KID, UPPER_PATH};
 
@@ -212,7 +212,12 @@ pub fn ring_carving(w: &World, i: usize, all: bool) -> Cutscene {
         1 => (|s| s.rings_p1_n, |s| s.rings_p1),
         _ => (|s| s.rings_p2_n, |s| s.rings_p2),
     };
-    let mut beats = vec![n(look), s(Speaker::Popo, N, say)];
+    let mut beats = Vec::new();
+    // 한 걸음 물러선다(QA 0457): 새김 판은 앞 바닥 바로 위 벽 낯이라 곁에 선 몸의 머리가 드러난 그림을 가렸다.
+    if let Some(back) = carving_step_back(w, i) {
+        beats.push(walk(back, 60.0));
+    }
+    beats.extend([n(look), s(Speaker::Popo, N, say)]);
     if all {
         beats.push(s(Speaker::Popo, H, |s| s.rings_done_1));
         let lift_done = w.adv.lore.stage("lift") == crate::ventures::Stage::Done;
@@ -224,6 +229,19 @@ pub fn ring_carving(w: &World, i: usize, all: bool) -> Cutscene {
         beats.push(n(|s| s.rings_done_n));
     }
     scene(w, beats)
+}
+
+/// 새김 `i`의 판이 머리에 가리지 않게 설 자리 — 판 아래 바닥으로(머리 끝이 판 밑보다 아래). 막혔으면 조금 덜, 그래도
+/// 막혔거나 이미 그만큼 물러나 있으면 없음(제자리).
+fn carving_step_back(w: &World, i: usize) -> Option<Vec2> {
+    let &(at, _) = w.ring_carvings().get(i)?;
+    if w.player.pos.y >= at.y + crate::tuning::RINGS_LOOK_BACK - 2.0 {
+        return None;
+    }
+    [1.0, 0.75]
+        .into_iter()
+        .map(|k| vec2(w.player.pos.x, at.y + crate::tuning::RINGS_LOOK_BACK * k))
+        .find(|q| !w.room.is_solid(*q, 4.0))
 }
 
 /// 윗마을 아이의 부탁(0454, `regions.md` 수관 마을 "고르는 일" 주민의 부탁): 아랫세상 것을 하나 보여 달라 — 지나온 곳에서

@@ -1605,13 +1605,17 @@ pub(super) fn draw_shelf(
     }
     // 선반 앞 땅의 작은 것(E-2c, 0447 — `lore::smalls_on_shelf`): 판 앞, 끈 끝 바로 아래에 지역 차례로 왼쪽부터, 판 가운데에
     // 맞춰 11px 간격(받은 그림은 가로 10~12px — 셋이면 판 양끝을 조금 넘는다). 왼쪽 다리 바깥엔 라미(`Z`)가, 오른쪽엔 방울
-    // 기둥(판 가운데 +22)이 선다.
+    // 기둥(판 가운데 +22)이 선다. 넷이면 오른쪽 끝 것이 기둥 밑동(+16~+20, 땅 = 판 바닥)에 겹쳤다(QA 0457) — 줄이 기둥
+    // 칸에 닿으면 줄째 4px 앞(아래)으로 내어 밑동보다 앞 땅에 둔다(키가 가장 큰 칸 10px도 밑동 끝에 닿지 않게).
     let mid = (smalls.len() as f32 - 1.0) / 2.0;
+    let reach = c.x + 11.0 * mid + 6.0;
+    let y = if bell.is_some() && reach > c.x + 15.0 {
+        c.y + 11.0
+    } else {
+        c.y + 7.0
+    };
     for (k, &small) in smalls.iter().enumerate() {
-        draw_shelf_small(
-            small,
-            vec2((c.x + 11.0 * (k as f32 - mid)).round(), c.y + 7.0),
-        );
+        draw_shelf_small(small, vec2((c.x + 11.0 * (k as f32 - mid)).round(), y));
     }
 }
 

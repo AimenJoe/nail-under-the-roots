@@ -1018,6 +1018,7 @@ mod tests {
         for (i, b) in beds.iter().enumerate() {
             w.player.pos = *b;
             assert_eq!(w.interactable(), Some(Interact::Plant(i)));
+            assert!(w.interact_anchor().is_some(), "심기 말풍선 자리(0457)");
             w.plant(i);
         }
         assert!(w.sowing.unwrap().done());

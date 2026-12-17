@@ -988,7 +988,21 @@ impl World {
                 best = Some((0.0, q - vec2(0.0, 16.0)));
             }
         }
-        self.interactable().and(best.map(|b| b.1))
+        // 제 자리를 따로 아는 것(0457 — QA: 새김·엉킨 풀·꼬리표·바구니는 위 목록에 빠져 말풍선이 안 떴다):
+        // 잡힌 것 그 자리 위에. 위 목록의 가장 가까운 것과 어긋나지 않게 `interactable`이 고른 것을 그대로 본다.
+        let i = self.interactable()?;
+        let own = match i {
+            Interact::Plant(k) => self.trail_beds().get(k).map(|b| b.0 - vec2(0.0, 10.0)),
+            Interact::Graft(k) => crate::vines::TRAIL_BEDS
+                .get(k)
+                .map(|&(x, y)| crate::map::cell_center(x, y) - vec2(0.0, 10.0)),
+            Interact::Pluck(k) => self.survey_plants().get(k).map(|q| q.0 - vec2(0.0, 10.0)),
+            // 새김은 앞 바닥 자리 — 말풍선은 벽 낯의 그림 위에.
+            Interact::Rub(k) => self.ring_carvings().get(k).map(|q| q.0 - vec2(0.0, 26.0)),
+            Interact::Lift => self.lift_near().map(|q| q - vec2(0.0, 18.0)),
+            _ => None,
+        };
+        own.or(best.map(|b| b.1))
     }
 
     /// 틱 앞: 장소를 바꾸는 중이면 진행하고 true(이번 틱 로직은 건너뛴다).
