@@ -55,9 +55,9 @@ pub use water::{
     ashore as water_ashore, beaver_open as water_beaver_open, daru_chat as water_daru_chat,
     dawn as water_dawn, gate as water_gate, gate_chat as water_gate_chat, home as water_home,
     jam as water_jam, kongi as water_kongi, miru_chat as water_miru_chat, miru_first as water_miru,
-    momo_chat as water_momo_chat, night as water_night, pillar as water_pillar,
-    reading as water_reading, rope as water_rope, seeps as water_seeps, step as water_step,
-    washed as water_washed,
+    momo_chat as water_momo_chat, night as water_night, otter_kid as water_otter_kid,
+    pillar as water_pillar, reading as water_reading, rope as water_rope, seeps as water_seeps,
+    shell_found as water_shell_found, step as water_step, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).
@@ -1242,6 +1242,8 @@ pub enum Speaker {
     Warden,
     /// 줄에 걸려 있던 여행자(B-2, 0433 — 0 겨울잠쥐·1 고슴도치·2 들쥐): 몸은 월드가 그린다(고치·코드 그림 대역), 초상화는 없다(색 네모).
     Traveler(u8),
+    /// 아랫마을의 수달 아이(0448 — 물가 숲의 고르는 일): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
+    OtterKid,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1303,6 +1305,7 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Traveler(k) => {
             story_actor(i18n::s().name_traveler, crate::render::traveler_fur(k))
         }
+        Speaker::OtterKid => story_actor(i18n::s().name_otter_kid, crate::render::otter_kid_fur()),
         Speaker::Upper(k) => {
             let s = i18n::s();
             let name = match k {

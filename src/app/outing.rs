@@ -588,6 +588,7 @@ impl App {
             Meet::DotoChat => cutscene::canopy_doto_chat(&self.world),
             Meet::Handover => cutscene::garden_handover(&self.world),
             Meet::ToriSeed => cutscene::garden_tori_seed(&self.world),
+            Meet::OtterKid => cutscene::water_otter_kid(&self.world),
             Meet::ToriChat => {
                 self.folk_n += 1;
                 cutscene::garden_tori_chat(&self.world, self.folk_n - 1)

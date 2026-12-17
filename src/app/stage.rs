@@ -350,6 +350,9 @@ impl App {
                 AdvEvent::LostSeed => {
                     self.errand_found(crate::errands::LOST_FOUND, cutscene::garden_seed_found)
                 }
+                AdvEvent::ShellFound => {
+                    self.errand_found(crate::errands::SHELL_FOUND, cutscene::water_shell_found)
+                }
                 AdvEvent::SurveyOpen => {
                     self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
                 }

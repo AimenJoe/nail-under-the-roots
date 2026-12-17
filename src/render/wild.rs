@@ -1085,6 +1085,14 @@ fn draw_home_sign(c: Vec2) {
 
 pub(super) fn draw_errands(w: &World) {
     let l = &w.adv.lore;
+    // 수달 아이의 조개 목걸이(0448): 아이가 말한 뒤, 물문이 열려 마른 못가 모퉁이에 — 반짝, 주우면 없다.
+    if l.shell() == 1 {
+        if let Some(at) = w.shell_spot() {
+            let c = at.round();
+            draw_shell_necklace(c);
+            draw_read_glint(c - vec2(-3.0, 7.0), w.time);
+        }
+    }
     // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹 — 찾기 전엔 반짝, 그 뒤엔 싹만 남는다.
     if w.adv.region == Some(crate::wild::GARDEN) && l.lost() >= 1 {
         if let Some(at) = w.errand_marks(crate::errands::LOST_MARK).first() {
@@ -1575,6 +1583,7 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
         Small::Sprout => ["l...l.", "GlGlG.", "..G...", ".nnnn.", "nNNNNn", ".nnnn."],
         Small::Herbs => ["l.G.l.", "GlGlG.", ".GtG..", ".lGl..", "lG.Gl.", "......"],
         Small::Pebble => ["......", "......", ".ssss.", "sSSsss", "ssssss", ".ssss."],
+        Small::Shell => ["......", ".hhhh.", "hHhHhH", "hHhHhH", ".hhhh.", "..hh.."],
     };
     let top = foot.y - rows.len() as f32;
     for (j, row) in rows.iter().enumerate() {
@@ -1598,6 +1607,8 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
                 'N' => NUT,
                 't' => CORD_CREAM,
                 's' => STONE,
+                'h' => SHELL,
+                'H' => SHELL_RIB,
                 'S' => STONE_LIT,
                 _ => continue,
             };
@@ -1607,6 +1618,31 @@ fn draw_shelf_small(small: crate::lore::Small, foot: Vec2) {
     // 조약돌의 반짝.
     if small == Small::Pebble {
         draw_rectangle(foot.x + 2.0, top + 3.0, 1.0, 1.0, WHITE);
+    }
+}
+
+/// 조개의 빛(선반 앞의 조개·목걸이 — 0448): 바랜 크림과 분홍빛 골.
+const SHELL: Color = Color::new(0.95, 0.87, 0.76, 1.0);
+const SHELL_RIB: Color = Color::new(0.80, 0.56, 0.50, 1.0);
+const NECKLACE_CORD: Color = Color::new(0.42, 0.32, 0.22, 1.0);
+
+/// 마른 못가에 떨어진 조개 목걸이(0448): 끈 고리 하나에 조개 셋.
+fn draw_shell_necklace(c: Vec2) {
+    for (x, y) in [
+        (-3.0, -2.0),
+        (-2.0, -3.0),
+        (-1.0, -3.0),
+        (0.0, -3.0),
+        (1.0, -3.0),
+        (2.0, -2.0),
+        (3.0, -1.0),
+        (-4.0, -1.0),
+    ] {
+        draw_rectangle(c.x + x, c.y + y, 1.0, 1.0, NECKLACE_CORD);
+    }
+    for (x, y) in [(-4.0, 0.0), (-1.0, 1.0), (2.0, 0.0)] {
+        draw_rectangle(c.x + x, c.y + y, 3.0, 2.0, SHELL);
+        draw_rectangle(c.x + x + 1.0, c.y + y, 1.0, 2.0, SHELL_RIB);
     }
 }
 

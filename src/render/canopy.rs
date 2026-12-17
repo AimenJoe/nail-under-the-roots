@@ -902,6 +902,23 @@ const UPPER: [TreeFur; 4] = [
 ];
 
 /// 윗마을 사람의 털빛(이름표·말풍선 테두리 — 대역 그림과 같은 색).
+/// 수달 아이(0448 — 물가 숲의 고르는 일): 윗마을 아이와 같은 대역 몸에 수달 털빛(미루의 밤색보다 한 단 밝게).
+const OTTER_KID: TreeFur = TreeFur {
+    fur: Color::new(0.66, 0.46, 0.30, 1.0),
+    dark: Color::new(0.44, 0.29, 0.18, 1.0),
+    belly: Color::new(0.90, 0.80, 0.64, 1.0),
+};
+
+/// 수달 아이의 털빛(이름표·말풍선 테두리).
+pub fn otter_kid_fur() -> Color {
+    OTTER_KID.fur
+}
+
+/// 수달 아이(0448): 코드로 그린 대역 — 그림이 오면 시트 칸으로.
+pub(super) fn draw_otter_kid_at(at: Vec2, left: bool, time: f32) {
+    draw_tree_folk(&OTTER_KID, at, left, time + 0.4, 3.0, true);
+}
+
 pub fn upper_fur(k: u8) -> Color {
     UPPER[(k as usize).min(UPPER.len() - 1)].fur
 }

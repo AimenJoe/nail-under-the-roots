@@ -14,6 +14,7 @@
 | 3 | 고른 안으로 다루 시트 두 장(3×2씩)·캐릭터 시트·초상화 넷·새끼 셋 | 고른 안 | `sprites/daru_v1.png`·`daru_v1b.png`·`sheets/daru.png`·`sheets/daru_portraits_v1.png`·`sprites/kits_v1.png` | 두두와 같은 길(`mobs_ai.py` 48칸) |
 | 4 | 물가의 것 세 장(큰 것 다섯 · 물목과 말뚝 다섯 · 작은 것 셋) | `sprites/ref/ref_hub_style.png` | `sprites/water_big_v1.png`·`water_weir_v1.png`·`water_small_v1.png` | 언덕 10-2·10-3과 같은 틀(`hill_ai.py`처럼) |
 | 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | `sheets/daru.png`·`sheets/miru.png`·`sheets/kongi.png`·`sprites/kits_v1.png` | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
+| 7 | 수달 아이 시트(1×3) · 선반의 조개 하나 — 고르는 일 ① 조개 목걸이(0448) | `sheets/miru.png`·`sprites/ref/ref_redo_style.png` / `sprites/ref/ref_hub_style.png` | `sprites/otter_kid_v1.png`·`sprites/ending_small_shell_v1.png` | `neighbors_ai.py` 한 줄 · 선반 작은 것 변환기 표 한 칸 |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
 
 타일(둑·선착·물목·수위 두 장)은 먼저 팩(Sunnyside 물가)과 코드로 짜 보고, 모자라면 그때 목록을 낸다.
@@ -527,4 +528,42 @@ Every frame must be a COMPLETE closed shape with the dark outline all the way ar
 1. Curled tight, still: only the shell bands and the two ear tips folded flat on top are showing.
 2. The same ball, a little squashed flat as if someone is standing on it, both ear tips sticking up, one eye peeking out
    squeezed shut, brave.
+```
+
+## 7. 수달 아이와 조개 — 고르는 일 ① 조개 목걸이(0448)
+아랫마을 북쪽 집 앞의 수달 아이(이름 없음)와 길머리 선반 앞에 놓이는 조개 하나. 지금은 둘 다 코드 대역(`render/canopy.rs draw_otter_kid_at` — 나무 사람 아이 틀에 수달 털빛, `render/wild.rs draw_shelf_small` `Small::Shell`). 초상화는 색 네모로 둔다(대사가 짧다).
+
+### 7-1. 수달 아이 → `sprites/otter_kid_v1.png`
+게임 칸 32(키 약 18px — 미루보다 작게). 받으면 `neighbors_ai.py` 한 줄 → `draw_otter_kid_at`의 대역을 바꾼다.
+새 대화. 첨부: ① `sheets/miru.png`(같은 마을의 수달 — 몸 꼴·털빛 기준) ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Draw a NEW little otter child who lives in the same riverside village as the otter in the first attached image, as a
+pixel art sprite sheet in EXACTLY the pixel style of the second attached image (chunky pixels, dark plum 1px outline,
+soft 3-4 tone shading, light from the top-left). The second image is only a style reference: do not draw those
+animals. Keep the same body plan as the first image (small round head, tiny round ears, wide pale muzzle, long thick
+tapering tail, glossy chestnut-brown fur with a cream throat and belly, big kind dark eyes with a white highlight, no
+mouth line), but make it clearly a CHILD: about two thirds the height of the first otter, rounder, a bigger head,
+and lighter, warmer fur. No pole, no hat. Draw the tail and paws THICK (2-3 pixel blocks) because the game shrinks
+the sheet a lot. Never blue as the main color (the ground is water).
+
+1 row x 3 frames, evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines, no shadows, no
+ground, no water, no effects. Every frame the same pixel block size, facing right in a 3/4 top-down view, feet on the
+same baseline.
+(1) idle standing, looking a little to the side, worried; (2) idle breathing: body 1 pixel lower; (3) happy, holding
+up a necklace of three small pink-and-cream seashells on a brown string in both paws (draw the shells as 3 clear
+round blobs, not thin lines).
+```
+
+### 7-2. 선반의 조개 하나 → `sprites/ending_small_shell_v1.png`
+§맺음 선반 앞의 작은 것 여덟(`ch2-beyond-prompts.md` 7)과 같은 크기·같은 길 — 그 장과 같은 대화에서 이어 받아도 된다. 받으면 변환기 표에 한 칸 더하고 `draw_shelf_small`이 칸을 고른다.
+첨부: `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+```
+Draw one small game item in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game:
+BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The
+attached sprites are only a STYLE reference: do not redraw them.
+The item: a single fan-shaped seashell (a cockle shell) in warm cream with soft pink ribs, lying flat, with one
+bright highlight. Keep it SIMPLE and BOLD: about half as tall as the mole in the reference, at most 4 colors, NO thin
+lines, every part at least 3 blocks thick, a COMPLETE closed shape with the dark outline all the way around it.
+It lies on short green grass, so do not use green. Background: solid pure MAGENTA (#FF00FF), centered, no text, no
+shadows, no glow.
 ```

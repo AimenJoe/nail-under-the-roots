@@ -454,6 +454,42 @@ pub fn gate_chat(w: &World, who: Folk, turn: usize) -> Cutscene {
     talk(w, &[(speaker, text, face)])
 }
 
+/// 수달 아이의 조개 목걸이(0448): 처음이면 못에 빠뜨린 목걸이 이야기(물문이 열려 못가가 말랐다 — 서쪽 끝, 깊은 물 바로 앞),
+/// 찾는 중이면 다시 그 자리, 주운 뒤면 돌려준다(아이가 조개 하나를 떼어 준다 — 길머리 선반 앞에), 그 뒤엔 한마디.
+/// 앱이 장면을 짓고 나서 기록을 적는다(`lore::record_meet`).
+pub fn otter_kid(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    use Speaker::{OtterKid as Kid, Popo};
+    match w.adv.lore.shell() {
+        0 => scene(
+            w,
+            vec![
+                n(|s| s.otter_kid_n),
+                s(Kid, N, |s| s.otter_kid_1),
+                s(Popo, N, |s| s.otter_kid_2),
+                s(Kid, H, |s| s.otter_kid_3),
+                s(Popo, H, |s| s.otter_kid_4),
+            ],
+        ),
+        1 => talk(w, &[(Kid, |s| s.otter_kid_wait, N)]),
+        2 => scene(
+            w,
+            vec![
+                s(Popo, H, |s| s.otter_kid_5),
+                n(|s| s.otter_kid_n2),
+                s(Kid, H, |s| s.otter_kid_6),
+                n(|s| s.otter_kid_n3),
+            ],
+        ),
+        _ => talk(w, &[(Kid, |s| s.otter_kid_chat, H)]),
+    }
+}
+
+/// 수달 아이의 조개 목걸이(0448): 마른 못가 모퉁이에서 목걸이를 주웠다.
+pub fn shell_found(w: &World) -> Cutscene {
+    scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.shell_found_1)])
+}
+
 /// W-9 돌아온 길머리(0374): 선반에 조개 하나 — 라미가 물길을 그렸고, 가지 더미도 그린다. 콩이·보리의 한마디 뒤 둘은
 /// 마을로 걸어 나간다(월드의 자리는 기록이 비운다 — 장면 끝).
 pub fn home(w: &World) -> Cutscene {

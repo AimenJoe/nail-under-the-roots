@@ -404,6 +404,17 @@ impl World {
         if !self.player.is_alive() {
             return;
         }
+        // 수달 아이의 조개 목걸이(0448): 아이가 말한 뒤 마른 못가 모퉁이에 닿으면.
+        if self.adv.lore.shell() == 1
+            && self
+                .shell_spot()
+                .is_some_and(|at| self.player.pos.distance(at) < 12.0)
+            && !self.told(AdvEvent::ShellFound)
+        {
+            self.juice.audio.play(sfx::Id::Pickup);
+            self.adv.events.push(AdvEvent::ShellFound);
+            return;
+        }
         // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹에 닿으면.
         if self.adv.region == Some(wild::GARDEN) {
             let p = self.player.pos;
@@ -468,6 +479,20 @@ impl World {
     }
 
     /// 이 지도의 그 글자 칸들(지도 글자 차례).
+    /// 수달 아이의 조개 목걸이 자리(0448): 둑 밑 지도에서, 빠지는 못가가 그 칸까지 말랐을 때만.
+    pub fn shell_spot(&self) -> Option<Vec2> {
+        if self.adv.region != Some(wild::DAM) {
+            return None;
+        }
+        let lodge = self.lodge.as_ref()?;
+        let at = lodge.shell_spot()?;
+        let wet = lodge
+            .ebb
+            .as_ref()
+            .is_some_and(|e| e.full_cells().any(|c| c == at));
+        (!wet).then_some(at)
+    }
+
     pub fn errand_marks(&self, mark: char) -> Vec<Vec2> {
         self.wild_marks
             .iter()

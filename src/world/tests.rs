@@ -5116,6 +5116,64 @@ fn the_lost_seed_tells_once_after_tori_asks() {
     );
 }
 
+/// 수달 아이의 조개 목걸이(0448): 물문 전엔 목걸이 자리가 물속이라 없다. 물이 빠지면 바닥이고, 부탁 전엔 아무 일도 없다.
+/// 부탁을 들은 뒤 닿으면 한 번만 알리고, 주운 뒤엔 그만.
+#[test]
+fn the_shell_necklace_tells_once_after_the_kid_asks() {
+    use crate::adventure::AdvEvent;
+    use crate::lore::Lore;
+    let mut p = crate::profile::Profile::default();
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::DAM, Some('j'));
+        w.adv.lore = Lore::of(p);
+        w
+    };
+    let mut w = at(&p);
+    assert!(w.shell_spot().is_none(), "물문이 열리기 전엔 물속");
+    w.lodge.as_mut().unwrap().open_gate(true);
+    w.wild_walls();
+    let spot = w.shell_spot().expect("물이 빠지면 드러난다");
+    assert!(!w.room.is_solid(spot, 4.0), "목걸이는 바닥에");
+    assert!(
+        !w.lodge
+            .as_ref()
+            .unwrap()
+            .blockers()
+            .iter()
+            .any(|r| r.contains(spot)),
+        "마른 못가는 막지 않는다"
+    );
+    w.player.pos = spot;
+    w.errand_tick();
+    assert!(
+        !w.adv.events.contains(&AdvEvent::ShellFound),
+        "부탁 전엔 아무 일도"
+    );
+    p.set(crate::errands::SHELL_ASK);
+    let mut w = at(&p);
+    w.lodge.as_mut().unwrap().open_gate(true);
+    w.player.pos = spot;
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::ShellFound)
+            .count(),
+        1
+    );
+    p.set(crate::errands::SHELL_FOUND);
+    let mut w = at(&p);
+    w.lodge.as_mut().unwrap().open_gate(true);
+    w.player.pos = spot;
+    w.errand_tick();
+    assert!(
+        !w.adv.events.contains(&AdvEvent::ShellFound),
+        "주운 뒤엔 그만"
+    );
+}
+
 /// 생태 조사(0428): 건네받은 자리 뒤에만 엉킨 풀 일곱 — 처음 곁에 서면 한 번 알리고, 말을 꺼낸 뒤엔 버튼으로 꺾어 든다.
 /// 다른 곳의 꼬리표엔 들어가지 않고(든 채로), 맞는 꼬리표에 꽂으면 손이 빈다. 다 꽂은 기록이면 더 꺾을 것이 없다.
 #[test]

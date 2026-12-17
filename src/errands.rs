@@ -19,6 +19,11 @@
 //!   `SURVEY_KEY`). 틀린 꼬리표면 포포가 한 줄 하고 든 채로 둔다. 일곱이면 수첩 한 쪽.
 //! - 숨은 길(0429): 정원 도랑 큰 물길의 서쪽 끝 땅속 물길 ↔ 나루 못 남서쪽 기슭(`DRAIN_*`) — 어느 쪽으로든 처음 지나면
 //!   `AdvEvent::DrainFound` → 걷는 지도의 길 `c2.path.garden-water.drain`(점선).
+//!
+//! 물가 숲(0448, `regions.md` 물가 숲 "고르는 일"):
+//! - 수달 아이의 조개 목걸이: 물문이 열린 뒤(`beaver` 끝) 아랫마을 집 앞의 수달 아이가 못에 빠뜨린 목걸이 이야기(`SHELL_ASK`) →
+//!   둑 밑 지도의 빠진 못가 북서 모퉁이(`Lodge::shell_spot`)에 닿으면 주움(`SHELL_FOUND`) → 돌려주면(`SHELL_BACK`) 아이가 조개
+//!   하나를 떼어 준다 — 길머리 선반 앞에 조개 하나 더(`lore::Small::Shell`), 아이의 한마디가 바뀐다.
 
 use crate::profile::{key, Profile};
 use crate::vines::Sprig;
@@ -49,6 +54,10 @@ pub const LOST_FOUND: &str = "c2.find.garden.seed";
 pub const LOST_LEFT: &str = "c2.errand.garden.seed.left";
 /// 담 안쪽 모퉁이의 싹 글자 — 정원 지도에서만 읽는다(씨앗 굴의 항아리 줄 `vines::CELLAR_SHELF`와 같은 글자, 지역이 다르다).
 pub const LOST_MARK: char = 'J';
+/// 수달 아이의 조개 목걸이(0448): 아이가 말했다 · 빠진 못가에서 주웠다 · 돌려주었다.
+pub const SHELL_ASK: &str = "c2.errand.water.shell";
+pub const SHELL_FOUND: &str = "c2.find.water.shell";
+pub const SHELL_BACK: &str = "c2.errand.water.shell.back";
 /// 숨은 길(0429): 정원 도랑의 큰 물길 서쪽 끝 땅속 물길(`DRAIN_DITCH`, 도랑 지도에서만 — 물을 빼야 닿는다) ↔ 나루 못 남서쪽
 /// 기슭의 어귀(`DRAIN_POND`, 나루 지도에서만). 어느 쪽으로든 처음 지나면 걷는 지도의 길 `c2.path.garden-water.drain`이 열린다.
 pub const DRAIN_PATH: &str = "garden-water.drain";
@@ -159,6 +168,19 @@ pub fn lost_stage(p: &Profile) -> u8 {
     }
 }
 
+/// 수달 아이의 조개 목걸이: 0 아직 · 1 아이가 말했다(빠진 못가에 목걸이) · 2 주웠다 · 3 돌려주었다(선반에 조개 하나 더).
+pub fn shell_stage(p: &Profile) -> u8 {
+    if p.flag(SHELL_BACK) {
+        3
+    } else if p.flag(SHELL_FOUND) {
+        2
+    } else if p.flag(SHELL_ASK) {
+        1
+    } else {
+        0
+    }
+}
+
 /// 생태 조사: 제자리에 꽂은 포기 비트.
 pub fn survey_bits(p: &Profile) -> u8 {
     (p.count(SURVEY_KEY) as u8) & SURVEY_ALL
@@ -239,6 +261,27 @@ mod tests {
         assert_eq!(see_path(&mut p, 2), (true, false));
         assert_eq!(see_path(&mut p, 1), (true, true));
         assert_eq!(paths_stage(&p), 2);
+    }
+
+    #[test]
+    fn the_shell_necklace_goes_from_the_kid_to_the_pond_and_back() {
+        let mut p = Profile::default();
+        assert_eq!(shell_stage(&p), 0);
+        p.set(SHELL_ASK);
+        assert_eq!(shell_stage(&p), 1);
+        p.set(SHELL_FOUND);
+        assert_eq!(shell_stage(&p), 2);
+        p.set(SHELL_BACK);
+        assert_eq!(shell_stage(&p), 3);
+        let dam = crate::wild::Lodge::parse(crate::wild::REGIONS[crate::wild::DAM].rows)
+            .expect("둑 밑의 마당");
+        let at = dam.shell_spot().expect("빠지는 못가에 목걸이 자리");
+        assert!(
+            dam.ebb
+                .as_ref()
+                .is_some_and(|e| e.basins.iter().any(|b| b.cells.contains(&at))),
+            "목걸이는 물문이 열려야 드러나는 칸에"
+        );
     }
 
     #[test]

@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 192] = [
+pub const LIST: [Entry; 195] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1205,6 +1205,27 @@ pub const LIST: [Entry; 192] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M5 물가 숲: 수달 아이의 목걸이",
+        desc: "기둥까지 읽은 기록(`pillar` 끝, 0448 고르는 일)으로 아랫마을 가운데 집 앞에서 — 왼쪽 위(왼쪽으로 여덟 칸, 위로 여덟 칸) 집 앞에 작은 수달(코드 그림 대역)이 서 있다. 말을 걸면 부탁: 못에 빠뜨린 조개 목걸이, 서쪽 끝 깊은 물 바로 앞 구석. 그 뒤 다시 말을 걸면 \"아직 거기 있을까?\". 확인: 아이가 미루와 다른 이로 읽히는지, 어디로 가야 하는지 말만으로 짐작되는지, 장면 글이 창에 들어가는지.",
+        scenario: Scenario::Ch2Water(Some('2')),
+        prep: Some(prep_c2_water_pillar),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 수달 아이의 목걸이(못가)",
+        desc: "수달 아이의 부탁을 들은 기록(0448)으로 둑 위 동쪽 끝에서 — 서쪽으로 끝까지 가서 위로(빠진 못가의 북서 모퉁이, 깊은 물 바로 앞)에 조개 목걸이가 반짝인다. 닿으면 '찰칵' 소리와 포포 \"조개 목걸이. 마른 바닥에 그대로 있었어.\" 그 뒤 반짝임은 없다. 확인: 반짝임이 마른 바닥에서 보이는지, 목걸이 그림이 끈과 조개로 읽히는지.",
+        scenario: Scenario::Ch2Dam(Some('j')),
+        prep: Some(prep_c2_shell_asked),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M5 물가 숲: 수달 아이의 목걸이(주운 뒤)",
+        desc: "목걸이를 주운 기록(0448)으로 아랫마을 가운데 집 앞에서 — 왼쪽 위 집 앞의 수달 아이에게 말을 걸면 돌려준다: 포포 \"이거 맞지?\" → 아이가 조개 하나를 떼어 준다 \"길머리 선반에 둬. 미루가 둔 조개 옆에.\" 그 뒤 아이의 한마디가 \"이제 깊은 데는 안 가. …얕은 데는 가.\"로. 길머리 선반 앞 땅에 조개 하나(「M8 맺음: 선반의 작은 것(E-2c)」에 물가 숲 줄). 확인: 장면 글이 창에 들어가는지.",
+        scenario: Scenario::Ch2Water(Some('2')),
+        prep: Some(prep_c2_shell_found),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M5 물가 숲: 돌아온 길머리",
         desc: "물가 숲을 다 푼 기록(`pillar` 끝 · 원정대 귀환은 봄)으로 길머리 바깥 길에서 — 라미의 판자 곁에 낮은 선반이 놓였고 그 위에 조개 하나(미루의 선물), 콩이와 보리가 나와 있다. 콩이·보리·라미 누구에게 말을 걸어도 W-9: 선반의 조개 → 라미 \"물길을 그렸어요 … 이 가지 더미는 뭐예요?\" → 포포 \"그건 안 그려도 돼.\" → \"우리가 흘려보낸 거야.\" → 라미가 가지를 그린다 → 콩이 \"둑은 멀쩡해.\" → 보리 \"원정이 길어지는구나.\" → 보리·콩이는 마을 쪽으로 걸어 나간다. 확인: 선반과 조개가 읽히는지, 장면 뒤 둘이 다시 서 있지 않은지.",
         scenario: Scenario::Ch2Trailhead,
@@ -1570,7 +1591,7 @@ pub const LIST: [Entry; 192] = [
     Entry {
         cat: Cat::Ch2,
         name: "M8 맺음: 선반의 작은 것(E-2c)",
-        desc: "맺음을 다 본 기록(답 하나)에 고르는 일 둘을 끝낸 기록으로 길머리에서(0447) — 라미의 샛길 셋(언덕)·토리의 씨앗(정원). 선반 왼쪽 다리 바깥 땅에 노란 끈 고리와 깍정이에 든 싹이 지역 차례로 놓여 있다(코드 대역). 지역마다 끝낸 고르는 일 가운데 표에서 앞의 것 하나만. 확인: 둘이 조개·도토리·끈·방울과 겹치지 않고 따로 읽히는지.",
+        desc: "맺음을 다 본 기록(답 하나)에 고르는 일 셋을 끝낸 기록으로 길머리에서(0447·0448) — 라미의 샛길 셋(언덕)·수달 아이의 목걸이(물가 숲)·토리의 씨앗(정원). 선반 판 앞 땅에 노란 끈 고리·조개 하나·깍정이에 든 싹이 지역 차례로 놓여 있다(코드 대역). 지역마다 끝낸 고르는 일 가운데 표에서 앞의 것 하나만. 확인: 셋이 조개·도토리·끈·방울과 겹치지 않고 따로 읽히는지.",
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_shelf_smalls),
     },
@@ -1832,6 +1853,18 @@ fn prep_c2_water_beaten(p: &mut crate::profile::Profile) {
     ));
 }
 
+/// 수달 아이의 조개 목걸이(0448) 확인: 아이의 부탁을 들었다 — 빠진 못가 모퉁이에 목걸이.
+fn prep_c2_shell_asked(p: &mut crate::profile::Profile) {
+    prep_c2_water_pillar(p);
+    p.set(crate::errands::SHELL_ASK);
+}
+
+/// 수달 아이의 조개 목걸이(0448) 확인: 목걸이를 주웠다 — 아이에게 돌려주기만 남았다.
+fn prep_c2_shell_found(p: &mut crate::profile::Profile) {
+    prep_c2_shell_asked(p);
+    p.set(crate::errands::SHELL_FOUND);
+}
+
 /// "M5 물가 숲: 풀린 개울": 기둥까지 읽었다(`pillar` 끝, 0374) — 개울에 물이 돌고 물문지기가 선다.
 fn prep_c2_water_pillar(p: &mut crate::profile::Profile) {
     prep_c2_water_beaten(p);
@@ -2091,6 +2124,7 @@ fn prep_c2_shelf_smalls(p: &mut crate::profile::Profile) {
     }
     crate::endings::record_answer(p, 0);
     p.set_count(crate::errands::PATHS_KEY, 2);
+    p.set(crate::errands::SHELL_BACK);
     p.set(crate::errands::LOST_LEFT);
 }
 

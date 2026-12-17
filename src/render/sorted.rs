@@ -876,6 +876,11 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     super::canopy::draw_upper_at(k, at, left, w.time);
                     return;
                 }
+                // 수달 아이(0448): 코드로 그린 대역.
+                crate::lore::Folk::OtterKid => {
+                    super::canopy::draw_otter_kid_at(at, left, w.time);
+                    return;
+                }
                 crate::lore::Folk::Susu => art::SUSU_ROW,
                 // 도토(C-3): 돌아온 모습 줄.
                 crate::lore::Folk::Doto => art::DOTO_ROW + 1,

@@ -40,10 +40,16 @@ pub enum Folk {
     /// 기다린다. 서는 자리는 표가 아니라 월드(`World::lift_magpies` — 틀 곁).
     Mari,
     Mori,
+    /// 수달 아이(0448 — 물가 숲의 고르는 일, 이름 없이): 물문이 열린 뒤 아랫마을 집 앞에서 못 쪽을 돌아본다. 못에 빠뜨린
+    /// 조개 목걸이. 그림이 오기 전까지 코드로 그린 대역(`render/canopy.rs draw_otter_kid_at`).
+    OtterKid,
     /// 어치 토리(풀린 뒤, 0424): 참나무 가지에 앉아 줄을 센다. 말을 걸면 한마디(`handover` 하는 중이면 G-5). 서는 자리는
     /// 표가 아니라 월드의 주인(`World::tori_calm_at` — 가지 아래 밑동 앞에서 말을 건다).
     Tori,
 }
+
+/// 수달 아이가 서는 아랫마을 지도 글자(0448 — 길머리의 보리·정원의 도토와 같은 글자, 자리가 다르다).
+pub const OTTER_KID_MARK: char = 'A';
 
 /// 윗마을의 세 쪽과 아이(`Folk::Upper`의 번호).
 pub const UPPER_FIX: u8 = 0;
@@ -198,7 +204,7 @@ pub struct Stand {
     pub here: fn(&Lore) -> bool,
 }
 
-pub const STANDS: [Stand; 46] = [
+pub const STANDS: [Stand; 47] = [
     // 라미는 황새 일이 시작될 때까지 어귀에서 기다린다.
     Stand {
         who: Folk::Rami,
@@ -290,6 +296,13 @@ pub const STANDS: [Stand; 46] = [
         site: WATER,
         mark: 'L',
         here: |l| l.stage("dry") == Stage::Done && !(gate_kept(l) && l.daru_turn()),
+    },
+    // 수달 아이(0448 — 고르는 일): 물문이 열려 못가가 마른 뒤(`beaver` 끝) 아랫마을 가운데 집 앞에.
+    Stand {
+        who: Folk::OtterKid,
+        site: WATER,
+        mark: OTTER_KID_MARK,
+        here: |l| l.stage("beaver") == Stage::Done,
     },
     // 물문지기(0374 — 풀린 뒤, "번갈아"): 나들이마다 미루와 다루가 바꿔 선다(`GATE_TURN_KEY`). 서지 않는 이는 제 자리(나루·마당)에.
     Stand {
@@ -641,10 +654,12 @@ pub enum Small {
     Herbs,
     /// 정원: 숨은 물길(도랑 → 못)의 매끈한 조약돌.
     Pebble,
+    /// 물가 숲: 수달 아이가 목걸이에서 떼어 준 조개 하나(0448).
+    Shell,
 }
 
-/// 선반 곁의 작은 것들(지역 차례 — 언덕·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2 "지역마다
-/// 고른 일 하나에 작은 것 하나"). 물가 숲·수관·바람 너머는 고르는 일을 만들 때 줄을 더한다. 선반이 서기 전엔 없다.
+/// 선반 곁의 작은 것들(지역 차례 — 언덕·물가 숲·정원). 지역마다 끝낸 고르는 일 가운데 **표에서 앞의 것** 하나만(endings.md 2
+/// "지역마다 고른 일 하나에 작은 것 하나"). 수관·바람 너머는 고르는 일을 만들 때 줄을 더한다. 선반이 서기 전엔 없다.
 pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
     if !shelf_at(site, l) {
         return Vec::new();
@@ -659,12 +674,13 @@ pub fn smalls_on_shelf(site: usize, l: &Lore) -> Vec<Small> {
         (l.charm >= 3, Small::ChimePair),
         (l.cave, Small::RootBit),
     ];
+    let water = [(l.shell >= 3, Small::Shell)];
     let garden = [
         (l.lost >= 3, Small::Sprout),
         (l.survey == crate::errands::SURVEY_ALL, Small::Herbs),
         (l.drain, Small::Pebble),
     ];
-    [&hill[..], &garden[..]]
+    [&hill[..], &water[..], &garden[..]]
         .iter()
         .filter_map(|region| region.iter().find(|(done, _)| *done).map(|(_, k)| *k))
         .collect()
@@ -944,6 +960,8 @@ pub struct Lore {
     charm: u8,
     /// 어치의 씨앗(0427, `errands::lost_stage`).
     lost: u8,
+    /// 수달 아이의 조개 목걸이(0448, `errands::shell_stage`).
+    shell: u8,
     /// 생태 조사(0428): 포포가 말을 꺼냈나 · 제자리에 꽂은 포기 비트(`errands::survey_bits`).
     survey_asked: bool,
     survey: u8,
@@ -995,6 +1013,7 @@ impl Lore {
         l.bee = p.flag(crate::errands::BEE_KEY);
         l.charm = crate::errands::charm_stage(p);
         l.lost = crate::errands::lost_stage(p);
+        l.shell = crate::errands::shell_stage(p);
         l.survey_asked = p.flag(crate::errands::SURVEY_ASK);
         l.survey = crate::errands::survey_bits(p);
         l.ferry = ventures::part(p, "ferry");
@@ -1093,6 +1112,11 @@ impl Lore {
         self.lost
     }
 
+    /// 수달 아이의 조개 목걸이 단계(0448): 0 아직 · 1 찾는 중 · 2 주웠다 · 3 돌려주었다.
+    pub fn shell(&self) -> u8 {
+        self.shell
+    }
+
     /// 생태 조사(0428): 포포가 말을 꺼냈나.
     pub fn survey_asked(&self) -> bool {
         self.survey_asked
@@ -1188,6 +1212,8 @@ pub enum Meet {
     ToriChat,
     /// 건네받은 자리 뒤의 토리(0427 어치의 씨앗): 처음이면 자리가 떠오르지 않는 씨앗 하나 이야기, 싹을 찾은 뒤면 알린다.
     ToriSeed,
+    /// 아랫마을 집 앞의 수달 아이(0448): 처음이면 못에 빠뜨린 목걸이 이야기, 주운 뒤면 돌려준다, 그 밖엔 한마디(단계로).
+    OtterKid,
     /// 건네받은 자리 뒤 정원의 라미(0424): 줄 그은 지도 곁에서(차례로).
     RamiGarden,
     /// 바람 너머 고개 밑의 모모(B-1 뒤, 0432): 기다리는 중(차례로).
@@ -1218,6 +1244,9 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     if matches!(who, Folk::Miru | Folk::Daru) && gate_kept(l) {
         return Meet::GateChat(who);
+    }
+    if who == Folk::OtterKid {
+        return Meet::OtterKid;
     }
     if site == Some(GARDEN) {
         match who {
@@ -1291,6 +1320,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
         Folk::Bori => Meet::Home,
         Folk::Dudu => Meet::DuduChat,
         Folk::Tori => Meet::ToriChat,
+        Folk::OtterKid => Meet::OtterKid,
         Folk::Rami if back && l.home() && l.paths == 0 => Meet::RamiPaths,
         Folk::Rami if back && l.home() => Meet::RamiBoard,
         Folk::Rami | Folk::Momo if back => Meet::Home,
@@ -1335,6 +1365,13 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         Meet::KongiCome => ("weir", true),
         Meet::Home => return p.set(HOME_KEY),
         Meet::RamiPaths => return crate::errands::ask_paths(p),
+        Meet::OtterKid => {
+            return match crate::errands::shell_stage(p) {
+                0 => p.set(crate::errands::SHELL_ASK),
+                2 => p.set(crate::errands::SHELL_BACK),
+                _ => false,
+            }
+        }
         Meet::ToriSeed => {
             return match crate::errands::lost_stage(p) {
                 0 => p.set(crate::errands::LOST_ASK),
@@ -1402,6 +1439,39 @@ mod tests {
 
     /// 건네받은 자리(0424): 토리가 물러나 `handover`가 시작되면 도토가 참나무 곁(`A`)에 — 도토·토리 누구에게 말을 걸어도
     /// G-5(`handover` 끝). 그 뒤 라미가 참나무 동쪽(`C`)에 서고, 도토리가 묻히고, 토리·라미·도토는 한마디.
+    #[test]
+    fn the_otter_kid_asks_after_the_gate_and_gives_a_shell_back() {
+        let mut p = Profile::default();
+        let kid = |p: &Profile| {
+            stands_at(WATER, &Lore::of(p)).any(|s| s == (Folk::OtterKid, OTTER_KID_MARK))
+        };
+        assert!(!kid(&p), "물문 전엔 없다");
+        for id in ["dry", "jam", "ferry", "weir", "beaver"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        assert!(kid(&p), "물문이 열린 뒤 집 앞에");
+        let l = Lore::of(&p);
+        assert_eq!(meet(Folk::OtterKid, Some(WATER), &l), Meet::OtterKid);
+        assert!(record_meet(&mut p, Meet::OtterKid));
+        assert_eq!(Lore::of(&p).shell(), 1);
+        assert!(!record_meet(&mut p, Meet::OtterKid), "줍기 전엔 그대로");
+        p.set(crate::errands::SHELL_FOUND);
+        assert!(record_meet(&mut p, Meet::OtterKid));
+        assert_eq!(Lore::of(&p).shell(), 3);
+        assert!(!record_meet(&mut p, Meet::OtterKid), "돌려준 뒤엔 한마디만");
+        // 선반 앞의 조개: 선반이 선 뒤(`pillar` 끝)에, 물가 숲 줄로.
+        assert!(
+            smalls_on_shelf(HEAD, &Lore::of(&p)).is_empty(),
+            "선반 전엔 없다"
+        );
+        let v = ventures::get("pillar").unwrap();
+        ventures::start(&mut p, v);
+        ventures::finish(&mut p, v);
+        assert_eq!(smalls_on_shelf(HEAD, &Lore::of(&p)), vec![Small::Shell]);
+    }
+
     #[test]
     fn the_handover_follows_the_jay_and_ends_on_a_word() {
         let mut p = Profile::default();
