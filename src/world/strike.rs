@@ -248,10 +248,21 @@ impl World {
             // 마무리 타·솟구치기가 맞힌 첫 자리(0090): 한 번만 쿵 소리와 충격 고리.
             let mut impact_at = None;
             // 볼링(0267): 모모의 마무리 차기·강타는 맞은 적을 날려 보낸다(보스는 안 날아간다).
-            let launch = !ranged
-                && self.character.def().launch
-                && (s.kind == crate::combat::StrikeKind::Heavy
-                    || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_))));
+            let big = s.kind == crate::combat::StrikeKind::Heavy
+                || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_)));
+            // 무기의 솜씨(0452): 말조개 투구는 모든 박치기가 미끄러뜨리고(볼링과 같은 길), 가재 집게는 마무리·강타가 끌어당긴다.
+            let knack = if ranged {
+                crate::moveset::Knack::None
+            } else {
+                self.player.moveset.knack
+            };
+            let slide = knack == crate::moveset::Knack::Slide
+                && matches!(
+                    s.kind,
+                    crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+                );
+            let launch = (!ranged && self.character.def().launch && big) || slide;
+            let pull = knack == crate::moveset::Knack::Pull && big;
             // 2장 T3: 손 타격이 처음 맞힌 자리 — 곁의 동행이 이어 찬다.
             let mut first_hit: Option<Vec2> = None;
             for e in &mut self.enemies {
@@ -340,7 +351,13 @@ impl World {
                 if launch && e.alive && !e.is_boss() {
                     e.launched = t::LAUNCH_TIME * self.player.talents.launch_mul();
                     e.bowl_cd = t::BOWL_CD;
-                    e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+                    // 미끄러뜨리기(0452)는 가벼운 박치기에도 걸려 벽 쿵은 마무리·강타만.
+                    if big {
+                        e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+                    }
+                }
+                if pull && e.alive {
+                    e.pull_toward(origin, t::PLAYER_RADIUS + t::PINCER_STOP);
                 }
                 if s.finisher {
                     self.stats.finisher_hits += 1;

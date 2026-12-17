@@ -3,7 +3,7 @@
 실행: python3 tools/art/gear_ai.py [출력 경로]
 
 원본: `sources/ai/sprites/gear_g1_v1.png`(Naïl 발톱 넷)·`gear_g2_v2.png`(모모의 뒷발 무기 다섯, 파란 바탕)·
-`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g4_v1.png`(언덕의 무기 셋, 파란 바탕, 0358)·`gear_g5_v1.png`(콩이 투구 다섯, 파란 바탕, 0372), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
+`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g4_v1.png`(언덕의 무기 셋, 파란 바탕, 0358)·`gear_g5_v1.png`(콩이 투구 다섯, 파란 바탕, 0372)·`gear_g6_v1.png`(콩이의 언덕 투구·물가 숲 굴의 무기 넷, 마젠타, 0452), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
 (`docs/art/hub-sprite-prompts.md` 시트 G).
 **칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
 (`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 23                      # `equipment::WEAPONS`의 줄 수
+COUNT = 28                      # `equipment::WEAPONS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
 ITEMS = [
@@ -54,6 +54,12 @@ ITEMS = [
     # 도꼬마리는 다시 받았다(v2, 2026-12-08): v1은 옆 가시가 좌우 쌍이라 가방 칸에서 벌레(다리)처럼 읽혔다.
     # v2는 v1을 고친 판이라 그림체는 같고 캔버스만 1344폭(한 블록 21px).
     (22, "burr", "gear_g4_v2.png", (945, 211, 1239, 546), 14, 21),
+    # 콩이의 언덕 투구 + 물가 숲 굴의 무기 넷(0452, G6 — 마젠타 바탕, 한 블록 8px). 둥근 투구·조개·돌은 옆으로 넓어 키를 낮춘다.
+    (23, "rootcap", "gear_g6_v1.png", (24, 64, 184, 224), 11, 8),
+    (27, "mussel", "gear_g6_v1.png", (232, 80, 384, 208), 9, 8),
+    (24, "pincer", "gear_g6_v1.png", (440, 64, 592, 224), 12, 8),
+    (25, "reed", "gear_g6_v1.png", (656, 56, 776, 224), 12, 8),
+    (26, "skip", "gear_g6_v1.png", (848, 96, 992, 200), 8, 8),
 ]
 
 

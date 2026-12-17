@@ -82,6 +82,20 @@ pub struct Moveset {
     /// 가벼움 `BEAT_LIGHT`·보통 `BEAT_PERIOD`·던지기 `BEAT_THROW`·무거움 `BEAT_HEAVY`. 예전엔 모두 0.42초라 연타는 박자보다
     /// 빠를 수 없어서 "가볍고 빠른 4연타"가 빠르지 않고 약하기만 했다.
     pub beat: f32,
+    /// 무기의 솜씨(0452): 타 하나의 수치로 못 적는 것 — 마무리가 집어 끌어당기기·맞으면 미끄러져 다른 적을 치기·탄이 한 번 튀어 다음 적까지.
+    pub knack: Knack,
+}
+
+/// 무기의 솜씨(0452, 물가 숲 굴의 무기). 월드가 맞힌 순간에 본다(`World::resolve_strike`·`Player::throw_shots`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Knack {
+    None,
+    /// 가재 집게: 마무리·강타에 맞은 적을 플레이어 앞까지 끌어당긴다(보스 빼고) — 다음 콤보가 바로 닿는다.
+    Pull,
+    /// 말조개 투구: 모든 박치기가 맞은 적을 미끄러뜨린다 — 날아가는 동안 부딪는 적을 친다(모모의 볼링 0267과 같은 길).
+    Slide,
+    /// 물수제비 돌: 탄이 처음 맞은 적에서 튀어 멈추지 않고 날아가 다음 적을 친다(`SKIP_PASSES`번).
+    Skip,
 }
 
 impl Moveset {
@@ -241,6 +255,7 @@ pub static SPROUT: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_LIGHT,
+    knack: Knack::None,
 };
 
 /// 두더지 발톱(기본): 1·2타 빠름, 3타 느리고 묵직. 언제든 굴파기로 끊는다.
@@ -252,6 +267,7 @@ pub static CLAWS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 모모의 뒷발(0056): 앞발 톡톡 둘 + 몸을 돌려 뒷발 차기(보스 모모의 차기). 마지막 타가 멀리 밀친다.
@@ -297,6 +313,7 @@ pub static KICKS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 도토의 던지기(0195): 1·2타는 곧게 하나, 3타는 부채꼴 둘(0267: 셋이던 것 — 먼 거리에서 너무 셌다). 손앞의 짧은 판정(`range`)은 받아치기용.
@@ -363,6 +380,7 @@ pub static ACORNS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+    knack: Knack::None,
 };
 
 /// 바위 발톱(무거움): 2타. 느리고 넓고, 활성 구간이 끝나야 굴파기로 끊는다.
@@ -403,6 +421,7 @@ pub static STONE: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_HEAVY,
+    knack: Knack::None,
 };
 
 /// 딱정벌레 발톱(Naïl의 길 무기, 0251): 단단한 날개껍질을 씌운 3연타. 모든 타가 등딱지에 튕기지 않고 연다.
@@ -436,6 +455,7 @@ pub static BEETLE: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+    knack: Knack::None,
 };
 
 /// 독 발톱: 3연타, 한 방은 가볍지만 맞은 적에게 독. 마지막 타는 독이 길다.
@@ -480,6 +500,7 @@ pub static VENOM: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 // ---- 모모·도토 무기 셋씩(0246) -------------------------------------------------
@@ -541,6 +562,7 @@ pub static BRIAR: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_LIGHT,
+    knack: Knack::None,
 };
 
 /// 모모 조약돌 덧신: 느리고 무거운 2연타. 마무리 차기는 등딱지에 튕기지 않고 연다.
@@ -581,6 +603,7 @@ pub static PEBBLE: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_HEAVY,
+    knack: Knack::None,
 };
 
 /// 모모 꽃잎 발목끈: 가벼운 3연타. 박자 창이 넓고, 박자에 맞춘 차기가 기를 두 배로 채운다.
@@ -625,6 +648,7 @@ pub static PETAL: Moveset = Moveset {
     beat_window: t::PETAL_BEAT_WINDOW,
     beat_sp: t::PETAL_BEAT_SP,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 탄 하나 모양(도토 무기 공용): `acorn`을 바탕으로 속도·사거리·크기·튕김·갈라짐·가시만 바꾼다.
@@ -730,6 +754,7 @@ pub static SEEDS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_LIGHT_THROW,
+    knack: Knack::None,
 };
 
 /// 가벼운 차기 한 타(새싹 짚신 1~3타).
@@ -771,6 +796,7 @@ pub static SANDALS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_LIGHT,
+    knack: Knack::None,
 };
 
 /// 도토 솔방울: 가볍고 멀리 난다. 벽에 한 번 튕긴다. 3타는 둘.
@@ -821,6 +847,7 @@ pub static PINECONE: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+    knack: Knack::None,
 };
 
 const fn splitting(t: Throw, n: u8) -> Throw {
@@ -898,6 +925,7 @@ pub static WALNUT: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_HEAVY,
+    knack: Knack::None,
 };
 
 const fn spiky(t: Throw) -> Throw {
@@ -983,6 +1011,7 @@ pub static CHESTNUT: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+    knack: Knack::None,
 };
 
 // ---- 언덕의 무기 셋(0358): 2장 풀뿌리 굴을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다 ----------------------
@@ -1017,6 +1046,7 @@ pub static TWIG: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 모모 황새 깃 각반: 바람에 날려 온 흰 깃을 엮었다. 한 방은 가볍지만(피해 1) 모든 차기가 날갯바람처럼 멀리 민다 —
@@ -1065,6 +1095,7 @@ pub static FEATHER: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 도꼬마리 한 알(갈고리 가시라 맞으면 붙는다).
@@ -1135,6 +1166,7 @@ pub static BURRS: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_THROW,
+    knack: Knack::None,
 };
 
 /// 콩이 나무껍질 투구(0372, 시작 무기): 머리 방패로 들이받는 3타. 몸째 앞으로 나가고(긴 `lunge`), 마무리는 크게 들이받아
@@ -1185,6 +1217,7 @@ pub static BASH: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 콩이 새싹 머리띠(수수, 0372): 가벼운 4연타 — 짧게 콕콕, 걸음이 빠르다. 한 번은 약하다.
@@ -1223,6 +1256,7 @@ pub static BAND: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_LIGHT,
+    knack: Knack::None,
 };
 
 /// 콩이 달팽이 투구(길에서, 0372): 모든 타가 멀리 밀어낸다 — 적을 벽까지 보내 떼어 놓는 투구. 조금 느리다.
@@ -1274,6 +1308,7 @@ pub static SNAIL: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };
 
 /// 콩이 돌 투구(Naïl이 준다 — 바위 발톱의 답례, 0372): 느리고 무거운 2연타. 모든 타가 등딱지를 연다.
@@ -1315,6 +1350,7 @@ pub static HELM: Moveset = Moveset {
     beat_window: 1.0,
     beat_sp: 1.0,
     beat: t::BEAT_HEAVY,
+    knack: Knack::None,
 };
 
 /// 콩이 버섯갓 투구(저널, 0372): 말랑한 3연타. 박자 창이 넓고, 박자에 맞춘 박치기가 게이지를 두 배로(모모 꽃잎 발목끈과 같은 덤).
@@ -1360,4 +1396,243 @@ pub static CAP: Moveset = Moveset {
     beat_window: t::PETAL_BEAT_WINDOW,
     beat_sp: t::PETAL_BEAT_SP,
     beat: t::BEAT_PERIOD,
+    knack: Knack::None,
+};
+
+// ---- 물가 숲 굴의 무기 넷 + 콩이의 언덕 투구(0452): 바위 밑 굴(물길)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다 ----
+
+/// Naïl 가재 집게: 기본 발톱과 같은 박자의 3연타인데 마무리(와 강타)가 집어 끌어당긴다(`Knack::Pull`) — 밀어내지 않고
+/// 몸 앞에 붙여 다음 콤보가 바로 닿는다. 잔가지(멀리)·바위(무겁게)와 달리 "붙이기"로 가른다. 마무리 피해는 하나 덜.
+pub static PINCER: Moveset = Moveset {
+    hits: &[
+        claw(0),
+        claw(1),
+        Hit {
+            damage: 1,
+            // 끌어당기기가 밀기를 덮는다 — 이 넉백은 끌려오지 않는 보스에게만(마무리가 가장 세게 민다는 규칙 0009은 지킨다).
+            knockback: 120.0,
+            stun: 0.62,
+            range: t::CLAW_RANGE + 2.0,
+            ..claw(2)
+        },
+    ],
+    combo_window: t::CLAW_COMBO_WINDOW,
+    move_factor: t::CLAW_MOVE_FACTOR,
+    mark: Color::new(0.94, 0.56, 0.30, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Pull,
+};
+
+/// 모모 갈대 각반: 갈대 잎을 감아 다리가 길어진 듯 — 모든 차기가 멀리 닿는다(`REED_RANGE`). 대신 한 방이 가볍고 덜 민다.
+pub static REED: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.12,
+            active: (0.03, 0.08),
+            knockback: 70.0,
+            stun: 0.14,
+            range: t::REED_RANGE - 2.4,
+            lunge: 24.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.13,
+            active: (0.03, 0.09),
+            knockback: 80.0,
+            stun: 0.16,
+            range: t::REED_RANGE - 1.2,
+            lunge: 26.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.27,
+            active: (0.10, 0.18),
+            recovery: 0.12,
+            damage: 2,
+            knockback: 280.0,
+            stun: 0.44,
+            hitstop: 0.13,
+            shake: 0.5,
+            range: t::REED_RANGE + 1.2,
+            lunge: 16.0,
+            dodge_cancel_after: 0.18,
+            ..BASE
+        },
+    ],
+    combo_window: 0.30,
+    move_factor: 0.5,
+    mark: Color::new(0.56, 0.82, 0.38, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::None,
+};
+
+/// 납작한 강돌 하나.
+const fn skip_stone(count: u8, spread: f32) -> Throw {
+    Throw::Shot {
+        count,
+        spread,
+        speed: t::SKIP_SPEED,
+        reach: t::SKIP_REACH,
+        radius: t::SKIP_RADIUS,
+        splash: 0.0,
+        bounce: 0,
+        split: 0,
+        thorns: false,
+        seed: false,
+    }
+}
+
+/// 도토 물수제비 돌: 도토리와 같은 3타(셋째는 둘)인데, 처음 맞은 적에서 튀어 다음 적까지 난다(`Knack::Skip`) — 줄 선 적에게.
+pub static SKIP: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 50.0,
+            stun: 0.12,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: skip_stone(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.04, 0.10),
+            knockback: 55.0,
+            stun: 0.12,
+            hitstop: 0.04,
+            shake: 0.06,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: skip_stone(1, 0.0),
+            ..BASE
+        },
+        Hit {
+            swing: 0.24,
+            active: (0.07, 0.14),
+            recovery: 0.10,
+            knockback: 110.0,
+            stun: 0.24,
+            hitstop: 0.07,
+            shake: 0.2,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            dodge_cancel_after: 0.14,
+            throw: skip_stone(2, t::ACORN_FAN_SPREAD),
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.65,
+    mark: Color::new(0.70, 0.74, 0.78, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_THROW,
+    knack: Knack::Skip,
+};
+
+/// 콩이 말조개 투구: 단단한 조개 껍데기 — 3연타, 모든 박치기가 맞은 적을 미끄러뜨려(`Knack::Slide`) 부딪는 적을 친다.
+/// 마무리는 등딱지도 연다. 달팽이 투구(벽까지 멀리)와 달리 "적끼리 부딪히게"로 가른다.
+pub static MUSSEL: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.17,
+            active: (0.06, 0.12),
+            knockback: 190.0,
+            stun: 0.22,
+            hitstop: 0.08,
+            shake: 0.2,
+            range: 16.2,
+            lunge: 54.0,
+            dodge_cancel_after: 0.06,
+            ..BASE
+        },
+        Hit {
+            swing: 0.17,
+            active: (0.06, 0.12),
+            knockback: 200.0,
+            stun: 0.24,
+            hitstop: 0.08,
+            shake: 0.2,
+            range: 16.8,
+            lunge: 58.0,
+            dodge_cancel_after: 0.06,
+            ..BASE
+        },
+        Hit {
+            swing: 0.30,
+            active: (0.11, 0.19),
+            recovery: 0.14,
+            damage: 3,
+            knockback: 360.0,
+            stun: 0.5,
+            hitstop: 0.15,
+            shake: 0.55,
+            range: 19.2,
+            lunge: 84.0,
+            dodge_cancel_after: 0.19,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.33,
+    move_factor: 0.42,
+    mark: Color::new(0.62, 0.60, 0.40, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Slide,
+};
+
+/// 콩이 풀뿌리 투구(언덕 — 풀뿌리 굴 첫 완주): 엮은 풀뿌리라 가볍다. 3연타인데 밀어내지 않고 얽어 붙든다 — 넉백은 작고
+/// 경직이 길어(마무리는 거의 한 박자) 맞은 적이 그 자리에 선다. 달팽이 투구(멀리 떼기)의 반대, 새싹 머리띠(빠름)와도 다르다.
+pub static ROOTCAP: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.13,
+            active: (0.04, 0.09),
+            knockback: 40.0,
+            stun: 0.34,
+            range: 15.6,
+            lunge: 44.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.13,
+            active: (0.04, 0.09),
+            knockback: 45.0,
+            stun: 0.38,
+            range: 16.2,
+            lunge: 46.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.24,
+            active: (0.08, 0.16),
+            recovery: 0.10,
+            damage: 2,
+            knockback: 90.0,
+            stun: 0.95,
+            hitstop: 0.12,
+            shake: 0.36,
+            range: 18.0,
+            lunge: 60.0,
+            dodge_cancel_after: 0.16,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.6,
+    mark: Color::new(0.86, 0.74, 0.46, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::None,
 };

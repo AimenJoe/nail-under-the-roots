@@ -5,7 +5,7 @@
 
 **옮김(2026-12-15, 0412): H6 앞 셋**(두두의 깃·다루의 이빨 조각·까치 고리 → `charms.png` 27~29). 어치 깃·줄 타래는 그 지역을 만들 때.
 
-**받음(2026-12-10): H6·G6 둘 다** — 원본만 두었다(✦는 `strip_logo.py <경로>`로 지움). 칸으로 옮기는 것은 그 장신구·무기를 표(`equipment::CHARMS`·`WEAPONS`)에 더할 때 — 지금 2장 물건은 표에 없다.
+**받음(2026-12-10): H6·G6 둘 다** — 원본만 두었다(✦는 `strip_logo.py <경로>`로 지움). 칸으로 옮기는 것은 그 장신구·무기를 표(`equipment::CHARMS`·`WEAPONS`)에 더할 때 — G6 다섯은 0452에 표·칸으로 옮겼다.
 
 | 시트 | 무엇 | 받을 이름 | 붙일 그림 |
 |---|---|---|---|
@@ -59,4 +59,4 @@ IMPORTANT: draw ONLY the objects. No heads, no legs, no characters, no ground.
 4. Reed leggings: one leg wrap made of thick green reed leaves wound around in a spiral into a short tube, with one long pointed reed leaf tip sticking up from the top.
 5. Skipping stone: one flat oval grey river stone seen at a slight angle so it looks like a thick disk, smooth, with one pale highlight across the top.
 ```
-- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸(무기 번호 = 칸 번호, 무기를 표에 더할 때 정한다), `art::GEAR_H`.
+- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 23~27(**넣음 0452** — 풀뿌리 투구 23·가재 집게 24·갈대 각반 25·물수제비 돌 26·말조개 투구 27), `art::GEAR_H`.

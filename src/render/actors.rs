@@ -679,6 +679,18 @@ pub(super) fn draw_shot(s: &world::toss::Shot, alpha: f32) {
     let spin = (pos.x + pos.y) * 0.25;
     if s.strike.burr > 0.0 && s.splash <= 0.0 {
         draw_burr(pos);
+    } else if s.stone {
+        // 물수제비 돌(0452): 납작한 회색 강돌 — 옆으로 긴 타원에 윗면 빛 한 줄. 돌지 않고 수면을 스치듯 납작하게.
+        let p = pos.round();
+        draw_ellipse(p.x, p.y, 3.5, 2.5, 0.0, OUTLINE);
+        draw_ellipse(p.x, p.y, 2.5, 1.5, 0.0, Color::new(0.60, 0.64, 0.68, 1.0));
+        draw_rectangle(
+            p.x - 1.0,
+            p.y - 1.0,
+            2.0,
+            1.0,
+            Color::new(0.84, 0.88, 0.90, 1.0),
+        );
     } else if s.seed {
         // 해바라기씨(0266): 작은 검은 물방울 꼴에 흰 줄 하나, 날아가는 쪽을 향한다.
         let p = pos.round();

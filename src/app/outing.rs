@@ -677,7 +677,7 @@ impl App {
     }
 
     /// 들판의 굴(0355)을 끝까지 다 잡고 나왔다: 기록에 세고, 처음이면 어귀에서 기다린 포포의 한마디.
-    /// 이 캐릭터의 언덕 무기(0358)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
+    /// 이 캐릭터의 그 지역 무기(0358·0452)가 아직 없으면 포포가 건넨다 — 가진 것은 기록 깃발(받는 순간 `take_gifts`가 적는다).
     pub(super) fn cave_cleared(&mut self) {
         let Some(region) = self.world.adv.region else {
             return;
@@ -690,11 +690,12 @@ impl App {
         if self.recording() {
             self.save_profile();
         }
-        // 지역의 무기는 언덕만 아직(물가 숲의 넷은 다음 조각 — 문서 `chapter-2-item-prompts.md` G6).
-        let weapon = if key == crate::errands::CAVE_KEY {
-            crate::equipment::hill_weapon(self.world.character.weapon_kind())
-        } else {
-            None
+        // 지역의 무기(0358·0452): 언덕은 `hill_weapon`, 물가 숲은 `water_weapon`.
+        let kind = self.world.character.weapon_kind();
+        let weapon = match key {
+            crate::errands::CAVE_KEY => crate::equipment::hill_weapon(kind),
+            crate::errands::WATER_CAVE_KEY => Some(crate::equipment::water_weapon(kind)),
+            _ => None,
         };
         let gift = weapon.filter(|&w| {
             let owned = crate::equipment::WEAPONS[w]

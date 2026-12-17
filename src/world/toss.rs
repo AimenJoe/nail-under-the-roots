@@ -21,6 +21,9 @@ pub struct Shot {
     pub thorns: bool,
     /// 해바라기씨 그림(0266).
     pub seed: bool,
+    /// 물수제비 돌(0452): 맞은 적에서 튀어 더 날 횟수(`SKIP_PASSES`), 납작한 돌 그림. 튄 적은 다시 안 친다(`id`로 표시).
+    pub skip: u8,
+    pub stone: bool,
     /// 맞을 때 쓸 타격(모양·번호는 맞는 순간 정한다).
     pub strike: Strike,
     /// 날아가는 동안 그물·고치·매듭·부술 것에 쓰는 번호(같은 탄이 같은 것을 두 번 치지 않게).
@@ -84,6 +87,8 @@ impl Toss {
 pub(crate) const ACORN: Color = Color::new(0.78, 0.52, 0.26, 1.0);
 /// 가시 덤불 잎 색(흙 튀김).
 pub(crate) const THORN_GREEN: Color = Color::new(0.42, 0.62, 0.30, 1.0);
+/// 물수제비 돌이 튀는 자리의 물보라 고리(0452).
+const SKIP_SPLASH: Color = Color::new(0.80, 0.90, 0.96, 1.0);
 
 impl World {
     /// 플레이어가 이번 틱에 내놓은 탄·묻은 도토리를 받는다.
@@ -100,6 +105,8 @@ impl World {
                     split,
                     thorns,
                     seed,
+                    skip,
+                    stone,
                     mut strike,
                 } => {
                     let id = self.toss.id();
@@ -116,6 +123,8 @@ impl World {
                         split,
                         thorns,
                         seed,
+                        skip,
+                        stone,
                         strike,
                         id,
                     });
@@ -258,13 +267,30 @@ impl World {
         self.touch_world(&touch);
         let stopped = self.room.props.len() < props || self.hazards.cocoon_bounce_id != cocoon_was;
         let wall = self.room.is_solid(s.pos, s.radius);
+        // 물수제비 돌이 이미 튀어 넘은 적(맞힌 번호가 이 탄의 `id`)은 건너뛴다.
         let enemy = self.enemies.iter().any(|e| {
-            e.alive && e.hittable() && {
+            e.alive && e.hittable() && e.last_hit_by != s.id && {
                 let rr = e.radius() + s.radius;
                 (e.pos - s.pos).length_squared() <= rr * rr
             }
         });
         if !(enemy || wall || stopped || s.left <= 0.0) {
+            return true;
+        }
+        // 물수제비 돌(0452): 적에 맞으면 그 적을 치고(번호 = 탄의 `id`라 다시 안 맞는다) 튀어 계속 난다.
+        if enemy && !wall && !stopped && s.skip > 0 && s.left > 0.0 {
+            s.skip -= 1;
+            s.left *= t::SKIP_REACH_KEEP;
+            let hit = Strike {
+                id: s.id,
+                shape: Shape::Circle {
+                    center: s.pos,
+                    r: s.radius + 2.0,
+                },
+                ..s.strike
+            };
+            self.juice.fx.push(ring(s.pos, 1.5, 6.0, 0.14, SKIP_SPLASH));
+            self.resolve_strike(hit, s.pos - dir * 8.0, dir, true, deaths);
             return true;
         }
         // 솔방울(0246): 벽이면 한 번 튕겨 계속 난다. 축마다 막혔는지 보고 그 성분만 뒤집는다.
@@ -312,6 +338,8 @@ impl World {
                     split: 0,
                     thorns: false,
                     seed: false,
+                    skip: 0,
+                    stone: false,
                     strike: Strike {
                         damage: 1 + self.player.stats.damage,
                         knockback: 60.0,
@@ -858,5 +886,66 @@ mod tests {
         assert!(w.player.attack_ready() > first, "차오른다");
         run(&mut w, &Actions::default(), 40);
         assert_eq!(w.player.attack_ready(), 1.0);
+    }
+
+    /// 물수제비 돌(0452): 한 알이 앞의 적에서 튀어 뒤의 적까지 맞힌다(앞의 적은 한 번만). 도토리는 앞에서 멈춘다.
+    #[test]
+    fn skipping_stones_hop_on_to_the_next_foe() {
+        for (weapon, reaches_back) in [
+            (crate::equipment::SKIP, true),
+            (crate::equipment::ACORN, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Doto, weapon);
+            let front = dummy(&mut w, vec2(36.0, 0.0));
+            let back = dummy(&mut w, vec2(66.0, 0.0));
+            w.tick(&press());
+            run(&mut w, &Actions::default(), 50);
+            assert!(w.toss.shots.is_empty());
+            assert_eq!(99 - w.enemies[front].hp, 1, "앞의 적은 한 번");
+            assert_eq!(w.enemies[back].hp < 99, reaches_back, "무기 {weapon}");
+        }
+    }
+
+    /// 가재 집게(0452): 마무리가 맞힌 적이 몸 앞까지 끌려온다(겹치지 않는다). 기본 발톱의 마무리는 밀어낸다.
+    #[test]
+    fn the_pincer_finisher_pulls_the_foe_in() {
+        for (weapon, pulled) in [
+            (crate::equipment::PINCER, true),
+            (crate::equipment::Character::Mole.starting_weapon(), false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Mole, weapon);
+            let e = dummy(&mut w, vec2(22.0, 0.0));
+            let before = (w.enemies[e].pos - w.player.pos).length();
+            let s = w.player.hit_strike_for_test(2, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            w.player.vel = Vec2::ZERO;
+            run(&mut w, &Actions::default(), 40);
+            let after = (w.enemies[e].pos - w.player.pos).length();
+            assert_eq!(after < before, pulled, "무기 {weapon}: {before} → {after}");
+            if pulled {
+                let touch = t::PLAYER_RADIUS + w.enemies[e].radius();
+                assert!(after >= touch && after <= touch + t::PINCER_STOP + 1.5);
+            }
+        }
+    }
+
+    /// 말조개 투구(0452): 첫 박치기에도 맞은 적이 미끄러진다(볼링). 나무껍질 투구의 첫 타는 아니다.
+    #[test]
+    fn the_mussel_helm_sends_every_hit_sliding() {
+        for (weapon, slides) in [
+            (crate::equipment::MUSSEL, true),
+            (crate::equipment::BARK, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Kongi, weapon);
+            let e = dummy(&mut w, vec2(14.0, 0.0));
+            let s = w.player.hit_strike_for_test(0, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            assert_eq!(w.enemies[e].launched > 0.0, slides, "무기 {weapon}");
+        }
     }
 }

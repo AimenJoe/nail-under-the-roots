@@ -485,7 +485,7 @@ pub fn charm_found(w: &World) -> Cutscene {
 
 /// 풀뿌리 굴(0355)을 처음 끝까지 다녀왔다 — 어귀에서 기다린 포포.
 /// 풀뿌리 굴을 다녀왔다(0355): 처음이면 포포의 한마디. 이 캐릭터로 처음이면 언덕의 무기를 건넨다(0358 — `gift`는
-/// `equipment::hill_weapon`의 번호, 말은 무기마다).
+/// `equipment::hill_weapon`·`water_weapon`(0452)의 번호, 말은 무기마다).
 /// `region`은 굴이 있는 들판 지도 — 첫 완주의 말은 지역마다(물가 숲의 바위 밑 굴은 젖은 털).
 pub fn cave_back(w: &World, region: usize, first: bool, gift: Option<usize>) -> Cutscene {
     use crate::equipment as eq;
@@ -501,6 +501,11 @@ pub fn cave_back(w: &World, region: usize, first: bool, gift: Option<usize>) -> 
         let line: crate::i18n::Tr = match g {
             eq::FEATHER => |s| s.cave_gift_feather,
             eq::BURR => |s| s.cave_gift_burr,
+            eq::ROOTCAP => |s| s.cave_gift_rootcap,
+            eq::PINCER => |s| s.cave_gift_pincer,
+            eq::REED => |s| s.cave_gift_reed,
+            eq::SKIP => |s| s.cave_gift_skip,
+            eq::MUSSEL => |s| s.cave_gift_mussel,
             _ => |s| s.cave_gift_twig,
         };
         beats.push(s(Speaker::Popo, Face::Happy, line));
@@ -585,6 +590,19 @@ mod tests {
             w.inv.gifts,
             vec![crate::world::Gift::Weapon(crate::equipment::BURR)]
         );
+        // 물가 숲의 무기(0452)도 같은 장면 — 무기마다 제 말로 건넨다.
+        for g in [
+            crate::equipment::ROOTCAP,
+            crate::equipment::PINCER,
+            crate::equipment::REED,
+            crate::equipment::SKIP,
+            crate::equipment::MUSSEL,
+        ] {
+            w.inv.gifts.clear();
+            let c = cave_back(&w, crate::wild::WATERWOOD, false, Some(g));
+            play(&mut w, c);
+            assert_eq!(w.inv.gifts, vec![crate::world::Gift::Weapon(g)]);
+        }
     }
 
     /// 언덕의 장면은 다 끝까지 돈다(읽기 넷 × 씨앗을 다 읽었나).

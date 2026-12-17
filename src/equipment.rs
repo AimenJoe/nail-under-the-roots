@@ -136,8 +136,15 @@ pub const CAP: usize = 19;
 pub const TWIG: usize = 20;
 pub const FEATHER: usize = 21;
 pub const BURR: usize = 22;
+/// 콩이의 언덕 무기(0452): 풀뿌리 투구 — 0358 때 콩이가 플레이어블이 아니라 비어 있던 자리.
+pub const ROOTCAP: usize = 23;
+/// 물가 숲 굴의 무기 넷(0452): 가재 집게·갈대 각반·물수제비 돌·말조개 투구. 주는 곳은 `water_weapon`.
+pub const PINCER: usize = 24;
+pub const REED: usize = 25;
+pub const SKIP: usize = 26;
+pub const MUSSEL: usize = 27;
 
-pub static WEAPONS: [Weapon; 23] = [
+pub static WEAPONS: [Weapon; 28] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -351,17 +358,72 @@ pub static WEAPONS: [Weapon; 23] = [
         key: Some("weapon.burr"),
         found_on_road: false,
     },
+    // 콩이의 언덕 무기와 물가 숲 굴의 무기 넷(0452) — `hill_weapon`·`water_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_rootcap,
+        desc: |s| s.w_rootcap_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::ROOTCAP,
+        color: Color::new(0.86, 0.70, 0.44, 1.0),
+        key: Some("weapon.rootcap"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_pincer,
+        desc: |s| s.w_pincer_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::PINCER,
+        color: Color::new(0.90, 0.50, 0.26, 1.0),
+        key: Some("weapon.pincer"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_reed,
+        desc: |s| s.w_reed_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::REED,
+        color: Color::new(0.50, 0.76, 0.34, 1.0),
+        key: Some("weapon.reed"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_skip,
+        desc: |s| s.w_skip_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::SKIP,
+        color: Color::new(0.66, 0.70, 0.74, 1.0),
+        key: Some("weapon.skip"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_mussel,
+        desc: |s| s.w_mussel_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::MUSSEL,
+        color: Color::new(0.52, 0.50, 0.32, 1.0),
+        key: Some("weapon.mussel"),
+        found_on_road: false,
+    },
 ];
 
 /// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
-/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄). 콩이(박치기, 0372)는 아직 없다 —
-/// 1.0.x에서 플레이어블이 됐고, 2장에서 콩이로 굴을 걷는 일·언덕 무기는 동행 콩이 설계(0373~)에서 정한다.
+/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄). 콩이(박치기)의 풀뿌리 투구는 0452에 채웠다.
 pub fn hill_weapon(kind: WeaponKind) -> Option<usize> {
+    Some(match kind {
+        WeaponKind::Claw => TWIG,
+        WeaponKind::Kick => FEATHER,
+        WeaponKind::Acorn => BURR,
+        WeaponKind::Bash => ROOTCAP,
+    })
+}
+
+/// 물가 숲의 무기(0452): 바위 밑 굴(`errands::WATER_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn water_weapon(kind: WeaponKind) -> usize {
     match kind {
-        WeaponKind::Claw => Some(TWIG),
-        WeaponKind::Kick => Some(FEATHER),
-        WeaponKind::Acorn => Some(BURR),
-        WeaponKind::Bash => None,
+        WeaponKind::Claw => PINCER,
+        WeaponKind::Kick => REED,
+        WeaponKind::Acorn => SKIP,
+        WeaponKind::Bash => MUSSEL,
     }
 }
 
@@ -1062,27 +1124,36 @@ mod tests {
         );
     }
 
-    /// 언덕의 무기(0358): 캐릭터마다 제 종류 하나, 얻으면 기록에 남고 길·상자에서는 안 나온다. 도꼬마리는 모든 타가 붙고,
-    /// 잔가지 발톱은 기본 발톱보다 멀리 닿고, 황새 깃 각반의 첫 차기는 뒷발 기본보다 멀리 민다.
+    /// 언덕의 무기(0358·0452)와 물가 숲의 무기(0452): 캐릭터마다 지역마다 제 종류 하나, 얻으면 기록에 남고 길·상자에서는 안 나온다.
+    /// 도꼬마리는 모든 타가 붙고, 잔가지 발톱은 기본 발톱보다 멀리 닿고, 황새 깃 각반의 첫 차기는 뒷발 기본보다 멀리 민다.
+    /// 갈대 각반은 모든 차기가 뒷발 기본보다 멀고, 풀뿌리 투구는 나무껍질 투구보다 덜 밀고 오래 세운다.
     #[test]
-    fn hill_weapons_one_per_character() {
+    fn region_weapons_one_per_character() {
+        let mut seen = std::collections::HashSet::new();
         for d in &crate::characters::ALL {
-            let Some(w) = hill_weapon(d.weapon_kind) else {
-                assert_eq!(
-                    d.weapon_kind,
-                    WeaponKind::Bash,
-                    "언덕 무기가 없는 것은 콩이뿐(0372)"
-                );
-                continue;
-            };
-            let w = &WEAPONS[w];
-            assert_eq!(w.kind, d.weapon_kind);
-            assert!(w.key.is_some() && !w.found_on_road);
+            for w in [
+                hill_weapon(d.weapon_kind).expect("언덕 무기는 넷 다(0452)"),
+                water_weapon(d.weapon_kind),
+            ] {
+                assert!(seen.insert(w), "지역 무기는 겹치지 않는다");
+                let w = &WEAPONS[w];
+                assert_eq!(w.kind, d.weapon_kind);
+                assert!(w.key.is_some() && !w.found_on_road);
+            }
         }
         assert!(moveset::BURRS.hits.iter().all(|h| h.burr > 0.0));
         assert!(moveset::BURRS.heavy().burr > 0.0, "강타 큰 알도 붙는다");
         assert!(moveset::TWIG.hits[0].range > moveset::CLAWS.hits[0].range);
         assert!(moveset::FEATHER.hits[0].knockback > 2.0 * moveset::KICKS.hits[0].knockback);
+        for (r, k) in moveset::REED.hits.iter().zip(moveset::KICKS.hits) {
+            assert!(r.range > k.range, "갈대 각반은 모든 차기가 멀다");
+        }
+        for (r, b) in moveset::ROOTCAP.hits.iter().zip(moveset::BASH.hits) {
+            assert!(r.knockback < b.knockback && r.stun > b.stun);
+        }
+        assert_eq!(moveset::PINCER.knack, moveset::Knack::Pull);
+        assert_eq!(moveset::SKIP.knack, moveset::Knack::Skip);
+        assert_eq!(moveset::MUSSEL.knack, moveset::Knack::Slide);
     }
 
     /// 캐릭터의 첫 무기는 그 캐릭터가 쓰는 종류다(0056).

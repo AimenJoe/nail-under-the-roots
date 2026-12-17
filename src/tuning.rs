@@ -1026,6 +1026,20 @@ pub const BURR_SLOW_BOSS: f32 = 0.85;
 pub const BURR_SPEED: f32 = 250.0;
 pub const BURR_REACH: f32 = 100.0;
 pub const BURR_RADIUS: f32 = 3.0;
+
+// ---- 물가 숲 굴의 무기 넷 + 콩이의 언덕 투구(0452) ----
+/// 가재 집게(Naïl): 마무리·강타에 맞은 적이 플레이어 몸 앞 `PINCER_STOP`px까지 끌려온다. 끄는 속도는 남은 거리 × 넉백 마찰
+/// (`KNOCKBACK_FRICTION` — 마찰로 서는 거리가 곧 남은 거리)이고 `PINCER_PULL_MAX`를 넘지 않는다(약 60px까지).
+pub const PINCER_STOP: f32 = 3.0;
+pub const PINCER_PULL_MAX: f32 = 540.0;
+/// 갈대 각반(모모): 길게 닿는 차기 — 여느 뒷발(15.6~20.4)·황새 깃(16.8~21)보다 멀다.
+pub const REED_RANGE: f32 = 22.8;
+/// 물수제비 돌(도토): 탄이 처음 맞은 적에서 튀어 이만큼 더 적을 치고, 튈 때마다 남은 거리를 `SKIP_REACH_KEEP`배로.
+pub const SKIP_PASSES: u8 = 1;
+pub const SKIP_REACH_KEEP: f32 = 0.8;
+pub const SKIP_SPEED: f32 = 300.0;
+pub const SKIP_REACH: f32 = 124.0;
+pub const SKIP_RADIUS: f32 = 3.0;
 /// 뒤로 뛰기(회피): 시간·거리·높이. 서 있으면 겨눈 쪽 반대로, 움직이면 그쪽으로. 공중에서는 안 맞는다.
 pub const BACKLEAP_TIME: f32 = 0.32;
 pub const BACKLEAP_DIST: f32 = 62.0;

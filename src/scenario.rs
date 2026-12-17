@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 197] = [
+pub const LIST: [Entry; 198] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -807,21 +807,28 @@ pub const LIST: [Entry; 197] = [
     Entry {
         cat: Cat::Items,
         name: "무기 비교",
-        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 다섯, 모모·도토 여섯씩, 0246·0266·0358), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다.",
+        desc: "고른 캐릭터의 무기가 다 가방에(Naïl 발톱 여섯, 모모·도토·콩이 일곱씩, 0246·0266·0358·0452), 빈 방에 허수아비 셋. 메뉴 → 가방에서 확인으로 바꿔 낀다. 물가 숲 굴의 무기(0452, 가방 맨 끝): Naïl 가재 집게는 셋째 타·강타에 허수아비가 몸 앞으로 끌려오고, 모모 갈대 각반은 한 발 물러선 자리에서도 닿는다.",
         scenario: Scenario::AllClaws,
         prep: None,
     },
     Entry {
         cat: Cat::Items,
         name: "무기 비교: 도토",
-        desc: "'무기 비교'를 도토로(고른 캐릭터와 상관없이). 언덕의 도꼬마리(0358, 가방 맨 끝)를 끼고 허수아비를 맞히면 머리 양옆에 가시 씨가 붙는다 — 붙은 적은 2.5초 동안 느리게 움직인다(허수아비는 원래 안 움직인다).",
+        desc: "'무기 비교'를 도토로(고른 캐릭터와 상관없이). 언덕의 도꼬마리(0358, 가방 끝 쪽)를 끼고 허수아비를 맞히면 머리 양옆에 가시 씨가 붙는다 — 붙은 적은 2.5초 동안 느리게 움직인다(허수아비는 원래 안 움직인다).",
         scenario: Scenario::AllClaws,
         prep: Some(prep_pick_doto),
     },
     Entry {
         cat: Cat::Items,
+        name: "무기 비교: 콩이",
+        desc: "'무기 비교'를 콩이로(고른 캐릭터와 상관없이, 0452). 가방 끝의 풀뿌리 투구(언덕)는 허수아비를 거의 밀지 않고 오래 세우고(마무리는 거의 한 박자), 말조개 투구(물가 숲)는 첫 박치기부터 맞은 허수아비가 미끄러져 옆 허수아비를 친다(볼링 — 허수아비 셋이 나란하면 잘 보인다). 도토로 보는 물수제비 돌은 '무기 비교: 도토' — 앞 허수아비에서 튀어 뒤 허수아비까지.",
+        scenario: Scenario::AllClaws,
+        prep: Some(prep_pick_kongi),
+    },
+    Entry {
+        cat: Cat::Items,
         name: "떨어지는 것 확인",
-        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 줄엔 무기 열여덟(Naïl 발톱 넷·모모 다섯·도토 다섯·콩이 투구 다섯, 번호 순서), 아래쪽 두 줄엔 장신구 스물일곱(끝 셋이 콩이 것).",
+        desc: "체력 2/5. 반딧불 12마리와 산딸기 2개가 튀어나온다. 왼쪽엔 산딸기·지렁이·씨앗·뿌리 심장·장신구가 놓여 있다(주울 수 있다 표시). 위쪽 두 줄엔 무기 스물일곱(번호 순서 — 1장 열아홉 + 2장 지역 무기 여덟: 언덕 넷·물가 숲 넷, 0452), 그 아래 두 줄엔 장신구 스물일곱(끝 셋이 콩이 것).",
         scenario: Scenario::Loot,
         prep: None,
     },
@@ -1143,7 +1150,7 @@ pub const LIST: [Entry; 197] = [
     Entry {
         cat: Cat::Ch2,
         name: "M5 물가 숲: 바위 밑 굴",
-        desc: "물가 숲을 다 푼 기록(기둥까지)으로 마른 개울 동쪽 기슭에서 — 바로 위 바위 무더기 밑의 흙 둔덕 구멍에 가면 말풍선 '굴로' → 어두워졌다 물길 굴(1장 옆 굴의 지대 — 물줄기·웅덩이·가재·소금쟁이, 언덕 굴보다 한 단 깊게). 확인: ① 포포·동행은 어귀에서 기다린다. ② 싸움방 여섯쯤 + 끝방 무리(엘리트), 시작방 구석 구멍은 '나가기'. ③ 끝방을 다 잡고 나오면 어귀 아래 — 처음이면 포포 '바위 밑 굴 끝까지 다녀왔구나! 털이 홀딱 젖었어…'(지역의 무기는 다음 조각). ④ 굴에서 쓰러지면 어귀에서 깬다. ⑤ 언덕의 풀뿌리 굴 기록과 따로 센다.",
+        desc: "물가 숲을 다 푼 기록(기둥까지)으로 마른 개울 동쪽 기슭에서 — 바로 위 바위 무더기 밑의 흙 둔덕 구멍에 가면 말풍선 '굴로' → 어두워졌다 물길 굴(1장 옆 굴의 지대 — 물줄기·웅덩이·가재·소금쟁이, 언덕 굴보다 한 단 깊게). 확인: ① 포포·동행은 어귀에서 기다린다. ② 싸움방 여섯쯤 + 끝방 무리(엘리트), 시작방 구석 구멍은 '나가기'. ③ 끝방을 다 잡고 나오면 어귀 아래 — 처음이면 포포 '바위 밑 굴 끝까지 다녀왔구나! 털이 홀딱 젖었어…' + 이 캐릭터의 물가 숲 무기(Naïl 가재 집게 — 획득 창, 0452, 모모 갈대 각반·도토 물수제비 돌·콩이 말조개 투구는 그 캐릭터로 처음 다녀오면). ④ 굴에서 쓰러지면 어귀에서 깬다. ⑤ 언덕의 풀뿌리 굴 기록과 따로 센다.",
         scenario: Scenario::Ch2Water(Some('5')),
         prep: Some(prep_c2_water_pillar),
     },
@@ -1712,6 +1719,15 @@ fn prep_c2_hill_marked(p: &mut crate::profile::Profile) {
 /// "무기 비교: 도토"(0358): 도토를 연 기록 + 뿌리 길에서 도토를 고른 것으로.
 fn prep_pick_doto(p: &mut crate::profile::Profile) {
     let d = crate::equipment::Character::Doto.def();
+    if let Some(k) = d.unlock {
+        p.set(k);
+    }
+    p.set_count(crate::profile::key::CHAR_PICK, d.code as u32);
+}
+
+/// "무기 비교: 콩이"(0452): 콩이를 연 기록 + 뿌리 길에서 콩이를 고른 것으로.
+fn prep_pick_kongi(p: &mut crate::profile::Profile) {
+    let d = crate::equipment::Character::Kongi.def();
     if let Some(k) = d.unlock {
         p.set(k);
     }
@@ -3475,12 +3491,17 @@ fn loot() -> World {
     let real: Vec<usize> = (0..crate::equipment::WEAPONS.len())
         .filter(|&i| i != crate::equipment::VENOM_CLAW)
         .collect();
-    let top = w.room.center() + vec2(-(real.len() as f32 - 1.0) * 8.0, -52.0);
-    for (n, &i) in real.iter().enumerate() {
-        w.pickups.push(crate::world::Pickup::new(
-            top + vec2(n as f32 * 16.0, 0.0),
-            crate::world::Gift::Weapon(i),
-        ));
+    // 2장의 지역 무기까지(0358·0452) 스물일곱 — 열넷씩 두 줄로(한 줄이면 화면 폭을 넘는다).
+    const ROW: usize = 14;
+    for (row, chunk) in real.chunks(ROW).enumerate() {
+        let top =
+            w.room.center() + vec2(-(chunk.len() as f32 - 1.0) * 8.0, -60.0 + row as f32 * 16.0);
+        for (n, &i) in chunk.iter().enumerate() {
+            w.pickups.push(crate::world::Pickup::new(
+                top + vec2(n as f32 * 16.0, 0.0),
+                crate::world::Gift::Weapon(i),
+            ));
+        }
     }
     // 바닥 장신구(사장 2026-12-01 장신구 그림, 콩이 셋 0372 — 스물일곱): 아래쪽 두 줄에 번호 순서로.
     // 플레이어가 서 있는 자리에서 저절로 줍지 않게 멀리(가까우면 시작하자마자 획득 창이 뜬다), 왼쪽 아래 HUD도 피해서.

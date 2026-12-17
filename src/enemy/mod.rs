@@ -1405,6 +1405,23 @@ impl Enemy {
 
     /// 피격. 넉백 방향은 단위 벡터. 무거운 종은 덜 밀린다. 체공 중엔 떨어진다(그 자리에서 경직).
     /// 대장: 공격 중엔 멈추지 않고, 아닐 때도 짧게만 멈칫한다. 피해 0(패링·밀어내기)은 그대로 멈춘다 — 패링이 보상.
+    /// 가재 집게(0452): `at` 쪽으로 끌려와 몸 사이가 `gap`px 남는 자리에 선다. 속도 = 남은 거리 × 넉백 마찰
+    /// (마찰로 서는 거리가 그 거리), `PINCER_PULL_MAX`까지. 무게(`knock_mul`)만큼 덜 끌려오고, 보스는 끌려오지 않는다.
+    pub fn pull_toward(&mut self, at: Vec2, gap: f32) {
+        if self.is_boss() {
+            return;
+        }
+        let to = at - self.pos;
+        let far = to.length() - self.radius() - gap;
+        if far <= 0.0 {
+            self.vel = Vec2::ZERO;
+            return;
+        }
+        let speed =
+            (far * t::KNOCKBACK_FRICTION).min(t::PINCER_PULL_MAX) * self.sp().knock_mul.min(1.0);
+        self.vel = to.normalize_or_zero() * speed;
+    }
+
     pub fn hurt(&mut self, dmg: i32, knock_dir: Vec2, knockback: f32, stun: f32) {
         self.asleep = false;
         self.wake_delay = 0.0;
