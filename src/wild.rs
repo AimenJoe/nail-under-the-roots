@@ -574,6 +574,7 @@ pub const REGIONS: [Region; 19] = [
         biome: Biome::Meadow,
         // 줄기 구멍 `v` → 줄기 속 위 끝(`2`). 가장자리는 다 허공(`AIR_MARK`) — 떨어지면 밑동으로(`LAYERS`).
         // 줄기 동쪽 줄사다리 `^` → 꼭대기의 사다리 끝(`1`, 0409 — 연결 자리를 다 묶은 뒤에만 `World::way_open`).
+        // 서쪽 끝 가지 `<` → 햇볕 언덕 북동쪽 벼랑길의 잎 더미(숨은 길 0460 — 설 자리는 글자 없이 `errands::branch_arrive`).
         ways: &[
             Way {
                 mark: 'v',
@@ -584,6 +585,11 @@ pub const REGIONS: [Region; 19] = [
                 mark: '^',
                 to: Spot::Region(TOP),
                 arrive: Some('1'),
+            },
+            Way {
+                mark: crate::errands::BRANCH_MARK,
+                to: Spot::Region(HILL_FULL),
+                arrive: None,
             },
         ],
     },
@@ -1047,6 +1053,7 @@ const TRUNK_ROWS: [&str; 48] = [
 // 수수 `W`(줄기 껍질을 뚫고 나온 자리 — `quarrel` 뒤).
 // 연결 자리 셋 `7`(북서)·`8`(북동)·`5`(남)(`KNOT_MARKS`), 길을 잡는 도토 `K`(서쪽 다리 밑), 옛 승강대의 틀 `>`(`LIFT_MARK`, 줄기 동쪽),
 // 그 아래 `b`(`LIFT_BOUGHS` — 바구니에서 내린 자리, 0411).
+// 숨은 길(0460): 북서 너른 가지에서 서쪽 가장자리까지 뻗은 두 칸 너비 가지, 끝 `<`(`errands::BRANCH_MARK`)는 언덕으로 건너뛰는 길목.
 #[rustfmt::skip]
 const BOUGHS_ROWS: [&str; 40] = [
     "                                                                                ",
@@ -1056,8 +1063,8 @@ const BOUGHS_ROWS: [&str; 40] = [
     "       .........                                              ..........        ",
     "      .....7....                                             ............       ",
     "     ...........                                             .......d....       ",
-    "     ............                                            ............       ",
-    "     .....3......                                            ............       ",
+    "<................                                            ............       ",
+    "<.........3......                                            ............       ",
     "     ............                 YYYYYYYYYYYY                .....8....        ",
     "      ..........                  YYYYYYYYYYYY                 ........         ",
     "       .........                  YYYYYYYYYYYY                   ......         ",

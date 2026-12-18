@@ -228,6 +228,12 @@ impl World {
         w.wild_marks = p.marks.clone();
         w.way_paths = r.way_paths();
         // 땅속 물길(0429)은 흙길을 굽지 않는다 — 큰 물길 바닥을 지나 숨어 있는 길이다.
+        // 언덕으로 건너뛰는 끝 가지(0460)도 — 흙길이 가지 끝까지 닳아 있으면 숨은 길이 숨지 않는다.
+        if region == wild::BOUGHS {
+            let tip = wild::cells_of(r.rows, crate::errands::BRANCH_MARK);
+            w.way_paths
+                .retain(|(a, _)| tip.iter().all(|c| c.distance(*a) > 40.0));
+        }
         if region == wild::DITCH {
             let drain = wild::cells_of(r.rows, crate::errands::DRAIN_DITCH);
             w.way_paths
@@ -758,8 +764,16 @@ impl World {
             }
             wild::Spot::Atlas(_) => return,
         };
+        // 수관 가지 층 서쪽 끝 가지(숨은 길, 0460): 언덕 쪽으로 건너뛰어 북동쪽 벼랑길의 잎 더미에 내려앉는다 — 언덕 지도의 글자는
+        // 다 쓰여 설 자리는 칸으로. 쉰 자리도 거기(쓰러지면 잎 더미 곁에서).
+        let branch =
+            self.adv.region == Some(wild::BOUGHS) && way.to == wild::Spot::Region(wild::HILL_FULL);
         let at = if burrow {
             let a = crate::errands::burrow_arrive();
+            next.adv.save_pos = a;
+            a
+        } else if branch {
+            let a = crate::errands::branch_arrive();
             next.adv.save_pos = a;
             a
         } else {
@@ -802,6 +816,11 @@ impl World {
         };
         if drain {
             next.adv.events.push(crate::adventure::AdvEvent::DrainFound);
+        }
+        if branch {
+            next.adv
+                .events
+                .push(crate::adventure::AdvEvent::BranchFound);
         }
         if let Some(r) = cleared {
             next.adv

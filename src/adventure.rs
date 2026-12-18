@@ -220,6 +220,8 @@ pub enum AdvEvent {
     DrainFound,
     /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
     BurrowFound,
+    /// 숨은 길(0460): 수관 가지 층의 끝 가지에서 언덕 북동쪽 잎 더미로 건너뛰었다 — 앱이 걷는 지도의 길 `errands::BRANCH_PATH`를 연다.
+    BranchFound,
     /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
     Docked(usize),
 }

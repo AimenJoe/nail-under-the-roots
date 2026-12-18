@@ -6604,3 +6604,34 @@ fn the_trailhead_shelf_blocks_without_a_rebuild() {
     assert!(w.room.is_solid(c, 2.0), "판");
     assert!(w.room.is_solid(c + vec2(0.0, 9.0), 2.0), "판 앞의 작은 것");
 }
+
+/// 숨은 길 가지(0460): 가지 층 서쪽 끝 `<`을 밟으면 언덕 북동 마루의 잎 더미 곁에 내리고 찾음을 알린다. 흙길은 끝 가지에
+/// 안 닿고(숨은 길), 언덕에서 가지 층으로 오르는 길목은 없다(한쪽 길).
+#[test]
+fn the_branch_drops_from_the_boughs_onto_the_hill() {
+    use crate::adventure::AdvEvent;
+    use crate::errands::{branch_arrive, BRANCH_MARK};
+    use crate::wild::{cells_of, Spot, BOUGHS, HILL_FULL, REGIONS};
+    let mut w = World::wild(BOUGHS, Some('3'));
+    let tip = cells_of(REGIONS[BOUGHS].rows, BRANCH_MARK);
+    assert!(w
+        .way_paths
+        .iter()
+        .all(|(a, _)| tip.iter().all(|c| c.distance(*a) > 40.0)));
+    w.player.pos = tip[0];
+    w.way_trigger();
+    assert!(w.adv.way.is_some(), "가지 끝을 밟으면 뛰어내린다");
+    w.take_way();
+    assert_eq!(w.adv.region, Some(HILL_FULL));
+    assert_eq!(w.player.pos, branch_arrive());
+    assert_eq!(w.adv.save_pos, branch_arrive());
+    assert!(!w.room.is_solid(w.player.pos, 6.0), "내린 자리는 바닥");
+    assert!(w.adv.events.contains(&AdvEvent::BranchFound));
+    assert!(
+        REGIONS[HILL_FULL]
+            .ways
+            .iter()
+            .all(|wy| wy.to != Spot::Region(BOUGHS)),
+        "언덕에서 가지로 오르지 못한다"
+    );
+}

@@ -373,6 +373,10 @@ impl App {
                     &crate::atlas::path_key(crate::errands::BURROW_PATH),
                     cutscene::water_burrow_found,
                 ),
+                AdvEvent::BranchFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::BRANCH_PATH),
+                    cutscene::canopy_branch_found,
+                ),
                 AdvEvent::CaveCleared(region) => self.cave_cleared(region),
                 // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
                 AdvEvent::Banter(id) => self.banter_said(id),

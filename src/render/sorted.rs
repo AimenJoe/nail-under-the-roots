@@ -532,6 +532,8 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::wild::draw_basins(w);
         // 숨은 길의 물구멍(0453): 굴 끝방 · 물가 숲 웅덩이 곁 — 다시 흐르는 개울 물 위에(QA 0459, 물 밑에 가렸다).
         super::wild::draw_burrow_holes(w);
+        // 숨은 길 가지(0460): 가지 층의 끝 · 언덕의 잎 더미.
+        super::canopy::draw_branch_ends(w);
         super::vines::draw_vine_ground(w);
         super::vines::draw_trail(w);
         super::vines::draw_survey(w);

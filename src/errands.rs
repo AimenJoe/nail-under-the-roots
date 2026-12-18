@@ -24,6 +24,10 @@
 //!   `burrow_open`) → 들어가면 굴을 끝내고 물가 숲 마른 개울의 넘치는 웅덩이 서쪽 기슭(`BURROW_POND`)으로 나온다 →
 //!   `AdvEvent::BurrowFound` → 걷는 지도의 길 `c2.path.hill-water.burrow`(점선). 못 쪽 구멍은 물이 솟아 나와 들어가지 못한다.
 //!
+//! - 숨은 길(0460): 수관 가지 층(`wild::BOUGHS`) 북서 너른 가지의 서쪽 끝 가지(`BRANCH_MARK`)를 따라 걸어 나가면 언덕 쪽으로
+//!   건너뛰어 햇볕 언덕 북동쪽 숲 가장자리의 잎 더미(`BRANCH_HILL`)에 내려앉는다 → `AdvEvent::BranchFound` → 걷는 지도의 길
+//!   `c2.path.canopy-hill.branch`(점선). 언덕 쪽은 숲에서 뻗어 나온 가지 끝이 보일 뿐 올라가지 못한다.
+//!
 //! 수관 마을(0454, `regions.md` 수관 마을 "고르는 일"):
 //! - 윗마을 아이의 부탁: 다툼(`quarrel`)이 끝난 뒤 광장의 아이에게 말을 걸면 아랫세상 것을 보여 달라고 한다 — 지나온 곳에서
 //!   받은 것 가운데 하나를 고른다(컷씬의 물음, `kid_gifts`). 고른 것을 아이가 그려 광장에 건다(`KID_KEY`의 값 = `KidGift`).
@@ -227,6 +231,23 @@ pub fn burrow_arrive() -> Vec2 {
 /// 언덕 굴의 끝방에 물구멍이 열리나: 물가 숲에 이미 닿았다(`dry`가 시작됐다) — 그 전엔 걸어서 처음 닿는 길을 앞지르지 않는다.
 pub fn burrow_open(l: &crate::lore::Lore) -> bool {
     l.stage("dry") != crate::ventures::Stage::NotYet
+}
+
+/// 숨은 길(0460): 수관 가지 층의 서쪽 끝 가지(`BRANCH_MARK`, 가지 층 지도에서만 — 길목) → 햇볕 언덕 한 장(`wild::HILL_FULL`)
+/// 북동쪽 동쪽 숲 가장자리의 잎 더미(`BRANCH_HILL`, 황새 가시 고리가 트인 동쪽 어귀 곁 — 글자 없이 칸으로 — 언덕 지도의 글자는 다 쓰였다). 한쪽 길: 언덕 쪽은 올라가지 못한다.
+pub const BRANCH_PATH: &str = "canopy-hill.branch";
+pub const BRANCH_MARK: char = '<';
+pub const BRANCH_HILL: (usize, usize) = (93, 11);
+
+/// 언덕 쪽 잎 더미(들판 좌표)와 내려앉아 서는 자리(더미 바로 아래 — 전망 자리 `5`에 닿지 않게 조금 비껴).
+pub fn branch_hill() -> Vec2 {
+    vec2(
+        (BRANCH_HILL.0 as f32 + 0.5) * TILE,
+        (BRANCH_HILL.1 as f32 + 0.5) * TILE,
+    )
+}
+pub fn branch_arrive() -> Vec2 {
+    branch_hill() + vec2(3.0, 13.0)
 }
 
 /// 생태 조사(0428): 포포가 말을 꺼냈다 · 제자리에 꽂은 포기(비트, 지도 글자 차례).
@@ -738,6 +759,49 @@ mod tests {
         );
         let a = burrow_arrive();
         assert_eq!(at((a.x / TILE) as usize, (a.y / TILE) as usize), '.');
+    }
+
+    /// 숨은 길(0460): 키는 걷는 지도의 수관 ↔ 언덕 숨은 길, 가지 층의 끝 가지는 길목(서쪽 가장자리, 둘레는 허공), 언덕의 잎 더미는
+    /// 북동쪽 벼랑길의 글자 없는 바닥이고 황새 싸움터(가시덤불 네모) 밖이다. 내려앉아 서는 자리도 같은 단의 바닥.
+    #[test]
+    fn the_branch_is_the_atlas_hidden_path_from_canopy_to_hill() {
+        let p = crate::atlas::PATHS
+            .iter()
+            .find(|p| p.key == Some(BRANCH_PATH))
+            .expect("걷는 지도의 길");
+        assert_eq!((p.a, p.b), (crate::atlas::CANOPY, crate::atlas::HILL));
+        assert!(BRANCH_PATH.contains('.'), "숨은 길은 점선");
+        let boughs = &crate::wild::REGIONS[crate::wild::BOUGHS];
+        let tip = crate::wild::cells_of(boughs.rows, BRANCH_MARK);
+        assert!(!tip.is_empty(), "가지 층에 끝 가지");
+        assert!(tip.iter().all(|c| c.x < TILE), "서쪽 가장자리");
+        let way = boughs.way_at(tip[0]).expect("길목");
+        assert_eq!(way.to, crate::wild::Spot::Region(crate::wild::HILL_FULL));
+        let rows = crate::wild::REGIONS[crate::wild::HILL_FULL].rows;
+        let at = |x: usize, y: usize| rows[y].chars().nth(x).unwrap();
+        let (x, y) = BRANCH_HILL;
+        assert_eq!(at(x, y), '.', "잎 더미 칸은 글자 없는 바닥");
+        let perch = crate::wild::Perch::parse(rows).expect("황새 마루");
+        assert!(
+            !perch.arena.contains(branch_hill()) && !perch.arena.contains(branch_arrive()),
+            "황새 싸움터 밖에 내린다"
+        );
+        let a = branch_arrive();
+        let (ax, ay) = ((a.x / TILE) as usize, (a.y / TILE) as usize);
+        assert_eq!(at(ax, ay), '.');
+        let lv = crate::wild::REGIONS[crate::wild::HILL_FULL].levels;
+        let lvl = |x: usize, y: usize| lv[y].chars().nth(x).unwrap();
+        assert_eq!(lvl(x, y), lvl(ax, ay), "같은 단");
+        for (_, at) in crate::map::parse(rows)
+            .marks
+            .iter()
+            .filter(|(m, _)| *m == '5')
+        {
+            assert!(
+                at.distance(a) > crate::atlas::VANTAGE_R,
+                "내리자마자 전망이 겹치지 않게"
+            );
+        }
     }
 
     #[test]

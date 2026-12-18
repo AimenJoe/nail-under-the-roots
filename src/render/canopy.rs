@@ -27,6 +27,8 @@ const WEAVE_HI: Color = Color::new(0.82, 0.68, 0.44, 1.0);
 const LEAF: Color = Color::new(0.42, 0.60, 0.28, 1.0);
 const LEAF_DARK: Color = Color::new(0.28, 0.44, 0.22, 1.0);
 const LEAF_GOLD: Color = Color::new(0.76, 0.62, 0.28, 1.0);
+const LEAF_RIM: Color = Color::new(0.14, 0.24, 0.13, 1.0);
+const LEAF_RUST: Color = Color::new(0.64, 0.38, 0.18, 1.0);
 
 /// 칸마다 같은 0..1 값.
 fn h01(x: i32, y: i32, k: u32) -> f32 {
@@ -1186,4 +1188,113 @@ pub(super) fn draw_rings_note(foot: Vec2) {
     r(13.0, 14.0, 5.0, 2.0, BARK_SHADE);
     r(14.0, 13.0, 3.0, 1.0, BARK_SHADE);
     r(14.0, 14.0, 3.0, 1.0, BARK_HI);
+}
+
+/// 숨은 길 가지(0460): 가지 층 서쪽 끝 `<`에는 잎 달린 가지 끝, 언덕 북동 마루에는 벽 위로 늘어진 가지 끝과 그 밑의
+/// 잎 더미. 불투명 점만, 빛은 왼쪽 위.
+pub(super) fn draw_branch_ends(w: &World) {
+    if w.adv.place != crate::adventure::Place::Wild {
+        return;
+    }
+    match w.adv.region {
+        Some(r) if r == wild::BOUGHS => {
+            let tips = wild::cells_of(wild::REGIONS[r].rows, crate::errands::BRANCH_MARK);
+            // 지도 끝에서 잘린 가지라 끝 그 자체는 화면 밖 — 끝 가지 칸의 위·아래 가장자리에 잔가지와 잎이 돋는다.
+            if let (Some(top), Some(bottom)) = (tips.first(), tips.last()) {
+                draw_twig_leaves(*top + vec2(7.0, -9.0), 0, w.time);
+                draw_twig_leaves(*bottom + vec2(4.0, 9.0), 1, w.time);
+            }
+        }
+        Some(r) if r == wild::HILL_FULL => {
+            let pile = crate::errands::branch_hill();
+            draw_fallen_pile(pile, w.time);
+            draw_overhang(pile, w.time);
+        }
+        _ => {}
+    }
+}
+
+/// 가지 끝의 잎 덩어리 — 잔가지 하나에 둥근 잎 뭉치 셋. 뭉치마다 어두운 테 한 점(풀밭 위에서도 수관 잎으로 따로 읽히게),
+/// 빛은 왼쪽 위.
+fn draw_twig_leaves(c: Vec2, seed: u32, time: f32) {
+    let (x, y) = (c.x.round(), c.y.round());
+    draw_rectangle(x - 4.0, y - 1.0, 10.0, 2.0, BARK);
+    draw_rectangle(x - 4.0, y - 1.0, 10.0, 1.0, BARK_HI);
+    for (dx, dy, fill) in [
+        (-8.0, 2.0, LEAF_DARK),
+        (-6.0, -3.0, LEAF),
+        (-2.0, 3.0, LEAF),
+    ] {
+        leaf_clump(x + dx, y + dy, fill);
+    }
+    let sway = ((time * 1.5 + seed as f32).sin() * 1.0).round();
+    draw_rectangle(x - 11.0 + sway, y + 1.0, 2.0, 1.0, LEAF_GOLD);
+}
+
+/// 둥근 잎 뭉치 하나(가로 7·세로 5, 테까지 9×7).
+fn leaf_clump(cx: f32, cy: f32, fill: Color) {
+    for (dy, half) in [
+        (-3.0, 1.0),
+        (-2.0, 2.0),
+        (-1.0, 3.0),
+        (0.0, 4.0),
+        (1.0, 4.0),
+        (2.0, 3.0),
+        (3.0, 2.0),
+    ] {
+        draw_rectangle(cx - half, cy + dy, half * 2.0 + 1.0, 1.0, LEAF_RIM);
+    }
+    for (dy, half) in [(-2.0, 1.0), (-1.0, 2.0), (0.0, 3.0), (1.0, 3.0), (2.0, 2.0)] {
+        draw_rectangle(cx - half, cy + dy, half * 2.0 + 1.0, 1.0, fill);
+    }
+    let hi = if fill == LEAF { MOSS_HI } else { LEAF };
+    draw_rectangle(cx - 2.0, cy - 1.0, 2.0, 1.0, hi);
+    draw_rectangle(cx - 1.0, cy - 2.0, 1.0, 1.0, hi);
+}
+
+/// 언덕 동쪽 숲에서 뻗어 나온 수관 가지: 숲 그늘(뒤에 그리는 나무가 밑동을 덮는다)에서 잎 더미 위로 비스듬히 내려와
+/// 잎 덩어리로 끝난다.
+fn draw_overhang(pile: Vec2, time: f32) {
+    let (x, y) = (pile.x.round(), pile.y.round());
+    // 굵은 가지가 동쪽(숲)에서 서쪽 아래로 — 두 점 옆으로 갈 때마다 한 점 내려온다(고른 비탈, 계단이 튀지 않게).
+    for i in 0..16 {
+        let bx = x + 34.0 - i as f32 * 2.0;
+        let by = y - 30.0 + (i / 2) as f32;
+        draw_rectangle(bx, by, 2.0, 4.0, BARK);
+        draw_rectangle(bx, by, 2.0, 1.0, BARK_HI);
+        draw_rectangle(bx, by + 3.0, 2.0, 1.0, BARK_SHADE);
+    }
+    let tip = vec2(x + 3.0, y - 21.0);
+    draw_twig_leaves(tip, 7, time);
+    // 늘어진 잎 하나가 바람에 흔들린다.
+    let sway = ((time * 1.2).sin() * 1.5).round();
+    draw_rectangle(tip.x - 3.0 + sway, tip.y + 8.0, 3.0, 2.0, LEAF);
+    draw_rectangle(tip.x - 3.0 + sway, tip.y + 9.0, 3.0, 1.0, LEAF_DARK);
+}
+
+/// 언덕에 떨어져 쌓인 수관 잎 더미: 밑동의 것(`draw_leaf_pile`)보다 노랗고 붉게 바랜 잎이 많다 — 언덕 풀밭과 갈리게.
+/// 바닥 그늘 줄 · 어두운 잎 · 바랜 잎 · 금빛 점.
+fn draw_fallen_pile(c: Vec2, time: f32) {
+    let (x, y) = (c.x.round(), c.y.round() + 2.0);
+    for (dx, dy, wd, col) in [
+        (-16.0, 4.0, 32.0, LEAF_RIM),
+        (-15.0, 2.0, 30.0, LEAF_DARK),
+        (-12.0, 0.0, 24.0, LEAF_RUST),
+        (-8.0, -2.0, 16.0, LEAF_GOLD),
+        (-4.0, -3.0, 8.0, LEAF_RUST),
+    ] {
+        draw_rectangle(x + dx, y + dy, wd, 3.0, col);
+    }
+    for k in 0..7 {
+        let lx = x - 13.0 + (h01(k, 3, 47) * 26.0).floor();
+        let ly = y - 1.0 + (h01(k, 4, 47) * 4.0).floor();
+        let col = match k % 3 {
+            0 => LEAF_GOLD,
+            1 => LEAF,
+            _ => LEAF_RUST,
+        };
+        draw_rectangle(lx, ly, 2.0, 1.0, col);
+    }
+    let sway = ((time * 1.7).sin() * 1.2).round();
+    draw_rectangle(x - 9.0 + sway, y - 4.0, 2.0, 1.0, LEAF_GOLD);
 }

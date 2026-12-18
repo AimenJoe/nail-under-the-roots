@@ -203,6 +203,21 @@ pub fn rings_open(w: &World) -> Cutscene {
     )
 }
 
+/// 숨은 길(0460): 수관 가지 층 서쪽 끝 가지에서 건너뛰어 햇볕 언덕 북동쪽 벼랑길의 잎 더미에 내려앉았다 — 포포가 어딘지
+/// 알아보고 지도에 점선을 긋는다. 한쪽 길이라는 것(언덕에서는 못 올라간다)도 포포가 말한다.
+pub fn branch_found(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.branch_n),
+            s(Speaker::Popo, H, |s| s.branch_1),
+            s(Speaker::Popo, N, |s| s.branch_2),
+            s(Speaker::Popo, H, |s| s.branch_3),
+        ],
+    )
+}
+
 /// 나이테 방의 새김 `i`(도르래·맞돌·바구니)를 문질러 드러냈다. `all`이면 셋을 다 본 것 — 옛 승강대가 어떻게 올랐는지
 /// 포포가 이어 말하고 수첩에 옮긴다. 새 승강대(`lift` 끝)를 본 기록이면 수수의 두 줄과 견준다(C-6 "줄을 둘로 걸어").
 pub fn ring_carving(w: &World, i: usize, all: bool) -> Cutscene {
