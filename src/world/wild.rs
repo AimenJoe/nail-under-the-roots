@@ -441,6 +441,11 @@ impl World {
             self.rings_tick();
             return;
         }
+        // 바람 너머 생태 조사(0464): 오르막 줄 끝의 씨앗.
+        if self.adv.region == Some(wild::CLIMB) {
+            self.seeds_tick();
+            return;
+        }
         // 어치의 씨앗(0427): 토리가 말한 뒤 정원 담 안쪽 모퉁이의 싹에 닿으면.
         if self.adv.region == Some(wild::GARDEN) {
             let p = self.player.pos;

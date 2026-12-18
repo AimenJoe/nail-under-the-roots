@@ -175,3 +175,61 @@ impl World {
             .push(ring(pp, 4.0, 14.0, 0.25, crate::render::ROPE_CREAM));
     }
 }
+
+/// 줄에 걸린 씨앗(0464)이 줄 끝 바위 칸 한가운데에서 줄 쪽으로 든 거리(px): 줄을 매어 둔 자리 — 줄을 오가는 길 한가운데를
+/// 비켜 끝 매듭에 걸려 있다.
+const SEED_INSET: f32 = 7.0;
+
+impl World {
+    /// 오르막 줄 끝에 걸린 씨앗 여섯(0464 — 줄 끝 차례: 아래 띠부터, 띠 안에선 서쪽부터): 자리 · 맞혔나.
+    /// 여행자 셋을 풀기 전(`caught` 끝 전)엔 없다.
+    pub fn rope_seeds(&self) -> Vec<(Vec2, bool)> {
+        if self.adv.region != Some(wild::CLIMB) || !crate::errands::seeds_open(&self.adv.lore) {
+            return Vec::new();
+        }
+        let mut ends: Vec<Vec2> = Vec::new();
+        for run in wild::rope_runs(wild::REGIONS[wild::CLIMB].rows) {
+            let (a, b) = wild::rope_ends(run);
+            let dir = (b - a).normalize_or_zero();
+            ends.push(a + dir * SEED_INSET);
+            ends.push(b - dir * SEED_INSET);
+        }
+        ends.sort_by(|p, q| q.y.total_cmp(&p.y).then(p.x.total_cmp(&q.x)));
+        let done = self.adv.lore.seeds();
+        ends.into_iter()
+            .take(crate::errands::SEED_COUNT)
+            .enumerate()
+            .map(|(i, at)| (at, done & (1 << i) != 0))
+            .collect()
+    }
+
+    /// 생태 조사의 한 틱(`errand_tick`의 오르막 갈래): 아직 말을 꺼내지 않았고 씨앗 하나 곁에 처음 서면 알린다.
+    pub(super) fn seeds_tick(&mut self) {
+        if self.adv.lore.seeds_asked() || self.threatened() {
+            return;
+        }
+        let p = self.player.pos;
+        if self
+            .rope_seeds()
+            .iter()
+            .any(|(at, _)| at.distance(p) < t::SEEDS_NOTICE_R)
+            && !self.told(crate::adventure::AdvEvent::SeedsOpen)
+        {
+            self.adv.events.push(crate::adventure::AdvEvent::SeedsOpen);
+        }
+    }
+
+    /// 살필 씨앗 곁이면 그 번호(말풍선·버튼 `Interact::Seed`) — 포포가 말을 꺼낸 뒤, 아직 맞히지 않은 것. 싸움 중엔 없다.
+    pub fn seed_near(&self) -> Option<usize> {
+        if !self.adv.lore.seeds_asked() || self.threatened() {
+            return None;
+        }
+        let p = self.player.pos;
+        self.rope_seeds()
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (at, done))| !*done && at.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1 .0.distance(p).total_cmp(&b.1 .0.distance(p)))
+            .map(|(i, _)| i)
+    }
+}

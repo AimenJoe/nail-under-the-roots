@@ -64,6 +64,10 @@ pub(super) fn draw_ridge_ground(w: &World) {
     if let Some(p) = w.pass.as_ref().filter(|p| p.calm) {
         draw_span(&p.span0);
     }
+    // 줄에 걸린 씨앗들(0464): 줄 끝 매듭마다 씨앗 하나. 아직 살피지 않은 것은 가끔 반짝, 맞힌 것은 작은 쪽지가 붙는다.
+    for (i, (at, done)) in w.rope_seeds().into_iter().enumerate() {
+        draw_rope_seed(at, i, done, w.time);
+    }
     // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 아직 줄이 없는 굵은 말뚝.
     if r == wild::PASS {
         for m in crate::lore::POST_MARKS {
@@ -525,4 +529,121 @@ pub(super) fn draw_bound_feet(pos: Vec2, time: f32) {
     let flick = ((time * 6.0).sin() > 0.0) as i32 as f32;
     draw_rectangle(c.x + 5.0, y + 1.0, 1.0, 2.0, ROPE);
     draw_rectangle(c.x + 6.0, y + 2.0 + flick, 1.0, 2.0, ROPE_LO);
+}
+
+/// 씨앗 여섯의 색(0464 — 줄 끝 차례: 마을 산딸기 씨 · 언덕 갓털 풀씨 · 물가 갈대 솜 · 수관 날개 씨 · 정원 덩굴씨 · 모르는 은빛 씨).
+/// (몸, 밝은 쪽, 테두리 — 몸 색을 어둡게 한 선).
+const SEED_INKS: [(Color, Color, Color); 6] = [
+    (
+        Color::new(0.78, 0.25, 0.24, 1.0),
+        Color::new(0.95, 0.55, 0.47, 1.0),
+        Color::new(0.38, 0.12, 0.14, 1.0),
+    ),
+    (
+        Color::new(0.86, 0.84, 0.74, 1.0),
+        Color::new(0.98, 0.97, 0.92, 1.0),
+        Color::new(0.48, 0.45, 0.36, 1.0),
+    ),
+    (
+        Color::new(0.74, 0.64, 0.45, 1.0),
+        Color::new(0.89, 0.82, 0.64, 1.0),
+        Color::new(0.40, 0.33, 0.22, 1.0),
+    ),
+    (
+        Color::new(0.80, 0.56, 0.30, 1.0),
+        Color::new(0.93, 0.74, 0.47, 1.0),
+        Color::new(0.42, 0.27, 0.14, 1.0),
+    ),
+    (
+        Color::new(0.42, 0.62, 0.30, 1.0),
+        Color::new(0.64, 0.80, 0.44, 1.0),
+        Color::new(0.20, 0.33, 0.16, 1.0),
+    ),
+    (
+        Color::new(0.70, 0.76, 0.86, 1.0),
+        Color::new(0.93, 0.96, 1.00, 1.0),
+        Color::new(0.33, 0.37, 0.50, 1.0),
+    ),
+];
+const SEED_TAG: Color = Color::new(0.94, 0.90, 0.78, 1.0);
+const SEED_TAG_LO: Color = Color::new(0.62, 0.55, 0.42, 1.0);
+
+/// 줄 끝 매듭에 걸린 씨앗 하나(0464): 줄 올에 걸린 짧은 가닥 + 씨앗 생김새(종류마다 실루엣이 다르다). 불투명 점만, 빛은 왼쪽 위,
+/// 테두리는 몸 색을 어둡게 한 선. 바람이 불면 한 점 흔들린다.
+fn draw_rope_seed(at: Vec2, i: usize, done: bool, time: f32) {
+    let sway = if (time * 2.3 + i as f32).sin() > 0.6 {
+        1.0
+    } else {
+        0.0
+    };
+    let o = (at + vec2(-2.0 + sway, -5.0)).round();
+    let (body, hi, edge) = SEED_INKS[i.min(SEED_INKS.len() - 1)];
+    let r = |x: f32, y: f32, w: f32, h: f32, c: Color| draw_rectangle(o.x + x, o.y + y, w, h, c);
+    // 줄 올에 걸린 가닥(씨앗이 매달린 실).
+    r(2.0, -2.0, 1.0, 2.0, ROPE_LO);
+    match i {
+        // 산딸기 씨: 동그란 알 셋이 붙은 작은 송이.
+        0 => {
+            r(0.0, 1.0, 5.0, 3.0, edge);
+            r(1.0, 0.0, 3.0, 5.0, edge);
+            r(1.0, 1.0, 3.0, 3.0, body);
+            r(1.0, 1.0, 1.0, 1.0, hi);
+            r(3.0, 2.0, 1.0, 1.0, hi);
+        }
+        // 갓털 풀씨: 가는 꼬투리 위에 펼친 솜털.
+        1 => {
+            r(-1.0, 0.0, 7.0, 2.0, edge);
+            r(0.0, 0.0, 5.0, 1.0, hi);
+            r(0.0, 1.0, 5.0, 1.0, body);
+            r(2.0, 2.0, 1.0, 3.0, edge);
+        }
+        // 갈대 솜: 길쭉한 이삭.
+        2 => {
+            r(1.0, 0.0, 3.0, 6.0, edge);
+            r(2.0, 1.0, 1.0, 4.0, body);
+            r(2.0, 1.0, 1.0, 1.0, hi);
+        }
+        // 날개 씨: 동그란 씨 + 한쪽으로 뻗은 날개.
+        3 => {
+            r(0.0, 3.0, 3.0, 3.0, edge);
+            r(1.0, 4.0, 1.0, 1.0, body);
+            r(2.0, 0.0, 4.0, 4.0, edge);
+            r(3.0, 1.0, 2.0, 2.0, hi);
+            r(2.0, 3.0, 1.0, 1.0, body);
+        }
+        // 덩굴씨: 끝이 말린 씨앗(덩굴손).
+        4 => {
+            r(0.0, 2.0, 4.0, 4.0, edge);
+            r(1.0, 3.0, 2.0, 2.0, body);
+            r(1.0, 3.0, 1.0, 1.0, hi);
+            r(3.0, 0.0, 1.0, 2.0, edge);
+            r(4.0, 0.0, 1.0, 1.0, edge);
+        }
+        // 모르는 씨: 은빛 별꼴.
+        _ => {
+            r(1.0, 0.0, 3.0, 5.0, edge);
+            r(0.0, 1.0, 5.0, 3.0, edge);
+            r(2.0, 1.0, 1.0, 3.0, body);
+            r(1.0, 2.0, 3.0, 1.0, body);
+            r(2.0, 2.0, 1.0, 1.0, hi);
+        }
+    }
+    if done {
+        // 맞힌 씨앗: 곁에 작은 쪽지(포포가 붙인 이름표).
+        r(6.0, 1.0, 4.0, 3.0, SEED_TAG_LO);
+        r(6.0, 1.0, 3.0, 2.0, SEED_TAG);
+    } else if (time * 1.7 + i as f32 * 0.9).fract() < 0.12 {
+        // 아직 살피지 않은 씨앗: 가끔 한 점 반짝.
+        r(5.0, -1.0, 1.0, 1.0, hi);
+    }
+}
+
+/// 수첩 쪽(0464): 줄 한 가닥에 매달린 씨앗 여섯.
+pub(super) fn draw_seeds_note(foot: Vec2, time: f32) {
+    let o = (foot + vec2(-12.0, -12.0)).round();
+    draw_rectangle(o.x, o.y, 25.0, 1.0, ROPE);
+    draw_rectangle(o.x, o.y + 1.0, 25.0, 1.0, ROPE_LO);
+    for i in 0..6 {
+        draw_rope_seed(vec2(o.x + 2.0 + i as f32 * 4.0, o.y + 7.0), i, false, time);
+    }
 }

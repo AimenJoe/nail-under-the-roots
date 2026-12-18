@@ -42,6 +42,12 @@
 //! - 생태 조사(0449): 나루의 밤 뒤 못에 물고기 떼(`School`) — 배를 타고 곁에 가면 포포가 알아보고(`FISH_SEEN`), 떼는 배가
 //!   가까이 있을 때만 다음 자리로 헤엄쳐 갈대밭 미로 속 모래톱 둘레의 숨은 못으로 이끈다(`FISH_WAY`). 거기서 맴도는 떼 곁에
 //!   배가 닿으면 찾음(`FISH_FOUND`) — 수첩 한 쪽. 물길 굴의 무무를 풀어 준 기록이면 포포의 한마디가 하나 더.
+//!
+//! 바람 너머(0464, `regions.md` 바람 너머 "고르는 일"):
+//! - 생태 조사 "줄에 걸린 씨앗들": 여행자 셋을 푼 뒤(`caught` 끝) 오르막 줄 여섯 끝마다 씨앗 하나가 걸려 있다. 처음 곁에 서면
+//!   포포가 말을 꺼내고(`SEEDS_ASK`), 하나씩 살펴 어디 것인지 고른다(컷씬의 물음 — 답은 `SeedFrom` 차례, 맞는 곳은
+//!   `SEED_FROM`). 맞히면 비트(`SEEDS_KEY`), 틀리면 포포가 실마리를 한 줄 — 씨앗은 그대로 남는다. 여섯이면 수첩 한 쪽.
+//!   지나온 다섯 곳(마을·언덕·물가 숲·수관·정원)에 모르는 하나 — 고개 너머에서 넘어온 것.
 
 use crate::map::TILE;
 use crate::profile::{key, Profile};
@@ -196,6 +202,60 @@ pub fn rub_ring(p: &mut Profile, i: usize) -> bool {
         return false;
     }
     p.set_count(RINGS_KEY, after as u32);
+    true
+}
+
+/// 줄에 걸린 씨앗들(0464): 포포가 말을 꺼냈나 · 맞힌 씨앗 비트(오르막 줄 끝 차례 — 아래 띠부터, 띠 안에선 서쪽부터).
+pub const SEEDS_ASK: &str = "c2.errand.beyond.seeds";
+pub const SEEDS_KEY: &str = "c2.find.beyond.ropeseeds";
+pub const SEED_COUNT: usize = 6;
+pub const SEEDS_ALL: u8 = (1 << SEED_COUNT) - 1;
+
+/// 씨앗이 온 곳 — 물음의 답 차례이기도 하다(`SEED_ANSWERS`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeedFrom {
+    Village,
+    Hill,
+    Water,
+    Canopy,
+    Garden,
+    Unknown,
+}
+
+/// 물음의 답 차례(고른 번호 = 이 표의 자리).
+pub const SEED_ANSWERS: [SeedFrom; SEED_COUNT] = [
+    SeedFrom::Village,
+    SeedFrom::Hill,
+    SeedFrom::Water,
+    SeedFrom::Canopy,
+    SeedFrom::Garden,
+    SeedFrom::Unknown,
+];
+
+/// 줄 끝 `i`의 씨앗이 온 곳: 오르는 차례가 지나온 차례와 같다 — 맨 아래 줄 서쪽(씨앗길에서 든 곳)이 마을, 맨 위 줄
+/// 동쪽(고개 들목 쪽)이 모르는 하나.
+pub const SEED_FROM: [SeedFrom; SEED_COUNT] = SEED_ANSWERS;
+
+/// 줄에 걸린 씨앗들이 열렸나: 줄에 걸린 여행자 셋을 푼 뒤(`caught` 끝) — "넘어가려던 것들이 다 여기 걸려 있다".
+pub fn seeds_open(l: &crate::lore::Lore) -> bool {
+    l.stage("caught") == crate::ventures::Stage::Done
+}
+
+pub fn seeds_bits(p: &Profile) -> u8 {
+    (p.count(SEEDS_KEY) as u8) & SEEDS_ALL
+}
+
+/// 줄 끝 `i`의 씨앗을 `pick`(답 차례)으로 골랐다 — 맞고 처음이면 적고 true.
+pub fn sort_seed(p: &mut Profile, i: usize, pick: u8) -> bool {
+    if i >= SEED_COUNT || SEED_ANSWERS.get(pick as usize) != Some(&SEED_FROM[i]) {
+        return false;
+    }
+    let before = seeds_bits(p);
+    let after = before | (1 << i);
+    if after == before {
+        return false;
+    }
+    p.set_count(SEEDS_KEY, after as u32);
     true
 }
 
@@ -525,6 +585,8 @@ mod tests {
             KID_KEY,
             RINGS_ASK,
             RINGS_KEY,
+            SEEDS_ASK,
+            SEEDS_KEY,
         ];
         for r in READS.iter() {
             let k = find_key(r.id);
@@ -853,5 +915,32 @@ mod tests {
         assert_eq!(charm_stage(&p), 2);
         p.set(&key::line(CHARM_THANKS));
         assert_eq!(charm_stage(&p), 3);
+    }
+
+    /// 줄에 걸린 씨앗들(0464): 여행자 셋을 푼 뒤에 열리고, 맞는 곳을 고른 씨앗만 한 번 적힌다 — 오르막의 줄은 셋(끝 여섯).
+    #[test]
+    fn rope_seeds_open_after_caught_and_count_right_answers() {
+        use crate::lore::Lore;
+        use crate::ventures::{finish, get, start};
+        let mut p = Profile::default();
+        let c = get("caught").unwrap();
+        start(&mut p, c);
+        assert!(!seeds_open(&Lore::of(&p)), "지키는 동안엔 아직");
+        finish(&mut p, c);
+        assert!(seeds_open(&Lore::of(&p)));
+        assert!(
+            !sort_seed(&mut p, 0, 1),
+            "마을 씨앗을 언덕이라 하면 안 적힌다"
+        );
+        assert!(sort_seed(&mut p, 0, 0));
+        assert!(!sort_seed(&mut p, 0, 0), "한 번만");
+        assert!(!sort_seed(&mut p, SEED_COUNT, 0));
+        for i in 1..SEED_COUNT {
+            assert!(sort_seed(&mut p, i, i as u8));
+        }
+        assert_eq!(seeds_bits(&p), SEEDS_ALL);
+        assert_eq!(SEED_FROM[SEED_COUNT - 1], SeedFrom::Unknown);
+        let runs = crate::wild::rope_runs(crate::wild::REGIONS[crate::wild::CLIMB].rows);
+        assert_eq!(runs.len() * 2, SEED_COUNT);
     }
 }

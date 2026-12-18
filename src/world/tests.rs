@@ -6635,3 +6635,57 @@ fn the_branch_drops_from_the_boughs_onto_the_hill() {
         "언덕에서 가지로 오르지 못한다"
     );
 }
+
+/// 줄에 걸린 씨앗들(0464): 여행자를 풀기 전엔 씨앗이 없고, 줄 끝 여섯(아래 띠 서쪽부터)이 땅 위에 있고, 처음 곁에 서면 한 번
+/// 알리고, 말을 꺼낸 뒤에만 살피고, 맞힌 것은 다시 안 뜬다.
+#[test]
+fn the_rope_seeds_open_after_caught_and_hide_once_sorted() {
+    use crate::adventure::{AdvEvent, Interact};
+    use crate::errands::{SEEDS_ASK, SEEDS_KEY, SEED_COUNT};
+    use crate::lore::Lore;
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::CLIMB, Some('2'));
+        w.adv.lore = Lore::of(p);
+        w.enemies.clear();
+        w
+    };
+    assert!(
+        at(&profile_done_before("caught")).rope_seeds().is_empty(),
+        "여행자를 풀기 전엔 없다"
+    );
+    let mut p = profile_done_before("gather");
+    let mut w = at(&p);
+    let seeds = w.rope_seeds();
+    assert_eq!(seeds.len(), SEED_COUNT);
+    for (q, done) in &seeds {
+        assert!(!w.room.is_solid(*q, 4.0) && !done, "씨앗 곁은 디딜 땅");
+    }
+    assert!(
+        seeds.windows(2).all(|s| s[0].0.y >= s[1].0.y),
+        "아래 띠부터"
+    );
+    assert!(seeds[0].0.x < seeds[1].0.x, "띠 안에선 서쪽부터");
+    w.player.pos = seeds[0].0;
+    w.errand_tick();
+    w.errand_tick();
+    assert_eq!(
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::SeedsOpen)
+            .count(),
+        1,
+        "처음 곁에 서면 한 번"
+    );
+    assert_eq!(w.seed_near(), None, "말을 꺼내기 전엔 살피지 않는다");
+    p.set(SEEDS_ASK);
+    let mut w = at(&p);
+    w.player.pos = seeds[5].0;
+    assert_eq!(w.interactable(), Some(Interact::Seed(5)));
+    assert!(w.interact_anchor().is_some(), "살피기 말풍선 자리");
+    p.set_count(SEEDS_KEY, 1 << 5);
+    let mut w = at(&p);
+    w.player.pos = seeds[5].0;
+    assert_eq!(w.seed_near(), None, "맞힌 것은 다시 뜨지 않는다");
+    assert!(w.rope_seeds()[5].1);
+}

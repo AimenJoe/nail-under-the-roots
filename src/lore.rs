@@ -981,6 +981,9 @@ pub struct Lore {
     /// 수관 생태 조사(0455): 포포가 나이테 방 이야기를 꺼냈나 · 드러낸 새김 비트(`errands::rings_bits`).
     rings_asked: bool,
     rings: u8,
+    /// 바람 너머 생태 조사(0464): 포포가 줄에 걸린 씨앗 이야기를 꺼냈나 · 맞힌 씨앗 비트(`errands::seeds_bits`).
+    seeds_asked: bool,
+    seeds: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
@@ -1038,6 +1041,8 @@ impl Lore {
         l.survey = crate::errands::survey_bits(p);
         l.rings_asked = p.flag(crate::errands::RINGS_ASK);
         l.rings = crate::errands::rings_bits(p);
+        l.seeds_asked = p.flag(crate::errands::SEEDS_ASK);
+        l.seeds = crate::errands::seeds_bits(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
@@ -1177,6 +1182,14 @@ impl Lore {
     /// 나이테 방: 드러낸 새김 비트(지도 글자 차례).
     pub fn rings(&self) -> u8 {
         self.rings
+    }
+
+    pub fn seeds_asked(&self) -> bool {
+        self.seeds_asked
+    }
+
+    pub fn seeds(&self) -> u8 {
+        self.seeds
     }
 
     pub fn stage(&self, id: &str) -> Stage {

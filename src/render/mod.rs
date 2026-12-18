@@ -1329,6 +1329,7 @@ impl Renderer {
             Spot::Survey => vines::draw_survey_note(foot),
             Spot::Fish => wild::draw_school_note(foot, t),
             Spot::Rings => canopy::draw_rings_note(foot),
+            Spot::RopeSeeds => ridge::draw_seeds_note(foot, t),
             _ => {}
         }
     }

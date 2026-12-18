@@ -218,6 +218,8 @@ pub enum AdvEvent {
     SurveyOpen,
     /// 수관 생태 조사(0455): 줄기 속 나이테 방에 처음 들어섰다 — 포포가 말을 꺼낸다.
     RingsOpen,
+    /// 줄에 걸린 씨앗들(0464): 여행자 셋을 푼 뒤 오르막 줄 끝의 씨앗 곁에 처음 섰다 — 포포가 말을 꺼낸다.
+    SeedsOpen,
     /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
     DrainFound,
     /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
@@ -300,6 +302,8 @@ pub enum Interact {
     Pluck(usize),
     /// 나이테 방의 벽 새김을 문지른다(0455, 지도 글자 차례).
     Rub(usize),
+    /// 오르막 줄 끝에 걸린 씨앗을 살핀다(0464, 줄 끝 차례 — 어디 것인지 고르는 물음).
+    Seed(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -816,6 +820,9 @@ impl World {
             if let Some(i) = self.rub_near() {
                 return Some(Interact::Rub(i));
             }
+            if let Some(i) = self.seed_near() {
+                return Some(Interact::Seed(i));
+            }
             return None;
         }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
@@ -1004,6 +1011,7 @@ impl World {
             // 새김은 앞 바닥 자리 — 말풍선은 벽 낯의 그림 위에.
             Interact::Rub(k) => self.ring_carvings().get(k).map(|q| q.0 - vec2(0.0, 26.0)),
             Interact::Lift => self.lift_near().map(|q| q - vec2(0.0, 18.0)),
+            Interact::Seed(k) => self.rope_seeds().get(k).map(|q| q.0 - vec2(0.0, 12.0)),
             _ => None,
         };
         own.or(best.map(|b| b.1))

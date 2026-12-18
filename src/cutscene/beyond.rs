@@ -21,6 +21,9 @@
 //! - `home_fire`: E-1·E-2 마을 — 그 뒤 마을에 처음 들었다. 저녁 모닥불, 할매의 새 무늬, 포포의 물병(E-1b), 이어 큰 나무
 //!   밑에서 포포가 묻는다 "이제 어디로 갈 거야?" — 세 답(`Step::Choose`), 꽃씨가 문 너머로, 답마다 끝 그림(E-2, 0443).
 //!
+//! - `seeds_open`·`rope_seed`: 생태 조사 "줄에 걸린 씨앗들"(0464) — 여행자 셋을 푼 뒤 줄 끝의 씨앗 곁에서 포포가 말을 꺼내고,
+//!   하나씩 살펴 어디 것인지 고른다(물음 — 맞으면 포포가 그곳을 알아보고, 틀리면 실마리 한 줄).
+//!
 //! 포포·모모와 모인 사람들의 몸은 월드가 그린다(배우는 말만 한다).
 
 use super::beat::{n, pan, s, scene, Beat};
@@ -641,4 +644,67 @@ mod tests {
         let heard = lines(&p);
         assert!(at(&heard, k.fw_popo_half).is_some() && at(&heard, k.fw_popo).is_none());
     }
+}
+
+/// 줄에 걸린 씨앗들(0464): 여행자 셋을 푼 뒤 오르막 줄 끝의 씨앗 곁에 처음 섰다 — 포포가 알아보고 맞혀 보자고 한다.
+/// 플레이어 배우의 말은 두지 않는다 — 풀린 오르막은 모모·도토로도 걷는다(0330).
+pub fn seeds_open(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    scene(
+        w,
+        vec![
+            n(|s| s.seeds_n),
+            s(Speaker::Popo, H, |s| s.seeds_1),
+            s(Speaker::Popo, N, |s| s.seeds_2),
+        ],
+    )
+}
+
+/// 줄 끝 `i`의 씨앗을 살핀다(0464): 생김새 한 줄 → 포포의 물음(답 = `errands::SEED_ANSWERS` 차례). 맞는 곳을 고르면 포포가
+/// 그곳을 알아보고(이것으로 여섯이 다 차면 맺는 두 줄), 틀리면 실마리 한 줄 — 기록은 앱이(`Ask::RopeSeed`, `errands::sort_seed`).
+pub fn rope_seed(w: &World, i: usize) -> Cutscene {
+    use crate::errands::{SeedFrom, SEEDS_ALL, SEED_ANSWERS, SEED_FROM};
+    use Face::{Happy as H, Normal as N, Worried as Wo};
+    let i = i.min(SEED_FROM.len() - 1);
+    let (look, right, wrong): (Tr, Tr, Tr) = match i {
+        0 => (|s| s.seed_look_0, |s| s.seed_right_0, |s| s.seed_wrong_0),
+        1 => (|s| s.seed_look_1, |s| s.seed_right_1, |s| s.seed_wrong_1),
+        2 => (|s| s.seed_look_2, |s| s.seed_right_2, |s| s.seed_wrong_2),
+        3 => (|s| s.seed_look_3, |s| s.seed_right_3, |s| s.seed_wrong_3),
+        4 => (|s| s.seed_look_4, |s| s.seed_right_4, |s| s.seed_wrong_4),
+        _ => (|s| s.seed_look_5, |s| s.seed_right_5, |s| s.seed_wrong_5),
+    };
+    let finishes = (w.adv.lore.seeds() | (1 << i)) == SEEDS_ALL;
+    let answers = SEED_ANSWERS
+        .iter()
+        .map(|&from| -> (Tr, Vec<Beat>) {
+            let label: Tr = match from {
+                SeedFrom::Village => |s| s.site_village,
+                SeedFrom::Hill => |s| s.site_hill,
+                SeedFrom::Water => |s| s.site_water,
+                SeedFrom::Canopy => |s| s.site_canopy,
+                SeedFrom::Garden => |s| s.site_garden,
+                SeedFrom::Unknown => |s| s.seeds_unknown,
+            };
+            let beats = if from == SEED_FROM[i] {
+                let mut b = vec![s(Speaker::Popo, H, right)];
+                if finishes {
+                    b.push(s(Speaker::Popo, N, |s| s.seeds_done_1));
+                    b.push(n(|s| s.seeds_done_n));
+                }
+                b
+            } else {
+                vec![s(Speaker::Popo, Wo, wrong)]
+            };
+            (label, beats)
+        })
+        .collect();
+    scene(
+        w,
+        vec![
+            n(look),
+            Beat::Choose(Speaker::Popo, N, |s| s.seeds_ask, answers),
+        ],
+    )
+    .asking(Ask::RopeSeed(i as u8))
 }

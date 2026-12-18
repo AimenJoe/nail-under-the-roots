@@ -605,6 +605,8 @@ pub const SOW_PICK_R: f32 = 11.0;
 pub const SURVEY_NOTICE_R: f32 = 24.0;
 /// 수관 생태 조사(0455): 나이테 방 한가운데에서 이만큼 안에 처음 서면 포포가 말을 꺼낸다(둥근 방의 반지름쯤 — 들어서면).
 pub const RINGS_NOTICE_R: f32 = 64.0;
+/// 줄에 걸린 씨앗들(0464): 씨앗 곁 이 안에 처음 서면 포포가 말을 꺼낸다(px).
+pub const SEEDS_NOTICE_R: f32 = 30.0;
 /// 새김을 드러낸 장면(QA 0457): 앞 바닥 자리에서 이만큼 아래로 물러서서 본다 — 판(바닥 9~19px 위)이 머리에 가리지 않게
 /// (몸이 가장 큰 콩이의 머리 끝도 판 밑보다 아래).
 pub const RINGS_LOOK_BACK: f32 = 26.0;

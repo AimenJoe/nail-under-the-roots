@@ -22,7 +22,8 @@ pub use beyond::{
     bridge_end as beyond_bridge_end, bridge_head as beyond_bridge_head, caught as beyond_caught,
     crossed as beyond_crossed, freed as beyond_freed, gather as beyond_gather,
     gathered as beyond_gathered, home as beyond_home, home_fire as beyond_home_fire,
-    momo_chat as beyond_momo_chat, offmap as beyond_offmap, warden_beat as beyond_warden_beat,
+    momo_chat as beyond_momo_chat, offmap as beyond_offmap, rope_seed as beyond_rope_seed,
+    seeds_open as beyond_seeds_open, warden_beat as beyond_warden_beat,
     warden_end as beyond_warden_end, warden_open as beyond_warden_open,
 };
 pub use canopy::{
@@ -596,6 +597,8 @@ pub enum Ask {
     #[default]
     Ending,
     KidGift,
+    /// 줄에 걸린 씨앗(0464): 줄 끝 번호 — 답은 `errands::SEED_ANSWERS` 차례.
+    RopeSeed(u8),
 }
 
 /// 렌더용: 지금 열린 대화창.
@@ -3041,6 +3044,40 @@ mod owner_charm_tests {
             w.kid_picture().map(|(g, _)| g),
             Some(crate::errands::KidGift::Map)
         );
+    }
+
+    /// 줄에 걸린 씨앗들(0464): 씨앗마다 물음 하나에 답 여섯(다섯 곳 + 모르는 곳, `SEED_ANSWERS` 차례), 장면은 씨앗 꼬리표를 단다
+    /// (맺음의 대답으로 적히지 않게). 앱이 적는 쪽은 맞는 답만 비트를 켠다.
+    #[test]
+    fn each_rope_seed_asks_six_places() {
+        use crate::errands::{seeds_bits, sort_seed, SEED_ANSWERS, SEED_COUNT, SEED_FROM};
+        let w = World::wild(crate::wild::CLIMB, Some('2'));
+        for i in 0..SEED_COUNT {
+            let c = beyond::rope_seed(&w, i);
+            assert_eq!(c.ask(), Ask::RopeSeed(i as u8));
+            let n = c
+                .steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Choose { answers, .. } => Some(answers.len()),
+                    _ => None,
+                })
+                .expect("물음이 있다");
+            assert_eq!(n, SEED_ANSWERS.len());
+        }
+        let mut p = crate::profile::Profile::default();
+        let right = SEED_ANSWERS
+            .iter()
+            .position(|a| *a == SEED_FROM[3])
+            .unwrap();
+        assert!(!sort_seed(
+            &mut p,
+            3,
+            ((right + 1) % SEED_ANSWERS.len()) as u8
+        ));
+        assert_eq!(seeds_bits(&p), 0);
+        assert!(sort_seed(&mut p, 3, right as u8));
+        assert_eq!(seeds_bits(&p), 1 << 3);
     }
 
     /// 주인이 물러난 뒤의 장면(0412)이 그 주인의 장신구 하나를 건넨다 — 표(`OWNER_CHARMS`)와 같은 짝.
