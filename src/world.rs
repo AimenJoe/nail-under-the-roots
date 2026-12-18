@@ -290,6 +290,10 @@ pub struct World {
     pub shade: Option<Vec2>,
     /// 지난 틱에 살아 있던 언덕 호박벌의 (꽃 자리, 몸 자리) — 쓰러진 적은 같은 틱에 치워지므로 "있다가 없어짐"으로 잡는다.
     bee_last: Option<(Vec2, Vec2)>,
+    /// 지난 틱에 살아 있던 정원 사마귀의 몸 자리(0462 — 호박벌과 같은 "있다가 없어짐").
+    mantis_last: Option<Vec2>,
+    /// 정원 돌담의 헐거운 칸이 트였나(0462 — 기록이면 지을 때 `apply_errands`, 처음엔 장면의 `Cue::WallGap`).
+    pub gap_open: bool,
     /// 물가 숲 생태 조사(0449): 나루 못의 물고기 떼(나루 지도에서만, `fish_tick`이 세운다 — 기록엔 단계만).
     pub school: Option<crate::errands::School>,
     /// 들판에서 들어온 굴(0355) 동안 비켜 둔 것 — 있으면 지금 굴 안이거나 굴에서 쓰러져 어귀에서 깬 참.
@@ -523,6 +527,8 @@ impl World {
             camp_at: None,
             shade: None,
             bee_last: None,
+            mantis_last: None,
+            gap_open: false,
             school: None,
             cave: None,
             chatter: Default::default(),

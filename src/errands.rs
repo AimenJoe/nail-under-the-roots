@@ -75,6 +75,12 @@ pub const WATER_CAVE_KEY: &str = "c2.cave.water.clears";
 pub const CANOPY_CAVE_KEY: &str = "c2.cave.canopy.clears";
 /// 잊힌 정원의 돌담 굴(0461 — 남동쪽 뜰 끝, 사마귀가 지키는 작은 뜰의 돌담 밑)을 끝방까지 다 잡고 나온 수.
 pub const GARDEN_CAVE_KEY: &str = "c2.cave.garden.clears";
+/// 정원 숨은 싸움의 지름길(0462): 돌담 굴 뜰을 지키던 사마귀를 이겼다 — 포포와 안쪽에서 헐거운 담돌을 밀어 잔디 쪽으로 틈이 났다.
+pub const MANTIS_KEY: &str = "c2.find.garden.mantis";
+/// 정원 지도에서만 읽는 글자: 사마귀 뜰과 잔디 사이 두 칸 돌담의 헐거운 칸(`MANTIS_KEY` 전엔 막는다 — `World::wall_gap`).
+pub const WALL_GAP_MARK: char = 'd';
+/// 사마귀가 쓰러진 자리에 떨어지는 씨앗(꽃 둔덕의 호박벌과 같은 수).
+pub const MANTIS_SEEDS: u32 = BEE_SEEDS;
 
 /// 이 들판 지역의 굴 완주 기록 키(굴이 없는 지역은 없음). 굴 어귀 `wild::CAVE_MARK`가 있는 지도마다 한 줄.
 pub fn cave_key(region: usize) -> Option<&'static str> {
@@ -505,6 +511,7 @@ mod tests {
             WATER_CAVE_KEY,
             CANOPY_CAVE_KEY,
             GARDEN_CAVE_KEY,
+            MANTIS_KEY,
             LOST_ASK,
             LOST_FOUND,
             LOST_LEFT,

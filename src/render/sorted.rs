@@ -535,6 +535,7 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         // 숨은 길 가지(0460): 가지 층의 끝 · 언덕의 잎 더미.
         super::canopy::draw_branch_ends(w);
         super::vines::draw_vine_ground(w);
+        super::vines::draw_wall_gap(w);
         super::vines::draw_trail(w);
         super::vines::draw_survey(w);
         super::vines::draw_sun_beds(w);

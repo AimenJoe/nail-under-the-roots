@@ -344,6 +344,9 @@ impl App {
                 AdvEvent::BeeDown => {
                     self.errand_found(crate::errands::BEE_KEY, cutscene::hill_bee_down)
                 }
+                AdvEvent::MantisDown => {
+                    self.errand_found(crate::errands::MANTIS_KEY, cutscene::garden_mantis_down)
+                }
                 AdvEvent::CharmFound => {
                     self.errand_found(crate::errands::CHARM_KEY, cutscene::hill_charm_found)
                 }

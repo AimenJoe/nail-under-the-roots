@@ -387,7 +387,17 @@ impl World {
     }
 
     /// 고르는 일(0354)이 이 지역에 남긴 것: 꽃 둔덕의 호박벌을 이겼으면 호박벌은 없고 그 꽃이 꽃 그늘.
+    /// 정원의 사마귀를 이겼으면(0462) 사마귀는 없고 돌담의 헐거운 칸이 트여 있다.
     fn apply_errands(&mut self) {
+        if self.adv.region == Some(wild::GARDEN) && self.adv.lore.mantis() {
+            self.enemies.retain(|e| e.kind != Kind::Mantis);
+            self.mantis_last = None;
+            if !self.gap_open {
+                self.gap_open = true;
+                self.wild_walls();
+            }
+            return;
+        }
         if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL) || !self.adv.lore.bee()
         {
             return;
@@ -445,6 +455,7 @@ impl World {
                 self.adv.events.push(AdvEvent::LostSeed);
             }
             self.survey_tick();
+            self.mantis_tick();
             return;
         }
         if crate::lore::site_of(self.adv.region) != Some(crate::atlas::HILL) {
@@ -488,6 +499,42 @@ impl World {
                 self.adv.events.push(AdvEvent::BeeDown);
             }
         }
+    }
+
+    /// 정원 숨은 싸움(0462): 돌담 굴 뜰을 지키던 사마귀가 쓰러지면 한 번 — 씨앗을 떨구고 알린다(호박벌과 같은 틀).
+    fn mantis_tick(&mut self) {
+        let mantis = self
+            .enemies
+            .iter()
+            .find(|e| e.kind == Kind::Mantis && e.alive)
+            .map(|e| e.pos);
+        let gone = std::mem::replace(&mut self.mantis_last, mantis).filter(|_| mantis.is_none());
+        if let Some(at) = gone {
+            if self.adv.lore.mantis() || self.told(AdvEvent::MantisDown) {
+                return;
+            }
+            for _ in 0..crate::errands::MANTIS_SEEDS {
+                self.push_loot(Loot::spawn(LootKind::Seed, at));
+            }
+            self.adv.events.push(AdvEvent::MantisDown);
+        }
+    }
+
+    /// 정원 돌담의 헐거운 칸(0462 — 정원 지도에서만, 트인 뒤에도 자리는 남는다: 무너진 돌을 그린다).
+    pub fn wall_gap(&self) -> Vec<Vec2> {
+        if self.adv.region != Some(wild::GARDEN) {
+            return Vec::new();
+        }
+        wild::cells_of(REGIONS[wild::GARDEN].rows, crate::errands::WALL_GAP_MARK)
+    }
+
+    /// 담돌을 밀어 틈을 낸다(0462, `Cue::WallGap`): 막는 칸을 다시 잰다. 그 위에 선 몸은 비킨다(`wild_walls`).
+    pub fn open_wall_gap(&mut self) {
+        if self.gap_open || self.wall_gap().is_empty() {
+            return;
+        }
+        self.gap_open = true;
+        self.wild_walls();
     }
 
     pub(super) fn told(&self, e: AdvEvent) -> bool {
@@ -1954,6 +2001,14 @@ impl World {
         }
         if let Some(c) = self.cellar_shelf() {
             v.push(Rect::new(c.x - 17.0, c.y - 4.0, 34.0, 12.0));
+        }
+        // 정원 돌담의 헐거운 칸(0462): 사마귀를 이기기 전엔 담 그대로.
+        if !self.gap_open {
+            v.extend(
+                self.wall_gap()
+                    .into_iter()
+                    .map(|c| Rect::new(c.x - 8.0, c.y - 8.0, 16.0, 16.0)),
+            );
         }
         // 참나무(0418): 밑동 둘레만 — 가지 밑은 지나간다.
         if let Some(c) = self.oak_here() {

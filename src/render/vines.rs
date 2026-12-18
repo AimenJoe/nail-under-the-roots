@@ -141,6 +141,88 @@ pub(super) fn draw_vine_ground(w: &World) {
     draw_shade(v);
 }
 
+/// 정원 돌담의 헐거운 칸(0462): 트이기 전엔 엉성하게 쌓인 둥근 담돌 더미(틈마다 어둡게 비치고 담쟁이가 걸쳤다),
+/// 트인 뒤엔 잔디 쪽으로 무너진 돌무더기(`draw_rubble`을 비껴 가운데가 길로 남게).
+pub(super) fn draw_wall_gap(w: &World) {
+    let cells = w.wall_gap();
+    if cells.is_empty() {
+        return;
+    }
+    if !w.gap_open {
+        draw_loose_stones(&cells);
+        return;
+    }
+    for &c in &cells {
+        let cell = ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32);
+        // 잔디 쪽(서쪽) 칸의 돌은 잔디로 쏟아지고, 뜰 쪽 칸의 돌은 담 끝으로 밀려 가운데가 길로 남는다.
+        let west = cells.iter().any(|q| q.x > c.x + 1.0);
+        let top = cells.iter().any(|q| q.y > c.y + 1.0);
+        let off = match (west, top) {
+            (true, true) => vec2(-12.0, -3.0),
+            (true, false) => vec2(-10.0, 4.0),
+            (false, true) => vec2(1.0, -6.0),
+            (false, false) => vec2(-2.0, 6.0),
+        };
+        draw_rubble(c + off, cell);
+    }
+}
+
+/// 엉성하게 쌓인 담돌 더미(헐거운 칸 전체): 어두운 틈 위에 켜마다 엇갈린 둥근 돌 — 크기가 고르지 않고 모서리를 깎았다,
+/// 윗변 밝게·아랫변 어둡게, 맨 위 켜엔 담쟁이 잎이 걸쳐 늘어진다.
+fn draw_loose_stones(cells: &[Vec2]) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for c in cells {
+        x0 = x0.min(c.x - 8.0);
+        y0 = y0.min(c.y - 8.0);
+        x1 = x1.max(c.x + 8.0);
+        y1 = y1.max(c.y + 8.0);
+    }
+    let (x0, y0, x1, y1) = (x0.round(), y0.round(), x1.round(), y1.round());
+    rect(x0, y0, x1 - x0, y1 - y0, OUTLINE);
+    const WIDTHS: [f32; 5] = [10.0, 7.0, 12.0, 8.0, 11.0];
+    const SHIFT: [f32; 4] = [3.0, 8.0, 1.0, 6.0];
+    let rows = ((y1 - y0) / 8.0).floor() as usize;
+    for row in 0..rows {
+        let y = y0 + row as f32 * 8.0;
+        let mut x = x0 - SHIFT[row % SHIFT.len()];
+        let mut n = row * 2;
+        while x < x1 {
+            let wd = WIDTHS[n % WIDTHS.len()];
+            let (sx, ex) = (x.max(x0) + 1.0, (x + wd).min(x1) - 1.0);
+            // 돌 하나: 바깥 1px은 틈(밑그림), 안쪽 네 귀는 깎는다.
+            let h = 6.0 + (n % 2) as f32;
+            if ex - sx >= 3.0 {
+                rect(sx + 1.0, y + 1.0, ex - sx - 2.0, h, STONE);
+                rect(sx, y + 2.0, ex - sx, h - 2.0, STONE);
+                rect(sx + 1.0, y + 1.0, ex - sx - 2.0, 1.0, STONE_LIT);
+                rect(sx, y + 2.0, 1.0, h - 3.0, STONE_LIT);
+                rect(sx + 1.0, y + h, ex - sx - 2.0, 1.0, STONE_DARK);
+                rect(ex - 1.0, y + 2.0, 1.0, h - 2.0, STONE_DARK);
+                if n % 3 == 1 {
+                    rect(sx + 2.0, y + 3.0, 2.0, 1.0, MOSS);
+                }
+            }
+            x += wd;
+            n += 1;
+        }
+    }
+    // 담쟁이: 맨 위 켜를 따라 잎 몇 장과 늘어진 줄기 둘.
+    for (k, dx) in [2.0f32, 9.0, 15.0, 24.0, 29.0].into_iter().enumerate() {
+        if x0 + dx + 3.0 > x1 {
+            break;
+        }
+        let dy = (k % 2) as f32;
+        rect(x0 + dx, y0 + dy, 3.0, 2.0, IVY);
+        rect(x0 + dx, y0 + dy, 2.0, 1.0, IVY_LIT);
+    }
+    for (dx, len) in [(5.0f32, 9.0f32), (21.0, 13.0)] {
+        if x0 + dx < x1 {
+            rect(x0 + dx, y0 + 2.0, 1.0, len, IVY);
+            rect(x0 + dx - 1.0, y0 + 2.0 + len, 3.0, 2.0, IVY);
+        }
+    }
+}
+
 /// 무너진 돌담 틈의 돌무더기(칸 하나): 칸마다 조금씩 다르게 쌓인 둥근 돌 셋 + 이끼.
 fn draw_rubble(at: Vec2, cell: (i32, i32)) {
     let k = (cell.0 * 7 + cell.1 * 3).rem_euclid(4) as f32;

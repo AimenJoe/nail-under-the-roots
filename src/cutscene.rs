@@ -40,8 +40,9 @@ pub use canopy::{
 pub use garden::{
     doto_chat as garden_doto_chat, drain_found as garden_drain_found, handover as garden_handover,
     home as garden_home, jay_end as garden_jay_end, jay_open as garden_jay_open,
-    rami_chat as garden_rami_chat, seed_found as garden_seed_found, sown as garden_sown,
-    stone as garden_stone, survey_done as garden_survey_done, survey_open as garden_survey_open,
+    mantis_down as garden_mantis_down, rami_chat as garden_rami_chat,
+    seed_found as garden_seed_found, sown as garden_sown, stone as garden_stone,
+    survey_done as garden_survey_done, survey_open as garden_survey_open,
     survey_wrong as garden_survey_wrong, tori_chat as garden_tori_chat,
     tori_seed as garden_tori_seed, trail_open as garden_trail, yard_done as garden_yard,
 };
@@ -1067,6 +1068,10 @@ impl Cutscene {
                 } => w.climb_weir(),
                 // 물문(0374)도 건너뛰면 난 채로 — 못가는 바로 빠진다.
                 Step::Cue { cue: Cue::Gate, .. } => w.open_gate(true),
+                // 정원 돌담의 틈(0462)도 건너뛰면 트인 채 — 기록은 이미 적혔다.
+                Step::Cue {
+                    cue: Cue::WallGap, ..
+                } => w.open_wall_gap(),
                 // 건너뛰어도 남아야 하는 것(QA 0440 뒤): 풀린 할배는 다리 한끝에 앉고, 둥지의 번쩍은 `quarrel`을 끝내고,
                 // 물벽은 나루로 쓸어 간다 — 안 그러면 할배가 가운데 섬에 남고, `quarrel`이 영영 안 끝나고, 걸린 가지를 다시 읽어야 했다.
                 Step::Cue {

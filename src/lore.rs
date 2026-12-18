@@ -962,6 +962,8 @@ pub struct Lore {
     path_seen: u8,
     grow: [u8; 3],
     bee: bool,
+    /// 정원의 사마귀를 이겼다(돌담 틈, 0462).
+    mantis: bool,
     charm: u8,
     /// 어치의 씨앗(0427, `errands::lost_stage`).
     lost: u8,
@@ -1025,6 +1027,7 @@ impl Lore {
             l.grow[k] = crate::errands::grown(p, s);
         }
         l.bee = p.flag(crate::errands::BEE_KEY);
+        l.mantis = p.flag(crate::errands::MANTIS_KEY);
         l.charm = crate::errands::charm_stage(p);
         l.lost = crate::errands::lost_stage(p);
         l.shell = crate::errands::shell_stage(p);
@@ -1119,6 +1122,11 @@ impl Lore {
     /// 꽃 둔덕의 호박벌을 이겼다(꽃 그늘).
     pub fn bee(&self) -> bool {
         self.bee
+    }
+
+    /// 정원 돌담 굴 뜰의 사마귀를 이겼다 — 잔디와 뜰 사이 돌담에 틈(0462).
+    pub fn mantis(&self) -> bool {
+        self.mantis
     }
 
     /// 모모의 방울: 0 아직 · 1 큰 풀 속에 · 2 주웠다 · 3 건넸다.

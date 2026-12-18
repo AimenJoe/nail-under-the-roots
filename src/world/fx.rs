@@ -207,6 +207,9 @@ pub enum Cue {
     WardenSeat,
     /// 큰 날개가 지나가는 소리(B-8, 0440 → 0444): 휙 + 딱, 한 번. 그림자는 일러스트 「줄다리 위의 황새」가 그린다.
     Wings,
+    /// 헐거운 담돌을 밀어 무너뜨린다(정원 숨은 싸움의 지름길, 0462 — `World::open_wall_gap`): 우르르·흙먼지·돌 조각,
+    /// 사마귀 뜰과 잔디 사이에 틈이 난다. `at`은 틈 한가운데.
+    WallGap,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -838,6 +841,13 @@ impl World {
             Cue::BarkBurst => self.bark_burst(at),
             Cue::NestGlint => self.nest_glint(at),
             Cue::Bell => self.ring_bell(),
+            Cue::WallGap => {
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                puff(&mut self.juice.fx, at, 8, DIRT, 10.0, 0.9);
+                clods(&mut self.juice.fx, at, 10, DIRT, 60.0);
+                self.open_wall_gap();
+            }
             Cue::WardenSeat => self.seat_warden(),
             // 날개 소리(B-8): 그림자는 일러스트(`Illust::BeyondBridge`)가 그린다 — 휙 + 딱, 한 번.
             Cue::Wings => {

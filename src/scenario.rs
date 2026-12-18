@@ -229,7 +229,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 206] = [
+pub const LIST: [Entry; 207] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1514,9 +1514,16 @@ pub const LIST: [Entry; 206] = [
     Entry {
         cat: Cat::Ch2,
         name: "M7 잊힌 정원: 돌담 굴",
-        desc: "정원을 다 푼 기록(방울과 돌까지)으로 동쪽 뜰에서(0461 — 숨은 싸움) — 남쪽(아래로 여덟 칸)의 걷힌 가림막을 쳐서 펴면 그늘 진 덩굴 벽이 시들어 눕는다 → 그 너머 남동쪽 끝 작은 뜰에 사마귀(두 칼)와 남쪽 돌담 밑의 흙 둔덕 구멍. 사마귀가 깨어 곁에 있는 동안은 버튼이 치기라(들판의 위협 규칙) 먼저 쓰러뜨리거나 떼어 놓아야 말풍선 '굴로'. 들어가면 돌담 굴(새 지대 — 다져진 흙 바닥·이끼 낀 잿빛 쌓은 돌 벽·볕 속 먼지, 굴 가운데 가장 밝다, 수관 굴보다 한 단 깊게). 확인: ① 민달팽이·사마귀·풍뎅이·고슴도치·뒤쥐가 무리로 나온다(끈끈한 바닥 · 사마귀 매복 · 돌 틈의 성벽 · 가시와 껍데기 · 깊은 방엔 칼 둘). ② 부술 것은 돌무더기. ③ 끝방을 다 잡고 나오면 어귀 아래 — 처음이면 포포 '돌담 굴 끝까지 다녀왔구나! 털에 이끼랑 풀씨가…'. 정원의 무기는 다음 조각이라 아직 없다. ④ 다른 지역 굴 기록과 따로 센다. 볼 것: 바닥·벽이 '돌담 밑'으로 읽히는지, 밝기가 알맞은지.",
+        desc: "정원을 다 푼 기록(방울과 돌까지)으로 동쪽 뜰에서(0461 — 숨은 싸움) — 남쪽(아래로 여덟 칸)의 걷힌 가림막을 쳐서 펴면 그늘 진 덩굴 벽이 시들어 눕는다 → 그 너머 남동쪽 끝 작은 뜰에 사마귀(두 칼)와 남쪽 돌담 밑의 흙 둔덕 구멍. 사마귀가 깨어 곁에 있는 동안은 버튼이 치기라(들판의 위협 규칙) 먼저 쓰러뜨리거나 떼어 놓아야 말풍선 '굴로'. 쓰러뜨리면 처음엔 포포와 담돌을 미는 장면 — 잔디 쪽 돌담이 트인다(0462). 들어가면 돌담 굴(새 지대 — 다져진 흙 바닥·이끼 낀 잿빛 쌓은 돌 벽·볕 속 먼지, 굴 가운데 가장 밝다, 수관 굴보다 한 단 깊게). 확인: ① 민달팽이·사마귀·풍뎅이·고슴도치·뒤쥐가 무리로 나온다(끈끈한 바닥 · 사마귀 매복 · 돌 틈의 성벽 · 가시와 껍데기 · 깊은 방엔 칼 둘). ② 부술 것은 돌무더기. ③ 끝방을 다 잡고 나오면 어귀 아래 — 처음이면 포포 '돌담 굴 끝까지 다녀왔구나! 털에 이끼랑 풀씨가…'. 정원의 무기는 다음 조각이라 아직 없다. ④ 다른 지역 굴 기록과 따로 센다. 볼 것: 바닥·벽이 '돌담 밑'으로 읽히는지, 밝기가 알맞은지.",
         scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('6')),
         prep: Some(prep_c2_stone_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M7 잊힌 정원: 돌담 틈(사마귀를 이긴 뒤)",
+        desc: "돌담 굴 뜰의 사마귀를 이긴 기록(0462 — 숨은 싸움의 지름길)으로 트인 돌담 틈 한가운데에서 — 왼쪽(서쪽)이 담 안 잔디, 오른쪽이 돌담 굴 뜰(사마귀는 없다)과 남쪽 돌담 밑의 굴 어귀. 틈 바닥엔 잔디 쪽으로 무너진 돌무더기. 확인: ① 잔디 ↔ 뜰을 가림막·덩굴 벽 없이 곧장 오간다. ② 어귀에서 바로 '굴로'(사마귀가 없어 위협 규칙이 안 걸린다). 처음 이기는 장면은 \"M7 잊힌 정원: 돌담 굴\" 줄에서 사마귀를 쓰러뜨리면: 씨앗 다섯 → 포포 \"사마귀가 담 너머로 달아났어. …이 담돌, 안쪽에서 보니까 죄다 헐거워.\" → \"같이 밀어 보자\" → 우르르(흙먼지·돌 조각·흔들림) 엉성하게 쌓인 담돌 넷이 무너진다 → \"이제 잔디에서 굴까지 곧장\". 볼 것: 트이기 전 엉성한 담돌이 둘레 담과 어울리는지, 무너진 돌이 길로 읽히는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('d')),
+        prep: Some(prep_c2_mantis_down),
     },
     Entry {
         cat: Cat::Ch2,
@@ -2144,6 +2151,12 @@ fn prep_c2_stone_done(p: &mut crate::profile::Profile) {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }
+}
+
+/// 정원 숨은 싸움의 지름길(0462) 확인: 돌담 굴 뜰의 사마귀를 이긴 기록 — 잔디와 뜰 사이 돌담이 트여 있다.
+fn prep_c2_mantis_down(p: &mut crate::profile::Profile) {
+    prep_c2_stone_done(p);
+    p.set(crate::errands::MANTIS_KEY);
 }
 
 /// 줄에 걸린 것들(0433) 확인: 첫 줄을 건넌 기록 — 오르막 가운데 띠의 고치 자리에 닿으면 `caught`가 열린다.
@@ -5665,6 +5678,65 @@ mod tests {
         }
         assert!(slept, "돌아가 잔다: {:?}", w.enemies[0].pos);
         assert!(w.enemies[0].pos.distance(nest) <= t::LEASH_HOME + 1.0);
+    }
+
+    /// 정원 숨은 싸움의 지름길(0462): 돌담 굴 뜰의 사마귀가 쓰러지면 씨앗과 알림 한 번, 장면의 `Cue::WallGap`이 잔디와
+    /// 뜰 사이 돌담을 튼다. 기록이 이긴 것을 알면 다시 지은 정원엔 사마귀가 없고 틈은 처음부터 트여 있다.
+    #[test]
+    fn beating_the_garden_mantis_opens_the_wall() {
+        use crate::adventure::AdvEvent;
+        use crate::enemy::Kind;
+        use crate::lore::Lore;
+        use crate::world::World;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_stone_done(&mut p);
+        let mut w = build(Scenario::Ch2Canopy(crate::wild::GARDEN, Some('6')));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        w.no_damage = true;
+        let gap = w.wall_gap();
+        assert_eq!(gap.len(), 4, "두 칸 담의 헐거운 칸 넷");
+        let shut = |w: &World| gap.iter().all(|c| w.room.is_solid(*c, 3.0));
+        assert!(shut(&w), "이기기 전엔 담 그대로");
+        let m = w
+            .enemies
+            .iter()
+            .position(|e| e.kind == Kind::Mantis)
+            .expect("정원의 사마귀");
+        w.tick(&Actions::default());
+        w.enemies[m].alive = false;
+        w.adv.events.clear();
+        let seeds = w.loot.len();
+        for _ in 0..3 {
+            w.tick(&Actions::default());
+        }
+        assert!(w.loot.len() >= seeds + crate::errands::MANTIS_SEEDS as usize);
+        let downs = |w: &World| {
+            w.adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::MantisDown)
+                .count()
+        };
+        assert_eq!(downs(&w), 1);
+        assert!(shut(&w), "장면 전엔 아직 담");
+        // 장면: 포포와 함께 민다.
+        p.set(crate::errands::MANTIS_KEY);
+        w.adv.lore = Lore::of(&p);
+        let mut c = crate::cutscene::garden_mantis_down(&w);
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        assert!(c.is_done());
+        assert!(w.gap_open && !shut(&w), "담이 트였다");
+        // 다시 지은 정원: 사마귀가 없고 틈이 트인 채.
+        let mut v = build(Scenario::Ch2Canopy(crate::wild::GARDEN, Some('6')));
+        v.adv.lore = Lore::of(&p);
+        v.apply_facts();
+        assert!(v.enemies.iter().all(|e| e.kind != Kind::Mantis));
+        assert!(gap.iter().all(|c| !v.room.is_solid(*c, 3.0)));
     }
 }
 #[cfg(all(test, feature = "clip"))]

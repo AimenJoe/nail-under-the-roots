@@ -16,6 +16,7 @@
 //! - `tori_seed`·`seed_found`: 고르는 일 어치의 씨앗 — 토리의 부탁·모퉁이의 싹·그냥 두기(0427).
 //! - `survey_open`·`survey_wrong`·`survey_done`: 고르는 일 생태 조사 — 엉킨 풀 일곱을 꼬리표 자리에 갈라 꽂는다(0428).
 //! - `stone`: G-6 — 참나무 뿌리 곁의 방울과 긁힌 돌을 포포가 읽었다(앱이 `stone`을 시작하고 끝낸다). 틀린 읽기를 토리가 바로잡는다(0425).
+//! - `mantis_down`: 숨은 싸움의 지름길 — 돌담 굴 뜰의 사마귀를 이겼다. 포포와 안쪽에서 헐거운 담돌을 밀어 잔디 쪽으로 틈(0462).
 //! - `home`: G-7 — 돌아온 길머리의 도토·라미에게 말을 걸었다. 선반의 어치의 도토리, 도토는 마을로(0426).
 //!
 //! 도토·포포·토리의 몸은 월드가 그린다(배우는 말만 한다 — 토리는 월드의 적).
@@ -362,6 +363,25 @@ pub fn tori_seed(w: &World) -> Cutscene {
 /// 어치의 씨앗(0427): 담 안쪽 모퉁이의 싹에 닿았다.
 pub fn seed_found(w: &World) -> Cutscene {
     scene(w, vec![s(Speaker::Popo, Face::Happy, |s| s.seed_found_1)])
+}
+
+/// 숨은 싸움의 지름길(0462): 돌담 굴 뜰을 지키던 사마귀가 쓰러졌다 — 포포가 담돌이 안쪽에서 헐거운 것을 알아보고, 같이 밀어
+/// 잔디 쪽으로 무너뜨린다(`Cue::WallGap`). 기록은 앱이 장면 앞에 적었다.
+pub fn mantis_down(w: &World) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    let mut beats = vec![s(Speaker::Popo, N, |s| s.mantis_1)];
+    let gap = w.wall_gap();
+    if !gap.is_empty() {
+        let at = gap.iter().fold(Vec2::ZERO, |a, c| a + *c) / gap.len() as f32;
+        beats.push(s(Speaker::Popo, H, |s| s.mantis_2));
+        beats.push(Beat::Do(Step::Cue {
+            cue: Cue::WallGap,
+            at,
+        }));
+        beats.push(Beat::Do(Step::Wait(0.8)));
+        beats.push(s(Speaker::Popo, H, |s| s.mantis_3));
+    }
+    scene(w, beats)
 }
 
 /// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 포포가 말을 꺼낸다.
