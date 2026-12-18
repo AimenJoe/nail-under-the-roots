@@ -239,7 +239,8 @@ pub const BRANCH_PATH: &str = "canopy-hill.branch";
 pub const BRANCH_MARK: char = '<';
 pub const BRANCH_HILL: (usize, usize) = (93, 11);
 
-/// 언덕 쪽 잎 더미(들판 좌표)와 내려앉아 서는 자리(더미 바로 아래 — 전망 자리 `5`에 닿지 않게 조금 비껴).
+/// 언덕 쪽 잎 더미(들판 좌표)와 내려앉아 서는 자리(더미 아래 두 칸, 가시 고리와 벽 사이 길 한가운데 — 머리가 더미에 닿지 않아
+/// 내려앉자마자 더미가 보인다, 전망 자리 `5`에도 닿지 않는다).
 pub fn branch_hill() -> Vec2 {
     vec2(
         (BRANCH_HILL.0 as f32 + 0.5) * TILE,
@@ -247,7 +248,7 @@ pub fn branch_hill() -> Vec2 {
     )
 }
 pub fn branch_arrive() -> Vec2 {
-    branch_hill() + vec2(3.0, 13.0)
+    branch_hill() + vec2(8.0, 34.0)
 }
 
 /// 생태 조사(0428): 포포가 말을 꺼냈다 · 제자리에 꽂은 포기(비트, 지도 글자 차례).
@@ -792,6 +793,11 @@ mod tests {
         let lv = crate::wild::REGIONS[crate::wild::HILL_FULL].levels;
         let lvl = |x: usize, y: usize| lv[y].chars().nth(x).unwrap();
         assert_eq!(lvl(x, y), lvl(ax, ay), "같은 단");
+        // 서 있는 몸(머리까지 24px 남짓)이 더미(가운데 아래 9px까지)를 가리지 않는다 — 0460 QA.
+        assert!(
+            a.y - 24.0 >= branch_hill().y + 9.0,
+            "내려앉자마자 더미가 보인다"
+        );
         for (_, at) in crate::map::parse(rows)
             .marks
             .iter()
