@@ -827,6 +827,26 @@ pub(super) fn draw_slime(s: &crate::world::Slime) {
     rect(x - r + 2.0, y - 2.0, 1.0, 1.0, WHITE);
 }
 
+/// 끈끈이 덧신의 자국(0463): 민달팽이 자국 방울 넷을 둘레에 — 마를수록(남은 시간이 줄수록) 작아진다.
+pub(super) fn draw_goo(g: &crate::world::toss::Goo) {
+    let t = crate::tuning::SLIME_TIME * (1.0 - g.left / crate::tuning::GOO_TIME).clamp(0.0, 1.0);
+    let r = crate::tuning::GOO_R * 0.55;
+    for (k, d) in [
+        vec2(-1.0, -0.4),
+        vec2(0.9, -0.6),
+        vec2(-0.3, 0.7),
+        vec2(0.6, 0.5),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        draw_slime(&crate::world::Slime {
+            pos: g.pos + d * r,
+            age: t + k as f32 * 0.3,
+        });
+    }
+}
+
 const SLIME: Color = Color::new(0.74, 0.78, 0.84, 1.0);
 const SLIME_EDGE: Color = Color::new(0.50, 0.54, 0.62, 1.0);
 

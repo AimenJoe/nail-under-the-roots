@@ -2,6 +2,8 @@
 
 use super::*;
 
+/// 깍정이 투구가 울리는 고리(0463) — 깍정이의 밤색.
+const CUP_RING: Color = Color::new(0.80, 0.60, 0.36, 1.0);
 /// 말벌 침이 등을 친 자리의 노란 불똥(0458) — 말벌의 노랑.
 const STING_SPARK: Color = Color::new(1.0, 0.86, 0.30, 1.0);
 
@@ -108,6 +110,26 @@ fn carry_to_wall(juice: &mut super::Juice, dust: Color, room: &crate::room::Room
 }
 
 impl World {
+    /// 도토리 깍정이 투구(0463): 깍정이가 울려 둘레의 다른 적(이 타격에 안 맞은)을 바깥으로 밀고 잠깐 세운다 — 피해는 없다.
+    /// 보스·나는 적은 빼고.
+    pub(super) fn cup_ring(&mut self, at: Vec2, src: u32) {
+        self.juice.fx.push(ring(at, 4.0, t::RING_R, 0.24, CUP_RING));
+        self.juice
+            .fx
+            .push(ring(at, 2.0, t::RING_R * 0.6, 0.16, WHITE));
+        for e in self.enemies.iter_mut().filter(|e| {
+            e.alive
+                && e.hittable()
+                && !e.is_boss()
+                && !e.flying()
+                && e.last_hit_by != src
+                && e.pos.distance(at) <= t::RING_R + e.radius()
+        }) {
+            let out = (e.pos - at).normalize_or(vec2(1.0, 0.0));
+            e.hurt(0, out, t::RING_KNOCK, t::RING_STUN);
+        }
+    }
+
     /// 볼링(0267): 날려 보낸 적(`Enemy::launched`)이 빠르게 날다 다른 적에 닿으면 그 적을 친다. 맞은 적도 날아가
     /// 다음 적을 칠 수 있고(공은 `BOWL_KEEP`배로 느려진다), 벽에 박히면 벽 쿵. 타격 규칙은 적이 정한다(`Enemy::receive`).
     pub(super) fn bowl(&mut self, deaths: &mut Vec<(Vec2, Kind)>) {
@@ -269,6 +291,16 @@ impl World {
             // 수관 굴의 무기(0458): 하늘소 뿔 투구는 마무리·강타가 등 뒤로 넘기고, 말벌 침 발톱은 등을 친 타가 세다.
             let toss = knack == crate::moveset::Knack::Toss && big;
             let rear_knack = knack == crate::moveset::Knack::Rear;
+            // 정원 돌담 굴의 무기(0463): 끈끈이 덧신은 마무리·강타가 맞힌 적 밑에 자국, 깍정이 투구는 마무리·강타가 둘레를 민다,
+            // 사마귀 낫은 손 타격이 맞으면 둘째 날을 건다(루프 뒤에서 — 적을 빌린 동안은 월드를 못 고친다).
+            let hand = matches!(
+                s.kind,
+                crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+            );
+            let goo_knack = knack == crate::moveset::Knack::Goo && big;
+            let ring_knack = knack == crate::moveset::Knack::Ring && big;
+            let echo_knack = knack == crate::moveset::Knack::Echo && hand;
+            let mut goo_at: Vec<Vec2> = Vec::new();
             // 2장 T3: 손 타격이 처음 맞힌 자리 — 곁의 동행이 이어 찬다.
             let mut first_hit: Option<Vec2> = None;
             for e in &mut self.enemies {
@@ -391,6 +423,9 @@ impl World {
                         puff(&mut self.juice.fx, land, 4, DIRT, 14.0, 0.3);
                     }
                 }
+                if goo_knack && !e.flying() {
+                    goo_at.push(e.pos);
+                }
                 if s.finisher {
                     self.stats.finisher_hits += 1;
                 }
@@ -459,6 +494,19 @@ impl World {
                     };
                     self.player.vel = away * speed;
                 }
+            }
+            for at in goo_at {
+                self.spread_goo(at);
+            }
+            if hit_any && echo_knack && !self.toss.nicks.iter().any(|n| n.src == s.id) {
+                self.toss.nicks.push(crate::world::toss::Nick {
+                    src: s.id,
+                    left: t::SCYTHE_ECHO,
+                    dir: facing.normalize_or(vec2(1.0, 0.0)),
+                });
+            }
+            if hit_any && ring_knack {
+                self.cup_ring(origin, s.id);
             }
             if let Some(at) = first_hit {
                 self.together_on_hit(at, self.player.on_beat);

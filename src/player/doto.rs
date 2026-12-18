@@ -23,6 +23,8 @@ pub enum Spawn {
         stone: bool,
         /// 단풍 씨앗(0458): 닿는 거리 끝에서 맴돌며 천천히 떠 있다(`SAMARA_HOVER`) — 그동안 닿는 첫 적을 친다.
         samara: bool,
+        /// 진흙 덩이(0463): 포물선 — 날아가는 동안 적을 넘고 끝에서 터진다.
+        lob: bool,
         strike: Strike,
     },
     /// 가시 덤불(가시덩굴 각반·밤송이, 0246): 잠시 남아 밟은 적을 찌른다.
@@ -83,6 +85,7 @@ impl Player {
         let n = count.max(1) as i32;
         let stone = self.moveset.knack == crate::moveset::Knack::Skip;
         let samara = self.moveset.knack == crate::moveset::Knack::Hover;
+        let lob = self.moveset.knack == crate::moveset::Knack::Lob;
         for i in 0..n {
             let off = (i as f32 - (n - 1) as f32 * 0.5) * spread;
             let d = Vec2::from_angle(off).rotate(dir);
@@ -99,6 +102,7 @@ impl Player {
                 skip: if stone { t::SKIP_PASSES } else { 0 },
                 stone,
                 samara,
+                lob,
                 strike,
             });
         }

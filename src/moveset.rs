@@ -104,6 +104,14 @@ pub enum Knack {
     Hover,
     /// 하늘소 뿔 투구(0458): 마무리·강타가 맞은 적을 머리 너머 등 뒤로 넘긴다(보스 빼고, 등 뒤가 벽이면 그냥 민다 — `HORN_TOSS_GAP`·`HORN_TOSS_KEEP`).
     Toss,
+    /// 사마귀 낫 발톱(0463): 손 타격이 맞으면 `SCYTHE_ECHO`초 뒤 둘째 날이 같은 적을 한 번 더 벤다.
+    Echo,
+    /// 끈끈이 덧신(0463): 마무리·강타가 맞힌 적 밑에 적만 느려지는 끈끈이 자국(`GOO_*`).
+    Goo,
+    /// 진흙 덩이(0463): 탄이 포물선으로 날아 적을 넘고 끝에서 터진다(`CLOD_*` — 튀김 `splash`).
+    Lob,
+    /// 도토리 깍정이 투구(0463): 마무리·강타가 맞으면 둘레의 다른 적을 바깥으로 밀고 세운다(`RING_*`).
+    Ring,
 }
 
 impl Moveset {
@@ -1829,4 +1837,203 @@ pub static HORN: Moveset = Moveset {
     beat_sp: 1.0,
     beat: t::BEAT_PERIOD,
     knack: Knack::Toss,
+};
+
+// 정원 돌담 굴의 무기 넷(0463) — 돌담 굴(`errands::GARDEN_CAVE_KEY`)을 그 캐릭터로 처음 끝까지. 정원과 굴에서 만나는 것들에서.
+
+/// Naïl 사마귀 낫 발톱: 길게 굽은 낫 — 기본 발톱 틀의 3연타인데 조금 느리고 1px 길다. 맞히면 둘째 날이 뒤따라 한 번 더
+/// 벤다(`Knack::Echo`). 둘째 날이 닿게 덜 민다.
+pub static SCYTHE: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: t::CLAW_SWING_TIME[0] + 0.02,
+            range: t::CLAW_RANGE + 1.0,
+            knockback: t::CLAW_KNOCKBACK[0] * 0.7,
+            ..claw(0)
+        },
+        Hit {
+            swing: t::CLAW_SWING_TIME[1] + 0.02,
+            range: t::CLAW_RANGE + 1.0,
+            knockback: t::CLAW_KNOCKBACK[1] * 0.7,
+            ..claw(1)
+        },
+        Hit {
+            swing: t::CLAW_SWING_TIME[2] + 0.02,
+            range: t::CLAW_RANGE + 1.0,
+            ..claw(2)
+        },
+    ],
+    combo_window: t::CLAW_COMBO_WINDOW,
+    move_factor: t::CLAW_MOVE_FACTOR,
+    mark: Color::new(0.62, 0.84, 0.36, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Echo,
+};
+
+/// 모모 끈끈이 덧신: 민달팽이가 지나간 끈끈이를 바른 덧신 — 기본 차기 틀의 3연타, 마무리·강타가 맞힌 적 밑에 끈끈이
+/// 자국을 남긴다(`Knack::Goo`). 자국에 붙어 있게 마무리는 덜 날린다.
+pub static GOO: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.11,
+            active: (0.02, 0.07),
+            knockback: 80.0,
+            stun: 0.14,
+            range: 15.6,
+            lunge: 30.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.12,
+            active: (0.03, 0.08),
+            knockback: 95.0,
+            stun: 0.16,
+            range: 16.8,
+            lunge: 36.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.26,
+            active: (0.10, 0.17),
+            recovery: 0.12,
+            damage: 2,
+            knockback: 150.0,
+            stun: 0.48,
+            hitstop: 0.14,
+            shake: 0.5,
+            range: 20.4,
+            lunge: 22.0,
+            dodge_cancel_after: 0.17,
+            ..BASE
+        },
+    ],
+    combo_window: 0.30,
+    move_factor: 0.5,
+    mark: Color::new(0.78, 0.82, 0.88, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Goo,
+};
+
+/// 진흙 덩이 하나(`splash` = 터지는 둘레).
+const fn clod(splash: f32) -> Throw {
+    Throw::Shot {
+        count: 1,
+        spread: 0.0,
+        speed: t::CLOD_SPEED,
+        reach: t::CLOD_REACH,
+        radius: t::CLOD_RADIUS,
+        splash,
+        bounce: 0,
+        split: 0,
+        thorns: false,
+        seed: false,
+    }
+}
+
+/// 도토 진흙 덩이: 도랑 바닥의 진흙을 뭉쳐 높이 던진다 — 날아가는 동안 앞의 적을 넘고 끝에서 철퍽 터져 둘레를 친다
+/// (`Knack::Lob`). 셋째는 하나지만 크게 터진다. 앞을 막는 녀석 뒤의 무리를 노리는 손.
+pub static CLOD: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.17,
+            active: (0.05, 0.11),
+            knockback: 50.0,
+            stun: 0.18,
+            hitstop: 0.04,
+            shake: 0.08,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: clod(t::CLOD_SPLASH),
+            ..BASE
+        },
+        Hit {
+            swing: 0.17,
+            active: (0.05, 0.11),
+            knockback: 55.0,
+            stun: 0.18,
+            hitstop: 0.04,
+            shake: 0.08,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            throw: clod(t::CLOD_SPLASH),
+            ..BASE
+        },
+        Hit {
+            swing: 0.26,
+            active: (0.08, 0.15),
+            recovery: 0.10,
+            damage: 2,
+            knockback: 110.0,
+            stun: 0.32,
+            hitstop: 0.08,
+            shake: 0.25,
+            range: t::ACORN_HAND,
+            lunge: 0.0,
+            dodge_cancel_after: 0.15,
+            throw: clod(t::CLOD_SPLASH_BIG),
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.6,
+    mark: Color::new(0.56, 0.40, 0.26, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_THROW,
+    knack: Knack::Lob,
+};
+
+/// 콩이 도토리 깍정이 투구: 참나무의 큰 깍정이 — 나무껍질 투구 틀의 3연타, 마무리·강타가 맞으면 깍정이가 울려 둘레의
+/// 다른 적을 바깥으로 밀고 세운다(`Knack::Ring`). 둘러싸였을 때 숨 돌릴 틈을 내는 손. 마무리는 등딱지도 연다.
+pub static CUP: Moveset = Moveset {
+    hits: &[
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 110.0,
+            stun: 0.2,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 15.6,
+            lunge: 56.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.15,
+            active: (0.05, 0.11),
+            knockback: 120.0,
+            stun: 0.22,
+            hitstop: 0.08,
+            shake: 0.18,
+            range: 16.8,
+            lunge: 60.0,
+            ..BASE
+        },
+        Hit {
+            swing: 0.30,
+            active: (0.10, 0.18),
+            recovery: 0.14,
+            damage: 3,
+            knockback: 260.0,
+            stun: 0.6,
+            hitstop: 0.16,
+            shake: 0.7,
+            range: 19.2,
+            lunge: 80.0,
+            dodge_cancel_after: 0.18,
+            crush: true,
+            ..BASE
+        },
+    ],
+    combo_window: 0.32,
+    move_factor: 0.45,
+    mark: Color::new(0.70, 0.52, 0.30, 1.0),
+    beat_window: 1.0,
+    beat_sp: 1.0,
+    beat: t::BEAT_PERIOD,
+    knack: Knack::Ring,
 };

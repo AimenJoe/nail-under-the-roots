@@ -576,6 +576,10 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
     for sl in w.hazards.slime.iter().filter(|_| ground) {
         super::vines::draw_slime(sl);
     }
+    // 끈끈이 덧신의 자국(0463): 민달팽이 자국과 같은 그림을 셋 모아 — 적이 느려지는 것이 같은 끈끈이로 읽힌다.
+    for g in w.toss.goo.iter().filter(|_| ground) {
+        super::vines::draw_goo(g);
+    }
     for c in w.room.webs.iter().filter(|_| ground) {
         let near = 1.0 - ((*c - pp).length() - 14.0).clamp(0.0, 30.0) / 30.0;
         draw_web(*c, w.time, near);

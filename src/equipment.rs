@@ -148,8 +148,13 @@ pub const STING: usize = 28;
 pub const BOUGH: usize = 29;
 pub const SAMARA: usize = 30;
 pub const HORN: usize = 31;
+/// 정원 돌담 굴의 무기 넷(0463) — `garden_weapon`.
+pub const SCYTHE: usize = 32;
+pub const GOO: usize = 33;
+pub const CLOD: usize = 34;
+pub const CUP: usize = 35;
 
-pub static WEAPONS: [Weapon; 32] = [
+pub static WEAPONS: [Weapon; 36] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -446,6 +451,43 @@ pub static WEAPONS: [Weapon; 32] = [
         key: Some("weapon.horn"),
         found_on_road: false,
     },
+    // 정원 돌담 굴의 무기 넷(0463) — `garden_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_scythe,
+        desc: |s| s.w_scythe_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::SCYTHE,
+        color: Color::new(0.56, 0.78, 0.32, 1.0),
+        key: Some("weapon.scythe"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_goo,
+        desc: |s| s.w_goo_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::GOO,
+        color: Color::new(0.74, 0.78, 0.84, 1.0),
+        key: Some("weapon.goo"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_clod,
+        desc: |s| s.w_clod_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::CLOD,
+        color: Color::new(0.50, 0.36, 0.24, 1.0),
+        key: Some("weapon.clod"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_cup,
+        desc: |s| s.w_cup_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::CUP,
+        color: Color::new(0.70, 0.52, 0.30, 1.0),
+        key: Some("weapon.cup"),
+        found_on_road: false,
+    },
 ];
 
 /// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
@@ -476,6 +518,16 @@ pub fn canopy_weapon(kind: WeaponKind) -> usize {
         WeaponKind::Kick => BOUGH,
         WeaponKind::Acorn => SAMARA,
         WeaponKind::Bash => HORN,
+    }
+}
+
+/// 정원의 무기(0463): 돌담 굴(`errands::GARDEN_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn garden_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => SCYTHE,
+        WeaponKind::Kick => GOO,
+        WeaponKind::Acorn => CLOD,
+        WeaponKind::Bash => CUP,
     }
 }
 
@@ -1187,6 +1239,7 @@ mod tests {
                 hill_weapon(d.weapon_kind).expect("언덕 무기는 넷 다(0452)"),
                 water_weapon(d.weapon_kind),
                 canopy_weapon(d.weapon_kind),
+                garden_weapon(d.weapon_kind),
             ] {
                 assert!(seen.insert(w), "지역 무기는 겹치지 않는다");
                 let w = &WEAPONS[w];
@@ -1217,6 +1270,19 @@ mod tests {
         }
         assert!(crate::tuning::SAMARA_SPEED < crate::tuning::ACORN_SPEED);
         assert!(crate::tuning::SAMARA_REACH < crate::tuning::ACORN_REACH);
+        // 정원(0463): 솜씨 넷, 낫은 둘째 날이 닿게 앞 두 타를 덜 밀고, 진흙 덩이는 모두 터진다(튀김), 끈끈이 마무리는 덜 날린다.
+        assert_eq!(moveset::SCYTHE.knack, moveset::Knack::Echo);
+        assert_eq!(moveset::GOO.knack, moveset::Knack::Goo);
+        assert_eq!(moveset::CLOD.knack, moveset::Knack::Lob);
+        assert_eq!(moveset::CUP.knack, moveset::Knack::Ring);
+        for (a, b) in moveset::SCYTHE.hits.iter().zip(moveset::CLAWS.hits).take(2) {
+            assert!(a.knockback < b.knockback);
+        }
+        assert!(moveset::GOO.hits[2].knockback < moveset::KICKS.hits[2].knockback);
+        assert!(moveset::CLOD
+            .hits
+            .iter()
+            .all(|h| matches!(h.throw, moveset::Throw::Shot { splash, .. } if splash > 0.0)));
     }
 
     /// 캐릭터의 첫 무기는 그 캐릭터가 쓰는 종류다(0056).

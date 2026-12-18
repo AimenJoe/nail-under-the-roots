@@ -1063,6 +1063,28 @@ pub const SAMARA_HOVER: f32 = 2.4;
 /// 미는 속도는 이만큼 남겨 등 뒤 쪽으로.
 pub const HORN_TOSS_GAP: f32 = 2.0;
 pub const HORN_TOSS_KEEP: f32 = 0.9;
+/// 정원 돌담 굴의 무기(0463). 사마귀 낫 발톱(Naïl): 손 타격이 맞으면 `SCYTHE_ECHO`초 뒤 같은 적을 둘째 날이 한 번 더 벤다
+/// (피해 `SCYTHE_ECHO_DAMAGE` — 사마귀의 두 칼 0438, 그 사이 다른 것에 맞으면 둘째 날은 빗나간다).
+pub const SCYTHE_ECHO: f32 = 0.2;
+pub const SCYTHE_ECHO_DAMAGE: i32 = 1;
+/// 끈끈이 덧신(모모): 마무리·강타가 맞힌 적 밑에 적만 느려지는 끈끈이 자국을 남긴다 — 반지름·남는 시간, 안에 있는 동안
+/// 적의 시계를 도꼬마리처럼 늦춘다(`burr`를 `GOO_SLOW`초씩 이어 붙인다).
+pub const GOO_R: f32 = 12.0;
+pub const GOO_TIME: f32 = 4.0;
+pub const GOO_SLOW: f32 = 0.25;
+pub const GOO_MAX: usize = 3;
+/// 진흙 덩이(도토): 포물선으로 던져 날아가는 동안 적을 넘고, 닿는 거리 끝(또는 벽)에서 철퍽 터져 둘레를 친다.
+pub const CLOD_SPEED: f32 = 190.0;
+pub const CLOD_REACH: f32 = 88.0;
+pub const CLOD_RADIUS: f32 = 4.0;
+pub const CLOD_SPLASH: f32 = 14.0;
+pub const CLOD_SPLASH_BIG: f32 = 20.0;
+/// 그림: 포물선의 가장 높은 곳(px).
+pub const CLOD_ARC: f32 = 12.0;
+/// 도토리 깍정이 투구(콩이): 마무리·강타가 맞으면 깍정이가 울려 둘레(반지름)의 다른 적을 바깥으로 밀고 잠깐 세운다(피해 없음).
+pub const RING_R: f32 = 34.0;
+pub const RING_KNOCK: f32 = 150.0;
+pub const RING_STUN: f32 = 0.45;
 /// 뒤로 뛰기(회피): 시간·거리·높이. 서 있으면 겨눈 쪽 반대로, 움직이면 그쪽으로. 공중에서는 안 맞는다.
 pub const BACKLEAP_TIME: f32 = 0.32;
 pub const BACKLEAP_DIST: f32 = 62.0;

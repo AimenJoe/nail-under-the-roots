@@ -27,6 +27,8 @@ pub struct Shot {
     /// 단풍 씨앗(0458): 닿는 거리 끝에서 한 번 느려져 `SAMARA_HOVER`초 떠 있다(`hovered`). 날개 씨앗 그림.
     pub samara: bool,
     pub hovered: bool,
+    /// 진흙 덩이(0463): 던진 거리(> 0이면 포물선 — 날아가는 동안 적·부술 것을 넘고 끝이나 벽에서 터진다). 그림의 높이도.
+    pub lob: f32,
     /// 난 시간(그림의 도는 날개).
     pub spin: f32,
     /// 맞을 때 쓸 타격(모양·번호는 맞는 순간 정한다).
@@ -53,17 +55,33 @@ pub struct Patch {
     pub pulse: f32,
 }
 
+/// 사마귀 낫의 둘째 날(0463): 손 타격 `src`가 맞힌 적을 `left`초 뒤 한 번 더 벤다 — 그 사이 다른 것에 맞은 적
+/// (`last_hit_by`가 바뀐 적)은 빗나간다.
+pub struct Nick {
+    pub src: u32,
+    pub left: f32,
+    pub dir: Vec2,
+}
+
+/// 끈끈이 덧신의 자국(0463): 적만 느려진다(플레이어는 안 붙는다 — 민달팽이 자국 `Slime`과 따로).
+pub struct Goo {
+    pub pos: Vec2,
+    pub left: f32,
+}
+
 #[derive(Default)]
 pub struct Toss {
     pub shots: Vec<Shot>,
     pub buried: Vec<Buried>,
     pub patches: Vec<Patch>,
+    pub nicks: Vec<Nick>,
+    pub goo: Vec<Goo>,
     next_id: u32,
 }
 
 impl Toss {
     /// 탄·터짐의 타격 번호: 플레이어 스윙 번호(작은 수)와 겹치지 않게 윗자리에서 센다.
-    fn id(&mut self) -> u32 {
+    pub(super) fn id(&mut self) -> u32 {
         self.next_id = self.next_id.wrapping_add(1);
         0x8000_0000 | (self.next_id & 0x7fff_ffff)
     }
@@ -72,6 +90,8 @@ impl Toss {
         self.shots.clear();
         self.buried.clear();
         self.patches.clear();
+        self.nicks.clear();
+        self.goo.clear();
     }
 
     /// 가시 덤불을 놓는다(많으면 오래된 것부터 뺀다).
@@ -94,6 +114,11 @@ pub(crate) const ACORN: Color = Color::new(0.78, 0.52, 0.26, 1.0);
 pub(crate) const THORN_GREEN: Color = Color::new(0.42, 0.62, 0.30, 1.0);
 /// 물수제비 돌이 튀는 자리의 물보라 고리(0452).
 const SKIP_SPLASH: Color = Color::new(0.80, 0.90, 0.96, 1.0);
+/// 사마귀 낫의 둘째 날·끈끈이 자국의 반짝(0463).
+const NICK_GREEN: Color = Color::new(0.66, 0.88, 0.40, 1.0);
+const GOO_GLINT: Color = Color::new(0.84, 0.88, 0.94, 1.0);
+/// 진흙 덩이가 터지는 흙빛(0463).
+const MUD: Color = Color::new(0.46, 0.34, 0.22, 1.0);
 /// 단풍 씨앗이 멈춰 떠오르는 자리의 작은 고리(0458) — 씨앗 날개의 밝은 빛.
 const SAMARA_GLINT: Color = Color::new(0.98, 0.80, 0.46, 1.0);
 
@@ -115,6 +140,7 @@ impl World {
                     skip,
                     stone,
                     samara,
+                    lob,
                     mut strike,
                 } => {
                     let id = self.toss.id();
@@ -135,6 +161,7 @@ impl World {
                         stone,
                         samara,
                         hovered: false,
+                        lob: if lob { reach } else { 0.0 },
                         spin: 0.0,
                         strike,
                         id,
@@ -215,6 +242,85 @@ impl World {
             self.resolve_strike(s, at, Vec2::ZERO, true, deaths);
         }
         self.tick_patches(dt, deaths);
+        self.tick_nicks(dt, deaths);
+        self.tick_goo(dt);
+    }
+
+    /// 사마귀 낫의 둘째 날(0463): 때가 되면 그 손 타격이 맞힌 적(아직 다른 것에 안 맞은)을 한 번 더 벤다.
+    fn tick_nicks(&mut self, dt: f32, deaths: &mut Vec<(Vec2, Kind)>) {
+        let mut due = Vec::new();
+        for n in &mut self.toss.nicks {
+            n.left -= dt;
+            if n.left <= 0.0 {
+                due.push((n.src, n.dir));
+            }
+        }
+        self.toss.nicks.retain(|n| n.left > 0.0);
+        for (src, dir) in due {
+            let targets: Vec<(Vec2, f32)> = self
+                .enemies
+                .iter()
+                .filter(|e| e.alive && e.hittable() && e.last_hit_by == src)
+                .map(|e| (e.pos, e.radius()))
+                .collect();
+            for (at, r) in targets {
+                let s = Strike {
+                    id: self.toss.id(),
+                    kind: StrikeKind::Prick,
+                    shape: Shape::Circle {
+                        center: at,
+                        r: r + 1.0,
+                    },
+                    damage: t::SCYTHE_ECHO_DAMAGE,
+                    knockback: 30.0,
+                    stun: 0.15,
+                    hitstop: 0.03,
+                    shake: 0.08,
+                    finisher: false,
+                    poison: 0.0,
+                    burr: 0.0,
+                    crush: false,
+                    src: 0,
+                };
+                // 둘째 날: 연둣빛 작은 고리와 부스러기.
+                self.juice.fx.push(ring(at, 1.5, r + 5.0, 0.12, NICK_GREEN));
+                puff(&mut self.juice.fx, at, 4, NICK_GREEN, 10.0, 0.2);
+                self.resolve_strike(s, at - dir * 8.0, dir, true, deaths);
+            }
+        }
+    }
+
+    /// 끈끈이 덧신의 자국(0463): 마르고, 안에 선 적의 시계를 늦춘다(보스도 — 느려지기만 한다).
+    fn tick_goo(&mut self, dt: f32) {
+        for g in &mut self.toss.goo {
+            g.left -= dt;
+        }
+        self.toss.goo.retain(|g| g.left > 0.0);
+        if self.toss.goo.is_empty() {
+            return;
+        }
+        for e in self.enemies.iter_mut().filter(|e| e.alive && !e.flying()) {
+            if self
+                .toss
+                .goo
+                .iter()
+                .any(|g| g.pos.distance(e.pos) <= t::GOO_R + e.radius() * 0.5)
+            {
+                e.burr = e.burr.max(t::GOO_SLOW);
+            }
+        }
+    }
+
+    /// 끈끈이 자국을 놓는다(많으면 오래된 것부터 뺀다).
+    pub(super) fn spread_goo(&mut self, at: Vec2) {
+        if self.toss.goo.len() >= t::GOO_MAX {
+            self.toss.goo.remove(0);
+        }
+        self.toss.goo.push(Goo {
+            pos: at,
+            left: t::GOO_TIME,
+        });
+        puff(&mut self.juice.fx, at, 5, GOO_GLINT, 12.0, 0.3);
     }
 
     /// 가시 덤불: 때마다 둘레의 적을 찌른다(작게 밀고 잠깐 멈춘다). 플레이어는 안 다친다.
@@ -274,18 +380,23 @@ impl World {
             },
             ..s.strike
         };
+        // 진흙 덩이(0463)는 높이 날아 적·그물·부술 것을 넘는다 — 벽이나 끝에서만 멈춘다.
+        let aloft = s.lob > 0.0;
         let props = self.room.props.len();
         let cocoon_was = self.hazards.cocoon_bounce_id;
-        self.touch_world(&touch);
+        if !aloft {
+            self.touch_world(&touch);
+        }
         let stopped = self.room.props.len() < props || self.hazards.cocoon_bounce_id != cocoon_was;
         let wall = self.room.is_solid(s.pos, s.radius);
         // 물수제비 돌이 이미 튀어 넘은 적(맞힌 번호가 이 탄의 `id`)은 건너뛴다.
-        let enemy = self.enemies.iter().any(|e| {
-            e.alive && e.hittable() && e.last_hit_by != s.id && {
-                let rr = e.radius() + s.radius;
-                (e.pos - s.pos).length_squared() <= rr * rr
-            }
-        });
+        let enemy = !aloft
+            && self.enemies.iter().any(|e| {
+                e.alive && e.hittable() && e.last_hit_by != s.id && {
+                    let rr = e.radius() + s.radius;
+                    (e.pos - s.pos).length_squared() <= rr * rr
+                }
+            });
         if !(enemy || wall || stopped || s.left <= 0.0) {
             return true;
         }
@@ -364,6 +475,7 @@ impl World {
                     stone: false,
                     samara: false,
                     hovered: false,
+                    lob: 0.0,
                     spin: 0.0,
                     strike: Strike {
                         damage: 1 + self.player.stats.damage,
@@ -393,8 +505,9 @@ impl World {
             };
             if s.splash > 0.0 {
                 self.juice.audio.play(sfx::Id::Impact);
-                self.juice.fx.push(ring(s.pos, 3.0, r + 2.0, 0.22, ACORN));
-                clods(&mut self.juice.fx, s.pos, 8, ACORN, 110.0);
+                let c = if s.lob > 0.0 { MUD } else { ACORN };
+                self.juice.fx.push(ring(s.pos, 3.0, r + 2.0, 0.22, c));
+                clods(&mut self.juice.fx, s.pos, 8, c, 110.0);
                 self.touch_world(&hit);
             }
             self.resolve_strike(hit, s.pos - dir * 8.0, dir, true, deaths);
@@ -1099,6 +1212,118 @@ mod tests {
             run(&mut w, &Actions::default(), 30);
             let x = w.enemies[e].pos.x - w.player.pos.x;
             assert_eq!(x < 0.0, behind, "무기 {weapon}: {x}");
+        }
+    }
+
+    /// 사마귀 낫 발톱(0463): 손 타격이 맞으면 조금 뒤 둘째 날이 같은 적을 한 번 더 벤다. 기본 발톱은 한 번뿐.
+    #[test]
+    fn the_scythe_cuts_twice() {
+        for (weapon, echo) in [
+            (crate::equipment::SCYTHE, t::SCYTHE_ECHO_DAMAGE),
+            (crate::equipment::Character::Mole.starting_weapon(), 0),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Mole, weapon);
+            let e = dummy(&mut w, vec2(14.0, 0.0));
+            // 첫 틱에 매듭(체력 배율)이 걸려 체력이 다시 찬다 — 그 뒤에 친다.
+            run(&mut w, &Actions::default(), 1);
+            w.enemies[e].hp = 99;
+            let s = w.player.hit_strike_for_test(0, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            let first = 99 - w.enemies[e].hp;
+            assert!(first > 0);
+            run(
+                &mut w,
+                &Actions::default(),
+                (t::SCYTHE_ECHO / t::TICK_DT) as usize + 6,
+            );
+            assert_eq!(99 - w.enemies[e].hp, first + echo, "무기 {weapon}");
+            assert!(w.toss.nicks.is_empty());
+        }
+    }
+
+    /// 끈끈이 덧신(0463): 마무리가 맞힌 적 밑에 자국이 남고, 자국 위의 적은 느려진다(플레이어는 안 붙는다). 기본 각반은 자국이 없다.
+    #[test]
+    fn the_goo_finisher_leaves_slime_that_slows_foes() {
+        for (weapon, goo) in [
+            (crate::equipment::GOO, true),
+            (crate::equipment::Character::Momo.starting_weapon(), false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Momo, weapon);
+            dummy(&mut w, vec2(14.0, 0.0));
+            let s = w.player.hit_strike_for_test(2, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            assert_eq!(w.toss.goo.len(), usize::from(goo), "무기 {weapon}");
+            if !goo {
+                continue;
+            }
+            let at = w.toss.goo[0].pos;
+            let off = at - w.player.pos;
+            let b = dummy(&mut w, off);
+            // 마무리의 멈춤(히트스톱)이 풀린 뒤까지.
+            run(&mut w, &Actions::default(), 20);
+            assert!(w.enemies[b].burr > 0.0, "자국 위의 적이 느려진다");
+            w.player.pos = at;
+            run(&mut w, &Actions::default(), 2);
+            assert_eq!(w.player.web_stick, 0.0, "플레이어는 안 붙는다");
+            run(
+                &mut w,
+                &Actions::default(),
+                (t::GOO_TIME / t::TICK_DT) as usize + 2,
+            );
+            assert!(w.toss.goo.is_empty(), "마른다");
+        }
+    }
+
+    /// 진흙 덩이(0463): 앞의 적을 넘어 날아가 끝에서 터진다 — 앞의 적은 안 맞고 끝 둘레의 적이 맞는다. 도토리는 앞의 적에 맞는다.
+    #[test]
+    fn the_clod_sails_over_the_front_foe_and_splats_at_the_end() {
+        for (weapon, lob) in [
+            (crate::equipment::CLOD, true),
+            (crate::equipment::ACORN, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Doto, weapon);
+            let near = dummy(&mut w, vec2(36.0, 0.0));
+            w.tick(&press());
+            for _ in 0..10 {
+                if !w.toss.shots.is_empty() {
+                    break;
+                }
+                w.tick(&Actions::default());
+            }
+            assert_eq!(w.toss.shots.len(), 1);
+            let shot = &w.toss.shots[0];
+            let end = shot.pos + shot.vel.normalize_or_zero() * shot.left;
+            let off = end - w.player.pos;
+            let far = dummy(&mut w, off + vec2(0.0, 6.0));
+            run(&mut w, &Actions::default(), 60);
+            assert!(w.toss.shots.is_empty());
+            assert_eq!(w.enemies[near].hp == 99, lob, "무기 {weapon}: 앞의 적");
+            assert_eq!(w.enemies[far].hp < 99, lob, "무기 {weapon}: 끝의 적");
+        }
+    }
+
+    /// 도토리 깍정이 투구(0463): 마무리가 맞으면 둘레의 다른 적이 바깥으로 밀리고 선다(피해 없음). 나무껍질 투구는 둘레를 안 민다.
+    #[test]
+    fn the_cup_finisher_rings_and_pushes_the_crowd() {
+        for (weapon, ring) in [
+            (crate::equipment::CUP, true),
+            (crate::equipment::BARK, false),
+        ] {
+            let mut w = doto();
+            arm(&mut w, Character::Kongi, weapon);
+            dummy(&mut w, vec2(14.0, 0.0));
+            let side = dummy(&mut w, vec2(-22.0, 4.0));
+            let s = w.player.hit_strike_for_test(2, vec2(1.0, 0.0));
+            let mut deaths = Vec::new();
+            w.resolve_strike(s, w.player.pos, vec2(1.0, 0.0), false, &mut deaths);
+            let e = &w.enemies[side];
+            assert_eq!(e.hp, 99, "울림은 피해가 없다");
+            assert_eq!(e.vel.x < 0.0, ring, "무기 {weapon}: 바깥으로 — {}", e.vel);
         }
     }
 }

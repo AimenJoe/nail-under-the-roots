@@ -12,6 +12,7 @@
 | H6 | 주인 장신구 다섯 | `charm_h6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
 | G6 | 지역 무기 다섯 | `gear_g6_v1.png` | `ref/ref_hub_style.png`(마젠타) |
 | G7 | 수관 굴의 무기 넷(0458) | `gear_g7_v1.png` | `ref/ref_hub_style.png`(마젠타) + 받은 G6 원본 `gear_g6_v1.png`(같은 크기로 맞추게) |
+| G8 | 정원 돌담 굴의 무기 넷(0463) | `gear_g8_v1.png` | `ref/ref_hub_style.png`(마젠타) + 받은 G7 원본 `gear_g7_v1.png`(같은 크기로 맞추게) |
 
 ## 정한 것(생김새 — 효과 수치는 만들 때)
 - 주인 장신구: 효과는 systems S7 출발안 그대로. 생김새만 여기서 정한다.
@@ -82,3 +83,24 @@ IMPORTANT: draw ONLY the objects. No heads, no legs, no paws, no insects, no cha
 4. Longhorn-beetle helmet: a small round dome helmet seen from the side, front pointing right, glossy dark chestnut-brown with a few thick pale-cream spots, and two long thick curved horns rising from the front and sweeping back over the top, each horn made of four or five chunky segments.
 ```
 - 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 28~31(**넣음 0458** — 말벌 침 발톱 28·휘는 가지 각반 29·단풍 씨앗 30·하늘소 뿔 투구 31), `art::GEAR_H`의 끝 넷(13·12·14·12). 하늘소 투구는 뿔까지 넣으면 옆으로 넓어 키를 낮춘다(G6의 말조개처럼).
+
+## G8 — 정원 돌담 굴의 무기 넷(마젠타 판, 0463)
+돌담 굴(잊힌 정원, `errands::GARDEN_CAVE_KEY`) 첫 완주 — Naïl **사마귀 낫 발톱**(맞힌 적에게 둘째 날이 한 번 더) · 모모 **끈끈이 덧신**(마무리·강타 자리에 적만 느려지는 자국) · 도토 **진흙 덩이**(앞 적을 넘어 끝에서 철퍽) · 콩이 **도토리 깍정이 투구**(마무리·강타가 둘레를 바깥으로 밀어 세운다). 그 굴에서 만나는 것들(사마귀·민달팽이·돌담 밑 흙·참나무)의 몸에서.
+분홍·빨강·보라가 든 물건이 없어 G6·G7처럼 마젠타 바탕. 깍정이 투구는 도토의 도토리(열매)와 갈리게 **비늘 결의 사발 + 짧은 꼭지**만(알맹이 없음), 진흙 덩이는 둥근 열매로 읽히지 않게 **납작하고 울퉁불퉁한 덩이 + 박힌 돌 둘**로 적었다.
+```
+Draw four new small item icons in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+These icons are shown VERY SMALL in the game (about 13 pixels tall), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture.
+Use very large pixel blocks: each icon is only about 20 blocks wide, and EVERY part of it is at least 3 blocks thick.
+Each icon is ONE small piece of gear for a little forest animal. The four must be easy to tell apart by SILHOUETTE, not only by color.
+Do NOT use pink, red or purple in any of the items.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, four items well separated, no text, no shadows, no glow, no sparkles.
+Every icon must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No heads, no legs, no paws, no insects, no characters, no ground.
+1. Mantis-scythe claws: three short thick claws side by side, pointing up and to the right, in fresh leaf green with a lighter yellow-green edge, the front claw much longer and bent like a folded scythe blade with a row of three chunky teeth on its inner side.
+2. Sticky slug sandals: one small round sandal seen from the side, a thick soft sole of glossy olive-green slime with two fat rounded drips hanging from its bottom edge, and one short woven-grass strap over the top.
+3. Mud clod: one FLAT lumpy clod of wet dark-brown mud, wider than it is tall, with a lighter brown top, a bumpy uneven outline, and two small grey pebbles stuck in it.
+4. Acorn-cup helmet: an upside-down acorn cup worn as a helmet, seen from the side: a wide round bowl in warm tan-brown covered with three rows of thick overlapping scales in a darker brown, and one short stubby stem sticking up from the very top. No acorn nut inside it.
+```
+- 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 32~35(사마귀 낫 발톱 32·끈끈이 덧신 33·진흙 덩이 34·도토리 깍정이 투구 35, 지금은 빈 칸 — `art::GEAR_H`의 끝 넷이 0이라 옛 코드 그림), 받으면 `GEAR_H`에 키를 적는다(깍정이 투구는 옆으로 넓어 키를 낮춘다).

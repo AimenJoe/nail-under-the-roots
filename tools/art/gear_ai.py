@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 32                      # `equipment::WEAPONS`의 줄 수
+COUNT = 36                      # `equipment::WEAPONS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
 ITEMS = [

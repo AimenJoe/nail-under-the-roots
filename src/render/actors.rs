@@ -676,6 +676,39 @@ fn draw_burr(p: Vec2) {
 
 /// 단풍 씨앗(0458): 짙은 갈색 씨 한 알에 날개 하나 — 날개가 씨를 축으로 돈다(맴도는 동안은 천천히 보이게 `spin`으로).
 /// 불투명한 점 그림: 테두리 · 씨 · 날개(밝은 살구빛, 끝 한 점 더 밝게).
+/// 진흙 덩이(0463): 포물선 — 바닥엔 그림자, 덩이는 날아간 몫만큼 떠오른다(가운데서 가장 높이). 흙빛 덩이에 젖은 빛 하나.
+fn draw_clod(pos: Vec2, s: &world::toss::Shot) {
+    let k = (1.0 - s.left / s.lob).clamp(0.0, 1.0);
+    let h = (std::f32::consts::PI * k).sin() * crate::tuning::CLOD_ARC;
+    let g = pos.round();
+    draw_ellipse(
+        g.x,
+        g.y + 1.0,
+        3.0,
+        1.5,
+        0.0,
+        Color::new(0.0, 0.0, 0.0, 0.35),
+    );
+    let p = vec2(g.x, (pos.y - h).round());
+    let r = s.radius.round();
+    draw_circle(p.x, p.y, r + 1.0, OUTLINE);
+    draw_circle(p.x, p.y, r, Color::new(0.46, 0.34, 0.22, 1.0));
+    draw_rectangle(
+        p.x - 2.0,
+        p.y + 1.0,
+        4.0,
+        1.0,
+        Color::new(0.34, 0.24, 0.16, 1.0),
+    );
+    draw_rectangle(
+        p.x - 1.0,
+        p.y - 2.0,
+        2.0,
+        1.0,
+        Color::new(0.70, 0.58, 0.42, 1.0),
+    );
+}
+
 fn draw_samara(pos: Vec2, spin: f32) {
     let p = pos.round();
     let a = spin * 14.0;
@@ -702,6 +735,10 @@ const SAMARA_SEED: Color = Color::new(0.46, 0.26, 0.14, 1.0);
 
 pub(super) fn draw_shot(s: &world::toss::Shot, alpha: f32) {
     let pos = lerp(s.prev, s.pos, alpha);
+    if s.lob > 0.0 {
+        draw_clod(pos, s);
+        return;
+    }
     let spin = (pos.x + pos.y) * 0.25;
     if s.strike.burr > 0.0 && s.splash <= 0.0 {
         draw_burr(pos);

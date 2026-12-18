@@ -594,6 +594,8 @@ strings! {
     w_sting, w_sting_desc, w_bough, w_bough_desc, w_samara, w_samara_desc, w_horn, w_horn_desc,
     cave_gift_rootcap, cave_gift_pincer, cave_gift_reed, cave_gift_skip, cave_gift_mussel,
     cave_gift_sting, cave_gift_bough, cave_gift_samara, cave_gift_horn,
+    w_scythe, w_scythe_desc, w_goo, w_goo_desc, w_clod, w_clod_desc, w_cup, w_cup_desc,
+    cave_gift_scythe, cave_gift_goo, cave_gift_clod, cave_gift_cup,
     // 콩이 플레이어블(0372)
     pick_kongi,
     act_dodge_kongi,
