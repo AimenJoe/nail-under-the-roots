@@ -115,7 +115,8 @@ pub(crate) const THORN_GREEN: Color = Color::new(0.42, 0.62, 0.30, 1.0);
 /// 물수제비 돌이 튀는 자리의 물보라 고리(0452).
 const SKIP_SPLASH: Color = Color::new(0.80, 0.90, 0.96, 1.0);
 /// 사마귀 낫의 둘째 날·끈끈이 자국의 반짝(0463).
-const NICK_GREEN: Color = Color::new(0.66, 0.88, 0.40, 1.0);
+const NICK_LIGHT: Color = Color::new(1.0, 0.96, 0.78, 1.0);
+const NICK_DARK: Color = Color::new(0.16, 0.20, 0.10, 1.0);
 const GOO_GLINT: Color = Color::new(0.84, 0.88, 0.94, 1.0);
 /// 진흙 덩이가 터지는 흙빛(0463).
 const MUD: Color = Color::new(0.46, 0.34, 0.22, 1.0);
@@ -282,9 +283,20 @@ impl World {
                     crush: false,
                     src: 0,
                 };
-                // 둘째 날: 연둣빛 작은 고리와 부스러기.
-                self.juice.fx.push(ring(at, 1.5, r + 5.0, 0.12, NICK_GREEN));
-                puff(&mut self.juice.fx, at, 4, NICK_GREEN, 10.0, 0.2);
+                // 둘째 날: 짙은 테 위의 밝은 크림빛 고리와 불똥(QA 0463 — 연둣빛 고리는 풀밭에서 묻혔다. 풀빛과 먼
+                // 밝기 둘을 겹쳐 어느 바닥에서도 테 하나는 남는다).
+                self.juice.fx.push(ring(at, 2.5, r + 7.0, 0.18, NICK_DARK));
+                self.juice.fx.push(ring(at, 1.5, r + 6.0, 0.18, NICK_LIGHT));
+                for k in 0..6 {
+                    let a = k as f32 * std::f32::consts::TAU / 6.0 + 0.3;
+                    self.juice.fx.push(Fx {
+                        pos: at,
+                        vel: vec2(a.cos(), a.sin()) * 70.0,
+                        time: 0.0,
+                        dur: 0.16,
+                        kind: FxKind::Spark { color: NICK_LIGHT },
+                    });
+                }
                 self.resolve_strike(s, at - dir * 8.0, dir, true, deaths);
             }
         }

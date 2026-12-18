@@ -6757,3 +6757,32 @@ fn new_paths_open_after_the_bridge_and_tell_once() {
         crate::errands::REWALK_ALL
     );
 }
+
+/// 돌담 굴 뜰의 사마귀는 매복 사냥꾼(QA 0463): 잠든 채 덩굴 길의 서쪽 가장자리로 내려와 어귀에 서면 깨지 않고 들어갈 수
+/// 있다(0461의 "몰래 지나가기") — 곁으로 바짝 붙으면 깬다.
+#[test]
+fn the_yard_mantis_sleeps_through_a_careful_approach() {
+    use crate::enemy::Kind;
+    let at = |p: Vec2| {
+        let mut w = World::wild(crate::wild::GARDEN, Some('u'));
+        w.enemies
+            .retain(|e| e.kind == Kind::Mantis && e.pos.y > 27.0 * 16.0 && e.pos.x > 70.0 * 16.0);
+        assert_eq!(w.enemies.len(), 1, "뜰의 사마귀 하나");
+        w.player.pos = p;
+        w.player.prev_pos = p;
+        for _ in 0..60 {
+            w.tick(&crate::input::Actions::default());
+        }
+        w
+    };
+    let mouth = World::wild(crate::wild::GARDEN, Some('u'))
+        .cave_mouth()
+        .expect("어귀");
+    // 덩굴 길 서쪽 가장자리(열 73) 줄 27 → 어귀 위.
+    for p in [crate::map::cell_center(73, 27), mouth + vec2(0.0, -10.0)] {
+        assert!(at(p).enemies[0].asleep, "{p}: 잠든 채");
+    }
+    assert!(at(mouth).cave_near(), "어귀에서 굴로 들 수 있다");
+    let near = at(crate::map::cell_center(75, 27));
+    assert!(!near.enemies[0].asleep, "곁으로 붙으면 깬다");
+}

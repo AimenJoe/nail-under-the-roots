@@ -1005,6 +1005,8 @@ impl World {
             ) || (calm && e.asleep && e.max_hp <= t::WILD_SHY_HP)
             {
                 0.0
+            } else if e.kind == Kind::Mantis {
+                wake.min(t::MANTIS_WAKE)
             } else if e.kind == Kind::Caterpillar {
                 // 송충이(0385)는 곁에 와야 떨어진다(매달린 자리 바로 밑을 지날 때).
                 t::CATER_DROP_NEAR

@@ -178,17 +178,34 @@ fn draw_loose_stones(cells: &[Vec2]) {
         y1 = y1.max(c.y + 8.0);
     }
     let (x0, y0, x1, y1) = (x0.round(), y0.round(), x1.round(), y1.round());
-    rect(x0, y0, x1 - x0, y1 - y0, OUTLINE);
     const WIDTHS: [f32; 5] = [10.0, 7.0, 12.0, 8.0, 11.0];
     const SHIFT: [f32; 4] = [3.0, 8.0, 1.0, 6.0];
     let rows = ((y1 - y0) / 8.0).floor() as usize;
+    // 켜마다 좌우로 얼마나 비어져 나오나(QA 0463 — 곧은 세로 변이 트인 땅 사이에 기둥처럼 섰다): 위 켜는 안으로 들고
+    // 아래로 갈수록 돌이 쏟아져 퍼지는 더미 꼴, 왼쪽·오른쪽이 다르게 들쭉날쭉.
+    let spread = |row: usize| -> (f32, f32) {
+        let t = if rows > 1 {
+            row as f32 / (rows - 1) as f32
+        } else {
+            1.0
+        };
+        let base = -2.0 + t * 6.0;
+        (
+            (base + [0.0f32, 1.0, -1.0, 1.0][row % 4]).round(),
+            (base + [1.0f32, -1.0, 1.0, 0.0][row % 4]).round(),
+        )
+    };
     for row in 0..rows {
         let y = y0 + row as f32 * 8.0;
-        let mut x = x0 - SHIFT[row % SHIFT.len()];
+        let (l, r) = spread(row);
+        let (xl, xr) = (x0 - l, x1 + r);
+        // 켜의 틈(밑그림) — 켜마다 너비가 달라 옆 변이 계단처럼 무너진다.
+        rect(xl, y, xr - xl, 8.0, OUTLINE);
+        let mut x = xl - SHIFT[row % SHIFT.len()];
         let mut n = row * 2;
-        while x < x1 {
+        while x < xr {
             let wd = WIDTHS[n % WIDTHS.len()];
-            let (sx, ex) = (x.max(x0) + 1.0, (x + wd).min(x1) - 1.0);
+            let (sx, ex) = (x.max(xl) + 1.0, (x + wd).min(xr) - 1.0);
             // 돌 하나: 바깥 1px은 틈(밑그림), 안쪽 네 귀는 깎는다.
             let h = 6.0 + (n % 2) as f32;
             if ex - sx >= 3.0 {
@@ -206,19 +223,24 @@ fn draw_loose_stones(cells: &[Vec2]) {
             n += 1;
         }
     }
-    // 둘레가 곧은 네모 판으로 읽히지 않게(QA 0462 — 둘레 초록 둔덕과 따로 놀았다): 옆 가장자리를 켜마다 들쭉날쭉 덮는
-    // 담쟁이 줄기, 위로는 둔덕의 잎이 늘어져 걸치고, 밑동엔 풀 자락.
-    for row in 0..rows {
-        let y = y0 + row as f32 * 8.0;
-        let (l, r) = (
-            [2.0f32, 0.0, 3.0, 1.0][row % 4],
-            [1.0f32, 3.0, 0.0, 2.0][row % 4],
-        );
-        rect(x0, y, l + 2.0, 8.0, LEAF_DARK);
-        rect(x0, y + 1.0, l + 1.0, 2.0, LEAF);
-        rect(x1 - r - 2.0, y, r + 2.0, 8.0, LEAF_DARK);
-        rect(x1 - r - 1.0, y + 4.0, r, 2.0, LEAF);
+    // 밑동 양옆으로 굴러 나온 잔돌(더미가 땅에 앉는다).
+    let (lb, rb) = spread(rows.saturating_sub(1));
+    for (px, py, wd) in [
+        (x0 - lb - 5.0, y1 - 3.0, 4.0),
+        (x0 - lb - 9.0, y1 - 1.0, 3.0),
+        (x1 + rb + 2.0, y1 - 2.0, 4.0),
+        (x1 + rb + 7.0, y1, 3.0),
+    ] {
+        rect(px, py, wd, 3.0, OUTLINE);
+        rect(px + 1.0, py, wd - 2.0, 2.0, STONE);
+        rect(px + 1.0, py, wd - 2.0, 1.0, STONE_LIT);
     }
+    // 위 켜의 옆에는 둔덕의 담쟁이가 걸쳐 내려온다(돌 모서리가 둔덕 밑에서 바로 드러나지 않게).
+    let (lt, rt) = spread(0);
+    rect(x0 - lt - 2.0, y0, 4.0, 6.0, LEAF_DARK);
+    rect(x0 - lt - 1.0, y0 + 1.0, 2.0, 3.0, LEAF);
+    rect(x1 + rt - 2.0, y0, 4.0, 7.0, LEAF_DARK);
+    rect(x1 + rt - 1.0, y0 + 2.0, 2.0, 3.0, LEAF);
     let leaf = |cx: f32, cy: f32, w: f32| {
         // 둥근 잎 덩이: 네 귀를 깎은 외곽선 + 속.
         rect(cx - w / 2.0, cy - 1.0, w, 6.0, OUTLINE);
@@ -815,38 +837,56 @@ fn snare_art(s: &crate::vines::Snare) -> bool {
 /// 민달팽이의 끈끈한 자국(0422, 바닥): 불투명한 은빛 방울 + 1px 반짝(반투명 섞기는 바닥과 섞여 탁해진다 — KB 픽셀 아트 노트).
 /// 마를수록 작아진다.
 pub(super) fn draw_slime(s: &crate::world::Slime) {
-    let k = 1.0 - (s.age / crate::tuning::SLIME_TIME).clamp(0.0, 1.0);
+    draw_blob(s.pos, s.age, SLIME_EDGE, SLIME);
+}
+
+fn draw_blob(pos: Vec2, age: f32, edge: Color, body: Color) {
+    let k = 1.0 - (age / crate::tuning::SLIME_TIME).clamp(0.0, 1.0);
     let r = (1.5 + 3.5 * k).round();
     if r < 2.0 {
-        rect(s.pos.x, s.pos.y + 2.0, 1.0, 1.0, SLIME_EDGE);
+        rect(pos.x, pos.y + 2.0, 1.0, 1.0, edge);
         return;
     }
-    let (x, y) = (s.pos.x.round(), (s.pos.y + 2.0).round());
-    rect(x - r, y - 1.0, r * 2.0, 3.0, SLIME_EDGE);
-    rect(x - r + 1.0, y - 2.0, r * 2.0 - 2.0, 3.0, SLIME);
+    let (x, y) = (pos.x.round(), (pos.y + 2.0).round());
+    rect(x - r, y - 1.0, r * 2.0, 3.0, edge);
+    rect(x - r + 1.0, y - 2.0, r * 2.0 - 2.0, 3.0, body);
     rect(x - r + 2.0, y - 2.0, 1.0, 1.0, WHITE);
 }
 
-/// 끈끈이 덧신의 자국(0463): 민달팽이 자국 방울 넷을 둘레에 — 마를수록(남은 시간이 줄수록) 작아진다.
+/// 끈끈이 덧신의 자국(0463): 꿀빛 방울 넷을 둘레에, 사이를 늘어진 실로 잇는다 — 마를수록(남은 시간이 줄수록) 작아지고
+/// 실이 먼저 끊긴다. 은빛 민달팽이 자국과 같은 꼴이면 옅은 돌처럼 읽혀(QA 0463) 짙은 호박 테 + 꿀빛 몸 + 흰 반짝으로
+/// 바꿨다 — 풀밭(초록)·흙(갈색) 어느 쪽과도 밝기가 갈린다.
 pub(super) fn draw_goo(g: &crate::world::toss::Goo) {
-    let t = crate::tuning::SLIME_TIME * (1.0 - g.left / crate::tuning::GOO_TIME).clamp(0.0, 1.0);
+    let dry = (1.0 - g.left / crate::tuning::GOO_TIME).clamp(0.0, 1.0);
+    let t = crate::tuning::SLIME_TIME * dry;
     let r = crate::tuning::GOO_R * 0.55;
-    for (k, d) in [
+    let spots = [
         vec2(-1.0, -0.4),
         vec2(0.9, -0.6),
-        vec2(-0.3, 0.7),
         vec2(0.6, 0.5),
+        vec2(-0.3, 0.7),
     ]
-    .into_iter()
-    .enumerate()
-    {
-        draw_slime(&crate::world::Slime {
-            pos: g.pos + d * r,
-            age: t + k as f32 * 0.3,
-        });
+    .map(|d| g.pos + d * r);
+    if dry < 0.6 {
+        // 늘어진 실(1px, 가운데가 처진다) — 방울 사이를 고리로.
+        for i in 0..spots.len() {
+            let (a, b) = (spots[i], spots[(i + 1) % spots.len()]);
+            let n = ((b - a).length() / 2.0).ceil().max(1.0) as i32;
+            for s in 1..n {
+                let f = s as f32 / n as f32;
+                let sag = (f * std::f32::consts::PI).sin() * 2.0;
+                let p = a.lerp(b, f) + vec2(0.0, 2.0 + sag);
+                rect(p.x.round(), p.y.round(), 1.0, 1.0, GOO_EDGE);
+            }
+        }
+    }
+    for (k, p) in spots.into_iter().enumerate() {
+        draw_blob(p, t + k as f32 * 0.3, GOO_EDGE, GOO);
     }
 }
 
+const GOO: Color = Color::new(0.96, 0.74, 0.24, 1.0);
+const GOO_EDGE: Color = Color::new(0.48, 0.26, 0.08, 1.0);
 const SLIME: Color = Color::new(0.74, 0.78, 0.84, 1.0);
 const SLIME_EDGE: Color = Color::new(0.50, 0.54, 0.62, 1.0);
 

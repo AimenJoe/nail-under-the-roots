@@ -1423,6 +1423,9 @@ pub const GRASS_CLIPPINGS: usize = 4;
 /// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
 pub const WILD_WAKE: f32 = 56.0;
 pub const WILD_WAKE_GRASS: f32 = 28.0;
+/// 사마귀(0422)는 들판에서 이만큼 와야 깬다 — 앉아서 기다리다 바로 앞에 온 것만 덮치는 매복 사냥꾼(QA 0463: 돌담 굴 뜰이
+/// 7×3칸이라 `WILD_WAKE`로는 어디서 와도 먼저 깨어 0461의 "잠든 사마귀 곁은 그대로 들어간다"가 되지 않았다).
+pub const MANTIS_WAKE: f32 = 28.0;
 /// 개미 굴 터(0335): 이만큼 다가가면 굴 터의 개미가 다 깬다 · 굴 터의 개미로 세는 제자리 반지름 · 다 잡으면 나오는 씨앗.
 pub const NEST_WAKE_R: f32 = 64.0;
 pub const NEST_R: f32 = 80.0;
