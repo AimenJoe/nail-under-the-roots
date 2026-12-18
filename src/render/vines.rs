@@ -206,31 +206,78 @@ fn draw_loose_stones(cells: &[Vec2]) {
             n += 1;
         }
     }
-    // 담쟁이: 맨 위 켜를 따라 잎 몇 장과 늘어진 줄기 둘.
-    for (k, dx) in [2.0f32, 9.0, 15.0, 24.0, 29.0].into_iter().enumerate() {
-        if x0 + dx + 3.0 > x1 {
-            break;
-        }
-        let dy = (k % 2) as f32;
-        rect(x0 + dx, y0 + dy, 3.0, 2.0, IVY);
-        rect(x0 + dx, y0 + dy, 2.0, 1.0, IVY_LIT);
+    // 둘레가 곧은 네모 판으로 읽히지 않게(QA 0462 — 둘레 초록 둔덕과 따로 놀았다): 옆 가장자리를 켜마다 들쭉날쭉 덮는
+    // 담쟁이 줄기, 위로는 둔덕의 잎이 늘어져 걸치고, 밑동엔 풀 자락.
+    for row in 0..rows {
+        let y = y0 + row as f32 * 8.0;
+        let (l, r) = (
+            [2.0f32, 0.0, 3.0, 1.0][row % 4],
+            [1.0f32, 3.0, 0.0, 2.0][row % 4],
+        );
+        rect(x0, y, l + 2.0, 8.0, LEAF_DARK);
+        rect(x0, y + 1.0, l + 1.0, 2.0, LEAF);
+        rect(x1 - r - 2.0, y, r + 2.0, 8.0, LEAF_DARK);
+        rect(x1 - r - 1.0, y + 4.0, r, 2.0, LEAF);
     }
-    for (dx, len) in [(5.0f32, 9.0f32), (21.0, 13.0)] {
-        if x0 + dx < x1 {
+    let leaf = |cx: f32, cy: f32, w: f32| {
+        // 둥근 잎 덩이: 네 귀를 깎은 외곽선 + 속.
+        rect(cx - w / 2.0, cy - 1.0, w, 6.0, OUTLINE);
+        rect(cx - w / 2.0 - 1.0, cy, w + 2.0, 4.0, OUTLINE);
+        rect(cx - w / 2.0 + 1.0, cy, w - 2.0, 4.0, LEAF);
+        rect(cx - w / 2.0, cy + 1.0, w, 2.0, LEAF);
+        rect(cx - w / 2.0 + 1.0, cy, w - 3.0, 1.0, LEAF_LIT);
+        rect(cx - w / 2.0, cy + 3.0, w, 1.0, LEAF_DARK);
+    };
+    let span = x1 - x0;
+    let mut dx = 1.0f32;
+    let mut k = 0;
+    while dx < span - 2.0 {
+        let w = [8.0f32, 6.0, 9.0, 7.0][k % 4];
+        leaf(
+            x0 + dx + w / 2.0,
+            y0 - 3.0 + [0.0f32, 1.0, -1.0, 0.0][k % 4],
+            w,
+        );
+        dx += w - 1.0;
+        k += 1;
+    }
+    for (dx, len) in [(6.0f32, 9.0f32), (14.0, 5.0), (22.0, 13.0), (27.0, 7.0)] {
+        if x0 + dx < x1 - 1.0 {
             rect(x0 + dx, y0 + 2.0, 1.0, len, IVY);
             rect(x0 + dx - 1.0, y0 + 2.0 + len, 3.0, 2.0, IVY);
+            rect(x0 + dx - 1.0, y0 + 2.0 + len, 2.0, 1.0, IVY_LIT);
         }
+    }
+    let mut gx = x0 - 1.0;
+    let mut g = 0;
+    while gx < x1 {
+        let h = [3.0f32, 5.0, 2.0, 4.0][g % 4];
+        rect(gx, y1 - h, 1.0, h, GRASS);
+        rect(gx + 2.0, y1 - h + 1.0, 1.0, h - 1.0, MOSS);
+        gx += 3.0;
+        g += 1;
     }
 }
 
-/// 무너진 돌담 틈의 돌무더기(칸 하나): 칸마다 조금씩 다르게 쌓인 둥근 돌 셋 + 이끼.
+/// 무너진 돌담 틈의 돌무더기(칸 하나): 칸마다 조금씩 다르게 쌓인 둥근 돌 다섯 + 잔돌·이끼·틈의 풀(QA 0462 — 셋은 성겼다).
 fn draw_rubble(at: Vec2, cell: (i32, i32)) {
     let k = (cell.0 * 7 + cell.1 * 3).rem_euclid(4) as f32;
     let stones = [
         (at.x - 6.0 + k, at.y - 1.0, 7.0, 6.0),
         (at.x + 1.0 - k * 0.5, at.y + 1.0, 6.0, 5.0),
         (at.x - 3.0, at.y - 6.0 + k * 0.5, 6.0, 5.0),
+        (at.x + 4.0, at.y - 4.0 - k * 0.5, 5.0, 4.0),
+        (at.x - 9.0 + k * 0.5, at.y + 4.0, 5.0, 4.0),
     ];
+    let pebbles = [
+        (at.x + 7.0 - k, at.y + 5.0),
+        (at.x - 11.0, at.y - 2.0 + k),
+        (at.x + 2.0 + k, at.y - 9.0),
+    ];
+    for &(x, y) in &pebbles {
+        rect(x - 1.0, y - 1.0, 4.0, 3.0, OUTLINE);
+        rect(x, y, 2.0, 1.0, STONE);
+    }
     for &(x, y, w, h) in &stones {
         rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, OUTLINE);
     }
@@ -242,6 +289,12 @@ fn draw_rubble(at: Vec2, cell: (i32, i32)) {
     }
     rect(stones[0].0 + 1.0, stones[0].1 + 4.0, 2.0, 1.0, MOSS);
     rect(stones[2].0 + 3.0, stones[2].1, 2.0, 1.0, MOSS);
+    rect(stones[3].0 + 1.0, stones[3].1 + 2.0, 2.0, 1.0, MOSS);
+    // 돌 사이로 고개 내민 풀 두 포기.
+    for &(x, y) in &[(at.x - 1.0 + k, at.y + 6.0), (at.x + 9.0, at.y - 1.0)] {
+        rect(x, y - 3.0, 1.0, 3.0, GRASS);
+        rect(x + 1.0, y - 2.0, 1.0, 2.0, MOSS);
+    }
 }
 
 /// 세 곳의 풀 무더기 하나(씨앗 자리 `at` 둘레): 그 곳의 풀이 대여섯 포기.

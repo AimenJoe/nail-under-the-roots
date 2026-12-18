@@ -1766,7 +1766,10 @@ impl World {
         }
         let cleared = self.cave.is_some() && self.cave_cleared();
         self.restore_field();
-        self.player.pos = self.adv.entrance_pos + vec2(0.0, 22.0);
+        self.player.pos = match self.cave.as_ref() {
+            Some(c) => self.cave_stand(c.mouth),
+            None => self.adv.entrance_pos + vec2(0.0, 22.0),
+        };
         self.player.prev_pos = self.player.pos;
         self.leave_cave(true);
         if let Some(r) = self.adv.region.filter(|_| cleared) {

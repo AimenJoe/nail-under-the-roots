@@ -38,8 +38,9 @@ impl World {
 
     /// 곁의 굴 어귀(말풍선 "굴로").
     pub fn cave_near(&self) -> bool {
-        // 싸움 한가운데(지키기·마루)에는 굴로 빠져나가지 않는다.
-        !self.fighting()
+        // 싸움 한가운데(지키기·마루)나 깨어 있는 적이 곁에 있으면 굴로 빠져나가지 않는다 — 읽기와 같은 위협 규칙
+        // (`threatened`). 정원 어귀를 지키는 사마귀가 깨어 곁에 와도 버튼이 "굴로"라 싸우지 않고 들어갔다(QA 0461).
+        !self.threatened()
             && self
                 .cave_mouth()
                 .is_some_and(|q| q.distance(self.player.pos) < t::INTERACT_RADIUS + 4.0)
@@ -71,7 +72,7 @@ impl World {
         self.reading = None;
         self.trail = Default::default();
         self.adv.entrance_pos = mouth;
-        self.adv.save_pos = mouth + vec2(0.0, 22.0);
+        self.adv.save_pos = self.cave_stand(mouth);
         self.adv.node = None;
         let (depth, biome) = Self::cave_kind(self.adv.region);
         let prm = Params {
@@ -99,13 +100,29 @@ impl World {
         }
     }
 
+    /// 어귀 곁에 서는 자리(들판 좌표, 들판 방이 놓인 때 부른다): 아래 → 위 → 옆, 벽·허공이 아닌 첫 곳. 늘 "아래 22px"였는데
+    /// 정원의 돌담 굴 어귀는 바로 밑이 돌담이라 굴을 끝내거나 쓰러져 나오면 담 속에 서서 옆으로만 걷고 서쪽으로
+    /// 뜰 밖에 빠져나갔다(QA 0461).
+    pub(crate) fn cave_stand(&self, mouth: Vec2) -> Vec2 {
+        [
+            vec2(0.0, 22.0),
+            vec2(0.0, -22.0),
+            vec2(-22.0, 0.0),
+            vec2(22.0, 0.0),
+        ]
+        .into_iter()
+        .map(|d| mouth + d)
+        .find(|q| !self.room.over_air(*q) && !self.room.is_solid(*q, t::PLAYER_RADIUS + 1.0))
+        .unwrap_or(mouth)
+    }
+
     /// 굴에서 들판으로 돌아왔다(`restore_field` 뒤): 포포·동행을 어귀에 다시 세운다. `exit`면 걸어 나온 것 —
     /// 쉰 자리를 들어가기 전으로 돌린다(쓰러져 나왔으면 어귀에서 깬 뒤 `cave_woke`가).
     pub(crate) fn leave_cave(&mut self, exit: bool) {
         let Some(c) = self.cave.as_ref() else {
             return;
         };
-        let at = c.mouth + vec2(0.0, 22.0);
+        let at = self.cave_stand(c.mouth);
         let (npc, companion) = (c.npc, c.companion);
         self.guard = c.guard.clone();
         self.nest = c.nest;
@@ -369,6 +386,16 @@ mod tests {
         assert!(mantis < 64.0, "사마귀가 어귀를 지킨다: {mantis}");
         w.player.pos = m + vec2(0.0, -10.0);
         w.player.prev_pos = w.player.pos;
+        // 깨어 곁에 온 사마귀를 두고는 들어가지 않는다 — 버튼은 공격으로(QA 0461).
+        for e in w
+            .enemies
+            .iter_mut()
+            .filter(|e| e.kind == crate::enemy::Kind::Mantis)
+        {
+            e.asleep = false;
+            e.pos = m + vec2(24.0, -12.0);
+        }
+        assert!(!w.cave_near(), "깨어 있는 사마귀 곁에서는 굴로 못 든다");
         w.enemies.clear();
         assert!(w.cave_near());
         w.build_cave();
@@ -400,6 +427,19 @@ mod tests {
         w.exit_dungeon();
         assert_eq!(w.adv.place, Place::Wild);
         assert_eq!(w.adv.region, Some(crate::wild::GARDEN));
+        // 나오면 어귀 곁 잔디에 선다 — 어귀 바로 밑은 돌담이라 전엔 담 속이었다(QA 0461).
+        let stand = |w: &World| {
+            let p = w.player.pos;
+            assert!(!w.room.is_solid(p, t::PLAYER_RADIUS), "벽 속에 섰다: {p}");
+            assert!(p.distance(m) < 30.0, "어귀 곁: {p}");
+        };
+        stand(&w);
+        // 굴에서 쓰러져 깨어도 같은 자리.
+        w.player.pos = m + vec2(0.0, -10.0);
+        w.build_cave();
+        w.respawn_at_save();
+        assert_eq!(w.adv.place, Place::Wild);
+        stand(&w);
     }
 
     /// 언덕 굴의 끝방을 실제로 비운다: 끝방 한가운데에 서서 잠긴 채 적이 없으면 `dungeon_rooms`가 열고 구멍을 낸다.
