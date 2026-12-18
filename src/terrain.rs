@@ -158,6 +158,29 @@ fn palette(b: Biome) -> Palette {
             roots_on_top: false,
             stone_top: false,
         },
+        // 돌담 굴(0461): 다져진 흙 바닥에 이끼 얼룩, 벽 윗면은 이끼 낀 잿빛 쌓은 돌, 옆면도 돌빛 — 뿌리는 돌 틈으로 조금.
+        Biome::Wall => Palette {
+            floor: [
+                (138, 120, 96),
+                (150, 132, 106),
+                (124, 108, 86),
+                (164, 146, 118),
+            ],
+            soil: [(96, 128, 78), (82, 112, 68), (112, 142, 90)],
+            patch_is_soil: false,
+            patch_at: 0.66,
+            path: [(170, 154, 128), (150, 134, 110)],
+            top: [
+                (128, 132, 120),
+                (146, 150, 136),
+                (104, 110, 100),
+                (110, 140, 92),
+            ],
+            face: [(118, 116, 106), (98, 96, 88), (140, 138, 126), (78, 76, 70)],
+            roots_on_face: 0.2,
+            roots_on_top: false,
+            stone_top: true,
+        },
     }
 }
 
@@ -433,7 +456,7 @@ pub fn calm(b: Biome, den: bool) -> Calm {
         cluster: 1,
     };
     match b {
-        Biome::Meadow | Biome::Roots | Biome::Water | Biome::Wood => base,
+        Biome::Meadow | Biome::Roots | Biome::Water | Biome::Wood | Biome::Wall => base,
         Biome::Deep => Calm { glow: 3, ..base },
         // 흰 실 굴은 바닥 무늬를 실 그물이 맡는다(0346 2) — 얼룩의 결은 더 줄인다.
         Biome::Silk => Calm {

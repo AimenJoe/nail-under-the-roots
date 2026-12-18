@@ -1103,6 +1103,16 @@ pub fn roll(r: f32, depth: u32, biome: crate::biome::Biome) -> Kind {
             (Kind::Wasp, 12.0 + d * 2.0),
             (Kind::Longhorn, 8.0 + d * 2.0),
         ],
+        // 돌담 굴(0461): 정원의 잡몹 둘(민달팽이·사마귀, 0422)이 대표, 돌 틈에 사는 풍뎅이·뒤쥐·고슴도치가 섞인다.
+        // 사마귀는 정원에서 정예라 적게, 깊을수록 조금 늘어난다. 작은 거미는 넣지 않는다 — 줄에 닿아야 깨는데 굴엔 줄이 없다.
+        Biome::Wall => vec![
+            (Kind::FieldMouse, 10.0),
+            (Kind::Shrew, 10.0),
+            (Kind::Hedgehog, 6.0 + d),
+            (Kind::Beetle, 14.0 + d * 2.0),
+            (Kind::Slug, 20.0 + d * 2.0),
+            (Kind::Mantis, 4.0 + d * 1.5),
+        ],
     };
     let total: f32 = table.iter().map(|e| e.1).sum();
     let mut x = r.clamp(0.0, 0.9999) * total;
@@ -1130,12 +1140,12 @@ pub struct Squad {
 
 /// 지대마다의 무리 줄. 지대 표(`roll`)에 없는 종은 그 지대 무리에 넣지 않는다.
 pub const SQUADS: &[Squad] = {
-    use crate::biome::Biome::{Deep, Meadow, Roots, Silk, Water, Wood};
+    use crate::biome::Biome::{Deep, Meadow, Roots, Silk, Wall, Water, Wood};
     use Kind::*;
     &[
         // 섞인 무리: 예전처럼 한 마리씩 지대 표에서.
         Squad {
-            biomes: &[Meadow, Roots, Deep, Silk, Water, Wood],
+            biomes: &[Meadow, Roots, Deep, Silk, Water, Wood, Wall],
             min_depth: 0,
             weight: 2.0,
             core: &[],
@@ -1277,6 +1287,46 @@ pub const SQUADS: &[Squad] = {
             core: &[Bat, Wasp],
             fill: &[Caterpillar],
         },
+        // 끈끈한 바닥(0461): 민달팽이 둘이 자국을 깔고 풍뎅이가 그 위로 밀고 온다 — 느려진 채 앞을 피해 옆을 잡아야 한다.
+        Squad {
+            biomes: &[Wall],
+            min_depth: 0,
+            weight: 2.5,
+            core: &[Slug, Slug],
+            fill: &[Beetle],
+        },
+        // 사마귀 매복(0461): 두 칼의 사마귀 하나 곁에 민달팽이 — 자국을 밟으면 둘째 칼을 못 피한다. 자국부터 비켜 선다.
+        Squad {
+            biomes: &[Wall],
+            min_depth: 0,
+            weight: 2.0,
+            core: &[Mantis],
+            fill: &[Slug, Slug],
+        },
+        // 돌 틈의 성벽(0461): 풍뎅이 둘의 앞은 발톱을 튕긴다 — 뒤집거나 둘러 가고, 뒤쥐가 그 사이로 파고든다.
+        Squad {
+            biomes: &[Wall],
+            min_depth: 0,
+            weight: 2.0,
+            core: &[Beetle, Beetle],
+            fill: &[Shrew],
+        },
+        // 가시와 껍데기(0461): 고슴도치와 풍뎅이 — 둘 다 그냥 치면 안 되는 몸, 강공격·뒤집기로 연다.
+        Squad {
+            biomes: &[Wall],
+            min_depth: 0,
+            weight: 1.5,
+            core: &[Hedgehog, Beetle],
+            fill: &[FieldMouse, Slug],
+        },
+        // 칼 둘(0461): 깊은 방에서 사마귀 둘 — 한쪽의 둘째 칼을 받아치는 사이 다른 쪽이 온다.
+        Squad {
+            biomes: &[Wall],
+            min_depth: 2,
+            weight: 1.0,
+            core: &[Mantis, Mantis],
+            fill: &[Slug],
+        },
         // 박쥐와 버섯: 위에서 내리꽂고 아래는 포자.
         Squad {
             biomes: &[Deep, Silk],
@@ -1393,6 +1443,7 @@ mod tests {
             Biome::Silk,
             Biome::Water,
             Biome::Wood,
+            Biome::Wall,
         ] {
             let table: Vec<Kind> = (0..4000).map(|i| roll(i as f32 / 4000.0, 4, b)).collect();
             let mine: Vec<&Squad> = SQUADS.iter().filter(|q| q.biomes.contains(&b)).collect();

@@ -1592,6 +1592,8 @@ fn local_breakable(biome: Biome) -> crate::room::Breakable {
         Biome::Water => Breakable::RiverStone,
         // 나무 속 굴(0456): 줄기 속 옛길의 덩굴 마개(0384)와 같은 것.
         Biome::Wood => Breakable::Vine,
+        // 돌담 굴(0461): 무너진 돌담의 돌무더기 — 심층의 것과 같은 그림.
+        Biome::Wall => Breakable::RockPile,
     }
 }
 

@@ -73,6 +73,8 @@ pub const CAVE_KEY: &str = "c2.cave.hill.clears";
 pub const WATER_CAVE_KEY: &str = "c2.cave.water.clears";
 /// 수관 마을의 나무 속 굴(0456 — 밑동 동쪽 뿌리 틈)을 끝방까지 다 잡고 나온 수.
 pub const CANOPY_CAVE_KEY: &str = "c2.cave.canopy.clears";
+/// 잊힌 정원의 돌담 굴(0461 — 남동쪽 뜰 끝, 사마귀가 지키는 작은 뜰의 돌담 밑)을 끝방까지 다 잡고 나온 수.
+pub const GARDEN_CAVE_KEY: &str = "c2.cave.garden.clears";
 
 /// 이 들판 지역의 굴 완주 기록 키(굴이 없는 지역은 없음). 굴 어귀 `wild::CAVE_MARK`가 있는 지도마다 한 줄.
 pub fn cave_key(region: usize) -> Option<&'static str> {
@@ -80,6 +82,7 @@ pub fn cave_key(region: usize) -> Option<&'static str> {
         crate::atlas::HILL => Some(CAVE_KEY),
         crate::atlas::WATER => Some(WATER_CAVE_KEY),
         crate::atlas::CANOPY => Some(CANOPY_CAVE_KEY),
+        crate::atlas::GARDEN => Some(GARDEN_CAVE_KEY),
         _ => None,
     }
 }
@@ -501,6 +504,7 @@ mod tests {
             CAVE_KEY,
             WATER_CAVE_KEY,
             CANOPY_CAVE_KEY,
+            GARDEN_CAVE_KEY,
             LOST_ASK,
             LOST_FOUND,
             LOST_LEFT,

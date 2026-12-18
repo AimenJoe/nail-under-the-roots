@@ -163,7 +163,7 @@ pub fn choose(l: &Listen) -> Choice {
         Place::Deep => Some(Track::AmbDeep),
         Place::Dungeon => Some(match l.biome {
             Biome::Meadow => Track::AmbMeadow,
-            Biome::Roots | Biome::Silk | Biome::Wood => Track::AmbCave,
+            Biome::Roots | Biome::Silk | Biome::Wood | Biome::Wall => Track::AmbCave,
             Biome::Deep => Track::AmbDeep,
             Biome::Water => Track::AmbStream,
         }),
@@ -205,8 +205,10 @@ pub fn choose(l: &Listen) -> Choice {
             Place::Field | Place::Wild => Track::FieldOverworld,
             Place::Dungeon | Place::Arena => match l.biome {
                 Biome::Meadow => Track::Field,
-                // 나무 속 굴(0456): 제 곡이 생기기 전까지 뿌리 지대 곡.
-                Biome::Roots | Biome::Wood => pick(Track::RootsExplorer, Track::Roots),
+                // 나무 속 굴(0456)·돌담 굴(0461): 제 곡이 생기기 전까지 뿌리 지대 곡.
+                Biome::Roots | Biome::Wood | Biome::Wall => {
+                    pick(Track::RootsExplorer, Track::Roots)
+                }
                 Biome::Deep => pick(Track::DeepPool, Track::Deep),
                 Biome::Silk => Track::Silk,
                 Biome::Water => pick(Track::SidePath, Track::SidePathAlt),

@@ -94,6 +94,7 @@ impl World {
         match region.and_then(crate::atlas::site_of_region) {
             Some(crate::atlas::WATER) => (2, Biome::Water),
             Some(crate::atlas::CANOPY) => (3, Biome::Wood),
+            Some(crate::atlas::GARDEN) => (4, Biome::Wall),
             _ => (1, Biome::Roots),
         }
     }
@@ -301,7 +302,10 @@ mod tests {
             crate::errands::cave_key(crate::wild::HILL_FULL),
             Some(crate::errands::CAVE_KEY)
         );
-        assert_eq!(crate::errands::cave_key(crate::wild::GARDEN), None);
+        assert_eq!(
+            crate::errands::cave_key(crate::wild::GARDEN),
+            Some(crate::errands::GARDEN_CAVE_KEY)
+        );
     }
 
     /// 수관 마을의 나무 속 굴(0456): 밑동 동쪽 뿌리 틈에 어귀가 있고, 들어가면 나무 속 지대(깊이 3 — 수관의 잡몹이 나온다),
@@ -348,6 +352,54 @@ mod tests {
             crate::errands::cave_key(crate::wild::CANOPY_ROOT),
             Some(crate::errands::CANOPY_CAVE_KEY)
         );
+    }
+
+    /// 잊힌 정원의 돌담 굴(0461): 남동쪽 끝 작은 뜰(사마귀가 지킨다)의 돌담 밑에 어귀가 있고, 들어가면 돌담 지대(깊이 4 —
+    /// 정원의 잡몹이 나온다), 나오면 정원 그대로. 완주 기록은 다른 지역과 따로.
+    #[test]
+    fn the_wall_cave_is_a_stone_cave_with_garden_mobs() {
+        let mut w = World::wild(crate::wild::GARDEN, Some('u'));
+        let m = w.cave_mouth().expect("정원의 어귀");
+        let mantis = w
+            .enemies
+            .iter()
+            .filter(|e| e.kind == crate::enemy::Kind::Mantis)
+            .map(|e| e.pos.distance(m))
+            .fold(f32::MAX, f32::min);
+        assert!(mantis < 64.0, "사마귀가 어귀를 지킨다: {mantis}");
+        w.player.pos = m + vec2(0.0, -10.0);
+        w.player.prev_pos = w.player.pos;
+        w.enemies.clear();
+        assert!(w.cave_near());
+        w.build_cave();
+        assert!(w.in_cave());
+        assert_eq!(w.biome, Biome::Wall);
+        assert_eq!(
+            World::cave_kind(Some(crate::wild::GARDEN)),
+            (4, Biome::Wall)
+        );
+        let kinds: Vec<crate::enemy::Kind> = w
+            .adv
+            .dungeon
+            .as_ref()
+            .unwrap()
+            .rooms
+            .iter()
+            .flat_map(|r| {
+                r.enemies
+                    .iter()
+                    .chain(r.reserve.iter().flatten())
+                    .map(|e| e.0)
+            })
+            .collect();
+        use crate::enemy::Kind;
+        assert!(
+            kinds.iter().any(|k| matches!(k, Kind::Slug | Kind::Mantis)),
+            "정원의 잡몹이 나온다: {kinds:?}"
+        );
+        w.exit_dungeon();
+        assert_eq!(w.adv.place, Place::Wild);
+        assert_eq!(w.adv.region, Some(crate::wild::GARDEN));
     }
 
     /// 언덕 굴의 끝방을 실제로 비운다: 끝방 한가운데에 서서 잠긴 채 적이 없으면 `dungeon_rooms`가 열고 구멍을 낸다.

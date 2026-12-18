@@ -355,6 +355,12 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
                 Color::new(0.92, 0.76, 0.52, 0.42),
                 1.0,
             ),
+            // 돌담 굴(0461): 돌 틈으로 든 볕 속의 먼지 — 아주 천천히 떠돈다, 꽃가루처럼 밝지만 바람이 없다.
+            Biome::Wall => (
+                vec2((t * (0.3 + hs) + hs * 4.0).sin() * 2.0, 1.0 + hs * 1.5),
+                Color::new(1.0, 0.96, 0.82, 0.40),
+                1.0,
+            ),
             // 물안개: 물살 따라 옆으로 천천히, 위아래로 살짝(0275).
             Biome::Water => (
                 vec2(4.0 + hs * 4.0, (t * (0.5 + hs) + hs * 7.0).sin() * 2.0),
@@ -1803,7 +1809,7 @@ pub(super) fn draw_light_shafts(w: &World, cam: Vec2, k: f32) {
 /// 뽑았을 때는 떨어지는 0.8초 동안 카메라가 움직이면 물방울이 화면에 붙어 따라다녔다(빛줄기·떠다니는 입자처럼 월드에).
 pub(super) fn draw_overhead_falls(w: &World, cam: Vec2) {
     let drip = match w.biome {
-        Biome::Roots | Biome::Silk | Biome::Wood => false,
+        Biome::Roots | Biome::Silk | Biome::Wood | Biome::Wall => false,
         Biome::Deep | Biome::Water => true,
         Biome::Meadow => return,
     };
