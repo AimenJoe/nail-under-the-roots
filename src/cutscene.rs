@@ -22,9 +22,10 @@ pub use beyond::{
     bridge_end as beyond_bridge_end, bridge_head as beyond_bridge_head, caught as beyond_caught,
     crossed as beyond_crossed, freed as beyond_freed, gather as beyond_gather,
     gathered as beyond_gathered, home as beyond_home, home_fire as beyond_home_fire,
-    momo_chat as beyond_momo_chat, offmap as beyond_offmap, rope_seed as beyond_rope_seed,
-    seeds_open as beyond_seeds_open, warden_beat as beyond_warden_beat,
-    warden_end as beyond_warden_end, warden_open as beyond_warden_open,
+    momo_chat as beyond_momo_chat, new_path as beyond_new_path, offmap as beyond_offmap,
+    rope_seed as beyond_rope_seed, seeds_open as beyond_seeds_open,
+    warden_beat as beyond_warden_beat, warden_end as beyond_warden_end,
+    warden_open as beyond_warden_open,
 };
 pub use canopy::{
     branch_found as canopy_branch_found, doto_chat as canopy_doto_chat, fall as canopy_fall,

@@ -6689,3 +6689,71 @@ fn the_rope_seeds_open_after_caught_and_hide_once_sorted() {
     assert_eq!(w.seed_near(), None, "맞힌 것은 다시 뜨지 않는다");
     assert!(w.rope_seeds()[5].1);
 }
+
+/// 다시 걷기(0465): 줄다리를 건너기 전엔 지나온 네 곳이 그대로고, 건넌 뒤엔 새 길이 난다 — 언덕은 풀이 걷혀 풀밭이 아니고,
+/// 가지 층은 허공이 다리 칸이 되고, 나루·정원은 막던 칸(깊은 물·도랑 덩굴)이 트인다. 처음 밟으면 한 번 알리고, 적은 뒤엔 없다.
+#[test]
+fn new_paths_open_after_the_bridge_and_tell_once() {
+    use crate::adventure::AdvEvent;
+    use crate::errands::{walk_new_path, NewPath, NEW_PATHS};
+    use crate::lore::Lore;
+    let at = |path: NewPath, p: &crate::profile::Profile| {
+        let mut w = World::wild(path.region(), None);
+        w.adv.lore = Lore::of(p);
+        w.apply_facts();
+        w.enemies.clear();
+        w
+    };
+    let center = |(x, y): (i32, i32)| crate::map::cell_center(x as usize, y as usize);
+    let blocked = |w: &World, c: (i32, i32)| -> bool {
+        let q = center(c);
+        match NewPath::of(w.adv.region) {
+            Some(NewPath::Hill) => w.room.grass.as_ref().is_some_and(|g| g.at(q)),
+            Some(NewPath::Canopy) => w.room.over_air(q),
+            _ => w.room.is_solid(q, 4.0),
+        }
+    };
+    let before = profile_done_before("bridge");
+    let mut after = profile_done_before("home");
+    for path in NEW_PATHS {
+        let w = at(path, &before);
+        assert!(w.new_path_here().is_none(), "{path:?}: 건너기 전엔 없다");
+        // 언덕 풀길만 양 끝이 풀밭 밖의 맨땅까지 — 나머지는 다 원래 막는 칸.
+        let shut = path.cells().iter().filter(|c| blocked(&w, **c)).count();
+        assert!(
+            shut * 10 >= path.cells().len() * 9,
+            "{path:?}: 그 자리는 원래 막는 칸(큰 풀·허공·깊은 물·도랑) — {shut}/{}",
+            path.cells().len()
+        );
+        let mut w = at(path, &after);
+        assert_eq!(w.new_path_here(), Some(path));
+        for c in path.cells() {
+            assert!(!blocked(&w, c), "{path:?}: {c:?}가 트였다");
+        }
+        w.player.pos = center(path.cells()[0]);
+        w.errand_tick();
+        w.errand_tick();
+        let told = AdvEvent::NewPath(path.index() as u8);
+        assert_eq!(
+            w.adv.events.iter().filter(|e| **e == told).count(),
+            1,
+            "{path:?}: 처음 밟으면 한 번"
+        );
+        assert!(walk_new_path(&mut after, path.index()));
+        assert!(
+            !walk_new_path(&mut after, path.index()),
+            "두 번 적지 않는다"
+        );
+        let mut w = at(path, &after);
+        w.player.pos = center(path.cells()[0]);
+        w.errand_tick();
+        assert!(
+            !w.adv.events.contains(&told),
+            "{path:?}: 걸어 본 길은 다시 알리지 않는다"
+        );
+    }
+    assert_eq!(
+        crate::errands::rewalk_bits(&after),
+        crate::errands::REWALK_ALL
+    );
+}

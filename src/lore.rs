@@ -984,6 +984,7 @@ pub struct Lore {
     /// 바람 너머 생태 조사(0464): 포포가 줄에 걸린 씨앗 이야기를 꺼냈나 · 맞힌 씨앗 비트(`errands::seeds_bits`).
     seeds_asked: bool,
     seeds: u8,
+    rewalk: u8,
     /// 나루 지키기(0364)에서 넘긴 토막 수(`ventures::part`).
     ferry: u8,
     /// 묶은 연결 자리 수(M6 `knots`).
@@ -1043,6 +1044,7 @@ impl Lore {
         l.rings = crate::errands::rings_bits(p);
         l.seeds_asked = p.flag(crate::errands::SEEDS_ASK);
         l.seeds = crate::errands::seeds_bits(p);
+        l.rewalk = crate::errands::rewalk_bits(p);
         l.ferry = ventures::part(p, "ferry");
         l.knots = ventures::part(p, "knots");
         l.yards = ventures::part(p, "yards");
@@ -1190,6 +1192,11 @@ impl Lore {
 
     pub fn seeds(&self) -> u8 {
         self.seeds
+    }
+
+    /// 다시 걷기(0465): 밟아 본 새 길의 비트.
+    pub fn rewalk(&self) -> u8 {
+        self.rewalk
     }
 
     pub fn stage(&self, id: &str) -> Stage {

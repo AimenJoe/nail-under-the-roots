@@ -32,6 +32,7 @@ mod ledge;
 mod lift;
 mod lodge;
 pub(crate) mod magpie;
+mod rewalk;
 mod story;
 mod strike;
 mod together;

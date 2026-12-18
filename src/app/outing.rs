@@ -655,6 +655,19 @@ impl App {
         self.play(c);
     }
 
+    /// 다시 걷기(0465): 새 길 `i`를 처음 밟았다 — 적고 그 길의 장면(넷째면 끝 말까지).
+    pub(super) fn new_path_walked(&mut self, i: usize) {
+        if !crate::errands::walk_new_path(&mut self.profile, i) {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        let c = cutscene::beyond_new_path(&self.world, i);
+        self.play(c);
+    }
+
     /// 생태 조사(0428): 든 풀 포기를 꼬리표 자리 `bed`에 꽂아 본다. 맞으면 기록에 적고(일곱이면 포포의 한마디·수첩 한 쪽),
     /// 틀리면 포포가 한 줄 — 포기는 든 채로.
     pub(super) fn graft(&mut self, bed: usize) {

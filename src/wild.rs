@@ -1796,6 +1796,14 @@ impl Grass {
             .is_some_and(|i| self.tall[i] && self.flat[i] <= 0.0)
     }
 
+    /// 이 칸의 큰 풀을 아주 걷는다(다시 걷기 0465 — 들쥐들이 베어 낸 풀길): 풀밭이 아니게 되어 느려지지도 숨지도 않는다.
+    pub fn mow(&mut self, x: i32, y: i32) {
+        if let Some(i) = self.idx(x, y) {
+            self.tall[i] = false;
+            self.flat[i] = 0.0;
+        }
+    }
+
     /// 황새의 둥지가 기운 뒤(P4 반 아래): `p`에서 가장 가까운 선 풀 칸과 이웃 여덟 칸을 아주 눕힌다(다시 일어서지 않는다).
     /// 눕힌 칸의 가운데를 돌려준다(선 풀이 하나도 없으면 None).
     pub fn lay_nearest(&mut self, p: Vec2) -> Option<Vec2> {

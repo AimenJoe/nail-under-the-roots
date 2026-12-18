@@ -35,6 +35,7 @@ mod lights;
 pub mod minimap;
 pub mod node_icon;
 mod props;
+mod rewalk;
 mod ridge;
 mod shadow;
 mod shock;
@@ -1330,6 +1331,7 @@ impl Renderer {
             Spot::Fish => wild::draw_school_note(foot, t),
             Spot::Rings => canopy::draw_rings_note(foot),
             Spot::RopeSeeds => ridge::draw_seeds_note(foot, t),
+            Spot::Rewalk => rewalk::draw_rewalk_note(foot),
             _ => {}
         }
     }

@@ -431,6 +431,8 @@ impl World {
             self.adv.events.push(AdvEvent::ShellFound);
             return;
         }
+        // 다시 걷기(0465): 지나온 네 곳의 새 길을 처음 밟으면.
+        self.rewalk_tick();
         // 물가 숲 생태 조사(0449): 나루 못의 물고기 떼.
         if self.adv.region == Some(wild::FERRY) {
             self.fish_tick();
@@ -665,6 +667,7 @@ impl World {
     /// 끝난 사건을 이 지역에 얹는다(0334): 지키기를 끝냈으면 지킬 것을 걷는다. 지역을 지을 때·깰 때·앱이 기록을 넣은 뒤.
     pub fn apply_facts(&mut self) {
         self.apply_errands();
+        self.apply_rewalk();
         self.sync_sowing();
         // 물 대는 도랑(0420): 도랑 몫이 끝난 기록이면 갈래 셋에 물이 찬 채.
         self.sync_ditch();
@@ -2023,6 +2026,8 @@ impl World {
         if let Some(b) = self.bell_here() {
             v.push(Rect::new(b.x - 6.0, b.y + 16.0, 4.0, 4.0));
         }
+        // 다시 걷기(0465): 나루의 징검돌·정원 도랑의 디딤돌 칸은 막지 않는다.
+        let v = self.carve_new_path(v);
         self.room.set_blockers(v);
     }
 

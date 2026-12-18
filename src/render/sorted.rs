@@ -543,6 +543,8 @@ fn draw_ground_hazards(w: &World, alpha: f32, ground: bool) {
         super::jay::draw_grove_ground(w);
         super::jay::draw_buried_acorn(w);
         super::wild::draw_lodge_ground(w);
+        // 다시 걷기(0465): 지나온 곳의 새 길 — 정원 도랑 덩굴 위에.
+        super::rewalk::draw_new_path(w);
     }
     if ground && w.adv.place == crate::adventure::Place::Wild {
         super::wild::draw_drift_deck(w);

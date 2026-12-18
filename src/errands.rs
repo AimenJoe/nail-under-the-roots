@@ -259,6 +259,93 @@ pub fn sort_seed(p: &mut Profile, i: usize, pick: u8) -> bool {
     true
 }
 
+/// 다시 걷기(0465): 바람 너머를 넘은 뒤(`bridge` 끝) 지나온 네 곳에 사람들이 스스로 낸 새 길 — 언덕 큰 풀 사이 풀길(들쥐들이
+/// 베어 냈다), 나루 못 작은 섬까지 징검돌(수달 아이들), 가지 층 두 섬을 잇는 새 밧줄 다리(윗마을의 "새 길을 내자"던 쪽),
+/// 정원 볕 드는 뜰 도랑의 디딤돌(도토). 처음 밟으면 그 길의 비트를 켜고, 넷이면 수첩 한 쪽.
+pub const REWALK_KEY: &str = "c2.rewalk.seen";
+pub const REWALK_COUNT: usize = 4;
+pub const REWALK_ALL: u8 = (1 << REWALK_COUNT) - 1;
+
+/// 새 길 넷(차례 = 비트 = 걸어온 지역 차례).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewPath {
+    /// 언덕(`wild::HILL_FULL`) 큰 풀 가운데를 동서로 가르는 두 줄 — 풀이 베여 밑동만 남았다(느려지지 않는다).
+    Hill,
+    /// 나루(`wild::FERRY`) 서쪽 기슭에서 남서쪽 작은 섬까지 깊은 물 위의 징검돌 한 줄.
+    Water,
+    /// 가지 층(`wild::BOUGHS`) 북동 섬과 남동 섬을 세로로 잇는 밧줄 다리 — 허공이던 칸이 다리 칸이 된다.
+    Canopy,
+    /// 정원(`wild::GARDEN`) 북서 뜰을 가르는 도랑의 디딤돌 두 칸 — 덩굴이 시들어도 건넌다.
+    Garden,
+}
+
+pub const NEW_PATHS: [NewPath; REWALK_COUNT] = [
+    NewPath::Hill,
+    NewPath::Water,
+    NewPath::Canopy,
+    NewPath::Garden,
+];
+
+impl NewPath {
+    /// 이 길이 놓인 지역.
+    pub fn region(self) -> usize {
+        match self {
+            NewPath::Hill => crate::wild::HILL_FULL,
+            NewPath::Water => crate::wild::FERRY,
+            NewPath::Canopy => crate::wild::BOUGHS,
+            NewPath::Garden => crate::wild::GARDEN,
+        }
+    }
+
+    /// 비트 차례.
+    pub fn index(self) -> usize {
+        NEW_PATHS.iter().position(|p| *p == self).unwrap_or(0)
+    }
+
+    /// 길 칸(칸 번호 x, y). 글자를 늘리지 않고 여기서만 — 지도의 그 자리는 막는 칸(큰 풀·깊은 물·허공·도랑)이다.
+    pub fn cells(self) -> Vec<(i32, i32)> {
+        let span = |x0: i32, x1: i32, y0: i32, y1: i32| {
+            (y0..=y1)
+                .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+                .collect::<Vec<_>>()
+        };
+        match self {
+            NewPath::Hill => span(18, 53, 24, 25),
+            NewPath::Water => span(23, 28, 34, 34),
+            NewPath::Canopy => span(70, 70, 15, 19),
+            NewPath::Garden => span(35, 36, 5, 5),
+        }
+    }
+
+    /// 이 지역의 새 길.
+    pub fn of(region: Option<usize>) -> Option<NewPath> {
+        NEW_PATHS.into_iter().find(|p| Some(p.region()) == region)
+    }
+}
+
+/// 새 길이 났는가: 줄다리를 건너 고개 너머를 본 뒤(B-8, `bridge` 끝).
+pub fn rewalk_open(l: &crate::lore::Lore) -> bool {
+    l.stage("bridge") == crate::ventures::Stage::Done
+}
+
+pub fn rewalk_bits(p: &Profile) -> u8 {
+    (p.count(REWALK_KEY) as u8) & REWALK_ALL
+}
+
+/// 새 길 `i`를 처음 밟았다 — 처음이면 적고 true.
+pub fn walk_new_path(p: &mut Profile, i: usize) -> bool {
+    if i >= REWALK_COUNT {
+        return false;
+    }
+    let before = rewalk_bits(p);
+    let after = before | (1 << i);
+    if after == before {
+        return false;
+    }
+    p.set_count(REWALK_KEY, after as u32);
+    true
+}
+
 /// 생태 조사(0449): 포포가 물고기 떼를 알아보았다 · 떼를 따라 숨은 못에 닿았다.
 pub const FISH_SEEN: &str = "c2.errand.water.school";
 pub const FISH_FOUND: &str = "c2.find.water.school";
@@ -586,6 +673,7 @@ mod tests {
             RINGS_ASK,
             RINGS_KEY,
             SEEDS_ASK,
+            REWALK_KEY,
             SEEDS_KEY,
         ];
         for r in READS.iter() {

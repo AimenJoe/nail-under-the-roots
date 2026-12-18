@@ -708,3 +708,25 @@ pub fn rope_seed(w: &World, i: usize) -> Cutscene {
     )
     .asking(Ask::RopeSeed(i as u8))
 }
+
+/// 다시 걷기(0465): 지나온 곳의 새 길 `i`(`errands::NEW_PATHS` 차례)를 처음 밟았다 — 풀이 한 줄(누가 냈나) · 포포 둘.
+/// 넷째면(기록을 적은 뒤에 짓는다) 포포의 끝 말 · 수첩 한 쪽.
+pub fn new_path(w: &World, i: usize) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    let (look, first, second): (Tr, Tr, Tr) = match i {
+        0 => (|s| s.rewalk_n_0, |s| s.rewalk_0, |s| s.rewalk_b_0),
+        1 => (|s| s.rewalk_n_1, |s| s.rewalk_1, |s| s.rewalk_b_1),
+        2 => (|s| s.rewalk_n_2, |s| s.rewalk_2, |s| s.rewalk_b_2),
+        _ => (|s| s.rewalk_n_3, |s| s.rewalk_3, |s| s.rewalk_b_3),
+    };
+    let mut beats = vec![
+        n(look),
+        s(Speaker::Popo, H, first),
+        s(Speaker::Popo, N, second),
+    ];
+    if w.adv.lore.rewalk() == crate::errands::REWALK_ALL {
+        beats.push(s(Speaker::Popo, N, |s| s.rewalk_done_1));
+        beats.push(n(|s| s.rewalk_done_n));
+    }
+    scene(w, beats)
+}

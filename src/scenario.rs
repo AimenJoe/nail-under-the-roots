@@ -164,6 +164,8 @@ pub enum Scenario {
     Ch2Drift,
     /// 2장 M6: 수관 마을의 층 지도(`wild::LAYERS`의 지역 번호)와 설 표시 자리(0384).
     Ch2Canopy(usize, Option<char>),
+    /// `Ch2Canopy`와 같되 잡몹 없이(길·그림만 볼 줄 — 다시 걷기 0465: 가지 층의 하늘소가 새 다리 곁에서 허공으로 밀어낸다).
+    Ch2Quiet(usize, Option<char>),
     /// 2장 M8: 바람 고개 서쪽 섬에서, 조청 할배의 체력을 이만큼으로(0437 — 단계 확인).
     Ch2Warden(i32),
 }
@@ -229,7 +231,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 208] = [
+pub const LIST: [Entry; 212] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1625,6 +1627,34 @@ pub const LIST: [Entry; 208] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M8 다시 걷기: 언덕의 풀길",
+        desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
+        scenario: Scenario::Ch2Full(Some('1')),
+        prep: Some(prep_c2_rewalk),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 다시 걷기: 나루의 징검돌",
+        desc: "줄다리를 건넌 기록(bridge 끝)으로 나루 서쪽 기슭에서(0465). 남서쪽 깊은 물(줄 34) 위에 납작한 돌 여섯 — 수달 아이들이 놓은 징검돌로 작은 섬까지 걸어 건넌다. 처음 밟으면 풀이 → 포포 두 마디. 확인: 돌이 깊은 물 위에서 밟을 자리로 읽히는지(둘레 물결), 배로 지나갈 때 겹쳐 보여도 거슬리지 않는지.",
+        scenario: Scenario::Ch2Ferry(Some('1')),
+        prep: Some(prep_c2_rewalk),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 다시 걷기: 가지 층의 새 다리",
+        desc: "줄다리를 건넌 기록(bridge 끝)으로 수관 가지 층 동쪽 섬에서, 잡몹 없이(0465). 북동쪽 섬과 남동쪽 섬 사이 허공(열 70, 줄 15~19)에 새 밧줄 다리 — 다리 그림 그대로 세로로 이어진다. 건너면 풀이 → 포포 두 마디('새 길을 내자'던 사람들). 확인: 새 다리가 옛 다리와 같은 그림으로 이어지는지, 떨어지지 않고 건너지는지.",
+        scenario: Scenario::Ch2Quiet(crate::wild::BOUGHS, Some('8')),
+        prep: Some(prep_c2_rewalk),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 다시 걷기: 정원 도랑의 디딤돌(넷째)",
+        desc: "줄다리를 건넌 기록(bridge 끝)으로 — 새 길 셋은 이미 걸어 본 것으로 — 정원 북서쪽 뜰에서(0465). 덩굴 도랑(줄 5, 열 35·36)에 이끼 낀 디딤돌 둘과 곁에 묻힌 도토리 — 덩굴이 시들어 있어도 건넌다. 밟으면 풀이 → 포포 두 마디 → 넷째라 맺는 한마디('다들 제 길을 내고 있었어') → 수첩 '새 길 넷'. 확인: 디딤돌이 덩굴 위에 보이는지, 수첩 그림이 넷을 한 줄로 보여 주는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::GARDEN, Some('3')),
+        prep: Some(prep_c2_rewalk_three),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 바람 너머: 고개의 말뚝(B-3 뒤)",
         desc: "사람들이 모인 기록(gather 하는 중)으로 바람 고개 서쪽 섬에서(0436) — 들어서자마자 gather 끝. 섬마다 줄을 걸 말뚝 하나(서쪽 섬 미루 · 남쪽 섬 수수 · 동쪽 섬 까치 내외). 파수자는 아직 없다(다음 조각). 확인: 말뚝이 '줄을 걸 자리'로 읽히는지, 곁의 사람이 누군지 보이는지, 서쪽 끝으로 나가면 야영 둘레엔 라미·도토·콩이·모모만 남아 있는지.",
         scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('1')),
@@ -2240,6 +2270,19 @@ fn prep_c2_home_doing(p: &mut crate::profile::Profile) {
     }
 }
 
+/// 다시 걷기(0465) 확인: 줄다리를 건넌 기록(`bridge` 끝) — 지나온 네 곳에 새 길이 났다.
+fn prep_c2_rewalk(p: &mut crate::profile::Profile) {
+    prep_c2_home_doing(p);
+}
+
+/// 다시 걷기 넷째(0465) 확인: 새 길 셋(언덕·나루·가지 층)은 걸어 본 기록 — 정원 디딤돌을 밟으면 맺는 한마디와 수첩.
+fn prep_c2_rewalk_three(p: &mut crate::profile::Profile) {
+    prep_c2_rewalk(p);
+    for i in 0..3 {
+        crate::errands::walk_new_path(p, i);
+    }
+}
+
 /// 마을의 저녁 모닥불과 꽃씨(E-1·E-2, 0441·0443) 확인: E-1 길머리를 본 기록 — 마을에 들면 모닥불 장면. 마을의 한마디는 들은 것으로.
 fn prep_c2_home_fire(p: &mut crate::profile::Profile) {
     prep_c2_home_doing(p);
@@ -2534,6 +2577,11 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2Full(start) => ch2_full(start),
         Scenario::Ch2Water(start) => World::wild(crate::wild::WATERWOOD, start),
         Scenario::Ch2Canopy(region, start) => World::wild(region, start),
+        Scenario::Ch2Quiet(region, start) => {
+            let mut w = World::wild(region, start);
+            w.enemies.clear();
+            w
+        }
         Scenario::Ch2Warden(hp) => {
             // 할배는 기록을 보고 첫 틱에 선다(`sync_keeper`) — 그때의 체력을 맡겨 둔다.
             let mut w = World::wild(crate::wild::PASS, Some('1'));

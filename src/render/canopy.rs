@@ -82,7 +82,8 @@ pub(super) fn draw_canopy_ground(w: &World) {
     {
         draw_hanging_basket(q + vec2(-1.0, 2.0), w.time, false);
     }
-    draw_bridges(rows);
+    // 다시 걷기(0465): 가지 층의 새 다리 칸도 같이.
+    draw_bridges(rows, &w.new_path_cells());
     for c in wild::cells_of(rows, wild::BASKET_MARK) {
         draw_fallen_basket(c);
     }
@@ -472,21 +473,28 @@ fn half_at_inv(dx: f32, rx: f32, ry: f32) -> f32 {
 }
 
 /// 밧줄 다리(지도 글자 `-`): 허공 위 한 칸 너비 — 가로 다리는 세로 판자, 세로 다리는 가로 판자. 양옆 밧줄, 밑의 허공엔 그림자.
-fn draw_bridges(rows: &[&str]) {
+fn draw_bridges(rows: &[&str], extra: &[Vec2]) {
     if crate::art::has_canopy_art() {
-        draw_bridge_runs(rows);
+        draw_bridge_runs(rows, extra);
         return;
     }
+    let cell = |c: &Vec2| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32);
+    let added: Vec<(i32, i32)> = extra.iter().map(cell).collect();
     let at = |x: i32, y: i32| -> char {
         if x < 0 || y < 0 {
             return ' ';
+        }
+        if added.contains(&(x, y)) {
+            return wild::BRIDGE_MARK;
         }
         rows.get(y as usize)
             .and_then(|r| r.chars().nth(x as usize))
             .unwrap_or(' ')
     };
     let solid = |c: char| c != wild::AIR_MARK;
-    for c in wild::cells_of(rows, wild::BRIDGE_MARK) {
+    let mut all = wild::cells_of(rows, wild::BRIDGE_MARK);
+    all.extend_from_slice(extra);
+    for c in all {
         let (cx, cy) = ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32);
         let across = solid(at(cx - 1, cy)) || solid(at(cx + 1, cy));
         let (x, y) = (c.x - 8.0, c.y - 8.0);
@@ -533,10 +541,11 @@ fn draw_bridges(rows: &[&str]) {
 
 /// 밧줄 다리 그림(`canopy.png` 조각, 4-2): 가로·세로로 이어진 `-` 칸 한 줄을 다리 한 장으로 — 끝 조각 둘(매듭이 양쪽 바닥에
 /// 걸친다) 사이에 가운데 조각(판자 하나 + 틈)을 되풀이하고 마지막 것은 길이에 맞게 자른다. 판자 사이로 허공이 비친다.
-fn draw_bridge_runs(rows: &[&str]) {
+fn draw_bridge_runs(rows: &[&str], extra: &[Vec2]) {
     use crate::art::{CANOPY_BRIDGE_H, CANOPY_BRIDGE_V, CANOPY_PIECE};
     let cells: std::collections::HashSet<(i32, i32)> = wild::cells_of(rows, wild::BRIDGE_MARK)
         .iter()
+        .chain(extra)
         .map(|c| ((c.x / 16.0).floor() as i32, (c.y / 16.0).floor() as i32))
         .collect();
     let has = |x: i32, y: i32| cells.contains(&(x, y));

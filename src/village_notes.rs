@@ -43,6 +43,8 @@ pub enum Spot {
     Rings,
     /// 바람 너머 생태 조사(0464): 줄에 걸린 씨앗 여섯이 어디 것인지 다 알아냈다.
     RopeSeeds,
+    /// 다시 걷기(0465): 지나온 네 곳에 사람들이 낸 새 길을 다 걸어 보았다.
+    Rewalk,
 }
 
 impl Spot {
@@ -81,7 +83,7 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
-pub const NOTES: [Note; 28] = [
+pub const NOTES: [Note; 29] = [
     Note {
         spot: Spot::Tree,
         title: |s| s.vn_tree,
@@ -259,6 +261,13 @@ pub const NOTES: [Note; 28] = [
         title: |s| s.vn_seeds,
         body: |s| s.vn_seeds_d,
         gate: Some(|p| crate::errands::seeds_bits(p) == crate::errands::SEEDS_ALL),
+    },
+    // 다시 걷기(0465): 다녀온 뒤에 난 새 길 넷.
+    Note {
+        spot: Spot::Rewalk,
+        title: |s| s.vn_rewalk,
+        body: |s| s.vn_rewalk_d,
+        gate: Some(|p| crate::errands::rewalk_bits(p) == crate::errands::REWALK_ALL),
     },
 ];
 
