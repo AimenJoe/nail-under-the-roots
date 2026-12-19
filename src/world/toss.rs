@@ -118,6 +118,8 @@ const SKIP_SPLASH: Color = Color::new(0.80, 0.90, 0.96, 1.0);
 const NICK_LIGHT: Color = Color::new(1.0, 0.96, 0.78, 1.0);
 const NICK_DARK: Color = Color::new(0.16, 0.20, 0.10, 1.0);
 const GOO_GLINT: Color = Color::new(0.84, 0.88, 0.94, 1.0);
+/// 둘째 날의 불똥: 풀빛·크림빛 고리 어느 쪽과도 갈리는 금빛.
+const NICK_SPARK: Color = Color::new(1.0, 0.78, 0.22, 1.0);
 /// 진흙 덩이가 터지는 흙빛(0463).
 const MUD: Color = Color::new(0.46, 0.34, 0.22, 1.0);
 /// 단풍 씨앗이 멈춰 떠오르는 자리의 작은 고리(0458) — 씨앗 날개의 밝은 빛.
@@ -287,14 +289,15 @@ impl World {
                 // 밝기 둘을 겹쳐 어느 바닥에서도 테 하나는 남는다).
                 self.juice.fx.push(ring(at, 2.5, r + 7.0, 0.18, NICK_DARK));
                 self.juice.fx.push(ring(at, 1.5, r + 6.0, 0.18, NICK_LIGHT));
+                // 불똥은 고리 밖까지 날아가는 금빛(QA 0464 참고 — 크림빛 불똥이 고리 안에서 같이 번쩍여 묻혔다).
                 for k in 0..6 {
                     let a = k as f32 * std::f32::consts::TAU / 6.0 + 0.3;
                     self.juice.fx.push(Fx {
                         pos: at,
-                        vel: vec2(a.cos(), a.sin()) * 70.0,
+                        vel: vec2(a.cos(), a.sin()) * 150.0,
                         time: 0.0,
-                        dur: 0.16,
-                        kind: FxKind::Spark { color: NICK_LIGHT },
+                        dur: 0.2,
+                        kind: FxKind::Spark { color: NICK_SPARK },
                     });
                 }
                 self.resolve_strike(s, at - dir * 8.0, dir, true, deaths);

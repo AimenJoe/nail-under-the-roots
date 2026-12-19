@@ -2339,7 +2339,7 @@ pub static ES: Strings = Strings {
     rewalk_done_1: "Ya están las cuatro. Incluso mientras no estábamos, cada cual abría sus propios caminos.",
     rewalk_done_n: "Popo dibuja los cuatro caminos nuevos en el cuaderno.",
     vn_rewalk: "Cuatro caminos nuevos",
-    vn_rewalk_d: "Caminos que surgieron después del viaje. El camino de hierba de la colina, las pasaderas del embarcadero, el puente nuevo de las ramas, las pasaderas de la zanja del jardín.",
+    vn_rewalk_d: "Caminos que surgieron tras el viaje: el de hierba de la colina, las pasaderas del embarcadero, el puente nuevo de las ramas y las pasaderas de la zanja.",
     vn_survey: "Las plantas mezcladas",
     vn_survey_d: "Siete plantas enredadas junto al muro del jardín, separadas por etiqueta: tres gramas del monte, dos espadañas, dos enredaderas de la copa.",
     rami_g0: "Ya tracé todas las filas. Ponerles nombre llevará hasta el invierno.",

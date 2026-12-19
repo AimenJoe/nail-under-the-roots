@@ -2322,7 +2322,7 @@ pub static DE: Strings = Strings {
     seeds_done_1: "Samen von fünf Orten, und einer, den keiner kennt. Es geht nicht nur etwas hinüber. Es kommt auch etwas herüber.",
     seeds_done_n: "Sechs Samen stecken jetzt zwischen den Seiten des Notizbuchs.",
     vn_seeds: "Samen an den Seilen",
-    vn_seeds_d: "Sechs Samen an den Seilen des Aufstiegs. Je einer aus dem Dorf, vom Hügel, vom Ufer, aus den Kronen und aus dem Garten, und ein unbekannter von jenseits des Passes.",
+    vn_seeds_d: "Sechs Samen an den Seilen des Aufstiegs. Je einer aus Dorf, Hügel, Ufer, Kronen und Garten, und ein unbekannter von jenseits des Passes.",
     ia_seed: "{0} Ansehen",
     rewalk_n_0: "Ein zweispuriger Pfad führt durchs hohe Gras, sauber bis auf die Stoppeln gemäht.",
     rewalk_0: "Ein Graspfad! Das waren bestimmt Ramis Leute.",

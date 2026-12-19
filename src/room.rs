@@ -316,6 +316,35 @@ impl Room {
         self.bridges = bridges;
     }
 
+    /// 밧줄 다리의 난간(QA 0465): 다리 칸 곁(위·아래·왼·오른)의 허공 칸을 막는 네모로. 한 칸 너비 다리를 비스듬히
+    /// 걷거나 하늘소에 밀려도 발이 허공으로 나가지 않는다 — 다리 끝의 섬 가장자리는 그대로(떨어질 수 있다).
+    /// 바람 너머의 줄(`ridge`)은 바람에 밀려 떨어지는 것이 놀이라 없다.
+    pub fn bridge_rails(&self) -> Vec<Rect> {
+        if self.ridge || self.air_map.is_empty() {
+            return Vec::new();
+        }
+        let mut out: Vec<Rect> = Vec::new();
+        for b in &self.bridges {
+            for d in [
+                vec2(TILE, 0.0),
+                vec2(-TILE, 0.0),
+                vec2(0.0, TILE),
+                vec2(0.0, -TILE),
+            ] {
+                let c = *b + d;
+                if !self.over_air(c) || self.over_bridge(c) {
+                    continue;
+                }
+                let cell = (c / TILE).floor() * TILE;
+                let r = Rect::new(cell.x, cell.y, TILE, TILE);
+                if !out.iter().any(|o| o.x == r.x && o.y == r.y) {
+                    out.push(r);
+                }
+            }
+        }
+        out
+    }
+
     /// 이 자리 발밑이 허공인가(떨어진다).
     pub fn over_air(&self, p: Vec2) -> bool {
         let Some(g) = self.grid.as_ref() else {

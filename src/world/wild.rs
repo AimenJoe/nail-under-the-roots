@@ -206,6 +206,7 @@ impl World {
         if region == wild::TRUNK {
             w.room.cliff = crate::terrain::Cliff::Drawn;
         }
+        walls.extend(w.room.bridge_rails());
         w.room.set_blockers(walls);
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
@@ -2028,6 +2029,8 @@ impl World {
         if let Some(b) = self.bell_here() {
             v.push(Rect::new(b.x - 6.0, b.y + 16.0, 4.0, 4.0));
         }
+        // 밧줄 다리의 난간(QA 0465 — 수관의 다리, 다시 걷기의 새 다리 포함).
+        v.extend(self.room.bridge_rails());
         // 다시 걷기(0465): 나루의 징검돌·정원 도랑의 디딤돌 칸은 막지 않는다.
         let v = self.carve_new_path(v);
         self.room.set_blockers(v);

@@ -6758,6 +6758,81 @@ fn new_paths_open_after_the_bridge_and_tell_once() {
     );
 }
 
+/// 밧줄 다리의 난간(QA 0465): 한 칸 너비 다리(다시 걷기의 새 다리 · 옛 세로 다리) 위에서 옆으로·비스듬히 걸어도
+/// 허공으로 나가지 않는다. 배를 탄 채 나루의 징검돌 위를 지나는 것은 밟은 것이 아니다.
+#[test]
+fn qa_bridges_hold_and_boats_do_not_walk_the_stones() {
+    use crate::adventure::AdvEvent;
+    use crate::errands::NewPath;
+    use crate::input::Actions;
+    use crate::lore::Lore;
+    use crate::map::cell_center;
+    let after = profile_done_before("home");
+    let at = |path: NewPath| {
+        let mut w = World::wild(path.region(), None);
+        w.adv.lore = Lore::of(&after);
+        w.apply_facts();
+        w.enemies.clear();
+        w
+    };
+    for (cell, dir) in [
+        ((70, 17), vec2(1.0, 1.0)),
+        ((70, 16), vec2(-1.0, 0.0)),
+        ((70, 18), vec2(1.0, 0.0)),
+        ((9, 16), vec2(1.0, -1.0)),
+        ((9, 17), vec2(-1.0, 0.0)),
+    ] {
+        let mut w = at(NewPath::Canopy);
+        let start = cell_center(cell.0, cell.1);
+        w.player.pos = start;
+        w.player.prev_pos = start;
+        let go = Actions {
+            move_dir: dir.normalize(),
+            ..Default::default()
+        };
+        for _ in 0..(1.2 / t::TICK_DT) as usize {
+            w.tick(&go);
+            assert!(w.air_fall.is_none(), "{cell:?} {dir:?}: 다리에서 떨어졌다");
+        }
+        assert!(
+            (w.player.pos.x - start.x).abs() <= 8.0 || dir.y.abs() > 0.0,
+            "{cell:?}: 다리 칸 안에 남는다"
+        );
+    }
+    // 하늘소가 옆에서 들이받아도(밀린 속도) 다리 위에 남는다.
+    for (cell, side) in [((70, 16), 1.0), ((70, 19), -1.0), ((9, 15), 1.0)] {
+        let mut w = at(NewPath::Canopy);
+        let start = cell_center(cell.0, cell.1);
+        w.player.pos = start;
+        w.player.prev_pos = start;
+        w.player.vel = vec2(side * t::LONGHORN_SHOVE, 0.0);
+        for _ in 0..(1.0 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+            assert!(w.air_fall.is_none(), "{cell:?}: 밀려 떨어졌다");
+        }
+    }
+    // 바람 너머의 줄엔 난간이 없다(바람에 밀려 떨어지는 놀이 — `ridge_rope_drops_you_in_the_gust_and_carries_you_in_the_lull`이 본다).
+    let w = World::wild(crate::wild::CLIMB, Some('2'));
+    assert!(w.room.bridge_rails().is_empty());
+    // 나루의 징검돌: 배 위에선 알리지 않는다.
+    let mut w = at(NewPath::Water);
+    w.player.pos = cell_center(
+        NewPath::Water.cells()[2].0 as usize,
+        NewPath::Water.cells()[2].1 as usize,
+    );
+    w.aboard = true;
+    w.errand_tick();
+    w.errand_tick();
+    let told = AdvEvent::NewPath(NewPath::Water.index() as u8);
+    assert!(
+        !w.adv.events.contains(&told),
+        "배를 탄 채로는 밟은 게 아니다"
+    );
+    w.aboard = false;
+    w.errand_tick();
+    assert!(w.adv.events.contains(&told), "내려서 밟으면 알린다");
+}
+
 /// 돌담 굴 뜰의 사마귀는 매복 사냥꾼(QA 0463): 잠든 채 덩굴 길의 서쪽 가장자리로 내려와 어귀에 서면 깨지 않고 들어갈 수
 /// 있다(0461의 "몰래 지나가기") — 곁으로 바짝 붙으면 깬다.
 #[test]

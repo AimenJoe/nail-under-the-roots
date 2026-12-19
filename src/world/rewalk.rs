@@ -52,6 +52,8 @@ impl World {
                 let mut bridges = wild::cells_of(rows, wild::BRIDGE_MARK);
                 bridges.extend(cells);
                 self.room.set_air(air, bridges);
+                // 새 다리의 난간(QA 0465)까지 막는 자리를 다시.
+                self.wild_walls();
             }
             NewPath::Water | NewPath::Garden => self.wild_walls(),
         }
@@ -83,7 +85,8 @@ impl World {
             return;
         };
         let i = path.index();
-        if self.adv.lore.rewalk() & (1 << i) != 0 || self.threatened() {
+        // 배를 탄 채 징검돌 위를 지나는 것은 밟은 게 아니다(QA 0465 — 나루의 돌은 못 가운데라 배로도 지난다).
+        if self.adv.lore.rewalk() & (1 << i) != 0 || self.threatened() || self.aboard {
             return;
         }
         let e = AdvEvent::NewPath(i as u8);
