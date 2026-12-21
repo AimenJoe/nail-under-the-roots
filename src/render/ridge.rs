@@ -449,17 +449,48 @@ fn draw_pack(p: Vec2) {
     r(6.0, 7.0, 1.0, 2.0, PACK_EDGE);
 }
 
-/// 풀어 든 짐(0470)을 머리 위에 나란히 — 정렬 그리기 뒤에 그려 몸에 가리지 않는다.
+/// 봇짐이 머리에 얹히는 자리: 짐 밑(`draw_pack`의 11줄)이 머리 윗줄을 2px 덮는다 — 띄우면 뒤에 앉은 이의 머리에 인 것처럼
+/// 보인다(QA 0470).
+const PACK_ON_HEAD: f32 = 9.0;
+
+/// 지금 그림의 머리 꼭대기(몸 자리에서). 네 캐릭터 모두 서면 16px쯤 위다 — 낮아지는 몸짓만 따로 잰다.
+fn head_top(p: &crate::player::Player, moving: bool) -> Vec2 {
+    use crate::equipment::Character as C;
+    use crate::player::State as S;
+    let side = if p.face_left { -1.0 } else { 1.0 };
+    match p.state {
+        // 흙더미 위 · 쓰러진 몸 위 · 말린 공 위.
+        S::Burrow { .. } => vec2(0.0, -2.0),
+        S::Dead | S::Revive { .. } => vec2(0.0, -9.0),
+        S::Curl { .. } | S::Roll { .. } => vec2(0.0, -10.0),
+        S::Run { .. } if p.kit == C::Kongi => vec2(0.0, -10.0),
+        // 도토는 네 발로 뛴다: 머리가 앞으로 나가며 낮아진다.
+        S::Free | S::Run { .. } | S::Jump { .. } | S::Leap { .. }
+            if p.kit == C::Doto && (moving || p.height() > 0.0) =>
+        {
+            vec2(side * 7.0, -9.0)
+        }
+        _ => vec2(0.0, -16.0),
+    }
+}
+
+/// 풀어 든 짐(0470)을 머리에 인다: 하나는 한가운데, 둘은 나란히, 셋째는 그 위에. 정렬 그리기 뒤에 그려 몸에 가리지 않고, 뛰면
+/// 몸과 같이 뜬다. 허공으로 떨어지는 동안은 그리지 않는다(몸이 작아지며 빠진다).
 pub(super) fn draw_held_packs(w: &World, alpha: f32) {
-    let n = w.packs_held.count_ones() as f32;
-    if n == 0.0 {
+    if w.packs_held == 0 || w.air_fall.is_some() {
         return;
     }
-    let at = w.player.prev_pos.lerp(w.player.pos, alpha);
-    let bob = (w.time * 3.0).sin().round();
-    for k in 0..w.packs_held.count_ones() {
-        let x = at.x + (k as f32 - (n - 1.0) * 0.5) * 11.0;
-        draw_pack(vec2(x, at.y - 35.0 + bob));
+    let p = &w.player;
+    let moving = (p.pos - p.prev_pos).length() > 0.05;
+    let head = p.prev_pos.lerp(p.pos, alpha) + head_top(p, moving)
+        - vec2(0.0, p.height().round() + PACK_ON_HEAD);
+    let spots: &[Vec2] = match w.packs_held.count_ones() {
+        1 => &[Vec2::ZERO],
+        2 => &[vec2(-5.0, 1.0), vec2(5.0, 1.0)],
+        _ => &[vec2(-5.0, 1.0), vec2(5.0, 1.0), vec2(0.0, -6.0)],
+    };
+    for d in spots {
+        draw_pack(head + *d);
     }
 }
 

@@ -20,6 +20,9 @@
 - **소문 쪽지는 지도 오른쪽 가장자리에 세로로**(`atlas::traveler_note`). 위 가장자리에 두면 바람 너머에 섰을 때 "닫기" 안내에 다
   가린다(화면으로 확인). 자리 없는 소문이라 길도 자리도 열지 않는다.
 - 짐 그림은 코드 그림 보자기 10×8(`render/ridge.rs draw_pack`) — 십자 끈의 네모는 선물 상자로 읽혔다.
+- **든 짐은 머리에 닿게 인다**(QA 뒤 고침). 머리 위 9px에 띄워 흔들던 것은 여행자 바로 아래에 서면 짐이 여행자 머리에 있는 것처럼
+  보였다. 네 캐릭터의 머리 윗줄에 2px 겹쳐 얹고(`render/ridge.rs head_top` — 땅속·공·네 발 달리기는 따로), 뛰면 몸과 같이 뜬다. 둘은
+  나란히, 셋째는 그 위에.
 
 ## 확인
 - 시험 `packs_come_off_the_ropes_and_go_back_to_their_owners` · `traveler_notes_fit_and_do_not_overlap`
