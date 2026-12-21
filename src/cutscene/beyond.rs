@@ -730,3 +730,30 @@ pub fn new_path(w: &World, i: usize) -> Cutscene {
     }
     scene(w, beats)
 }
+
+/// 여행자 셋의 짐(0470): 줄에 걸린 짐을 처음 풀었다 — 포포가 누구 것인지 알아본다.
+pub fn pack_taken(w: &World) -> Cutscene {
+    scene(
+        w,
+        vec![n(|s| s.pack_n), s(Speaker::Popo, Face::Happy, |s| s.pack_1)],
+    )
+}
+
+/// 여행자 `i`에게 짐을 돌려줬다(0470 — 기록을 적은 뒤에 짓는다): 가려던 곳 한 줄 → 포포가 지도 가장자리에 소문 쪽지.
+/// 셋을 다 돌려줬으면 포포의 끝 말 · 수첩 한 쪽.
+pub fn pack_returned(w: &World, i: usize) -> Cutscene {
+    use Face::{Happy as H, Normal as N};
+    let place: Tr = match i {
+        0 => |s| s.pack_a,
+        1 => |s| s.pack_b,
+        _ => |s| s.pack_c,
+    };
+    let mut beats = vec![
+        s(Speaker::Traveler(i as u8), N, place),
+        n(|s| s.pack_note_n),
+    ];
+    if w.adv.lore.packs() == crate::errands::PACKS_ALL {
+        beats.push(s(Speaker::Popo, H, |s| s.pack_done));
+    }
+    scene(w, beats)
+}

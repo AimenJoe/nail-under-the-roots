@@ -6861,3 +6861,68 @@ fn the_yard_mantis_sleeps_through_a_careful_approach() {
     let near = at(crate::map::cell_center(75, 27));
     assert!(!near.enemies[0].asleep, "곁으로 붙으면 깬다");
 }
+
+/// 여행자 셋의 짐(0470): 여행자를 풀기 전엔 없고, 줄 한가운데의 짐은 닿으면 풀어 들며(처음 하나만 알린다), 그 짐의 주인
+/// 곁에서만 돌려줄 수 있다. 돌려준 것은 다시 걸리지 않고, 들기만 하고 떠난 것은 줄에 다시 걸려 있다.
+#[test]
+fn packs_come_off_the_ropes_and_go_back_to_their_owners() {
+    use crate::adventure::{AdvEvent, Interact};
+    use crate::errands::{return_pack, PACKS_ALL, PACK_COUNT};
+    use crate::lore::Lore;
+    let at = |p: &crate::profile::Profile| {
+        let mut w = World::wild(crate::wild::CLIMB, Some('2'));
+        w.adv.lore = Lore::of(p);
+        w.enemies.clear();
+        w
+    };
+    let before = at(&profile_done_before("caught"));
+    assert!(before.lost_packs().is_empty() && before.travelers_here().is_none());
+    let mut p = profile_done_before("gather");
+    let mut w = at(&p);
+    let packs = w.lost_packs();
+    let seats = w.travelers_here().expect("앉아 쉬는 여행자 셋");
+    assert_eq!(packs.len(), PACK_COUNT);
+    for (_, q) in &packs {
+        assert!(w.room.over_bridge(*q), "짐은 줄 위에");
+        assert!(
+            w.rope_seeds().iter().all(|(s, _)| s.distance(*q) > 24.0),
+            "씨앗과 떨어져 있다"
+        );
+    }
+    for q in seats {
+        assert!(!w.room.is_solid(q, 4.0), "여행자 곁은 디딜 땅");
+    }
+    // 빈손으로 곁에 서면 아무 일도 없다.
+    w.player.pos = seats[0];
+    assert_eq!(w.pack_owner_near(), None);
+    // 위 줄부터 거꾸로 셋을 다 든다 — 알림은 처음 하나.
+    for (_, q) in packs.iter().rev() {
+        w.player.pos = *q;
+        w.errand_tick();
+        w.errand_tick();
+    }
+    assert_eq!(w.packs_held, PACKS_ALL);
+    let told = |w: &World| {
+        w.adv
+            .events
+            .iter()
+            .filter(|e| **e == AdvEvent::PackTaken)
+            .count()
+    };
+    assert_eq!(told(&w), 1, "포포의 한마디는 처음에만");
+    assert!(w.lost_packs().is_empty());
+    // 들고만 떠나면 기록에는 없다: 새로 지은 월드엔 셋이 다시 걸려 있다.
+    assert_eq!(at(&p).lost_packs().len(), PACK_COUNT);
+    for (i, q) in seats.into_iter().enumerate() {
+        w.player.pos = q;
+        assert_eq!(w.interactable(), Some(Interact::Pack(i)), "주인 {i}");
+        assert!(w.interact_anchor().is_some(), "건네기 말풍선 자리");
+        assert!(w.give_pack(i) && !w.give_pack(i), "한 번만");
+        assert!(return_pack(&mut p, i) && !return_pack(&mut p, i));
+        w.adv.lore = Lore::of(&p);
+        assert!(w.lost_packs().is_empty(), "돌려준 것은 다시 안 걸린다");
+        assert_eq!(at(&p).lost_packs().len(), PACK_COUNT - 1 - i);
+    }
+    assert_eq!(w.packs_held, 0);
+    assert_eq!(crate::atlas::Lore::of(&p).packs, PACKS_ALL);
+}

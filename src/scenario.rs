@@ -231,7 +231,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 213] = [
+pub const LIST: [Entry; 214] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1634,6 +1634,13 @@ pub const LIST: [Entry; 213] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M8 바람 너머: 여행자 셋의 짐",
+        desc: "줄에 걸린 것들까지 끝낸 기록(caught 끝)으로 오르막 가운데 띠, 앉아 쉬는 여행자 셋 곁에서(0470). 줄 셋의 한가운데마다 짐이 하나 걸려 있다 — 동쪽으로 가 줄을 타면 닿는 순간 풀어 들고(머리 위에 짐, 처음엔 포포의 한마디), 여행자들에게 돌아와 그 짐의 주인 곁에서 버튼 \"짐 돌려주기\". 주인이 가려던 곳 한 줄 → 포포가 지도 가장자리에 소문 쪽지. 아래 줄 = 왼쪽, 가운데 줄 = 가운데, 위 줄 = 오른쪽 여행자. 셋이면 포포의 끝 말 → 수첩 한 쪽. 확인: 줄 위의 짐이 '걸린 짐'으로 읽히는지, 든 짐이 머리 위에서 몸을 가리지 않는지, 걷는 지도 오른쪽 가장자리의 쪽지 셋이 안내·이름표와 겹치지 않는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::CLIMB, Some('4')),
+        prep: Some(prep_c2_packs),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 다시 걷기: 언덕의 풀길",
         desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
         scenario: Scenario::Ch2Full(Some('1')),
@@ -2210,6 +2217,13 @@ fn prep_c2_offmap_done(p: &mut crate::profile::Profile) {
         crate::ventures::start(p, v);
         crate::ventures::finish(p, v);
     }
+}
+
+/// 여행자 셋의 짐(0470) 확인: 줄에 걸린 것들까지 끝낸 기록.
+fn prep_c2_packs(p: &mut crate::profile::Profile) {
+    prep_c2_caught_done(p);
+    // 줄 끝의 씨앗(0464)은 이미 알아본 채로 — 짐으로 가는 길에 그 장면이 끼지 않게.
+    p.set(crate::errands::SEEDS_ASK);
 }
 
 /// 사람들이 온다(B-3, 0436) 확인: 줄에 걸린 것들까지 끝낸 기록 — 고개 밑 야영에서 쉬면 `gather`가 시작된다.
