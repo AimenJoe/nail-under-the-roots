@@ -361,6 +361,7 @@ pub struct Lore {
     pub drift: bool,
     /// 건네받은 자리(G-5 `handover`, 0424)를 봤다: 어치가 부른 씨앗길이 그어져 있다(`SEED_ROADS` → 고개 `SEED_PASS`).
     pub seeds: bool,
+    /// 짐을 돌려받은 여행자가 말한 곳(0470, 여행자 차례 비트): 지도 오른쪽 가장자리에 소문 쪽지 한 장씩(`traveler_note`).
     pub packs: u8,
 }
 
@@ -376,7 +377,7 @@ impl Lore {
                 Some(k) => p.flag(&path_key(k)),
             }),
             drift: crate::ventures::done(p, "stork"),
-            packs: crate::errands::packs(p),
+            packs: crate::errands::packs_bits(p),
             seeds: crate::ventures::done(p, "handover"),
         }
     }
@@ -539,6 +540,12 @@ pub fn rumor_note(site: usize) -> Vec2 {
     let at = SITES[site].at;
     let y = if at.y < H / 2.0 { 18.0 } else { H - 18.0 };
     vec2(at.x, y)
+}
+
+/// 여행자 `i`가 가려던 곳의 소문 쪽지(0470): 바람 너머 아래 종이 오른쪽 가장자리에 세로로 — 자리 없는 소문이라 길도 자리도 열지
+/// 않는다. 위 가장자리는 바람 너머에 서면 "닫기" 안내에 가린다.
+pub fn traveler_note(i: usize) -> Vec2 {
+    vec2(W - 20.0, 112.0 + i as f32 * 16.0)
 }
 
 /// 떠내려가는 가지가 `time`초에 개울 어디에 있나(흘러가는 동안만 `Some`).
@@ -724,6 +731,24 @@ pub const SEED_ROADS: [&[Vec2]; 4] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 여행자의 소문 쪽지(0470)는 종이 안에 있고, 자리의 소문 쪽지와도 저희끼리도 겹치지 않는다(쪽지 10×12).
+    #[test]
+    fn traveler_notes_fit_and_do_not_overlap() {
+        let mine: Vec<Vec2> = (0..crate::errands::PACK_COUNT).map(traveler_note).collect();
+        for (i, a) in mine.iter().enumerate() {
+            assert!(a.x > 8.0 && a.x < W - 8.0 && a.y > 8.0 && a.y < H - 8.0);
+            let others = (0..SITES.len())
+                .map(rumor_note)
+                .chain(mine.iter().skip(i + 1).copied());
+            for b in others {
+                assert!(
+                    (a.x - b.x).abs() >= 12.0 || (a.y - b.y).abs() >= 14.0,
+                    "{a} {b}"
+                );
+            }
+        }
+    }
 
     /// 씨앗길(0424): G-5를 보기 전엔 없고, 본 뒤엔 넷 다 종이 안에서 같은 고개로 모인다.
     #[test]

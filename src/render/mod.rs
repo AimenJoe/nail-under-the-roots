@@ -558,6 +558,7 @@ impl Renderer {
             draw_sorted(art, w, alpha, None);
             draw_nest(w);
             vines::draw_held_cutting(w, alpha);
+            ridge::draw_held_packs(w, alpha);
             if over_grass {
                 draw_telegraphs(w, alpha, floor);
                 draw_jump_aim(w, alpha);
@@ -1332,6 +1333,7 @@ impl Renderer {
             Spot::Rings => canopy::draw_rings_note(foot),
             Spot::RopeSeeds => ridge::draw_seeds_note(foot, t),
             Spot::Rewalk => rewalk::draw_rewalk_note(foot),
+            Spot::Packs => ridge::draw_packs_note(foot),
             _ => {}
         }
     }

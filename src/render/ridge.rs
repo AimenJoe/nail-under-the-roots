@@ -64,26 +64,9 @@ pub(super) fn draw_ridge_ground(w: &World) {
     if let Some(p) = w.pass.as_ref().filter(|p| p.calm) {
         draw_span(&p.span0);
     }
-    // 여행자 셋의 짐은 줄 한가운데 매달린다.
+    // 여행자 셋의 짐(0470)은 줄 한가운데 매달린다.
     for (_, p) in w.lost_packs() {
-        let p = p.round();
-        draw_rectangle(p.x - 1., p.y, 2., 5., ROPE_HI);
-        draw_rectangle(
-            p.x - 5.,
-            p.y + 3.,
-            10.,
-            8.,
-            Color::from_rgba(69, 39, 32, 255),
-        );
-        draw_rectangle(
-            p.x - 4.,
-            p.y + 4.,
-            8.,
-            6.,
-            Color::from_rgba(207, 88, 44, 255),
-        );
-        draw_rectangle(p.x - 1., p.y + 3., 2., 7., ROPE_HI);
-        draw_rectangle(p.x - 4., p.y + 6., 8., 1., ROPE_HI);
+        draw_pack(p);
     }
     // 줄에 걸린 씨앗들(0464): 줄 끝 매듭마다 씨앗 하나. 아직 살피지 않은 것은 가끔 반짝, 맞힌 것은 작은 쪽지가 붙는다.
     for (i, (at, done)) in w.rope_seeds().into_iter().enumerate() {
@@ -433,20 +416,60 @@ fn blob(x: f32, cy: f32, hw: f32, hh: f32, fill: Color, edge: Color) {
     }
 }
 
-/// 풀린 뒤(`caught` 끝, 0433): 지킬 것이 걷힌 자리에 여행자 셋이 앉아 쉰다 — 다음 일(`gather`)이 데려갈 때까지.
+/// 풀린 뒤(`caught` 끝, 0433): 지킬 것이 걷힌 자리에 여행자 셋이 앉아 쉰다(`World::travelers_here`).
 pub(super) fn draw_travelers_rest(w: &World) {
-    if w.adv.place != crate::adventure::Place::Wild
-        || w.adv.region != Some(wild::CLIMB)
-        || w.adv.lore.stage("caught") != crate::ventures::Stage::Done
-    {
+    for (i, at) in w.travelers_here().into_iter().flatten().enumerate() {
+        draw_sitting(at.x, at.y, i, w.time);
+    }
+}
+
+/// 여행자의 봇짐 하나(0470): 줄 `p`에 걸린 끈 → 묶은 매듭의 귀 둘 → 밑이 불룩한 보자기 10×8. 불투명 점만, 빛은 왼쪽 위.
+fn draw_pack(p: Vec2) {
+    let o = p.round() + vec2(-5.0, 0.0);
+    let r = |x: f32, y: f32, w: f32, h: f32, c: Color| draw_rectangle(o.x + x, o.y + y, w, h, c);
+    r(4.0, 0.0, 2.0, 3.0, ROPE_LO);
+    // 매듭의 귀.
+    r(1.0, 2.0, 3.0, 2.0, PACK_EDGE);
+    r(6.0, 2.0, 3.0, 2.0, PACK_EDGE);
+    r(2.0, 2.0, 2.0, 1.0, PACK_HI);
+    r(6.0, 2.0, 2.0, 1.0, PACK);
+    r(4.0, 3.0, 2.0, 1.0, PACK_EDGE);
+    // 보자기.
+    r(2.0, 4.0, 6.0, 1.0, PACK_EDGE);
+    r(1.0, 5.0, 8.0, 1.0, PACK_EDGE);
+    r(0.0, 6.0, 10.0, 4.0, PACK_EDGE);
+    r(1.0, 10.0, 8.0, 1.0, PACK_EDGE);
+    r(3.0, 4.0, 4.0, 1.0, PACK);
+    r(2.0, 5.0, 6.0, 1.0, PACK);
+    r(1.0, 6.0, 8.0, 4.0, PACK);
+    r(2.0, 6.0, 3.0, 1.0, PACK_HI);
+    r(1.0, 7.0, 2.0, 1.0, PACK_HI);
+    // 접힌 주름.
+    r(5.0, 5.0, 1.0, 2.0, PACK_EDGE);
+    r(6.0, 7.0, 1.0, 2.0, PACK_EDGE);
+}
+
+/// 풀어 든 짐(0470)을 머리 위에 나란히 — 정렬 그리기 뒤에 그려 몸에 가리지 않는다.
+pub(super) fn draw_held_packs(w: &World, alpha: f32) {
+    let n = w.packs_held.count_ones() as f32;
+    if n == 0.0 {
         return;
     }
-    let Some(at) = w.wild_mark(wild::GUARD_MARK) else {
-        return;
-    };
-    for (i, dx) in [-15.0, 0.0, 15.0].iter().enumerate() {
-        draw_sitting(at.x + dx, at.y + 6.0 + (i % 2) as f32 * 2.0, i, w.time);
+    let at = w.player.prev_pos.lerp(w.player.pos, alpha);
+    let bob = (w.time * 3.0).sin().round();
+    for k in 0..w.packs_held.count_ones() {
+        let x = at.x + (k as f32 - (n - 1.0) * 0.5) * 11.0;
+        draw_pack(vec2(x, at.y - 35.0 + bob));
     }
+}
+
+/// 수첩 "여행자 셋의 짐"(0470): 줄 하나에 짐 둘(셋은 칸에 넘친다).
+pub(super) fn draw_packs_note(foot: Vec2) {
+    let o = (foot + vec2(-12.0, -13.0)).round();
+    draw_rectangle(o.x, o.y, 25.0, 1.0, ROPE);
+    draw_rectangle(o.x, o.y + 1.0, 25.0, 1.0, ROPE_LO);
+    draw_pack(o + vec2(6.0, 1.0));
+    draw_pack(o + vec2(19.0, 1.0));
 }
 
 #[cfg(test)]
@@ -590,6 +613,10 @@ const SEED_INKS: [(Color, Color, Color); 6] = [
         Color::new(0.33, 0.37, 0.50, 1.0),
     ),
 ];
+/// 여행자의 봇짐 천과 그 테두리(0470).
+const PACK_HI: Color = Color::new(0.95, 0.60, 0.36, 1.0);
+const PACK: Color = Color::new(0.81, 0.35, 0.17, 1.0);
+const PACK_EDGE: Color = Color::new(0.27, 0.15, 0.13, 1.0);
 /// 언덕 갓털 풀씨 밑의 씨(언덕 씨앗만).
 const HILL_ACHENE: Color = Color::new(0.38, 0.23, 0.10, 1.0);
 /// 갈대 이삭의 대(물가 씨앗만).

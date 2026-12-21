@@ -240,9 +240,10 @@ impl Renderer {
             .enumerate()
             .filter(|(i, _)| lore.know[*i] == Know::Rumor)
             .map(|(i, _)| atlas::rumor_note(i));
-        let travelers = (0..3)
+        // 여행자 셋이 가려던 곳(0470).
+        let travelers = (0..crate::errands::PACK_COUNT)
             .filter(|i| lore.packs & (1 << i) != 0)
-            .map(|i| vec2(atlas::SEED_PASS.x - 32. + i as f32 * 16., 18.));
+            .map(atlas::traveler_note);
         for n in known.chain(travelers) {
             let n = n.round();
             draw_rectangle(

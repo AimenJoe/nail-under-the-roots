@@ -655,16 +655,19 @@ impl App {
         self.play(c);
     }
 
-    pub(super) fn pack_found(&mut self, i: usize) {
-        if !crate::errands::return_pack(&mut self.profile, i) {
+    /// 여행자 셋의 짐(0470): 든 짐을 주인 `i`에게 돌려줬다 — 적고, 가려던 곳 한 줄과 지도의 소문 쪽지.
+    pub(super) fn give_pack(&mut self, i: usize) {
+        if !self.world.give_pack(i) || !crate::errands::return_pack(&mut self.profile, i) {
             return;
         }
         self.sync_lore();
         if self.recording() {
             self.save_profile();
         }
-        self.play(cutscene::pack_returned(&self.world, i));
+        let c = cutscene::beyond_pack_returned(&self.world, i);
+        self.play(c);
     }
+
     /// 다시 걷기(0465): 새 길 `i`를 처음 밟았다 — 적고 그 길의 장면(넷째면 끝 말까지).
     pub(super) fn new_path_walked(&mut self, i: usize) {
         if !crate::errands::walk_new_path(&mut self.profile, i) {

@@ -205,6 +205,30 @@ pub fn rub_ring(p: &mut Profile, i: usize) -> bool {
     true
 }
 
+/// 여행자 셋의 짐(0470): 주인에게 돌려준 짐 비트(여행자 차례 = 아래 줄부터).
+pub const PACKS_KEY: &str = "c2.errand.beyond.packs";
+pub const PACK_COUNT: usize = 3;
+pub const PACKS_ALL: u8 = (1 << PACK_COUNT) - 1;
+
+/// 짐을 찾아 줄 수 있나: 줄에 걸린 여행자 셋을 푼 뒤(`caught` 끝) — 줄에 걸린 씨앗들과 같은 때.
+pub fn packs_open(l: &crate::lore::Lore) -> bool {
+    seeds_open(l)
+}
+
+pub fn packs_bits(p: &Profile) -> u8 {
+    (p.count(PACKS_KEY) as u8) & PACKS_ALL
+}
+
+/// 여행자 `i`에게 짐을 돌려줬다 — 처음이면 적고 true.
+pub fn return_pack(p: &mut Profile, i: usize) -> bool {
+    let before = packs_bits(p);
+    if i >= PACK_COUNT || before & (1 << i) != 0 {
+        return false;
+    }
+    p.set_count(PACKS_KEY, (before | (1 << i)) as u32);
+    true
+}
+
 /// 줄에 걸린 씨앗들(0464): 포포가 말을 꺼냈나 · 맞힌 씨앗 비트(오르막 줄 끝 차례 — 아래 띠부터, 띠 안에선 서쪽부터).
 pub const SEEDS_ASK: &str = "c2.errand.beyond.seeds";
 pub const SEEDS_KEY: &str = "c2.find.beyond.ropeseeds";
@@ -1031,16 +1055,4 @@ mod tests {
         let runs = crate::wild::rope_runs(crate::wild::REGIONS[crate::wild::CLIMB].rows);
         assert_eq!(runs.len() * 2, SEED_COUNT);
     }
-}
-
-const PACKS: &str = "c2.errand.beyond.packs";
-pub fn packs(p: &Profile) -> u8 {
-    (p.count(PACKS) & 7) as u8
-}
-pub fn return_pack(p: &mut Profile, i: usize) -> bool {
-    if i >= 3 || packs(p) & (1 << i) != 0 {
-        return false;
-    }
-    p.set_count(PACKS, (packs(p) | (1 << i)) as u32);
-    true
 }

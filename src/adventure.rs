@@ -222,7 +222,8 @@ pub enum AdvEvent {
     SeedsOpen,
     /// 다시 걷기(0465): 지나온 곳의 새 길(`errands::NEW_PATHS` 차례)을 처음 밟았다 — 앱이 적고 장면.
     NewPath(u8),
-    LostPack(u8),
+    /// 여행자 셋의 짐(0470): 줄에 걸린 짐을 처음 풀어 들었다 — 포포가 누구 것인지 알아본다.
+    PackTaken,
     /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
     DrainFound,
     /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
@@ -307,6 +308,8 @@ pub enum Interact {
     Rub(usize),
     /// 오르막 줄 끝에 걸린 씨앗을 살핀다(0464, 줄 끝 차례 — 어디 것인지 고르는 물음).
     Seed(usize),
+    /// 든 짐을 앉아 쉬는 주인에게 돌려준다(0470, 여행자 차례).
+    Pack(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -826,6 +829,9 @@ impl World {
             if let Some(i) = self.seed_near() {
                 return Some(Interact::Seed(i));
             }
+            if let Some(i) = self.pack_owner_near() {
+                return Some(Interact::Pack(i));
+            }
             return None;
         }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
@@ -1015,6 +1021,10 @@ impl World {
             Interact::Rub(k) => self.ring_carvings().get(k).map(|q| q.0 - vec2(0.0, 26.0)),
             Interact::Lift => self.lift_near().map(|q| q - vec2(0.0, 18.0)),
             Interact::Seed(k) => self.rope_seeds().get(k).map(|q| q.0 - vec2(0.0, 12.0)),
+            Interact::Pack(k) => self
+                .travelers_here()
+                .and_then(|a| a.get(k).copied())
+                .map(|q| q - vec2(0.0, 18.0)),
             _ => None,
         };
         own.or(best.map(|b| b.1))

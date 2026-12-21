@@ -234,46 +234,94 @@ impl World {
     }
 }
 
+/// 줄 한가운데의 짐에 닿는 거리(px): 줄을 타고 지나면 몸이 짐 위를 지난다.
+const PACK_REACH: f32 = 10.0;
+/// 앉아 쉬는 여행자 셋이 고치 자리(`GUARD_MARK`)에서 떨어진 자리.
+const TRAVELER_SEATS: [Vec2; crate::errands::PACK_COUNT] =
+    [vec2(-15.0, 6.0), vec2(0.0, 8.0), vec2(15.0, 6.0)];
+
 impl World {
-    /// 아래 줄부터 한 짐씩. 양 끝의 씨앗과 자리를 나누지 않는다.
-    pub fn lost_packs(&self) -> Vec<(usize, Vec2)> {
-        if self.adv.region != Some(wild::CLIMB)
-            || self.adv.lore.packs == 7
-            || !crate::errands::seeds_open(&self.adv.lore)
+    /// 풀린 뒤(`caught` 끝, 0433) 고치 자리에 앉아 쉬는 여행자 셋의 자리 — 그림도 짐 건네기(0470)도 여기서 읽는다.
+    pub fn travelers_here(&self) -> Option<[Vec2; crate::errands::PACK_COUNT]> {
+        if self.adv.place != crate::adventure::Place::Wild
+            || self.adv.region != Some(wild::CLIMB)
+            || !crate::errands::packs_open(&self.adv.lore)
         {
-            return vec![];
+            return None;
         }
-        static CENTERS: std::sync::OnceLock<Vec<Vec2>> = std::sync::OnceLock::new();
-        let centers = CENTERS.get_or_init(|| {
-            let mut points: Vec<_> = wild::rope_runs(wild::REGIONS[wild::CLIMB].rows)
-                .into_iter()
-                .map(|run| {
-                    let (a, b) = wild::rope_ends(run);
-                    (a + b) * 0.5
-                })
-                .collect();
-            points.sort_by(|a, b| b.y.total_cmp(&a.y));
-            points
-        });
-        centers
-            .iter()
-            .copied()
+        let at = self.wild_mark(wild::GUARD_MARK)?;
+        Some(TRAVELER_SEATS.map(|d| at + d))
+    }
+
+    /// 줄에 아직 걸려 있는 짐(0470): (여행자 차례, 자리). 줄 셋의 한가운데 — 아래 줄부터, 양 끝의 씨앗(0464)과 자리를
+    /// 나누지 않는다. 풀어 든 것과 돌려준 것은 없다.
+    pub fn lost_packs(&self) -> Vec<(usize, Vec2)> {
+        if self.adv.region != Some(wild::CLIMB) || !crate::errands::packs_open(&self.adv.lore) {
+            return Vec::new();
+        }
+        let gone = self.adv.lore.packs() | self.packs_held;
+        if gone == crate::errands::PACKS_ALL {
+            return Vec::new();
+        }
+        let mut mids: Vec<Vec2> = wild::rope_runs(wild::REGIONS[wild::CLIMB].rows)
+            .into_iter()
+            .map(|run| {
+                let (a, b) = wild::rope_ends(run);
+                (a + b) * 0.5
+            })
+            .collect();
+        mids.sort_by(|a, b| b.y.total_cmp(&a.y));
+        mids.into_iter()
+            .take(crate::errands::PACK_COUNT)
             .enumerate()
-            .filter(|(i, _)| self.adv.lore.packs & (1 << i) == 0)
+            .filter(|(i, _)| gone & (1 << i) == 0)
             .collect()
     }
+
+    /// 짐의 한 틱(`errand_tick`의 오르막 갈래): 줄을 타다 짐에 닿으면 풀어 든다 — 바람 틈의 줄 위라 버튼을 기다리지 않는다.
+    /// 처음 하나만 알린다(포포의 한마디), 나머지는 소리와 머리 위의 짐으로.
     pub(super) fn packs_tick(&mut self) {
         if self.threatened() {
             return;
         }
-        for (i, at) in self.lost_packs() {
-            if at.distance(self.player.pos) <= 10.0 {
-                let event = crate::adventure::AdvEvent::LostPack(i as u8);
-                if !self.told(event) {
-                    self.adv.events.push(event);
-                }
-                break;
-            }
+        let p = self.player.pos;
+        let Some((i, at)) = self
+            .lost_packs()
+            .into_iter()
+            .find(|(_, q)| q.distance(p) <= PACK_REACH)
+        else {
+            return;
+        };
+        if self.packs_held | self.adv.lore.packs() == 0 {
+            self.adv.events.push(crate::adventure::AdvEvent::PackTaken);
         }
+        self.packs_held |= 1 << i;
+        self.juice.audio.play(sfx::Id::Snip);
+        self.juice
+            .fx
+            .push(super::fx::glint(at, crate::render::ROPE_CREAM, 0.5));
+    }
+
+    /// 든 짐의 주인 곁이면 그 번호(말풍선·버튼 `Interact::Pack`) — 여럿을 들었으면 가장 가까운 주인. 싸움 중엔 없다.
+    pub fn pack_owner_near(&self) -> Option<usize> {
+        if self.packs_held == 0 || self.threatened() {
+            return None;
+        }
+        let p = self.player.pos;
+        self.travelers_here()?
+            .into_iter()
+            .enumerate()
+            .filter(|(i, q)| self.packs_held & (1 << i) != 0 && q.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// 주인 `i`에게 건넨다: 들고 있었으면 손에서 내려놓고 true — 기록은 앱이(`errands::return_pack`).
+    pub fn give_pack(&mut self, i: usize) -> bool {
+        if self.pack_owner_near() != Some(i) {
+            return false;
+        }
+        self.packs_held &= !(1 << i);
+        true
     }
 }

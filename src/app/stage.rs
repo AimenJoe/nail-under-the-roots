@@ -368,7 +368,10 @@ impl App {
                 AdvEvent::RingsOpen => {
                     self.errand_found(crate::errands::RINGS_ASK, cutscene::canopy_rings_open)
                 }
-                AdvEvent::LostPack(i) => self.pack_found(i as usize),
+                AdvEvent::PackTaken => {
+                    let c = cutscene::beyond_pack_taken(&self.world);
+                    self.play(c);
+                }
                 AdvEvent::NewPath(i) => self.new_path_walked(i as usize),
                 AdvEvent::SeedsOpen => {
                     self.errand_found(crate::errands::SEEDS_ASK, cutscene::beyond_seeds_open)
@@ -567,6 +570,7 @@ impl App {
             Interact::Graft(i) => self.graft(i),
             Interact::Pluck(i) => self.world.pluck(i),
             Interact::Rub(i) => self.rub_ring(i),
+            Interact::Pack(i) => self.give_pack(i),
             Interact::Seed(i) => {
                 let c = cutscene::beyond_rope_seed(&self.world, i);
                 self.play(c);
@@ -1321,6 +1325,7 @@ impl App {
             Interact::Pluck(_) => s.ia_pluck,
             Interact::Rub(_) => s.ia_rub,
             Interact::Seed(_) => s.ia_seed,
+            Interact::Pack(_) => s.ia_give,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
