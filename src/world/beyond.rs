@@ -233,3 +233,47 @@ impl World {
             .map(|(i, _)| i)
     }
 }
+
+impl World {
+    /// 아래 줄부터 한 짐씩. 양 끝의 씨앗과 자리를 나누지 않는다.
+    pub fn lost_packs(&self) -> Vec<(usize, Vec2)> {
+        if self.adv.region != Some(wild::CLIMB)
+            || self.adv.lore.packs == 7
+            || !crate::errands::seeds_open(&self.adv.lore)
+        {
+            return vec![];
+        }
+        static CENTERS: std::sync::OnceLock<Vec<Vec2>> = std::sync::OnceLock::new();
+        let centers = CENTERS.get_or_init(|| {
+            let mut points: Vec<_> = wild::rope_runs(wild::REGIONS[wild::CLIMB].rows)
+                .into_iter()
+                .map(|run| {
+                    let (a, b) = wild::rope_ends(run);
+                    (a + b) * 0.5
+                })
+                .collect();
+            points.sort_by(|a, b| b.y.total_cmp(&a.y));
+            points
+        });
+        centers
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(i, _)| self.adv.lore.packs & (1 << i) == 0)
+            .collect()
+    }
+    pub(super) fn packs_tick(&mut self) {
+        if self.threatened() {
+            return;
+        }
+        for (i, at) in self.lost_packs() {
+            if at.distance(self.player.pos) <= 10.0 {
+                let event = crate::adventure::AdvEvent::LostPack(i as u8);
+                if !self.told(event) {
+                    self.adv.events.push(event);
+                }
+                break;
+            }
+        }
+    }
+}

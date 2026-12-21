@@ -1032,3 +1032,15 @@ mod tests {
         assert_eq!(runs.len() * 2, SEED_COUNT);
     }
 }
+
+const PACKS: &str = "c2.errand.beyond.packs";
+pub fn packs(p: &Profile) -> u8 {
+    (p.count(PACKS) & 7) as u8
+}
+pub fn return_pack(p: &mut Profile, i: usize) -> bool {
+    if i >= 3 || packs(p) & (1 << i) != 0 {
+        return false;
+    }
+    p.set_count(PACKS, (packs(p) | (1 << i)) as u32);
+    true
+}

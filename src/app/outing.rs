@@ -655,6 +655,16 @@ impl App {
         self.play(c);
     }
 
+    pub(super) fn pack_found(&mut self, i: usize) {
+        if !crate::errands::return_pack(&mut self.profile, i) {
+            return;
+        }
+        self.sync_lore();
+        if self.recording() {
+            self.save_profile();
+        }
+        self.play(cutscene::pack_returned(&self.world, i));
+    }
     /// 다시 걷기(0465): 새 길 `i`를 처음 밟았다 — 적고 그 길의 장면(넷째면 끝 말까지).
     pub(super) fn new_path_walked(&mut self, i: usize) {
         if !crate::errands::walk_new_path(&mut self.profile, i) {

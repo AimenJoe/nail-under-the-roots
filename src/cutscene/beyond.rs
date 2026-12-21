@@ -730,3 +730,12 @@ pub fn new_path(w: &World, i: usize) -> Cutscene {
     }
     scene(w, beats)
 }
+
+pub fn pack_returned(w: &World, i: usize) -> Cutscene {
+    let rumor: Tr = match i {
+        0 => |s| s.pack_a,
+        1 => |s| s.pack_b,
+        _ => |s| s.pack_c,
+    };
+    scene(w, vec![n(|s| s.pack_found), n(rumor)])
+}

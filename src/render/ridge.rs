@@ -64,6 +64,27 @@ pub(super) fn draw_ridge_ground(w: &World) {
     if let Some(p) = w.pass.as_ref().filter(|p| p.calm) {
         draw_span(&p.span0);
     }
+    // 여행자 셋의 짐은 줄 한가운데 매달린다.
+    for (_, p) in w.lost_packs() {
+        let p = p.round();
+        draw_rectangle(p.x - 1., p.y, 2., 5., ROPE_HI);
+        draw_rectangle(
+            p.x - 5.,
+            p.y + 3.,
+            10.,
+            8.,
+            Color::from_rgba(69, 39, 32, 255),
+        );
+        draw_rectangle(
+            p.x - 4.,
+            p.y + 4.,
+            8.,
+            6.,
+            Color::from_rgba(207, 88, 44, 255),
+        );
+        draw_rectangle(p.x - 1., p.y + 3., 2., 7., ROPE_HI);
+        draw_rectangle(p.x - 4., p.y + 6., 8., 1., ROPE_HI);
+    }
     // 줄에 걸린 씨앗들(0464): 줄 끝 매듭마다 씨앗 하나. 아직 살피지 않은 것은 가끔 반짝, 맞힌 것은 작은 쪽지가 붙는다.
     for (i, (at, done)) in w.rope_seeds().into_iter().enumerate() {
         draw_rope_seed(at, i, done, w.time);

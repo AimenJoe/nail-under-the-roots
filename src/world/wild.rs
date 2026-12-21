@@ -446,6 +446,7 @@ impl World {
         }
         // 바람 너머 생태 조사(0464): 오르막 줄 끝의 씨앗.
         if self.adv.region == Some(wild::CLIMB) {
+            self.packs_tick();
             self.seeds_tick();
             return;
         }

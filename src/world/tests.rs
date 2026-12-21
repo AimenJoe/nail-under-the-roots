@@ -6861,3 +6861,34 @@ fn the_yard_mantis_sleeps_through_a_careful_approach() {
     let near = at(crate::map::cell_center(75, 27));
     assert!(!near.enemies[0].asleep, "곁으로 붙으면 깬다");
 }
+
+#[test]
+fn lost_packs_are_independent_and_stay_returned() {
+    use crate::adventure::AdvEvent;
+    let mut w = World::wild(crate::wild::CLIMB, Some('2'));
+    w.enemies.clear();
+    w.adv.lore = crate::lore::Lore::of(&profile_done_before("caught"));
+    assert!(w.lost_packs().is_empty());
+    let mut p = profile_done_before("gather");
+    w.adv.lore = crate::lore::Lore::of(&p);
+    let packs = w.lost_packs();
+    assert_eq!(packs.len(), 3);
+    for (i, at) in packs.into_iter().rev() {
+        w.player.pos = at;
+        w.packs_tick();
+        w.packs_tick();
+        assert_eq!(
+            w.adv
+                .events
+                .iter()
+                .filter(|e| **e == AdvEvent::LostPack(i as u8))
+                .count(),
+            1
+        );
+        assert!(crate::errands::return_pack(&mut p, i));
+        assert!(!crate::errands::return_pack(&mut p, i));
+        w.adv.lore = crate::lore::Lore::of(&p);
+        assert_eq!(w.lost_packs().len(), i);
+    }
+    assert_eq!(crate::atlas::Lore::of(&p).packs, 7);
+}

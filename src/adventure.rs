@@ -222,6 +222,7 @@ pub enum AdvEvent {
     SeedsOpen,
     /// 다시 걷기(0465): 지나온 곳의 새 길(`errands::NEW_PATHS` 차례)을 처음 밟았다 — 앱이 적고 장면.
     NewPath(u8),
+    LostPack(u8),
     /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
     DrainFound,
     /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.

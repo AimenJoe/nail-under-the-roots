@@ -368,6 +368,7 @@ impl App {
                 AdvEvent::RingsOpen => {
                     self.errand_found(crate::errands::RINGS_ASK, cutscene::canopy_rings_open)
                 }
+                AdvEvent::LostPack(i) => self.pack_found(i as usize),
                 AdvEvent::NewPath(i) => self.new_path_walked(i as usize),
                 AdvEvent::SeedsOpen => {
                     self.errand_found(crate::errands::SEEDS_ASK, cutscene::beyond_seeds_open)

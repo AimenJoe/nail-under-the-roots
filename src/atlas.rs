@@ -361,6 +361,7 @@ pub struct Lore {
     pub drift: bool,
     /// 건네받은 자리(G-5 `handover`, 0424)를 봤다: 어치가 부른 씨앗길이 그어져 있다(`SEED_ROADS` → 고개 `SEED_PASS`).
     pub seeds: bool,
+    pub packs: u8,
 }
 
 impl Lore {
@@ -375,6 +376,7 @@ impl Lore {
                 Some(k) => p.flag(&path_key(k)),
             }),
             drift: crate::ventures::done(p, "stork"),
+            packs: crate::errands::packs(p),
             seeds: crate::ventures::done(p, "handover"),
         }
     }
