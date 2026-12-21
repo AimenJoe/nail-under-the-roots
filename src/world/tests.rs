@@ -2824,7 +2824,7 @@ fn qa_together_kick_does_not_reach_through_walls() {
     w.enemies.push(e);
     let hp0 = w.enemies[0].hp;
     let mut deaths = Vec::new();
-    w.together_kick(p, (q - p).normalize(), &mut deaths);
+    w.together_kick(p, (q - p).normalize(), false, &mut deaths);
     assert_eq!(w.enemies[0].hp, hp0, "벽 너머 적을 찼다");
 }
 
@@ -6925,4 +6925,173 @@ fn packs_come_off_the_ropes_and_go_back_to_their_owners() {
     }
     assert_eq!(w.packs_held, 0);
     assert_eq!(crate::atlas::Lore::of(&p).packs, PACKS_ALL);
+}
+
+/// 배운 손(0471)의 자리: 둑 밑, 동행 없이 `who`의 손을 끼고 손 칸 가득. 적은 `foes`(플레이어에서 잰 자리, 체력 20).
+fn with_hand(who: Who, foes: &[Vec2]) -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    w.no_damage = true;
+    w.player.facing = vec2(1.0, 0.0);
+    for &f in foes {
+        let mut e = Enemy::new(Kind::FieldMouse, w.player.pos + f);
+        e.knotted = true;
+        e.hp = 20;
+        e.max_hp = 20;
+        w.enemies.push(e);
+    }
+    w.learned_hand = Some(who);
+    w.hand.fill = 1.0;
+    w.player.sp = t::SP_MAX;
+    w.snap_cam();
+    w
+}
+
+fn special() -> Actions {
+    Actions {
+        special: true,
+        ..Default::default()
+    }
+}
+
+/// 배운 손: 특기를 누르면 평소 필살기 대신 그 이웃이 뛰어와 제 몫을 한 번 하고 돌아간다 — 한 적에 피해 1 한 번,
+/// "함께 친" 셈에는 넣지 않고, 동행으로 남지도 않는다.
+#[test]
+fn a_learned_hand_comes_does_its_part_once_and_leaves() {
+    let foes = [vec2(34.0, 0.0), vec2(-90.0, 0.0)];
+    for who in [Who::Momo, Who::Kongi, Who::Susu, Who::Doto] {
+        let mut w = with_hand(who, &foes);
+        w.tick(&special());
+        assert_eq!(w.hand.fill, 0.0, "{who:?}");
+        assert!(w.player.sp_full(), "{who:?}: 평소 필살기는 나가지 않았다");
+        assert!(w.helper.is_some_and(|h| h.c.who == who));
+        // 뛰어오는 동안 한 번 더 눌러도 평소 필살기로 새지 않는다.
+        w.tick(&special());
+        assert!(w.player.sp_full(), "{who:?}: 겹친 누름");
+        let mut ticks = 0;
+        while w.helper.is_some() {
+            w.tick(&Actions::default());
+            ticks += 1;
+            assert!(ticks < 60 * 5, "{who:?}: 돌아가지 않는다");
+        }
+        assert_eq!(20 - w.enemies[0].hp, t::HELP_DMG, "{who:?}: 앞의 적");
+        assert_eq!(w.enemies[1].hp, 20, "{who:?}: 등 뒤 먼 적");
+        assert_eq!(w.stats.together, 0, "{who:?}: 함께 친 것이 아니다");
+        assert!(w.companion.is_none());
+        // 두 번째 부름도 같은 적을 맞힌다(타 번호가 새것).
+        w.enemies[0].pos = w.player.pos + foes[0];
+        w.enemies[0].prev_pos = w.enemies[0].pos;
+        w.hand.fill = 1.0;
+        let hp = w.enemies[0].hp;
+        w.tick(&special());
+        // 깨어난 적이 다가와 조각의 안쪽에 들지 않게 자리를 붙들어 둔다.
+        while w.helper.is_some() && w.enemies[0].hp == hp {
+            w.enemies[0].pos = w.player.pos + foes[0];
+            w.tick(&Actions::default());
+        }
+        assert!(w.enemies[0].hp < hp, "{who:?}: 두 번째 부름");
+    }
+}
+
+/// 배운 손이 나오지 않는 때: 끼지 않았거나 덜 찼으면 평소 필살기, 그 이웃이 이미 동행이면 부를 것이 없고, 다른 동행 곁이면
+/// 함께 치기가 먼저, 떠내려가는 배엔 뛰어들지 못한다. 줄에 묶였고 필살기가 찼으면 필살기가 먼저 끊는다.
+#[test]
+fn a_learned_hand_yields_to_the_companion_and_the_cut() {
+    use crate::wild::Companion;
+    // 안 꼈다 · 덜 찼다 → 평소 필살기.
+    for (hand, fill) in [(None, 1.0), (Some(Who::Momo), 0.9)] {
+        let mut w = with_hand(Who::Momo, &[]);
+        w.learned_hand = hand;
+        w.hand.fill = fill;
+        w.tick(&special());
+        w.tick(&Actions::default());
+        assert!(w.helper.is_none() && !w.player.sp_full());
+    }
+    // 동행이 그 이웃이다.
+    let mut w = with_hand(Who::Momo, &[]);
+    let post = Companion::post(w.player.pos, vec2(1.0, 0.0));
+    w.companion = Some(Companion::new(Who::Momo, post + vec2(-60.0, 0.0)));
+    assert!(w.callable().is_none());
+    // 다른 동행 곁이면 함께 치기, 멀면 낀 이웃 — HUD의 얼굴도 그대로.
+    w.companion = Some(Companion::new(Who::Susu, post));
+    assert_eq!(w.hand_face(), Some(Who::Susu));
+    w.companion.as_mut().unwrap().pos = w.player.pos + vec2(-90.0, 0.0);
+    assert_eq!(w.hand_face(), Some(Who::Momo));
+    w.companion.as_mut().unwrap().pos = post;
+    w.tick(&special());
+    assert!(w.helper.is_none() && w.companion.unwrap().pull.is_some());
+    // 떠내려가는 배.
+    let mut w = World::wild(crate::wild::DRIFT, None);
+    w.learned_hand = Some(Who::Momo);
+    w.companion = None;
+    assert!(w.callable().is_none());
+    // 묶였다: 필살기가 줄을 끊는다.
+    let mut w = with_hand(Who::Momo, &[]);
+    w.player.bound = 1.0;
+    w.tick(&special());
+    w.tick(&Actions::default());
+    assert!(w.helper.is_none() && w.player.bound <= 0.0);
+}
+
+/// 동행 없이 배운 손만 꼈으면 손 칸은 맞히고 받아칠 때만, 동행이 있을 때보다 느리게 찬다.
+#[test]
+fn the_hand_fills_slower_alone_and_never_by_waiting() {
+    let mut w = with_hand(Who::Momo, &[]);
+    w.hand.fill = 0.0;
+    for _ in 0..120 {
+        w.tick(&Actions::default());
+    }
+    assert_eq!(w.hand.fill, 0.0, "가만히 있으면 안 찬다");
+    w.together_on_hit(w.player.pos, true);
+    let alone = (t::HAND_HIT + t::HAND_BEAT) * t::HAND_ALONE;
+    assert!((w.hand.fill - alone).abs() < 1e-5);
+    w.together_on_parry();
+    assert!((w.hand.fill - alone - t::HAND_PARRY * t::HAND_ALONE).abs() < 1e-5);
+    w.hand.fill = 0.0;
+    w.learned_hand = None;
+    w.together_on_hit(w.player.pos, true);
+    w.together_on_parry();
+    assert_eq!(w.hand.fill, 0.0, "아무 손도 없으면 칸이 없다");
+}
+
+/// 이 지도에 서 있던 이웃을 부르면 그 자리에서 오고, 그동안 제자리는 빈다(둘로 보이지 않는다).
+#[test]
+fn a_neighbor_standing_here_comes_from_their_place() {
+    use crate::lore::{Folk, Lore};
+    let mut p = crate::profile::Profile::default();
+    p.set(crate::profile::key::C2_OPEN);
+    let found = (0..crate::wild::REGIONS.len()).find_map(|r| {
+        let mut w = World::wild(r, None);
+        for id in ["tracks", "herd", "stork", "mark", "dry", "jam", "ferry"] {
+            if let Some(v) = crate::ventures::get(id) {
+                crate::ventures::start(&mut p, v);
+                crate::ventures::finish(&mut p, v);
+            }
+        }
+        w.adv.lore = Lore::of(&p);
+        let k = [(Folk::Kongi, Who::Kongi), (Folk::Momo, Who::Momo)];
+        let hit = w
+            .folk_here()
+            .into_iter()
+            .find_map(|(f, q)| k.iter().find(|(g, _)| *g == f).map(|(g, h)| (*g, *h, q)));
+        hit.map(|x| (w, x))
+    });
+    let (mut w, (folk, who, q)) = found.expect("서 있는 이웃");
+    w.enemies.clear();
+    w.no_damage = true;
+    w.companion = None;
+    w.player.pos = q + vec2(24.0, 0.0);
+    w.player.prev_pos = w.player.pos;
+    w.learned_hand = Some(who);
+    w.hand.fill = 1.0;
+    w.snap_cam();
+    w.tick(&special());
+    let h = w.helper.expect("불렀다");
+    assert!(h.stood && h.home == q);
+    assert!(w.folk_here().iter().all(|(f, _)| *f != folk), "둘이 되었다");
+    for _ in 0..60 * 3 {
+        w.tick(&Actions::default());
+    }
+    assert!(w.helper.is_none());
+    assert!(w.folk_here().iter().any(|(f, _)| *f == folk));
 }

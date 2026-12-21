@@ -549,6 +549,8 @@ impl App {
 
     pub(super) fn play(&mut self, c: Cutscene) {
         if self.cutscene.is_none() {
+            // 달려온 이웃(배운 손, 0471)은 장면에 끼지 않는다 — 같은 이웃이 배우로 설 수 있다.
+            self.world.helper = None;
             self.cutscene = Some(c);
             self.scene = Scene::Cutscene;
         }

@@ -479,6 +479,8 @@ pub struct App {
     pause_cursor: usize,
     settings_cursor: usize,
     inv_cursor: usize,
+    /// 배운 손의 수(0471): 늘면 알린다.
+    hands_known: u32,
     journal_cursor: usize,
     bestiary_cursor: usize,
     /// 도감 설명 쪽(0 이야기 · 1 공격 · 2 요령). 칸마다 두 줄로 자르던 것을 쪽으로 나눴다(0051).
@@ -722,6 +724,7 @@ impl App {
             pause_cursor: 0,
             settings_cursor: 0,
             inv_cursor: 0,
+            hands_known: u32::MAX,
             journal_cursor: 0,
             bestiary_cursor: 0,
             bestiary_page: 0,
@@ -1459,6 +1462,8 @@ impl App {
         self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
         // 수수가 단 주머니(S7b G4, 0412): 장신구 칸 하나 더 — 기록에서.
         self.world.inv.pockets = crate::lore::charm_pockets(&self.profile);
+        self.hands_known = crate::hands::count(&self.profile);
+        self.sync_hand();
         self.tally = Tally::of(&self.world);
         self.journal_ready = crate::journal::ready_count(&self.profile);
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).

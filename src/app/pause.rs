@@ -206,6 +206,9 @@ pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, c: usize) {
     );
 }
 
+/// 가방의 배운 손 줄 테두리(손 칸의 빛깔을 가라앉힌 것, 0471).
+const HAND_EDGE: Color = Color::new(0.62, 0.44, 0.42, 1.0);
+
 impl App {
     /// 일시정지 입력(0248 R30): 탭 넘기기(Q·E·탭 누르기, 좌우 — 좌우를 칸 옮기기에 쓰는 탭은 그 탭이 끝에서 넘긴다)만 여기,
     /// 탭 안의 입력은 탭 표 `PAUSE_TABS`의 `update`.
@@ -315,10 +318,21 @@ impl App {
         }
     }
 
+    /// 가방 맨 아랫줄의 칸 수(배운 손, 0471): 하나도 안 배웠으면 줄이 없다.
+    fn hand_cells(&self) -> usize {
+        if crate::hands::any_learned(&self.profile) {
+            crate::hands::HANDS.len()
+        } else {
+            0
+        }
+    }
+
     /// 가방 탭: 칸 옮기기(좌우 끝에서 더 밀면 옆 탭 — `Some(±1)`), 확인으로 끼기.
     fn update_bag(&mut self, a: &Actions, tap_hit: Option<Hit>, stayed: bool) -> Option<i8> {
         let cols = self.inventory.cols;
-        let n = self.inventory.slots.len();
+        let items = self.inventory.slots.len();
+        // 맨 아랫줄(0471): 배운 손 — 하나라도 배운 뒤에만 보인다.
+        let n = items + self.hand_cells();
         // 좌우로 막 들어왔으면 들어온 쪽 끝 칸(같은 줄)에서 시작한다.
         if !stayed {
             if a.left || a.right {
@@ -347,15 +361,26 @@ impl App {
         if a.up && self.inv_cursor >= cols {
             self.inv_cursor -= cols;
         }
-        if a.down && self.inv_cursor + cols < n {
-            self.inv_cursor += cols;
+        if a.down && self.inv_cursor / cols < (n - 1) / cols {
+            // 아랫줄이 짧으면 그 끝 칸으로.
+            self.inv_cursor = (self.inv_cursor + cols).min(n - 1);
         }
+        self.inv_cursor = self.inv_cursor.min(n - 1);
         let mut equip = a.confirm;
         if let Some(Hit::InvSlot(i)) = tap_hit {
             equip = self.inv_cursor == i;
             self.inv_cursor = i;
         }
-        if equip {
+        if equip && self.inv_cursor >= items {
+            let ch = self.world.character;
+            if crate::hands::choose(&mut self.profile, self.inv_cursor - items, ch) {
+                self.sync_hand();
+                self.save_profile();
+                self.sfx.play(crate::sfx::Id::Claw(1));
+            } else {
+                self.sfx.play(crate::sfx::Id::Deny);
+            }
+        } else if equip {
             match self.inventory.slots[self.inv_cursor] {
                 Some(Item::Weapon(w)) => {
                     // 캐릭터가 쓸 수 있는 종류만.
@@ -888,10 +913,126 @@ impl App {
             }
             self.hits.push((r, Hit::InvSlot(i)));
         }
+        let items = self.inventory.slots.len();
+        let hands = self.hand_cells();
+        self.inv_cursor = self.inv_cursor.min(items + hands - 1);
+        let held = crate::hands::held(&self.profile, self.world.character);
+        for (k, hand) in crate::hands::HANDS.iter().enumerate().take(hands) {
+            let r = Rect::new(
+                x0 + k as f32 * (slot + gap),
+                y0 + 3.0 * (slot + gap),
+                slot,
+                slot,
+            );
+            ui.rect(r, ui::PANEL_LIGHT);
+            // 손의 줄은 테두리가 손 칸의 빛깔 — 위의 가방 칸과 다른 줄로 읽히게.
+            let edge = if items + k == self.inv_cursor {
+                ui::ACCENT
+            } else {
+                HAND_EDGE
+            };
+            ui.rect_lines(r, edge);
+            if crate::hands::learned(&self.profile, k) {
+                let tint = if crate::hands::usable(&self.profile, k, self.world.character) {
+                    WHITE
+                } else {
+                    Color::new(0.45, 0.42, 0.50, 1.0)
+                };
+                self.renderer.draw_hand_face(ui, r, hand.who, tint);
+                if held == Some(k) {
+                    ui.text("E", r.x + 2.0, r.y + 1.0, FONT_PX, ui::ACCENT);
+                }
+            } else {
+                ui.text_center("?", r.center().x, r.y + 5.0, FONT_PX, ui::TEXT_DIM);
+            }
+            self.hits.push((r, Hit::InvSlot(items + k)));
+        }
         let s = i18n::s();
         let desc_x = x0 + cols as f32 * (slot + gap) + 8.0;
         let desc_w = c.right() - desc_x;
         let bottom = c.bottom();
+        if let Some(k) = self.inv_cursor.checked_sub(items) {
+            let hand = &crate::hands::HANDS[k];
+            let known = crate::hands::learned(&self.profile, k);
+            let own = known && !crate::hands::usable(&self.profile, k, self.world.character);
+            let title = if known {
+                format!("{} · {}", tr(hand.name), s.h_hands)
+            } else {
+                s.h_hands.to_string()
+            };
+            ui.text(
+                &ui.fit(&title, desc_w, FONT_PX),
+                desc_x,
+                y0,
+                FONT_PX,
+                if known { ui::ACCENT } else { ui::TEXT_DIM },
+            );
+            let text = match (known, own) {
+                (false, _) => s.hand_unknown,
+                (_, true) => s.hand_self,
+                _ => tr(hand.desc),
+            };
+            let desc = ui::wrap(ui, text, desc_w, FONT_PX);
+            let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0));
+            let mut y = y0 + 16.0;
+            for l in desc.iter() {
+                ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
+                y += fit.pitch;
+            }
+            if known && !own {
+                let hint = if held == Some(k) {
+                    s.charm_unequip
+                } else {
+                    s.charm_equip
+                };
+                let hint = vfill(hint, &[Verb::Confirm]);
+                ui.text(&hint, desc_x, y + fit.under, FONT_PX, ui::ACCENT);
+            }
+        } else {
+            self.draw_bag_item(ui, desc_x, desc_w, y0, bottom);
+        }
+        if hands == 0 {
+            ui.text(
+                &ui.fit(
+                    &fill(
+                        s.slots,
+                        &[
+                            &self.inventory.owner.name(),
+                            &self.inventory.slots.iter().filter(|x| x.is_some()).count(),
+                            &self.inventory.slots.len(),
+                        ],
+                    ),
+                    cols as f32 * (slot + gap),
+                    FONT_PX,
+                ),
+                x0,
+                y0 + 3.0 * (slot + gap) + 2.0,
+                FONT_PX,
+                ui::TEXT_DIM,
+            );
+        }
+        // 퀵 아이템(가방 칸과 따로, HUD 왼쪽 아래와 같은 것). 손의 줄이 있으면 그 아래로.
+        let items_y = 3.0 * (slot + gap) + if hands > 0 { slot + 3.0 } else { 16.0 };
+        let bag = &self.world.inv.bag;
+        ui.text(
+            &ui.fit(
+                &fill(
+                    s.bag_items,
+                    &[&bag.berries, &t::BERRY_MAX, &bag.worms, &t::WORM_MAX],
+                ),
+                desc_x - x0 - 4.0,
+                FONT_PX,
+            ),
+            x0,
+            y0 + items_y,
+            FONT_PX,
+            ui::TEXT_DIM,
+        );
+    }
+
+    /// 고른 가방 칸(무기·장신구·빈 칸)의 자세히 칸.
+    fn draw_bag_item(&self, ui: &Ui, desc_x: f32, desc_w: f32, y0: f32, bottom: f32) {
+        let s = i18n::s();
         match &self.inventory.slots[self.inv_cursor] {
             Some(Item::Weapon(w)) => {
                 let wp = &WEAPONS[*w];
@@ -968,40 +1109,6 @@ impl App {
                 }
             }
         }
-        ui.text(
-            &ui.fit(
-                &fill(
-                    s.slots,
-                    &[
-                        &self.inventory.owner.name(),
-                        &self.inventory.slots.iter().filter(|x| x.is_some()).count(),
-                        &self.inventory.slots.len(),
-                    ],
-                ),
-                cols as f32 * (slot + gap),
-                FONT_PX,
-            ),
-            x0,
-            y0 + 3.0 * (slot + gap) + 2.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        // 퀵 아이템(가방 칸과 따로, HUD 왼쪽 아래와 같은 것)
-        let bag = &self.world.inv.bag;
-        ui.text(
-            &ui.fit(
-                &fill(
-                    s.bag_items,
-                    &[&bag.berries, &t::BERRY_MAX, &bag.worms, &t::WORM_MAX],
-                ),
-                desc_x - x0 - 4.0,
-                FONT_PX,
-            ),
-            x0,
-            y0 + 3.0 * (slot + gap) + 16.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
     }
 
     /// 저널 탭(0048): 왼쪽 목록(◆ 받을 수 있음, ■ 받았음, □ 하는 중), 오른쪽 갈래·글·보상·상태.

@@ -58,6 +58,7 @@ impl World {
         let Some(mouth) = self.cave_mouth() else {
             return;
         };
+        self.helper = None;
         self.cave = Some(CaveAside {
             npc: self.npc.take(),
             companion: self.companion.take(),
@@ -119,6 +120,7 @@ impl World {
     /// 굴에서 들판으로 돌아왔다(`restore_field` 뒤): 포포·동행을 어귀에 다시 세운다. `exit`면 걸어 나온 것 —
     /// 쉰 자리를 들어가기 전으로 돌린다(쓰러져 나왔으면 어귀에서 깬 뒤 `cave_woke`가).
     pub(crate) fn leave_cave(&mut self, exit: bool) {
+        self.helper = None;
         let Some(c) = self.cave.as_ref() else {
             return;
         };
@@ -460,6 +462,24 @@ mod tests {
         w.enemies.clear();
         w.room.set_doors_locked(true);
         w.adventure_post();
+    }
+
+    /// 배운 손(0471, S7b G2): 동행은 굴에 못 들어오지만 낀 이웃은 굴에서도 온다 — 나가면 따라 나오지 않는다.
+    #[test]
+    fn a_learned_hand_comes_inside_the_cave_too() {
+        let mut w = at_mouth();
+        w.build_cave();
+        w.no_damage = true;
+        w.learned_hand = Some(Who::Momo);
+        w.hand.fill = 1.0;
+        assert_eq!(w.hand_face(), Some(Who::Momo));
+        w.tick(&Actions {
+            special: true,
+            ..Default::default()
+        });
+        assert!(w.helper.is_some() && w.hand.fill == 0.0);
+        w.leave_cave(true);
+        assert!(w.helper.is_none());
     }
 
     /// 숨은 길(0453): 물가 숲에 닿은 기록이면 언덕 굴의 끝방을 비울 때 나가는 구멍과 떨어진 자리에 물구멍이 열리고, 들어가면

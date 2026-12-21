@@ -166,6 +166,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Ledge => pic_ledge(c),
         Pic::Read => pic_read(c),
         Pic::Together => pic_together(c),
+        Pic::Hands => pic_hands(c),
         Pic::Guard => pic_guard(c),
         Pic::Diver => pic_diver(c),
         Pic::Logs => pic_logs(c),
@@ -1912,6 +1913,42 @@ fn pic_read(c: PicCtx) {
                 Color::new(1.0, 0.92, 0.66, 1.0 - k),
             );
         }
+    }
+}
+
+fn pic_hands(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 손 칸이 찬다(옆에 모모의 얼굴) → 모모가 왼쪽 밖에서 훌쩍 뛰어와 → 생쥐를 차 보내고 → 온 쪽으로 돌아간다.
+    let ph = time % 3.6;
+    let fill = if ph < 1.2 { (ph / 1.1).min(1.0) } else { 0.0 };
+    let bar = Rect::new(22.0, 6.0, 26.0, 3.0);
+    draw_rectangle(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0, OUTLINE);
+    draw_rectangle(
+        bar.x,
+        bar.y,
+        (bar.w * fill).round(),
+        bar.h,
+        world::HAND_GLOW,
+    );
+    let me = vec2(40.0, y);
+    nail(art, ((time * 2.0) as u32) % 2, 0, me, false);
+    let kicked = ((ph - 1.7) / 0.5).clamp(0.0, 1.0);
+    let mouse = vec2(w - 44.0 + 40.0 * kicked, y);
+    if kicked < 1.0 || ph < 1.7 {
+        critter(art, Kind::FieldMouse, F::IDLE, mouse, true, WHITE);
+    }
+    let (from, seat) = (vec2(-14.0, y), vec2(58.0, y));
+    let hop = |k: f32| (k * std::f32::consts::PI).sin() * 16.0;
+    if (1.2..1.6).contains(&ph) {
+        let k = (ph - 1.2) / 0.4;
+        momo(art, F::CROUCH, from.lerp(seat, k), hop(k), false);
+    } else if (1.6..2.2).contains(&ph) {
+        momo(art, F::STRIKE, seat, 0.0, false);
+    } else if (2.2..2.7).contains(&ph) {
+        let k = (ph - 2.2) / 0.5;
+        momo(art, F::CROUCH, seat.lerp(from, k), hop(k), true);
     }
 }
 

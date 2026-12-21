@@ -145,6 +145,8 @@ pub enum Scenario {
     Ch2SusuTogether,
     /// 쪼개 치기(0421) 시험대.
     Ch2DotoTogether,
+    /// 배운 손(0471) 시험대: 동행 없이 손 칸이 가득 찬 채, 단단한 들쥐 여섯.
+    Ch2Hands,
     /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
     Ch2DaruHalf,
     /// 2장 M5: 다루가 막 꼬리를 내린 채(0374) — 첫 틱에 `beaver`가 끝나 W-7(물문)이 튼다.
@@ -231,7 +233,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 214] = [
+pub const LIST: [Entry; 215] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1641,6 +1643,13 @@ pub const LIST: [Entry; 214] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M9 배운 손: 부르기·가방에서 바꾸기(시험대)",
+        desc: "배운 손(0471)만 보는 시험대 — 땅은 둑 밑(`P`)을 빌렸고, 네 지역 주인을 다 푼 기록이라 모모·콩이·수수·도토의 손을 다 배웠다(처음엔 모모가 저절로 끼여 있다). 동행은 없고 손 칸이 가득. 특기를 누르면 필살기 대신 그 이웃이 화면 왼쪽 밖에서 훌쩍 뛰어와 제 몫을 한 번 하고 돌아간다: 모모 = 둘레를 한 줄로 차기, 콩이 = 굴러 가며 밀기, 수수 = 줄로 끌어와 뒤집기, 도토 = 큰 도토리가 떨어지며 부채꼴. 함께 치기보다 한 단 약하다(피해 1·닿는 거리 7할). 바꾸기: 일시정지 → 가방 → 맨 아랫줄(얼굴 넷)에서 확인 — 낀 것을 한 번 더 누르면 뺀다(그러면 평소 필살기). 손 칸은 맞히고 받아치면 다시 찬다(동행이 있을 때의 6할). 오른쪽 위 손 칸 왼쪽의 작은 얼굴이 지금 나올 이웃. 안내 탭 「배운 손」. 확인: 누가 왔는지 한눈에 읽히는지, 뛰어드는 0.3초가 답답하지 않은지, 필살기 대신 나가는 것이 억울하지 않은지, 얼굴 넷이 작은 칸에서 구별되는지.",
+        scenario: Scenario::Ch2Hands,
+        prep: Some(prep_c2_stone_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 다시 걷기: 언덕의 풀길",
         desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
         scenario: Scenario::Ch2Full(Some('1')),
@@ -2625,6 +2634,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
         Scenario::Ch2SusuTogether => ch2_susu_together(),
         Scenario::Ch2DotoTogether => ch2_doto_together(),
+        Scenario::Ch2Hands => ch2_hands(),
         Scenario::Ch2DaruHalf => ch2_daru_half(),
         Scenario::Ch2DaruGate => {
             let mut w = ch2_daru_half();
@@ -3237,6 +3247,36 @@ fn ch2_doto_together() -> World {
         e.leash = Some(crate::wild::Leash::new(pos, e.hp));
         w.enemies.push(e);
     }
+    w.hand.fill = 1.0;
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Hands`(0471, 시험대): 둑 밑 `P`에 혼자, 손 칸 가득. 둘레와 동쪽 줄에 체력을 올린 자는 들쥐 여섯 —
+/// 네 이웃의 손을 가방에서 바꿔 끼며 견준다.
+fn ch2_hands() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    let at = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    for d in [
+        vec2(36.0, 0.0),
+        vec2(56.0, -26.0),
+        vec2(56.0, 28.0),
+        vec2(76.0, 3.0),
+        vec2(104.0, -3.0),
+        vec2(-40.0, 0.0),
+    ] {
+        let pos = at + d;
+        let mut e = Enemy::new(Kind::FieldMouse, pos);
+        e.hp = 12;
+        e.max_hp = 12;
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    // 네 손을 천천히 견주는 자리라 다치지 않는다.
+    w.no_damage = true;
     w.hand.fill = 1.0;
     w.snap_cam();
     w

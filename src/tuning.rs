@@ -1781,6 +1781,19 @@ pub const TOGETHER_SPLIT_SPEED: f32 = 260.0;
 pub const TOGETHER_SPLIT_LEN: f32 = 104.0;
 pub const TOGETHER_SPLIT_R: f32 = 6.0;
 pub const TOGETHER_SPLIT_KNOCK: f32 = 170.0;
+/// 배운 손(S7b G1, 0471): 이웃이 뛰어와 닿기까지·돌아가기까지(초)·뛰어오르는 높이(px).
+pub const HELP_COME: f32 = 0.34;
+pub const HELP_GO: f32 = 0.42;
+pub const HELP_ARC: f32 = 26.0;
+/// 혼자 하는 제 몫은 같이 맞춘 것보다 한 단 약하다(피해는 작은 정수라 2 → 1, 굴러 가는 거리·줄·조각이 닿는 거리는 이만큼).
+pub const HELP_DMG: i32 = 1;
+pub const HELP_REACH: f32 = 0.7;
+/// 수수가 혼자 당기면 뒤집혀 있는 시간(둘이면 `TOGETHER_PULL_FLIP`).
+pub const HELP_FLIP: f32 = 1.2;
+/// 혼자 하는 것의 멈춤·흔들림(함께 치기의 몫).
+pub const HELP_FEEL: f32 = 0.6;
+/// 동행 없이 걸을 때 손 칸이 차는 몫 — 같이 걷는 편이 빠르다(가만히 있으면 차지 않는다). 박자 맞춘 타 아홉 남짓.
+pub const HAND_ALONE: f32 = 0.6;
 /// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 앉으러 가는 거리(같은 높이에서, 0378).
 pub const KONGI_PARK_R: f32 = 56.0;
 
