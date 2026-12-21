@@ -972,7 +972,8 @@ impl App {
                 (_, true) => s.hand_self,
                 _ => tr(hand.desc),
             };
-            let desc = ui::wrap(ui, text, desc_w, FONT_PX);
+            // 6px 덜(도감과 같다, 0089): 일본어 금칙이 앞 줄로 당긴 작은 글자가 판 끝에 닿았다.
+            let desc = ui::wrap(ui, text, desc_w - 6.0, FONT_PX);
             let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0));
             let mut y = y0 + 16.0;
             for l in desc.iter() {
