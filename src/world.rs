@@ -317,6 +317,8 @@ pub struct World {
     pub sowing: Option<crate::vines::Sowing>,
     /// 생태 조사(0428): 꺾어 든 엉킨 풀 포기(지도 글자 차례) — 기록에 남기지 않는다(나갔다 오면 다시 꺾는다).
     pub survey_hold: Option<usize>,
+    /// 여행자 셋의 짐(0470): 줄에서 풀어 든 짐(여행자 차례 비트) — 기록이 아니라 월드에만, 장소를 떠나면 짐은 줄에 다시 걸려 있다.
+    pub packs_held: u8,
     /// 이 월드에서 `GardenArrive`(G-1)를 냈다 · `Fact::Sown`을 냈다(한 번씩).
     pub garden_told: bool,
     /// 뜰 셋(0418): 이 월드에서 막 깨운 화단·끝낸 뜰의 비트 — 앱이 기록에 적기 전에 다시 알리지 않게(`yard_bits`).
@@ -546,6 +548,7 @@ impl World {
             vines: None,
             sowing: None,
             survey_hold: None,
+            packs_held: 0,
             garden_told: false,
             yard_seen: 0,
             cellar_found: 0,

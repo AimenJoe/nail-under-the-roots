@@ -235,11 +235,17 @@ impl Renderer {
             site_life(s.look, s.at, a, v.time);
             // 소문: 종이 가장자리의 쪽지와 물음표(자리는 아직 정해지지 않는다).
         }
-        for (i, _) in SITES.iter().enumerate() {
-            if lore.know[i] != Know::Rumor {
-                continue;
-            }
-            let n = atlas::rumor_note(i).round();
+        let known = SITES
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| lore.know[*i] == Know::Rumor)
+            .map(|(i, _)| atlas::rumor_note(i));
+        // 여행자 셋이 가려던 곳(0470).
+        let travelers = (0..crate::errands::PACK_COUNT)
+            .filter(|i| lore.packs & (1 << i) != 0)
+            .map(atlas::traveler_note);
+        for n in known.chain(travelers) {
+            let n = n.round();
             draw_rectangle(
                 n.x - 4.0,
                 n.y - 5.0,
