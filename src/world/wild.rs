@@ -914,6 +914,7 @@ impl World {
         }
         // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
         next.hand = self.hand;
+        next.learned_hand = self.learned_hand;
         // 바람 고개(0437)에서 건너온 이웃은 고개에 남는다(싸움의 동행 — 기록이 세운 것이 아니다).
         let joiner = self.pass.is_some() && !self.companion_lore;
         if matches!(way.to, wild::Spot::Region(_)) && !joiner {
@@ -1289,12 +1290,20 @@ impl World {
         // 동행 콩이(0378)는 들판의 사람으로 따로 서지 않는다 — 디딤돌 자리에 가 앉았을 때만 그 자리의 말린 콩이로.
         let kongi_walks = self.companion.is_some_and(|c| c.who == Who::Kongi);
         let seated = self.companion_seated();
+        let helping = self
+            .helper
+            .and_then(|h| crate::hands::HANDS.iter().find(|k| k.who == h.c.who))
+            .map(|k| k.folk);
         crate::lore::stands_at(site, &self.adv.lore)
             .filter_map(|(who, c)| {
                 if who == crate::lore::Folk::Kongi
                     && kongi_walks
                     && !(seated && c == crate::lore::KONGI_STEP)
                 {
+                    return None;
+                }
+                // 배운 손으로 달려와 있는 이웃(0471)은 그동안 제자리에 없다 — 둘로 보이지 않게.
+                if helping == Some(who) {
                     return None;
                 }
                 // 다루(0373)는 마당의 적으로 있는 동안(싸움·주저앉은 채) 사람으로 따로 서지 않는다.

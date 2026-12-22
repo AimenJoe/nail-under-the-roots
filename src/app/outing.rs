@@ -495,6 +495,7 @@ impl App {
             self.world.inv.pockets = pockets;
             self.world.refresh_stats();
         }
+        self.sync_hand();
         // 기록이 동행을 부르면 그 자리에 바로 선다 — 장면이 월드를 얼리는 동안에도 보이게(H-4의 모모, 0347).
         self.world.sync_companion();
         // 선반·방울 기둥이 막 섰으면(장면 끝에 기록이 바뀐다) 걸어서 지나가지 못하게(QA 0459).
@@ -505,6 +506,18 @@ impl App {
             .filter(|b| self.profile.flag(&crate::banter::key(b.id)))
             .map(|b| b.id)
             .collect();
+    }
+
+    /// 낀 배운 손(0471): 기록에서 월드로 — 지역이 풀리거나 가방에서 바꾸면 바로.
+    pub(super) fn sync_hand(&mut self) {
+        self.world.learned_hand = crate::hands::held(&self.profile, self.world.character)
+            .map(|i| crate::hands::HANDS[i].who);
+        // 새로 배웠으면 한 줄(장면이 끝난 뒤 월드가 돌 때 보인다).
+        let n = crate::hands::count(&self.profile);
+        if n > self.hands_known {
+            self.world.juice.toast = Some((|s| s.toast_hand, 4.0));
+        }
+        self.hands_known = n;
     }
 
     /// 동행 수다 한 마당이 끝났다(0357).

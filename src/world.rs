@@ -281,6 +281,9 @@ pub struct World {
     /// 지금 동행은 기록이 불러 세운 것인가(`sync_companion`) — 기록이 더는 부르지 않으면 물러난다(개발 줄이 손으로 세운 동행은 남는다).
     pub companion_lore: bool,
     pub hand: crate::wild::Hand,
+    /// 낀 배운 손(0471, `hands::held` — 앱이 기록에서 넣는다)과 지금 달려와 있는 그 이웃.
+    pub learned_hand: Option<Who>,
+    pub helper: Option<crate::wild::Helper>,
     /// 지키기 동안 처음 함께 치기를 띄웠다 — 차기가 끝나면 `GuardBeat::Together`를 낸다(0347).
     pub(crate) cheer_due: bool,
     /// 이 지역 지도의 전망 자리(P5, `atlas::VANTAGES`): (표시 자리, 지도에 보이게 될 자리). 서면 한 번 알리고 비운다.
@@ -525,6 +528,8 @@ impl World {
             companion: None,
             companion_lore: false,
             hand: crate::wild::Hand::default(),
+            learned_hand: None,
+            helper: None,
             cheer_due: false,
             vantage: None,
             camp_at: None,
@@ -692,6 +697,7 @@ impl World {
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
         self.tick_companion(dt, &mut deaths);
+        self.tick_helper(dt, &mut deaths);
         self.tick_tail(dt);
         // 들판의 것은 들판에서만 — 굴(0355)에 들어간 동안 들판의 지키기·굴 터·마루는 그대로 멈춰 있다.
         if self.adv.place == Place::Wild {
@@ -1890,6 +1896,9 @@ impl World {
         }
         for l in &mut self.loot {
             l.prev_pos = l.pos;
+        }
+        if let Some(h) = self.helper.as_mut() {
+            h.c.prev_pos = h.c.pos;
         }
         if let Some(n) = self.npc.as_mut() {
             n.prev_pos = n.pos;

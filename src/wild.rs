@@ -2865,6 +2865,52 @@ impl Companion {
     }
 }
 
+/// 달려온 이웃(배운 손, 0471): 곁에 없는 이웃이 화면 밖(또는 서 있던 자리)에서 훌쩍 뛰어와 제 몫을 한 번 하고 돌아간다.
+/// 동행의 몸(`Companion`)을 그대로 쓴다 — 맞지 않고, 노려지지 않고, 쓰러지지 않는다. 뛰어오르는 호라 벽·허공·물을 넘는다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Helper {
+    pub c: Companion,
+    pub step: HelpStep,
+    /// 뛰어오기·돌아가기의 흐른 시간.
+    pub t: f32,
+    /// 돌아가기 시작한 자리.
+    pub from: Vec2,
+    /// 온 자리(돌아갈 자리).
+    pub home: Vec2,
+    /// 이 지도에 서 있던 자리에서 왔다(그 자리로 돌아간다) — 아니면 화면 밖.
+    pub stood: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HelpStep {
+    Come,
+    Act,
+    Go,
+}
+
+impl Helper {
+    pub fn new(who: crate::world::Who, home: Vec2, stood: bool) -> Self {
+        Self {
+            c: Companion::new(who, home),
+            step: HelpStep::Come,
+            t: 0.0,
+            from: home,
+            home,
+            stood,
+        }
+    }
+
+    /// 뛰어오르는 높이(px).
+    pub fn height(&self) -> f32 {
+        let secs = match self.step {
+            HelpStep::Come => t::HELP_COME,
+            HelpStep::Go => t::HELP_GO,
+            HelpStep::Act => return 0.0,
+        };
+        ((self.t / secs).clamp(0.0, 1.0) * std::f32::consts::PI).sin() * t::HELP_ARC
+    }
+}
+
 /// 맞잡은 손 칸(T3, HUD 필살 게이지 곁): 박자 맞춘 타·받아치기로 찬다. 가득 차면 동행 곁에서 특기 버튼으로 함께 치기.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Hand {

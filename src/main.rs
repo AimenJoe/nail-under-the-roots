@@ -37,6 +37,7 @@ mod equipment;
 mod errands;
 mod field;
 mod garden;
+mod hands;
 mod heights;
 mod help;
 mod i18n;

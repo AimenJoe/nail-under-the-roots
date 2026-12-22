@@ -355,6 +355,9 @@ pub(super) fn draw_grass_row(w: &World, cx: i32, cy: i32, row: u8) {
     if let Some(c) = &w.companion {
         bodies.push((c.pos, (c.pos - c.prev_pos).length_squared() > 0.01));
     }
+    if let Some(h) = w.helper.filter(|h| h.height() < 4.0) {
+        bodies.push((h.c.pos, true));
+    }
     bodies.retain(|(p, _)| (p.y - base).abs() < 20.0 && (p.x - x0 - 8.0).abs() < 28.0);
     for i in 0..8 {
         let h = hash(cx, cy, row as i32 * 8 + i);
@@ -2132,10 +2135,17 @@ fn draw_breeze(w: &World, cam: Vec2) {
 }
 
 /// 2장 T3 동행: 몸(돌아온 모습 줄)과, 손 칸이 가득할 때 머리 위의 표시 — 곁(함께 치기를 열 수 있는 거리)이면 또렷이 뛰고,
-/// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다.
-pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, alpha: f32) {
+/// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다. `hop`이 있으면 달려온 이웃(배운 손, 0471) — 그만큼
+/// 떠서 그리고 머리 위 표시는 없다.
+pub(super) fn draw_companion(
+    art: &Art,
+    w: &World,
+    c: &crate::wild::Companion,
+    hop: Option<f32>,
+    alpha: f32,
+) {
     // 디딤돌 자리에 앉은 콩이는 들판의 사람(말린 콩이)으로 그린다(0378).
-    if w.companion_seated() {
+    if hop.is_none() && w.companion_seated() {
         return;
     }
     let q = lerp(c.prev_pos, c.pos, alpha);
@@ -2145,7 +2155,7 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         -2.0
     } else {
         0.0
-    };
+    } - hop.unwrap_or(0.0).round();
     let row = match c.who {
         world::Who::Momo => art::MOMO_BLOOM_ROW,
         world::Who::Doto => art::DOTO_ROW + 1,
@@ -2188,7 +2198,10 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         .flatten();
     match kongi.and_then(|f| art.critter(f, row)) {
         Some(cell) => {
-            let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
+            let feet = vec2(
+                q.x,
+                (q.y - 9.0).round() + art::CRITTER_FOOT - hop.unwrap_or(0.0).round(),
+            );
             cell.draw(feet, Vec2::ONE, c.face_left, WHITE);
         }
         None => super::actors::draw_critter_at(
@@ -2200,7 +2213,7 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
             w.time,
         ),
     }
-    if w.hand.full() {
+    if hop.is_none() && w.hand.full() {
         let near = c.beside(w.player.pos);
         let bob = if near {
             (w.time * 6.0).sin().abs() * -2.0
