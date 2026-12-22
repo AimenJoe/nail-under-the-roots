@@ -2005,7 +2005,7 @@ pub static PT_BR: Strings = Strings {
     water9_6: "Foram até a beira d'água? Ho ho. Essa expedição só cresce.",
     c2_water_kongi: "A represa tá inteira. Eu vi. A comporta fecha bem e abre bem. …O som da nascente não mudou um pouquinho?",
     h_sluice: "Travas das comportas",
-    h_sluice_d: "Bata numa trava de madeira e a água da estaca da mesma cor muda. Depois da ondulação, vazia dá pra andar, cheia bloqueia. Quem estiver na água que sobe é empurrado pra terra seca.",
+    h_sluice_d: "Bata numa trava de madeira e a água da estaca com a mesma marca muda. Seta para cima: enchendo. Para baixo: esvaziando. Depois da ondulação, vazia dá pra andar, cheia bloqueia. Quem estiver na água que sobe é empurrado pra terra seca.",
     h_longhorn: "As costas do serra-pau",
     h_longhorn_d: "O serra-pau te dá uma cabeçada e te empurra umas três casas — na ponta de um galho, você cai. Ele vira devagar: dê a volta e acerte as costas dele para causar o dobro de dano. Ele também mostra as costas enquanto recupera o fôlego depois da investida.",
     h_snare: "Armadilhas de cipó",

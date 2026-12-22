@@ -2382,25 +2382,13 @@ fn pic_sluice(c: PicCtx) {
             }
         }
     }
-    // 같은 빛깔 말뚝 둘(물속 하나 · 빗장 곁 하나).
-    let latch = vec2(bx - 22.0, top + 14.0);
-    for at in [vec2(bx + 3.0, top + 12.0), latch + vec2(12.0, 2.0)] {
-        if !crate::art::draw_water_art(crate::art::WATER_STAKE[0], at, false, WHITE) {
-            draw_rectangle(
-                at.x - 1.0,
-                at.y - 14.0,
-                3.0,
-                14.0,
-                Color::new(0.38, 0.27, 0.17, 1.0),
-            );
-            draw_rectangle(
-                at.x - 1.0,
-                at.y - 12.0,
-                3.0,
-                2.0,
-                Color::new(0.89, 0.52, 0.20, 1.0),
-            );
-        }
+    // 물과 물목의 표지 · 오르는/내리는 화살표는 실제 들판과 같은 그림.
+    let latch = vec2(bx - 22.0, top + 19.0);
+    for at in [vec2(bx + 3.0, top + 21.0), latch + vec2(12.0, 2.0)] {
+        super::wild::draw_stake(at, 3);
+    }
+    if (1.2..3.2).contains(&ph) || ph >= 5.0 {
+        super::wild::draw_sluice_arrow(latch - vec2(0.0, 19.0), ph >= 5.0);
     }
     let shut = !(1.2..5.0).contains(&ph);
     let frame = if shut {

@@ -3675,7 +3675,7 @@ pub struct Basin {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Latch {
     pub at: Vec2,
-    /// 맡은 묶음(`Sluices::basins` 번호) — 같은 빛깔 말뚝(`art::WATER_STAKE[basin % 3]`).
+    /// 맡은 묶음(`Sluices::basins` 번호) — 물과 물목의 같은 표지(`render::wild::stakes`).
     pub basin: usize,
     /// 마지막으로 친 스윙 번호(한 스윙은 한 번만).
     pub last: u32,

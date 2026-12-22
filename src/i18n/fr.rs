@@ -2005,7 +2005,7 @@ pub static FR: Strings = Strings {
     water9_6: "Jusqu'au bord de l'eau, hein ? Ho ho. Elle s'allonge, cette expédition.",
     c2_water_kongi: "La digue tient bon. Je l'ai vue. La porte ferme bien et s'ouvre bien. …Le bruit de la source a un peu changé, non ?",
     h_sluice: "Loquets d'écluse",
-    h_sluice_d: "Frappe un loquet en bois et l'eau du piquet de même couleur change. Après les rides, vidée on y marche, pleine elle bloque. Dans l'eau qui monte, tu es poussé vers le sec.",
+    h_sluice_d: "Frappe un loquet en bois et l'eau du piquet au même motif change. La flèche vers le haut indique que l’eau monte, et vers le bas qu’elle baisse. Après les rides, vidée on y marche, pleine elle bloque. Dans l'eau qui monte, tu es poussé vers le sec.",
     h_longhorn: "Le dos du longicorne",
     h_longhorn_d: "D'un coup de tête, le longicorne te repousse d'environ trois cases — au bout d'une branche, tu tombes. Il se retourne lentement : contourne-le et frappe son dos pour doubler les dégâts. Il montre aussi son dos quand il reprend son souffle après une charge.",
     h_snare: "Pièges de lianes",

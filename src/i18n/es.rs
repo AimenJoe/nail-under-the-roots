@@ -2005,7 +2005,7 @@ pub static ES: Strings = Strings {
     water9_6: "¿Hasta la orilla del agua, dices? Jo, jo. La expedición se alarga.",
     c2_water_kongi: "El dique está bien. Lo vi. La compuerta cierra bien y abre bien. …¿No suena un poco distinto el manantial?",
     h_sluice: "Pestillos de compuerta",
-    h_sluice_d: "Golpea un pestillo de madera y cambia el agua de la estaca del mismo color. Tras la onda, vacía se camina y llena bloquea. Si estás en el agua que sube, te empuja a tierra seca.",
+    h_sluice_d: "Golpea un pestillo de madera y cambia el agua de la estaca con la misma marca. La flecha hacia arriba indica que sube; hacia abajo, que baja. Tras la onda, vacía se camina y llena bloquea. Si estás en el agua que sube, te empuja a tierra seca.",
     h_longhorn: "La espalda del longicornio",
     h_longhorn_d: "El longicornio te embiste y te empuja unas tres casillas; al final de una rama, te caes. Gira despacio: rodéalo y golpéale la espalda para hacer el doble de daño. También muestra la espalda mientras recupera el aliento tras embestir.",
     h_snare: "Trampas de enredadera",

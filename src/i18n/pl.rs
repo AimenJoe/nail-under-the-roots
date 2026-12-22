@@ -2005,7 +2005,7 @@ pub static PL: Strings = Strings {
     water9_6: "Aż nad wodę? Ho, ho. Ta wyprawa ciągle się wydłuża.",
     c2_water_kongi: "Tama jest cała. Widziałem. Brama dobrze się zamyka i dobrze otwiera. …Źródło brzmi jakby trochę inaczej, co?",
     h_sluice: "Zasuwy śluz",
-    h_sluice_d: "Uderz w drewnianą zasuwę, a woda przy palu tego samego koloru się zmieni. Po zmarszczkach: spuszczona — można przejść, pełna — blokuje. Z wzbierającej wody wypchnie cię na suche.",
+    h_sluice_d: "Uderz w drewnianą zasuwę, a woda przy palu z takim samym znakiem się zmieni. Strzałka w górę oznacza napełnianie, w dół — odpływ. Po zmarszczkach: spuszczona — można przejść, pełna — blokuje. Z wzbierającej wody wypchnie cię na suche.",
     h_longhorn: "Grzbiet kózki",
     h_longhorn_d: "Kózka taranuje cię głową i odpycha o jakieś trzy pola — na końcu gałęzi spadasz. Obraca się powoli: obejdź ją bokiem i uderz w grzbiet, a zadasz podwójne obrażenia. Grzbiet pokazuje też, gdy łapie oddech po szarży.",
     h_snare: "Pnączowe sidła",

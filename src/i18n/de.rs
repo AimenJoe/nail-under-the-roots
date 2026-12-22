@@ -2005,7 +2005,7 @@ pub static DE: Strings = Strings {
     water9_6: "Bis ans Wasser, sagst du? Ho ho. Die Expedition wird immer länger.",
     c2_water_kongi: "Der Damm ist heil. Hab ich gesehen. Das Tor geht gut zu und gut auf. … Klingt die Quelle nicht ein bisschen anders?",
     h_sluice: "Schleusenriegel",
-    h_sluice_d: "Schlag auf einen Holzriegel, und das Wasser am gleichfarbigen Pfahl wechselt. Nach dem Kräuseln: leer kann man gehen, voll sperrt es. Wer im steigenden Wasser steht, wird aufs Trockene geschoben.",
+    h_sluice_d: "Schlag auf einen Holzriegel, und das Wasser am Pfahl mit demselben Zeichen wechselt. Ein Pfeil nach oben heißt: Das Wasser steigt. Nach unten: Es sinkt. Nach dem Kräuseln: leer kann man gehen, voll sperrt es. Wer im steigenden Wasser steht, wird aufs Trockene geschoben.",
     h_longhorn: "Der Rücken des Bockkäfers",
     h_longhorn_d: "Der Bockkäfer rammt dich etwa drei Felder weit — am Ende eines Asts fällst du hinunter. Er dreht sich langsam: Geh seitlich herum und triff seinen Rücken für doppelten Schaden. Auch beim Verschnaufen nach dem Rammen zeigt er dir den Rücken.",
     h_snare: "Rankenfallen",

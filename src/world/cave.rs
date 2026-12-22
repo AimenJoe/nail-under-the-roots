@@ -558,4 +558,61 @@ mod tests {
         clear_end_room(&mut w);
         assert!(w.burrow_hole().is_none());
     }
+    /// 2장의 실제 굴 입구와 생성기를 밟되 전투를 흉내 내지 않는 완료 수입 추정.
+    /// 물건으로 차는 상자는 반딧불로 셈하지 않는다. 보물·샛길에서 빠뜨린 것은 포함하지 않는다.
+    #[test]
+    #[ignore]
+    fn chapter_two_cave_economy_probe() {
+        const RUNS: u64 = 48;
+        for (name, region) in [
+            ("hill", crate::wild::HILL_FULL),
+            ("water", crate::wild::WATERWOOD),
+            ("canopy", crate::wild::CANOPY_ROOT),
+            ("garden", crate::wild::GARDEN),
+        ] {
+            let mut rows = Vec::new();
+            for seed in 0..RUNS {
+                let mut w = World::wild(region, None);
+                // 같은 표본을 다시 만들 수 있게 실제 굴 생성에 들어가는 시드를 고정한다.
+                w.adv.seed = 13 + seed * 7919;
+                w.build_cave();
+                let d = w.adv.dungeon.as_ref().expect("굴 어귀가 있는 지도");
+                let mut glow = 0.0;
+                for r in &d.rooms {
+                    let enemies = r.enemies.iter().map(|e| (e.0, 1.0));
+                    let reserve = r.reserve.iter().flatten().map(|e| {
+                        (
+                            e.0,
+                            if r.encounter == crate::dungeon::Encounter::Hold {
+                                0.7
+                            } else {
+                                1.0
+                            },
+                        )
+                    });
+                    for (kind, weight) in enemies.chain(reserve) {
+                        let (lo, hi) = crate::loot::glowbugs_for(kind);
+                        glow += (lo + hi) as f32 / 2.0 * crate::tuning::KILL_LOOT_KEEP * weight;
+                    }
+                    if r.bounty == Some(crate::dungeon::Bounty::Glowbugs) {
+                        glow += crate::tuning::BOUNTY_GLOWBUGS as f32;
+                    }
+                    if r.nook.is_some() {
+                        glow += crate::tuning::PASSAGE_GLOWBUGS as f32;
+                    }
+                }
+                rows.push(glow);
+            }
+            rows.sort_by(f32::total_cmp);
+            println!(
+                "{name}: {} seeds, mean {:.1}, median {:.1}, p90 {:.1}; lamp {}/{}",
+                rows.len(),
+                rows.iter().sum::<f32>() / rows.len() as f32,
+                rows[rows.len() / 2],
+                rows[rows.len() * 9 / 10],
+                crate::road_lamps::cost(0).unwrap(),
+                crate::road_lamps::cost(1).unwrap(),
+            );
+        }
+    }
 }
