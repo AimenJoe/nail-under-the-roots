@@ -296,6 +296,10 @@ pub fn warden_end(w: &World) -> Cutscene {
                 secs: 0.8,
             }),
             Beat::Do(Step::Wait(0.6)),
+            // 주인의 것(0412): 줄을 걸던 이가 남은 줄을 건넨다 — 줄 타래(0476).
+            n(|s| s.warden_skein_n),
+            s(Speaker::Warden, N, |s| s.warden_skein),
+            Beat::Do(Step::GiveCharm(crate::equipment::ROPE_SKEIN)),
             pan(None, 1.0),
         ],
     )

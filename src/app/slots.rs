@@ -5,13 +5,36 @@
 use macroquad::prelude::*;
 
 use super::{App, Hit, Scene};
-use crate::i18n::{self, fill};
+use crate::i18n::{self, fill, Strings};
 use crate::input::{Actions, Verb};
 use crate::profile::{self, Profile, SLOTS};
+use crate::suspend::RunSave;
 use crate::ui::{self, Ui, FONT_PX};
 
 /// 단추가 내려앉아 있는 시간(초, 단추감 0157). 이 동안은 입력을 받지 않고, 끝나면 그 일을 한다.
 const SLOT_PRESS: f64 = 0.12;
+
+/// 이어하기에 쓰는 원본은 단추를 눌렀을 때 다시 읽고, 그리는 데에는 자리만 기억한다.
+#[derive(Clone, Copy)]
+pub(super) enum RunSummary {
+    Camp(u32),
+    Outing(u32),
+}
+
+impl RunSummary {
+    fn of(r: &RunSave) -> Self {
+        r.outing
+            .map_or(Self::Camp(r.stage), |(region, ..)| Self::Outing(region))
+    }
+
+    fn text(self, s: &Strings, runs: u32) -> Option<String> {
+        match self {
+            Self::Camp(stage) => Some(fill(s.slot_resting, &[&stage, &runs])),
+            Self::Outing(region) => crate::atlas::region_name(region as usize)
+                .map(|name| fill(s.slot_outing, &[&name(s), &runs])),
+        }
+    }
+}
 
 impl App {
     /// 슬롯마다 비었나(타이틀 줄 고르기). 지금 슬롯은 메모리의 기록, 나머지는 읽어 둔 것.
@@ -25,6 +48,12 @@ impl App {
 
     pub(super) fn refresh_slots(&mut self) {
         self.slot_cache = (0..SLOTS).map(profile::load_slot).collect();
+        self.slot_run_cache = std::array::from_fn(|i| {
+            if !self.slot_filled(i) {
+                return None;
+            }
+            self.slot_run(i).as_ref().map(RunSummary::of)
+        });
     }
 
     /// `load`: 이어하기로 열었나(false = 시작하기).
@@ -246,23 +275,9 @@ impl App {
                 } else {
                     &self.slot_cache[i]
                 };
-                match self.slot_run(i) {
-                    // 쉼터에서 쉬던 런이 있으면 그것을 먼저 보여 준다(이어하기가 거기로 간다, 0080).
-                    // 2장 나들이는 쉼터 번호 대신 지도 자리의 이름(0474).
-                    Some(crate::suspend::RunSave {
-                        outing: Some((region, ..)),
-                        ..
-                    }) => {
-                        let name = crate::atlas::site_of_region(region as usize)
-                            .map_or("", |k| i18n::tr(crate::atlas::SITES[k].name));
-                        fill(s.slot_outing, &[&name, &p.count(crate::profile::key::RUNS)])
-                    }
-                    Some(r) => fill(
-                        s.slot_resting,
-                        &[&r.stage, &p.count(crate::profile::key::RUNS)],
-                    ),
-                    None => slot_summary(p),
-                }
+                self.slot_run_cache[i]
+                    .and_then(|r| r.text(s, p.count(crate::profile::key::RUNS)))
+                    .unwrap_or_else(|| slot_summary(p))
             } else {
                 s.slot_empty.to_string()
             };
@@ -324,4 +339,41 @@ fn slot_summary(p: &Profile) -> String {
         .map(|d| p.count(&key::clears(d.id)))
         .sum();
     fill(s.slot_summary, &[&deepest, &clears, &p.count(key::RUNS)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn continue_summary_distinguishes_camp_outing_and_unknown_regions() {
+        let s = i18n::Lang::Ko.strings();
+        let r = RunSave {
+            stage: 2,
+            ..RunSave::default()
+        };
+        assert_eq!(
+            RunSummary::of(&r).text(s, 3).as_deref(),
+            Some("쉼터 2에서 쉬는 중 · 모험 3번")
+        );
+        for (region, site) in [
+            (crate::wild::TRAILHEAD, crate::atlas::HEAD),
+            (crate::wild::FERRY, crate::atlas::WATER),
+            (crate::wild::CANOPY_ROOT, crate::atlas::CANOPY),
+            (crate::wild::GARDEN, crate::atlas::GARDEN),
+        ] {
+            let r = RunSave {
+                outing: Some((region as u32, 12, 34)),
+                ..r.clone()
+            };
+            for lang in i18n::Lang::ALL {
+                let s = lang.strings();
+                let name = (crate::atlas::SITES[site].name)(s);
+                let text = RunSummary::of(&r).text(s, 3).unwrap();
+                assert!(text.contains(name) && text.contains('3'));
+                assert_ne!(Some(text), RunSummary::Camp(r.stage).text(s, 3));
+            }
+        }
+        assert!(RunSummary::Outing(u32::MAX).text(s, 3).is_none());
+    }
 }

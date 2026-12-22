@@ -3097,7 +3097,7 @@ mod owner_charm_tests {
     #[test]
     fn keeper_end_scenes_hand_over_their_charm() {
         use crate::equipment::{
-            BEAVER_TOOTH, JAY_FEATHER, MAGPIE_RING, OWNER_CHARMS, STORK_FEATHER,
+            BEAVER_TOOTH, JAY_FEATHER, MAGPIE_RING, OWNER_CHARMS, ROPE_SKEIN, STORK_FEATHER,
         };
         let w = World::wild(crate::wild::BOUGHS, Some('1'));
         for (id, c) in [
@@ -3105,12 +3105,19 @@ mod owner_charm_tests {
             ("beaver", water::gate(&w)),
             ("magpie", canopy::magpie_bargain(&w)),
             ("jay", garden::jay_end(&w)),
+            ("warden", beyond::warden_end(&w)),
         ] {
             let want = OWNER_CHARMS.iter().find(|(v, _)| *v == id).unwrap().1;
             assert_eq!(charms_given(&c), vec![want], "{id}");
         }
         assert_eq!(
-            [STORK_FEATHER, BEAVER_TOOTH, MAGPIE_RING, JAY_FEATHER],
+            [
+                STORK_FEATHER,
+                BEAVER_TOOTH,
+                MAGPIE_RING,
+                JAY_FEATHER,
+                ROPE_SKEIN
+            ],
             OWNER_CHARMS.map(|(_, c)| c)
         );
     }

@@ -2271,8 +2271,7 @@ pub(super) fn draw_companion(
             w.time,
         ),
     }
-    if hop.is_none() && w.hand.full() {
-        let near = c.beside(w.player.pos);
+    if let Some(near) = hop.is_none().then(|| w.companion_hand_marker()).flatten() {
         let bob = if near {
             (w.time * 6.0).sin().abs() * -2.0
         } else {

@@ -1059,10 +1059,12 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, art: Option<&Art>, left_fade: 
     }
     // 2장 T3 맞잡은 손 칸(SP 판 아래, 동행이 있거나 배운 손을 꼈을 때만): 박자 맞춘 타·받아치기로 찬다. 가득이면 복숭아빛이
     // 숨 쉰다 — 동행 곁에서 특기 버튼이 함께 치기(머리 위 표시는 `render/wild.rs draw_companion`), 아니면 낀 이웃이 온다.
-    // 왼쪽의 작은 얼굴이 지금 나올 이다(0471 — 가득 차기 전엔 어둡게).
-    if let Some(who) = w.hand_face() {
-        if let Some((tex, src)) = art.and_then(|a| a.hand_face(who)) {
-            let lit = w.hand.full() || w.helper.is_some();
+    // 왼쪽의 작은 얼굴이 지금 나올 이다(0471 — 가득 차기 전엔 어둡게, 쓸 수 없으면 얼굴 없이 칸만).
+    if w.hand_gauge_visible() {
+        let who = w.hand_face();
+        let ready = w.hand.full() && who.is_some();
+        if let Some((tex, src)) = who.and_then(|who| art.and_then(|a| a.hand_face(who))) {
+            let lit = ready;
             let r = Rect::new(x - 20.0, 8.0, 16.0, 16.0);
             ui.rect(r, frame);
             ui.rect(Rect::new(r.x + 1.0, r.y + 1.0, 14.0, 14.0), dark);
@@ -1081,7 +1083,6 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, art: Option<&Art>, left_fade: 
         hud_plate(ui, Rect::new(x - 3.0, 15.0, bw + 6.0, 8.0));
         ui.rect(Rect::new(x - 1.0, 16.0, bw + 2.0, 5.0), frame);
         ui.rect(Rect::new(x, 17.0, bw, 3.0), dark);
-        let ready = w.hand.full();
         let col = if ready && ((w.time * 6.0) as i32) % 2 == 0 {
             WHITE
         } else {

@@ -414,7 +414,8 @@ impl World {
             self.player.slow = true;
             self.player.web_stick = self.player.web_stick.max(t::SLIME_STICK);
         }
-        if self.room.webs.is_empty() {
+        // 줄 타래(0476)를 끼면 실이 발에 붙지 않는다(곁의 작은 거미도 모른다).
+        if self.room.webs.is_empty() || self.player.stats.untied {
             return;
         }
         let pp = self.player.pos;
