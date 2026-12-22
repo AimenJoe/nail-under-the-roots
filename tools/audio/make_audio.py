@@ -108,6 +108,9 @@ OGA_MUSIC = [
     ("ch2_garden", "yellow-flowers-and-tall-mossy-trees", "flora.ogg"),
     ("ch2_ridge", "icy-heights", "theme-loop.ogg"),
 ]
+# 원본 끝의 빈 소리를 잘라 고리가 바로 이어지게 한다: 이름 → (초, 줄이는 초).
+# ch2_water 원본은 165.5초 — 여음이 160초에 −60dB 아래로 잦아들고 그 뒤 5.5초는 들리지 않는다.
+OGA_CUT = {"ch2_water": (160.0, 0.3)}
 # 환경음(음악 밑에 깔린다, 모노): (게임 이름, slug, 파일, 모양). "loop" = 그대로 고리,
 # "scatter" = 3초 새소리 조각을 AMB_BED초 바탕 위 `SCATTER` 자리에 흩어 둔다(3초마다 같은 소리가 되풀이되지 않게).
 OGA_AMB = [
@@ -261,6 +264,9 @@ def make_oga(oga, only=()):
     for name, slug, f in OGA_MUSIC:
         if pick(name):
             a = decode(oga_path(oga, slug, f), 2)
+            if name in OGA_CUT:
+                end, out = OGA_CUT[name]
+                a = fade_edges(a[: int(SR * end)], 0, out * 1000)
             encode_music(name, acoustic_level(a), f)
     for name, slug, f, shape in OGA_AMB:
         if not pick(name):
