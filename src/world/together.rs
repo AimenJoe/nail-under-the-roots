@@ -12,39 +12,75 @@ pub const HAND_GLOW: Color = Color::new(1.0, 0.78, 0.55, 1.0);
 /// 쪼개 치기의 열매 껍질 빛(도토리 갈색 — 그림과 튀는 조각이 같이 쓴다).
 pub const NUT_SHELL: Color = Color::new(0.66, 0.42, 0.2, 1.0);
 
+/// 손 칸을 쓸 수 있을 때 버튼과 HUD가 고르는 같은 대상.
+enum HandTarget {
+    Together(Who),
+    Call(Who),
+}
+
 impl World {
+    fn hand_busy(&self) -> bool {
+        self.companion.is_some_and(|c| c.busy())
+            || self
+                .helper
+                .is_some_and(|h| h.step == crate::wild::HelpStep::Come)
+    }
+
+    fn can_use_hand(&self) -> bool {
+        self.player.is_alive()
+            && self.player.on_foot()
+            && !self.aboard
+            && !self.wants_free()
+            && !self.hand_busy()
+    }
+
+    fn hand_target(&self) -> Option<HandTarget> {
+        if !self.can_use_hand() {
+            return None;
+        }
+        self.companion
+            .filter(|c| c.beside(self.player.pos) && !self.companion_seated())
+            .map(|c| HandTarget::Together(c.who))
+            .or_else(|| self.callable().map(HandTarget::Call))
+    }
+
+    /// 머리 위 두 손 표시: 실제로 쓸 수 있으면 곁에서 또렷이, 먼 동행은 다가오라는 옅은 표시.
+    pub fn companion_hand_marker(&self) -> Option<bool> {
+        let c = self.companion.as_ref()?;
+        (self.hand.full() && self.can_use_hand() && !self.companion_seated())
+            .then(|| c.beside(self.player.pos))
+    }
+
     /// 플레이어 틱 전: 손 칸이 가득할 때 특기를 누르면 — 동행 곁이면 함께 치기, 아니면 낀 배운 손(0471)의 이웃이 달려온다.
     /// 이번 틱의 특기 입력은 먹는다(평소 필살기가 같이 나가지 않게). 둘 다 아니면 아무것도 하지 않는다(평소 필살기).
     pub(super) fn together_press(&mut self, a: &Actions) -> Option<Actions> {
-        if !a.special {
+        // 줄에 묶였을 때는 곁에 동행이 있어도 먼저 평소 필살기로 줄을 끊는다.
+        if !a.special || self.wants_free() {
             return None;
         }
-        // 함께 치기 한가운데·막 부른 참: 한 프레임에 로직이 두 번 돌면 같은 누름이 다시 온다 — 평소 필살기로 새지 않게 먹는다.
-        let again = self.companion.is_some_and(|c| c.busy())
-            || self
-                .helper
-                .is_some_and(|h| h.step == crate::wild::HelpStep::Come);
-        if !again {
-            if !self.hand.full() || !self.player.is_alive() || !self.player.on_foot() || self.aboard
-            {
+        // 함께 치기 한가운데·막 부른 참: 같은 누름이 다시 와도 평소 필살기로 새지 않게 먹는다.
+        if !self.hand_busy() {
+            if !self.hand.full() {
                 return None;
             }
             let p = self.player.pos;
             let f = self.player.facing.normalize_or(vec2(1.0, 0.0));
-            let beside = self.companion.filter(|c| c.beside(p));
-            if let Some(mut c) = beside.filter(|_| !self.companion_seated()) {
-                self.hand.fill = 0.0;
-                self.begin_move(&mut c, p, f, false);
-                self.companion = Some(c);
-                self.note_cheer();
-            } else {
-                let who = self.callable().filter(|_| !self.wants_free())?;
-                self.hand.fill = 0.0;
-                let stand = self.help_stand(who, p);
-                let home = stand.unwrap_or_else(|| self.help_edge(p, f.x >= 0.0));
-                self.helper = Some(crate::wild::Helper::new(who, home, stand.is_some()));
-                self.juice.audio.play(sfx::Id::Dodge);
-                self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
+            match self.hand_target()? {
+                HandTarget::Together(_) => {
+                    let mut c = self.companion?;
+                    self.hand.fill = 0.0;
+                    self.begin_move(&mut c, p, f, false);
+                    self.companion = Some(c);
+                    self.note_cheer();
+                }
+                HandTarget::Call(who) => {
+                    self.hand.fill = 0.0;
+                    let stand = self.help_stand(who, p);
+                    let home = stand.unwrap_or_else(|| self.help_edge(p, f.x >= 0.0));
+                    self.helper = Some(crate::wild::Helper::new(who, home, stand.is_some()));
+                    self.juice.audio.play(sfx::Id::Dodge);
+                    self.juice.fx.push(ring(p, 3.0, 18.0, 0.2, HAND_GLOW));
+                }
             }
         }
         let mut a = *a;
@@ -73,14 +109,16 @@ impl World {
         self.helper.is_some() || self.callable().is_some()
     }
 
-    /// 지금 특기를 누르면 나올 이(HUD의 작은 얼굴, S7b G1 "나온다"): 동행 곁이면 동행, 아니면 낀 이웃, 그도 없으면 동행.
+    /// 손을 쓸 수 없는 순간에도 모아 둔 양은 보여 준다(예: 동행과 떨어져 있음).
+    pub fn hand_gauge_visible(&self) -> bool {
+        self.companion.is_some() || self.holds_hand()
+    }
+
+    /// 지금 조건에서 칸이 가득 차면 나올 얼굴. 기다리는 동행이나 이미 온 이웃은 예고하지 않는다.
     pub fn hand_face(&self) -> Option<Who> {
-        let c = self.companion.as_ref();
-        c.filter(|c| c.beside(self.player.pos))
-            .map(|c| c.who)
-            .or_else(|| self.callable())
-            .or(self.helper.map(|h| h.c.who))
-            .or(c.map(|c| c.who))
+        self.hand_target().map(|target| match target {
+            HandTarget::Together(who) | HandTarget::Call(who) => who,
+        })
     }
 
     /// 줄에 발이 묶였고 필살기가 찼다: 필살기는 묶인 것을 끊는 손이다(0422·0434) — 그때는 이웃이 가로채지 않는다.

@@ -7041,6 +7041,9 @@ fn a_learned_hand_yields_to_the_companion_and_the_cut() {
     let post = Companion::post(w.player.pos, vec2(1.0, 0.0));
     w.companion = Some(Companion::new(Who::Momo, post + vec2(-60.0, 0.0)));
     assert!(w.callable().is_none());
+    assert!(w.hand_gauge_visible());
+    assert_eq!(w.hand_face(), None, "먼 동행이 온다고 표시하지 않는다");
+    assert_eq!(w.companion_hand_marker(), Some(false));
     // 다른 동행 곁이면 함께 치기, 멀면 낀 이웃 — HUD의 얼굴도 그대로.
     w.companion = Some(Companion::new(Who::Susu, post));
     assert_eq!(w.hand_face(), Some(Who::Susu));
@@ -7049,17 +7052,30 @@ fn a_learned_hand_yields_to_the_companion_and_the_cut() {
     w.companion.as_mut().unwrap().pos = post;
     w.tick(&special());
     assert!(w.helper.is_none() && w.companion.unwrap().pull.is_some());
-    // 떠내려가는 배.
-    let mut w = World::wild(crate::wild::DRIFT, None);
-    w.learned_hand = Some(Who::Momo);
-    w.companion = None;
-    assert!(w.callable().is_none());
-    // 묶였다: 필살기가 줄을 끊는다.
-    let mut w = with_hand(Who::Momo, &[]);
-    w.player.bound = 1.0;
-    w.tick(&special());
-    w.tick(&Actions::default());
-    assert!(w.helper.is_none() && w.player.bound <= 0.0);
+    // 움직이는 싸움터에는 배운 손이 못 온다 — 표시도 없고 필살기 입력도 가로채지 않는다.
+    for region in [crate::wild::DRIFT, crate::wild::LIFT] {
+        let mut w = World::wild(region, None);
+        w.learned_hand = Some(Who::Momo);
+        w.hand.fill = 1.0;
+        w.companion = None;
+        assert_eq!(w.hand_face(), None);
+        assert!(w.together_press(&special()).is_none() && w.hand.full());
+    }
+    // 묶였다: 가까운 동행보다도 필살기가 먼저 줄을 끊는다.
+    for beside in [false, true] {
+        let mut w = with_hand(Who::Momo, &[]);
+        if beside {
+            let post = Companion::post(w.player.pos, vec2(1.0, 0.0));
+            w.companion = Some(Companion::new(Who::Susu, post));
+        }
+        w.player.bound = 1.0;
+        assert_eq!(w.hand_face(), None);
+        assert_eq!(w.companion_hand_marker(), None);
+        w.tick(&special());
+        w.tick(&Actions::default());
+        assert!(w.helper.is_none() && w.player.bound <= 0.0 && w.hand.full());
+        assert!(w.companion.is_none_or(|c| c.pull.is_none()));
+    }
 }
 
 /// 동행 없이 배운 손만 꼈으면 손 칸은 맞히고 받아칠 때만, 동행이 있을 때보다 느리게 찬다.
