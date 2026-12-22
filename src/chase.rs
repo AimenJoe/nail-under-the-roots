@@ -22,9 +22,29 @@ use crate::tuning as t;
 const FAR: u16 = u16::MAX;
 const NEAR4: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
-/// 지도를 다시 셀 때를 가르는 열쇠: 플레이어의 칸 · 막는 사각형 수(부술 것이 깨지면 준다) · 문이 잠겼나.
-type Key = (i32, i32, usize, bool, usize);
+/// 방 교체·장애물 배치가 달라지거나, 플레이어가 다른 칸으로 가면 다시 센다.
+type Key = ((i32, i32), usize, usize, usize);
+/// 짧은 정수 거리는 순환 버킷으로. 가장 긴 한 걸음보다 버킷이 많아 현재 거리와 다음 바퀴가 겹치지 않는다.
+const BUCKETS: usize = 1 + max_cost([
+    t::CHASE_THORN_COST,
+    t::CHASE_STREAM_COST,
+    t::CHASE_WEB_COST,
+    t::CHASE_LEDGE_COST,
+]);
 
+const fn max_cost(costs: [u8; 4]) -> usize {
+    let (mut max, mut i) = (1, 0);
+    while i < costs.len() {
+        if costs[i] as usize > max {
+            max = costs[i] as usize;
+        }
+        i += 1;
+    }
+    max
+}
+type Edge = ((i32, i32), (i32, i32));
+
+#[derive(Default)]
 pub struct Flow {
     w: i32,
     h: i32,
@@ -33,8 +53,11 @@ pub struct Flow {
     cost: Vec<u8>,
     dist: Vec<u16>,
     key: Key,
-    /// 2장 T2 턱(`heights::Drop`): (턱 칸, 내려앉는 칸) — 위에서 아래로만 잇는다.
-    drops: Vec<((i32, i32), (i32, i32))>,
+    /// 움직이는 적이 그물을 추가하고 공격이 자른다. 같은 틱에 개수가 같아져도 위치가 바뀌면 다시 센다.
+    webs: Vec<Vec2>,
+    /// 2장 T2 턱: (턱 칸, 내려앉는 칸) — 위에서 아래로만 잇는다.
+    drops: Vec<Edge>,
+    buckets: [Vec<(i32, i32)>; BUCKETS],
 }
 
 fn cell_of(p: Vec2) -> (i32, i32) {
@@ -47,26 +70,51 @@ fn center((x, y): (i32, i32)) -> Vec2 {
 
 impl Flow {
     fn key(room: &Room, goal: Vec2) -> Key {
-        let (x, y) = cell_of(goal);
         (
-            x,
-            y,
-            room.solids.len(),
-            room.doors_locked(),
-            room.thorns.len() + room.streams.len() + room.webs.len(),
+            cell_of(goal),
+            room.block_layout(),
+            room.thorns.len(),
+            room.streams.len(),
         )
     }
 
-    /// 이 지도가 지금도 맞나(플레이어가 같은 칸에 있고 문·상자가 그대로다).
+    /// 같은 칸·충돌 배치·함정인가. 덤불과 물살의 위치는 진입할 때 정해지고, 그물은 전투 중에도 움직인다.
     pub fn fresh(&self, room: &Room, goal: Vec2) -> bool {
-        self.key == Self::key(room, goal)
+        self.key == Self::key(room, goal) && self.webs == room.webs
     }
 
-    /// `goal`(플레이어)의 칸에서 너비 우선으로 퍼진 거리 지도. 격자 방이 아니면 없다.
+    /// 한 번 만들어 바로 쓰는 시험·도구용 거리 지도. 플레이 중에는 `refresh`로 할당을 돌려 쓴다.
+    #[cfg(test)]
     pub fn build(room: &Room, goal: Vec2) -> Option<Self> {
-        let g = room.grid.as_ref()?;
+        let mut flow = None;
+        Self::refresh(&mut flow, room, goal);
+        flow
+    }
+
+    pub fn refresh(slot: &mut Option<Self>, room: &Room, goal: Vec2) {
+        let Some(g) = &room.grid else {
+            *slot = None;
+            return;
+        };
+        let flow = slot.get_or_insert_with(Self::default);
+        if flow.fresh(room, goal) {
+            return;
+        }
+        flow.rebuild(room, g, goal);
+    }
+
+    fn rebuild(&mut self, room: &Room, g: &crate::map::Grid, goal: Vec2) {
         let (w, h) = (g.w as i32, g.h as i32);
-        let mut blocked = vec![false; g.w * g.h];
+        (self.w, self.h) = (w, h);
+        let len = g.w * g.h;
+        self.blocked.resize(len, false);
+        self.blocked.fill(false);
+        self.cost.resize(len, 1);
+        self.cost.fill(1);
+        self.dist.resize(len, FAR);
+        self.dist.fill(FAR);
+        self.key = Self::key(room, goal);
+        self.webs.clone_from(&room.webs);
         // 막는 사각형(벽 칸 묶음·잠긴 문·소품)이 덮는 칸. 칸 끝에 살짝 걸친 것은 이웃 칸까지 막지 않게 2px 여유.
         for s in &room.solids {
             if s.w <= 4.0 || s.h <= 4.0 {
@@ -78,17 +126,16 @@ impl Flow {
             let y1 = (((s.bottom() - 2.0) / TILE).floor() as i32).min(h - 1);
             for y in y0..=y1 {
                 for x in x0..=x1 {
-                    blocked[(y * w + x) as usize] = true;
+                    self.blocked[(y * w + x) as usize] = true;
                 }
             }
         }
         // 함정 칸의 걸음 값: 같은 칸에 둘이면 큰 쪽.
-        let mut cost = vec![1u8; g.w * g.h];
         let mut mark = |p: Vec2, c: u8| {
             let (x, y) = cell_of(p);
             if x >= 0 && y >= 0 && x < w && y < h {
                 let i = (y * w + x) as usize;
-                cost[i] = cost[i].max(c);
+                self.cost[i] = self.cost[i].max(c);
             }
         };
         for p in &room.thorns {
@@ -100,69 +147,53 @@ impl Flow {
         for p in &room.webs {
             mark(*p, t::CHASE_WEB_COST);
         }
-        let key = Self::key(room, goal);
-        let mut flow = Self {
-            w,
-            h,
-            blocked,
-            cost,
-            dist: vec![FAR; g.w * g.h],
-            key,
-            drops: room
-                .heights
-                .as_ref()
-                .map(|h| {
-                    h.drops()
-                        .iter()
-                        .map(|d| (d.from, cell_of(d.land)))
-                        .collect()
-                })
-                .unwrap_or_default(),
-        };
-        let (gx, gy) = (key.0, key.1);
+        self.drops.clear();
+        if let Some(h) = &room.heights {
+            self.drops
+                .extend(h.drops().iter().map(|d| (d.from, cell_of(d.land))));
+        }
+        let (gx, gy) = self.key.0;
         if gx < 0 || gy < 0 || gx >= w || gy >= h {
-            return Some(flow);
+            return;
         }
         // 플레이어가 선 칸은 막혀 있어도 연다(상자 곁에 붙어 선 칸).
-        flow.blocked[(gy * w + gx) as usize] = false;
-        flow.dist[(gy * w + gx) as usize] = 0;
-        // 걸음 값이 작은 정수라 다익스트라를 칸 무더기(버킷)로 — 지도 크기에 비례한다.
-        let mut buckets: Vec<Vec<(i32, i32)>> = vec![vec![(gx, gy)]];
-        let mut d = 0usize;
-        while d < buckets.len() {
-            while let Some((x, y)) = buckets[d].pop() {
-                if flow.at((x, y)) as usize != d {
+        self.blocked[(gy * w + gx) as usize] = false;
+        self.dist[(gy * w + gx) as usize] = 0;
+        self.buckets[0].push((gx, gy));
+        let (mut d, mut pending) = (0usize, 1usize);
+        while pending > 0 {
+            while let Some((x, y)) = self.buckets[d % BUCKETS].pop() {
+                pending -= 1;
+                if self.at((x, y)) as usize != d {
                     continue;
                 }
-                // 턱(2장 T2): 이 칸에 내려앉는 턱 칸은 여기서 한 걸음(`CHASE_LEDGE_COST`) — 거꾸로(올라오기)는 없다.
-                let ups = flow
-                    .drops
-                    .iter()
-                    .filter(|(_, land)| *land == (x, y))
-                    .map(|(from, _)| (*from, t::CHASE_LEDGE_COST));
-                let near = NEAR4.iter().map(|(dx, dy)| ((x + dx, y + dy), 0u8));
-                for ((nx, ny), ledge) in near.chain(ups).collect::<Vec<_>>() {
-                    if !flow.walkable((nx, ny)) {
-                        continue;
-                    }
-                    let i = (ny * w + nx) as usize;
-                    let nd = d + if ledge > 0 {
-                        ledge as usize
-                    } else {
-                        flow.cost[i] as usize
-                    };
-                    if nd < flow.dist[i] as usize && nd < FAR as usize {
-                        flow.dist[i] = nd as u16;
-                        if buckets.len() <= nd {
-                            buckets.resize_with(nd + 1, Vec::new);
-                        }
-                        buckets[nd].push((nx, ny));
+                for (dx, dy) in NEAR4 {
+                    pending += usize::from(self.relax((x + dx, y + dy), d, None));
+                }
+                // 이 칸에 내려앉는 턱은 여기서 한 걸음 — 거꾸로 올라오기는 없다.
+                for i in 0..self.drops.len() {
+                    let (from, land) = self.drops[i];
+                    if land == (x, y) {
+                        pending += usize::from(self.relax(from, d, Some(t::CHASE_LEDGE_COST)));
                     }
                 }
             }
             d += 1;
         }
-        Some(flow)
+    }
+
+    fn relax(&mut self, to: (i32, i32), d: usize, ledge: Option<u8>) -> bool {
+        if !self.walkable(to) {
+            return false;
+        }
+        let i = (to.1 * self.w + to.0) as usize;
+        let nd = d + ledge.unwrap_or(self.cost[i]) as usize;
+        if nd >= self.dist[i] as usize {
+            return false;
+        }
+        self.dist[i] = nd as u16;
+        self.buckets[nd % BUCKETS].push(to);
+        true
     }
 
     fn walkable(&self, (x, y): (i32, i32)) -> bool {
@@ -336,6 +367,43 @@ mod tests {
     ];
 
     /// 벽 너머의 플레이어는 안 보이고, 지도를 따라 걸으면 문을 지나 닿는다 — 곧게 걸으면 벽에 붙어 비빈다.
+    #[test]
+    fn refresh_handles_same_count_blocker_and_web_moves() {
+        let mut room = Room::from_grid(
+            crate::map::Grid::filled(12, 3, crate::map::Cell::Floor),
+            Vec::new(),
+            Vec::new(),
+        );
+        let left = center((0, 1));
+        let right = center((11, 1));
+        room.set_blockers(vec![Rect::new(TILE * 5.0, 0.0, TILE, TILE * 3.0)]);
+        room.webs.push(center((1, 1)));
+        let mut slot = Flow::build(&room, left);
+        let before = slot.as_ref().unwrap();
+        assert!(!before.reaches(right));
+        let blocked = before.blocked.as_ptr();
+        let distances = before.dist.as_ptr();
+
+        // 같은 개수의 장애물을 끝으로 옮기면 막혔던 길이 열린다.
+        room.set_blockers(vec![Rect::new(TILE * 5.0, 0.0, TILE, TILE)]);
+        assert!(!before.fresh(&room, left));
+        Flow::refresh(&mut slot, &room, left);
+        let after = slot.as_ref().unwrap();
+        assert!(after.reaches(right));
+        assert_eq!(after.blocked.as_ptr(), blocked);
+        assert_eq!(after.dist.as_ptr(), distances);
+        assert_eq!(after.cost[13], t::CHASE_WEB_COST);
+
+        // 그물을 같은 개수만큼 다시 깔아도 비용이 붙는 칸은 갱신된다.
+        room.webs[0] = right;
+        assert!(!after.fresh(&room, left));
+        Flow::refresh(&mut slot, &room, left);
+        let after = slot.as_ref().unwrap();
+        assert_eq!(after.cost[13], 1);
+        assert_eq!(after.cost[23], t::CHASE_WEB_COST);
+        assert!(after.fresh(&room, left));
+    }
+
     #[test]
     fn chaser_walks_through_the_door_to_reach_the_player() {
         let r = room(&TWO_ROOMS);
