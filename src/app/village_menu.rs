@@ -220,7 +220,7 @@ fn pic_zoom(p: VillagePic) -> f32 {
         VillagePic::Spot(crate::village_notes::Spot::Tree) => 0.5,
         VillagePic::Spot(_) => 1.5,
         // 목록 줄에서는 이 반(0.5배): 32칸 몸이 줄 높이(17px) 안에 다 든다. 화면 배율이 곱해지니 점은 그대로 또렷하다.
-        VillagePic::Neighbor(_) => 1.0,
+        VillagePic::Neighbor(_) | VillagePic::Road(_) => 1.0,
         // 어린 참나무(0430)는 29px 키라 1배여야 칸에 든다.
         VillagePic::Plot(crate::garden::Plot::Ripe(crate::garden::Crop::Acorn)) => 1.0,
         VillagePic::Plot(_) => 2.0,

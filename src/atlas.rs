@@ -363,6 +363,8 @@ pub struct Lore {
     pub seeds: bool,
     /// 짐을 돌려받은 여행자가 말한 곳(0470, 여행자 차례 비트): 지도 오른쪽 가장자리에 소문 쪽지 한 장씩(`traveler_note`).
     pub packs: u8,
+    /// 등불을 나눠 준 사람들(0472, `road_lamps::ALL` 비트): 그 사람이 사는 자리 곁에 불빛 하나.
+    pub lamps: u8,
 }
 
 impl Lore {
@@ -378,6 +380,7 @@ impl Lore {
             }),
             drift: crate::ventures::done(p, "stork"),
             packs: crate::errands::packs_bits(p),
+            lamps: crate::road_lamps::lit_bits(p),
             seeds: crate::ventures::done(p, "handover"),
         }
     }

@@ -921,6 +921,12 @@ pub fn lift_trip(region: Option<usize>, l: &Lore) -> Option<(usize, char)> {
         // 이어하기·개발 줄로 바구니에 서 있는데 탈 일이 없으면 가지 층으로 내린다.
         Some(wild::LIFT) => Some((wild::BOUGHS, wild::LIFT_BOUGHS)),
         Some(wild::TOP) if stage == Stage::Done => Some((wild::BOUGHS, wild::LIFT_BOUGHS)),
+        // 하미의 배웅(0472): 빈 바구니가 밑동에 내려와 기다린다 — 줄기 속을 돌지 않고 가지 층으로.
+        Some(wild::CANOPY_ROOT)
+            if stage == Stage::Done && crate::road_lamps::send_off(l, crate::road_lamps::HAMI) =>
+        {
+            Some((wild::BOUGHS, wild::LIFT_BOUGHS))
+        }
         _ => None,
     }
 }
@@ -1006,8 +1012,12 @@ pub struct Lore {
     acorn_planted: bool,
     /// 풀뿌리 굴을 한 번이라도 끝까지(`errands::CAVE_KEY`) · 숨은 물길을 찾았다(`errands::DRAIN_PATH`) — 선반의 작은 것(0447).
     cave: bool,
+    /// 정원의 돌담 굴을 한 번이라도 끝까지(배웅의 "못 본 곳", 0472).
+    garden_cave: bool,
     drain: bool,
     daru_turn: bool,
+    /// 새 사람들의 등불(0472, `road_lamps::ALL` 차례 — 0..=2).
+    lamps: [u8; crate::road_lamps::COUNT],
 }
 
 impl Lore {
@@ -1058,9 +1068,24 @@ impl Lore {
         l.beyond_home = p.flag(BEYOND_HOME_KEY);
         l.acorn_planted = p.flag(crate::garden::KEY_ACORN);
         l.cave = p.count(crate::errands::CAVE_KEY) > 0;
+        l.garden_cave = p.count(crate::errands::GARDEN_CAVE_KEY) > 0;
+        l.lamps = std::array::from_fn(|i| crate::road_lamps::level(p, i));
         l.drain = p.flag(&crate::atlas::path_key(crate::errands::DRAIN_PATH));
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
+    }
+
+    /// 2장 사람에게 나눠 준 등불의 단계(0472).
+    pub fn lamp(&self, i: usize) -> u8 {
+        self.lamps[i]
+    }
+
+    /// 이 자리의 발견한 굴을 끝까지 가 봤나(언덕·정원 — 배웅이 있는 두 곳만 안다).
+    pub fn cave_done(&self, site: usize) -> bool {
+        match site {
+            crate::atlas::GARDEN => self.garden_cave,
+            _ => self.cave,
+        }
     }
 
     /// 돌아온 길머리(W-9)를 봤다.

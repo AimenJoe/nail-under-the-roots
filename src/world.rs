@@ -33,6 +33,7 @@ mod lift;
 mod lodge;
 pub(crate) mod magpie;
 mod rewalk;
+mod road;
 mod story;
 mod strike;
 mod together;
@@ -339,6 +340,10 @@ pub struct World {
     /// 장대로 모는 나룻배(T5): 나루의 밤이 끝난 뒤 못에 떠 있다(`World::pilot_tick`). 월드를 새로 지으면
     /// 플레이어에게 가장 가까운 댈 곳에서 다시 시작한다 — 기록에 자리를 적지 않는다.
     pub pilot: Option<crate::wild::Pilot>,
+    /// 줄을 당겨 부른 배가 지나올 물길 점들(미루의 배웅, 0472 — `world/road.rs`).
+    pub boat_glide: Option<Vec<Vec2>>,
+    /// 장면 속에서 막 밝힌 2장 등불의 단계(0472) — 기록은 장면 끝에 앱이 적으니 그때까지 그림만 앞선다.
+    pub lamp_lit: u8,
     /// 배에 타고 있다: 걷기·공격 입력이 배를 몰고, 적은 닿지 않는다.
     pub aboard: bool,
     /// 수관 마을(0384): 허공에 발이 닿아 떨어지는 중(지난 시간, 초) — `AIR_FALL_SINK` 뒤 아래 층으로.
@@ -562,6 +567,8 @@ impl World {
             pond: None,
             docks: Vec::new(),
             pilot: None,
+            boat_glide: None,
+            lamp_lit: 0,
             aboard: false,
             air_fall: None,
             ridge_ledge: None,

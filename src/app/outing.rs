@@ -909,9 +909,42 @@ impl App {
         true
     }
 
+    /// 새 사람들의 등불(0472): 곁의 등불에 나눠 줄지 포포가 묻는다.
+    pub(super) fn ask_road_lamp(&mut self, i: usize) {
+        // 들고 있는 반딧불도 낼 수 있다 — 고르면 그때 마을로 보낸 셈 치고 함께 낸다(`give_road_lamp`).
+        let carried = if self.recording() {
+            self.world.knots.glow(self.world.inv.glowbugs)
+        } else {
+            0
+        };
+        let have = self.profile.count(crate::talents::KEY_LIGHT) + carried;
+        if let Some(c) = cutscene::road_lamp_ask(&self.world, i, have) {
+            self.play(c);
+        }
+    }
+
+    /// 나눠 줬다: 반딧불을 내고 기록에 한 단계 — 이야기는 장면 안에서 이미 들었다. 무엇이 달라졌는지 한 줄.
+    fn give_road_lamp(&mut self, i: usize) {
+        self.bank_glowbugs();
+        let Some(stage) = crate::road_lamps::give(&mut self.profile, i) else {
+            return;
+        };
+        self.sync_lore();
+        self.world.juice.toast = Some((crate::road_lamps::toast(i, stage), 5.0));
+        if self.recording() {
+            self.save_profile();
+        }
+    }
+
     /// 컷씬의 물음에 답했다: 맺음(E-2 "이제 어디로 갈 거야?", 0443)이면 답을 적고 맺음(`home`)이 돌던 중이면 끝낸다.
     /// 윗마을 아이의 부탁(0454)이면 보여 준 것을 적는다 — 아이의 그림이 광장에 선다. 줄에 걸린 씨앗(0464)이면 맞힌 것을 적는다.
     pub(super) fn answered(&mut self, ask: cutscene::Ask, pick: u8) {
+        if let cutscene::Ask::RoadLamp(i) = ask {
+            if pick == 0 {
+                self.give_road_lamp(i as usize);
+            }
+            return;
+        }
         // 줄에 걸린 씨앗(0464): 맞는 곳을 골랐으면 적는다(틀린 답은 장면 속 포포의 실마리뿐 — 씨앗은 그대로).
         if let cutscene::Ask::RopeSeed(i) = ask {
             if crate::errands::sort_seed(&mut self.profile, i as usize, pick) {

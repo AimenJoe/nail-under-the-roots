@@ -210,6 +210,8 @@ pub enum Cue {
     /// 헐거운 담돌을 밀어 무너뜨린다(정원 숨은 싸움의 지름길, 0462 — `World::open_wall_gap`): 우르르·흙먼지·돌 조각,
     /// 사마귀 뜰과 잔디 사이에 틈이 난다. `at`은 틈 한가운데.
     WallGap,
+    /// 2장 사람의 등불이 한 단 밝아진다(0472).
+    RoadLamp,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -848,6 +850,7 @@ impl World {
                 clods(&mut self.juice.fx, at, 10, DIRT, 60.0);
                 self.open_wall_gap();
             }
+            Cue::RoadLamp => self.light_road_lamp(),
             Cue::WardenSeat => self.seat_warden(),
             // 날개 소리(B-8): 그림자는 일러스트(`Illust::BeyondBridge`)가 그린다 — 휙 + 딱, 한 번.
             Cue::Wings => {

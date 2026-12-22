@@ -60,6 +60,8 @@ pub enum VillagePic {
     Spot(crate::village_notes::Spot),
     /// 이웃 아이콘(수첩·등불 탭의 줄, 앨범의 등불 칸 — 사장 2026-11-23): 마을 지도에 선 그 모습 그대로(`draw_neighbor_body`).
     Neighbor(crate::world::Who),
+    /// 2장 사람(앨범의 등불 칸, 0472 — `road_lamps::ALL` 번호).
+    Road(usize),
     /// 텃밭 칸 하나(0304 G1): 흙 + 자라는 것.
     Plot(crate::garden::Plot),
 }
@@ -1262,6 +1264,11 @@ impl Renderer {
             VillagePic::Neighbor(who) => {
                 if let Some(art) = self.art.as_ref() {
                     draw_neighbor_body(art, who, foot, false, true, t);
+                }
+            }
+            VillagePic::Road(i) => {
+                if let Some(art) = self.art.as_ref() {
+                    draw_road_person(art, i, foot, t);
                 }
             }
             VillagePic::Plot(p) => {

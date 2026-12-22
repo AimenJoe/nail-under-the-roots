@@ -1416,8 +1416,31 @@ const PAPER_WATER: Color = Color::new(0.35, 0.58, 0.82, 1.0);
 
 /// 라미의 판자(H-8 뒤, 0351, 임시 코드 그림): 말뚝 둘에 판자, 그 위에 붙인 종이 — 포포의 금(가로줄) 옆에 초록 언덕,
 /// 모모가 간 데는 점선, 오른쪽 끝은 아직 빈칸(물방울 하나만). 발 자리 `at`(정렬 그리기).
-pub(super) fn draw_board(at: Vec2, branches: bool) {
+pub(super) fn draw_board(
+    at: Vec2,
+    branches: bool,
+    lamps: [bool; crate::road_lamps::COUNT],
+    time: f32,
+) {
     let b = at.round();
+    draw_board_paper(b, branches);
+    // 새 사람들의 등불(0472): 나눠 준 사람마다 판자 윗변에 꽂은 작은 불씨 하나(왼쪽부터 길 차례). 셋째 하나씩 깜박인다.
+    for (i, _) in lamps.iter().enumerate().filter(|(_, on)| **on) {
+        let q = b + vec2(-9.0 + i as f32 * 4.0, -23.0);
+        let on = ((time * 1.6 + i as f32 * 0.7).sin() > -0.6) as u8 as f32;
+        draw_rectangle(q.x - 1.0, q.y - 1.0, 4.0, 4.0, BOARD_EDGE);
+        draw_rectangle(
+            q.x,
+            q.y,
+            2.0,
+            2.0,
+            Color::new(1.0, 0.78 + 0.14 * on, 0.36, 1.0),
+        );
+        draw_rectangle(q.x, q.y, 1.0, 1.0, Color::new(1.0, 0.97, 0.78, 1.0));
+    }
+}
+
+fn draw_board_paper(b: Vec2, branches: bool) {
     // 돌아온 길머리(W-9, 0374) 뒤: 라미가 판자 아래 오른쪽에 가지 더미를 그려 넣었다(짧은 갈색 획 둘과 잔가지).
     let doodle = |b: Vec2| {
         if branches {

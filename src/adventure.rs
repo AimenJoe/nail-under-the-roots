@@ -310,6 +310,10 @@ pub enum Interact {
     Seed(usize),
     /// 든 짐을 앉아 쉬는 주인에게 돌려준다(0470, 여행자 차례).
     Pack(usize),
+    /// 2장 사람 곁의 등불(0472, `road_lamps::ALL` 번호): 반딧불을 나눠 줄지 묻는다.
+    Lamp(usize),
+    /// 댈 곳에 맨 줄(미루의 배웅, 0472 — 댈 곳 번호): 당기면 나룻배가 온다.
+    BoatCall(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -786,6 +790,10 @@ impl World {
             let near = |q: Vec2| q.distance(p) < t::INTERACT_RADIUS;
             // 지키는 동안(S4)은 말을 걸지 않는다(0411) — 지킬 것 곁의 수수(연결 자리·오르는 바구니)를 치려다 말이 열렸다.
             let guarding = self.guard.as_ref().is_some_and(|g| g.live());
+            // 새 사람들의 등불(0472): 그 사람보다 등불이 가까울 때만.
+            if let Some(i) = self.lamp_near().filter(|_| !guarding) {
+                return Some(Interact::Lamp(i));
+            }
             if let Some((who, _)) = self
                 .folk_here()
                 .into_iter()
@@ -810,6 +818,9 @@ impl World {
             }
             if self.boat_near().is_some() {
                 return Some(Interact::Boat);
+            }
+            if let Some((i, _)) = self.boat_call_near() {
+                return Some(Interact::BoatCall(i));
             }
             if self.lift_near().is_some() {
                 return Some(Interact::Lift);
@@ -1025,6 +1036,8 @@ impl World {
                 .travelers_here()
                 .and_then(|a| a.get(k).copied())
                 .map(|q| q - vec2(0.0, 18.0)),
+            Interact::Lamp(_) => self.road_lamp().map(|(_, q, _)| q - vec2(0.0, 24.0)),
+            Interact::BoatCall(_) => self.boat_call_near().map(|(_, q)| q - vec2(0.0, 14.0)),
             _ => None,
         };
         own.or(best.map(|b| b.1))

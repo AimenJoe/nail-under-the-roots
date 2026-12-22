@@ -930,6 +930,16 @@ impl World {
         if back_home {
             next.bell_wait = Some(t::BELL_DELAY);
         }
+        // 조청 할배의 배웅(0472): 마을을 나서면 선반의 끈에 매듭 하나, 돌아오면 푼다.
+        if crate::road_lamps::send_off(&next.adv.lore, crate::road_lamps::JOCHEONG)
+            && matches!(way.to, wild::Spot::Region(r) if r == wild::TRAILHEAD)
+        {
+            if self.adv.region.is_none() {
+                next.juice.toast = Some((|s| s.toast_knot_tied, 4.0));
+            } else if way.arrive == Some('2') {
+                next.juice.toast = Some((|s| s.toast_knot_untied, 4.0));
+            }
+        }
         *self = next;
         self.snap_cam();
     }
@@ -1786,6 +1796,9 @@ impl World {
     /// 한 틱(`step`이 플레이어보다 먼저): 타고 있으면 걷는 입력으로 배를 몰고 true — 그 틱의 플레이어 입력은 멈춘다.
     pub(super) fn pilot_tick(&mut self, a: &crate::input::Actions, dt: f32) -> bool {
         self.sync_pilot();
+        if self.boat_glide.is_some() {
+            self.glide_tick(dt);
+        }
         if !self.aboard {
             return false;
         }
@@ -1861,6 +1874,7 @@ impl World {
         } else {
             p.vel = Vec2::ZERO;
             self.pilot = Some(p);
+            self.boat_glide = None;
             self.aboard = true;
             self.pin_aboard();
             self.player.prev_pos = self.player.pos;

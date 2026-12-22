@@ -61,6 +61,7 @@ mod prefs;
 mod profile;
 mod quests;
 mod render;
+mod road_lamps;
 mod room;
 mod route;
 mod safe_area;

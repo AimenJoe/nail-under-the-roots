@@ -71,6 +71,8 @@ pub(super) enum Drawable {
     CanopyThing(u32, Vec2),
     /// 윗마을 아이의 그림(0454): 그린 것, 발 자리.
     KidPicture(crate::errands::KidGift, Vec2),
+    /// 2장 사람 곁의 등불(0472): 발 자리, 밝힌 수(0 = 빈 등불).
+    RoadLamp(Vec2, u8),
     /// 2장 들판의 숲 나무(0344·0345): 밑동 자리, 안쪽 나무인가(조금 어둡게 — 깊이), 좌우 뒤집기.
     EdgeTree(Vec2, bool, bool),
 }
@@ -353,6 +355,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         list.push((feet.y, Drawable::KidPicture(g, feet)));
         if ground {
             draw_ellipse(feet.x, feet.y, 7.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    if let Some((_, at, lit)) = w.road_lamp() {
+        list.push((at.y, Drawable::RoadLamp(at, lit)));
+        if ground {
+            draw_ellipse(at.x, at.y - 1.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
     }
     for (who, at) in w.folk_here() {
@@ -802,7 +810,12 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 crate::render::wild::draw_companion(art, w, &h.c, Some(h.height()), alpha);
             }
         }
-        Drawable::Board(at) => crate::render::wild::draw_board(at, w.adv.lore.water_home()),
+        Drawable::Board(at) => crate::render::wild::draw_board(
+            at,
+            w.adv.lore.water_home(),
+            std::array::from_fn(|i| w.adv.lore.lamp(i) > 0 || (i == 0 && w.lamp_lit > 0)),
+            w.time,
+        ),
         Drawable::Oak(at, rings) => super::vines::draw_oak(at, rings),
         Drawable::Sapling(at) => super::vines::draw_sapling(at),
         Drawable::GardenThing(frame, feet) => super::vines::draw_garden_thing(frame, feet),
@@ -841,6 +854,15 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::KidPicture(g, feet) => super::canopy::draw_kid_picture(g, feet),
+        // 그림자 패스에는 넣지 않는다(마을의 이웃 등불과 같게 — 빛이 그림자를 드리우면 안 된다).
+        Drawable::RoadLamp(at, lit) => {
+            if !shadow_pass() {
+                match lit {
+                    0 => draw_empty_lamp(art.hub.as_ref(), at),
+                    n => draw_road_lamp(art.hub.as_ref(), at, w.time, n),
+                }
+            }
+        }
         Drawable::Chime(at) => crate::render::wild::draw_chime(at, w.time),
         Drawable::Folk(who, at) => {
             // 플레이어 쪽을 본다(가까이 오면 돌아본다).
@@ -1101,6 +1123,23 @@ pub(super) fn draw_neighbor_body(
     }
 }
 
+/// 2장 사람의 몸 하나(앨범의 등불 칸, 0472 — `road_lamps::ALL` 번호): 들판에 선 그 모습. 주인 둘은 주저앉은 몸 그대로.
+pub(super) fn draw_road_person(art: &Art, i: usize, pos: Vec2, time: f32) {
+    use crate::road_lamps as rl;
+    let calm = |kind| {
+        let mut e = crate::enemy::Enemy::new(kind, pos);
+        e.spent = true;
+        e
+    };
+    match i {
+        rl::RAMI => draw_critter_at(art, art::RAMI_ROW, pos, false, false, time),
+        rl::MIRU => draw_critter_at(art, art::MIRU_ROW, pos, false, false, time),
+        rl::HAMI => draw_critter_at(art, art::HAMI_ROW, pos, false, false, time),
+        rl::TORI => super::jay::draw_jay(&calm(crate::enemy::Kind::Jay), pos, time),
+        _ => super::warden::draw_warden(&calm(crate::enemy::Kind::Warden), pos, time),
+    }
+}
+
 /// 정렬 그리기 한 개의 발 x(그림자 패스가 모닥불까지 거리를 잴 때).
 pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
     match *d {
@@ -1143,6 +1182,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::StonePillar(at)
         | Drawable::CanopyThing(_, at)
         | Drawable::KidPicture(_, at)
+        | Drawable::RoadLamp(at, _)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
         | Drawable::BoatFront(at) => at.x,

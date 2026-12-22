@@ -181,6 +181,8 @@ pub enum Pic {
     Together,
     /// 배운 손(0471): 손 칸이 차고 → 이웃이 뛰어와 차고 돌아간다.
     Hands,
+    /// 2장 사람 곁의 등불(0472).
+    RoadLamps,
     /// 지키기(0347·0353): 무리로 가던 적이 한 대 맞고 나를 돌아본다.
     Guard,
     /// 물방개(0363): 그냥 치면 물만 튀고, 강타로 내리치면 끌려 나와 뒤집혀 버둥댄다.
@@ -203,7 +205,7 @@ pub enum Pic {
     Warden,
 }
 
-pub const TOPICS: [Topic; 46] = [
+pub const TOPICS: [Topic; 47] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -454,6 +456,13 @@ pub const TOPICS: [Topic; 46] = [
         body: |s| s.h_hands_d,
         pic: Pic::Hands,
         gate: Some(crate::hands::any_learned),
+    },
+    Topic {
+        id: "road_lamps",
+        title: |s| s.h_rlamps,
+        body: |s| s.h_rlamps_d,
+        pic: Pic::RoadLamps,
+        gate: Some(crate::road_lamps::any_open),
     },
     Topic {
         id: "guard",

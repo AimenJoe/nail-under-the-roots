@@ -167,6 +167,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Read => pic_read(c),
         Pic::Together => pic_together(c),
         Pic::Hands => pic_hands(c),
+        Pic::RoadLamps => pic_road_lamps(c),
         Pic::Guard => pic_guard(c),
         Pic::Diver => pic_diver(c),
         Pic::Logs => pic_logs(c),
@@ -1949,6 +1950,68 @@ fn pic_hands(c: PicCtx) {
     } else if (2.2..2.7).contains(&ph) {
         let k = (ph - 2.2) / 0.5;
         momo(art, F::CROUCH, seat.lerp(from, k), hop(k), true);
+    }
+}
+
+fn pic_road_lamps(c: PicCtx) {
+    let PicCtx {
+        art,
+        w,
+        time,
+        mid,
+        y,
+        ..
+    } = c;
+    // 라미 곁의 빈 등불 → 반딧불 셋이 날아 들어가 켜지고 → 오른쪽의 지도 조각에도 불빛 하나.
+    let ph = time % 4.0;
+    let hub = art.and_then(|a| a.hub.as_ref());
+    nail(art, ((time * 2.0) as u32) % 2, 0, vec2(26.0, y), false);
+    let lamp = vec2(mid - 8.0, y + 5.0);
+    if let Some(c) = art.and_then(|a| a.critter(F::IDLE, art::RAMI_ROW)) {
+        let at = vec2(mid + 14.0, y);
+        draw_ellipse(at.x, at.y + 6.0, 5.0, 2.0, 0.0, SHADOW_SOFT);
+        c.draw(
+            vec2(at.x, (at.y - 8.0).round() + art::CRITTER_FOOT),
+            Vec2::ONE,
+            true,
+            WHITE,
+        );
+    }
+    let lit = ph > 1.5;
+    if lit {
+        props::draw_road_lamp(hub, lamp, time, 2);
+    } else {
+        props::draw_empty_lamp(hub, lamp);
+        for k in 0..3 {
+            let t = ((ph - k as f32 * 0.25) / 0.9).clamp(0.0, 1.0);
+            let q = vec2(34.0, y - 8.0).lerp(lamp + art::HUB_LAMP_GLASS, t)
+                - vec2(0.0, (t * std::f32::consts::PI).sin() * 8.0);
+            if t < 1.0 {
+                draw_rectangle(
+                    q.x.round(),
+                    q.y.round(),
+                    2.0,
+                    2.0,
+                    Color::new(1.0, 0.94, 0.5, 1.0),
+                );
+            }
+        }
+    }
+    // 지도 조각: 종이, 길 한 줄, 불빛.
+    let p = vec2(w - 34.0, y - 12.0).round();
+    draw_rectangle(p.x - 1.0, p.y - 1.0, 26.0, 18.0, OUTLINE);
+    draw_rectangle(p.x, p.y, 24.0, 16.0, Color::new(0.95, 0.91, 0.78, 1.0));
+    for k in 0..6 {
+        let q = p + vec2(3.0 + k as f32 * 3.0, 12.0 - k as f32 * 1.0);
+        draw_rectangle(q.x, q.y, 2.0, 1.0, Color::new(0.55, 0.42, 0.30, 1.0));
+    }
+    if lit {
+        let gold = Color::new(0.96, 0.62, 0.16, 1.0);
+        let r = if (time * 1.8).sin() > 0.0 { 3.0 } else { 2.0 };
+        let q = p + vec2(18.0, 5.0);
+        draw_rectangle(q.x - r, q.y, r * 2.0 + 1.0, 1.0, gold);
+        draw_rectangle(q.x, q.y - r, 1.0, r * 2.0 + 1.0, gold);
+        draw_rectangle(q.x - 1.0, q.y - 1.0, 3.0, 3.0, gold);
     }
 }
 

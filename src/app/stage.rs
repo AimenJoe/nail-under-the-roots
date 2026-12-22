@@ -573,6 +573,8 @@ impl App {
             Interact::Pluck(i) => self.world.pluck(i),
             Interact::Rub(i) => self.rub_ring(i),
             Interact::Pack(i) => self.give_pack(i),
+            Interact::Lamp(i) => self.ask_road_lamp(i),
+            Interact::BoatCall(i) => self.world.call_boat(i),
             Interact::Seed(i) => {
                 let c = cutscene::beyond_rope_seed(&self.world, i);
                 self.play(c);
@@ -1328,6 +1330,8 @@ impl App {
             Interact::Rub(_) => s.ia_rub,
             Interact::Seed(_) => s.ia_seed,
             Interact::Pack(_) => s.ia_give,
+            Interact::Lamp(_) => s.ia_lamp,
+            Interact::BoatCall(_) => s.ia_call,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,

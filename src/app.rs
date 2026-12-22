@@ -2479,13 +2479,22 @@ impl App {
                 .flatten()
                 .map(|l| ui.text_w(l, FONT_PX))
                 .fold(0.0, f32::max);
-            let w = (widest + PAD + 2.0).min(CHOICE_W);
+            // 맨 위의 한 줄(0472): 값과 가진 것 — 답이 아니라 커서가 닿지 않는다.
+            let note = c.note.as_ref().map(|n| ui.fit(n, CHOICE_W - 10.0, FONT_PX));
+            let note_w = note.as_ref().map_or(0.0, |n| ui.text_w(n, FONT_PX) + 10.0);
+            let head = if note.is_some() { ROW + 1.0 } else { 0.0 };
+            let w = (widest + PAD + 2.0).max(note_w).min(CHOICE_W);
             let rows: usize = wrapped.iter().map(Vec::len).sum();
-            let h = rows as f32 * ROW + 6.0;
+            let h = rows as f32 * ROW + 6.0 + head;
             let panel = Rect::new(312.0 - w, CHOICE_BOTTOM - h, w, h);
             ui.panel(panel, None);
             let (dx, dy) = ((ui.ox - base.ox) / ui.scale, (ui.oy - base.oy) / ui.scale);
-            let mut y = panel.y + 3.0;
+            let mut y = panel.y + 3.0 + head;
+            if let Some(n) = &note {
+                ui.text(n, panel.x + 5.0, panel.y + 3.0, FONT_PX, ui::ACCENT);
+                let line = Rect::new(panel.x + 4.0, y - 2.0, w - 8.0, 1.0);
+                ui.rect(line, ui::BORDER);
+            }
             for (i, lines) in wrapped.iter().enumerate() {
                 let on = i == cursor;
                 if on {

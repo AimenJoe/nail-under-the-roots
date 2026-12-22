@@ -311,6 +311,8 @@ pub const PLUG_MARK: char = '{';
 pub const TRUNK_MARK: char = 'Y';
 /// 끊어져 떨어진 바구니와 줄 똬리(땅 층, 밑동 — 막는다).
 pub const BASKET_MARK: char = ']';
+/// 하미의 배웅(0472): 새 바구니가 밑동에 내려와 기다리는 칸(글자 없이 — 떨어진 옛 바구니 곁, 줄기 서쪽).
+pub const ROOT_BASKET: (usize, usize) = (15, 8);
 /// 연결 자리 셋(가지 층 — `knots`, M6): 끝 가지마다 말뚝 하나. 차례는 표 차례(북서 → 북동 → 남) — 도토가 그 차례로 길을 잡는다.
 /// 자리마다 수수가 줄을 묶는 동안 지키기(`Guard::knot`). 가지 층에서만 이 뜻이다(숫자는 다른 지도에선 개발 시작 자리).
 pub const KNOT_MARKS: [char; 3] = ['7', '8', '5'];
@@ -3316,6 +3318,55 @@ impl Pond {
                     && self.sail[y as usize * self.w + x as usize]
             })
         })
+    }
+
+    /// 배가 지날 수 있는 가장 짧은 물길(반 칸 격자, 0472 — 부른 배가 온다): `from`에 가까운 점부터 `to`까지. 없으면 빈 목록.
+    pub fn route(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        const S: f32 = TILE / 2.0;
+        let (w, h) = (self.w * 2, self.h * 2);
+        let id = |p: Vec2| {
+            let (x, y) = ((p.x / S).round() as usize, (p.y / S).round() as usize);
+            y.min(h - 1) * w + x.min(w - 1)
+        };
+        let at = |i: usize| vec2((i % w) as f32 * S, (i / w) as f32 * S);
+        if w == 0 || h == 0 {
+            return Vec::new();
+        }
+        // 댈 곳에서 거꾸로 퍼진다 — 다음 칸을 따라가면 그대로 배가 가는 길이다.
+        let (start, goal) = (id(from), id(to));
+        let mut next = vec![usize::MAX; w * h];
+        let mut queue = std::collections::VecDeque::from([goal]);
+        next[goal] = goal;
+        while let Some(i) = queue.pop_front() {
+            if i == start {
+                break;
+            }
+            let (x, y) = ((i % w) as i32, (i / w) as i32);
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                    continue;
+                }
+                let n = ny as usize * w + nx as usize;
+                if next[n] == usize::MAX && (n == start || self.fits(at(n))) {
+                    next[n] = i;
+                    queue.push_back(n);
+                }
+            }
+        }
+        if next[start] == usize::MAX {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut i = start;
+        while i != goal {
+            i = next[i];
+            out.push(at(i));
+        }
+        if let Some(last) = out.last_mut() {
+            *last = to;
+        }
+        out
     }
 
     /// 그 자리 칸이 배가 지나는 물인가.

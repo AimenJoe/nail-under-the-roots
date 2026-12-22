@@ -6927,6 +6927,35 @@ fn packs_come_off_the_ropes_and_go_back_to_their_owners() {
     assert_eq!(crate::atlas::Lore::of(&p).packs, PACKS_ALL);
 }
 
+/// 조청 할배의 배웅(0472): 마을에서 길머리로 나서면 매듭을 매는 한 줄, 들판에서 돌아오면 푸는 한 줄. 배웅 전엔 둘 다 없다.
+#[test]
+fn a_knot_is_tied_when_leaving_and_untied_when_back() {
+    use crate::lore::Lore;
+    use crate::wild::{Spot, Way, TRAILHEAD, VERGE};
+    let mut p = profile_done_before("lift");
+    let line = |p: &crate::profile::Profile, from: Option<usize>, arrive: char| {
+        let mut w = match from {
+            Some(r) => World::wild(r, Some('1')),
+            None => World::field(),
+        };
+        w.adv.lore = Lore::of(p);
+        w.adv.way = Some(Way {
+            mark: '<',
+            to: Spot::Region(TRAILHEAD),
+            arrive: Some(arrive),
+        });
+        w.take_way();
+        assert_eq!(w.adv.region, Some(TRAILHEAD));
+        w.juice.toast.map(|t| crate::i18n::tr(t.0))
+    };
+    assert_eq!(line(&p, None, '1'), None);
+    assert_eq!(line(&p, Some(VERGE), '2'), None);
+    p.set_count(crate::road_lamps::ALL[crate::road_lamps::JOCHEONG].key, 2);
+    let s = crate::i18n::s();
+    assert_eq!(line(&p, None, '1'), Some(s.toast_knot_tied));
+    assert_eq!(line(&p, Some(VERGE), '2'), Some(s.toast_knot_untied));
+}
+
 /// 배운 손(0471)의 자리: 둑 밑, 동행 없이 `who`의 손을 끼고 손 칸 가득. 적은 `foes`(플레이어에서 잰 자리, 체력 20).
 fn with_hand(who: Who, foes: &[Vec2]) -> World {
     let mut w = World::wild(crate::wild::DAM, Some('P'));

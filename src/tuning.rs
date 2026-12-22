@@ -2033,3 +2033,6 @@ pub const BOAT_BUMP: f32 = 30.0;
 pub const DOCK_REACH: f32 = 26.0;
 /// 배 곁 이만큼이면 탈 수 있다(px) — 내린 땅에서 배까지(두 칸)보다 넉넉히.
 pub const BOARD_REACH: f32 = 40.0;
+/// 줄을 당겨 부른 배(미루의 배웅, 0472): 오는 빠르기(px/초)·이만큼 앞에서부터 온다(px — 그보다 먼 길은 건너뛴다).
+pub const BOAT_CALL_SPEED: f32 = 150.0;
+pub const BOAT_CALL_FAR: f32 = 210.0;

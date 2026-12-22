@@ -17,6 +17,7 @@ mod canopy;
 mod garden;
 mod hill;
 mod prologue;
+mod road;
 mod water;
 pub use beyond::{
     bridge_end as beyond_bridge_end, bridge_head as beyond_bridge_head, caught as beyond_caught,
@@ -57,6 +58,7 @@ pub use hill::{
     rami_first as hill_rami, reading as hill_reading, stork_end, stork_open,
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
+pub use road::road_lamp_ask;
 pub use water::{
     ashore as water_ashore, beaver_open as water_beaver_open, burrow_found as water_burrow_found,
     daru_chat as water_daru_chat, dawn as water_dawn, fish_found as water_fish_found,
@@ -590,6 +592,8 @@ pub struct Cutscene {
     chosen: Option<u8>,
     /// 고른 답을 앱이 어디에 적나(0454).
     ask: Ask,
+    /// 답 판 맨 위의 한 줄(0472: 등불 값과 가진 반딧불).
+    pub note: Option<String>,
 }
 
 /// 물음(`Step::Choose`)의 답을 앱이 어디에 적나(0454): 맺음의 대답(E-2, 0443) · 윗마을 아이에게 보여 준 것.
@@ -601,6 +605,8 @@ pub enum Ask {
     KidGift,
     /// 줄에 걸린 씨앗(0464): 줄 끝 번호 — 답은 `errands::SEED_ANSWERS` 차례.
     RopeSeed(u8),
+    /// 2장 사람의 등불(0472, `road_lamps::ALL` 번호): 첫 답이 "나눠 준다".
+    RoadLamp(u8),
 }
 
 /// 렌더용: 지금 열린 대화창.
@@ -650,6 +656,7 @@ impl Cutscene {
             choice_wait: 0.0,
             chosen: None,
             ask: Ask::Ending,
+            note: None,
         }
     }
 
@@ -1077,6 +1084,10 @@ impl Cutscene {
                 Step::Cue {
                     cue: Cue::WallGap, ..
                 } => w.open_wall_gap(),
+                // 등불(0472)도 건너뛰면 켜진 채 — 답은 이미 골랐다.
+                Step::Cue {
+                    cue: Cue::RoadLamp, ..
+                } => w.light_road_lamp(),
                 // 건너뛰어도 남아야 하는 것(QA 0440 뒤): 풀린 할배는 다리 한끝에 앉고, 둥지의 번쩍은 `quarrel`을 끝내고,
                 // 물벽은 나루로 쓸어 간다 — 안 그러면 할배가 가운데 섬에 남고, `quarrel`이 영영 안 끝나고, 걸린 가지를 다시 읽어야 했다.
                 Step::Cue {
