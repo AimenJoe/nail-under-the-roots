@@ -2382,14 +2382,7 @@ fn pic_sluice(c: PicCtx) {
             }
         }
     }
-    // 물과 물목의 표지 · 오르는/내리는 화살표는 실제 들판과 같은 그림.
     let latch = vec2(bx - 22.0, top + 19.0);
-    for at in [vec2(bx + 3.0, top + 21.0), latch + vec2(12.0, 2.0)] {
-        super::wild::draw_stake(at, 3);
-    }
-    if (1.2..3.2).contains(&ph) || ph >= 5.0 {
-        super::wild::draw_sluice_arrow(latch - vec2(0.0, 19.0), ph >= 5.0);
-    }
     let shut = !(1.2..5.0).contains(&ph);
     let frame = if shut {
         crate::art::WATER_LATCH
@@ -2404,6 +2397,13 @@ fn pic_sluice(c: PicCtx) {
             3.0,
             Color::new(0.59, 0.43, 0.26, 1.0),
         );
+    }
+    // 물과 물목의 표지 · 오르는/내리는 화살표는 실제 들판과 같은 그림. 빗장보다 나중에 그려야 곁 말뚝의 새김이 기둥에 안 가린다.
+    for at in [vec2(bx + 3.0, top + 21.0), latch + vec2(12.0, 2.0)] {
+        super::wild::draw_stake(at, 3);
+    }
+    if (1.2..3.2).contains(&ph) || ph >= 5.0 {
+        super::wild::draw_sluice_arrow(latch - vec2(0.0, 19.0), ph >= 5.0);
     }
     let at = if ph < 1.2 {
         vec2(18.0 + (latch.x - 34.0) * (ph / 1.2).min(1.0), top + 16.0)
