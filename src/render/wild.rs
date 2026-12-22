@@ -3178,7 +3178,7 @@ fn draw_basin_set(s: &crate::wild::Sluices, deep: bool) {
         if a <= 0.01 {
             continue;
         }
-        let key = crate::terrain::water_key(&b.cells) ^ u64::from(deep);
+        let key = crate::terrain::water_key(b.cells.iter().copied()) ^ u64::from(deep);
         BASINS.with(|c| {
             let mut c = c.borrow_mut();
             if !c.iter().any(|(k, ..)| *k == key) {
