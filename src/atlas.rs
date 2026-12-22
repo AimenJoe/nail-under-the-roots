@@ -299,6 +299,11 @@ pub fn site_of_region(region: usize) -> Option<usize> {
         })
 }
 
+/// 들판의 지도·이어하기가 공유하는 자리 이름(같은 지역의 여러 지도도 같은 이름).
+pub fn region_name(region: usize) -> Option<Tr> {
+    site_of_region(region).map(|i| SITES[i].name)
+}
+
 /// 쉰 적 있는 야영 자리(S9 `c2.camp.<자리>.<몇째>`, 몇째는 1부터).
 pub fn camp_key(id: &str, n: usize) -> String {
     format!("c2.camp.{id}.{}", n + 1)
