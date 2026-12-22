@@ -575,6 +575,8 @@ pub struct Stats {
     pub reach: f32,
     /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
     pub fall: f32,
+    /// 그물·묶는 줄에 안 걸린다(줄 타래, 0476).
+    pub untied: bool,
 }
 
 impl Stats {
@@ -607,6 +609,7 @@ impl Stats {
         breaker: 1.0,
         reach: 1.0,
         fall: 1.0,
+        untied: false,
     };
 
     /// 기본값에 장신구·큰 나무 재주(`talent`, 0246)·뿌리 심장을 더한다. 배율은 곱, 더하기는 합. 너무 극단으로 가지 않게 묶는다.
@@ -645,6 +648,7 @@ impl Stats {
             s.breaker *= m.breaker;
             s.reach *= m.reach;
             s.fall *= m.fall;
+            s.untied |= m.untied;
         }
         s.max_hp = (s.max_hp + root_hearts.min(crate::tuning::ROOT_HEART_MAX))
             .clamp(1, crate::tuning::MAX_HP_CAP);
@@ -698,6 +702,8 @@ pub struct Mods {
     pub reach: f32,
     /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
     pub fall: f32,
+    /// 줄 타래(0476): 흰 실 그물에 느려지지 않고, 쏘아 묶는 줄에 발이 묶이지 않는다.
+    pub untied: bool,
 }
 
 pub const NO_MODS: Mods = Mods {
@@ -729,6 +735,7 @@ pub const NO_MODS: Mods = Mods {
     breaker: 1.0,
     reach: 1.0,
     fall: 1.0,
+    untied: false,
 };
 
 /// 장신구: 2칸. 얻는 곳은 상자·상점(맵 단계)·저널. 대부분 누구나 끼고, 모모 것(0142)·도토 것(0195)은 그 캐릭터 런에서만 나온다.
@@ -768,17 +775,20 @@ pub const BEAVER_TOOTH: usize = 28;
 pub const MAGPIE_RING: usize = 29;
 /// 어치의 푸른 깃(잊힌 정원의 주인 토리, 0423).
 pub const JAY_FEATHER: usize = 30;
+/// 줄 타래(바람 너머의 조청 할배, 0476).
+pub const ROPE_SKEIN: usize = 31;
 
 /// 주인 사건(`ventures`의 `keeper` 줄) → 물러난 뒤 남기는 장신구. 가졌는지는 기록의 함수 — 그 사건이 끝났으면 가졌다
 /// (`journal::has_charm`, 새 깃발 없음 — 0307 R41). 건네는 때는 그 주인의 끝 장면(`Step::GiveCharm`).
-pub const OWNER_CHARMS: [(&str, usize); 4] = [
+pub const OWNER_CHARMS: [(&str, usize); 5] = [
     ("stork", STORK_FEATHER),
     ("beaver", BEAVER_TOOTH),
     ("magpie", MAGPIE_RING),
     ("jay", JAY_FEATHER),
+    ("warden", ROPE_SKEIN),
 ];
 
-pub static CHARMS: [Charm; 31] = [
+pub static CHARMS: [Charm; 32] = [
     Charm {
         name: |s| s.c_shell,
         desc: |s| s.c_shell_desc,
@@ -1166,6 +1176,18 @@ pub static CHARMS: [Charm; 31] = [
             ..NO_MODS
         },
         color: Color::new(0.36, 0.56, 0.90, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 줄 타래(0476): 줄을 걸던 이의 줄 — 그물도 묶는 줄도 붙들지 않는다. 감기는 시간을 줄이는 흰 실 매듭과 달리 아예 안 걸린다.
+    Charm {
+        name: |s| s.c_skein,
+        desc: |s| s.c_skein_desc,
+        mods: Mods {
+            untied: true,
+            ..NO_MODS
+        },
+        color: Color::new(0.80, 0.62, 0.36, 1.0),
         only: None,
         journal: true,
     },

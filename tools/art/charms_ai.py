@@ -22,7 +22,7 @@ from gear_ai import fatten, prep_g2 as blue_to_magenta  # noqa: E402
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 31                      # `equipment::CHARMS`의 줄 수
+COUNT = 32                      # `equipment::CHARMS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 원본 → (한 블록 px = 벗길 외곽선 굵기, 파란 바탕인가)
 SHEETS = {
@@ -35,7 +35,7 @@ SHEETS = {
     # 콩이 셋(0372, 2026-12-10): 한 블록 10~11px.
     "charm_h5_v1.png": (10, False),
     # 2장 주인 장신구(0412, 시트 H6 — 받음 2026-12-10, `docs/art/chapter-2-item-prompts.md`): 한 블록 8px. 다섯 가운데
-    # 앞 넷(두두·다루·까치·어치 — 어치 깃은 0423)이 표에 있다 — 줄 타래는 바람 너머를 만들 때.
+    # 앞에서부터 두두·다루·까치·어치(0423)·조청 할배의 줄 타래(0476).
     "charm_h6_v1.png": (8, False),
 }
 # 장신구 번호, 이름, 원본, 상자, 외곽선 안 키
@@ -71,6 +71,7 @@ ITEMS = [
     (28, "tooth", "charm_h6_v1.png", (248, 56, 368, 208), 12),
     (29, "magpie", "charm_h6_v1.png", (432, 64, 592, 200), 10),
     (30, "jay", "charm_h6_v1.png", (640, 48, 800, 216), 12),
+    (31, "skein", "charm_h6_v1.png", (832, 40, 1008, 201), 12),
 ]
 
 
@@ -97,7 +98,10 @@ def build():
         spr = convert(Spec(sources=[Source(SRC / src, {name: box}, groups={name: name}, tidy=0.0, strip=strip,
                                            prep=prep(src, blue), pink=blue)],
                            palette_ref=(0, name), body_h=h))
-        sheet[:, c * CELL:(c + 1) * CELL] = seat(spr[name], CELL, FOOT)
+        body = spr[name]
+        # 줄 타래의 늘어진 끝은 한 점이 안 되어 줄이면 맨 아래가 빈 줄로 남는다 — 빈 줄은 빼고 앉힌다.
+        body = body[:np.nonzero(body[..., 3].any(axis=1))[0].max() + 1]
+        sheet[:, c * CELL:(c + 1) * CELL] = seat(body, CELL, FOOT)
     return sheet
 
 

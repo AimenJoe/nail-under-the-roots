@@ -493,6 +493,27 @@ fn streams_push_walkers_but_not_the_burrowed_or_flying() {
     }
 }
 
+/// 줄 타래(0476): 그물에 느려지지 않고, 줄지기 거미의 줄에 발이 묶이지 않는다.
+#[test]
+fn rope_skein_keeps_feet_free() {
+    let mut w = World::new();
+    w.enemies.clear();
+    w.inv.charms = vec![crate::equipment::ROPE_SKEIN];
+    w.refresh_stats();
+    let p = w.player.pos;
+    w.room.webs.push(p);
+    w.web_tick();
+    assert!(!w.player.slow, "그물 위에서도 제 걸음");
+    let right = vec2(1.0, 0.0);
+    w.spawn_mob(Kind::Ropekeeper, p + right * 80.0);
+    w.enemies[0].state = crate::enemy::State::Lash {
+        time: t::TOAD_EXTEND_TIME,
+        dir: -right,
+    };
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.bound, 0.0, "줄이 미끄러져 떨어진다");
+}
+
 #[test]
 fn silk_webs_slow_walking_and_are_cut_by_claws() {
     use crate::combat::{Shape, StrikeKind};

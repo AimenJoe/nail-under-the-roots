@@ -846,6 +846,8 @@ strings! {
     c_magpie_desc,
     c_jay,
     c_jay_desc,
+    // 조청 할배의 줄 타래(0476)
+    c_skein, c_skein_desc, warden_skein_n, warden_skein,
     // 어치 토리(G-3·G-4, 0423): 이름 카드 card_tori, 싸움 앞 garden3_*, 싸움 뒤 garden4_*
     card_tori,
     garden3_n1,
