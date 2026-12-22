@@ -81,7 +81,7 @@ CHARACTERS = {
     'mori': (66, ('sly', 'sly', 'sulk'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
-CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}
+CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted', 'pup'}
 # 몸이 원본 아래 끝보다 위에서 잘린 캐릭터: 그 줄(원본 1024px)까지만 쓴다. 도토는 942줄에서 몸이 끝나고 아래가 배경 띠라,
 # 크림색 배(배경과 거리 30, 허용 34 안)가 그 띠를 타고 지워져 칸에 구멍이 났다. 잘라서 몸이 아래 끝에 닿게 하고 CHEST_AT_BOTTOM.
 CUT_AT = {'doto': 942, 'doto_tainted': 942, 'clover_tainted': 960}
@@ -169,6 +169,21 @@ CLOVER_TAINTED_EYES = [(455, 430, 625, 580), (695, 430, 830, 580)]
 FIXES['clover_tainted_glare'] = lambda img: _glow_eyes(img, CLOVER_TAINTED_EYES, (0.2, 0.45), 0.33)
 for _face in ('normal', 'happy', 'worried', 'tainted_normal', 'tainted_pained'):
     FIXES[f'momo_{_face}'] = lambda img: _plum_lines(img, MOMO_EYES)
+
+
+def _drop_edge(img, n=4):
+    """원본 네 가장자리의 흰 띠(2×2 한 장을 자를 때 남은 칸 사이 흰 줄, 1~2px)를 바로 안쪽 색으로 덮는다.
+    작은 들쥐는 이 띠에서 배경색을 재어(_bg_color) 크림색 바탕이 하나도 지워지지 않고 네모로 남았다."""
+    w, h = img.size
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            if x < n or y < n or x >= w - n or y >= h - n:
+                px[x, y] = px[min(max(x, n), w - 1 - n), min(max(y, n), h - 1 - n)]
+
+
+for _face in ('normal', 'happy', 'worried', 'surprised'):
+    FIXES[f'pup_{_face}'] = _drop_edge
 
 
 def _bg_color(img):

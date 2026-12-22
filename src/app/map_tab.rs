@@ -169,7 +169,7 @@ impl App {
         let biome = tr(self.world.biome.name());
         let title = match self.world.adv.place {
             // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
-            Place::Arena if self.world.dream => s.dream_title.to_string(),
+            _ if self.world.dream => s.dream_title.to_string(),
             Place::Arena => fill(s.map_floor, &[&biome]),
             Place::Field => fill(s.map_field, &[&biome]),
             Place::Wild => self

@@ -25,6 +25,7 @@ mod canopy;
 mod cave;
 mod chatter;
 mod deep;
+mod dream;
 mod fx;
 mod hazards;
 mod jay;
@@ -404,6 +405,8 @@ pub struct World {
     pub knots: crate::knots::Knots,
     /// 실의 꿈(0055): 쓰러진 적이 아무것도 떨어뜨리지 않는다(기록이 공정하게).
     pub dream: bool,
+    /// 2장 주인의 꿈(0478)을 두른 실 — 싸움터 밖으로 나가지 못한다(`world/dream.rs`).
+    pub dream_pen: Option<Rect>,
     /// 길의 샘(0159): 쉼방 가운데의 맑은 샘. 발을 담그면 한 번 가득 회복.
     pub spring: Option<Spring>,
     /// 가장 깊은 곳의 실매듭 끊기(0162). 있으면 할매·매듭·당기기가 돈다.
@@ -597,6 +600,7 @@ impl World {
             auto_waves: true,
             knots: crate::knots::Knots::default(),
             dream: false,
+            dream_pen: None,
             spring: None,
             deep: None,
             exit_at: None,
@@ -752,6 +756,7 @@ impl World {
         // 5. 적끼리 겹침 방지
         self.separate_enemies(dt);
         self.push_enemies_from_player();
+        self.dream_hold();
         // 6. 정리
         self.cleanup(dt);
         // 7. 모험(입구·출구·저장, 던전 방, 카메라)

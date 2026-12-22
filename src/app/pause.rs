@@ -454,7 +454,7 @@ impl App {
 
     /// 도감 탭: 고르기·설명 쪽 넘기기.
     fn update_bestiary(&mut self, a: &Actions, tap_hit: Option<Hit>) {
-        let n = crate::species::BESTIARY.len();
+        let n = crate::species::dex_len(self.field_dex());
         if a.up {
             self.bestiary_cursor = (self.bestiary_cursor + n - 1) % n;
         }
@@ -712,9 +712,15 @@ impl App {
         }
     }
 
+    /// 2장 도감 줄이 서는 기록인가(0481): 뿌리 문이 열린 뒤.
+    fn field_dex(&self) -> bool {
+        self.profile.flag(crate::profile::key::C2_OPEN)
+    }
+
     /// 도감 탭: 왼쪽 목록(만난 이웃만 이름, 아니면 ???), 오른쪽 그림 + 말로 된 능력 + 이야기·공격·요령.
     pub(super) fn draw_bestiary(&mut self, ui: &Ui, c: Rect) {
-        use crate::species::{self, BESTIARY};
+        use crate::species::{self, dex, dex_name};
+        let n = species::dex_len(self.field_dex());
         let s = i18n::s();
         let seen = &self.world.seen;
         // 목록이 아래 "만난 이웃 n/m" 줄에 닿지 않게. 다 안 들어가면 고른 줄을 따라 넘긴다(▲▼).
@@ -728,16 +734,28 @@ impl App {
         // (포르투갈어·프랑스어·러시아어 이름이 "Esquilo-listra…"처럼 잘렸다, 0089).
         // ▲▼ 폭은 글꼴에서 잰다(일본어·중국어 글꼴은 12px라 9px 칸 밖으로 나왔다, 0146).
         let arrow_w = ui.text_w("▼", FONT_PX).max(9.0);
-        let arrows = if fits < BESTIARY.len() { arrow_w } else { 0.0 };
-        let list_w = BESTIARY
-            .iter()
+        let arrows = if fits < n { arrow_w } else { 0.0 };
+        // 오른쪽 능력 말("とてもがんじょう")이 잘리지 않을 만큼은 남긴다: 그림 칸 40 + 이름표 + 가장 긴 말(0481).
+        let widest = |t: &[&str]| t.iter().map(|x| ui.text_w(x, FONT_PX)).fold(0.0, f32::max);
+        let words_w = 40.0
+            + widest(&[s.best_hp, s.best_pow, s.best_spd])
+            + 6.0
+            + widest(&[
+                s.w_hp_1, s.w_hp_2, s.w_hp_3, s.w_hp_4, s.w_pow_1, s.w_pow_2, s.w_spd_1, s.w_spd_2,
+                s.w_spd_3, s.w_spd_4,
+            ])
+            + 1.0;
+        let list_w = (0..n)
+            .map(dex)
             .filter(|k| seen.contains(k))
-            .map(|k| ui.text_w(tr(k.species().name), FONT_PX) + 8.0 + arrows)
+            .map(|k| ui.text_w(tr(dex_name(k)), FONT_PX) + 8.0 + arrows)
             .fold(74.0, f32::max)
-            .min(100.0);
+            .min(100.0)
+            .min(c.w - 8.0 - words_w)
+            .max(74.0);
         let first = self
             .bestiary_view
-            .window(self.bestiary_cursor, BESTIARY.len(), fits, row_h);
+            .window(self.bestiary_cursor, n, fits, row_h);
         let ax = c.x + list_w - arrow_w;
         if first > 0 {
             ui.text("▲", ax, c.y + 1.0, FONT_PX, ui::TEXT_DIM);
@@ -746,7 +764,7 @@ impl App {
                 Hit::Scroll(-1),
             ));
         }
-        if first + fits < BESTIARY.len() {
+        if first + fits < n {
             let y = c.y + (fits - 1) as f32 * row_h + 1.0;
             ui.text("▼", ax, y, FONT_PX, ui::TEXT_DIM);
             self.hits.push((
@@ -754,12 +772,13 @@ impl App {
                 Hit::Scroll(1),
             ));
         }
-        for (i, k) in BESTIARY.iter().enumerate().skip(first).take(fits) {
+        for i in first..(first + fits).min(n) {
+            let k = dex(i);
             let r = Rect::new(c.x, c.y + (i - first) as f32 * row_h, list_w, row_h - 1.0);
-            let known = seen.contains(k);
-            let hinted = *k == crate::enemy::Kind::Momo && self.world.story.petal_found();
+            let known = seen.contains(&k);
+            let hinted = k == crate::enemy::Kind::Momo && self.world.story.petal_found();
             let name = if known {
-                tr(k.species().name)
+                tr(dex_name(k))
             } else {
                 s.best_unknown
             };
@@ -783,15 +802,14 @@ impl App {
             );
             self.hits.push((r, Hit::BestiaryItem(i)));
         }
-        let n_seen = BESTIARY.iter().filter(|k| seen.contains(k)).count();
-        ui.text(
-            &fill(s.best_count, &[&n_seen, &BESTIARY.len()]),
-            c.x,
-            c.bottom() - FONT_PX,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        let k = BESTIARY[self.bestiary_cursor.min(BESTIARY.len() - 1)];
+        let n_seen = (0..n).filter(|i| seen.contains(&dex(*i))).count();
+        // 목록보다 넓으면 수만: 글이 네 줄인 쪽에서 설명 끝줄과 겹쳤다(0481).
+        let mut count = fill(s.best_count, &[&n_seen, &n]);
+        if ui.text_w(&count, FONT_PX) > list_w {
+            count = format!("{n_seen} / {n}");
+        }
+        ui.text(&count, c.x, c.bottom() - FONT_PX, FONT_PX, ui::TEXT_DIM);
+        let k = dex(self.bestiary_cursor.min(n - 1));
         let x = c.x + list_w + 8.0;
         let w = c.right() - x;
         if !seen.contains(&k) {
@@ -815,11 +833,11 @@ impl App {
         let frame = ((get_time() * 2.0) as u32) % 2;
         if k == crate::enemy::Kind::Chief {
             self.renderer.draw_chief_icon(ui, inner, frame);
-        } else {
+        } else if !self.renderer.draw_dex_stand_in(ui, inner, k) {
             self.renderer.draw_critter(ui, inner, sp.sheet_row, frame);
         }
         let tx = pic.right() + 6.0;
-        ui.text(tr(sp.name), tx, c.y, FONT_PX, ui::ACCENT);
+        ui.text(tr(dex_name(k)), tx, c.y, FONT_PX, ui::ACCENT);
         let (hp, pow, spd) = species::words(sp);
         let words = [(s.best_hp, hp), (s.best_pow, pow), (s.best_spd, spd)];
         for (i, (label, v)) in words.iter().enumerate() {

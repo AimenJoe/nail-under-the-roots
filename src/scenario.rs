@@ -53,6 +53,8 @@ pub enum Scenario {
     Village,
     /// 엔딩 뒤처럼 가장 깊은 곳에서 마을로 올라온다(0204). 앱이 마을로 바꿔 시작한다.
     Ascent,
+    /// 개발(0478): 실의 꿈 한 줄(`dream::rows`의 줄 번호)을 바로 꾼다 — 월드는 `Scenario::Dream` 그대로.
+    DreamRow(usize),
     /// 가장 깊은 곳에 바로 닿는다: 반쪽 엔딩 → 타이틀(기록은 남기지 않는다).
     Deepest,
     /// 가장 깊은 곳의 마지막 굵은 실(0263 D): 매듭 셋을 끊은 뒤부터(사장 2026-12-04 받아치기 확인).
@@ -233,7 +235,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 227] = [
+pub const LIST: [Entry; 233] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1727,6 +1729,48 @@ pub const LIST: [Entry; 227] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M9 도감: 들판의 적과 주인",
+        desc: "2장 도감(0481). 모든 적을 만난 기록의 마을 — 일시정지(Esc) → 도감 탭. 1장 열여덟 줄 아래로 들판의 열일곱 줄(개미 … 조청 할배). 확인: 줄마다 그림·이름·능력 말·이야기·공격·요령(확인으로 쪽 넘기기)이 있고 글이 잘리지 않는지, 토리와 할배의 칸이 싸움에서 본 몸인지, 줄지기 거미 등에 줄 타래가 있는지.",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_dex),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 꿈: 두두",
+        desc: "실의 꿈에서 2장 주인 다시 싸우기(0478). 햇볕 언덕의 외나무 마루에서 황새 두두와(바람막이·가지·날갯바람). 가시 고리 조금 바깥에 보랏빛 실이 둘러 있어 싸움터 밖으로 못 나간다. 1초 뒤 깨어난다. 이기거나 쓰러지면 잠깐 뒤 마을 실 고리에서 깨어나 고르기 창이 다시 열린다. 확인: 싸움이 본편과 같은지, 실이 '여기까지'로 읽히는지.",
+        scenario: Scenario::DreamRow(crate::dream::ALL_ROW + 1),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 꿈: 다루",
+        desc: "실의 꿈에서 2장 주인 다시 싸우기(0478). 둑 위 마당에서 비버 다루와(통나무·차오르는 물). 1초 뒤 깨어난다. 이기거나 쓰러지면 잠깐 뒤 마을 실 고리에서 깨어나 고르기 창이 다시 열린다. 확인: 싸움이 본편과 같은지, 실이 '여기까지'로 읽히는지.",
+        scenario: Scenario::DreamRow(crate::dream::ALL_ROW + 2),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 꿈: 마리와 모리",
+        desc: "실의 꿈에서 2장 주인 다시 싸우기(0478). 수관 꼭대기에서 까치 내외와(번갈아 내리꽂기·잡동사니). 허공에 떨어지면 처음 선 자리로. 1초 뒤 깨어난다. 이기거나 쓰러지면 잠깐 뒤 마을 실 고리에서 깨어나 고르기 창이 다시 열린다. 확인: 싸움이 본편과 같은지, 실이 '여기까지'로 읽히는지.",
+        scenario: Scenario::DreamRow(crate::dream::ALL_ROW + 3),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 꿈: 토리",
+        desc: "실의 꿈에서 2장 주인 다시 싸우기(0478). 정원에서 어치 토리와(도토리·덩굴 벽·가림막). 가림막이 모두 실 안에 있는지. 1초 뒤 깨어난다. 이기거나 쓰러지면 잠깐 뒤 마을 실 고리에서 깨어나 고르기 창이 다시 열린다. 확인: 싸움이 본편과 같은지, 실이 '여기까지'로 읽히는지.",
+        scenario: Scenario::DreamRow(crate::dream::ALL_ROW + 4),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 꿈: 조청 할배",
+        desc: "실의 꿈에서 2장 주인 다시 싸우기(0478). 바람 고개에서 조청 할배와 세 단계(장면 없이 — 줄이 다시 걸리고 이웃이 건너오고, 끝은 굵은 줄을 받아 말뚝 셋에 걸기). 1초 뒤 깨어난다. 이기거나 쓰러지면 잠깐 뒤 마을 실 고리에서 깨어나 고르기 창이 다시 열린다. 확인: 싸움이 본편과 같은지, 실이 '여기까지'로 읽히는지.",
+        scenario: Scenario::DreamRow(crate::dream::ALL_ROW + 5),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 다시 걷기: 언덕의 풀길",
         desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
         scenario: Scenario::Ch2Full(Some('1')),
@@ -1846,6 +1890,14 @@ fn check_village_base() -> crate::profile::Profile {
     }
     p.set(&crate::village::key_decor(crate::village::EXTRA_FIRST));
     p
+}
+
+/// 도감 확인(0481): 1장·2장의 적을 다 만난 기록.
+fn prep_c2_dex(p: &mut crate::profile::Profile) {
+    prep_c2_walkers(p);
+    for i in 0..crate::species::dex_len(true) {
+        p.set(&crate::profile::key::mob(crate::species::dex(i)));
+    }
 }
 
 /// 프롤로그 앞(0336): 1장을 다 본 마을, 엔딩 뒤 첫날의 한마디까지 들었고 뿌리 문은 아직 — 들어서면 P-1~P-3.
@@ -2747,6 +2799,7 @@ pub fn build(s: Scenario) -> World {
         | Scenario::StoryPreview
         | Scenario::Village
         | Scenario::Ascent
+        | Scenario::DreamRow(_)
         | Scenario::Tutorial => World::empty(),
         // 무기 비교(0246): 빈 방 + 오른쪽에 허수아비 셋(쓰러지지 않는다) — 탄·가시·조각을 그대로 본다.
         Scenario::AllClaws => all_claws(),

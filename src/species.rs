@@ -588,10 +588,12 @@ pub static CLOVER: Species = Species {
     ..BASE
 };
 
-/// 황새 두두(2장 P4). 2장의 적은 물들지 않았다 — 도감 글(`lore`·`attack`·`tip`)은 2장 도감을 만들 때(M4),
-/// 지금은 이름만(`BESTIARY`에 넣지 않는다). 그림은 `dudu.png`(64칸, 0338) — 칸 고르기는 `render/actors.rs`의 황새 갈래.
+/// 황새 두두(2장 P4). 2장의 적은 물들지 않았다 — 도감은 들판의 줄(`FIELD_BESTIARY`, 0481). 그림은 `dudu.png`(64칸, 0338) — 칸 고르기는 `render/actors.rs`의 황새 갈래.
 pub static STORK: Species = Species {
     name: |s| s.mob_stork,
+    lore: |s| s.mob_stork_lore,
+    attack: |s| s.mob_stork_atk,
+    tip: |s| s.mob_stork_tip,
     behavior: Behavior::Stork,
     hp: 40,
     radius: 12.0,
@@ -614,6 +616,9 @@ pub static STORK: Species = Species {
 /// 비버 다루(2장 물가 숲의 주인, 0373). 둑 목수 — 무겁고 느리고 잘 안 밀린다. 그림은 `daru.png`(48칸).
 pub static BEAVER: Species = Species {
     name: |s| s.name_daru,
+    lore: |s| s.mob_daru_lore,
+    attack: |s| s.mob_daru_atk,
+    tip: |s| s.mob_daru_tip,
     behavior: Behavior::Beaver,
     hp: 46,
     radius: 12.0,
@@ -635,9 +640,11 @@ pub static BEAVER: Species = Species {
 
 /// 2장 개미(0337, `regions.md` "개미 — 체력 1, 셋~다섯이 줄지어 온다, 물고 늘어진다(짧은 타), 짧은 띠").
 /// 생쥐(대역이었다, 0335)와 같은 작은 돌격이되 더 짧게 문다: 다가오는 거리·돌진 시간이 짧고 쉬기도 짧아 자주 문다.
-/// 2장 도감은 아직 없다 — 이름만(황새처럼), 도감 줄(`BESTIARY`)에는 2장 도감을 만들 때.
 pub static ANT: Species = Species {
     name: |s| s.mob_ant,
+    lore: |s| s.mob_ant_lore,
+    attack: |s| s.mob_ant_atk,
+    tip: |s| s.mob_ant_tip,
     hp: 1,
     radius: 4.0,
     speed: 54.0,
@@ -655,9 +662,11 @@ pub static ANT: Species = Species {
 };
 
 /// 2장 풍뎅이(M4-3, `regions.md` "풍뎅이 — 체력 4, 짧은 돌진"): 들쥐보다 느리게 걷고 짧게 돌진한다. 무거워 덜 밀린다.
-/// 2장 도감은 아직 없다 — 이름만(개미·황새처럼).
 pub static BEETLE: Species = Species {
     name: |s| s.mob_beetle,
+    lore: |s| s.mob_beetle_lore,
+    attack: |s| s.mob_beetle_atk,
+    tip: |s| s.mob_beetle_tip,
     behavior: Behavior::Beetle,
     hp: 4,
     radius: 6.0,
@@ -679,6 +688,9 @@ pub static BEETLE: Species = Species {
 /// 2장 작은 거미(M4-3, `regions.md` "작은 거미 — 체력 2"): 숨었다가 뛴다. 한 번 뛴 뒤에는 청설모처럼 거리를 두고 다시 뛴다.
 pub static SPIDER: Species = Species {
     name: |s| s.mob_spider,
+    lore: |s| s.mob_spider_lore,
+    attack: |s| s.mob_spider_atk,
+    tip: |s| s.mob_spider_tip,
     behavior: Behavior::Lurker,
     hp: 2,
     radius: 5.0,
@@ -700,6 +712,9 @@ pub static SPIDER: Species = Species {
 /// 2장 호박벌(M4-3, `regions.md` "호박벌(정예) — 체력 12"): 꽃 둘레를 돌다 돌진·꽃가루를 번갈아. 돌진은 길고 빠르다.
 pub static BUMBLEBEE: Species = Species {
     name: |s| s.mob_bumblebee,
+    lore: |s| s.mob_bumblebee_lore,
+    attack: |s| s.mob_bumblebee_atk,
+    tip: |s| s.mob_bumblebee_tip,
     behavior: Behavior::Bumble,
     hp: 12,
     radius: 7.0,
@@ -725,6 +740,9 @@ pub static BUMBLEBEE: Species = Species {
 /// 버둥댄다(땅에선 서툴다 — 그림은 맞음 칸) — 그 뒤 물로 기어간다. 물가에 선 플레이어에게도 틈이 남는다.
 pub static DIVING_BEETLE: Species = Species {
     name: |s| s.mob_diving_beetle,
+    lore: |s| s.mob_diving_beetle_lore,
+    attack: |s| s.mob_diving_beetle_atk,
+    tip: |s| s.mob_diving_beetle_tip,
     behavior: Behavior::Diver,
     hp: 3,
     radius: 6.0,
@@ -745,6 +763,9 @@ pub static DIVING_BEETLE: Species = Species {
 /// 더 느리고 더 짧게 문다. 지도에 놓인 송충이는 천장에 매달려 자다가(그림은 실에 늘어진 칸) 가까이 오면 떨어진다(`Entry::Drop`).
 pub static CATERPILLAR: Species = Species {
     name: |s| s.mob_caterpillar,
+    lore: |s| s.mob_caterpillar_lore,
+    attack: |s| s.mob_caterpillar_atk,
+    tip: |s| s.mob_caterpillar_tip,
     hp: 1,
     radius: 4.0,
     speed: 30.0,
@@ -765,6 +786,9 @@ pub static CATERPILLAR: Species = Species {
 /// 곧게 찌른다. 벽에 박으면 침이 껍질에 박혀 `WASP_STUCK`초(그동안 땅에 있다 — 솟구치기도 닿는다). 번갈아는 월드가(`World::wasp_turns`).
 pub static WASP: Species = Species {
     name: |s| s.mob_wasp,
+    lore: |s| s.mob_wasp_lore,
+    attack: |s| s.mob_wasp_atk,
+    tip: |s| s.mob_wasp_tip,
     behavior: Behavior::Swooper,
     hp: 3,
     radius: 5.0,
@@ -788,6 +812,9 @@ pub static WASP: Species = Species {
 /// (마리 = 쇠고리 목걸이 `mari.png`, 모리 = 병뚜껑 모자 `mori.png`).
 pub static MARI: Species = Species {
     name: |s| s.name_mari,
+    lore: |s| s.mob_magpies_lore,
+    attack: |s| s.mob_magpies_atk,
+    tip: |s| s.mob_magpies_tip,
     behavior: Behavior::Magpie,
     hp: 28,
     radius: 9.0,
@@ -819,6 +846,9 @@ pub static MORI: Species = Species {
 /// 코드 그림(`render/jay.rs draw_jay`) — 시트 줄은 까치의 것을 빌려 두되 그리지 않는다.
 pub static JAY: Species = Species {
     name: |s| s.name_tori,
+    lore: |s| s.mob_tori_lore,
+    attack: |s| s.mob_tori_atk,
+    tip: |s| s.mob_tori_tip,
     behavior: Behavior::Jay,
     hp: 44,
     radius: 9.0,
@@ -844,6 +874,9 @@ pub static JAY: Species = Species {
 /// 머리로 짧게 밀어 온다. 민 뒤에는 오래 쉬며 뒤를 드러낸다(그림 칸 8) — 뒤에서 친 타는 `LONGHORN_REAR_MUL`배. 무거워 덜 밀린다.
 pub static LONGHORN: Species = Species {
     name: |s| s.mob_longhorn,
+    lore: |s| s.mob_longhorn_lore,
+    attack: |s| s.mob_longhorn_atk,
+    tip: |s| s.mob_longhorn_tip,
     hp: 6,
     radius: 7.0,
     speed: 22.0,
@@ -865,6 +898,9 @@ pub static LONGHORN: Species = Species {
 /// 밟으면 그물처럼 느려진다(`World::slime_tick`). 몸은 무르지만 길다(체력 5).
 pub static SLUG: Species = Species {
     name: |s| s.mob_slug,
+    lore: |s| s.mob_slug_lore,
+    attack: |s| s.mob_slug_atk,
+    tip: |s| s.mob_slug_tip,
     hp: 5,
     radius: 6.0,
     speed: 13.0,
@@ -886,6 +922,9 @@ pub static SLUG: Species = Species {
 /// 둘째 베기 뒤엔 뒷걸음질(`State::Flip` — 벽에 박히면 멈칫). 뒤쥐의 두 번 물기와 같은 손(`Behavior::Darter`)을 느리고 무겁게.
 pub static MANTIS: Species = Species {
     name: |s| s.mob_mantis,
+    lore: |s| s.mob_mantis_lore,
+    attack: |s| s.mob_mantis_atk,
+    tip: |s| s.mob_mantis_tip,
     behavior: Behavior::Darter,
     hp: 14,
     radius: 7.0,
@@ -908,6 +947,9 @@ pub static MANTIS: Species = Species {
 /// 떼로 와서 걸린 것들의 줄을 다시 감는다. 그림(`spiderling_v1.png`)이 오기 전에는 작은 거미 시트가 대역.
 pub static SPIDERLING: Species = Species {
     name: |s| s.mob_spiderling,
+    lore: |s| s.mob_spiderling_lore,
+    attack: |s| s.mob_spiderling_atk,
+    tip: |s| s.mob_spiderling_tip,
     hp: 1,
     radius: 4.0,
     speed: 58.0,
@@ -932,6 +974,9 @@ pub static SPIDERLING: Species = Species {
 /// 그림은 받기 전이라 코드 그림(`render/warden.rs draw_warden`) — 시트 줄은 거미의 것을 빌려 두되 그리지 않는다.
 pub static WARDEN: Species = Species {
     name: |s| s.name_warden,
+    lore: |s| s.mob_warden_lore,
+    attack: |s| s.mob_warden_atk,
+    tip: |s| s.mob_warden_tip,
     behavior: Behavior::Warden,
     hp: crate::tuning::WARDEN_HP,
     radius: 12.0,
@@ -955,6 +1000,9 @@ pub static WARDEN: Species = Species {
 
 pub static ROPEKEEPER: Species = Species {
     name: |s| s.mob_ropekeeper,
+    lore: |s| s.mob_ropekeeper_lore,
+    attack: |s| s.mob_ropekeeper_atk,
+    tip: |s| s.mob_ropekeeper_tip,
     behavior: Behavior::Tongue,
     hp: 5,
     radius: 6.0,
@@ -992,6 +1040,49 @@ pub const BESTIARY: [Kind; 18] = [
     Kind::Clover,
     Kind::Mumu,
 ];
+
+/// 2장 도감(0481): 뿌리 문이 열린 기록에서만 1장 줄 뒤에 붙는다. 지역을 걷는 차례 — 잡몹, 그 지역의 주인. 까치 내외는 한 줄
+/// (마리로 센다 — 이름은 `dex_name`). `BESTIARY`와 나눠 둔다: 1장 발자국 "도감"·업적 `ACH_BESTIARY`가 세는 것은 1장의 열여덟이다.
+pub const FIELD_BESTIARY: [Kind; 17] = [
+    Kind::Ant,
+    Kind::Beetle,
+    Kind::Spider,
+    Kind::Bumblebee,
+    Kind::Stork,
+    Kind::DivingBeetle,
+    Kind::Beaver,
+    Kind::Caterpillar,
+    Kind::Wasp,
+    Kind::Longhorn,
+    Kind::Mari,
+    Kind::Slug,
+    Kind::Mantis,
+    Kind::Jay,
+    Kind::Spiderling,
+    Kind::Ropekeeper,
+    Kind::Warden,
+];
+
+/// 지금 기록의 도감 줄 수(`field` = 2장이 열렸나).
+pub fn dex_len(field: bool) -> usize {
+    BESTIARY.len() + if field { FIELD_BESTIARY.len() } else { 0 }
+}
+
+/// 도감의 i째 줄: 1장 뒤에 2장.
+pub fn dex(i: usize) -> Kind {
+    match i.checked_sub(BESTIARY.len()) {
+        None => BESTIARY[i],
+        Some(j) => FIELD_BESTIARY[j.min(FIELD_BESTIARY.len() - 1)],
+    }
+}
+
+/// 도감에 서는 이름: 까치 내외는 둘을 함께 부른다.
+pub fn dex_name(kind: Kind) -> Tr {
+    match kind {
+        Kind::Mari => |s| s.name_magpies,
+        _ => of(kind).name,
+    }
+}
 
 pub fn of(kind: Kind) -> &'static Species {
     match kind {
@@ -1493,5 +1584,22 @@ mod tests {
         for k in BESTIARY {
             assert!(of(k).hp > 0 && of(k).radius > 0.0);
         }
+    }
+
+    /// 도감(0481): 2장 줄은 제 글을 가졌고(들쥐 글을 물려받지 않는다) 1장 줄과 겹치지 않는다. 1장만 연 기록은 줄 수가 그대로다.
+    #[test]
+    fn field_bestiary_has_its_own_words() {
+        assert_eq!(dex_len(false), BESTIARY.len());
+        let s = &crate::i18n::KO;
+        let mut lores = std::collections::HashSet::new();
+        for i in 0..dex_len(true) {
+            let sp = of(dex(i));
+            assert!(lores.insert((sp.lore)(s)), "{:?}: 이야기가 겹친다", dex(i));
+            if dex(i) != Kind::FieldMouse {
+                assert_ne!((sp.attack)(s), (FIELD_MOUSE.attack)(s), "{:?}", dex(i));
+                assert_ne!((sp.tip)(s), (FIELD_MOUSE.tip)(s), "{:?}", dex(i));
+            }
+        }
+        assert_eq!(lores.len(), dex_len(true));
     }
 }
