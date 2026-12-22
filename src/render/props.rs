@@ -2038,6 +2038,17 @@ pub(super) fn draw_decor_sunny(sunny: &art::Sunny, i: usize, at: Vec2, time: f32
     }
 }
 
+/// 아직 반딧불이 없는 등불(0472 — 2장 사람 곁의 빈 등불): 막대와 유리만, 빛은 없다.
+pub(super) fn draw_empty_lamp(hub: Option<&Texture2D>, at: Vec2) {
+    let (x, y) = (at.x.round(), at.y.round());
+    if let Some(hub) = hub {
+        art::draw_hub(hub, art::HUB_LAMP, vec2(x, y), WHITE);
+        return;
+    }
+    draw_rectangle(x, y - 8.0, 1.0, 8.0, Color::new(0.88, 0.90, 0.86, 1.0));
+    draw_ellipse(x, y - 9.0, 3.0, 2.0, 0.0, OUTLINE);
+}
+
 /// 이웃 곁에 걸린 등불 하나(0304). 그림은 `hub.png`의 등(막대에 걸린 유리 등, 시트 E1) — 유리 속 반딧불 빛만 코드가 얹는다.
 /// 그림이 없으면 예전 코드 그림(막대 + 숨 쉬는 빛). `at` = 막대 발.
 pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, bugs: u8) {
@@ -2088,6 +2099,28 @@ pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, b
         let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
         let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
         draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.82, 1.0));
+    }
+}
+
+/// 2장 사람의 켜진 등불(0472): 유리 속 반딧불은 불투명한 점으로만 — 둘레의 빛은 더하기 패스가 맡는다
+/// (`lights::draw_world_lights`). 볕 드는 들판에서 반투명 노랑을 겹치면 올리브색 얼룩이 된다(KB "빛은 더해서").
+pub(super) fn draw_road_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, lit: u8) {
+    draw_empty_lamp(hub, at);
+    let g = (at.round() + art::HUB_LAMP_GLASS).round();
+    let r = if lit >= 2 { 2.0 } else { 1.0 };
+    draw_rectangle(
+        g.x - r,
+        g.y - r,
+        r * 2.0 + 1.0,
+        r * 2.0 + 1.0,
+        Color::new(1.0, 0.86, 0.36, 1.0),
+    );
+    // 도는 반딧불: 첫 등불 하나, 둘째 등불 셋.
+    let bugs = if lit >= 2 { 3 } else { 1 };
+    for k in 0..bugs {
+        let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
+        let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
+        draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.86, 1.0));
     }
 }
 

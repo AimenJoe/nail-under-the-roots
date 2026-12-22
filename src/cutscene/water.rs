@@ -313,6 +313,21 @@ pub fn step(w: &World, first: bool) -> Cutscene {
     scene(w, beats)
 }
 
+/// 콩이로 걷는 둑 허리 끝(0475): 디딤돌 자리에 Naïl이 — 등을 밟고 둑 위로.
+pub fn nail_step(w: &World) -> Cutscene {
+    scene(
+        w,
+        vec![
+            s(Speaker::NailHome, Face::Happy, |s| s.walk_nail_step),
+            Beat::Do(Step::Cue {
+                cue: Cue::Climb,
+                at: w.player.pos,
+            }),
+            Beat::Do(Step::Wait(0.4)),
+        ],
+    )
+}
+
 /// 둑 위의 다루(닿지 않는다 — 오를 턱은 `weir`): 일하며 한마디.
 pub fn daru_chat(w: &World) -> Cutscene {
     talk(w, &[(Speaker::Daru, |s| s.water3_9, Face::Normal)])

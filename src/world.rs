@@ -33,6 +33,7 @@ mod lift;
 mod lodge;
 pub(crate) mod magpie;
 mod rewalk;
+mod road;
 mod story;
 mod strike;
 mod together;
@@ -281,6 +282,9 @@ pub struct World {
     /// 지금 동행은 기록이 불러 세운 것인가(`sync_companion`) — 기록이 더는 부르지 않으면 물러난다(개발 줄이 손으로 세운 동행은 남는다).
     pub companion_lore: bool,
     pub hand: crate::wild::Hand,
+    /// 낀 배운 손(0471, `hands::held` — 앱이 기록에서 넣는다)과 지금 달려와 있는 그 이웃.
+    pub learned_hand: Option<Who>,
+    pub helper: Option<crate::wild::Helper>,
     /// 지키기 동안 처음 함께 치기를 띄웠다 — 차기가 끝나면 `GuardBeat::Together`를 낸다(0347).
     pub(crate) cheer_due: bool,
     /// 이 지역 지도의 전망 자리(P5, `atlas::VANTAGES`): (표시 자리, 지도에 보이게 될 자리). 서면 한 번 알리고 비운다.
@@ -322,9 +326,9 @@ pub struct World {
     /// 이 월드에서 `GardenArrive`(G-1)를 냈다 · `Fact::Sown`을 냈다(한 번씩).
     pub garden_told: bool,
     /// 뜰 셋(0418): 이 월드에서 막 깨운 화단·끝낸 뜰의 비트 — 앱이 기록에 적기 전에 다시 알리지 않게(`yard_bits`).
-    pub yard_seen: u8,
+    yard_seen: u8,
     /// 씨앗 굴(0419)에서 찾은 꼬리표(비트, 이 월드에서만 — 굴을 나가면 처음부터).
-    pub cellar_found: u8,
+    cellar_found: u8,
     /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
     pub creek: Option<crate::wild::Sluices>,
     /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
@@ -336,6 +340,10 @@ pub struct World {
     /// 장대로 모는 나룻배(T5): 나루의 밤이 끝난 뒤 못에 떠 있다(`World::pilot_tick`). 월드를 새로 지으면
     /// 플레이어에게 가장 가까운 댈 곳에서 다시 시작한다 — 기록에 자리를 적지 않는다.
     pub pilot: Option<crate::wild::Pilot>,
+    /// 줄을 당겨 부른 배가 지나올 물길 점들(미루의 배웅, 0472 — `world/road.rs`).
+    pub boat_glide: Option<Vec<Vec2>>,
+    /// 장면 속에서 막 밝힌 2장 등불의 단계(0472) — 기록은 장면 끝에 앱이 적으니 그때까지 그림만 앞선다.
+    pub lamp_lit: u8,
     /// 배에 타고 있다: 걷기·공격 입력이 배를 몰고, 적은 닿지 않는다.
     pub aboard: bool,
     /// 수관 마을(0384): 허공에 발이 닿아 떨어지는 중(지난 시간, 초) — `AIR_FALL_SINK` 뒤 아래 층으로.
@@ -525,6 +533,8 @@ impl World {
             companion: None,
             companion_lore: false,
             hand: crate::wild::Hand::default(),
+            learned_hand: None,
+            helper: None,
             cheer_due: false,
             vantage: None,
             camp_at: None,
@@ -557,6 +567,8 @@ impl World {
             pond: None,
             docks: Vec::new(),
             pilot: None,
+            boat_glide: None,
+            lamp_lit: 0,
             aboard: false,
             air_fall: None,
             ridge_ledge: None,
@@ -692,6 +704,7 @@ impl World {
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
         self.tick_companion(dt, &mut deaths);
+        self.tick_helper(dt, &mut deaths);
         self.tick_tail(dt);
         // 들판의 것은 들판에서만 — 굴(0355)에 들어간 동안 들판의 지키기·굴 터·마루는 그대로 멈춰 있다.
         if self.adv.place == Place::Wild {
@@ -1890,6 +1903,9 @@ impl World {
         }
         for l in &mut self.loot {
             l.prev_pos = l.pos;
+        }
+        if let Some(h) = self.helper.as_mut() {
+            h.c.prev_pos = h.c.pos;
         }
         if let Some(n) = self.npc.as_mut() {
             n.prev_pos = n.pos;

@@ -165,7 +165,10 @@ impl World {
         if self.player.bound > 0.0 || self.room.over_bridge(p) || self.room.over_air(p) {
             return;
         }
-        self.player.bound = t::ROPE_BIND * self.player.stats.wrap_mul;
+        // 줄 타래(0476)를 끼면 줄이 미끄러져 떨어진다 — 소리와 고리만.
+        if !self.player.stats.untied {
+            self.player.bound = t::ROPE_BIND * self.player.stats.wrap_mul;
+        }
         self.player.recoil(from, 0.0, 0.0);
         let pp = self.player.pos;
         self.juice.audio.play(sfx::Id::Snip);

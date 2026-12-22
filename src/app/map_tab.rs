@@ -192,10 +192,12 @@ impl App {
         let area = Rect::new(c.x, c.y + 16.0, c.w, c.h - 32.0);
         self.draw_room_map(ui, area);
         // 아레나(실의 꿈·개발 방)는 방 하나라 풀이가 없다.
-        let note = if self.world.adv.place == Place::Arena {
-            ""
-        } else {
-            s.map_legend
+        // 라미·토리의 배웅(0472)이 있는 들판이면 풀이 대신 못 본 곳을 알린다.
+        let note = match self.world.unseen_spots() {
+            _ if self.world.adv.place == Place::Arena => "",
+            Some(v) if v.is_empty() => s.map_all_seen,
+            Some(_) => s.map_not_seen,
+            None => s.map_legend,
         };
         ui.text(
             &ui.fit(note, c.w, FONT_PX),
@@ -362,6 +364,14 @@ impl App {
                 Rect::new(p.x - 1.0, p.y - 1.0, 2.0, 2.0),
                 crate::world::enemy_color(e.kind),
             );
+        }
+        // 아직 못 본 곳(0472, 배웅): 숨 쉬는 노란 점 — 적의 점(2)보다 크고, 꺼지는 순간에도 어두운 테가 자리를 지킨다.
+        let big = (get_time() * 1.5).fract() < 0.6;
+        for q in self.world.unseen_spots().unwrap_or_default() {
+            let p = m(q);
+            ui.rect(Rect::new(p.x - 2.5, p.y - 2.5, 5.0, 5.0), ui::BORDER);
+            let r = if big { 1.5 } else { 0.5 };
+            ui.rect(Rect::new(p.x - r, p.y - r, r * 2.0, r * 2.0), ui::ACCENT);
         }
         let p = m(self.world.player.pos);
         ui.rect(Rect::new(p.x - 1.5, p.y - 1.5, 3.0, 3.0), WHITE);

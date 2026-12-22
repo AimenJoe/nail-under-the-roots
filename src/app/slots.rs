@@ -248,6 +248,15 @@ impl App {
                 };
                 match self.slot_run(i) {
                     // 쉼터에서 쉬던 런이 있으면 그것을 먼저 보여 준다(이어하기가 거기로 간다, 0080).
+                    // 2장 나들이는 쉼터 번호 대신 지도 자리의 이름(0474).
+                    Some(crate::suspend::RunSave {
+                        outing: Some((region, ..)),
+                        ..
+                    }) => {
+                        let name = crate::atlas::site_of_region(region as usize)
+                            .map_or("", |k| i18n::tr(crate::atlas::SITES[k].name));
+                        fill(s.slot_outing, &[&name, &p.count(crate::profile::key::RUNS)])
+                    }
                     Some(r) => fill(
                         s.slot_resting,
                         &[&r.stage, &p.count(crate::profile::key::RUNS)],

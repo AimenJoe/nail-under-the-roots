@@ -433,39 +433,57 @@ impl World {
             .collect()
     }
 
-    fn yards_now(&self) -> bool {
-        self.adv.region == Some(crate::wild::GARDEN)
-            && self.adv.place == Place::Wild
-            && self.adv.lore.stage("yards") == crate::ventures::Stage::Doing
+    fn in_yard_region(&self, region: usize) -> bool {
+        self.adv.region == Some(region) && self.adv.place == Place::Wild
+    }
+
+    fn yards_in(&self, region: usize) -> bool {
+        self.in_yard_region(region) && self.adv.lore.stage("yards") == crate::ventures::Stage::Doing
+    }
+
+    fn yards_active_in(&self, region: usize) -> bool {
+        self.adv.fade.is_none() && self.yards_in(region)
+    }
+
+    /// 뜰 몫을 이미 끝냈나: 저장된 기록과 이 월드에서 막 알린 비트를 함께 본다.
+    fn yard_done(&self, bit: u8) -> bool {
+        self.adv.lore.stage("yards") == crate::ventures::Stage::Done
+            || self.yard_bits() & (1 << bit) != 0
+    }
+
+    /// 앱이 저장하기 전에도 같은 몫을 한 번만 알린다.
+    fn report_yard_completion(&mut self, bit: u8) {
+        if !self.yard_done(bit) {
+            self.yard_seen |= 1 << bit;
+            self.adv
+                .events
+                .push(crate::adventure::AdvEvent::GardenYard(bit));
+        }
     }
 
     /// 볕 드는 뜰의 잠든 화단에 닿으면 핀다(`yards` 하는 중): 꽃잎이 흩날리고, 앱이 기록한다.
     pub(super) fn yard_tick(&mut self) {
-        if !self.yards_now() || self.adv.fade.is_some() || !self.player.is_alive() {
+        if !self.yards_active_in(crate::wild::GARDEN) || !self.player.is_alive() {
             return;
         }
         let p = self.player.pos;
-        let hit = self
+        let Some((i, (at, _))) = self
             .sun_beds()
             .into_iter()
-            .position(|(q, done)| !done && q.distance(p) < t::YARD_BED_R);
-        let Some(i) = hit else {
+            .enumerate()
+            .find(|(_, (at, done))| !done && at.distance(p) < t::YARD_BED_R)
+        else {
             return;
         };
-        let bit = crate::vines::SUN_BED_BIT + i as u8;
-        self.yard_seen |= 1 << bit;
-        let at = self.sun_beds()[i].0;
         self.juice.audio.play(sfx::Id::Unbind);
         clods(&mut self.juice.fx, at, 6, PETAL, 36.0);
         clods(&mut self.juice.fx, at, 4, LEAF, 28.0);
-        self.adv
-            .events
-            .push(crate::adventure::AdvEvent::GardenYard(bit));
+        self.report_yard_completion(crate::vines::SUN_BED_BIT + i as u8);
     }
 
     /// 정원 잔디의 씨앗 굴 어귀(흙 둔덕 구멍, 0419) — 정원에서만.
     pub fn cellar_mouth(&self) -> Option<Vec2> {
-        (self.adv.region == Some(crate::wild::GARDEN) && self.adv.place == Place::Wild)
+        self.in_yard_region(crate::wild::GARDEN)
             .then(|| {
                 crate::wild::cells_of(
                     crate::wild::REGIONS[crate::wild::GARDEN].rows,
@@ -478,13 +496,7 @@ impl World {
     }
 
     fn in_cellar(&self) -> bool {
-        self.adv.region == Some(crate::wild::SEED_CELLAR) && self.adv.place == Place::Wild
-    }
-
-    /// 씨앗 굴 몫이 끝났나(기록 또는 이 월드에서 막 알린 것, `yards`가 끝났어도).
-    fn cellar_done(&self) -> bool {
-        self.adv.lore.stage("yards") == crate::ventures::Stage::Done
-            || self.yard_bits() & 1 << crate::vines::YARD_SEED != 0
+        self.in_yard_region(crate::wild::SEED_CELLAR)
     }
 
     fn cellar_cells(&self, mark: char) -> Vec<Vec2> {
@@ -493,7 +505,7 @@ impl World {
 
     /// 씨앗 굴의 꼬리표 셋(자리, 찾았나) — 굴 몫이 끝나기 전, 굴 안에서만. 차례가 `Sprig` 차례(그림).
     pub fn cellar_tags(&self) -> Vec<(Vec2, bool)> {
-        if !self.in_cellar() || self.cellar_done() {
+        if !self.in_cellar() || self.yard_done(crate::vines::YARD_SEED) {
             return Vec::new();
         }
         self.cellar_cells(crate::vines::CELLAR_TAG)
@@ -505,8 +517,7 @@ impl World {
 
     /// 문 덩굴이 아직 막고 있나(꼬리표 셋을 다 찾기 전).
     pub fn cellar_gate_shut(&self) -> bool {
-        let tags = self.cellar_tags();
-        !tags.is_empty() && tags.iter().any(|(_, found)| !found)
+        self.cellar_tags().iter().any(|(_, found)| !found)
     }
 
     /// 문 덩굴 칸(굴 안에서만 — 걷힌 뒤에도 자리는 남는다).
@@ -530,27 +541,28 @@ impl World {
     /// 씨앗 굴(0419, `yards` 하는 중): 꼬리표에 닿으면 줍고(이 월드에서만), 셋 다면 문 덩굴이 걷히고, 항아리 줄 앞에 서면
     /// 씨앗 굴 몫을 알린다(앱이 기록하고 G-2 한마디).
     pub(super) fn cellar_tick(&mut self) {
-        if !self.in_cellar()
-            || self.adv.fade.is_some()
+        let bit = crate::vines::YARD_SEED;
+        if !self.yards_active_in(crate::wild::SEED_CELLAR)
             || !self.player.is_alive()
-            || self.adv.lore.stage("yards") != crate::ventures::Stage::Doing
-            || self.cellar_done()
+            || self.yard_done(bit)
         {
             return;
         }
         let p = self.player.pos;
-        let was_shut = self.cellar_gate_shut();
-        let hit = self
-            .cellar_tags()
-            .into_iter()
-            .position(|(q, found)| !found && q.distance(p) < t::CELLAR_TAG_R);
-        if let Some(i) = hit {
+        let mut tags = self.cellar_tags();
+        let was_shut = tags.iter().any(|(_, found)| !found);
+        if let Some((i, (at, found))) = tags
+            .iter_mut()
+            .enumerate()
+            .find(|(_, (at, found))| !*found && at.distance(p) < t::CELLAR_TAG_R)
+        {
             self.cellar_found |= 1 << i;
-            let at = self.cellar_tags()[i].0;
+            *found = true;
             self.juice.audio.play(sfx::Id::Pickup);
-            clods(&mut self.juice.fx, at, 4, STRAW, 24.0);
+            clods(&mut self.juice.fx, *at, 4, STRAW, 24.0);
         }
-        if was_shut && !self.cellar_gate_shut() {
+        let shut = tags.iter().any(|(_, found)| !found);
+        if was_shut && !shut {
             // 셋 다: 문 덩굴이 시들어 걷힌다.
             self.juice.audio.play(sfx::Id::Unbind);
             for c in self.cellar_gate() {
@@ -558,29 +570,17 @@ impl World {
             }
             self.wild_walls();
         }
-        if self.cellar_gate_shut() {
-            return;
-        }
-        let near = self
-            .cellar_shelf()
-            .is_some_and(|q| q.distance(p) < t::CELLAR_SHELF_R);
-        if near {
-            let bit = crate::vines::YARD_SEED;
-            self.yard_seen |= 1 << bit;
-            self.adv
-                .events
-                .push(crate::adventure::AdvEvent::GardenYard(bit));
+        if !shut
+            && self
+                .cellar_shelf()
+                .is_some_and(|q| q.distance(p) < t::CELLAR_SHELF_R)
+        {
+            self.report_yard_completion(bit);
         }
     }
 
     fn in_ditch(&self) -> bool {
-        self.adv.region == Some(crate::wild::DITCH) && self.adv.place == Place::Wild
-    }
-
-    /// 도랑 몫이 끝났나(기록 또는 이 월드에서 막 알린 것, `yards`가 끝났어도).
-    fn ditch_done(&self) -> bool {
-        self.adv.lore.stage("yards") == crate::ventures::Stage::Done
-            || self.yard_bits() & 1 << crate::vines::YARD_DITCH != 0
+        self.in_yard_region(crate::wild::DITCH)
     }
 
     /// 물 대는 도랑의 갈래 셋 — 처음에 빠져 있던 묶음 번호(도랑에서만).
@@ -599,7 +599,7 @@ impl World {
 
     /// 도랑 몫이 끝난 기록이면 갈래 셋은 처음부터 물이 찬 채(`apply_facts`).
     pub(super) fn sync_ditch(&mut self) {
-        if !self.in_ditch() || !self.ditch_done() {
+        if !self.in_ditch() || !self.yard_done(crate::vines::YARD_DITCH) {
             return;
         }
         let branches = self.ditch_branches();
@@ -614,11 +614,8 @@ impl World {
 
     /// 물 대는 도랑(0420, `yards` 하는 중): 갈래 셋에 물이 다 차 오르면 도랑 몫을 알린다(앱이 기록하고 G-2 한마디).
     pub(super) fn ditch_tick(&mut self) {
-        if !self.in_ditch()
-            || self.adv.fade.is_some()
-            || self.adv.lore.stage("yards") != crate::ventures::Stage::Doing
-            || self.ditch_done()
-        {
+        let bit = crate::vines::YARD_DITCH;
+        if !self.yards_active_in(crate::wild::DITCH) || self.yard_done(bit) {
             return;
         }
         let branches = self.ditch_branches();
@@ -632,21 +629,17 @@ impl World {
             .iter()
             .filter_map(|&i| s.basins[i].cells.last().copied())
             .collect();
-        let bit = crate::vines::YARD_DITCH;
-        self.yard_seen |= 1 << bit;
         self.juice.audio.play(sfx::Id::Unbind);
         for at in ends {
             clods(&mut self.juice.fx, at, 4, LEAF, 30.0);
         }
-        self.adv
-            .events
-            .push(crate::adventure::AdvEvent::GardenYard(bit));
+        self.report_yard_completion(bit);
     }
 
     /// 포포가 앞서 가는 볼거리(`trail` 하는 중): 아직 놓인 씨앗, 들고 있는 씨앗의 꼬리표 자리.
     pub(super) fn sowing_sights(&self) -> Vec<Vec2> {
         // 물 대는 도랑: 큰 물길이 막고 있으면 그 물목, 아니면 아직 빈 갈래의 물목.
-        if self.in_ditch() && !self.ditch_done() {
+        if self.in_ditch() && !self.yard_done(crate::vines::YARD_DITCH) {
             let branches = self.ditch_branches();
             if let Some(s) = self.sluices.as_ref() {
                 let main_full =
@@ -675,7 +668,7 @@ impl World {
             }
             return left;
         }
-        if self.yards_now() {
+        if self.yards_in(crate::wild::GARDEN) {
             return self
                 .sun_beds()
                 .into_iter()
@@ -773,6 +766,48 @@ mod tests {
         assert_eq!(ventures::stage(&p, "yards"), ventures::Stage::Done);
         w.adv.lore = Lore::of(&p);
         assert_eq!(w.oak_rings(), 0);
+    }
+
+    #[test]
+    fn ticking_a_garden_reentry_only_reports_the_unrecorded_bed() {
+        use crate::adventure::AdvEvent;
+        use crate::lore::Lore;
+        use crate::ventures;
+        use crate::vines::SUN_BED_BIT;
+
+        let mut p = crate::profile::Profile::default();
+        for id in ["lift", "trail"] {
+            let v = ventures::get(id).unwrap();
+            ventures::start(&mut p, v);
+            ventures::finish(&mut p, v);
+        }
+        ventures::start(&mut p, ventures::get("yards").unwrap());
+        assert!(crate::lore::record_yard(&mut p, SUN_BED_BIT));
+
+        let mut w = World::wild(crate::wild::GARDEN, Some('2'));
+        w.adv.lore = Lore::of(&p);
+        w.apply_facts();
+        let beds = w.sun_beds();
+        assert!(beds[0].1);
+        assert!(!beds[1].1);
+
+        let idle = Actions::default();
+        w.player.pos = beds[0].0;
+        w.tick(&idle);
+        w.player.pos = beds[1].0;
+        w.tick(&idle);
+        w.tick(&idle);
+
+        let reported: Vec<_> = w
+            .adv
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                AdvEvent::GardenYard(bit) => Some(*bit),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reported, [SUN_BED_BIT + 1]);
     }
 
     /// 씨앗 굴(0419): 둔덕 구멍으로 내려가고, 꼬리표 셋을 주우면 문 덩굴이 걷히고, 항아리 줄 앞에서 한 번 알린다.

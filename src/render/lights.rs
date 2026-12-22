@@ -106,6 +106,17 @@ pub(super) fn draw_world_lights(
             (0.06 + 0.05 * breathe) * k,
         );
     }
+    // 2장 사람의 켜진 등불(0472): 유리 둘레의 따뜻한 빛, 둘째 등불이면 조금 크게.
+    if let Some((_, at, lit)) = w.road_lamp().filter(|l| l.2 > 0) {
+        let breathe = 0.5 + 0.5 * (t * 1.6).sin();
+        let big = if lit >= 2 { 1.0 } else { 0.0 };
+        soft_glow(
+            at.round() + art::HUB_LAMP_GLASS,
+            13.0 + 5.0 * big,
+            Color::new(1.0, 0.78, 0.36, 1.0),
+            (0.30 + 0.08 * big + 0.06 * breathe) * k,
+        );
+    }
     if !mapped {
         if light.is_some() {
             gl_use_default_material();

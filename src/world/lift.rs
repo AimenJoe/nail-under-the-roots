@@ -71,7 +71,10 @@ impl World {
             return None;
         }
         crate::lore::lift_trip(self.adv.region, &self.adv.lore)?;
-        let at = self.lift_frame_at().or(self.top_basket_at())?;
+        let at = self
+            .lift_frame_at()
+            .or(self.top_basket_at())
+            .or(self.root_basket_at())?;
         (at.distance(self.player.pos) < t::INTERACT_RADIUS + 10.0).then_some(at)
     }
 

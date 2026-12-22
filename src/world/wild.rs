@@ -313,7 +313,12 @@ impl World {
         // 꼭대기로 오르는 줄사다리(0409)는 연결 자리 셋을 다 묶은 뒤에야 내려온다 — 그 전엔 걷어 올려져 있다.
         .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down())
         .filter(|_| !shut);
-        if let Some(way) = way {
+        // 아직 안 풀린 지역으로 가는 길목(0475): 다른 이로는 건너가지 않는다 — 까닭을 한 줄.
+        let nail_first = way.is_some_and(|w| !self.walker_may_take(&w));
+        if nail_first {
+            self.juice.toast = Some((|s| s.walk_nail_first, 2.0));
+        }
+        if let Some(way) = way.filter(|_| !nail_first) {
             let kind = self.way_transition(&way);
             self.adv.way = Some(way);
             self.start_fade(kind);
@@ -337,6 +342,19 @@ impl World {
                     .push(crate::adventure::AdvEvent::CampReached(i));
             }
         }
+    }
+
+    /// 지금 걷는 이가 이 길목 너머를 걸을 수 있나(0475): 지역 안의 길은 늘, 다른 자리로 넘어가는 길은 그 자리가 풀렸을 때.
+    pub(crate) fn walker_may_take(&self, way: &wild::Way) -> bool {
+        let wild::Spot::Region(r) = way.to else {
+            return true;
+        };
+        let (here, there) = (
+            crate::lore::site_of(self.adv.region),
+            crate::atlas::site_of_region(r),
+        );
+        here == there
+            || there.is_none_or(|s| crate::walkers::may_walk(self.character, s, &self.adv.lore))
     }
 
     /// 가지 층의 줄사다리가 내려와 있나(0409): `knots`가 끝났으면. 그림(`render/canopy.rs draw_top_ladder`)과 길목이 같이 본다.
@@ -817,6 +835,9 @@ impl World {
             wild::Spot::Region(r) => {
                 let mut n = World::wild(r, way.arrive);
                 n.adv.left_village = home;
+                if self.adv.village.is_some() {
+                    n.adv.events.push(crate::adventure::AdvEvent::OutingBegins);
+                }
                 n
             }
             wild::Spot::Atlas(_) => return,
@@ -914,6 +935,7 @@ impl World {
         }
         // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
         next.hand = self.hand;
+        next.learned_hand = self.learned_hand;
         // 바람 고개(0437)에서 건너온 이웃은 고개에 남는다(싸움의 동행 — 기록이 세운 것이 아니다).
         let joiner = self.pass.is_some() && !self.companion_lore;
         if matches!(way.to, wild::Spot::Region(_)) && !joiner {
@@ -928,6 +950,16 @@ impl World {
             && crate::lore::bell_rings(&next.adv.lore);
         if back_home {
             next.bell_wait = Some(t::BELL_DELAY);
+        }
+        // 조청 할배의 배웅(0472): 마을을 나서면 선반의 끈에 매듭 하나, 돌아오면 푼다.
+        if crate::road_lamps::send_off(&next.adv.lore, crate::road_lamps::JOCHEONG)
+            && matches!(way.to, wild::Spot::Region(r) if r == wild::TRAILHEAD)
+        {
+            if self.adv.region.is_none() {
+                next.juice.toast = Some((|s| s.toast_knot_tied, 4.0));
+            } else if way.arrive == Some('2') {
+                next.juice.toast = Some((|s| s.toast_knot_untied, 4.0));
+            }
         }
         *self = next;
         self.snap_cam();
@@ -1289,12 +1321,20 @@ impl World {
         // 동행 콩이(0378)는 들판의 사람으로 따로 서지 않는다 — 디딤돌 자리에 가 앉았을 때만 그 자리의 말린 콩이로.
         let kongi_walks = self.companion.is_some_and(|c| c.who == Who::Kongi);
         let seated = self.companion_seated();
+        let helping = self
+            .helper
+            .and_then(|h| crate::hands::HANDS.iter().find(|k| k.who == h.c.who))
+            .map(|k| k.folk);
         crate::lore::stands_at(site, &self.adv.lore)
             .filter_map(|(who, c)| {
                 if who == crate::lore::Folk::Kongi
                     && kongi_walks
                     && !(seated && c == crate::lore::KONGI_STEP)
                 {
+                    return None;
+                }
+                // 배운 손으로 달려와 있는 이웃(0471)은 그동안 제자리에 없다 — 둘로 보이지 않게.
+                if helping == Some(who) {
                     return None;
                 }
                 // 다루(0373)는 마당의 적으로 있는 동안(싸움·주저앉은 채) 사람으로 따로 서지 않는다.
@@ -1777,6 +1817,9 @@ impl World {
     /// 한 틱(`step`이 플레이어보다 먼저): 타고 있으면 걷는 입력으로 배를 몰고 true — 그 틱의 플레이어 입력은 멈춘다.
     pub(super) fn pilot_tick(&mut self, a: &crate::input::Actions, dt: f32) -> bool {
         self.sync_pilot();
+        if self.boat_glide.is_some() {
+            self.glide_tick(dt);
+        }
         if !self.aboard {
             return false;
         }
@@ -1852,6 +1895,7 @@ impl World {
         } else {
             p.vel = Vec2::ZERO;
             self.pilot = Some(p);
+            self.boat_glide = None;
             self.aboard = true;
             self.pin_aboard();
             self.player.prev_pos = self.player.pos;

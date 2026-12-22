@@ -38,6 +38,25 @@ fn dot(p: Vec2, size: f32, c: Color) {
     );
 }
 
+/// 등불을 나눠 준 사람이 사는 자리의 불빛 하나(0472): 자리 그림 왼쪽 위에 불투명한 불씨 — 종이가 밝아 반투명 빛은 얼룩이 된다.
+fn lamp_light(lore: &atlas::Lore, site: usize, t: f32) {
+    let lit = crate::road_lamps::ALL
+        .iter()
+        .enumerate()
+        .any(|(i, r)| r.site == site && lore.lamps & (1 << i) != 0);
+    if !lit {
+        return;
+    }
+    let p = (SITES[site].at + vec2(-11.0, -9.0)).round();
+    let wide = (t * 1.8 + site as f32).sin() > 0.0;
+    let gold = Color::new(0.96, 0.66, 0.20, 1.0);
+    let r = if wide { 3.0 } else { 2.0 };
+    draw_rectangle(p.x - r, p.y, r * 2.0 + 1.0, 1.0, gold);
+    draw_rectangle(p.x, p.y - r, 1.0, r * 2.0 + 1.0, gold);
+    draw_rectangle(p.x - 1.0, p.y - 1.0, 3.0, 3.0, gold);
+    draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 0.98, 0.84, 1.0));
+}
+
 /// 구운 종이 위에 매 프레임 얹는 움직이는 것: 물가의 반짝임, 길머리 등불, 바람 너머의 소용돌이.
 fn site_life(look: Look, at: Vec2, a: f32, t: f32) {
     let p = at.round();
@@ -168,6 +187,7 @@ impl Renderer {
             };
             if inside(s.at, 16.0) {
                 site_life(s.look, s.at, a, time);
+                lamp_light(lore, i, time);
             }
         }
         // 여기: 붉은 핀이 숨 쉰다(걷는 지도의 짚은 자리 X와 같은 빨강). 끌어서 핀이 칸 밖으로 나가면 그리지 않는다 —
@@ -233,6 +253,7 @@ impl Renderer {
                 _ => continue,
             };
             site_life(s.look, s.at, a, v.time);
+            lamp_light(lore, i, v.time);
             // 소문: 종이 가장자리의 쪽지와 물음표(자리는 아직 정해지지 않는다).
         }
         let known = SITES

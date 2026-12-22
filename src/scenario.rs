@@ -145,6 +145,8 @@ pub enum Scenario {
     Ch2SusuTogether,
     /// 쪼개 치기(0421) 시험대.
     Ch2DotoTogether,
+    /// 배운 손(0471) 시험대: 동행 없이 손 칸이 가득 찬 채, 단단한 들쥐 여섯.
+    Ch2Hands,
     /// 2장 M5: 다루네 마당(0373) — 다루가 반 아래로 깎인 채 깨어 있고, 플레이어는 마당 남쪽 어귀에.
     Ch2DaruHalf,
     /// 2장 M5: 다루가 막 꼬리를 내린 채(0374) — 첫 틱에 `beaver`가 끝나 W-7(물문)이 튼다.
@@ -231,7 +233,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 214] = [
+pub const LIST: [Entry; 227] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1641,6 +1643,90 @@ pub const LIST: [Entry; 214] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M9 배운 손: 부르기·가방에서 바꾸기(시험대)",
+        desc: "배운 손(0471)만 보는 시험대 — 땅은 둑 밑(`P`)을 빌렸고, 네 지역 주인을 다 푼 기록이라 모모·콩이·수수·도토의 손을 다 배웠다(처음엔 모모가 저절로 끼여 있다). 동행은 없고 손 칸이 가득. 특기를 누르면 필살기 대신 그 이웃이 화면 왼쪽 밖에서 훌쩍 뛰어와 제 몫을 한 번 하고 돌아간다: 모모 = 둘레를 한 줄로 차기, 콩이 = 굴러 가며 밀기, 수수 = 줄로 끌어와 뒤집기, 도토 = 큰 도토리가 떨어지며 부채꼴. 함께 치기보다 한 단 약하다(피해 1·닿는 거리 7할). 바꾸기: 일시정지 → 가방 → 맨 아랫줄(얼굴 넷)에서 확인 — 낀 것을 한 번 더 누르면 뺀다(그러면 평소 필살기). 손 칸은 맞히고 받아치면 다시 찬다(동행이 있을 때의 6할). 오른쪽 위 손 칸 왼쪽의 작은 얼굴이 지금 나올 이웃. 안내 탭 「배운 손」. 확인: 누가 왔는지 한눈에 읽히는지, 뛰어드는 0.3초가 답답하지 않은지, 필살기 대신 나가는 것이 억울하지 않은지, 얼굴 넷이 작은 칸에서 구별되는지.",
+        scenario: Scenario::Ch2Hands,
+        prep: Some(prep_c2_stone_done),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 등불: 라미(길머리)",
+        desc: "지역을 다 풀고 고르는 일까지 끝낸 기록 + 반딧불 2,000(0472). 라미 왼쪽 앞에 빈 등불이 서 있다. 라미보다 등불에 가까이 서면 버튼 \"등불 밝히기\" — 포포가 묻고, 오른쪽 답 판 맨 윗줄에 값과 가진 반딧불. \"나눠 준다\"면 그 자리에서 불이 켜지고 이름 카드 + 이야기 다섯 줄, 끝나면 라미의 판자 윗변에 작은 불씨 하나·걷는 지도의 길머리 곁에 불빛. 한 번 들를 때 하나만이라 그 자리에선 버튼이 사라진다 — 나갔다 다시 오면(걷는 지도로) 둘째 이야기 + 배웅(언덕의 일시정지 지도에 못 본 곳이 깜박인다). 확인: 말 걸기와 등불 버튼이 헷갈리지 않는지, 빈 등불이 비어 보이는지.",
+        scenario: Scenario::Ch2Canopy(crate::wild::TRAILHEAD, None),
+        prep: Some(prep_c2_road_lamps),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 등불: 미루(나루)",
+        desc: "지역을 다 풀고 고르는 일까지 끝낸 기록 + 반딧불 2,000(0472). 미루 왼쪽에 빈 등불. 둘째까지 밝히면 배웅 — 배를 타고 다른 댈 곳에 내린 뒤 걸어서 또 다른 댈 곳에 서면(또는 배를 반대편에 두고 돌아오면) 버튼 \"줄 당기기\"로 배가 물길을 따라 온다.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_road_lamps),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 등불: 하미(가지 층)",
+        desc: "지역을 다 풀고 고르는 일까지 끝낸 기록 + 반딧불 2,000(0472). 광장 동쪽의 하미 왼쪽에 빈 등불. 둘째까지 밝히면 배웅 — 밑동에 새 바구니가 내려와 기다린다(가지 층으로 바로).",
+        scenario: Scenario::Ch2Quiet(crate::wild::BOUGHS, Some('1')),
+        prep: Some(prep_c2_road_lamps),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 등불: 토리(정원)",
+        desc: "지역을 다 풀고 고르는 일까지 끝낸 기록 + 반딧불 2,000(0472). 참나무 가지 위의 토리, 밑동 오른쪽에 빈 등불. 둘째까지 밝히면 배웅 — 정원의 일시정지 지도에 못 본 곳이 깜박인다.",
+        scenario: Scenario::Ch2Quiet(crate::wild::GARDEN, Some('!')),
+        prep: Some(prep_c2_road_lamps),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 등불: 조청 할배(바람 고개)",
+        desc: "지역을 다 풀고 고르는 일까지 끝낸 기록 + 반딧불 2,000(0472). 다리 한끝에 앉은 할배 왼쪽에 빈 등불. 둘째까지 밝히면 배웅 — 마을에서 길머리로 나설 때 선반의 끈에 매듭 한 줄, 돌아오면 푸는 한 줄.",
+        scenario: Scenario::Ch2Canopy(crate::wild::PASS, Some('8')),
+        prep: Some(prep_c2_road_lamps),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 배웅: 못의 줄·밑동 바구니·못 본 곳",
+        desc: "등불 다섯을 둘씩 다 밝힌 기록(0472)으로 나루 선착에서 — 배는 처음엔 가장 가까운 댈 곳에 있다. 타고 다른 댈 곳에 내려 보고, 걸어서 닿는 다른 댈 곳에서 \"줄 당기기\". 앨범 끝의 등불 칸 열(2장 사람 다섯 × 둘)도 다 열려 있다. 걷는 지도(M 말고 길머리 밖으로)에 불빛 다섯.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_road_lamps_lit),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 배웅: 밑동의 바구니",
+        desc: "등불을 다 밝힌 기록으로 수관 밑동에서(0472). 줄기 왼쪽(떨어진 옛 바구니 곁)에 새 바구니가 내려와 흔들린다 — 곁에서 버튼으로 가지 층까지.",
+        scenario: Scenario::Ch2Quiet(crate::wild::CANOPY_ROOT, Some('2')),
+        prep: Some(prep_c2_road_lamps_lit),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 배웅: 언덕의 못 본 곳",
+        desc: "등불을 다 밝힌 기록으로 햇볕 언덕 어귀에서(0472). 일시정지 → 지도 → 이곳: 못 읽은 것·굴 어귀·꽃 둔덕의 호박벌이 노란 점으로 깜박이고 풀이가 \"깜박이는 점: 아직 못 본 곳\". 확인: 적의 점·나(흰 점)와 헷갈리지 않는지.",
+        scenario: Scenario::Ch2Full(None),
+        prep: Some(prep_c2_road_lamps_lit),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 걷는 이: 뿌리 문에서 고르기",
+        desc: "2장을 다 푼 기록의 마을(0475). 큰 나무 오른쪽 뒤 뿌리 문 앞에서 버튼 — 바로 나가지 않고 고르기 창(\"누구와 나설까?\", 안내 \"나서기\")이 열린다. 모모·도토·콩이를 고르면 그 몸으로 길머리에 선다: 무기·장신구·재주는 1장에서 키운 그대로, 특기 버튼도 그 사람 것. 걷는 지도에서 어느 자리든 들어갈 수 있고, 그 사람이 서 있던 자리(나루의 모모·고개 밑의 모모·말뚝 곁의 도토·콩이)에는 나일이 서서 한마디. 확인: 문에서 창이 한 번 더 뜨는 것이 번거롭지 않은지, 빈자리의 나일이 자연스러운지.",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 걷는 이: 모닥불 곁의 짐(나루)",
+        desc: "2장을 다 푼 기록으로 나루 선착에서(0475). 모닥불 곁의 푸른 짐 보따리에 서서 버튼 \"짐 바꿔 메기\" — 그 자리에서 다른 이로 바꾼다(체력 가득, 들고 있는 반딧불·씨앗·게이지는 그대로). 모모로 바꾸면 못가에서 낚싯대를 드리운 것이 나일이 된다. 콩이로 바꿔 둑길 → 둑 허리 끝에 가면 디딤돌도 나일(등을 밟고 둑 위로). 확인: 보따리가 좌판·지도 돌·표지와 구별되는지, 바꾼 순간이 읽히는지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 걷는 이: 언덕까지만 풀린 기록",
+        desc: "햇볕 언덕까지 풀고 길머리에 다녀온 기록의 언덕(0475). 모닥불 곁 짐에서 모모로 바꾼 뒤 동쪽 끝으로 나가 걷는 지도에서 물가 숲에 서면 이름 아래 \"여기서부터는 나일이 먼저\" — 확인을 눌러도 들어가지 않는다. 언덕·가장자리·길머리·마을은 들어간다. 큰 풀 속의 방울(모모의 부탁)은 모모로 걷는 동안 보이지 않는다. 확인: 막힌 까닭과 바꾸는 곳(모닥불 곁 짐)이 이어져 읽히는지.",
+        scenario: Scenario::Ch2Full(Some('1')),
+        prep: Some(prep_c2_walkers_hill),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 다시 걷기: 언덕의 풀길",
         desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
         scenario: Scenario::Ch2Full(Some('1')),
@@ -1715,6 +1801,13 @@ pub const LIST: [Entry; 214] = [
         desc: "줄다리를 건넌 기록(`bridge` 끝 → `home` 시작, 0441)으로 길머리 바깥 길에서 — 선반 앞에 매듭 진 크림색 끈이 늘어져 있고, 보리가 문 밖까지 나와 있다. 보리·라미 누구에게 말을 걸어도 E-1: 방울이 울리고 선반 → 보리 '원정대 — 아니다. 다들 왔구나' → 포포 '이번엔 인정할게' → 라미가 끈을 이어 세겠다고 → 보리는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 저녁 모닥불과 꽃씨(E-1·E-2). 확인: 끈이 조개·도토리와 겹치지 않고 끈으로 읽히는지.",
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_home_doing),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 맺음: 뿌리 문으로 돌아와 모닥불(E-1b)",
+        desc: "E-1 길머리 장면을 본 기록으로 길머리에서 — 왼쪽 마을 길로 걸어 들어가면(실제로 돌아오는 길 그대로) 마을이 밝아지고, 이어 저녁 모닥불 장면. 확인: 장면 내내 화면이 검지 않은지(전환 한가운데에서 장면이 월드를 멈춰 검정이 남던 것, 0473).",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_home_fire),
     },
     Entry {
         cat: Cat::Ch2,
@@ -2291,6 +2384,63 @@ fn prep_c2_home_doing(p: &mut crate::profile::Profile) {
     }
 }
 
+/// 새 사람들의 등불(0472) 확인: 다섯이 다 열린 기록(지역마다의 부탁까지 끝) + 반딧불 2,000. 길머리의 돌아온 장면은 본 채로,
+/// 미루는 나루에(다루가 물문을 보는 날).
+fn prep_c2_road_lamps(p: &mut crate::profile::Profile) {
+    use crate::errands as e;
+    prep_c2_home_fire(p);
+    if let Some(v) = crate::ventures::get("home") {
+        crate::ventures::finish(p, v);
+    }
+    p.set_count(e::PATHS_KEY, 2);
+    for k in [e::SHELL_ASK, e::SHELL_FOUND, e::SHELL_BACK] {
+        p.set(k);
+    }
+    for k in [e::LOST_ASK, e::LOST_FOUND, e::LOST_LEFT, e::SEEDS_ASK] {
+        p.set(k);
+    }
+    let lore = crate::lore::Lore::of(p);
+    e::show_kid(p, &lore, 0);
+    p.set_count(e::PACKS_KEY, e::PACKS_ALL as u32);
+    p.set_count(crate::lore::GATE_TURN_KEY, 1);
+    p.set_count(crate::talents::KEY_LIGHT, 2_000);
+}
+
+/// 걷는 이(0475) 확인: 넷 다 마을로 돌아온 기록 + 2장을 다 푼 뒤.
+fn prep_c2_walkers(p: &mut crate::profile::Profile) {
+    prep_c2_road_lamps(p);
+    // 앞 지역의 확인용 기록은 필요한 일만 끝내 둔다 — 여기선 빠짐없이.
+    for v in &crate::ventures::VENTURES {
+        crate::ventures::finish(p, v);
+    }
+    unlock_all_walkers(p);
+}
+
+/// 걷는 이(0475) 확인: 언덕까지만 풀린 기록(길머리 H-8을 봤다). 모모의 부탁을 들은 채.
+fn prep_c2_walkers_hill(p: &mut crate::profile::Profile) {
+    prep_c2_hill_errands(p);
+    for id in ["runner", "tracks", "herd", "stork", "mark"] {
+        if let Some(v) = crate::ventures::get(id) {
+            crate::ventures::finish(p, v);
+        }
+    }
+    unlock_all_walkers(p);
+}
+
+fn unlock_all_walkers(p: &mut crate::profile::Profile) {
+    for k in crate::characters::ALL.iter().filter_map(|d| d.unlock) {
+        p.set(k);
+    }
+}
+
+/// 배웅(0472) 확인: 등불 다섯을 둘씩 다 밝힌 기록.
+fn prep_c2_road_lamps_lit(p: &mut crate::profile::Profile) {
+    prep_c2_road_lamps(p);
+    for l in &crate::road_lamps::ALL {
+        p.set_count(l.key, crate::road_lamps::STAGES as u32);
+    }
+}
+
 /// 다시 걷기(0465) 확인: 줄다리를 건넌 기록(`bridge` 끝) — 지나온 네 곳에 새 길이 났다.
 fn prep_c2_rewalk(p: &mut crate::profile::Profile) {
     prep_c2_home_doing(p);
@@ -2306,7 +2456,20 @@ fn prep_c2_rewalk_three(p: &mut crate::profile::Profile) {
 
 /// 마을의 저녁 모닥불과 꽃씨(E-1·E-2, 0441·0443) 확인: E-1 길머리를 본 기록 — 마을에 들면 모닥불 장면. 마을의 한마디는 들은 것으로.
 fn prep_c2_home_fire(p: &mut crate::profile::Profile) {
+    use crate::profile::key;
     prep_c2_home_doing(p);
+    // 들어서는 마을은 1장을 다 본 마을 — 모닥불 둘레에 이웃이 다 있다.
+    for k in [
+        key::BORI_BACK,
+        key::MOMO_BACK,
+        key::DOTO_MEMORY,
+        key::KONGI_BACK,
+        key::CLOVER_BACK,
+        key::HALF_ENDING,
+        key::TRUE_ENDING,
+    ] {
+        p.set(k);
+    }
     p.set(crate::lore::BEYOND_HOME_KEY);
     hear_village_lines(p);
 }
@@ -2625,6 +2788,7 @@ pub fn build(s: Scenario) -> World {
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
         Scenario::Ch2SusuTogether => ch2_susu_together(),
         Scenario::Ch2DotoTogether => ch2_doto_together(),
+        Scenario::Ch2Hands => ch2_hands(),
         Scenario::Ch2DaruHalf => ch2_daru_half(),
         Scenario::Ch2DaruGate => {
             let mut w = ch2_daru_half();
@@ -3237,6 +3401,36 @@ fn ch2_doto_together() -> World {
         e.leash = Some(crate::wild::Leash::new(pos, e.hp));
         w.enemies.push(e);
     }
+    w.hand.fill = 1.0;
+    w.snap_cam();
+    w
+}
+
+/// 시나리오 `Scenario::Ch2Hands`(0471, 시험대): 둑 밑 `P`에 혼자, 손 칸 가득. 둘레와 동쪽 줄에 체력을 올린 자는 들쥐 여섯 —
+/// 네 이웃의 손을 가방에서 바꿔 끼며 견준다.
+fn ch2_hands() -> World {
+    let mut w = World::wild(crate::wild::DAM, Some('P'));
+    w.enemies.clear();
+    let at = w.player.pos;
+    w.player.facing = vec2(1.0, 0.0);
+    for d in [
+        vec2(36.0, 0.0),
+        vec2(56.0, -26.0),
+        vec2(56.0, 28.0),
+        vec2(76.0, 3.0),
+        vec2(104.0, -3.0),
+        vec2(-40.0, 0.0),
+    ] {
+        let pos = at + d;
+        let mut e = Enemy::new(Kind::FieldMouse, pos);
+        e.hp = 12;
+        e.max_hp = 12;
+        e.asleep = true;
+        e.leash = Some(crate::wild::Leash::new(pos, e.hp));
+        w.enemies.push(e);
+    }
+    // 네 손을 천천히 견주는 자리라 다치지 않는다.
+    w.no_damage = true;
     w.hand.fill = 1.0;
     w.snap_cam();
     w
@@ -3964,6 +4158,110 @@ mod tests {
         w.take_way();
         assert_eq!(w.adv.place, Place::Village);
         assert!(w.adv.events.contains(&AdvEvent::OutingHome));
+    }
+
+    /// 뿌리 문을 나선 것을 앱에 한 번 알린다(0474 — 저장·이어하기가 여기서 켜진다). 들판끼리 건너갈 때는 알리지 않는다.
+    #[test]
+    fn leaving_by_the_root_door_begins_an_outing_once() {
+        use crate::adventure::AdvEvent;
+        let home = crate::village::State {
+            root_door: true,
+            ..Default::default()
+        };
+        let mut w = World::village(home);
+        w.adv.events.clear();
+        w.adv.way = Some(crate::wild::ROOT_DOOR_WAY);
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::TRAILHEAD));
+        assert!(w.adv.events.contains(&AdvEvent::OutingBegins));
+        w.adv.events.clear();
+        w.atlas_enter(crate::atlas::SITES[crate::atlas::HILL].enter.unwrap());
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::HILL_FULL));
+        assert!(!w.adv.events.contains(&AdvEvent::OutingBegins));
+    }
+
+    /// 걷는 이(0475): 다른 이로 걷는 동안 — 그 사람이 서던 자리는 Naïl이 메우고, 걷는 이와 같은 이웃은 어디에도 서지 않으며,
+    /// 길머리엔 라미만, 말을 걸어 나오는 장면에 "플레이어 Naïl"의 말이 없다. 모닥불마다 짐 보따리에 가 설 수 있다.
+    #[test]
+    fn walking_as_a_friend_leaves_no_double_and_no_nail_lines() {
+        use crate::equipment::Character;
+        use crate::lore::{Folk, Lore, Meet};
+        use crate::world::CampThing;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_walkers(&mut p);
+        for (ch, own) in [
+            (Character::Momo, Folk::Momo),
+            (Character::Doto, Folk::Doto),
+            (Character::Kongi, Folk::Kongi),
+        ] {
+            let mut fills = 0;
+            for region in 0..crate::wild::REGIONS.len() {
+                let Some(site) = crate::atlas::site_of_region(region) else {
+                    continue;
+                };
+                let mut w = World::wild(region, None);
+                w.character = ch;
+                w.adv.lore = Lore::of(&p).walked_by(ch);
+                w.apply_facts();
+                assert!(
+                    crate::walkers::may_walk(ch, site, &w.adv.lore),
+                    "{ch:?} 자리 {site} 지도 {region}"
+                );
+                let here = w.folk_here();
+                assert!(here.iter().all(|(f, _)| *f != own), "{ch:?} {region}");
+                if site == crate::atlas::HEAD {
+                    assert!(here.iter().all(|(f, _)| *f == Folk::Rami), "{here:?}");
+                }
+                for (f, _) in &here {
+                    let m = crate::lore::meet(*f, Some(site), &w.adv.lore);
+                    if *f == Folk::Nail {
+                        fills += 1;
+                        assert!(matches!(m, Meet::NailStand | Meet::NailStep));
+                    }
+                    assert!(
+                        !crate::lore::record_meet(&mut p.clone(), m),
+                        "{ch:?}: {m:?}는 이야기를 움직인다"
+                    );
+                }
+                for k in 0..w.camps().len() {
+                    let things = w.camp_things(k);
+                    let pack = things.iter().find(|(t, _)| *t == CampThing::Pack);
+                    let Some((_, q)) = pack else {
+                        panic!("{region}의 모닥불 {k}에 짐이 없다: {things:?}");
+                    };
+                    w.player.pos = *q + vec2(0.0, 8.0);
+                    assert_eq!(w.camp_near(), Some((k, CampThing::Pack)), "{region} {k}");
+                }
+            }
+            assert!(fills > 0, "{ch:?}의 빈자리를 메우는 Naïl");
+        }
+    }
+
+    /// 아직 안 풀린 지역(0475): 다른 이로는 길목·물구멍으로도 넘어가지 않고, Naïl은 넘어간다.
+    #[test]
+    fn a_friend_stops_at_the_edge_of_an_unsettled_region() {
+        use crate::equipment::Character;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_walkers_hill(&mut p);
+        for (ch, go) in [(Character::Momo, false), (Character::Mole, true)] {
+            let mut w = World::wild(crate::wild::HILL_FULL, None);
+            w.character = ch;
+            w.adv.lore = crate::lore::Lore::of(&p).walked_by(ch);
+            let to = |r: usize| crate::wild::Way {
+                mark: ' ',
+                to: crate::wild::Spot::Region(r),
+                arrive: None,
+            };
+            assert_eq!(w.walker_may_take(&to(crate::wild::WATERWOOD)), go);
+            assert!(w.walker_may_take(&to(crate::wild::VERGE)));
+            assert!(w.walker_may_take(&to(crate::wild::HILL_FULL)));
+            assert_eq!(
+                w.adv.lore.charm() == 1,
+                go,
+                "모모의 부탁은 모모에게 안 보인다"
+            );
+        }
     }
 
     /// 사건이 남긴 일(0334): 지키기를 끝낸 지역은 깨어나도 지킬 것이 다시 서지 않고, 주인이 주저앉은 지역의 약한 적은 곁에 서도 깨지 않는다.
@@ -5814,7 +6112,239 @@ mod tests {
         assert!(v.enemies.iter().all(|e| e.kind != Kind::Mantis));
         assert!(gap.iter().all(|c| !v.room.is_solid(*c, 3.0)));
     }
+
+    /// 새 사람들의 등불(0472)의 월드: 기록 그대로 지역을 세운다.
+    fn lamp_world(p: &crate::profile::Profile, region: usize, start: char) -> World {
+        let mut w = World::wild(region, Some(start));
+        w.adv.lore = crate::lore::Lore::of(p);
+        w.apply_facts();
+        w.enemies.retain(|e| e.spent);
+        w.tick(&Actions::default());
+        w
+    }
+
+    /// 다섯이 사는 자리(지역, 개발 시작 글자, 표 번호).
+    const LAMP_HOMES: [(usize, char, usize); 5] = {
+        use crate::road_lamps as rl;
+        [
+            (crate::wild::TRAILHEAD, 'P', rl::RAMI),
+            (crate::wild::FERRY, 'P', rl::MIRU),
+            (crate::wild::BOUGHS, 'P', rl::HAMI),
+            (crate::wild::GARDEN, 'P', rl::TORI),
+            (crate::wild::PASS, 'P', rl::JOCHEONG),
+        ]
+    };
+
+    /// 등불은 사람마다 제자리에, 디딜 땅에 서고, 사람보다 등불에 가까우면 등불 버튼·사람에 가까우면 말 걸기.
+    /// 등불을 다 밝히면 버튼은 없고 등불만 남는다. 부탁이 끝나기 전엔 등불도 없다.
+    #[test]
+    fn road_lamps_stand_by_their_people() {
+        use crate::adventure::Interact;
+        use crate::road_lamps as rl;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        let mut lit = p.clone();
+        prep_c2_road_lamps_lit(&mut lit);
+        let mut early = crate::profile::Profile::default();
+        prep_c2_stone_done(&mut early);
+        for (region, at, i) in LAMP_HOMES {
+            assert_eq!(rl::level(&p, i), 0);
+            let mut w = lamp_world(&p, region, at);
+            let (k, q, level) = w.road_lamp().unwrap_or_else(|| panic!("등불 {i}"));
+            assert_eq!((k, level), (i, 0));
+            assert!(!w.room.is_solid(q, 3.0), "{i}: 등불은 빈 땅에 {q}");
+            // 등불 바로 바깥쪽에 서면 등불.
+            let out = rl::ALL[i].off.normalize() * 5.0;
+            let stand = [q, q + out, q + vec2(0.0, 5.0), q + vec2(out.x, 5.0)]
+                .into_iter()
+                .find(|s| !w.room.is_solid(*s, 5.0))
+                .unwrap_or_else(|| panic!("{i}: 등불 곁에 설 자리"));
+            w.player.pos = stand;
+            assert_eq!(w.interactable(), Some(Interact::Lamp(i)), "{i}");
+            let a = w.interact_anchor().expect("말풍선");
+            assert!(a.distance(q) < 40.0);
+            // 사람 쪽에 서면 등불이 아니다.
+            w.player.pos = q - rl::ALL[i].off + vec2(0.0, 6.0);
+            assert_ne!(
+                w.interactable(),
+                Some(Interact::Lamp(i)),
+                "{i}: 말 걸기가 먼저"
+            );
+            // 다 밝힌 뒤.
+            let mut w = lamp_world(&lit, region, at);
+            assert_eq!(w.road_lamp().map(|l| l.2), Some(2));
+            w.player.pos = stand;
+            assert_ne!(w.interactable(), Some(Interact::Lamp(i)));
+            assert!(
+                lamp_world(&early, region, at).road_lamp().is_none(),
+                "{i}: 부탁 전"
+            );
+        }
+    }
+
+    /// 다루가 물문을 보는 날이 아니면 미루는 물문 곁 — 거기서도 등불은 빈 땅에.
+    #[test]
+    fn mirus_lamp_follows_her_to_the_water_gate() {
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        let found: Vec<bool> = [0, 1]
+            .into_iter()
+            .map(|n| {
+                p.set_count(crate::lore::GATE_TURN_KEY, n);
+                let w = lamp_world(&p, crate::wild::DAM, 'P');
+                w.road_lamp().is_some_and(|(_, q, _)| {
+                    assert!(!w.room.is_solid(q, 3.0), "물문 곁 등불 {q}");
+                    true
+                })
+            })
+            .collect();
+        assert_eq!(
+            found.iter().filter(|f| **f).count(),
+            1,
+            "하루는 여기, 하루는 나루"
+        );
+    }
+
+    /// 물음: 넉넉하면 답 둘(나눠 준다·다음에)에 값 한 줄, 모자라면 "다음에"만. 불은 장면이 켠다.
+    #[test]
+    fn giving_a_lamp_asks_first() {
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        for (region, at, i) in LAMP_HOMES {
+            let mut w = lamp_world(&p, region, at);
+            let rich = crate::cutscene::road_lamp_ask(&w, i, 500).expect("물음");
+            assert!(rich
+                .note
+                .as_ref()
+                .is_some_and(|n| n.contains("120") && n.contains("500")));
+            assert!(crate::cutscene::road_lamp_ask(&w, i, 10).is_some());
+            // 등불에 붙어 서 있으면 비켜설 자리가 있다.
+            w.player.pos = w.road_lamp().expect("등불").1 + vec2(0.0, 2.0);
+            assert!(w.lamp_aside().is_some(), "{i}: 비켜설 자리");
+            w.light_road_lamp();
+            assert_eq!(w.road_lamp().map(|l| l.2), Some(1), "{i}: 켜졌다");
+            assert_eq!(w.lamp_near(), None, "{i}: 한 번 들를 때 하나");
+            w.light_road_lamp();
+            assert_eq!(w.road_lamp().map(|l| l.2), Some(2));
+            assert!(crate::cutscene::road_lamp_ask(&w, i, 500).is_none());
+        }
+    }
+
+    /// 미루의 배웅: 어느 댈 곳에서 당겨도 배가 물 위로만 지나 그 댈 곳에 닿는다. 배웅이 없으면 줄도 없다.
+    #[test]
+    fn the_boat_comes_to_every_dock() {
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        let none = lamp_world(&p, crate::wild::FERRY, 'P');
+        assert!(none.docks.iter().all(|d| {
+            let mut w = lamp_world(&p, crate::wild::FERRY, 'P');
+            w.player.pos = d.land;
+            w.boat_call_near().is_none()
+        }));
+        prep_c2_road_lamps_lit(&mut p);
+        let n = none.docks.len();
+        assert!(n >= 3);
+        for from in 0..n {
+            for to in (0..n).filter(|t| *t != from) {
+                let mut w = lamp_world(&p, crate::wild::FERRY, 'P');
+                let mut b = w.pilot.expect("배");
+                b.moor(w.docks[from].at);
+                w.pilot = Some(b);
+                w.player.pos = w.docks[to].land;
+                w.player.prev_pos = w.player.pos;
+                assert_eq!(w.boat_call_near().map(|b| b.0), Some(to), "{from}→{to}");
+                assert!(w.interact_anchor().is_some());
+                w.call_boat(to);
+                assert!(w.boat_glide.is_some(), "{from}→{to}: 물길이 있다");
+                let mut ticks = 0;
+                while w.boat_glide.is_some() {
+                    w.tick(&Actions::default());
+                    ticks += 1;
+                    assert!(ticks < 240, "{from}→{to}: 4초 안에 온다");
+                    let q = w.pilot.expect("배").pos;
+                    assert!(
+                        w.pond.as_ref().is_some_and(|o| o.sails(q)),
+                        "{from}→{to}: 물 위로만 {q}"
+                    );
+                }
+                assert!(w.pilot.expect("배").pos.distance(w.docks[to].at) < 1.0);
+                assert!(w.boat_near().is_some(), "{from}→{to}: 바로 탈 수 있다");
+            }
+        }
+    }
+
+    /// 하미의 배웅: 밑동의 바구니 곁은 디딜 땅이고 가지 층 승강대로 오른다. 배웅 전엔 없다.
+    #[test]
+    fn the_basket_waits_at_the_root() {
+        use crate::adventure::Interact;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        assert!(lamp_world(&p, crate::wild::CANOPY_ROOT, 'P')
+            .root_basket_at()
+            .is_none());
+        prep_c2_road_lamps_lit(&mut p);
+        let mut w = lamp_world(&p, crate::wild::CANOPY_ROOT, 'P');
+        let q = w.root_basket_at().expect("바구니");
+        assert!(!w.room.is_solid(q, 5.0), "바구니 자리는 빈 땅");
+        w.player.pos = q + vec2(0.0, 8.0);
+        assert_eq!(w.interactable(), Some(Interact::Lift));
+        assert_eq!(
+            crate::lore::lift_trip(w.adv.region, &w.adv.lore).map(|t| t.0),
+            Some(crate::wild::BOUGHS)
+        );
+    }
+
+    /// 라미·토리의 배웅: 그 지역에서만, 배웅 뒤에만 못 본 곳이 나오고 — 보면 하나씩 준다.
+    #[test]
+    fn unseen_spots_show_only_after_the_send_off() {
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        for r in [crate::wild::HILL_FULL, crate::wild::GARDEN] {
+            assert!(lamp_world(&p, r, 'P').unseen_spots().is_none());
+        }
+        prep_c2_road_lamps_lit(&mut p);
+        assert!(lamp_world(&p, crate::wild::FERRY, 'P')
+            .unseen_spots()
+            .is_none());
+        let spots = |p: &crate::profile::Profile| {
+            let mut w = World::wild(crate::wild::HILL_FULL, None);
+            w.adv.lore = crate::lore::Lore::of(p);
+            w.apply_facts();
+            w.unseen_spots().expect("언덕의 배웅").len()
+        };
+        let before = spots(&p);
+        assert!(before > 0);
+        p.set_count(crate::errands::CAVE_KEY, 1);
+        assert_eq!(spots(&p), before - 1, "굴을 다녀오면 어귀의 점이 꺼진다");
+        assert!(lamp_world(&p, crate::wild::GARDEN, 'P')
+            .unseen_spots()
+            .is_some());
+    }
+
+    /// 등불은 문이 아니다: 등불이 하나도 없는 기록과 다 밝힌 기록에서 열린 길·사건·동행이 같다(0472 — 0장 "막지 않는다").
+    #[test]
+    fn road_lamps_never_gate() {
+        let mut p = crate::profile::Profile::default();
+        prep_c2_road_lamps(&mut p);
+        let mut lit = p.clone();
+        prep_c2_road_lamps_lit(&mut lit);
+        let (a, b) = (crate::lore::Lore::of(&p), crate::lore::Lore::of(&lit));
+        for v in crate::ventures::VENTURES.iter() {
+            assert!(a.stage(v.id) == b.stage(v.id), "{}", v.id);
+        }
+        let ma = crate::atlas::Lore::of(&p);
+        let mut mb = crate::atlas::Lore::of(&lit);
+        assert_eq!((ma.lamps, mb.lamps), (0, 0b11111));
+        mb.lamps = 0;
+        assert!(ma == mb, "지도는 불빛만 다르다");
+        for (region, at, _) in LAMP_HOMES {
+            let (x, y) = (lamp_world(&p, region, at), lamp_world(&lit, region, at));
+            assert_eq!(x.room.solids.len(), y.room.solids.len(), "막는 것이 같다");
+            assert!(x.companion.is_some() == y.companion.is_some());
+        }
+    }
 }
+
 #[cfg(all(test, feature = "clip"))]
 mod pilot_probe {
     use super::*;

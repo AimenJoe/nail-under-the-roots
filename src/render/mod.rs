@@ -60,6 +60,8 @@ pub enum VillagePic {
     Spot(crate::village_notes::Spot),
     /// 이웃 아이콘(수첩·등불 탭의 줄, 앨범의 등불 칸 — 사장 2026-11-23): 마을 지도에 선 그 모습 그대로(`draw_neighbor_body`).
     Neighbor(crate::world::Who),
+    /// 2장 사람(앨범의 등불 칸, 0472 — `road_lamps::ALL` 번호).
+    Road(usize),
     /// 텃밭 칸 하나(0304 G1): 흙 + 자라는 것.
     Plot(crate::garden::Plot),
 }
@@ -1018,6 +1020,16 @@ impl Renderer {
         }
     }
 
+    /// 이웃의 작은 얼굴을 칸 `r` 한가운데에(가방의 배운 손 줄, 0471). 모르는 손은 검은 그림자로.
+    pub fn draw_hand_face(&self, ui: &Ui, r: Rect, who: world::Who, tint: Color) {
+        let Some((tex, src)) = self.art.as_ref().and_then(|a| a.hand_face(who)) else {
+            return;
+        };
+        // 낀 표시 "E"(왼쪽 위)를 비켜 오른쪽 아래로 2px.
+        let at = r.center() - Vec2::splat(art::FACE_PX / 2.0 - 2.0);
+        ui.sprite(tex, src, at.x.round(), at.y.round(), tint);
+    }
+
     pub fn draw_portrait(&self, ui: &Ui, r: Rect, frame: u32) -> bool {
         let Some(tex) = self.art.as_ref().and_then(|a| a.portraits.as_ref()) else {
             return false;
@@ -1128,7 +1140,7 @@ impl Renderer {
         let tl = hud::near_fade(ui, Rect::new(0.0, -1.0, left_end, 22.0));
         let ui = &ui.faded(tl);
         hud_plate(ui, Rect::new(0.0, -1.0, left_end, 13.0));
-        draw_hud_bars(base, w, sheet, tl);
+        draw_hud_bars(base, w, self.art.as_ref(), tl);
         let out = ui.with_outline();
         // 반딧불: 체력 칸 오른쪽. 숫자는 언어 폰트(숫자는 모든 폰트에 있다). 글자 윗부분이 화면 밖으로 잘리지 않게 y ≥ 1.
         let x = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -1252,6 +1264,11 @@ impl Renderer {
             VillagePic::Neighbor(who) => {
                 if let Some(art) = self.art.as_ref() {
                     draw_neighbor_body(art, who, foot, false, true, t);
+                }
+            }
+            VillagePic::Road(i) => {
+                if let Some(art) = self.art.as_ref() {
+                    draw_road_person(art, i, foot, t);
                 }
             }
             VillagePic::Plot(p) => {

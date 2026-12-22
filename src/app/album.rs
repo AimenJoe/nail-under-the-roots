@@ -10,6 +10,8 @@ pub(super) const ALBUM_COLS: usize = 5;
 pub(super) const ALBUM_ROWS: usize = 2;
 /// 등불 이야기 칸: 이웃 × 셋.
 const LAMP_ITEMS: usize = crate::lanterns::ALL.len() * 3;
+/// 2장 사람들의 등불 이야기 칸(0472): 사람 × 둘.
+const ROAD_ITEMS: usize = crate::road_lamps::COUNT * crate::road_lamps::STAGES;
 
 /// 앨범 칸 하나(0273): 그림, 본·받은 적 있나, 무슨 칸인가.
 struct AlbumItem {
@@ -28,6 +30,8 @@ enum AlbumKind {
     Tale(Tr, Tr),
     /// 이웃 등불 이야기(이웃 번호, 단계).
     Lamp(usize, usize),
+    /// 2장 사람의 등불 이야기(0472 — `road_lamps::ALL` 번호, 단계).
+    Road(usize, usize),
     /// 2장 맺음(E-1b·E-2, 0447): 다시 틀면 다시 묻는다.
     Ending,
 }
@@ -70,6 +74,15 @@ impl App {
             };
         }
         let l = t - crate::tales::ALL.len();
+        let r = l.wrapping_sub(LAMP_ITEMS);
+        if r < ROAD_ITEMS {
+            let (who, stage) = (r / crate::road_lamps::STAGES, r % crate::road_lamps::STAGES);
+            return AlbumItem {
+                illust: None,
+                seen: crate::road_lamps::level(&self.profile, who) as usize > stage,
+                kind: AlbumKind::Road(who, stage),
+            };
+        }
         if l >= LAMP_ITEMS {
             return AlbumItem {
                 illust: Some(Illust::BeyondBridge),
@@ -90,6 +103,7 @@ impl App {
             + crate::world::MEMORIES as usize
             + crate::tales::ALL.len()
             + LAMP_ITEMS
+            + ROAD_ITEMS
             + 1
     }
 
@@ -99,6 +113,24 @@ impl App {
         use crate::lanterns::{lines, ALL};
         // 이웃 모두 제자리: Naïl로 걷는 마을.
         self.world = World::village(crate::village::State::of(&self.profile, Character::Mole));
+        self.tally = Tally::of(&self.world);
+        self.cutscene = Some(cutscene::lamp_scene(
+            &self.world,
+            tr(ALL[who].name),
+            ALL[who].scenes[stage].title,
+            &lines(who, stage),
+        ));
+        self.after_cutscene = AfterCut::Album;
+        self.scene = Scene::Cutscene;
+    }
+
+    /// 2장 사람의 등불 이야기를 다시 튼다(0472): 그 사람이 사는 들판을 배경으로, 지금 기록의 모습 그대로.
+    fn replay_road_lamp(&mut self, who: usize, stage: usize) {
+        use crate::road_lamps::{lines, ALL};
+        let (region, at) = ALL[who].stage;
+        self.world = World::wild(region, Some(at));
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        self.world.apply_facts();
         self.tally = Tally::of(&self.world);
         self.cutscene = Some(cutscene::lamp_scene(
             &self.world,
@@ -126,7 +158,11 @@ impl App {
     /// 크게 볼 수 있는 칸인가: 본 그림 칸(등불 이야기는 크게 보지 않고 다시 튼다).
     fn album_viewable(&self, i: usize) -> bool {
         let item = self.album_item(i);
-        item.seen && !matches!(item.kind, AlbumKind::Lamp(..) | AlbumKind::Ending)
+        item.seen
+            && !matches!(
+                item.kind,
+                AlbumKind::Lamp(..) | AlbumKind::Road(..) | AlbumKind::Ending
+            )
     }
 
     /// 앨범: 5×2 칸에서 고르고, 본 그림은 크게(패닝·입자 그대로). 크게 보는 동안 좌우(위아래)로 본 그림을 넘기고(4차 QA),
@@ -199,6 +235,7 @@ impl App {
             let item = self.album_item(i);
             match item.kind {
                 AlbumKind::Lamp(who, stage) if item.seen => self.replay_lamp(who, stage),
+                AlbumKind::Road(who, stage) if item.seen => self.replay_road_lamp(who, stage),
                 AlbumKind::Ending if item.seen => self.replay_ending(),
                 _ if item.seen => self.album_view = Some(0.0),
                 _ => {}
@@ -218,7 +255,10 @@ impl App {
             }
             // 실의 기억·이야기 조각은 그림 아래에 글(컷씬의 내레이션처럼 어두운 띠 위에). 이야기 조각은 제목이 한 줄 위에.
             let (title, text) = match item.kind {
-                AlbumKind::Illust | AlbumKind::Lamp(..) | AlbumKind::Ending => (None, None),
+                AlbumKind::Illust
+                | AlbumKind::Lamp(..)
+                | AlbumKind::Road(..)
+                | AlbumKind::Ending => (None, None),
                 AlbumKind::Memory(text) => (None, Some(text)),
                 AlbumKind::Tale(title, text) => (Some(title), Some(text)),
             };
@@ -279,12 +319,26 @@ impl App {
                 cw,
                 ch,
             );
-            if let (true, AlbumKind::Lamp(who, stage)) = (item.seen, item.kind) {
+            // 등불 이야기 칸(마을 이웃 · 2장 사람들): 그림, 몇째 이야기, 모두 몇.
+            let lamp = match item.kind {
+                AlbumKind::Lamp(who, stage) => Some((
+                    crate::render::VillagePic::Neighbor(crate::lanterns::ALL[who].who),
+                    stage,
+                    3,
+                )),
+                AlbumKind::Road(who, stage) => Some((
+                    crate::render::VillagePic::Road(who),
+                    stage,
+                    crate::road_lamps::STAGES,
+                )),
+                _ => None,
+            };
+            if let (true, Some((pic, stage, of))) = (item.seen, lamp) {
                 // 등불 이야기: 마을 풀빛 바탕에 그 이웃, 오른쪽 위에 작은 등불, 아래에 몇째 이야기인지 점.
                 ui.rect(r, Color::new(0.20, 0.30, 0.18, 1.0));
                 self.renderer.draw_village_pic(
                     ui,
-                    crate::render::VillagePic::Neighbor(crate::lanterns::ALL[who].who),
+                    pic,
                     Rect::new(
                         r.center().x - (r.h - 2.0) / 2.0 - 4.0,
                         r.y + 1.0,
@@ -304,7 +358,7 @@ impl App {
                     Rect::new(lx + 1.0, ly + 1.0, 3.0, 2.0),
                     Color::new(0.55, 0.95, 1.0, 1.0),
                 );
-                for k in 0..3 {
+                for k in 0..of {
                     let c = if k <= stage { ui::ACCENT } else { ui::BORDER };
                     ui.rect(
                         Rect::new(
@@ -321,7 +375,7 @@ impl App {
                 self.renderer.draw_illust_thumb(ui, il, r);
                 // 그림이 일러스트와 겹치니 모서리 표시: 실의 기억은 흰 실, 이야기 조각은 펼친 책.
                 match item.kind {
-                    AlbumKind::Illust | AlbumKind::Lamp(..) => {}
+                    AlbumKind::Illust | AlbumKind::Lamp(..) | AlbumKind::Road(..) => {}
                     // 맺음: 아래에 본 답의 점 셋(등불 이야기의 단계 점과 같은 꼴) + 오른쪽 위 꽃씨 하나.
                     AlbumKind::Ending => {
                         let seen = crate::endings::answers_seen(&self.profile);

@@ -479,6 +479,8 @@ pub struct App {
     pause_cursor: usize,
     settings_cursor: usize,
     inv_cursor: usize,
+    /// 배운 손의 수(0471): 늘면 알린다.
+    hands_known: u32,
     journal_cursor: usize,
     bestiary_cursor: usize,
     /// 도감 설명 쪽(0 이야기 · 1 공격 · 2 요령). 칸마다 두 줄로 자르던 것을 쪽으로 나눴다(0051).
@@ -603,7 +605,7 @@ pub struct App {
     /// 실의 꿈(0055): 고르기 창의 줄, 꾸고 있는 꿈.
     dream_cursor: usize,
     /// 캐릭터 고르기 창을 무엇 때문에 열었나: None = 뿌리 길(런), Some(줄) = 실의 꿈 그 줄(0247).
-    pick_for: Option<usize>,
+    pick_for: pick::Pick,
     dream: Option<dream::DreamRun>,
     /// 꿈에서 깬 직후 고르기 창이 입력을 받지 않는 남은 시간(싸우던 연타가 다음 꿈을 열지 않게).
     dream_lock: f32,
@@ -722,6 +724,7 @@ impl App {
             pause_cursor: 0,
             settings_cursor: 0,
             inv_cursor: 0,
+            hands_known: u32::MAX,
             journal_cursor: 0,
             bestiary_cursor: 0,
             bestiary_page: 0,
@@ -801,7 +804,7 @@ impl App {
             tree_open: None,
             tree_char: Character::Mole,
             dream_cursor: 0,
-            pick_for: None,
+            pick_for: pick::Pick::Run,
             dream: None,
             dream_lock: 0.0,
             char_cursor: 0,
@@ -936,6 +939,12 @@ impl App {
         self.current == Scenario::Normal
     }
 
+    /// 이야기의 기록을 슬롯에 적는 때인가(0474): 이야기 런·나들이와 마을. 마을에서 끝나는 2장 장면(맺음의 물음·뿌리 문)도
+    /// 그 자리에서 적는다.
+    fn keeps_story(&self) -> bool {
+        Self::story_record(self.current)
+    }
+
     /// 도움 모드 "포포의 응원"(0041 → 0256): 기록의 항목 넷.
     fn assist(&self) -> crate::assist::Assist {
         crate::assist::Assist::read(&self.profile)
@@ -1039,6 +1048,10 @@ impl App {
                 if self.scene == Scene::Pause && self.sfx.played() == heard {
                     self.sfx.play(crate::sfx::Id::UiConfirm);
                 }
+            }
+            // 도착한 곳을 굽고 다 밝아진 뒤에 장면을 시작한다(0473).
+            Scene::Cutscene if self.renderer.baking() || self.world.settle_fade(dt) => {
+                let _ = self.input.take();
             }
             Scene::Cutscene => {
                 let mut a = self.input.take();
@@ -1287,7 +1300,9 @@ impl App {
                 flow::Fall::Respawn { wake_line } => {
                     self.world.begin_respawn();
                     self.death_t = 0.0;
-                    self.after.set_wake(wake_line);
+                    // 깨어난 뒤 한마디는 1장 쉼터의 말이다 — 들판에서는 하지 않는다(0474).
+                    self.after
+                        .set_wake(wake_line && self.world.adv.region.is_none());
                 }
                 flow::Fall::Restart => self.start_game(),
             }
@@ -1434,7 +1449,11 @@ impl App {
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
         // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
         self.world.adv.facts = crate::ventures::facts(&self.profile);
-        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile).walked_by(ch);
+        // 들판에서 바로 시작하는 개발 줄도 돌아갈 마을은 기록의 모습이다(이웃까지).
+        if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
+            self.world.adv.left_village = Some(self.village_state());
+        }
         self.world.apply_facts();
         // 도감은 런을 넘어 남는다. 시든 꽃잎(0164)도.
         self.world
@@ -1452,13 +1471,13 @@ impl App {
             0
         });
         self.world.knots = knots;
-        self.world.player.eat_cd_mul = knots.eat_cd_mul();
-        self.world.player.parry_mul = knots.parry_mul();
-        self.world.player.burrow_knot = knots.burrow_cd_mul();
+        self.knots_to_player();
         // 저널 보상(0048): 상자에서 나올 장신구. 통계 기준은 새 월드에서 0부터.
         self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
         // 수수가 단 주머니(S7b G4, 0412): 장신구 칸 하나 더 — 기록에서.
         self.world.inv.pockets = crate::lore::charm_pockets(&self.profile);
+        self.hands_known = crate::hands::count(&self.profile);
+        self.sync_hand();
         self.tally = Tally::of(&self.world);
         self.journal_ready = crate::journal::ready_count(&self.profile);
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).
@@ -1531,6 +1550,14 @@ impl App {
                 self.world.reroll_route();
             }
         }
+    }
+
+    /// 실뜨기 단계가 몸에 주는 것(먹기·받아치기·굴파기의 박자).
+    fn knots_to_player(&mut self) {
+        let knots = self.world.knots;
+        self.world.player.eat_cd_mul = knots.eat_cd_mul();
+        self.world.player.parry_mul = knots.parry_mul();
+        self.world.player.burrow_knot = knots.burrow_cd_mul();
     }
 
     /// 들고 시작하는 무기·장신구(0012·0050·0053): 시나리오별 기본 + 기록으로 받은 것.
@@ -1732,7 +1759,7 @@ impl App {
     }
 
     fn start_game(&mut self) {
-        self.start(self.current);
+        self.start(flow::again(self.current, self.world.adv.region.is_some()));
     }
 
     fn hit_at(&self, screen: Vec2) -> Option<Hit> {
@@ -2368,6 +2395,14 @@ impl App {
         }
         let lines = lines.unwrap_or_default();
         let Some(c) = &self.cutscene else { return };
+        // 도착한 곳이 밝아지는 동안(0473)은 대화창을 아직 열지 않는다 — 검은 화면에서 시작하는 장면의 검정만.
+        if self.world.arriving() {
+            if c.fade > 0.0 {
+                let black = Color::new(0.0, 0.0, 0.0, c.fade);
+                draw_rectangle(0.0, 0.0, screen_width(), screen_height(), black);
+            }
+            return;
+        }
         // 0325: 그림 장면은 가운데 320×180 칸 그대로 두고 둘레를 검게, 월드 장면의 대사는 화면 아래 가장자리에 붙인다.
         let base = ui;
         let ui = &if c.illust.is_some() {
@@ -2474,13 +2509,22 @@ impl App {
                 .flatten()
                 .map(|l| ui.text_w(l, FONT_PX))
                 .fold(0.0, f32::max);
-            let w = (widest + PAD + 2.0).min(CHOICE_W);
+            // 맨 위의 한 줄(0472): 값과 가진 것 — 답이 아니라 커서가 닿지 않는다.
+            let note = c.note.as_ref().map(|n| ui.fit(n, CHOICE_W - 10.0, FONT_PX));
+            let note_w = note.as_ref().map_or(0.0, |n| ui.text_w(n, FONT_PX) + 10.0);
+            let head = if note.is_some() { ROW + 1.0 } else { 0.0 };
+            let w = (widest + PAD + 2.0).max(note_w).min(CHOICE_W);
             let rows: usize = wrapped.iter().map(Vec::len).sum();
-            let h = rows as f32 * ROW + 6.0;
+            let h = rows as f32 * ROW + 6.0 + head;
             let panel = Rect::new(312.0 - w, CHOICE_BOTTOM - h, w, h);
             ui.panel(panel, None);
             let (dx, dy) = ((ui.ox - base.ox) / ui.scale, (ui.oy - base.oy) / ui.scale);
-            let mut y = panel.y + 3.0;
+            let mut y = panel.y + 3.0 + head;
+            if let Some(n) = &note {
+                ui.text(n, panel.x + 5.0, panel.y + 3.0, FONT_PX, ui::ACCENT);
+                let line = Rect::new(panel.x + 4.0, y - 2.0, w - 8.0, 1.0);
+                ui.rect(line, ui::BORDER);
+            }
             for (i, lines) in wrapped.iter().enumerate() {
                 let on = i == cursor;
                 if on {

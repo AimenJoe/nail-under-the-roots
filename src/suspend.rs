@@ -137,7 +137,10 @@ impl RunSave {
 
     /// 형식 번호가 다르거나 쉼터 번호가 없으면 None(이어하기 없음).
     pub fn from_profile(p: &Profile) -> Option<RunSave> {
-        if p.count("run.version") != VERSION || p.count("stage") == 0 {
+        // 2장 나들이는 쉼터를 지난 적이 없어 `stage`가 0이다 — 나들이 자리가 있으면 이어할 런이다(0474).
+        if p.count("run.version") != VERSION
+            || (p.count("stage") == 0 && p.count("outing.region") == 0)
+        {
             return None;
         }
         let list = |prefix: &str| -> Vec<usize> {
@@ -303,6 +306,8 @@ mod tests {
         assert_eq!(back.character, 2);
         assert_eq!(back.outing, None);
         let o = RunSave {
+            // 마을에서 바로 나선 나들이는 쉼터 번호가 없다(0474 — 이 줄이 전엔 1이라 진짜 나들이가 못 이어지는 것을 놓쳤다).
+            stage: 0,
             outing: Some((1, 152, 408)),
             ..sample()
         };

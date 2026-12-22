@@ -355,6 +355,9 @@ pub(super) fn draw_grass_row(w: &World, cx: i32, cy: i32, row: u8) {
     if let Some(c) = &w.companion {
         bodies.push((c.pos, (c.pos - c.prev_pos).length_squared() > 0.01));
     }
+    if let Some(h) = w.helper.filter(|h| h.height() < 4.0) {
+        bodies.push((h.c.pos, true));
+    }
     bodies.retain(|(p, _)| (p.y - base).abs() < 20.0 && (p.x - x0 - 8.0).abs() < 28.0);
     for i in 0..8 {
         let h = hash(cx, cy, row as i32 * 8 + i);
@@ -1002,9 +1005,44 @@ pub(super) fn draw_camp_things(w: &World) {
                 CampThing::Map => draw_map_stone(c),
                 CampThing::Sign => draw_home_sign(c),
                 CampThing::Hop => draw_ribbon_stake(c, w.time + k as f32),
+                CampThing::Pack => draw_friends_pack(c),
             }
         }
     }
+}
+
+const PACK: Color = Color::new(0.25, 0.47, 0.55, 1.0);
+const PACK_LIT: Color = Color::new(0.43, 0.67, 0.72, 1.0);
+const PACK_DARK: Color = Color::new(0.16, 0.31, 0.40, 1.0);
+
+/// 친구들의 짐 보따리(0475): 묶은 귀가 둘 선 푸른 보자기(13×9)와 뒤에 기대 둔 지팡이 — 좌판의 붉은 깔개·지도 돌과
+/// 색과 윤곽으로 갈린다. 그림이 오면 `camp_art`로.
+pub(super) fn draw_friends_pack(c: Vec2) {
+    draw_rectangle(c.x - 7.0, c.y + 4.0, 15.0, 1.0, SEED_SHADOW);
+    // 지팡이: 왼쪽 아래에서 오른쪽 위로 비스듬히.
+    for i in 0..7 {
+        let i = i as f32;
+        draw_rectangle(c.x + 1.0 + i, c.y - 4.0 - i, 2.0, 2.0, STAKE_EDGE);
+    }
+    // 보자기: 외곽선 → 몸 → 왼쪽 위 볕 → 오른쪽 아래 그늘.
+    draw_rectangle(c.x - 5.0, c.y - 5.0, 11.0, 9.0, INK);
+    draw_rectangle(c.x - 7.0, c.y - 3.0, 15.0, 6.0, INK);
+    draw_rectangle(c.x - 6.0, c.y - 4.0, 13.0, 7.0, INK);
+    draw_rectangle(c.x - 4.0, c.y - 4.0, 9.0, 7.0, PACK);
+    draw_rectangle(c.x - 6.0, c.y - 2.0, 13.0, 4.0, PACK);
+    draw_rectangle(c.x - 4.0, c.y - 3.0, 4.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x - 5.0, c.y - 2.0, 2.0, 2.0, PACK_LIT);
+    draw_rectangle(c.x + 3.0, c.y, 3.0, 2.0, PACK_DARK);
+    draw_rectangle(c.x - 3.0, c.y + 2.0, 8.0, 1.0, PACK_DARK);
+    // 매듭과 귀 둘.
+    draw_rectangle(c.x - 1.0, c.y - 7.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x - 4.0, c.y - 9.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x + 2.0, c.y - 9.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x, c.y - 6.0, 1.0, 2.0, PACK_DARK);
+    draw_rectangle(c.x - 3.0, c.y - 8.0, 2.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x - 2.0, c.y - 7.0, 1.0, 1.0, PACK);
+    draw_rectangle(c.x + 2.0, c.y - 8.0, 2.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x + 2.0, c.y - 7.0, 1.0, 1.0, PACK);
 }
 
 /// 포포의 좌판: 줄무늬 깔개(17×9) 위에 산딸기 둘·씨앗 주머니·반딧불 병.
@@ -1413,8 +1451,31 @@ const PAPER_WATER: Color = Color::new(0.35, 0.58, 0.82, 1.0);
 
 /// 라미의 판자(H-8 뒤, 0351, 임시 코드 그림): 말뚝 둘에 판자, 그 위에 붙인 종이 — 포포의 금(가로줄) 옆에 초록 언덕,
 /// 모모가 간 데는 점선, 오른쪽 끝은 아직 빈칸(물방울 하나만). 발 자리 `at`(정렬 그리기).
-pub(super) fn draw_board(at: Vec2, branches: bool) {
+pub(super) fn draw_board(
+    at: Vec2,
+    branches: bool,
+    lamps: [bool; crate::road_lamps::COUNT],
+    time: f32,
+) {
     let b = at.round();
+    draw_board_paper(b, branches);
+    // 새 사람들의 등불(0472): 나눠 준 사람마다 판자 윗변에 꽂은 작은 불씨 하나(왼쪽부터 길 차례). 셋째 하나씩 깜박인다.
+    for (i, _) in lamps.iter().enumerate().filter(|(_, on)| **on) {
+        let q = b + vec2(-9.0 + i as f32 * 4.0, -23.0);
+        let on = ((time * 1.6 + i as f32 * 0.7).sin() > -0.6) as u8 as f32;
+        draw_rectangle(q.x - 1.0, q.y - 1.0, 4.0, 4.0, BOARD_EDGE);
+        draw_rectangle(
+            q.x,
+            q.y,
+            2.0,
+            2.0,
+            Color::new(1.0, 0.78 + 0.14 * on, 0.36, 1.0),
+        );
+        draw_rectangle(q.x, q.y, 1.0, 1.0, Color::new(1.0, 0.97, 0.78, 1.0));
+    }
+}
+
+fn draw_board_paper(b: Vec2, branches: bool) {
     // 돌아온 길머리(W-9, 0374) 뒤: 라미가 판자 아래 오른쪽에 가지 더미를 그려 넣었다(짧은 갈색 획 둘과 잔가지).
     let doodle = |b: Vec2| {
         if branches {
@@ -2132,10 +2193,17 @@ fn draw_breeze(w: &World, cam: Vec2) {
 }
 
 /// 2장 T3 동행: 몸(돌아온 모습 줄)과, 손 칸이 가득할 때 머리 위의 표시 — 곁(함께 치기를 열 수 있는 거리)이면 또렷이 뛰고,
-/// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다.
-pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, alpha: f32) {
+/// 멀면 옅게 서 있다(곁으로 오라는 뜻). 막 찬 동안은 몸이 살짝 뜬다. `hop`이 있으면 달려온 이웃(배운 손, 0471) — 그만큼
+/// 떠서 그리고 머리 위 표시는 없다.
+pub(super) fn draw_companion(
+    art: &Art,
+    w: &World,
+    c: &crate::wild::Companion,
+    hop: Option<f32>,
+    alpha: f32,
+) {
     // 디딤돌 자리에 앉은 콩이는 들판의 사람(말린 콩이)으로 그린다(0378).
-    if w.companion_seated() {
+    if hop.is_none() && w.companion_seated() {
         return;
     }
     let q = lerp(c.prev_pos, c.pos, alpha);
@@ -2145,7 +2213,7 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         -2.0
     } else {
         0.0
-    };
+    } - hop.unwrap_or(0.0).round();
     let row = match c.who {
         world::Who::Momo => art::MOMO_BLOOM_ROW,
         world::Who::Doto => art::DOTO_ROW + 1,
@@ -2188,7 +2256,10 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
         .flatten();
     match kongi.and_then(|f| art.critter(f, row)) {
         Some(cell) => {
-            let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
+            let feet = vec2(
+                q.x,
+                (q.y - 9.0).round() + art::CRITTER_FOOT - hop.unwrap_or(0.0).round(),
+            );
             cell.draw(feet, Vec2::ONE, c.face_left, WHITE);
         }
         None => super::actors::draw_critter_at(
@@ -2200,7 +2271,7 @@ pub(super) fn draw_companion(art: &Art, w: &World, c: &crate::wild::Companion, a
             w.time,
         ),
     }
-    if w.hand.full() {
+    if hop.is_none() && w.hand.full() {
         let near = c.beside(w.player.pos);
         let bob = if near {
             (w.time * 6.0).sin().abs() * -2.0

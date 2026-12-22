@@ -318,9 +318,9 @@ pub const GEAR_H: [f32; 36] = [
 /// 장신구 그림(`assets/art/charms.png`, `tools/art/charms_ai.py`, 사장 2026-12-01): 무기와 같은 틀 — 16칸 한 줄,
 /// **칸 번호 = 장신구 번호**(`equipment::CHARMS`의 자리). 전에는 스물넷이 "끈에 매단 둥근 돌" 한 꼴에 색만 달랐다.
 /// 칸마다 그림의 키(외곽선 포함), 0 = 그림 없음(지금은 없다). `charm_cells_match_the_sheet`가 시트와 견준다.
-pub const CHARM_H: [f32; 31] = [
+pub const CHARM_H: [f32; 32] = [
     10.0, 11.0, 14.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 12.0, 13.0, 14.0,
-    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0, 13.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0,
+    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0, 13.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0, 13.0,
 ];
 
 /// 부탁 물건 그림(`assets/art/quests.png`, `tools/art/quests_ai.py`): 무기·장신구와 같은 틀 — 16칸, 칸 번호 = 부탁 번호(`quests::ALL`).
@@ -2185,6 +2185,9 @@ pub struct CritterCell<'a> {
     pub body: Rect,
 }
 
+/// 작은 얼굴의 변(`Art::hand_face`).
+pub const FACE_PX: f32 = 14.0;
+
 impl CritterCell<'_> {
     /// 발바닥이 `feet`(화면 점, 가로는 가운데)에 오게 `scale`배로 그린다.
     pub fn draw(&self, feet: Vec2, scale: Vec2, flip_x: bool, tint: Color) {
@@ -2262,6 +2265,26 @@ impl Art {
             foot: CRITTER_FOOT,
             body: Rect::new(0.0, 0.0, CELL, CELL),
         })
+    }
+
+    /// 이웃의 작은 얼굴(배운 손 0471, 14×14): 돌아온 모습 서기 칸에서 얼굴 자리만 잘라 쓴다 — 새 그림이 아니다.
+    pub fn hand_face(&self, who: crate::world::Who) -> Option<(&Texture2D, Rect)> {
+        use crate::world::Who;
+        let (row, at) = match who {
+            Who::Momo => (MOMO_BLOOM_ROW, vec2(11.0, 8.0)),
+            Who::Kongi => (KONGI_BACK_ROW, vec2(21.0, 17.0)),
+            Who::Susu => (SUSU_ROW, vec2(12.0, 13.0)),
+            Who::Doto => (DOTO_ROW + 1, vec2(18.0, 18.0)),
+            _ => return None,
+        };
+        let c = self.critter(0, row).filter(|_| self.critter_is_big(row))?;
+        let src = Rect::new(
+            c.src.x + at.x,
+            c.src.y + at.y,
+            FACE_PX - 0.02,
+            FACE_PX - 0.02,
+        );
+        Some((c.tex, src))
     }
 
     /// 이 줄에 달리기 네 칸이 있나(`BigSheet::run4`, 시트가 그 칸까지 있어야).

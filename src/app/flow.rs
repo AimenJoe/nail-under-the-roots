@@ -93,6 +93,14 @@ pub enum Fall {
     Restart,
 }
 
+/// "다시 시작"이 여는 장면: 같은 것을 처음부터 — 2장 나들이는 마을에서 나선 것이라 마을로(0474, 굴 런이 아니다).
+pub fn again(s: Scenario, in_field: bool) -> Scenario {
+    match s {
+        Scenario::Normal if in_field => Scenario::Village,
+        s => s,
+    }
+}
+
 /// 런이 끝나면 마을로 돌아가나(이야기 런). 아니면 타이틀로(개발).
 pub fn back_to_village(s: Scenario) -> bool {
     s == Scenario::Normal
@@ -142,9 +150,12 @@ pub fn prologue_due(p: &crate::profile::Profile, ch: Character) -> bool {
 
 /// 다녀왔습니다·꽃씨(E-1·E-2, 0441·0443)의 마을 장면을 틀 때인가: 맺음(`home`)이 도는 중이고 길머리 장면을 봤다.
 /// 장면 끝의 물음에 답하면 `home`이 끝나 다시 틀지 않는다(답 전에 꺼지면 다음 마을에서 처음부터).
-pub fn home_fire_due(p: &crate::profile::Profile) -> bool {
+pub fn home_fire_due(p: &crate::profile::Profile, who: Character) -> bool {
     use crate::ventures::{stage, Stage};
-    stage(p, "home") == Stage::Doing && p.flag(crate::lore::BEYOND_HOME_KEY)
+    // 맺음은 Naïl로 걸을 때(0475 — 다른 이로 마을에 들었으면 다음 Naïl의 귀가에서).
+    who == Character::Mole
+        && stage(p, "home") == Stage::Doing
+        && p.flag(crate::lore::BEYOND_HOME_KEY)
 }
 
 /// 이어하기를 적는 자리인가(0259 · 2장 0333): 1장 런은 쉼터를 지난 뒤의 쉼터·굴, 2장 나들이는 들판(지역 지도·길머리) 어디서나.
@@ -156,7 +167,9 @@ pub fn run_saves_here(
 ) -> bool {
     use crate::adventure::Place;
     match place {
-        Place::Camp | Place::Dungeon => home == Place::Camp,
+        Place::Camp => home == Place::Camp,
+        // 들판에서 들어간 굴도(어귀에서 잇는다, 0474).
+        Place::Dungeon => home == Place::Camp || region,
         Place::Wild => region,
         Place::Arena | Place::Field | Place::Village | Place::Deep => false,
     }
@@ -200,19 +213,23 @@ mod tests {
     fn the_home_fire_waits_for_the_trailhead_scene_and_plays_once() {
         use crate::ventures;
         let mut p = crate::profile::Profile::default();
-        assert!(!home_fire_due(&p));
+        assert!(!home_fire_due(&p, Character::Mole));
         let home = ventures::get("home").unwrap();
         ventures::start(&mut p, home);
-        assert!(!home_fire_due(&p), "길머리 장면 전");
+        assert!(!home_fire_due(&p, Character::Mole), "길머리 장면 전");
         p.set(crate::lore::BEYOND_HOME_KEY);
-        assert!(home_fire_due(&p));
+        assert!(home_fire_due(&p, Character::Mole));
+        assert!(
+            !home_fire_due(&p, Character::Momo),
+            "맺음은 Naïl로 걸을 때(0475)"
+        );
         ventures::pass_part(&mut p, "home", 1);
         assert!(
-            home_fire_due(&p),
+            home_fire_due(&p, Character::Mole),
             "토막은 보지 않는다 — 답 전에 꺼지면 다시"
         );
         ventures::finish(&mut p, home);
-        assert!(!home_fire_due(&p), "답하면 끝");
+        assert!(!home_fire_due(&p, Character::Mole), "답하면 끝");
     }
 
     #[test]
@@ -222,6 +239,10 @@ mod tests {
         assert!(!run_saves_here(Place::Wild, Place::Wild, false));
         assert!(run_saves_here(Place::Camp, Place::Dungeon, false));
         assert!(!run_saves_here(Place::Field, Place::Dungeon, false));
+        assert!(
+            run_saves_here(Place::Wild, Place::Dungeon, true),
+            "들판의 굴"
+        );
         assert!(!run_saves_here(Place::Wild, Place::Village, false));
         assert!(!run_saves_here(Place::Camp, Place::Deep, false));
     }
@@ -328,6 +349,14 @@ mod tests {
             first(Scenario::Arena, false, false, false),
             First::Play { tutorial: false }
         );
+    }
+
+    #[test]
+    fn starting_an_outing_over_goes_back_to_the_village() {
+        assert_eq!(again(Scenario::Normal, true), Scenario::Village);
+        assert_eq!(again(Scenario::Normal, false), Scenario::Normal);
+        let dev = Scenario::Ch2Trailhead;
+        assert_eq!(again(dev, true), dev, "개발 줄은 그 줄 그대로");
     }
 
     #[test]

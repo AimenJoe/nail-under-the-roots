@@ -69,6 +69,10 @@ pub(super) fn draw_canopy_ground(w: &World) {
             draw_hanging_basket(q, w.time, true);
         }
     }
+    // 하미의 배웅(0472): 새 바구니가 밑동에 내려와 기다린다.
+    if let Some(q) = w.root_basket_at() {
+        draw_hanging_basket(q, w.time, true);
+    }
     if r == wild::LIFT {
         draw_lift(w);
     }

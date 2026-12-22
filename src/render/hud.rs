@@ -944,7 +944,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, left_fade: f32) {
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, art: Option<&Art>, left_fade: f32) {
+    let sheet = art.and_then(|a| a.sunny.as_ref()).map(|s| &s.sheet);
     let ui = &base.pin(-1, -1).faded(left_fade);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
@@ -1056,9 +1057,25 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, lef
             Color::new(c.r, c.g, c.b, a),
         );
     }
-    // 2장 T3 맞잡은 손 칸(SP 판 아래, 동행이 있을 때만): 박자 맞춘 타·받아치기로 찬다. 가득이면 복숭아빛이 숨 쉰다 —
-    // 동행 곁에서 특기 버튼이 함께 치기(머리 위 표시는 `render/wild.rs draw_companion`).
-    if w.companion.is_some() {
+    // 2장 T3 맞잡은 손 칸(SP 판 아래, 동행이 있거나 배운 손을 꼈을 때만): 박자 맞춘 타·받아치기로 찬다. 가득이면 복숭아빛이
+    // 숨 쉰다 — 동행 곁에서 특기 버튼이 함께 치기(머리 위 표시는 `render/wild.rs draw_companion`), 아니면 낀 이웃이 온다.
+    // 왼쪽의 작은 얼굴이 지금 나올 이다(0471 — 가득 차기 전엔 어둡게).
+    if let Some(who) = w.hand_face() {
+        if let Some((tex, src)) = art.and_then(|a| a.hand_face(who)) {
+            let lit = w.hand.full() || w.helper.is_some();
+            let r = Rect::new(x - 20.0, 8.0, 16.0, 16.0);
+            ui.rect(r, frame);
+            ui.rect(Rect::new(r.x + 1.0, r.y + 1.0, 14.0, 14.0), dark);
+            let tint = if lit {
+                WHITE
+            } else {
+                Color::new(0.78, 0.74, 0.80, 1.0)
+            };
+            ui.sprite(tex, src, r.x + 1.0, r.y + 1.0, tint);
+            if lit {
+                ui.rect_lines(r, crate::world::HAND_GLOW);
+            }
+        }
         let hand = w.hand.fill;
         let glow = crate::world::HAND_GLOW;
         hud_plate(ui, Rect::new(x - 3.0, 15.0, bw + 6.0, 8.0));
