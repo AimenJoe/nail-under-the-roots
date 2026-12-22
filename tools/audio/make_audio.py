@@ -100,17 +100,14 @@ OGA_MUSIC = [
     ("side_keeper_calm", "battle-theme-b-for-rpg", "battleThemeB.mp3"),
     # 3차: 쉼터 둘째 곡(런마다 side_camp와 번갈아).
     ("side_camp_alt", "a-small-fire-will-do-calming-loop", "a_small_fire_will_do.wav"),
-    # 2장 들판(0482): 지역마다 하나 + 나루의 밤. 페이지 설명·태그와 잰 값으로 골랐다(귀 판정은 듣기 페이지에서).
-    ("ch2_hill", "sunset-plains", "sunset_plains_0.mp3"),
-    ("ch2_water", "down-the-river", "Komiku%20-%20It%27s%20time%20for%20adventure%20vol%202%20-%2005%20Down%20the%20river.mp3"),
-    ("ch2_water_night", "forest-whisper-theme", "x/Forest Whisper.wav"),
+    # 2장 들판(0482): 지역마다 하나 + 나루의 밤. 사장이 듣기 페이지에서 골랐다(2026-12-23).
+    ("ch2_hill", "forest-exploration", "forest_exploration_loop.flac"),
+    ("ch2_water", "river-at-8pm", "River at 8pm.mp3"),
+    ("ch2_water_night", "happy-lullaby-song17", "song17.mp3"),
     ("ch2_canopy", "beautiful-forest-orchestra", "beautiful_forest_16bit_44.1khz_1.ogg"),
     ("ch2_garden", "yellow-flowers-and-tall-mossy-trees", "flora.ogg"),
     ("ch2_ridge", "icy-heights", "theme-loop.ogg"),
 ]
-# 긴 곡은 마디가 끝나 조용해진 자리에서 끊고 줄여 끝낸다: 이름 → (초, 줄이는 초). 네이티브는 곡을 통째로 풀어 쥔다(1분 ≈ 21MB).
-# ch2_hill 원본은 330초 — 183~187초가 −23dB로 가라앉고 188초에 새 마디가 −13dB로 든다.
-OGA_CUT = {"ch2_hill": (187.6, 3.0)}
 # 환경음(음악 밑에 깔린다, 모노): (게임 이름, slug, 파일, 모양). "loop" = 그대로 고리,
 # "scatter" = 3초 새소리 조각을 AMB_BED초 바탕 위 `SCATTER` 자리에 흩어 둔다(3초마다 같은 소리가 되풀이되지 않게).
 OGA_AMB = [
@@ -264,9 +261,6 @@ def make_oga(oga, only=()):
     for name, slug, f in OGA_MUSIC:
         if pick(name):
             a = decode(oga_path(oga, slug, f), 2)
-            if name in OGA_CUT:
-                end, out = OGA_CUT[name]
-                a = fade_edges(a[: int(SR * end)], 0, out * 1000)
             encode_music(name, acoustic_level(a), f)
     for name, slug, f, shape in OGA_AMB:
         if not pick(name):
