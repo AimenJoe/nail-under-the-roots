@@ -4112,6 +4112,27 @@ mod tests {
         assert!(w.adv.events.contains(&AdvEvent::OutingHome));
     }
 
+    /// 뿌리 문을 나선 것을 앱에 한 번 알린다(0474 — 저장·이어하기가 여기서 켜진다). 들판끼리 건너갈 때는 알리지 않는다.
+    #[test]
+    fn leaving_by_the_root_door_begins_an_outing_once() {
+        use crate::adventure::AdvEvent;
+        let home = crate::village::State {
+            root_door: true,
+            ..Default::default()
+        };
+        let mut w = World::village(home);
+        w.adv.events.clear();
+        w.adv.way = Some(crate::wild::ROOT_DOOR_WAY);
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::TRAILHEAD));
+        assert!(w.adv.events.contains(&AdvEvent::OutingBegins));
+        w.adv.events.clear();
+        w.atlas_enter(crate::atlas::SITES[crate::atlas::HILL].enter.unwrap());
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::HILL_FULL));
+        assert!(!w.adv.events.contains(&AdvEvent::OutingBegins));
+    }
+
     /// 사건이 남긴 일(0334): 지키기를 끝낸 지역은 깨어나도 지킬 것이 다시 서지 않고, 주인이 주저앉은 지역의 약한 적은 곁에 서도 깨지 않는다.
     #[test]
     fn ch2_finished_ventures_stay_finished_and_weak_foes_let_you_pass() {

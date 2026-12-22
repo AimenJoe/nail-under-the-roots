@@ -331,6 +331,7 @@ impl App {
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
                 // 2장(0332): 지역의 나가는 길 → 걷는 지도, 전망 자리 → 지도에 흐린 윤곽.
                 AdvEvent::AtlasOpen(site) => self.open_atlas(site),
+                AdvEvent::OutingBegins => self.outing_begins(),
                 AdvEvent::OutingHome => self.outing_home(),
                 AdvEvent::Venture(f) => self.venture_fact(f),
                 AdvEvent::Read(i) => self.read_done(i),

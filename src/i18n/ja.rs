@@ -17,6 +17,7 @@ pub static JA: Strings = Strings {
     slot_summary: "休み場 {0}・最後まで {1}回・冒険 {2}回",
     slot_summary_start: "最初の休み場の前・冒険 {0}回",
     slot_resting: "休み場 {0}で休憩中・冒険 {1}回",
+    slot_outing: "お出かけ中：{0}・冒険 {1}回",
     slot_erase: "消す",
     slot_erase_again: "もう一度",
     slots_hint: "{0}スロット・{1}えらぶ・{2}決定・{3}もどる",

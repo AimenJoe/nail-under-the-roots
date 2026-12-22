@@ -17,6 +17,7 @@ pub static ZH_HANS: Strings = Strings {
     slot_summary: "营地 {0}·到达最深处 {1}次·冒险 {2}次",
     slot_summary_start: "第一个营地之前·冒险 {0}次",
     slot_resting: "正在营地 {0}休息·冒险 {1}次",
+    slot_outing: "外出中：{0}·冒险 {1}次",
     slot_erase: "删除",
     slot_erase_again: "再按一次",
     slots_hint: "{0}存档·{1}选择·{2}确认·{3}返回",

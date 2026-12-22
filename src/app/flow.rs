@@ -93,6 +93,14 @@ pub enum Fall {
     Restart,
 }
 
+/// "다시 시작"이 여는 장면: 같은 것을 처음부터 — 2장 나들이는 마을에서 나선 것이라 마을로(0474, 굴 런이 아니다).
+pub fn again(s: Scenario, in_field: bool) -> Scenario {
+    match s {
+        Scenario::Normal if in_field => Scenario::Village,
+        s => s,
+    }
+}
+
 /// 런이 끝나면 마을로 돌아가나(이야기 런). 아니면 타이틀로(개발).
 pub fn back_to_village(s: Scenario) -> bool {
     s == Scenario::Normal
@@ -156,7 +164,9 @@ pub fn run_saves_here(
 ) -> bool {
     use crate::adventure::Place;
     match place {
-        Place::Camp | Place::Dungeon => home == Place::Camp,
+        Place::Camp => home == Place::Camp,
+        // 들판에서 들어간 굴도(어귀에서 잇는다, 0474).
+        Place::Dungeon => home == Place::Camp || region,
         Place::Wild => region,
         Place::Arena | Place::Field | Place::Village | Place::Deep => false,
     }
@@ -222,6 +232,10 @@ mod tests {
         assert!(!run_saves_here(Place::Wild, Place::Wild, false));
         assert!(run_saves_here(Place::Camp, Place::Dungeon, false));
         assert!(!run_saves_here(Place::Field, Place::Dungeon, false));
+        assert!(
+            run_saves_here(Place::Wild, Place::Dungeon, true),
+            "들판의 굴"
+        );
         assert!(!run_saves_here(Place::Wild, Place::Village, false));
         assert!(!run_saves_here(Place::Camp, Place::Deep, false));
     }
@@ -328,6 +342,14 @@ mod tests {
             first(Scenario::Arena, false, false, false),
             First::Play { tutorial: false }
         );
+    }
+
+    #[test]
+    fn starting_an_outing_over_goes_back_to_the_village() {
+        assert_eq!(again(Scenario::Normal, true), Scenario::Village);
+        assert_eq!(again(Scenario::Normal, false), Scenario::Normal);
+        let dev = Scenario::Ch2Trailhead;
+        assert_eq!(again(dev, true), dev, "개발 줄은 그 줄 그대로");
     }
 
     #[test]

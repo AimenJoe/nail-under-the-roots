@@ -1,7 +1,6 @@
 //! 쉼터부터 이어하기(docs/decisions/0080): 진행 중인 런을 쉼터에서 적고(`suspend.rs` 형식), 타이틀의 이어하기로 되돌린다.
 
 use super::{App, Inventory, Item, Scene, Tally};
-use crate::adventure::Place;
 use crate::equipment::Character;
 use crate::items::Consumable;
 use crate::profile;
@@ -88,19 +87,16 @@ impl App {
             charms_found: w.inv.charms_found.clone(),
             route: w.adv.route_done.map(|(l, i)| (l as u32, i as u32)),
             // 쉼터에서 적으면 0(이어하면 가득). 길 가운데서 적으면 그때의 체력.
-            hp: if w.adv.route_done.is_some() || w.adv.place == Place::Wild {
+            hp: if w.adv.route_done.is_some() || w.adv.region.is_some() {
                 w.player.hp.max(1) as u32
             } else {
                 0
             },
-            outing: w
-                .adv
-                .region
-                .filter(|_| w.adv.place == Place::Wild)
-                .map(|r| {
-                    let at = w.adv.save_pos.max(Vec2::ZERO);
-                    (r as u32, at.x as u32, at.y as u32)
-                }),
+            // 들판의 굴(0355) 안에서 적으면 어귀 — 굴에 있는 동안 `save_pos`가 어귀다(0474).
+            outing: w.adv.region.map(|r| {
+                let at = w.adv.save_pos.max(Vec2::ZERO);
+                (r as u32, at.x as u32, at.y as u32)
+            }),
         }
     }
 

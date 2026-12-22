@@ -17,6 +17,7 @@ pub static ZH_HANT: Strings = Strings {
     slot_summary: "營地 {0}·到達最深處 {1}次·冒險 {2}次",
     slot_summary_start: "第一個營地之前·冒險 {0}次",
     slot_resting: "正在營地 {0}休息·冒險 {1}次",
+    slot_outing: "外出中：{0}·冒險 {1}次",
     slot_erase: "刪除",
     slot_erase_again: "再按一次",
     slots_hint: "{0}存檔·{1}選擇·{2}確認·{3}返回",

@@ -17,6 +17,7 @@ pub static RU: Strings = Strings {
     slot_summary: "Привал {0} · Финал {1} · Походы {2}",
     slot_summary_start: "До первого привала · Походы {0}",
     slot_resting: "Отдых на привале {0} · Походы {1}",
+    slot_outing: "Прогулка: {0} · Походы {1}",
     slot_erase: "Стереть",
     slot_erase_again: "Ещё раз",
     slots_hint: "{0} слот · {1} выбор · {2} ОК · {3} назад",

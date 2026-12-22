@@ -17,6 +17,7 @@ pub static KO: Strings = Strings {
     slot_summary: "쉼터 {0}까지 · 끝까지 {1}번 · 모험 {2}번",
     slot_summary_start: "첫 쉼터 전 · 모험 {0}번",
     slot_resting: "쉼터 {0}에서 쉬는 중 · 모험 {1}번",
+    slot_outing: "나들이 중: {0} · 모험 {1}번",
     slot_erase: "지우기",
     slot_erase_again: "한 번 더",
     slots_hint: "{0} 슬롯 · {1} 고르기 · {2} 확인 · {3} 뒤로",

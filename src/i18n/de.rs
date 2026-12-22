@@ -17,6 +17,7 @@ pub static DE: Strings = Strings {
     slot_summary: "Lager {0} · Ende erreicht {1} · Abenteuer {2}",
     slot_summary_start: "Vor dem ersten Lager · Abenteuer {0}",
     slot_resting: "Rast im Lager {0} · Abenteuer {1}",
+    slot_outing: "Ausflug: {0} · Abenteuer {1}",
     slot_erase: "Löschen",
     slot_erase_again: "Nochmal",
     slots_hint: "{0} Slot · {1} wählen · {2} OK · {3} zurück",

@@ -939,6 +939,12 @@ impl App {
         self.current == Scenario::Normal
     }
 
+    /// 이야기의 기록을 슬롯에 적는 때인가(0474): 이야기 런·나들이와 마을. 마을에서 끝나는 2장 장면(맺음의 물음·뿌리 문)도
+    /// 그 자리에서 적는다.
+    fn keeps_story(&self) -> bool {
+        Self::story_record(self.current)
+    }
+
     /// 도움 모드 "포포의 응원"(0041 → 0256): 기록의 항목 넷.
     fn assist(&self) -> crate::assist::Assist {
         crate::assist::Assist::read(&self.profile)
@@ -1294,7 +1300,9 @@ impl App {
                 flow::Fall::Respawn { wake_line } => {
                     self.world.begin_respawn();
                     self.death_t = 0.0;
-                    self.after.set_wake(wake_line);
+                    // 깨어난 뒤 한마디는 1장 쉼터의 말이다 — 들판에서는 하지 않는다(0474).
+                    self.after
+                        .set_wake(wake_line && self.world.adv.region.is_none());
                 }
                 flow::Fall::Restart => self.start_game(),
             }
@@ -1745,7 +1753,7 @@ impl App {
     }
 
     fn start_game(&mut self) {
-        self.start(self.current);
+        self.start(flow::again(self.current, self.world.adv.region.is_some()));
     }
 
     fn hit_at(&self, screen: Vec2) -> Option<Hit> {

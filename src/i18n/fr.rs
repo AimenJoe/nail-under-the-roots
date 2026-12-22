@@ -17,6 +17,7 @@ pub static FR: Strings = Strings {
     slot_summary: "Refuge {0} · Fin atteinte {1} · Aventures {2}",
     slot_summary_start: "Avant le premier refuge · Aventures {0}",
     slot_resting: "Repos au refuge {0} · Aventures {1}",
+    slot_outing: "En balade : {0} · Aventures {1}",
     slot_erase: "Effacer",
     slot_erase_again: "Encore",
     slots_hint: "{0} fichier · {1} choisir · {2} valider · {3} retour",

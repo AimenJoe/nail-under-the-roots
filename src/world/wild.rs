@@ -817,6 +817,9 @@ impl World {
             wild::Spot::Region(r) => {
                 let mut n = World::wild(r, way.arrive);
                 n.adv.left_village = home;
+                if self.adv.village.is_some() {
+                    n.adv.events.push(crate::adventure::AdvEvent::OutingBegins);
+                }
                 n
             }
             wild::Spot::Atlas(_) => return,

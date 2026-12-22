@@ -17,6 +17,7 @@ pub static PT_BR: Strings = Strings {
     slot_summary: "Refúgio {0} · Chegou ao fim {1} · Jornadas {2}",
     slot_summary_start: "Antes do primeiro refúgio · Jornadas {0}",
     slot_resting: "Descansando no refúgio {0} · Jornadas {1}",
+    slot_outing: "Passeio: {0} · Jornadas {1}",
     slot_erase: "Apagar",
     slot_erase_again: "De novo",
     slots_hint: "{0} slot · {1} escolher · {2} confirmar · {3} voltar",

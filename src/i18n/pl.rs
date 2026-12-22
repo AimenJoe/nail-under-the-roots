@@ -17,6 +17,7 @@ pub static PL: Strings = Strings {
     slot_summary: "Obóz {0} · Finał {1} · Wyprawy {2}",
     slot_summary_start: "Przed pierwszym obozem · Wyprawy {0}",
     slot_resting: "Odpoczynek w obozie {0} · Wyprawy {1}",
+    slot_outing: "Wycieczka: {0} · Wyprawy {1}",
     slot_erase: "Usuń",
     slot_erase_again: "Znowu",
     slots_hint: "{0} slot · {1} wybór · {2} OK · {3} wstecz",
