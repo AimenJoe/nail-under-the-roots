@@ -83,11 +83,29 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26   # 최신 LTS(Lithium, 2026-10-28 Active LTS). lts/*는 쓰지 않는다 — 다음 LTS로 조용히 넘어가지 않게
-      - name: Install Playwright
+      - name: Install Playwright and Chromium
         working-directory: tools/test
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+      # 게임 스크린샷에는 배포물의 글꼴을 그대로 쓴다. 러너에 필요한 라이브러리가 이미 있으면
+      # APT로 선택 글꼴을 다시 받지 않는다. 실제 브라우저 실행 실패(2)에만 공식 의존성 설치를 한 번 시도한다.
+      - name: Verify Chromium and install missing dependencies if needed
+        timeout-minutes: 15
+        working-directory: tools/test
+        shell: bash
+        run: |
+          if timeout --kill-after=5s 45s node browser.js; then
+            exit 0
+          else
+            status=$?
+          fi
+          if [[ "$status" != 2 ]]; then
+            exit "$status"
+          fi
+          echo "::warning::Chromium failed to launch; installing Playwright system dependencies once"
+          npx playwright install-deps chromium
+          timeout --kill-after=5s 45s node browser.js
       - name: Smoke (reused artifact, boot)
         if: inputs.artifact_only
         env:
