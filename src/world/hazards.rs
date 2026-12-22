@@ -158,13 +158,7 @@ impl World {
                     .then(|| foes[rand::gen_range(0, foes.len())]);
                 // 돌은 플레이어가 걸어서 닿는 칸에만(사장 2026-12-04 "실제 갈 수 있는 지형에서만") — 벽 너머 옆 방·
                 // 기둥 사이·잠긴 문 밖에는 떨어지지 않는다. 닿는 칸은 적 길찾기와 같은 거리 지도(플레이어 칸에서 퍼진 것).
-                if !self
-                    .chase
-                    .as_ref()
-                    .is_some_and(|f| f.fresh(&self.room, self.player.pos))
-                {
-                    self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
-                }
+                crate::chase::Flow::refresh(&mut self.chase, &self.room, self.player.pos);
                 let spot = self.chase.as_ref().and_then(|reach| {
                     foe.and_then(|b| rock_spot(&self.room, reach, b))
                         .or_else(|| rock_spot(&self.room, reach, self.player.pos))

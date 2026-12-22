@@ -41,6 +41,10 @@
 - EN: Edge to edge, burrow maps and light. The game now fills 16:10, 4:3 and ultrawide screens without black borders, with pixels still crisp. Enemies flash and chime just before they strike, floor warnings stand out on any ground, and root hearts from Path Keepers stay for the next run. A small minimap in the corner shows the rooms you have visited and what lies behind each door, and the map tab draws the terrain of the burrow. Glowing mushrooms and carried light cast shadows. Burrows have doors in new places, winding passages with no fight, L-shaped and big halls, and fight rooms whose doors stay open.
 - KO: 화면을 끝까지, 굴의 지도와 빛. 16:10·4:3·울트라와이드 화면에서 검은 테두리 없이 게임 화면이 차고, 점은 그대로 또렷하다. 적이 공격하기 직전 몸이 번쩍이며 소리가 나고, 바닥의 공격 예고가 어느 바닥에서나 잘 보이며, 길의 주인이 준 뿌리 심장은 다음 런에도 남는다. 화면 구석의 작은 지도가 가 본 방과 문 너머를 보여 주고, 지도 탭은 굴의 지형을 그린다. 야광버섯과 든 빛이 그림자를 드리운다. 굴에는 방마다 다른 문 자리, 싸움 없는 굽은 통로, ㄱ자 방과 큰 방, 문이 잠기지 않는 싸움방이 생겼다.
 
+### 이 버전의 새로운 기능 (1.1.0 초안 — 앞 판을 아직 내지 않았으면 이 글로 갈음해 1.1.0으로 낸다)
+- EN: Chapter 2: Beyond the Root Door. After the true ending, walk five outdoor regions on a map Popo draws as you go. Friends fight at your side and strike with you, campfires are your resting places, and finished regions can be walked as Momo, Doto or Kongi. Sixteen new weapons, a third charm slot, 25 journal goals, five more Thread Dreams and stories from new people. Your save carries over.
+- KO: 2장: 뿌리 문 너머. 참 엔딩 뒤 땅 위의 지역 다섯을 포포가 그려 가는 지도로 걷는다. 친구가 곁에서 싸우며 함께 치고, 모닥불에서 쉬어 가고, 이야기를 다 푼 지역은 모모·도토·콩이로도 걷는다. 새 무기 16개, 장신구 셋째 칸, 발자국 25개, 실의 꿈 5개, 새 사람들의 이야기. 기록은 그대로 이어진다.
+
 ### 이 버전의 새로운 기능 (1.0.9 — 앞 판을 아직 내지 않았으면 그 글 끝에 이 문장을 붙여 1.0.9로 낸다)
 - EN: Favors side by side: take on several neighbors' requests at once, find the one that fits each burrow, Susu waits by the village campfire too, and the album flips through pictures in full view.
 - KO: 이웃의 부탁 여럿: 부탁을 여럿 함께 들어 두고 굴마다 그 지대에 맞는 것을 찾으며, 수수가 마을 모닥불 곁에도 서고, 앨범 크게 보기에서 그림을 넘긴다.
@@ -62,8 +66,8 @@
 - KO: 가장 깊은 곳의 마지막 굵은 실이 눈에 보이게 다가오고, 닿기 전 번쩍이며 소리가 나고, 받아치기 창이 넉넉해졌다. 큰 나무의 둘 중 하나 카드가 펼쳐지는 움직임, 무너지는 천장의 돌은 걸어 갈 수 있는 자리에만, 부술 것의 산딸기는 덜·상자의 무기·장신구는 더 자주.
 
 ### 기능
-- EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo, Doto or Kongi / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
-- KO: 박자에 맞춘 발톱 콤보·강타·받아치기 / 땅속으로 피하고 솟구쳐 들이받기 / 매번 새로 파이는 굴과 갈래 지도 / 지대 넷과 길 끝의 길의 주인 / 이웃을 풀어 큰 나무 아래 마을을 키우기 / 나일·모모·도토·콩이로 플레이 / 캐릭터마다 따로인 큰 나무 재주 / 보스 다시 싸우기·발자국 목표·도감·앨범 / 키보드·게임패드, 버튼 바꾸기 / 도움 설정과 색 없이도 읽히는 예고 / 11개 언어
+- EN: Beat-timed claw combos, heavy strikes and parries / Burrow under attacks and burst up / Branching path maps with burrows dug fresh every run / Four zones and a Path Keeper at the end of each path / Free the neighbors and grow the village under the great tree / Play as Naïl, Momo, Doto or Kongi / Chapter 2: five outdoor regions with friends fighting at your side / Great Tree talents, a separate tree for each hero / Boss rush, journal goals, bestiary and album / Keyboard and gamepad with remappable controls / Assist options and warnings readable without color / 11 languages
+- KO: 박자에 맞춘 발톱 콤보·강타·받아치기 / 땅속으로 피하고 솟구쳐 들이받기 / 매번 새로 파이는 굴과 갈래 지도 / 지대 넷과 길 끝의 길의 주인 / 이웃을 풀어 큰 나무 아래 마을을 키우기 / 나일·모모·도토·콩이로 플레이 / 2장: 친구와 함께 싸우며 걷는 땅 위의 지역 다섯 / 캐릭터마다 따로인 큰 나무 재주 / 보스 다시 싸우기·발자국 목표·도감·앨범 / 키보드·게임패드, 버튼 바꾸기 / 도움 설정과 색 없이도 읽히는 예고 / 11개 언어
 
 ## 앱인토스 등급(0299)
 상점 페이지가 열리면 그 링크 + 페이지의 게임위 등급을 토스 콘솔 등급 칸에(채널톡으로 받는지 먼저 확인).

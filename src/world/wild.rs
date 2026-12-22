@@ -299,7 +299,8 @@ impl World {
 
     /// 길목을 밟았나(M2 이음): 들판의 지역 표 길목 글자 칸. 밟으면 어두워졌다가 건너간다(마을 뿌리 문은 버튼 — `use_root_door`).
     pub(crate) fn way_trigger(&mut self) {
-        if self.adv.fade.is_some() || !self.player.is_alive() || self.fighting() {
+        // 꿈(0478)에서는 싸움터를 떠나지 않는다.
+        if self.dream || self.adv.fade.is_some() || !self.player.is_alive() || self.fighting() {
             return;
         }
         let p = self.player.pos;
@@ -369,7 +370,7 @@ impl World {
 
     /// 이 지역의 야영 자리들(S1, 0333): 지도 위 자리가 있는 지역의 모닥불, 지도 글자 순서대로. 길머리의 작은 모닥불은 아니다.
     pub fn camps(&self) -> Vec<Vec2> {
-        if self.adv.place != Place::Wild {
+        if self.adv.place != Place::Wild || self.dream {
             return Vec::new();
         }
         let named = self
@@ -1148,6 +1149,9 @@ impl World {
                 self.juice.audio.play(sfx::Id::Snip);
             }
         }
+        if self.dream {
+            return;
+        }
         self.errand_tick();
         self.banter_tick(dt);
     }
@@ -1280,7 +1284,7 @@ impl World {
     /// 기록이 정한 동행을 세운다(S11 T3, 0347): 그 자리의 사건이 동행을 부르는데 아직 없으면, 그 이가 서 있던 자리
     /// (둥지 어귀의 모모 `Q`)나 플레이어 곁에 선다. 없애지는 않는다 — 떠나는 것은 그 사건의 장면이 한다(개발 줄의 동행도 그대로).
     pub fn sync_companion(&mut self) {
-        if self.adv.place != Place::Wild {
+        if self.adv.place != Place::Wild || self.dream {
             return;
         }
         let Some(site) = crate::lore::site_of(self.adv.region) else {
@@ -1315,6 +1319,9 @@ impl World {
     }
 
     pub fn folk_here(&self) -> Vec<(crate::lore::Folk, Vec2)> {
+        if self.dream {
+            return Vec::new();
+        }
         let Some(site) = crate::lore::site_of(self.adv.region) else {
             return Vec::new();
         };
@@ -1496,6 +1503,9 @@ impl World {
 
     /// 이 지도의 아직 안 읽은 것(0342): (`lore::READS` 번호, 자리). 지금 읽고 있는 것도 뺀다.
     pub fn reads_here(&self) -> Vec<(usize, Vec2)> {
+        if self.dream {
+            return Vec::new();
+        }
         let Some(site) = crate::lore::site_of(self.adv.region) else {
             return Vec::new();
         };
@@ -2497,6 +2507,17 @@ impl World {
     pub(super) fn keeper_tick(&mut self) {
         let Some(k) = self.keeper else { return };
         if self.adv.place != Place::Wild || !self.player.is_alive() {
+            return;
+        }
+        // 꿈(0478)의 주인은 1장의 꿈처럼 잠깐 뒤에 깨고, 그 뒤로는 다시 자지 않는다(실이 둘러 있어 떠날 수 없다).
+        if self.dream {
+            if self.time >= t::DREAM_WAKE {
+                let p = self.player.pos;
+                for e in self.enemies.iter_mut().filter(|e| e.asleep && !e.spent) {
+                    e.wake_now();
+                    e.facing = (p - e.pos).normalize_or(vec2(0.0, 1.0));
+                }
+            }
             return;
         }
         let state = crate::lore::keeper_at(crate::lore::site_of(self.adv.region), &self.adv.lore);

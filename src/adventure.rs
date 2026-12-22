@@ -766,7 +766,8 @@ impl World {
 
     /// 확인 버튼이 지금 할 일(쉼터에서 이웃·빈 자리·뿌리 길 곁, 굴에서는 닫힌 보물 상자 곁).
     pub fn interactable(&self) -> Option<Interact> {
-        if !self.player.is_alive() || self.adv.fade.is_some() {
+        // 꿈(0055·0478)에서는 싸우기만 한다.
+        if self.dream || !self.player.is_alive() || self.adv.fade.is_some() {
             return None;
         }
         // 나룻배 위(T5, 0367)에서는 내리기만.
@@ -4416,5 +4417,53 @@ mod economy_probe {
         );
         println!("반딧불 {}", spread(&mut runs_b));
         println!("런 씨앗 {}", spread(&mut runs_s));
+    }
+
+    /// 2장 들판의 경제 재기(0480): 지역 지도마다 서 있는 적을 다 잡으면, 발견한 굴 하나를 끝까지 돌면 얼마나 들어오나.
+    /// 지키기·주인·읽을 것은 따로 더한다(기록). `cargo test field_economy_probe -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn field_economy_probe() {
+        use crate::world::World;
+        let worth = |k: crate::enemy::Kind| {
+            let (lo, hi) = crate::loot::glowbugs_for(k);
+            (
+                (lo + hi) as f32 / 2.0 * t::KILL_LOOT_KEEP,
+                k.species().seed_chance * t::KILL_LOOT_KEEP,
+            )
+        };
+        for r in 0..crate::wild::REGIONS.len() {
+            let mut w = World::wild(r, None);
+            let foes: Vec<_> = w.enemies.iter().map(|e| e.kind).collect();
+            let (b, s) = foes.iter().fold((0.0, 0.0), |(b, s), k| {
+                let (x, y) = worth(*k);
+                (b + x, s + y)
+            });
+            let site = crate::atlas::site_of_region(r).map(|i| crate::atlas::SITES[i].id);
+            println!(
+                "지도 {r:>2} {site:?}: 적 {:>2} → 반딧불 {b:.0} · 씨앗 {s:.1}",
+                foes.len()
+            );
+            if w.cave_mouth().is_none() {
+                continue;
+            }
+            w.build_cave();
+            let Some(d) = w.adv.dungeon.as_ref() else {
+                continue;
+            };
+            let (mut b, mut s, mut n) = (0.0, t::PACK_SEEDS as f32, 0);
+            for k in d
+                .rooms
+                .iter()
+                .flat_map(|x| x.enemies.iter().chain(x.reserve.iter().flatten()))
+                .map(|e| e.0)
+            {
+                let (x, y) = worth(k);
+                b += x;
+                s += y;
+                n += 1;
+            }
+            println!("     굴(상자·부술 것 말고): 적 {n} → 반딧불 {b:.0} · 씨앗 {s:.1}");
+        }
     }
 }

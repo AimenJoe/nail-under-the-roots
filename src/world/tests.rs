@@ -7189,6 +7189,9 @@ fn a_learned_hand_yields_to_the_companion_and_the_cut() {
     let post = Companion::post(w.player.pos, vec2(1.0, 0.0));
     w.companion = Some(Companion::new(Who::Momo, post + vec2(-60.0, 0.0)));
     assert!(w.callable().is_none());
+    assert!(w.hand_gauge_visible());
+    assert_eq!(w.hand_face(), None, "먼 동행이 온다고 표시하지 않는다");
+    assert_eq!(w.companion_hand_marker(), Some(false));
     // 다른 동행 곁이면 함께 치기, 멀면 낀 이웃 — HUD의 얼굴도 그대로.
     w.companion = Some(Companion::new(Who::Susu, post));
     assert_eq!(w.hand_face(), Some(Who::Susu));
@@ -7197,17 +7200,30 @@ fn a_learned_hand_yields_to_the_companion_and_the_cut() {
     w.companion.as_mut().unwrap().pos = post;
     w.tick(&special());
     assert!(w.helper.is_none() && w.companion.unwrap().pull.is_some());
-    // 떠내려가는 배.
-    let mut w = World::wild(crate::wild::DRIFT, None);
-    w.learned_hand = Some(Who::Momo);
-    w.companion = None;
-    assert!(w.callable().is_none());
-    // 묶였다: 필살기가 줄을 끊는다.
-    let mut w = with_hand(Who::Momo, &[]);
-    w.player.bound = 1.0;
-    w.tick(&special());
-    w.tick(&Actions::default());
-    assert!(w.helper.is_none() && w.player.bound <= 0.0);
+    // 움직이는 싸움터에는 배운 손이 못 온다 — 표시도 없고 필살기 입력도 가로채지 않는다.
+    for region in [crate::wild::DRIFT, crate::wild::LIFT] {
+        let mut w = World::wild(region, None);
+        w.learned_hand = Some(Who::Momo);
+        w.hand.fill = 1.0;
+        w.companion = None;
+        assert_eq!(w.hand_face(), None);
+        assert!(w.together_press(&special()).is_none() && w.hand.full());
+    }
+    // 묶였다: 가까운 동행보다도 필살기가 먼저 줄을 끊는다.
+    for beside in [false, true] {
+        let mut w = with_hand(Who::Momo, &[]);
+        if beside {
+            let post = Companion::post(w.player.pos, vec2(1.0, 0.0));
+            w.companion = Some(Companion::new(Who::Susu, post));
+        }
+        w.player.bound = 1.0;
+        assert_eq!(w.hand_face(), None);
+        assert_eq!(w.companion_hand_marker(), None);
+        w.tick(&special());
+        w.tick(&Actions::default());
+        assert!(w.helper.is_none() && w.player.bound <= 0.0 && w.hand.full());
+        assert!(w.companion.is_none_or(|c| c.pull.is_none()));
+    }
 }
 
 /// 동행 없이 배운 손만 꼈으면 손 칸은 맞히고 받아칠 때만, 동행이 있을 때보다 느리게 찬다.
@@ -7271,4 +7287,64 @@ fn a_neighbor_standing_here_comes_from_their_place() {
     }
     assert!(w.helper.is_none());
     assert!(w.folk_here().iter().any(|(f, _)| *f == folk));
+}
+
+/// 2장 주인의 꿈(0478): 저마다 제 싸움터에 그 주인만 서고, 1초 뒤 깨고, 디딜 땅에서 시작한다. 실 안에 싸움에 쓰는 것(가림막)이
+/// 다 있고, 사람·읽을 것·길목·버튼은 없다. 주인이 물러나면 이긴 것이 된다.
+#[test]
+fn dream_keepers_wake_in_their_own_yards_and_yield() {
+    use crate::input::Actions;
+    for k in &crate::dream::KEEPERS {
+        let mut w = World::dream_keeper(k);
+        let v = k.venture;
+        assert!(w.dream && !w.dream_won(), "{v}");
+        assert!(w.enemies.iter().all(|e| e.is_boss()), "{v}: 주인만");
+        assert_eq!(w.enemies.len(), if v == "magpie" { 2 } else { 1 }, "{v}");
+        let p = w.player.pos;
+        assert!(!w.room.is_solid(p, w.player.radius()), "{v}: 디딜 땅");
+        assert!(!w.room.over_air(p), "{v}: 허공이 아니다");
+        let near = w.enemies[0].pos.distance(p);
+        assert!((30.0..140.0).contains(&near), "{v}: 주인 앞 {near}");
+        assert!(w.folk_here().is_empty() && w.reads_here().is_empty() && w.camps().is_empty());
+        w.no_damage = true;
+        for _ in 0..(0.8 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        assert!(w.enemies.iter().all(|e| e.asleep), "{v}: 아직 잔다");
+        for _ in 0..(0.5 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        assert!(w.enemies.iter().any(|e| !e.asleep), "{v}: 깼다");
+        assert!(w.interactable().is_none());
+        // 실: 밀려나도 그 안에.
+        if let Some(b) = w.dream_pen {
+            w.player.pos = vec2(b.x - 40.0, b.y + 30.0);
+            w.tick(&Actions::default());
+            assert!(b.contains(w.player.pos), "{v}: 실 안");
+            assert!(w.enemies.iter().all(|e| !e.asleep), "{v}: 떠난 게 아니다");
+            if let (Some(g), Some(vs)) = (w.grove.as_ref(), w.vines.as_ref()) {
+                for s in &vs.screens {
+                    if g.spots.iter().any(|sp| s.shades(sp.cell)) {
+                        assert!(b.contains(s.at + vec2(0.0, 16.0)), "가림막 {:?}", s.at);
+                    }
+                }
+            }
+        }
+        if v == "warden" {
+            // 할배는 받아서 걸기까지 해야 끝난다 — 그 끝은 `warden_rope_caught_…`가 본다.
+            w.adv
+                .facts
+                .push((k.region, crate::ventures::Fact::KeeperCalm));
+        } else {
+            for e in &mut w.enemies {
+                e.hp = 0;
+                e.spent = true;
+            }
+            // 어치는 가지로 날아 앉은 뒤에 끝난다.
+            for _ in 0..(6.0 / t::TICK_DT) as usize {
+                w.tick(&Actions::default());
+            }
+        }
+        assert!(w.dream_won(), "{v}: 이겼다");
+    }
 }

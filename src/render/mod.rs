@@ -439,46 +439,52 @@ impl Renderer {
                 draw_outside(tex, cam);
             }
             if let Some(g) = &w.room.grid {
+                let dungeon_paths;
                 let paths = match &w.adv.dungeon {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
-                        crate::terrain::dungeon_paths(d)
+                        dungeon_paths = crate::terrain::dungeon_paths(d);
+                        &dungeon_paths
                     }
                     // 들판: 길목으로 나가는 흙길(◆4).
-                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.clone(),
-                    _ => Vec::new(),
+                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.as_slice(),
+                    _ => &[],
                 };
                 let sunny_img = art.sunny.as_ref().map(|s| &s.sheet_img);
-                let water: Vec<Vec2> = w
-                    .room
-                    .streams
-                    .iter()
-                    .map(|s| s.0)
-                    .chain(w.room.pools.iter().copied())
-                    .collect();
+                let water = || {
+                    w.room
+                        .streams
+                        .iter()
+                        .map(|s| s.0)
+                        .chain(w.room.pools.iter().copied())
+                };
                 let den = den_floor(w);
                 // 수관 마을의 허공(0384): 허공 칸 + 다리 칸(다리는 그 위에 판자를 따로 그린다).
-                let air: Vec<Vec2> = w.room.air.iter().chain(&w.room.bridges).copied().collect();
-                let key = crate::terrain::key(g, w.biome, &paths)
+                let air = || w.room.air.iter().chain(&w.room.bridges).copied();
+                let key = crate::terrain::key(g, w.biome, paths)
                     ^ u64::from(sunny_img.is_some())
                     ^ (u64::from(den) << 2)
                     ^ (u64::from(art.den_img.is_some()) << 3)
-                    ^ crate::terrain::water_key(&water)
-                    ^ crate::terrain::water_key(&w.room.bed).rotate_left(7)
-                    ^ crate::terrain::water_key(&w.room.deep).rotate_left(13)
+                    ^ crate::terrain::water_key(water())
+                    ^ crate::terrain::water_key(w.room.bed.iter().copied()).rotate_left(7)
+                    ^ crate::terrain::water_key(w.room.deep.iter().copied()).rotate_left(13)
                     ^ (u64::from(art.plants_img.is_some()) << 1)
                     ^ ((w.room.cliff as u64) << 2)
-                    ^ crate::terrain::water_key(&air).rotate_left(19)
+                    ^ crate::terrain::water_key(air()).rotate_left(19)
                     ^ (u64::from(w.room.bark) << 5)
                     ^ (u64::from(w.room.ridge) << 6);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
-                    let hit = self.terrain.remove(i);
-                    self.terrain.insert(0, hit);
+                    if i > 0 {
+                        let hit = self.terrain.remove(i);
+                        self.terrain.insert(0, hit);
+                    }
                     self.baking = None;
                 } else {
                     if self.baking.as_ref().map(|(k, _)| *k) != Some(key) {
+                        let water = water().collect::<Vec<_>>();
+                        let air = air().collect::<Vec<_>>();
                         self.baking = Some((
                             key,
-                            crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
+                            crate::terrain::Baker::new(g, w.biome, paths, &campfires(w))
                                 .in_den(den)
                                 .with_den_art(art.den_img.as_ref())
                                 .with_water(&water)
@@ -559,6 +565,7 @@ impl Renderer {
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
             draw_nest(w);
+            draw_dream_pen(w, cam);
             vines::draw_held_cutting(w, alpha);
             ridge::draw_held_packs(w, alpha);
             if over_grass {
@@ -802,6 +809,46 @@ impl Renderer {
             return;
         };
         draw_body_fit(ui, r, c.tex, c.src, c.size, c.body);
+    }
+
+    /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 그림을 기다리는 주인 둘(토리·조청 할배)은 싸움과 같은 코드 그림으로 —
+    /// 빌려 둔 시트 줄(까치·거미)을 보이면 다른 이웃이 된다. 줄지기 거미는 시트 위에 등의 타래. 그 밖은 `false`(시트로 그린다).
+    pub fn draw_dex_stand_in(&self, ui: &Ui, r: Rect, kind: crate::enemy::Kind) -> bool {
+        use crate::enemy::{Enemy, Kind};
+        // 몸이 차지하는 칸(발 자리 기준): 가운데에 맞추고, 칸을 넘으면 점이 고른 배율까지 줄인다.
+        let body = match kind {
+            Kind::Jay => Rect::new(-9.0, -13.0, 20.0, 17.0),
+            Kind::Warden => Rect::new(-20.0, -22.0, 40.0, 28.0),
+            Kind::Ropekeeper => {
+                self.draw_critter(ui, r, kind.species().sheet_row, 0);
+                Rect::new(-8.0, -8.0, 16.0, 16.0)
+            }
+            _ => return false,
+        };
+        let fit = (r.w / body.w).min(r.h / body.h).min(2.0);
+        let k = (fit * ui.scale).floor().max(1.0);
+        let c = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0)) - body.center() * k;
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl
+            .push_model_matrix(Mat4::from_scale_rotation_translation(
+                vec3(k, k, 1.0),
+                Quat::IDENTITY,
+                vec3(c.x.round(), c.y.round(), 0.0),
+            ));
+        let mut e = Enemy::new(kind, Vec2::ZERO);
+        e.facing = vec2(1.0, 0.0);
+        match kind {
+            Kind::Jay => {
+                // 가지에 앉은 모습(날개를 접은 칸).
+                e.spent = true;
+                jay::draw_jay(&e, Vec2::ZERO, 0.0);
+            }
+            Kind::Warden => warden::draw_warden(&e, Vec2::ZERO, 0.0),
+            _ => ridge::draw_keeper_rope(Vec2::ZERO, 6.0, false),
+        }
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl.pop_model_matrix();
+        true
     }
 
     /// 안내 화면의 힌트 그림(0180): 논리 사각형 `r` 안에, 게임 픽셀을 화면 배율 그대로(정수) 찍는다.
