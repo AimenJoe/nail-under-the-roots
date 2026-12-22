@@ -41,7 +41,7 @@ pub fn choices(site: usize, l: &Lore) -> Vec<Character> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::profile::{key, Profile};
     use crate::ventures;

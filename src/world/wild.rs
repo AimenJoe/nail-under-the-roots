@@ -228,6 +228,7 @@ impl World {
         w.nest = nest;
         w.wild_marks = p.marks.clone();
         w.way_paths = r.way_paths();
+        w.way_marks = r.way_marks();
         // 땅속 물길(0429)은 흙길을 굽지 않는다 — 큰 물길 바닥을 지나 숨어 있는 길이다.
         // 언덕으로 건너뛰는 끝 가지(0460)도 — 흙길이 가지 끝까지 닳아 있으면 숨은 길이 숨지 않는다.
         if region == wild::BOUGHS {
@@ -305,15 +306,13 @@ impl World {
         let p = self.player.pos;
         // 조청 할배(0439, QA): 싸움이 이는 동안(끝의 받아서 걸기까지) 고개를 나가는 길목은 닫힌다 — 지역을 나가면 월드를
         // 새로 지어 싸움이 처음부터였다. 고개 전체가 싸움터다(0437).
-        let shut = self.warden_fighting();
         // 마을의 뿌리 문은 밟지 않고 버튼으로(`use_root_door`).
         let way = match self.adv.place {
             Place::Wild => self.adv.region.and_then(|r| REGIONS[r].way_at(p)),
             _ => None,
         }
         // 꼭대기로 오르는 줄사다리(0409)는 연결 자리 셋을 다 묶은 뒤에야 내려온다 — 그 전엔 걷어 올려져 있다.
-        .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down())
-        .filter(|_| !shut);
+        .filter(|w| self.way_open(w));
         // 아직 안 풀린 지역으로 가는 길목(0475): 다른 이로는 건너가지 않는다 — 까닭을 한 줄.
         let nail_first = way.is_some_and(|w| !self.walker_may_take(&w));
         if nail_first {
@@ -343,6 +342,12 @@ impl World {
                     .push(crate::adventure::AdvEvent::CampReached(i));
             }
         }
+    }
+
+    /// 싸움과 걷어 올린 줄사다리는 통행도 포포의 안내도 멈춘다.
+    fn way_open(&self, way: &wild::Way) -> bool {
+        !self.warden_fighting()
+            && (way.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down())
     }
 
     /// 지금 걷는 이가 이 길목 너머를 걸을 수 있나(0475): 지역 안의 길은 늘, 다른 자리로 넘어가는 길은 그 자리가 풀렸을 때.
@@ -1261,15 +1266,11 @@ impl World {
             .filter(|p| matches!(p.kind, PropKind::Chest { opened: false }))
             .map(|p| p.rect.center())
             .collect();
-        if let Some(r) = self.adv.region {
-            let behind = self.trail.behind;
-            out.extend(
-                REGIONS[r]
-                    .way_centers()
-                    .into_iter()
-                    .filter(|c| Some(*c) != behind),
-            );
-        }
+        let behind = self.trail.behind;
+        // 실제 들어갈 수 있는 길만. 아직 Naïl이 먼저 가야 하는 지역에 다른 이로 걷는 중이면 포포도 앞서지 않는다.
+        out.extend(self.way_marks.iter().filter_map(|(way, at)| {
+            (Some(*at) != behind && self.way_open(way) && self.walker_may_take(way)).then_some(*at)
+        }));
         // 야영 자리(0333): 포포가 먼저 가서 좌판 펼 자리에 선다.
         out.extend(self.camps());
         // 아직 안 읽은 것(0342): 포포가 먼저 가서 곁에 선다 — 말로 알려 주지 않고 몸으로(A4).

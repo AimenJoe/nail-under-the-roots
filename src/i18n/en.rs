@@ -2056,7 +2056,7 @@ pub static EN: Strings = Strings {
     water9_6: "All the way to the waterside, eh? Ho ho. This expedition keeps getting longer.",
     c2_water_kongi: "The dam's fine. I saw it. The gate shuts well and opens well. …Doesn't the spring sound a little different?",
     h_sluice: "Sluice latches",
-    h_sluice_d: "Hit a wooden latch and the water by the same-colored stake changes. After a ripple, drained ground can be walked and high water blocks. Standing in rising water pushes you onto dry ground.",
+    h_sluice_d: "Hit a wooden latch to change the water by the matching mark. Up means filling; down means draining. After a ripple, drained ground can be walked and high water blocks. Standing in rising water pushes you onto dry ground.",
     h_longhorn: "A longhorn's back",
     h_longhorn_d: "A longhorn beetle rams you about three tiles back — at the end of a branch, you fall. It turns slowly, so circle around and hit its back for double damage. It also shows its back while it catches its breath after a ram.",
     h_snare: "Vine snares",

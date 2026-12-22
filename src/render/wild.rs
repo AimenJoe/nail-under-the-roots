@@ -3227,16 +3227,16 @@ fn draw_basin_set(s: &crate::wild::Sluices, deep: bool) {
     }
 }
 
-/// 묶음마다 같은 빛깔 말뚝 둘의 자리: 묶음 맨 윗줄 왼쪽 칸(물속에 선다) · 맡은 물목 곁(빛깔 = 묶음 번호 % 3).
+/// 쌍으로 놓는 물목 표지: 맡은 물과 물목 곁에 같은 번호. 네 번째 도랑도 첫째와 겹치지 않는다.
 pub(super) fn stakes(s: &crate::wild::Sluices) -> Vec<(Vec2, u8)> {
     let mut v = Vec::new();
     for (i, b) in s.basins.iter().enumerate() {
         if let Some(c) = b.cells.first() {
-            v.push((*c + vec2(-3.0, 6.0), (i % 3) as u8));
+            v.push((*c + vec2(-3.0, 6.0), i as u8));
         }
     }
     for l in &s.latches {
-        v.push((l.at + vec2(13.0, 5.0), (l.basin % 3) as u8));
+        v.push((l.at + vec2(13.0, 5.0), l.basin as u8));
     }
     v
 }
@@ -3276,25 +3276,62 @@ pub(super) fn draw_latch(w: &World, i: usize) {
             Color::from_rgba(150, 110, 66, 255),
         );
     }
+    if let Some((_, rising)) = b.turn {
+        draw_sluice_arrow(feet.round() - vec2(0.0, 20.0), rising);
+    }
 }
 
-/// 같은 빛깔 말뚝(0370): 띠 1·2·3(주황·노랑·흰).
+pub(super) fn draw_sluice_arrow(anchor: Vec2, rising: bool) {
+    let y_tip = if rising { -3.0 } else { 3.0 };
+    let base = if rising { 1.0 } else { -1.0 };
+    draw_rectangle(anchor.x - 4.0, anchor.y - 4.0, 9.0, 9.0, LOG_BARK_DARK);
+    draw_rectangle(anchor.x - 1.0, anchor.y - 2.0, 3.0, 5.0, SPILL_LIT);
+    draw_triangle(
+        anchor + vec2(0.5, y_tip),
+        anchor + vec2(-3.0, base),
+        anchor + vec2(4.0, base),
+        SPILL_LIT,
+    );
+}
+
+/// 한눈에 짝을 찾도록 말뚝 꼭대기에 색과 독립적인 새김을 얹는다(막대 한·두·세 줄, 마름모).
 pub(super) fn draw_stake(at: Vec2, k: u8) {
-    if !crate::art::draw_water_art(crate::art::WATER_STAKE[k as usize % 3], at, false, WHITE) {
-        let band = [
-            Color::from_rgba(226, 132, 52, 255),
-            Color::from_rgba(236, 206, 72, 255),
-            Color::from_rgba(236, 236, 226, 255),
-        ][k as usize % 3];
-        draw_rectangle(
-            at.x - 1.0,
-            at.y - 16.0,
-            3.0,
-            16.0,
-            Color::from_rgba(96, 70, 44, 255),
-        );
-        for j in 0..=k {
-            draw_rectangle(at.x - 1.0, at.y - 14.0 + j as f32 * 3.0, 3.0, 2.0, band);
+    let at = at.round();
+    if !crate::art::WATER_STAKE
+        .get(k as usize)
+        .is_some_and(|&frame| crate::art::draw_water_art(frame, at, false, WHITE))
+    {
+        draw_rectangle(at.x - 1.0, at.y - 16.0, 3.0, 16.0, LOG_BARK_DARK);
+    }
+    let (x, y) = (at.x, at.y - 16.0);
+    draw_rectangle(
+        x - 4.0,
+        y - 4.0,
+        9.0,
+        9.0,
+        Color::from_rgba(42, 34, 35, 255),
+    );
+    let mark = Color::from_rgba(255, 238, 187, 255);
+    if k >= 3 {
+        draw_triangle(vec2(x, y - 3.0), vec2(x + 3.0, y), vec2(x, y + 3.0), mark);
+        draw_triangle(vec2(x, y - 3.0), vec2(x, y + 3.0), vec2(x - 3.0, y), mark);
+    } else {
+        for i in 0..=k {
+            let ix = x + f32::from(i) * 2.0 - f32::from(k);
+            draw_rectangle(ix, y - 2.0, 1.0, 5.0, mark);
+        }
+    }
+}
+
+#[cfg(test)]
+mod sluice_marker_tests {
+    #[test]
+    fn garden_has_four_distinct_matching_marker_pairs() {
+        let s = crate::wild::Sluices::parse(crate::wild::REGIONS[crate::wild::DITCH].rows).unwrap();
+        let markers = super::stakes(&s);
+        assert_eq!(s.basins.len(), 4);
+        for k in 0..4u8 {
+            assert_eq!(markers.iter().filter(|(_, no)| *no == k).count(), 2);
         }
     }
 }

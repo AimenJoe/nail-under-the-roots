@@ -371,6 +371,8 @@ pub struct World {
     pub way_cells: Vec<(i32, i32)>,
     /// 길목으로 나가는 흙길(굽기의 길 선분, `wild::Region::way_paths`).
     pub way_paths: Vec<(Vec2, Vec2)>,
+    /// 포포가 볼 길목과 자리: 지역을 만들 때 셈하고 진행에 따른 막힘은 그때그때 본다.
+    way_marks: Vec<(crate::wild::Way, Vec2)>,
     /// 포포가 읽고 있는 것(0342): 곁으로 가서 손을 적시고 만진다 — 다 읽으면 `AdvEvent::Read`.
     pub reading: Option<crate::wild::Reading>,
     /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
@@ -552,6 +554,7 @@ impl World {
             wild_marks: Vec::new(),
             way_cells: Vec::new(),
             way_paths: Vec::new(),
+            way_marks: Vec::new(),
             reading: None,
             guard: None,
             drift: None,
