@@ -58,16 +58,16 @@ pub use hill::{
     rami_first as hill_rami, reading as hill_reading, stork_end, stork_open,
 };
 pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
-pub use road::road_lamp_ask;
+pub use road::{nail_stand, road_lamp_ask};
 pub use water::{
     ashore as water_ashore, beaver_open as water_beaver_open, burrow_found as water_burrow_found,
     daru_chat as water_daru_chat, dawn as water_dawn, fish_found as water_fish_found,
     fish_seen as water_fish_seen, gate as water_gate, gate_chat as water_gate_chat,
     home as water_home, jam as water_jam, kongi as water_kongi, miru_chat as water_miru_chat,
-    miru_first as water_miru, momo_chat as water_momo_chat, night as water_night,
-    otter_kid as water_otter_kid, pillar as water_pillar, reading as water_reading,
-    rope as water_rope, seeps as water_seeps, shell_found as water_shell_found, step as water_step,
-    washed as water_washed,
+    miru_first as water_miru, momo_chat as water_momo_chat, nail_step as water_nail_step,
+    night as water_night, otter_kid as water_otter_kid, pillar as water_pillar,
+    reading as water_reading, rope as water_rope, seeps as water_seeps,
+    shell_found as water_shell_found, step as water_step, washed as water_washed,
 };
 
 /// 글자가 찍히는 속도(초당 글자 수).

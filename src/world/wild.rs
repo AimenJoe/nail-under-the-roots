@@ -313,7 +313,12 @@ impl World {
         // 꼭대기로 오르는 줄사다리(0409)는 연결 자리 셋을 다 묶은 뒤에야 내려온다 — 그 전엔 걷어 올려져 있다.
         .filter(|w| w.to != wild::Spot::Region(wild::TOP) || self.top_ladder_down())
         .filter(|_| !shut);
-        if let Some(way) = way {
+        // 아직 안 풀린 지역으로 가는 길목(0475): 다른 이로는 건너가지 않는다 — 까닭을 한 줄.
+        let nail_first = way.is_some_and(|w| !self.walker_may_take(&w));
+        if nail_first {
+            self.juice.toast = Some((|s| s.walk_nail_first, 2.0));
+        }
+        if let Some(way) = way.filter(|_| !nail_first) {
             let kind = self.way_transition(&way);
             self.adv.way = Some(way);
             self.start_fade(kind);
@@ -337,6 +342,19 @@ impl World {
                     .push(crate::adventure::AdvEvent::CampReached(i));
             }
         }
+    }
+
+    /// 지금 걷는 이가 이 길목 너머를 걸을 수 있나(0475): 지역 안의 길은 늘, 다른 자리로 넘어가는 길은 그 자리가 풀렸을 때.
+    pub(crate) fn walker_may_take(&self, way: &wild::Way) -> bool {
+        let wild::Spot::Region(r) = way.to else {
+            return true;
+        };
+        let (here, there) = (
+            crate::lore::site_of(self.adv.region),
+            crate::atlas::site_of_region(r),
+        );
+        here == there
+            || there.is_none_or(|s| crate::walkers::may_walk(self.character, s, &self.adv.lore))
     }
 
     /// 가지 층의 줄사다리가 내려와 있나(0409): `knots`가 끝났으면. 그림(`render/canopy.rs draw_top_ladder`)과 길목이 같이 본다.

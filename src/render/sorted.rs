@@ -878,6 +878,16 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 crate::lore::Folk::Dudu => return,
                 // 토리도 표에 서지 않는다 — 몸은 참나무 가지의 주인(0424).
                 crate::lore::Folk::Tori => return,
+                // 빈 역할을 메운 Naïl(0475): 나루에서는 모모의 낚싯대를 빌려 드리운다.
+                crate::lore::Folk::Nail => {
+                    let rod = w.adv.region == Some(crate::wild::FERRY)
+                        && w.character == crate::equipment::Character::Momo;
+                    draw_nail_at(art, at, left && !rod, w.time);
+                    if rod && !shadow_pass() {
+                        crate::render::wild::draw_fishing_rod(at, w.time);
+                    }
+                    return;
+                }
                 crate::lore::Folk::Miru => art::MIRU_ROW,
                 crate::lore::Folk::Daru => {
                     draw_daru_at(art, at, left, w.time, w.daru_slap);

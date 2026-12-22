@@ -103,8 +103,10 @@ pub(super) enum PauseItem {
 
 impl PauseItem {
     /// 고르면 바로 하지 않고 한 번 묻는 항목(사장 2026-11-03): 런을 버리거나 화면을 떠난다.
-    fn asks(self) -> Option<(Tr, Tr)> {
+    /// `out`면 2장 나들이 — "다시 시작"은 마을로 돌아간다(0474).
+    fn asks(self, out: bool) -> Option<(Tr, Tr)> {
         match self {
+            PauseItem::Restart if out => Some((|s| s.pm_restart_ask_out, |s| s.pm_restart)),
             PauseItem::Restart => Some((|s| s.pm_restart_ask, |s| s.pm_restart)),
             PauseItem::Title => Some((|s| s.pm_title_ask, |s| s.pm_title)),
             _ => None,
@@ -270,7 +272,7 @@ impl App {
         let Some(&(_, item)) = chosen.and_then(|i| PAUSE_MENU.get(i)) else {
             return;
         };
-        if item.asks().is_some() {
+        if item.asks(false).is_some() {
             // 커서는 "아니오"에서 시작한다: 확인을 두 번 눌러 실수로 런을 버리지 않게.
             self.pause_ask = Some((item, false));
         } else {
@@ -522,7 +524,8 @@ impl App {
         );
         (PAUSE_TABS[self.pause_tab].draw)(self, ui, content);
         if let Some((item, yes)) = self.pause_ask {
-            if let Some((q, label)) = item.asks() {
+            let out = flow::again(self.current, self.world.adv.region.is_some()) != self.current;
+            if let Some((q, label)) = item.asks(out) {
                 self.draw_ask(ui, panel, tr(q), tr(label), s.ask_cancel, yes);
             }
         }

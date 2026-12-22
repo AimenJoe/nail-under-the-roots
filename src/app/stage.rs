@@ -687,7 +687,16 @@ impl App {
             // 들판의 굴 어귀(0355).
             Interact::Cave => self.world.enter_cave(),
             Interact::Burrow => self.world.use_burrow(),
-            Interact::RootDoor => self.world.use_root_door(),
+            // 뿌리 문(0475): 고를 이가 둘 이상이거나 지금 걷는 이가 아직 들판에 나설 수 없으면 누구로 나설지 고른다.
+            Interact::RootDoor => {
+                let lore = crate::lore::Lore::of(&self.profile);
+                let who = crate::walkers::choices(crate::atlas::HEAD, &lore);
+                if who.len() > 1 || !who.contains(&self.world.character) {
+                    self.open_pick(super::pick::Pick::Door);
+                } else {
+                    self.world.use_root_door();
+                }
+            }
             // 나룻배(0365).
             Interact::Boat => self.world.use_boat(),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
@@ -701,11 +710,10 @@ impl App {
             }
             // 마을의 뿌리 길: 내려가면 런이 시작된다.
             // 고를 수 있는 캐릭터가 둘 이상이면 누구와 내려갈지 고른다(0056·0195).
-            Interact::Gate if village && self.pick_list().len() > 1 => {
-                self.char_cursor = self.picked_index();
-                self.pick_for = None;
-                self.world.freeze();
-                self.scene = Scene::CharPick;
+            Interact::Gate
+                if village && crate::characters::available(&self.profile).count() > 1 =>
+            {
+                self.open_pick(super::pick::Pick::Run);
             }
             Interact::Gate if village => self.village_route(),
             Interact::Gate => self.open_route(),
@@ -1319,6 +1327,7 @@ impl App {
             // 갈 자리가 아직 없으면 막대를 살펴보기(쓰면 알림).
             Interact::Camp(k, CampThing::Hop) if self.hop_target(k).is_some() => s.ia_hop,
             Interact::Camp(_, CampThing::Hop) => s.ia_look,
+            Interact::Camp(_, CampThing::Pack) => s.ia_swap,
             Interact::Cave => s.ia_cave,
             Interact::Burrow => s.ia_burrow,
             Interact::RootDoor => s.ia_out,

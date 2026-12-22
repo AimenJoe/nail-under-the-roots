@@ -104,3 +104,15 @@ IMPORTANT: draw ONLY the objects. No heads, no legs, no paws, no insects, no cha
 4. Acorn-cup helmet: an upside-down acorn cup worn as a helmet, seen from the side: a wide round bowl in warm tan-brown covered with three rows of thick overlapping scales in a darker brown, and one short stubby stem sticking up from the very top. No acorn nut inside it.
 ```
 - 들어갈 곳: `tools/art/gear_ai.py` → `gear.png` 칸 32~35(사마귀 낫 발톱 32·끈끈이 덧신 33·진흙 덩이 34·도토리 깍정이 투구 35, 지금은 빈 칸 — `art::GEAR_H`의 끝 넷이 0이라 옛 코드 그림), 받으면 `GEAR_H`에 키를 적는다(깍정이 투구는 옆으로 넓어 키를 낮춘다).
+
+## H7 — 야영 자리의 짐 보따리(마젠타 판, 0475)
+모닥불 곁에 놓이는 친구들의 짐: 누구로 걸을지 바꾸는 물건. 곁의 것들(좌판의 붉은 깔개·흰 지도 돌·나무 표지·노란 끈 막대)과 **색(푸른 보자기)과 윤곽(귀 둘 선 매듭 + 비스듬한 지팡이)**으로 갈린다.
+```
+Draw one new small prop in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+
+This prop is shown VERY SMALL in the game (about 16 pixels wide), so keep it SIMPLE and BOLD: big chunky shapes, at most 5 colors, a thick clear silhouette, NO thin lines, NO tiny details, NO texture. Use very large pixel blocks: the prop is only about 20 blocks wide, and EVERY part of it is at least 2 blocks thick.
+Do NOT use pink, red or purple.
+Background: solid pure MAGENTA (#FF00FF). No text, no ground, no shadow, no glow, no characters.
+A traveler's bundle resting on the ground, seen slightly from above: a plump round cloth bundle in muted teal-blue, tied at the top with one big knot whose two cloth ears stick up left and right, and a short thick wooden walking stick leaning behind it from lower left to upper right.
+```
+- 들어갈 곳: 야영 물건 시트(`art::CAMP_*`)의 새 칸 — 지금은 코드 그림 `render/wild.rs draw_friends_pack`.

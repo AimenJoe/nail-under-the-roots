@@ -121,7 +121,9 @@ impl App {
         let Some(i) = ui.walk.near.filter(|_| go) else {
             return;
         };
-        let Some(way) = SITES[i].enter else {
+        // 아직 안 풀린 자리는 Naïl로(0475) — 다른 이는 지도에서 멈춘다.
+        let may = crate::walkers::may_walk(self.world.character, i, &self.world.adv.lore);
+        let Some(way) = SITES[i].enter.filter(|_| may) else {
             ui.later = 1.6;
             self.sfx.play(crate::sfx::Id::Deny);
             return;
@@ -210,7 +212,11 @@ impl App {
                 }
                 continue;
             }
-            let second = if site.enter.is_none() || st.later > 0.0 {
+            let second = if site.enter.is_some()
+                && !crate::walkers::may_walk(who, i, &self.world.adv.lore)
+            {
+                s.walk_nail_first.to_string()
+            } else if site.enter.is_none() || st.later > 0.0 {
                 s.atlas_later.to_string()
             } else {
                 fill(

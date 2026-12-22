@@ -150,9 +150,12 @@ pub fn prologue_due(p: &crate::profile::Profile, ch: Character) -> bool {
 
 /// 다녀왔습니다·꽃씨(E-1·E-2, 0441·0443)의 마을 장면을 틀 때인가: 맺음(`home`)이 도는 중이고 길머리 장면을 봤다.
 /// 장면 끝의 물음에 답하면 `home`이 끝나 다시 틀지 않는다(답 전에 꺼지면 다음 마을에서 처음부터).
-pub fn home_fire_due(p: &crate::profile::Profile) -> bool {
+pub fn home_fire_due(p: &crate::profile::Profile, who: Character) -> bool {
     use crate::ventures::{stage, Stage};
-    stage(p, "home") == Stage::Doing && p.flag(crate::lore::BEYOND_HOME_KEY)
+    // 맺음은 Naïl로 걸을 때(0475 — 다른 이로 마을에 들었으면 다음 Naïl의 귀가에서).
+    who == Character::Mole
+        && stage(p, "home") == Stage::Doing
+        && p.flag(crate::lore::BEYOND_HOME_KEY)
 }
 
 /// 이어하기를 적는 자리인가(0259 · 2장 0333): 1장 런은 쉼터를 지난 뒤의 쉼터·굴, 2장 나들이는 들판(지역 지도·길머리) 어디서나.
@@ -210,19 +213,23 @@ mod tests {
     fn the_home_fire_waits_for_the_trailhead_scene_and_plays_once() {
         use crate::ventures;
         let mut p = crate::profile::Profile::default();
-        assert!(!home_fire_due(&p));
+        assert!(!home_fire_due(&p, Character::Mole));
         let home = ventures::get("home").unwrap();
         ventures::start(&mut p, home);
-        assert!(!home_fire_due(&p), "길머리 장면 전");
+        assert!(!home_fire_due(&p, Character::Mole), "길머리 장면 전");
         p.set(crate::lore::BEYOND_HOME_KEY);
-        assert!(home_fire_due(&p));
+        assert!(home_fire_due(&p, Character::Mole));
+        assert!(
+            !home_fire_due(&p, Character::Momo),
+            "맺음은 Naïl로 걸을 때(0475)"
+        );
         ventures::pass_part(&mut p, "home", 1);
         assert!(
-            home_fire_due(&p),
+            home_fire_due(&p, Character::Mole),
             "토막은 보지 않는다 — 답 전에 꺼지면 다시"
         );
         ventures::finish(&mut p, home);
-        assert!(!home_fire_due(&p), "답하면 끝");
+        assert!(!home_fire_due(&p, Character::Mole), "답하면 끝");
     }
 
     #[test]

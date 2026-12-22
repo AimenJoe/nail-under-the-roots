@@ -63,6 +63,7 @@ impl App {
                 self.shop_msg = None;
                 self.scene = Scene::Shop;
             }
+            CampThing::Pack => self.open_pick(super::pick::Pick::Camp(camp)),
             CampThing::Map => {
                 if let Some(s) = site {
                     self.open_atlas(s);
@@ -484,7 +485,7 @@ impl App {
 
     /// 2장 들판의 모습을 기록에 맞춘다(0342): 누가 서 있고 무엇이 아직 읽을 것인가(`lore::Lore::of`).
     pub(super) fn sync_lore(&mut self) {
-        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile).walked_by(self.world.character);
         // 들판에 나가 있으면 돌아갈 마을의 모습도 기록에서(마을로 가는 길목·표지가 쓴다).
         if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
             self.world.adv.left_village = Some(self.village_state());
@@ -613,6 +614,8 @@ impl App {
                 self.folk_n += 1;
                 cutscene::garden_rami_chat(&self.world, self.folk_n - 1)
             }
+            Meet::NailStand => cutscene::nail_stand(&self.world),
+            Meet::NailStep => cutscene::water_nail_step(&self.world),
             Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
             Meet::MagpieChat => {
                 self.folk_n += 1;
@@ -919,7 +922,7 @@ impl App {
     /// 다녀왔습니다(E-1, 0441)·꽃씨(E-2, 0443)의 마을 쪽: 길머리 장면을 본 뒤 처음 마을에 들면 저녁 모닥불 장면을 튼다.
     /// 장면 안의 물음에 답하면(`answered`) `home`이 끝난다 — 그 전에 앱이 꺼지면 다음 마을에서 장면을 처음부터. 틀었으면 true.
     fn home_fire(&mut self) -> bool {
-        if !flow::home_fire_due(&self.profile) {
+        if !flow::home_fire_due(&self.profile, self.world.character) {
             return false;
         }
         self.play(cutscene::beyond_home_fire(

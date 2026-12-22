@@ -605,7 +605,7 @@ pub struct App {
     /// 실의 꿈(0055): 고르기 창의 줄, 꾸고 있는 꿈.
     dream_cursor: usize,
     /// 캐릭터 고르기 창을 무엇 때문에 열었나: None = 뿌리 길(런), Some(줄) = 실의 꿈 그 줄(0247).
-    pick_for: Option<usize>,
+    pick_for: pick::Pick,
     dream: Option<dream::DreamRun>,
     /// 꿈에서 깬 직후 고르기 창이 입력을 받지 않는 남은 시간(싸우던 연타가 다음 꿈을 열지 않게).
     dream_lock: f32,
@@ -804,7 +804,7 @@ impl App {
             tree_open: None,
             tree_char: Character::Mole,
             dream_cursor: 0,
-            pick_for: None,
+            pick_for: pick::Pick::Run,
             dream: None,
             dream_lock: 0.0,
             char_cursor: 0,
@@ -1449,7 +1449,7 @@ impl App {
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
         // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
         self.world.adv.facts = crate::ventures::facts(&self.profile);
-        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile).walked_by(ch);
         // 들판에서 바로 시작하는 개발 줄도 돌아갈 마을은 기록의 모습이다(이웃까지).
         if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
             self.world.adv.left_village = Some(self.village_state());
@@ -1471,9 +1471,7 @@ impl App {
             0
         });
         self.world.knots = knots;
-        self.world.player.eat_cd_mul = knots.eat_cd_mul();
-        self.world.player.parry_mul = knots.parry_mul();
-        self.world.player.burrow_knot = knots.burrow_cd_mul();
+        self.knots_to_player();
         // 저널 보상(0048): 상자에서 나올 장신구. 통계 기준은 새 월드에서 0부터.
         self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
         // 수수가 단 주머니(S7b G4, 0412): 장신구 칸 하나 더 — 기록에서.
@@ -1552,6 +1550,14 @@ impl App {
                 self.world.reroll_route();
             }
         }
+    }
+
+    /// 실뜨기 단계가 몸에 주는 것(먹기·받아치기·굴파기의 박자).
+    fn knots_to_player(&mut self) {
+        let knots = self.world.knots;
+        self.world.player.eat_cd_mul = knots.eat_cd_mul();
+        self.world.player.parry_mul = knots.parry_mul();
+        self.world.player.burrow_knot = knots.burrow_cd_mul();
     }
 
     /// 들고 시작하는 무기·장신구(0012·0050·0053): 시나리오별 기본 + 기록으로 받은 것.

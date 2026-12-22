@@ -1005,9 +1005,44 @@ pub(super) fn draw_camp_things(w: &World) {
                 CampThing::Map => draw_map_stone(c),
                 CampThing::Sign => draw_home_sign(c),
                 CampThing::Hop => draw_ribbon_stake(c, w.time + k as f32),
+                CampThing::Pack => draw_friends_pack(c),
             }
         }
     }
+}
+
+const PACK: Color = Color::new(0.25, 0.47, 0.55, 1.0);
+const PACK_LIT: Color = Color::new(0.43, 0.67, 0.72, 1.0);
+const PACK_DARK: Color = Color::new(0.16, 0.31, 0.40, 1.0);
+
+/// 친구들의 짐 보따리(0475): 묶은 귀가 둘 선 푸른 보자기(13×9)와 뒤에 기대 둔 지팡이 — 좌판의 붉은 깔개·지도 돌과
+/// 색과 윤곽으로 갈린다. 그림이 오면 `camp_art`로.
+pub(super) fn draw_friends_pack(c: Vec2) {
+    draw_rectangle(c.x - 7.0, c.y + 4.0, 15.0, 1.0, SEED_SHADOW);
+    // 지팡이: 왼쪽 아래에서 오른쪽 위로 비스듬히.
+    for i in 0..7 {
+        let i = i as f32;
+        draw_rectangle(c.x + 1.0 + i, c.y - 4.0 - i, 2.0, 2.0, STAKE_EDGE);
+    }
+    // 보자기: 외곽선 → 몸 → 왼쪽 위 볕 → 오른쪽 아래 그늘.
+    draw_rectangle(c.x - 5.0, c.y - 5.0, 11.0, 9.0, INK);
+    draw_rectangle(c.x - 7.0, c.y - 3.0, 15.0, 6.0, INK);
+    draw_rectangle(c.x - 6.0, c.y - 4.0, 13.0, 7.0, INK);
+    draw_rectangle(c.x - 4.0, c.y - 4.0, 9.0, 7.0, PACK);
+    draw_rectangle(c.x - 6.0, c.y - 2.0, 13.0, 4.0, PACK);
+    draw_rectangle(c.x - 4.0, c.y - 3.0, 4.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x - 5.0, c.y - 2.0, 2.0, 2.0, PACK_LIT);
+    draw_rectangle(c.x + 3.0, c.y, 3.0, 2.0, PACK_DARK);
+    draw_rectangle(c.x - 3.0, c.y + 2.0, 8.0, 1.0, PACK_DARK);
+    // 매듭과 귀 둘.
+    draw_rectangle(c.x - 1.0, c.y - 7.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x - 4.0, c.y - 9.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x + 2.0, c.y - 9.0, 3.0, 3.0, INK);
+    draw_rectangle(c.x, c.y - 6.0, 1.0, 2.0, PACK_DARK);
+    draw_rectangle(c.x - 3.0, c.y - 8.0, 2.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x - 2.0, c.y - 7.0, 1.0, 1.0, PACK);
+    draw_rectangle(c.x + 2.0, c.y - 8.0, 2.0, 1.0, PACK_LIT);
+    draw_rectangle(c.x + 2.0, c.y - 7.0, 1.0, 1.0, PACK);
 }
 
 /// 포포의 좌판: 줄무늬 깔개(17×9) 위에 산딸기 둘·씨앗 주머니·반딧불 병.

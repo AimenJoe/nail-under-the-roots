@@ -5,6 +5,17 @@ use super::beat::{s, scene, walk, Beat};
 use super::*;
 use crate::road_lamps as rl;
 
+/// 빈 역할을 메운 Naïl의 한마디(0475): 모모·도토·콩이가 맡던 자리마다 하나.
+pub fn nail_stand(w: &World) -> Cutscene {
+    let line: Tr = match w.adv.region {
+        Some(crate::wild::PASS) => |s| s.walk_nail_post,
+        r if crate::lore::site_of(r) == Some(crate::atlas::WATER) => |s| s.walk_nail_pond,
+        r if crate::lore::site_of(r) == Some(crate::atlas::CANOPY) => |s| s.walk_nail_boughs,
+        _ => |s| s.walk_nail_pass,
+    };
+    talk(w, &[(Speaker::NailHome, line, Face::Normal)])
+}
+
 /// 물음: `have` = 지금 낼 수 있는 반딧불(마을에 모은 것 + 들고 있는 것). 모자라면 답이 "다음에" 하나뿐 — 눌러 보고 아는 게
 /// 아니라 답 판의 첫 줄(값·가진 것)로 안다.
 pub fn road_lamp_ask(w: &World, i: usize, have: u32) -> Option<Cutscene> {
