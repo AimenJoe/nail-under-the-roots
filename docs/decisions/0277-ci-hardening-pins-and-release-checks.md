@@ -13,7 +13,7 @@ CI/CD 검토(2026-11-04)에서 구조는 범위에 맞게 단순했지만 빠진
 ## 정한 것
 - **액션은 모두 커밋 SHA로 고정**하고 `# v태그` 주석을 단다. 올리기는 Dependabot(github-actions만, 달마다 묶음 PR 하나, `release/v1.0`으로). cargo는 Dependabot 올리기에 넣지 않는다 — 라이선스 파일·`web/*.js` 복사본·패치한 miniquad가 같이 움직여야 해서 손으로 한다. 취약점 알림만 레포 설정(Dependabot alerts)으로.
   - 잠금 파일(`.github/workflows/actions.lock`, `gh actions-lock`)은 이 레포에서 쓸 수 있는지 확인하지 못해 미뤘다. 쓸 수 있게 되면 SHA 고정 대신 그쪽으로.
-- **Rust 버전은 `rust-toolchain.toml`의 숫자 한 곳**(지금 1.99.1). CI는 묶은 액션 `.github/actions/rust`가 그 줄을 읽어 `dtolnay/rust-toolchain`(SHA 고정이면 rev가 버전을 못 정해 `toolchain`을 넘긴다 — 그 레포 README, 고정 SHA는 master 역사 안)과 `rust-cache`를 부른다. 워크플로 다섯 곳의 같은 두 단계가 여기로 모였다.
+- **Rust 버전은 `rust-toolchain.toml`의 숫자 한 곳**(지금 1.100.1, 0483). CI는 묶은 액션 `.github/actions/rust`가 그 줄을 읽어 `dtolnay/rust-toolchain`(SHA 고정이면 rev가 버전을 못 정해 `toolchain`을 넘긴다 — 그 레포 README, 고정 SHA는 master 역사 안)과 `rust-cache`를 부른다. 워크플로 다섯 곳의 같은 두 단계가 여기로 모였다.
 - **운영판도 띄워 본다**: smoke-web이 `--no-default-features` 빌드를 따로 조립해 시나리오 없이 PWA·모바일·타이틀만(`smoke.js … none`). release/**에서 먼저 도니 main에 합치기 전에 걸린다. 배포를 막지 않는 것은 그대로.
 - **운영 배포도 올라간 커밋을 확인**: `--prod --json`의 `url`(netlify-cli 23 소스로 확인)로 `tools/web/check_live.sh`. 개발판 확인도 같은 스크립트.
 - **운영·상점 판은 `ASSETS_REPO`가 없으면 실패**(deploy-web main, build-android 운영판, build-desktop 릴리스·상점).
