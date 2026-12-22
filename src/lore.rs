@@ -3,6 +3,7 @@
 //! (`Adventure::lore`, 마을 모습 `village::State::of`와 같은 꼴). 말을 걸면 무엇을 하는지는 `meet` 한 곳.
 
 use crate::atlas::{self, BEYOND, CANOPY, GARDEN, HEAD, HILL, WATER};
+use crate::equipment::Character;
 use crate::profile::Profile;
 use crate::ventures::{self, Stage, VENTURES};
 use crate::wild;
@@ -46,6 +47,8 @@ pub enum Folk {
     /// 어치 토리(풀린 뒤, 0424): 참나무 가지에 앉아 줄을 센다. 말을 걸면 한마디(`handover` 하는 중이면 G-5). 서는 자리는
     /// 표가 아니라 월드의 주인(`World::tori_calm_at` — 가지 아래 밑동 앞에서 말을 건다).
     Tori,
+    /// Naïl(0475): 모모·도토·콩이로 걷는 동안 그 사람이 맡던 자리를 메운다(0330 4 — 마을 모닥불 곁의 Naïl과 같은 꼴, 0249).
+    Nail,
 }
 
 /// 수달 아이가 서는 아랫마을 지도 글자(0448 — 길머리의 보리·정원의 도토와 같은 글자, 자리가 다르다).
@@ -589,24 +592,24 @@ fn gate_kept(l: &Lore) -> bool {
 
 /// 돌아온 길머리(W-9)를 볼 때인가: 기둥을 읽었고(`pillar` 끝) 원정대 귀환을 본 뒤, 아직 안 봤다.
 pub fn water_home_due(l: &Lore) -> bool {
-    l.stage("pillar") == Stage::Done && l.home() && !l.water_home()
+    nail_walks(l) && l.stage("pillar") == Stage::Done && l.home() && !l.water_home()
 }
 
 /// 돌아온 길머리(C-8)를 볼 때인가: 승강대가 돌고(`lift` 끝) 물가의 W-9를 본 뒤, 아직 안 봤다.
 pub fn canopy_home_due(l: &Lore) -> bool {
-    l.stage("lift") == Stage::Done && l.water_home() && !l.canopy_home()
+    nail_walks(l) && l.stage("lift") == Stage::Done && l.water_home() && !l.canopy_home()
 }
 
 /// 돌아온 길머리(G-7)를 볼 때인가: 방울과 돌을 읽었고(`stone` 끝) 수관의 C-8을 본 뒤, 아직 안 봤다.
 pub fn garden_home_due(l: &Lore) -> bool {
-    l.stage("stone") == Stage::Done && l.canopy_home() && !l.garden_home()
+    nail_walks(l) && l.stage("stone") == Stage::Done && l.canopy_home() && !l.garden_home()
 }
 
 /// 다녀왔습니다(E-1 길머리)를 볼 때인가: 줄다리를 건너 맺음이 시작됐고(`home`) 아직 안 봤다. 보리가 문 밖까지 나와 있다
 /// (H-8·W-9와 같은 자리). 앞의 "돌아온 길머리"(W-9·C-8·G-7)와 달리 앞 것을 보지 않아도 된다 — 맺음은 본편이라 막지 않는다.
 /// 아직 안 본 앞 것이 있으면 그 사람에게 말을 걸 때 그것이 먼저 나온다(`meet`의 차례).
 pub fn beyond_home_due(l: &Lore) -> bool {
-    l.stage("home") == Stage::Doing && !l.beyond_home()
+    nail_walks(l) && l.stage("home") == Stage::Doing && !l.beyond_home()
 }
 
 /// 길머리 선반에 파수자의 매듭 끈이 놓였나(E-1, 0441 — 줄다리를 건너면 할배가 라미 편에 보낸 끈 한 토막).
@@ -960,6 +963,10 @@ pub fn night_at(site: Option<usize>, l: &Lore) -> bool {
 /// 기록이 정하는 2장 들판의 모습: 사건 단계와 읽은 것. 월드가 들고 다닌다(지역을 건너도 그대로).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Lore {
+    /// 지금 걷는 이(0475) — 앱이 기록을 읽을 때 붙인다(`walked_by`). 빈 역할을 Naïl이 메우고, 장면이 Naïl의 것인 자리를 비운다.
+    walker: Character,
+    /// 고를 수 있는 이들(`characters::ALL` 차례 비트).
+    cast: u8,
     stages: [u8; VENTURES.len()],
     found: u32,
     home: bool,
@@ -1023,6 +1030,11 @@ pub struct Lore {
 impl Lore {
     pub fn of(p: &Profile) -> Lore {
         let mut l = Lore::default();
+        for (i, d) in crate::characters::ALL.iter().enumerate() {
+            if d.available(p) {
+                l.cast |= 1 << i;
+            }
+        }
         for (i, v) in VENTURES.iter().enumerate() {
             l.stages[i] = ventures::stage(p, v.id) as u8;
         }
@@ -1073,6 +1085,24 @@ impl Lore {
         l.drain = p.flag(&crate::atlas::path_key(crate::errands::DRAIN_PATH));
         l.daru_turn = p.count(GATE_TURN_KEY) % 2 == 1;
         l
+    }
+
+    /// 걷는 이를 붙인다(0475).
+    pub fn walked_by(mut self, ch: Character) -> Lore {
+        self.walker = ch;
+        self
+    }
+
+    pub fn walker(&self) -> Character {
+        self.walker
+    }
+
+    /// 마을로 돌아와 고를 수 있는 이인가(0475).
+    pub fn unlocked(&self, ch: Character) -> bool {
+        crate::characters::ALL
+            .iter()
+            .position(|d| d.id == ch)
+            .is_some_and(|i| self.cast & (1 << i) != 0)
     }
 
     /// 2장 사람에게 나눠 준 등불의 단계(0472).
@@ -1164,8 +1194,13 @@ impl Lore {
     }
 
     /// 모모의 방울: 0 아직 · 1 큰 풀 속에 · 2 주웠다 · 3 건넸다.
+    /// 모모로 걷는 동안은 제 부탁을 제게 하지 않는다 — 큰 풀 속의 방울이 보이지 않는다(0330 4).
     pub fn charm(&self) -> u8 {
-        self.charm
+        if self.charm == 1 && self.walker == Character::Momo {
+            0
+        } else {
+            self.charm
+        }
     }
 
     /// 어치의 씨앗 단계(0427): 0 아직 · 1 찾는 중 · 2 찾았다 · 3 토리가 그냥 둔다.
@@ -1325,10 +1360,21 @@ pub enum Meet {
     MomoPass,
     /// 바람 너머에 모인 사람(B-3 뒤, 0436): 그 사람이 올라와서 한 말을 다시(까치 내외는 셋의 흥정, 콩이는 모모와 투닥).
     Gathered(Folk),
+    /// 빈 역할을 메운 Naïl(0475): 그 자리의 한마디.
+    NailStand,
+    /// 콩이로 걷는 동안 둑 허리 끝에서 디딤돌이 되어 주는 Naïl(0475): 등을 밟고 둑 위로.
+    NailStep,
 }
 
 /// `site`는 말을 건 자리(`atlas::SITES` 번호) — 같은 사람이 자리마다 다른 일을 한다(모모: 언덕 · 물가).
 pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
+    if who == Folk::Nail {
+        return if site == Some(WATER) && l.walker() == Character::Kongi {
+            Meet::NailStep
+        } else {
+            Meet::NailStand
+        };
+    }
     if site == Some(HEAD)
         && water_home_due(l)
         && matches!(who, Folk::Kongi | Folk::Bori | Folk::Rami)
@@ -1416,6 +1462,7 @@ pub fn meet(who: Folk, site: Option<usize>, l: &Lore) -> Meet {
     }
     let back = l.stage("mark") == Stage::Done;
     match who {
+        Folk::Nail => Meet::NailStand,
         Folk::Miru => Meet::MiruChat,
         Folk::Daru => Meet::DaruChat,
         Folk::Hami => Meet::HamiChat,
@@ -1457,6 +1504,8 @@ pub fn record_meet(p: &mut Profile, m: Meet) -> bool {
         | Meet::SusuChat
         | Meet::DotoChat
         | Meet::MagpieChat
+        | Meet::NailStand
+        | Meet::NailStep
         | Meet::ToriChat
         | Meet::RamiGarden
         | Meet::MomoPass
@@ -1505,7 +1554,32 @@ pub fn stands_at(site: usize, l: &Lore) -> impl Iterator<Item = (Folk, char)> + 
     STANDS
         .iter()
         .filter(move |s| s.site == site && (s.here)(l))
-        .map(|s| (s.who, s.mark))
+        // 다른 이로 걷는 길머리에는 판자 곁의 라미만(0475): 돌아온 길머리의 장면들은 Naïl의 것이다.
+        .filter(move |s| nail_walks(l) || site != HEAD || (s.who == Folk::Rami && l.home()))
+        // 걷는 이가 맡던 자리는 Naïl이 메운다(0330 4).
+        .map(move |s| {
+            let who = if walks_as(s.who) == Some(l.walker()) {
+                Folk::Nail
+            } else {
+                s.who
+            };
+            (who, s.mark)
+        })
+}
+
+/// 들판의 사람 가운데 플레이어로도 걷는 이.
+fn walks_as(who: Folk) -> Option<Character> {
+    match who {
+        Folk::Momo => Some(Character::Momo),
+        Folk::Doto => Some(Character::Doto),
+        Folk::Kongi => Some(Character::Kongi),
+        _ => None,
+    }
+}
+
+/// Naïl로 걷고 있나(이야기의 장면은 Naïl의 것, 0330).
+fn nail_walks(l: &Lore) -> bool {
+    l.walker() == Character::Mole
 }
 
 /// 이 자리의 아직 안 읽은 것: (`READS` 번호, 글자).

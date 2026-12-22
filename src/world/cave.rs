@@ -204,12 +204,18 @@ impl World {
         if !self.burrow_near() || self.adv.fade.is_some() {
             return;
         }
-        self.burrowing = true;
-        self.adv.way = Some(crate::wild::Way {
+        let way = crate::wild::Way {
             mark: ' ',
             to: crate::wild::Spot::Region(crate::wild::WATERWOOD),
             arrive: None,
-        });
+        };
+        // 물가 숲이 풀리기 전엔 Naïl만(0475).
+        if !self.walker_may_take(&way) {
+            self.juice.toast = Some((|s| s.walk_nail_first, 2.0));
+            return;
+        }
+        self.burrowing = true;
+        self.adv.way = Some(way);
         self.start_fade(crate::adventure::Transition::Way);
     }
 

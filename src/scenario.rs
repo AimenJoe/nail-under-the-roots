@@ -233,7 +233,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 223] = [
+pub const LIST: [Entry; 227] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1706,6 +1706,27 @@ pub const LIST: [Entry; 223] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M9 걷는 이: 뿌리 문에서 고르기",
+        desc: "2장을 다 푼 기록의 마을(0475). 큰 나무 오른쪽 뒤 뿌리 문 앞에서 버튼 — 바로 나가지 않고 고르기 창(\"누구와 나설까?\", 안내 \"나서기\")이 열린다. 모모·도토·콩이를 고르면 그 몸으로 길머리에 선다: 무기·장신구·재주는 1장에서 키운 그대로, 특기 버튼도 그 사람 것. 걷는 지도에서 어느 자리든 들어갈 수 있고, 그 사람이 서 있던 자리(나루의 모모·고개 밑의 모모·말뚝 곁의 도토·콩이)에는 나일이 서서 한마디. 확인: 문에서 창이 한 번 더 뜨는 것이 번거롭지 않은지, 빈자리의 나일이 자연스러운지.",
+        scenario: Scenario::Village,
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 걷는 이: 모닥불 곁의 짐(나루)",
+        desc: "2장을 다 푼 기록으로 나루 선착에서(0475). 모닥불 곁의 푸른 짐 보따리에 서서 버튼 \"짐 바꿔 메기\" — 그 자리에서 다른 이로 바꾼다(체력 가득, 들고 있는 반딧불·씨앗·게이지는 그대로). 모모로 바꾸면 못가에서 낚싯대를 드리운 것이 나일이 된다. 콩이로 바꿔 둑길 → 둑 허리 끝에 가면 디딤돌도 나일(등을 밟고 둑 위로). 확인: 보따리가 좌판·지도 돌·표지와 구별되는지, 바꾼 순간이 읽히는지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_walkers),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M9 걷는 이: 언덕까지만 풀린 기록",
+        desc: "햇볕 언덕까지 풀고 길머리에 다녀온 기록의 언덕(0475). 모닥불 곁 짐에서 모모로 바꾼 뒤 동쪽 끝으로 나가 걷는 지도에서 물가 숲에 서면 이름 아래 \"여기서부터는 나일이 먼저\" — 확인을 눌러도 들어가지 않는다. 언덕·가장자리·길머리·마을은 들어간다. 큰 풀 속의 방울(모모의 부탁)은 모모로 걷는 동안 보이지 않는다. 확인: 막힌 까닭과 바꾸는 곳(모닥불 곁 짐)이 이어져 읽히는지.",
+        scenario: Scenario::Ch2Full(Some('1')),
+        prep: Some(prep_c2_walkers_hill),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 다시 걷기: 언덕의 풀길",
         desc: "줄다리를 건넌 기록(bridge 끝)으로 햇볕 언덕 서쪽 풀밭 가에서(0465). 큰 풀 한가운데를 동서로 가르는 두 칸 너비 풀길(줄 24·25) — 들쥐들이 벤 자리라 느려지지도 숨지도 않는다. 양 끝엔 노란 끈을 맨 말뚝. 길에 처음 들어서면 풀이(두 줄 길) → 포포 두 마디. 확인: 풀길이 '누가 낸 길'로 읽히는지(벤 풀 밑동·밟힌 두 줄·끈 말뚝), 풀길 위에서 걸음이 보통 빠르기인지.",
         scenario: Scenario::Ch2Full(Some('1')),
@@ -1780,6 +1801,13 @@ pub const LIST: [Entry; 223] = [
         desc: "줄다리를 건넌 기록(`bridge` 끝 → `home` 시작, 0441)으로 길머리 바깥 길에서 — 선반 앞에 매듭 진 크림색 끈이 늘어져 있고, 보리가 문 밖까지 나와 있다. 보리·라미 누구에게 말을 걸어도 E-1: 방울이 울리고 선반 → 보리 '원정대 — 아니다. 다들 왔구나' → 포포 '이번엔 인정할게' → 라미가 끈을 이어 세겠다고 → 보리는 마을 쪽으로 걸어 나간다. 그 뒤 뿌리 문으로 마을에 들면 저녁 모닥불과 꽃씨(E-1·E-2). 확인: 끈이 조개·도토리와 겹치지 않고 끈으로 읽히는지.",
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_home_doing),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 맺음: 뿌리 문으로 돌아와 모닥불(E-1b)",
+        desc: "E-1 길머리 장면을 본 기록으로 길머리에서 — 왼쪽 마을 길로 걸어 들어가면(실제로 돌아오는 길 그대로) 마을이 밝아지고, 이어 저녁 모닥불 장면. 확인: 장면 내내 화면이 검지 않은지(전환 한가운데에서 장면이 월드를 멈춰 검정이 남던 것, 0473).",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_home_fire),
     },
     Entry {
         cat: Cat::Ch2,
@@ -2378,6 +2406,33 @@ fn prep_c2_road_lamps(p: &mut crate::profile::Profile) {
     p.set_count(crate::talents::KEY_LIGHT, 2_000);
 }
 
+/// 걷는 이(0475) 확인: 넷 다 마을로 돌아온 기록 + 2장을 다 푼 뒤.
+fn prep_c2_walkers(p: &mut crate::profile::Profile) {
+    prep_c2_road_lamps(p);
+    // 앞 지역의 확인용 기록은 필요한 일만 끝내 둔다 — 여기선 빠짐없이.
+    for v in &crate::ventures::VENTURES {
+        crate::ventures::finish(p, v);
+    }
+    unlock_all_walkers(p);
+}
+
+/// 걷는 이(0475) 확인: 언덕까지만 풀린 기록(길머리 H-8을 봤다). 모모의 부탁을 들은 채.
+fn prep_c2_walkers_hill(p: &mut crate::profile::Profile) {
+    prep_c2_hill_errands(p);
+    for id in ["runner", "tracks", "herd", "stork", "mark"] {
+        if let Some(v) = crate::ventures::get(id) {
+            crate::ventures::finish(p, v);
+        }
+    }
+    unlock_all_walkers(p);
+}
+
+fn unlock_all_walkers(p: &mut crate::profile::Profile) {
+    for k in crate::characters::ALL.iter().filter_map(|d| d.unlock) {
+        p.set(k);
+    }
+}
+
 /// 배웅(0472) 확인: 등불 다섯을 둘씩 다 밝힌 기록.
 fn prep_c2_road_lamps_lit(p: &mut crate::profile::Profile) {
     prep_c2_road_lamps(p);
@@ -2401,7 +2456,20 @@ fn prep_c2_rewalk_three(p: &mut crate::profile::Profile) {
 
 /// 마을의 저녁 모닥불과 꽃씨(E-1·E-2, 0441·0443) 확인: E-1 길머리를 본 기록 — 마을에 들면 모닥불 장면. 마을의 한마디는 들은 것으로.
 fn prep_c2_home_fire(p: &mut crate::profile::Profile) {
+    use crate::profile::key;
     prep_c2_home_doing(p);
+    // 들어서는 마을은 1장을 다 본 마을 — 모닥불 둘레에 이웃이 다 있다.
+    for k in [
+        key::BORI_BACK,
+        key::MOMO_BACK,
+        key::DOTO_MEMORY,
+        key::KONGI_BACK,
+        key::CLOVER_BACK,
+        key::HALF_ENDING,
+        key::TRUE_ENDING,
+    ] {
+        p.set(k);
+    }
     p.set(crate::lore::BEYOND_HOME_KEY);
     hear_village_lines(p);
 }
@@ -4090,6 +4158,110 @@ mod tests {
         w.take_way();
         assert_eq!(w.adv.place, Place::Village);
         assert!(w.adv.events.contains(&AdvEvent::OutingHome));
+    }
+
+    /// 뿌리 문을 나선 것을 앱에 한 번 알린다(0474 — 저장·이어하기가 여기서 켜진다). 들판끼리 건너갈 때는 알리지 않는다.
+    #[test]
+    fn leaving_by_the_root_door_begins_an_outing_once() {
+        use crate::adventure::AdvEvent;
+        let home = crate::village::State {
+            root_door: true,
+            ..Default::default()
+        };
+        let mut w = World::village(home);
+        w.adv.events.clear();
+        w.adv.way = Some(crate::wild::ROOT_DOOR_WAY);
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::TRAILHEAD));
+        assert!(w.adv.events.contains(&AdvEvent::OutingBegins));
+        w.adv.events.clear();
+        w.atlas_enter(crate::atlas::SITES[crate::atlas::HILL].enter.unwrap());
+        w.take_way();
+        assert_eq!(w.adv.region, Some(crate::wild::HILL_FULL));
+        assert!(!w.adv.events.contains(&AdvEvent::OutingBegins));
+    }
+
+    /// 걷는 이(0475): 다른 이로 걷는 동안 — 그 사람이 서던 자리는 Naïl이 메우고, 걷는 이와 같은 이웃은 어디에도 서지 않으며,
+    /// 길머리엔 라미만, 말을 걸어 나오는 장면에 "플레이어 Naïl"의 말이 없다. 모닥불마다 짐 보따리에 가 설 수 있다.
+    #[test]
+    fn walking_as_a_friend_leaves_no_double_and_no_nail_lines() {
+        use crate::equipment::Character;
+        use crate::lore::{Folk, Lore, Meet};
+        use crate::world::CampThing;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_walkers(&mut p);
+        for (ch, own) in [
+            (Character::Momo, Folk::Momo),
+            (Character::Doto, Folk::Doto),
+            (Character::Kongi, Folk::Kongi),
+        ] {
+            let mut fills = 0;
+            for region in 0..crate::wild::REGIONS.len() {
+                let Some(site) = crate::atlas::site_of_region(region) else {
+                    continue;
+                };
+                let mut w = World::wild(region, None);
+                w.character = ch;
+                w.adv.lore = Lore::of(&p).walked_by(ch);
+                w.apply_facts();
+                assert!(
+                    crate::walkers::may_walk(ch, site, &w.adv.lore),
+                    "{ch:?} 자리 {site} 지도 {region}"
+                );
+                let here = w.folk_here();
+                assert!(here.iter().all(|(f, _)| *f != own), "{ch:?} {region}");
+                if site == crate::atlas::HEAD {
+                    assert!(here.iter().all(|(f, _)| *f == Folk::Rami), "{here:?}");
+                }
+                for (f, _) in &here {
+                    let m = crate::lore::meet(*f, Some(site), &w.adv.lore);
+                    if *f == Folk::Nail {
+                        fills += 1;
+                        assert!(matches!(m, Meet::NailStand | Meet::NailStep));
+                    }
+                    assert!(
+                        !crate::lore::record_meet(&mut p.clone(), m),
+                        "{ch:?}: {m:?}는 이야기를 움직인다"
+                    );
+                }
+                for k in 0..w.camps().len() {
+                    let things = w.camp_things(k);
+                    let pack = things.iter().find(|(t, _)| *t == CampThing::Pack);
+                    let Some((_, q)) = pack else {
+                        panic!("{region}의 모닥불 {k}에 짐이 없다: {things:?}");
+                    };
+                    w.player.pos = *q + vec2(0.0, 8.0);
+                    assert_eq!(w.camp_near(), Some((k, CampThing::Pack)), "{region} {k}");
+                }
+            }
+            assert!(fills > 0, "{ch:?}의 빈자리를 메우는 Naïl");
+        }
+    }
+
+    /// 아직 안 풀린 지역(0475): 다른 이로는 길목·물구멍으로도 넘어가지 않고, Naïl은 넘어간다.
+    #[test]
+    fn a_friend_stops_at_the_edge_of_an_unsettled_region() {
+        use crate::equipment::Character;
+        let mut p = crate::profile::Profile::default();
+        prep_c2_walkers_hill(&mut p);
+        for (ch, go) in [(Character::Momo, false), (Character::Mole, true)] {
+            let mut w = World::wild(crate::wild::HILL_FULL, None);
+            w.character = ch;
+            w.adv.lore = crate::lore::Lore::of(&p).walked_by(ch);
+            let to = |r: usize| crate::wild::Way {
+                mark: ' ',
+                to: crate::wild::Spot::Region(r),
+                arrive: None,
+            };
+            assert_eq!(w.walker_may_take(&to(crate::wild::WATERWOOD)), go);
+            assert!(w.walker_may_take(&to(crate::wild::VERGE)));
+            assert!(w.walker_may_take(&to(crate::wild::HILL_FULL)));
+            assert_eq!(
+                w.adv.lore.charm() == 1,
+                go,
+                "모모의 부탁은 모모에게 안 보인다"
+            );
+        }
     }
 
     /// 사건이 남긴 일(0334): 지키기를 끝낸 지역은 깨어나도 지킬 것이 다시 서지 않고, 주인이 주저앉은 지역의 약한 적은 곁에 서도 깨지 않는다.

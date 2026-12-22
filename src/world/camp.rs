@@ -18,27 +18,44 @@ pub enum CampThing {
     Sign,
     /// 라미의 노란 끈 막대: 다른 야영 자리로 건너가기.
     Hop,
+    /// 친구들의 짐 보따리(0475): 누구로 걸을지 바꾸기 — 고를 이가 둘 이상인 자리에만.
+    Pack,
 }
 
 /// 모닥불에서 물건까지의 후보 자리(px, 앞이 먼저). 물건끼리 `CAMP_THING_GAP`은 떨어진다.
-const CANDIDATES: [(CampThing, [(f32, f32); 4]); 4] = [
+const CANDIDATES: [(CampThing, &[(f32, f32)]); 5] = [
     // 서쪽·동쪽 곁, 막히면 아래·위로. 남쪽(모닥불 앞)은 비운다 — 쉬고 깨는 자리(`rest_at`)·포포가 서는 자리다.
     (
         CampThing::Stall,
-        [(-32.0, 2.0), (-30.0, 20.0), (-32.0, -14.0), (-14.0, 32.0)],
+        &[(-32.0, 2.0), (-30.0, 20.0), (-32.0, -14.0), (-14.0, 32.0)],
     ),
     (
         CampThing::Map,
-        [(32.0, 2.0), (30.0, 20.0), (32.0, -14.0), (14.0, 32.0)],
+        &[(32.0, 2.0), (30.0, 20.0), (32.0, -14.0), (14.0, 32.0)],
     ),
     // 뒤쪽 두 귀퉁이.
     (
         CampThing::Sign,
-        [(-20.0, -26.0), (20.0, -26.0), (0.0, -30.0), (-14.0, 32.0)],
+        &[(-20.0, -26.0), (20.0, -26.0), (0.0, -30.0), (-14.0, 32.0)],
     ),
     (
         CampThing::Hop,
-        [(20.0, -26.0), (-20.0, -26.0), (0.0, -30.0), (14.0, 32.0)],
+        &[(20.0, -26.0), (-20.0, -26.0), (0.0, -30.0), (14.0, 32.0)],
+    ),
+    // 남은 빈 곁: 아래 두 귀퉁이 먼저(좌판·지도 돌의 발치), 막히면 위·바깥.
+    (
+        CampThing::Pack,
+        &[
+            (-30.0, 26.0),
+            (30.0, 26.0),
+            (0.0, -34.0),
+            (-50.0, 8.0),
+            (50.0, 8.0),
+            (-42.0, -24.0),
+            (42.0, -24.0),
+            (-16.0, 36.0),
+            (16.0, 36.0),
+        ],
     ),
 ];
 
@@ -54,9 +71,11 @@ impl World {
             .region
             .and_then(crate::atlas::site_of_region)
             .is_some_and(|s| crate::errands::hops_here(s, &self.adv.lore));
+        let swaps = crate::lore::site_of(self.adv.region)
+            .is_some_and(|s| crate::walkers::choices(s, &self.adv.lore).len() > 1);
         let mut out = vec![(CampThing::Fire, c)];
         for (thing, offs) in CANDIDATES {
-            if thing == CampThing::Hop && !hops {
+            if (thing == CampThing::Hop && !hops) || (thing == CampThing::Pack && !swaps) {
                 continue;
             }
             let free = |p: Vec2, out: &[(CampThing, Vec2)]| {

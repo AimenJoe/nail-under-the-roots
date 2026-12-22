@@ -70,9 +70,7 @@ impl App {
             if dream::unlocked(&self.profile, self.dream_cursor) {
                 // 고를 수 있는 캐릭터가 둘 이상이면 뿌리 길과 같은 고르기 창을 거친다(0247).
                 if self.pick_list().len() > 1 {
-                    self.pick_for = Some(self.dream_cursor);
-                    self.char_cursor = self.picked_index();
-                    self.scene = Scene::CharPick;
+                    self.open_pick(super::pick::Pick::Dream(self.dream_cursor));
                 } else {
                     self.begin_dream_run(self.dream_cursor);
                 }

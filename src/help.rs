@@ -181,6 +181,7 @@ pub enum Pic {
     Together,
     /// 배운 손(0471): 손 칸이 차고 → 이웃이 뛰어와 차고 돌아간다.
     Hands,
+    Walkers,
     /// 2장 사람 곁의 등불(0472).
     RoadLamps,
     /// 지키기(0347·0353): 무리로 가던 적이 한 대 맞고 나를 돌아본다.
@@ -205,7 +206,7 @@ pub enum Pic {
     Warden,
 }
 
-pub const TOPICS: [Topic; 47] = [
+pub const TOPICS: [Topic; 48] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -456,6 +457,15 @@ pub const TOPICS: [Topic; 47] = [
         body: |s| s.h_hands_d,
         pic: Pic::Hands,
         gate: Some(crate::hands::any_learned),
+    },
+    Topic {
+        id: "walkers",
+        title: |s| s.h_walkers,
+        body: |s| s.h_walkers_d,
+        pic: Pic::Walkers,
+        gate: Some(|p| {
+            crate::walkers::choices(crate::atlas::HEAD, &crate::lore::Lore::of(p)).len() > 1
+        }),
     },
     Topic {
         id: "road_lamps",

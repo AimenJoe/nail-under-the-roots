@@ -493,6 +493,27 @@ fn streams_push_walkers_but_not_the_burrowed_or_flying() {
     }
 }
 
+/// 줄 타래(0476): 그물에 느려지지 않고, 줄지기 거미의 줄에 발이 묶이지 않는다.
+#[test]
+fn rope_skein_keeps_feet_free() {
+    let mut w = World::new();
+    w.enemies.clear();
+    w.inv.charms = vec![crate::equipment::ROPE_SKEIN];
+    w.refresh_stats();
+    let p = w.player.pos;
+    w.room.webs.push(p);
+    w.web_tick();
+    assert!(!w.player.slow, "그물 위에서도 제 걸음");
+    let right = vec2(1.0, 0.0);
+    w.spawn_mob(Kind::Ropekeeper, p + right * 80.0);
+    w.enemies[0].state = crate::enemy::State::Lash {
+        time: t::TOAD_EXTEND_TIME,
+        dir: -right,
+    };
+    w.hit_player(&[], &[]);
+    assert_eq!(w.player.bound, 0.0, "줄이 미끄러져 떨어진다");
+}
+
 #[test]
 fn silk_webs_slow_walking_and_are_cut_by_claws() {
     use crate::combat::{Shape, StrikeKind};
@@ -6925,6 +6946,36 @@ fn packs_come_off_the_ropes_and_go_back_to_their_owners() {
     }
     assert_eq!(w.packs_held, 0);
     assert_eq!(crate::atlas::Lore::of(&p).packs, PACKS_ALL);
+}
+
+/// 장소를 바꾸는 한가운데에서 난 일이 장면을 틀어도 화면은 밝아진다(0473, E-1b 검은 화면): 월드는 멈춰 있고 밝아짐만 흐른다.
+/// 바꾸기 전의 어두워짐은 장면이 대신 흘리지 않는다.
+#[test]
+fn a_scene_opened_mid_transition_still_gets_light() {
+    use crate::adventure::{AdvEvent, Transition};
+    let mut w = World::wild(crate::wild::TRAILHEAD, Some('1'));
+    w.adv.left_village = Some(crate::village::State::default());
+    w.adv.way = Some(crate::wild::ROOT_DOOR_WAY);
+    w.adv.way.as_mut().unwrap().to = crate::wild::Spot::Village;
+    w.start_fade(Transition::Way);
+    assert!(!w.settle_fade(1.0) && !w.arriving(), "바꾸기 전");
+    assert_eq!(w.adv.region, Some(crate::wild::TRAILHEAD));
+    while !w.adv.events.contains(&AdvEvent::OutingHome) {
+        w.tick(&Actions::default());
+    }
+    assert!(
+        w.fade_alpha() > 0.8 && w.arriving(),
+        "가장 어두울 때 알린다"
+    );
+    let time = w.time;
+    let mut secs = 0.0;
+    while w.settle_fade(1.0 / 60.0) {
+        secs += 1.0 / 60.0;
+        assert!(secs < 2.0);
+    }
+    assert_eq!(w.fade_alpha(), 0.0);
+    assert!(!w.arriving());
+    assert_eq!(w.time, time, "월드는 멈춘 채");
 }
 
 /// 조청 할배의 배웅(0472): 마을에서 길머리로 나서면 매듭을 매는 한 줄, 들판에서 돌아오면 푸는 한 줄. 배웅 전엔 둘 다 없다.

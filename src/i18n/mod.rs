@@ -347,7 +347,9 @@ strings! {
     intro_1, intro_2, intro_3, skip_hint,
     title_start, title_settings, title_dev, title_controls, title_pick, version, copyright,
     // 저장 슬롯(docs/decisions/0078)
-    title_continue, title_new, slot_overwrite, slot_name, slot_empty, slot_summary, slot_summary_start, slot_resting, slot_outing, slot_erase, slot_erase_again, slots_hint,
+    title_continue, title_new, slot_overwrite, slot_name, slot_empty, slot_summary, slot_summary_start, slot_resting, slot_erase, slot_erase_again, slots_hint,
+    // 나들이 이어하기(0474)
+    slot_outing,
     // 설정
     settings, set_sound, set_music, set_shake, set_flash, set_rumble, set_home, set_home_d, set_effects, set_debug, set_language, set_back, on, off, settings_hint, settings_hint_web,
     // 일시정지
@@ -429,6 +431,8 @@ strings! {
     name_nail,
     // 모모와 내려가기(docs/decisions/0056)
     w_kick, w_kick_desc, toast_shell_momo, stat_hop_cd, pick_title, pick_title_dream, pick_nail, pick_momo, pick_clears, pick_hint, mend_1, mend_2, mend_3, mend_4, run_momo, seat_momo, halmae_petal, jg_momo_deep, jg_momo_deep_d,
+    // 모모·도토로 풀린 지역 걷기(0475)
+    pick_title_out, pick_hint_out, ia_swap, walk_nail_first, pm_restart_ask_out, walk_nail_pond, walk_nail_boughs, walk_nail_pass, walk_nail_post, walk_nail_step, h_walkers, h_walkers_d,
     // 안내 화면(docs/decisions/0178)
     pm_help, h_move, h_move_d, h_combo, h_combo_d, h_heavy, h_heavy_d, h_burrow, h_burrow_d, h_parry, h_parry_d, h_special, h_special_d, h_eat, h_eat_d, h_enemy, h_enemy_d, h_loot, h_loot_d, h_camp, h_camp_d, h_gear, h_gear_d, h_break, h_break_d,
     // 플레이어블 도토(0195)
@@ -842,6 +846,8 @@ strings! {
     c_magpie_desc,
     c_jay,
     c_jay_desc,
+    // 조청 할배의 줄 타래(0476)
+    c_skein, c_skein_desc, warden_skein_n, warden_skein,
     // 어치 토리(G-3·G-4, 0423): 이름 카드 card_tori, 싸움 앞 garden3_*, 싸움 뒤 garden4_*
     card_tori,
     garden3_n1,

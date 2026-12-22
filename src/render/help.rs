@@ -167,6 +167,7 @@ pub(super) fn draw_pic(art: Option<&Art>, pic: Pic, w: f32, h: f32, time: f32) {
         Pic::Read => pic_read(c),
         Pic::Together => pic_together(c),
         Pic::Hands => pic_hands(c),
+        Pic::Walkers => pic_walkers(c),
         Pic::RoadLamps => pic_road_lamps(c),
         Pic::Guard => pic_guard(c),
         Pic::Diver => pic_diver(c),
@@ -1952,6 +1953,54 @@ fn pic_hands(c: PicCtx) {
         momo(art, F::CROUCH, seat.lerp(from, k), hop(k), true);
     }
 }
+
+fn pic_walkers(c: PicCtx) {
+    let PicCtx {
+        art, w, time, y, ..
+    } = c;
+    // 모닥불 곁의 짐 보따리 앞에서 Naïl이 모모로 바뀌어 오른쪽으로 걸어 나간다 → 다음엔 모모가 돌아와 Naïl로.
+    let ph = time % 6.0;
+    let turn = ph % 3.0;
+    let pack = vec2((w / 2.0 - 26.0).round(), y - 2.0);
+    draw_friends_pack(pack);
+    let k = ((turn - 1.2) / 1.4).clamp(0.0, 1.0);
+    let at = vec2(pack.x + 20.0 + k * (w / 2.0 - 8.0), y);
+    let step = ((time * 8.0) as u32) % 2;
+    // 바뀌는 순간의 흰 먼지 한 번(불투명 점).
+    let first = ph < 3.0;
+    let changed = turn >= 0.7;
+    if first == changed {
+        momo(
+            art,
+            if k > 0.0 { F::WALK * step } else { F::IDLE },
+            at,
+            0.0,
+            false,
+        );
+    } else {
+        nail(
+            art,
+            if k > 0.0 {
+                step
+            } else {
+                ((time * 2.0) as u32) % 2
+            },
+            0,
+            at,
+            false,
+        );
+    }
+    if (0.62..0.86).contains(&turn) {
+        let r = 5.0 + (turn - 0.62) * 34.0;
+        for i in 0..8 {
+            let d = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * r;
+            let q = (at + vec2(0.0, -8.0) + d).round();
+            draw_rectangle(q.x, q.y, 2.0, 2.0, PACK_PUFF);
+        }
+    }
+}
+
+const PACK_PUFF: Color = Color::new(0.93, 0.90, 0.80, 1.0);
 
 fn pic_road_lamps(c: PicCtx) {
     let PicCtx {

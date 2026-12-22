@@ -86,6 +86,7 @@ mod view;
 mod village;
 mod village_notes;
 mod vines;
+mod walkers;
 mod warden;
 mod web;
 mod wild;

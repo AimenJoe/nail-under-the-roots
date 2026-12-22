@@ -63,6 +63,7 @@ impl App {
                 self.shop_msg = None;
                 self.scene = Scene::Shop;
             }
+            CampThing::Pack => self.open_pick(super::pick::Pick::Camp(camp)),
             CampThing::Map => {
                 if let Some(s) = site {
                     self.open_atlas(s);
@@ -188,7 +189,7 @@ impl App {
             return;
         };
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         // 바람 너머의 첫 줄을 건넜다(B-1 끝, 0432): 포포의 한마디 — 줄 위에서는 버티지 말고 잦아들 때.
@@ -432,7 +433,7 @@ impl App {
         };
         if crate::lore::record_keeper_near(&mut self.profile, site) {
             self.sync_lore();
-            if self.recording() {
+            if self.keeps_story() {
                 self.save_profile();
             }
         }
@@ -484,7 +485,7 @@ impl App {
 
     /// 2장 들판의 모습을 기록에 맞춘다(0342): 누가 서 있고 무엇이 아직 읽을 것인가(`lore::Lore::of`).
     pub(super) fn sync_lore(&mut self) {
-        self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        self.world.adv.lore = crate::lore::Lore::of(&self.profile).walked_by(self.world.character);
         // 들판에 나가 있으면 돌아갈 마을의 모습도 기록에서(마을로 가는 길목·표지가 쓴다).
         if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
             self.world.adv.left_village = Some(self.village_state());
@@ -523,7 +524,7 @@ impl App {
     /// 동행 수다 한 마당이 끝났다(0357).
     pub(super) fn banter_said(&mut self, id: &'static str) {
         self.profile.set(&crate::banter::key(id));
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
     }
@@ -613,6 +614,8 @@ impl App {
                 self.folk_n += 1;
                 cutscene::garden_rami_chat(&self.world, self.folk_n - 1)
             }
+            Meet::NailStand => cutscene::nail_stand(&self.world),
+            Meet::NailStep => cutscene::water_nail_step(&self.world),
             Meet::LiftBuild => cutscene::canopy_lift_open(&self.world),
             Meet::MagpieChat => {
                 self.folk_n += 1;
@@ -625,7 +628,7 @@ impl App {
             if m == Meet::DotoFirst {
                 self.world.apply_facts();
             }
-            if self.recording() {
+            if self.keeps_story() {
                 self.save_profile();
             }
         }
@@ -639,7 +642,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         self.play(cutscene::hill_path_seen(&self.world, i, done));
@@ -650,7 +653,7 @@ impl App {
         let Some(k) = crate::lore::DOCK_KEYS.get(i) else {
             return;
         };
-        if self.profile.set(k) && self.recording() {
+        if self.profile.set(k) && self.keeps_story() {
             self.save_profile();
         }
     }
@@ -661,7 +664,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         let c = scene(&self.world);
@@ -674,7 +677,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         let c = cutscene::beyond_pack_returned(&self.world, i);
@@ -687,7 +690,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         let c = cutscene::beyond_new_path(&self.world, i);
@@ -709,7 +712,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         if crate::errands::survey_bits(&self.profile) == crate::errands::SURVEY_ALL {
@@ -724,7 +727,7 @@ impl App {
             return;
         }
         self.sync_lore();
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         let all = crate::errands::rings_bits(&self.profile) == crate::errands::RINGS_ALL;
@@ -740,7 +743,7 @@ impl App {
         };
         let first = self.profile.count(key) == 0;
         self.profile.add(key, 1);
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
         // 지역의 무기(0358·0452·0458·0463): 언덕은 `hill_weapon`, 물가 숲은 `water_weapon`, 수관은 `canopy_weapon`, 정원은 `garden_weapon`.
@@ -778,7 +781,7 @@ impl App {
             if let Some(v) = crate::ventures::get("jam") {
                 if crate::ventures::start(&mut self.profile, v) {
                     self.sync_lore();
-                    if self.recording() {
+                    if self.keeps_story() {
                         self.save_profile();
                     }
                 }
@@ -811,7 +814,7 @@ impl App {
                 fresh |= crate::ventures::finish(&mut self.profile, v);
             }
             self.sync_lore();
-            if fresh && self.recording() {
+            if fresh && self.keeps_story() {
                 self.save_profile();
             }
             self.play(cutscene::water_pillar(&self.world));
@@ -824,7 +827,7 @@ impl App {
                 fresh |= crate::ventures::finish(&mut self.profile, v);
             }
             self.sync_lore();
-            if fresh && self.recording() {
+            if fresh && self.keeps_story() {
                 self.save_profile();
             }
             self.play(cutscene::garden_stone(&self.world));
@@ -843,7 +846,7 @@ impl App {
         }
         self.sync_lore();
         let seeds_done = !before && seeds(&self.world.adv.lore);
-        if fresh && self.recording() {
+        if fresh && self.keeps_story() {
             self.save_profile();
         }
         if dry {
@@ -868,17 +871,33 @@ impl App {
         if let Some(seed) = crate::ventures::get("seed") {
             crate::ventures::finish(&mut self.profile, seed);
         }
-        if self.recording() {
+        if self.keeps_story() {
             self.write_profile();
         }
         self.play(cutscene::prologue_root_door(&self.world));
+    }
+
+    /// 뿌리 문을 나섰다(0474): 나들이는 이야기 런이다 — 여기서부터 저장·이어하기·통계·쓰러짐이 1장 런과 같은 길로 돈다.
+    /// 전에는 앱이 마을(`Scenario::Village`)에 있는 줄 알아 들판의 저장(`recording`)이 모두 건너뛰어졌다. 개발 줄은 그대로.
+    pub(super) fn outing_begins(&mut self) {
+        if self.current != crate::scenario::Scenario::Village {
+            return;
+        }
+        self.current = crate::scenario::Scenario::Normal;
+        // 런을 넘어 남는 뿌리 심장(0327 15)은 런에만 — 이어하기로 돌아온 나들이와 같은 체력으로.
+        self.world.inv.kept_hearts = (self.profile.count(crate::profile::key::HEARTS_KEPT) as i32)
+            .min(crate::tuning::ROOT_HEART_KEEP);
+        self.world.refresh_stats();
+        self.world.player.hp = self.world.player.stats.max_hp;
+        self.run_time = 0.0;
+        self.tally = super::Tally::of(&self.world);
     }
 
     /// 나들이에서 마을로 돌아왔다(0333): 1장 런이 끝날 때와 같은 셈 — 반딧불·씨앗은 마을에, 텃밭이 한 단계,
     /// 이어하기는 지운다. 마을 모습은 기록에서 다시.
     pub(super) fn outing_home(&mut self) {
         self.keep_run_currency();
-        if self.recording() {
+        if self.keeps_story() {
             // 텃밭과 언덕의 낯선 씨앗(0354)이 한 단계씩.
             let grew = crate::garden::grow(&mut self.profile);
             // 물문지기(0374): 다루가 풀린 뒤엔 나들이마다 미루와 다루가 바꿔 선다.
@@ -892,6 +911,10 @@ impl App {
             }
             self.clear_run();
         }
+        // 마을에 들었다(0474): 뿌리 문을 나설 때 이야기 런으로 바꾼 것을 되돌린다.
+        if self.recording() {
+            self.current = crate::scenario::Scenario::Village;
+        }
         self.sync_village();
         self.home_fire();
     }
@@ -899,7 +922,7 @@ impl App {
     /// 다녀왔습니다(E-1, 0441)·꽃씨(E-2, 0443)의 마을 쪽: 길머리 장면을 본 뒤 처음 마을에 들면 저녁 모닥불 장면을 튼다.
     /// 장면 안의 물음에 답하면(`answered`) `home`이 끝난다 — 그 전에 앱이 꺼지면 다음 마을에서 장면을 처음부터. 틀었으면 true.
     fn home_fire(&mut self) -> bool {
-        if !flow::home_fire_due(&self.profile) {
+        if !flow::home_fire_due(&self.profile, self.world.character) {
             return false;
         }
         self.play(cutscene::beyond_home_fire(
@@ -912,7 +935,7 @@ impl App {
     /// 새 사람들의 등불(0472): 곁의 등불에 나눠 줄지 포포가 묻는다.
     pub(super) fn ask_road_lamp(&mut self, i: usize) {
         // 들고 있는 반딧불도 낼 수 있다 — 고르면 그때 마을로 보낸 셈 치고 함께 낸다(`give_road_lamp`).
-        let carried = if self.recording() {
+        let carried = if self.keeps_story() {
             self.world.knots.glow(self.world.inv.glowbugs)
         } else {
             0
@@ -931,7 +954,7 @@ impl App {
         };
         self.sync_lore();
         self.world.juice.toast = Some((crate::road_lamps::toast(i, stage), 5.0));
-        if self.recording() {
+        if self.keeps_story() {
             self.save_profile();
         }
     }
@@ -949,7 +972,7 @@ impl App {
         if let cutscene::Ask::RopeSeed(i) = ask {
             if crate::errands::sort_seed(&mut self.profile, i as usize, pick) {
                 self.sync_lore();
-                if self.recording() {
+                if self.keeps_story() {
                     self.save_profile();
                 }
             }
@@ -958,7 +981,7 @@ impl App {
         if ask == cutscene::Ask::KidGift {
             if crate::errands::show_kid(&mut self.profile, &self.world.adv.lore, pick) {
                 self.sync_lore();
-                if self.recording() {
+                if self.keeps_story() {
                     self.save_profile();
                 }
             }
@@ -972,7 +995,7 @@ impl App {
         }
         self.sync_lore();
         self.sync_village();
-        if self.recording() {
+        if self.keeps_story() {
             self.write_profile();
         }
     }
