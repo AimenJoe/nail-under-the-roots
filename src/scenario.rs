@@ -233,7 +233,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 223] = [
+pub const LIST: [Entry; 224] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1783,6 +1783,13 @@ pub const LIST: [Entry; 223] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M8 맺음: 뿌리 문으로 돌아와 모닥불(E-1b)",
+        desc: "E-1 길머리 장면을 본 기록으로 길머리에서 — 왼쪽 마을 길로 걸어 들어가면(실제로 돌아오는 길 그대로) 마을이 밝아지고, 이어 저녁 모닥불 장면. 확인: 장면 내내 화면이 검지 않은지(전환 한가운데에서 장면이 월드를 멈춰 검정이 남던 것, 0473).",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_home_fire),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 맺음: 저녁 모닥불과 꽃씨(E-1·E-2)",
         desc: "E-1 길머리 장면을 본 기록으로 마을에서(0441·0443) — 들어서자마자 저녁: 모닥불 곁, 이웃들 이야기, 할매의 새 무늬, 포포의 물병(E-1). 이어 큰 나무 밑 새싹 곁: 포포 '이제 어디로 갈 거야?' — 대화창 위 오른쪽에 답 셋(위아래 + 확인, 터치는 줄을 짚는다). 고른 답의 한마디 → 꽃이 지고 꽃씨가 문 너머로(도토 '…잘 가') → 답마다 끝(① 문 위로 카메라 — 다 자란 지도 자리 ② 모닥불·반짝 — 등불 ③ 제자리 — 빈 종이, 그림은 대역). 끝나면 낮으로, 맺음(`home`)이 끝난다. 건너뛰기는 물음에서 멈춘다. 확인: 답 판이 이름표·대사를 가리지 않는지, 셋 다 끝까지 가는지, 다시 마을에 들어도 장면이 다시 나오지 않는지.",
         scenario: Scenario::Village,
@@ -2401,7 +2408,20 @@ fn prep_c2_rewalk_three(p: &mut crate::profile::Profile) {
 
 /// 마을의 저녁 모닥불과 꽃씨(E-1·E-2, 0441·0443) 확인: E-1 길머리를 본 기록 — 마을에 들면 모닥불 장면. 마을의 한마디는 들은 것으로.
 fn prep_c2_home_fire(p: &mut crate::profile::Profile) {
+    use crate::profile::key;
     prep_c2_home_doing(p);
+    // 들어서는 마을은 1장을 다 본 마을 — 모닥불 둘레에 이웃이 다 있다.
+    for k in [
+        key::BORI_BACK,
+        key::MOMO_BACK,
+        key::DOTO_MEMORY,
+        key::KONGI_BACK,
+        key::CLOVER_BACK,
+        key::HALF_ENDING,
+        key::TRUE_ENDING,
+    ] {
+        p.set(k);
+    }
     p.set(crate::lore::BEYOND_HOME_KEY);
     hear_village_lines(p);
 }

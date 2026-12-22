@@ -1043,6 +1043,10 @@ impl App {
                     self.sfx.play(crate::sfx::Id::UiConfirm);
                 }
             }
+            // 도착한 곳을 굽고 다 밝아진 뒤에 장면을 시작한다(0473).
+            Scene::Cutscene if self.renderer.baking() || self.world.settle_fade(dt) => {
+                let _ = self.input.take();
+            }
             Scene::Cutscene => {
                 let mut a = self.input.take();
                 // 건너뛰기는 길게 누를 때만(0247): 뒤로 버튼, 터치는 건너뛰기 안내를 짚고 있기.
@@ -1438,6 +1442,10 @@ impl App {
         // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
         self.world.adv.facts = crate::ventures::facts(&self.profile);
         self.world.adv.lore = crate::lore::Lore::of(&self.profile);
+        // 들판에서 바로 시작하는 개발 줄도 돌아갈 마을은 기록의 모습이다(이웃까지).
+        if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
+            self.world.adv.left_village = Some(self.village_state());
+        }
         self.world.apply_facts();
         // 도감은 런을 넘어 남는다. 시든 꽃잎(0164)도.
         self.world
@@ -2373,6 +2381,14 @@ impl App {
         }
         let lines = lines.unwrap_or_default();
         let Some(c) = &self.cutscene else { return };
+        // 도착한 곳이 밝아지는 동안(0473)은 대화창을 아직 열지 않는다 — 검은 화면에서 시작하는 장면의 검정만.
+        if self.world.arriving() {
+            if c.fade > 0.0 {
+                let black = Color::new(0.0, 0.0, 0.0, c.fade);
+                draw_rectangle(0.0, 0.0, screen_width(), screen_height(), black);
+            }
+            return;
+        }
         // 0325: 그림 장면은 가운데 320×180 칸 그대로 두고 둘레를 검게, 월드 장면의 대사는 화면 아래 가장자리에 붙인다.
         let base = ui;
         let ui = &if c.illust.is_some() {

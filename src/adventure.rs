@@ -1071,6 +1071,29 @@ impl World {
         true
     }
 
+    /// 장소를 바꾼 뒤의 밝아짐이 아직 남았나.
+    pub fn arriving(&self) -> bool {
+        self.adv.fade.is_some_and(|f| f.swapped)
+    }
+
+    /// 장면이 열려 월드가 멈춘 동안에도 밝아짐은 끝까지 흐른다(0473): 장소를 바꾸는 한가운데에서 난 일이 장면을 틀면 검은 덮개가
+    /// 장면 내내 남았다. 바꾸기 전의 어두워짐은 건드리지 않는다. true = 아직 흐르는 중(장면은 기다린다).
+    pub fn settle_fade(&mut self, dt: f32) -> bool {
+        let Some(f) = self.adv.fade.as_mut().filter(|f| f.swapped) else {
+            return false;
+        };
+        f.t += dt;
+        if f.t < f.kind.half() * 2.0 {
+            return true;
+        }
+        let up = f.kind == Transition::Ascend;
+        self.adv.fade = None;
+        if up {
+            self.surface_burst();
+        }
+        false
+    }
+
     /// 어두운 한가운데: 장소를 바꾸고, 닿은 깊이를 적고, 새 지대로 내려왔으면 이름 카드(0156).
     fn swap_place(&mut self, f: &mut Fade) {
         f.swapped = true;
