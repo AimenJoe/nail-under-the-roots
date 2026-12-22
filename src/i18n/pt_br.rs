@@ -1924,6 +1924,7 @@ pub static PT_BR: Strings = Strings {
     water2_r4: "…Errei de novo. Finge que não ouviu.",
     water2_done1: "Se a água não sumiu, então ela está em algum lugar.",
     water2_done2: "É. Os peixes pareciam saber onde.",
+    name_dudu: "Dudu",
     name_daru: "Daru",
     card_daru: "Construtor da represa",
     water3_1: "Uau. Quem empilhou tudo isso?",

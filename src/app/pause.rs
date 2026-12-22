@@ -748,7 +748,7 @@ impl App {
         let list_w = (0..n)
             .map(dex)
             .filter(|k| seen.contains(k))
-            .map(|k| ui.text_w(tr(dex_name(k)), FONT_PX) + 8.0 + arrows)
+            .map(|k| ui.text_w(tr(dex_name(k, &self.profile)), FONT_PX) + 8.0 + arrows)
             .fold(74.0, f32::max)
             .min(100.0)
             .min(c.w - 8.0 - words_w)
@@ -778,7 +778,7 @@ impl App {
             let known = seen.contains(&k);
             let hinted = k == crate::enemy::Kind::Momo && self.world.story.petal_found();
             let name = if known {
-                tr(dex_name(k))
+                tr(dex_name(k, &self.profile))
             } else {
                 s.best_unknown
             };
@@ -837,7 +837,7 @@ impl App {
             self.renderer.draw_critter(ui, inner, sp.sheet_row, frame);
         }
         let tx = pic.right() + 6.0;
-        ui.text(tr(dex_name(k)), tx, c.y, FONT_PX, ui::ACCENT);
+        ui.text(tr(dex_name(k, &self.profile)), tx, c.y, FONT_PX, ui::ACCENT);
         let (hp, pow, spd) = species::words(sp);
         let words = [(s.best_hp, hp), (s.best_pow, pow), (s.best_spd, spd)];
         for (i, (label, v)) in words.iter().enumerate() {

@@ -280,8 +280,7 @@ impl App {
             }
             let name = match (BOSSES.get(row), dream::keeper(row)) {
                 _ if !open => s.dream_locked.to_string(),
-                (_, Some(k)) if k.kind == Kind::Mari => s.name_magpies.to_string(),
-                (_, Some(k)) => tr(k.kind.species().name).to_string(),
+                (_, Some(k)) => tr(crate::species::known_name(k.kind)).to_string(),
                 (Some(k), None) => tr(k.species().name).to_string(),
                 (None, None) => s.dream_all.to_string(),
             };

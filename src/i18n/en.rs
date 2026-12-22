@@ -1924,6 +1924,7 @@ pub static EN: Strings = Strings {
     water2_r4: "…Wrong again. Pretend you didn't hear that.",
     water2_done1: "If the water didn't vanish, then it's somewhere.",
     water2_done2: "Yeah. The fish looked like they knew where.",
+    name_dudu: "Dudu",
     name_daru: "Daru",
     card_daru: "Dam builder",
     water3_1: "Whoa. Who piled all this up?",

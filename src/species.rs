@@ -1076,11 +1076,20 @@ pub fn dex(i: usize) -> Kind {
     }
 }
 
-/// 도감에 서는 이름: 까치 내외는 둘을 함께 부른다.
-pub fn dex_name(kind: Kind) -> Tr {
+/// 이긴 뒤에 부르는 이름(꿈 고르기·꿈속의 막대): 까치 내외는 둘을 함께, 황새는 라미가 지어 준 "두두".
+pub fn known_name(kind: Kind) -> Tr {
     match kind {
         Kind::Mari => |s| s.name_magpies,
+        Kind::Stork => |s| s.name_dudu,
         _ => of(kind).name,
+    }
+}
+
+/// 도감에 서는 이름. 도감은 만나자마자 열리니 황새는 이름을 지어 주기 전(H-6 전)엔 "황새"로 둔다.
+pub fn dex_name(kind: Kind, p: &crate::profile::Profile) -> Tr {
+    match kind {
+        Kind::Stork if !crate::ventures::done(p, "stork") => of(kind).name,
+        _ => known_name(kind),
     }
 }
 
@@ -1512,6 +1521,23 @@ pub fn words(s: &Species) -> (Tr, Tr, Tr) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 황새의 이름은 H-6에서 지어 준다: 싸우는 동안(도감은 만나자마자 열린다)엔 "황새", 사건이 끝나면 "두두".
+    #[test]
+    fn the_stork_is_called_dudu_only_after_it_is_named() {
+        use crate::ventures;
+        let ko = &crate::i18n::KO;
+        let row = crate::dream::KEEPERS
+            .iter()
+            .find(|k| k.kind == Kind::Stork)
+            .unwrap();
+        let mut p = row.story();
+        assert_eq!(ventures::stage(&p, "stork"), ventures::Stage::Doing);
+        assert_eq!(dex_name(Kind::Stork, &p)(ko), ko.mob_stork);
+        ventures::finish(&mut p, ventures::get("stork").unwrap());
+        assert_eq!(dex_name(Kind::Stork, &p)(ko), ko.name_dudu);
+        assert!(ko.hill6_11.contains(ko.name_dudu), "장면이 지어 주는 이름");
+    }
 
     #[test]
     fn rolls_are_mostly_rats() {

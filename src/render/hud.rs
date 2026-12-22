@@ -41,7 +41,13 @@ pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
             else {
                 return;
             };
-            (crate::i18n::tr(b.sp().name), vec![b])
+            // 꿈은 이긴 뒤에 꾼다 — 고르기 창에서 고른 이름 그대로(황새 = 두두).
+            let name = if w.dream {
+                crate::species::known_name(b.kind)
+            } else {
+                b.sp().name
+            };
+            (crate::i18n::tr(name), vec![b])
         };
     let nw = ui.text_w(name, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);

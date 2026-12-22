@@ -1927,6 +1927,7 @@ pub static ZH_HANT: Strings = Strings {
     water2_r4: "……又說錯了。就當沒聽見吧。",
     water2_done1: "水不是沒了的話，那就在某個地方。",
     water2_done2: "嗯。魚兒們好像知道在哪裡。",
+    name_dudu: "嘟嘟",
     name_daru: "達魯",
     card_daru: "修壩木匠",
     water3_1: "哇。這是誰堆的啊。",

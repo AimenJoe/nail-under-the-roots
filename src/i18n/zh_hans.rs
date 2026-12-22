@@ -1927,6 +1927,7 @@ pub static ZH_HANS: Strings = Strings {
     water2_r4: "……又说错了。就当没听见吧。",
     water2_done1: "水不是没了的话，那就在某个地方。",
     water2_done2: "嗯。鱼儿们好像知道在哪儿。",
+    name_dudu: "嘟嘟",
     name_daru: "达鲁",
     card_daru: "修坝木匠",
     water3_1: "哇。这是谁堆的啊。",

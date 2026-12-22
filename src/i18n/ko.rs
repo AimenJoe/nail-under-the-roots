@@ -1924,6 +1924,7 @@ pub static KO: Strings = Strings {
     water2_r4: "…또 틀렸다. 못 들은 걸로 해.",
     water2_done1: "물이 없어진 게 아니면, 어딘가에 있는 거네.",
     water2_done2: "응. 물고기들은 어딘지 아는 눈치였어.",
+    name_dudu: "두두",
     name_daru: "다루",
     card_daru: "둑 목수",
     water3_1: "와. 누가 쌓은 거야, 이걸.",
