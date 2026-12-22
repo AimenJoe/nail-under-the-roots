@@ -41,7 +41,7 @@
 | 동행의 한마디 | `endings.rs`의 표 `FAREWELLS` — 수다 표와 같은 규칙(조건이 가장 많은 줄), 조건은 들은 모닥불 이야기 `Heard::Talk(id)`·수 `Heard::AtLeast(n)` (0445 — 처음엔 `banter.rs`의 `When::Farewell`로 적었다: 다시 볼 때마다 다시 고르고 말하는 이가 수다보다 많아 따로 둔다) |
 | 선반 | `lore::smalls_on_shelf(자리, &Lore)` → `Small` 목록, 선반 그림이 판 앞 땅에 그린다(`render/wild.rs draw_shelf_small`, 코드 대역) (0447 — 처음엔 `Epilogue`의 목록으로 적었다: 선반은 월드가 그리고 월드는 기록을 모르니 `Lore`의 함수로) |
 | 다시 보기 | 앨범 끝 칸 `AlbumKind::Ending` → `App::replay_ending` — 마을 저녁부터 지금 기록으로 짓고 다시 묻는다, 답은 `App::answered`가 다시 적는다 (0447) |
-| 발자국 | `journal.rs` `c2_home`(맺음 `Done("home")`) → `c2_answers`(본 답 깃발 셋 `Flags`) (0447) |
+| 발자국 | `journal.rs` `c2_home`(맺음 `Done("home")`) → `c2_answers`(본 답 깃발 셋 `Flags`) (0447). 앞은 `c2_bridge`, 뒤에 `c2_rewalk`(새 길 넷, 0477) |
 
 ## 6. 하지 않는 것
 - 호감도 수치·막대를 보이지 않는다(듣는 것이 곧 가까워지는 것).
