@@ -17,11 +17,7 @@ pub static EN: Strings = Strings {
     slot_summary: "Camp {0} · Reached the end {1} · Runs {2}",
     slot_summary_start: "Before the first camp · Runs {0}",
     slot_resting: "Resting at camp {0} · Runs {1}",
-<<<<<<< fix/nail-chapter2-continue-guidance
-    slot_outing: "Exploring {0} · Runs {1}",
-=======
     slot_outing: "On an outing: {0} · Runs {1}",
->>>>>>> release/v1.1
     slot_erase: "Erase",
     slot_erase_again: "Again",
     slots_hint: "{0} slot · {1} choose · {2} confirm · {3} back",
