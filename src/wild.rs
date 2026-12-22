@@ -40,26 +40,28 @@ pub struct Way {
 }
 
 impl Region {
-    /// `p` 자리 칸이 길목이면 그 길목.
-    /// 길목마다 그 글자 칸 덩어리의 가운데(포포가 앞서 가는 볼거리).
-    pub fn way_centers(&self) -> Vec<Vec2> {
+    /// 길목마다 그 글자 칸 덩어리의 가운데와 그 길목 자체. 빈 표지는 없다.
+    pub fn way_marks(&self) -> Vec<(Way, Vec2)> {
         self.ways
             .iter()
-            .filter_map(|w| {
-                let cells: Vec<Vec2> = self
-                    .rows
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(y, row)| {
-                        row.chars()
-                            .enumerate()
-                            .filter(move |(_, c)| *c == w.mark)
-                            .map(move |(x, _)| cell_center(x, y))
-                    })
-                    .collect();
-                (!cells.is_empty()).then(|| cells.iter().sum::<Vec2>() / cells.len() as f32)
+            .filter_map(|&way| {
+                let mut sum = Vec2::ZERO;
+                let mut count = 0;
+                for (y, row) in self.rows.iter().enumerate() {
+                    for (x, c) in row.chars().enumerate() {
+                        if c == way.mark {
+                            sum += cell_center(x, y);
+                            count += 1;
+                        }
+                    }
+                }
+                (count > 0).then(|| (way, sum / count as f32))
             })
             .collect()
+    }
+
+    pub fn way_centers(&self) -> Vec<Vec2> {
+        self.way_marks().into_iter().map(|(_, q)| q).collect()
     }
 
     /// 길목으로 나가는 흙길(굽기의 길 선분): 길목 가운데에서 지도 밖으로 한 칸 반, 안쪽으로 세 칸 반 — 숲이 비었어도

@@ -1680,6 +1680,58 @@ fn revisiting_walkers_keep_their_learned_hand_and_dock_record() {
     }
 }
 
+#[test]
+fn popo_only_leads_to_walkable_exits() {
+    use crate::{equipment::Character, lore, profile::Profile, ventures, wild};
+    let mark = |w: &World, to| {
+        w.way_marks
+            .iter()
+            .find(|(way, _)| way.to == wild::Spot::Region(to))
+            .copied()
+            .unwrap()
+    };
+    // 물가 숲은 풀렸지만 정원은 아직. 다른 걷는 이에게만 숨은 물길이 막힌다.
+    let mut record = crate::walkers::tests::story_until("pillar");
+    record.set(lore::HOME_KEY);
+    record.set(lore::WATER_HOME_KEY);
+    let mut pond = World::wild(wild::FERRY, None);
+    let (shortcut, at) = mark(&pond, wild::DITCH);
+    let (_, up) = mark(&pond, wild::WATERWOOD);
+    for walker in [Character::Momo, Character::Doto] {
+        pond.character = walker;
+        pond.adv.lore = lore::Lore::of(&record).walked_by(walker);
+        assert!(!pond.walker_may_take(&shortcut));
+        assert!(!pond.sights().contains(&at));
+        assert!(pond.sights().contains(&up), "같은 물가 숲의 길은 안내한다");
+    }
+    pond.character = Character::Mole;
+    pond.adv.lore = lore::Lore::of(&record).walked_by(pond.character);
+    assert!(pond.walker_may_take(&shortcut));
+    assert!(pond.sights().contains(&at));
+    pond.trail.behind = Some(at);
+    assert!(
+        !pond.sights().contains(&at),
+        "방금 건너온 길은 앞서 가지 않는다"
+    );
+
+    // 수관 사다리는 연결 자리를 다 묶으면서 열린다. 그때 캐시의 자리도 바로 안내한다.
+    let mut canopy = World::wild(wild::BOUGHS, None);
+    let (_, ladder) = mark(&canopy, wild::TOP);
+    assert!(!canopy.sights().contains(&ladder));
+    let mut record = Profile::default();
+    ventures::finish(&mut record, ventures::get("knots").unwrap());
+    canopy.adv.lore = lore::Lore::of(&record);
+    assert!(canopy.sights().contains(&ladder));
+
+    let mut pass = World::wild(wild::PASS, None);
+    let exits = pass.way_marks.iter().map(|(_, at)| *at).collect::<Vec<_>>();
+    assert!(!exits.is_empty() && exits.iter().all(|at| pass.sights().contains(at)));
+    pass.pass.as_mut().unwrap().phase = 1;
+    assert!(exits.iter().all(|at| !pass.sights().contains(at)));
+    pass.pass.as_mut().unwrap().calm = true;
+    assert!(exits.iter().all(|at| pass.sights().contains(at)));
+}
+
 /// 수위(0370): 둑 허리의 찬 물 묶음은 막고, 물목을 치면 물결 뒤 빠져 걷게 된다. 다시 치면 차오르며
 /// 그 위에 선 플레이어를 가장 가까운 마른 칸으로 민다.
 #[test]
