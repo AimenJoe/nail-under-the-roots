@@ -366,7 +366,6 @@ mod tests {
         "###################",
     ];
 
-    /// 벽 너머의 플레이어는 안 보이고, 지도를 따라 걸으면 문을 지나 닿는다 — 곧게 걸으면 벽에 붙어 비빈다.
     #[test]
     fn refresh_handles_same_count_blocker_and_web_moves() {
         let mut room = Room::from_grid(
@@ -404,6 +403,7 @@ mod tests {
         assert!(after.fresh(&room, left));
     }
 
+    /// 벽 너머의 플레이어는 안 보이고, 지도를 따라 걸으면 문을 지나 닿는다 — 곧게 걸으면 벽에 붙어 비빈다.
     #[test]
     fn chaser_walks_through_the_door_to_reach_the_player() {
         let r = room(&TWO_ROOMS);
