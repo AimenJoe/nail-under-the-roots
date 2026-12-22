@@ -604,6 +604,7 @@ pub struct App {
     tree_char: Character,
     /// 실의 꿈(0055): 고르기 창의 줄, 꾸고 있는 꿈.
     dream_cursor: usize,
+    dream_view: ui::ListView,
     /// 캐릭터 고르기 창을 무엇 때문에 열었나: None = 뿌리 길(런), Some(줄) = 실의 꿈 그 줄(0247).
     pick_for: pick::Pick,
     dream: Option<dream::DreamRun>,
@@ -804,6 +805,7 @@ impl App {
             tree_open: None,
             tree_char: Character::Mole,
             dream_cursor: 0,
+            dream_view: Default::default(),
             pick_for: pick::Pick::Run,
             dream: None,
             dream_lock: 0.0,
@@ -1381,6 +1383,10 @@ impl App {
             self.world.start_ascent();
             return;
         }
+        if let Scenario::DreamRow(row) = s {
+            self.begin_dream_run(row);
+            return;
+        }
         if s != Scenario::Village {
             self.story_after_ascent = None;
         }
@@ -1394,6 +1400,10 @@ impl App {
         self.world = scenario::build(s);
         if s == Scenario::Village {
             self.world = World::village(self.village_state());
+        }
+        // 2장 주인의 꿈(0478)은 빈 방이 아니라 그 주인의 싸움터에서.
+        if let Some(k) = self.dream_keeper() {
+            self.world = World::dream_keeper(k);
         }
         self.world.debug.overlay = self.settings.debug_overlay;
         self.world.debug.hitboxes = hitboxes;
@@ -1447,9 +1457,12 @@ impl App {
     /// 기록(프로필)이 새 월드에 주는 것: 도감·시든 꽃잎, 실뜨기 단계, 저널 보상(장신구 풀), 재주, 보스 깃발과 열린 길.
     /// 시나리오가 만든 월드 위에 얹는다 — `scenario::build`는 기록을 모른다.
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
+        // 꿈속(0478)의 이야기는 기록이 아니라 그 싸움 바로 앞이다.
+        let told = self.dream_keeper().map(|k| k.story());
+        let told = told.as_ref().unwrap_or(&self.profile);
         // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
-        self.world.adv.facts = crate::ventures::facts(&self.profile);
-        self.world.adv.lore = crate::lore::Lore::of(&self.profile).walked_by(ch);
+        self.world.adv.facts = crate::ventures::facts(told);
+        self.world.adv.lore = crate::lore::Lore::of(told).walked_by(ch);
         // 들판에서 바로 시작하는 개발 줄도 돌아갈 마을은 기록의 모습이다(이웃까지).
         if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
             self.world.adv.left_village = Some(self.village_state());
@@ -1459,7 +1472,7 @@ impl App {
         self.world
             .story
             .set_petal_found(self.profile.flag(crate::profile::key::PETAL));
-        for k in crate::species::BESTIARY {
+        for k in (0..crate::species::dex_len(true)).map(crate::species::dex) {
             if self.profile.flag(&crate::profile::key::mob(k)) && !self.world.seen.contains(&k) {
                 self.world.seen.push(k);
             }

@@ -559,6 +559,7 @@ impl Renderer {
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
             draw_nest(w);
+            draw_dream_pen(w, cam);
             vines::draw_held_cutting(w, alpha);
             ridge::draw_held_packs(w, alpha);
             if over_grass {
@@ -802,6 +803,46 @@ impl Renderer {
             return;
         };
         draw_body_fit(ui, r, c.tex, c.src, c.size, c.body);
+    }
+
+    /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 그림을 기다리는 주인 둘(토리·조청 할배)은 싸움과 같은 코드 그림으로 —
+    /// 빌려 둔 시트 줄(까치·거미)을 보이면 다른 이웃이 된다. 줄지기 거미는 시트 위에 등의 타래. 그 밖은 `false`(시트로 그린다).
+    pub fn draw_dex_stand_in(&self, ui: &Ui, r: Rect, kind: crate::enemy::Kind) -> bool {
+        use crate::enemy::{Enemy, Kind};
+        // 몸이 차지하는 칸(발 자리 기준): 가운데에 맞추고, 칸을 넘으면 점이 고른 배율까지 줄인다.
+        let body = match kind {
+            Kind::Jay => Rect::new(-9.0, -13.0, 20.0, 17.0),
+            Kind::Warden => Rect::new(-20.0, -22.0, 40.0, 28.0),
+            Kind::Ropekeeper => {
+                self.draw_critter(ui, r, kind.species().sheet_row, 0);
+                Rect::new(-8.0, -8.0, 16.0, 16.0)
+            }
+            _ => return false,
+        };
+        let fit = (r.w / body.w).min(r.h / body.h).min(2.0);
+        let k = (fit * ui.scale).floor().max(1.0);
+        let c = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0)) - body.center() * k;
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl
+            .push_model_matrix(Mat4::from_scale_rotation_translation(
+                vec3(k, k, 1.0),
+                Quat::IDENTITY,
+                vec3(c.x.round(), c.y.round(), 0.0),
+            ));
+        let mut e = Enemy::new(kind, Vec2::ZERO);
+        e.facing = vec2(1.0, 0.0);
+        match kind {
+            Kind::Jay => {
+                // 가지에 앉은 모습(날개를 접은 칸).
+                e.spent = true;
+                jay::draw_jay(&e, Vec2::ZERO, 0.0);
+            }
+            Kind::Warden => warden::draw_warden(&e, Vec2::ZERO, 0.0),
+            _ => ridge::draw_keeper_rope(Vec2::ZERO, 6.0, false),
+        }
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl.pop_model_matrix();
+        true
     }
 
     /// 안내 화면의 힌트 그림(0180): 논리 사각형 `r` 안에, 게임 픽셀을 화면 배율 그대로(정수) 찍는다.

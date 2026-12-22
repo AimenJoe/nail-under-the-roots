@@ -4,7 +4,7 @@
 use macroquad::prelude::*;
 
 use super::{App, Hit, Scene};
-use crate::dream::{self, BOSSES, ROWS};
+use crate::dream::{self, BOSSES};
 use crate::enemy::{Enemy, Kind};
 use crate::i18n::{self, tr};
 use crate::input::{Actions, Verb};
@@ -13,7 +13,7 @@ use crate::ui::{self, Ui, FONT_PX};
 
 /// 꾸고 있는 꿈 하나.
 pub(super) struct DreamRun {
-    /// 고른 줄(보스 넷 = 0~3, 이어서 꾸기 = 4).
+    /// 고른 줄(`dream::rows` — 1장의 주인, 이어서 꾸기, 2장의 주인).
     row: usize,
     queue: Vec<Kind>,
     at: usize,
@@ -54,7 +54,11 @@ impl App {
             self.dream_lock -= dt;
             return;
         }
-        let n = ROWS;
+        let rows = dream::rows(&self.profile);
+        let n = rows.len();
+        self.dream_cursor = self.dream_cursor.min(n - 1);
+        self.dream_view
+            .scroll(self.scroll_in, &mut self.dream_cursor, n);
         if a.up {
             self.dream_cursor = (self.dream_cursor + n - 1) % n;
         }
@@ -67,12 +71,13 @@ impl App {
             go = true;
         }
         if go {
-            if dream::unlocked(&self.profile, self.dream_cursor) {
+            let row = rows[self.dream_cursor];
+            if dream::unlocked(&self.profile, row) {
                 // 고를 수 있는 캐릭터가 둘 이상이면 뿌리 길과 같은 고르기 창을 거친다(0247).
                 if self.pick_list().len() > 1 {
-                    self.open_pick(super::pick::Pick::Dream(self.dream_cursor));
+                    self.open_pick(super::pick::Pick::Dream(row));
                 } else {
-                    self.begin_dream_run(self.dream_cursor);
+                    self.begin_dream_run(row);
                 }
             } else {
                 self.sfx.play(crate::sfx::Id::WallHit);
@@ -90,6 +95,11 @@ impl App {
         self.sfx.play(crate::sfx::Id::Emerge);
     }
 
+    /// 지금 꾸는 꿈이 2장의 주인이면 그 주인(0478).
+    pub(super) fn dream_keeper(&self) -> Option<&'static dream::Keeper> {
+        self.dream.as_ref().and_then(|r| dream::keeper(r.row))
+    }
+
     /// `start(Dream)` 끝에서: 꿈 처음부터(다시 시작 포함). 월드는 빈 아레나.
     pub(super) fn begin_dream(&mut self) {
         let Some(run) = self.dream.as_mut() else {
@@ -98,7 +108,12 @@ impl App {
         let row = run.row;
         *run = DreamRun::new(row);
         self.world.dream = true;
-        self.spawn_dream_boss();
+        // 2장의 주인은 이미 제 싸움터에 서 있다(`World::dream_keeper`).
+        if dream::keeper(row).is_some() {
+            run.hp = self.world.player.hp;
+        } else {
+            self.spawn_dream_boss();
+        }
         self.world.juice.toast = Some((|s| s.toast_dream_in, 2.0));
     }
 
@@ -154,11 +169,16 @@ impl App {
             return;
         }
         run.time += dt;
-        if self.world.enemies.iter().any(|e| e.is_boss()) {
+        let up = if dream::keeper(run.row).is_some() {
+            !self.world.dream_won()
+        } else {
+            self.world.enemies.iter().any(|e| e.is_boss())
+        };
+        if up {
             return;
         }
-        // 보스가 쓰러졌다(대장이 부른 생쥐가 남았으면 같이 흩어진다).
-        self.world.enemies.clear();
+        // 보스가 쓰러졌다(대장이 부른 생쥐가 남았으면 같이 흩어진다). 2장의 주인은 주저앉은 채 남는다.
+        self.world.enemies.retain(|e| e.spent);
         self.world.clear_fight();
         if run.at + 1 < run.queue.len() {
             run.at += 1;
@@ -199,7 +219,10 @@ impl App {
             self.world.snap_cam();
         }
         self.open_dream();
-        self.dream_cursor = row;
+        self.dream_cursor = dream::rows(&self.profile)
+            .iter()
+            .position(|r| *r == row)
+            .unwrap_or(0);
         self.dream_lock = 0.8;
     }
 
@@ -227,7 +250,8 @@ impl App {
     pub(super) fn draw_dream_pick(&mut self, ui: &Ui) {
         let s = i18n::s();
         let panel = Rect::new(36.0, 8.0, 248.0, 152.0);
-        let row_h = 17.0;
+        // 여섯 줄 + ★ 설명까지 창 안에(17이면 설명이 창 밑 조작 안내에 가려졌다, 0478).
+        let row_h = 15.0;
         ui.panel(panel, Some(s.dream_title));
         self.close_button(ui, panel);
         let mut y = panel.y + 20.0;
@@ -235,20 +259,31 @@ impl App {
             ui.text(l, panel.x + 8.0, y, FONT_PX, ui::TEXT_DIM);
             y += 13.0;
         }
-        y += 4.0;
-        for row in 0..ROWS {
-            let r = Rect::new(panel.x + 6.0, y, panel.w - 12.0, row_h - 1.0);
-            self.hits.push((r, Hit::DreamRow(row)));
+        y += 2.0;
+        let rows = dream::rows(&self.profile);
+        // 한 창에 여섯 줄 — 2장의 주인이 붙으면 굴린다(0478).
+        let fits = 6;
+        let top = y;
+        let first = self
+            .dream_view
+            .window(self.dream_cursor, rows.len(), fits, row_h);
+        let more = rows.len() > fits;
+        for (at, &row) in rows.iter().enumerate().skip(first).take(fits) {
+            let w = panel.w - 12.0 - if more { 12.0 } else { 0.0 };
+            let r = Rect::new(panel.x + 6.0, y, w, row_h - 1.0);
+            self.hits.push((r, Hit::DreamRow(at)));
             let open = dream::unlocked(&self.profile, row);
-            let on = row == self.dream_cursor;
+            let on = at == self.dream_cursor;
             if on {
                 ui.rect(r, ui::PANEL_LIGHT);
                 ui.rect_lines(r, ui::ACCENT);
             }
-            let name = match BOSSES.get(row) {
+            let name = match (BOSSES.get(row), dream::keeper(row)) {
                 _ if !open => s.dream_locked.to_string(),
-                Some(k) => tr(k.species().name).to_string(),
-                None => s.dream_all.to_string(),
+                (_, Some(k)) if k.kind == Kind::Mari => s.name_magpies.to_string(),
+                (_, Some(k)) => tr(k.kind.species().name).to_string(),
+                (Some(k), None) => tr(k.species().name).to_string(),
+                (None, None) => s.dream_all.to_string(),
             };
             let best = self.profile.count(&dream::key_best(row));
             let rec = if best == 0 {
@@ -274,8 +309,21 @@ impl App {
             }
             y += row_h;
         }
+        let x = panel.right() - 6.0;
+        if first > 0 {
+            ui.text_right("▲", x, top, FONT_PX, ui::TEXT_DIM);
+            self.hits
+                .push((Rect::new(x - 14.0, top - 2.0, 18.0, 16.0), Hit::Scroll(-1)));
+        }
+        if first + fits < rows.len() {
+            ui.text_right("▼", x, y - row_h, FONT_PX, ui::TEXT_DIM);
+            self.hits.push((
+                Rect::new(x - 14.0, y - row_h - 2.0, 18.0, 16.0),
+                Hit::Scroll(1),
+            ));
+        }
         let legend = ui.fit(s.dream_legend, panel.w - 16.0, FONT_PX);
-        ui.text(&legend, panel.x + 8.0, y + 2.0, FONT_PX, ui::TEXT_DIM);
+        ui.text(&legend, panel.x + 8.0, y + 1.0, FONT_PX, ui::TEXT_DIM);
         let hint = super::vfill(s.dream_hint, &[Verb::Confirm, Verb::Back]);
         ui.hint_strip(&hint, panel, 300.0);
     }

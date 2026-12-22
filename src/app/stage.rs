@@ -292,6 +292,10 @@ impl App {
     /// 모험이 알린 일(게임 갱신 뒤): 보스·쉼터 컷씬, 길 지도.
     pub(super) fn take_adventure_events(&mut self) {
         let events = std::mem::take(&mut self.world.adv.events);
+        // 실의 꿈(0478): 싸움의 장면·기록은 없다 — 이긴 것은 `World::dream_won`이 안다.
+        if self.world.dream {
+            return;
+        }
         for e in events {
             match e {
                 AdvEvent::BossIntro => self.play(cutscene::boss_intro(&self.world)),

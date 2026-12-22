@@ -7175,3 +7175,63 @@ fn a_neighbor_standing_here_comes_from_their_place() {
     assert!(w.helper.is_none());
     assert!(w.folk_here().iter().any(|(f, _)| *f == folk));
 }
+
+/// 2장 주인의 꿈(0478): 저마다 제 싸움터에 그 주인만 서고, 1초 뒤 깨고, 디딜 땅에서 시작한다. 실 안에 싸움에 쓰는 것(가림막)이
+/// 다 있고, 사람·읽을 것·길목·버튼은 없다. 주인이 물러나면 이긴 것이 된다.
+#[test]
+fn dream_keepers_wake_in_their_own_yards_and_yield() {
+    use crate::input::Actions;
+    for k in &crate::dream::KEEPERS {
+        let mut w = World::dream_keeper(k);
+        let v = k.venture;
+        assert!(w.dream && !w.dream_won(), "{v}");
+        assert!(w.enemies.iter().all(|e| e.is_boss()), "{v}: 주인만");
+        assert_eq!(w.enemies.len(), if v == "magpie" { 2 } else { 1 }, "{v}");
+        let p = w.player.pos;
+        assert!(!w.room.is_solid(p, w.player.radius()), "{v}: 디딜 땅");
+        assert!(!w.room.over_air(p), "{v}: 허공이 아니다");
+        let near = w.enemies[0].pos.distance(p);
+        assert!((30.0..140.0).contains(&near), "{v}: 주인 앞 {near}");
+        assert!(w.folk_here().is_empty() && w.reads_here().is_empty() && w.camps().is_empty());
+        w.no_damage = true;
+        for _ in 0..(0.8 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        assert!(w.enemies.iter().all(|e| e.asleep), "{v}: 아직 잔다");
+        for _ in 0..(0.5 / t::TICK_DT) as usize {
+            w.tick(&Actions::default());
+        }
+        assert!(w.enemies.iter().any(|e| !e.asleep), "{v}: 깼다");
+        assert!(w.interactable().is_none());
+        // 실: 밀려나도 그 안에.
+        if let Some(b) = w.dream_pen {
+            w.player.pos = vec2(b.x - 40.0, b.y + 30.0);
+            w.tick(&Actions::default());
+            assert!(b.contains(w.player.pos), "{v}: 실 안");
+            assert!(w.enemies.iter().all(|e| !e.asleep), "{v}: 떠난 게 아니다");
+            if let (Some(g), Some(vs)) = (w.grove.as_ref(), w.vines.as_ref()) {
+                for s in &vs.screens {
+                    if g.spots.iter().any(|sp| s.shades(sp.cell)) {
+                        assert!(b.contains(s.at + vec2(0.0, 16.0)), "가림막 {:?}", s.at);
+                    }
+                }
+            }
+        }
+        if v == "warden" {
+            // 할배는 받아서 걸기까지 해야 끝난다 — 그 끝은 `warden_rope_caught_…`가 본다.
+            w.adv
+                .facts
+                .push((k.region, crate::ventures::Fact::KeeperCalm));
+        } else {
+            for e in &mut w.enemies {
+                e.hp = 0;
+                e.spent = true;
+            }
+            // 어치는 가지로 날아 앉은 뒤에 끝난다.
+            for _ in 0..(6.0 / t::TICK_DT) as usize {
+                w.tick(&Actions::default());
+            }
+        }
+        assert!(w.dream_won(), "{v}: 이겼다");
+    }
+}

@@ -2095,6 +2095,37 @@ fn draw_junk(at: Vec2, lift: f32, i: usize) {
     draw_rectangle(p.x - 1.0, p.y - 3.0, 1.0, 1.0, WHITE);
 }
 
+/// 꿈속 싸움터를 두른 실(0478, `World::dream_pen`): 여덟 칸마다 살짝 처지는 보랏빛 실 한 줄 — 넘을 수 없는 끝. 화면 안만,
+/// 풀 위에 그린다(풀에 묻히면 보이지 않는 벽이 된다).
+pub(super) fn draw_dream_pen(w: &World, cam: Vec2) {
+    const SILK: Color = Color::new(0.78, 0.62, 0.95, 1.0);
+    const SILK_LO: Color = Color::new(0.36, 0.24, 0.48, 1.0);
+    let Some(b) = w.dream_pen else { return };
+    let view = Rect::new(cam.x - 8.0, cam.y - 8.0, 400.0, 220.0);
+    // 실이 숨 쉬듯 1px 흔들린다.
+    let sway = |k: f32| ((k * 0.13 + w.time * 1.6).sin() * 1.4).round();
+    let dot = |x: f32, y: f32, dw: f32, dh: f32| {
+        if view.contains(vec2(x, y)) {
+            draw_rectangle(x, y + 1.0, dw, dh, SILK_LO);
+            draw_rectangle(x, y, dw, dh, SILK);
+        }
+    };
+    let mut x = b.x.round();
+    while x < b.right() {
+        for y in [b.y.round(), b.bottom().round()] {
+            dot(x, y + sway(x), 3.0, 1.0);
+        }
+        x += 3.0;
+    }
+    let mut y = b.y.round();
+    while y < b.bottom() {
+        for x in [b.x.round(), b.right().round()] {
+            dot(x + sway(y), y, 1.0, 3.0);
+        }
+        y += 3.0;
+    }
+}
+
 /// 황새 싸움터(P4): 땅에 누운 가지(바람막이) — 바닥 다음, 배우 앞. 사라지기 1초 전부터 깜빡인다.
 pub(super) fn draw_yard(w: &World) {
     let Some(y) = w.yard.as_ref() else { return };
