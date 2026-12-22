@@ -56,11 +56,19 @@ impl Prop {
     }
 }
 
+// 방 교체와 같은 개수의 장애물 이동도 길찾기 캐시를 무효로 한다.
+fn next_block_layout() -> usize {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub struct Room {
     /// 걸을 수 있는 바깥 경계. 아레나는 벽 안쪽, 격자 방은 지도 전체.
     pub inner: Rect,
     /// 막는 사각형(벽 칸 묶음 + 소품).
     pub solids: Vec<Rect>,
+    block_layout: usize,
     pub props: Vec<Prop>,
     pub spawn_points: Vec<Vec2>,
     pub grid: Option<Grid>,
@@ -121,6 +129,7 @@ impl Room {
                 tuning::VIEW_H - tuning::WALL_TOP - w,
             ),
             solids: pillars.to_vec(),
+            block_layout: next_block_layout(),
             props: vec![
                 Prop {
                     rect: pillars[0],
@@ -168,6 +177,7 @@ impl Room {
         let mut r = Self {
             inner,
             solids: Vec::new(),
+            block_layout: 0,
             props,
             spawn_points,
             grid: Some(grid),
@@ -224,6 +234,11 @@ impl Room {
         solids.extend(self.props.iter().filter(|p| p.solid()).map(|p| p.rect));
         solids.extend(self.blockers.iter().copied());
         self.solids = solids;
+        self.block_layout = next_block_layout();
+    }
+
+    pub fn block_layout(&self) -> usize {
+        self.block_layout
     }
 
     /// 격자·소품 밖에서 막는 자리를 정한다(마을의 꾸미기). 같은 목록이면 아무것도 하지 않는다.

@@ -399,11 +399,7 @@ pub fn key(g: &Grid, b: Biome, paths: &[(Vec2, Vec2)]) -> u64 {
     eat(g.w as u64);
     eat(g.h as u64);
     eat(b as u64);
-    for y in 0..g.h {
-        for x in 0..g.w {
-            eat(u64::from(g.get(x, y) == Cell::Wall));
-        }
-    }
+    eat(g.wall_key());
     for (a, c) in paths {
         eat(a.x as u64 ^ ((a.y as u64) << 16) ^ ((c.x as u64) << 32) ^ ((c.y as u64) << 48));
     }
@@ -1882,8 +1878,8 @@ pub fn basin_image(cells: &[Vec2], deep: bool) -> (Image, Vec2) {
 }
 
 /// 물살 칸의 굽기 열쇠(0275): `key`와 XOR한다.
-pub fn water_key(cells: &[Vec2]) -> u64 {
-    cells.iter().fold(0x0057_4311_u64, |h, c| {
+pub fn water_key(cells: impl IntoIterator<Item = Vec2>) -> u64 {
+    cells.into_iter().fold(0x0057_4311_u64, |h, c| {
         (h ^ (c.x as u64 ^ ((c.y as u64) << 20))).wrapping_mul(0x0000_0100_0000_01B3)
     })
 }
@@ -2292,6 +2288,23 @@ mod tests {
         let t = std::time::Instant::now();
         let _ = bake(&g, Biome::Roots, &[], None, None);
         println!("bake 100×60: {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn baked_wall_key_updates_on_live_edits_and_reuses_revisited_layout() {
+        let mut g = room();
+        let before = key(&g, Biome::Meadow, &[]);
+        // 같은 격자를 쓰는 살아 있는 방에서 저장점·문·출구를 바꾸어도 바닥은 같다.
+        for cell in [Cell::Save, Cell::Door, Cell::Exit] {
+            g.set(5, 5, cell);
+            assert_eq!(key(&g, Biome::Meadow, &[]), before);
+        }
+        g.set(5, 5, Cell::Wall);
+        assert_ne!(key(&g, Biome::Meadow, &[]), before);
+        g.set(5, 5, Cell::Floor);
+        assert_eq!(key(&g, Biome::Meadow, &[]), before);
+        let path = [(vec2(24.0, 24.0), vec2(64.0, 24.0))];
+        assert_ne!(key(&g, Biome::Meadow, &path), before);
     }
 
     /// 같은 지도면 같은 열쇠, 벽 하나가 바뀌면 다른 열쇠. 출구가 생겨도(바닥 → 출구) 열쇠는 같다.

@@ -1395,13 +1395,7 @@ impl World {
         // 문을 넘어 쫓기(0321) → 걷는 적 모두(0327): 플레이어 칸에서 퍼진 거리 지도 한 장을 같이 쓴다 —
         // 기둥·막힌 길·가시덤불을 돌아온다.
         if targetable && !frozen && self.enemies.iter().any(|e| e.chases() || e.walks_paths()) {
-            if !self
-                .chase
-                .as_ref()
-                .is_some_and(|f| f.fresh(&self.room, self.player.pos))
-            {
-                self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
-            }
+            crate::chase::Flow::refresh(&mut self.chase, &self.room, self.player.pos);
         } else {
             self.chase = None;
         }
