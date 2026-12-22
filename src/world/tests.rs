@@ -5800,6 +5800,8 @@ fn ropekeeper_rope_ties_feet_and_a_parry_ties_the_keeper() {
     use crate::input::Actions;
     let right = vec2(1.0, 0.0);
     let mut w = World::new();
+    // 물결이 부른 적이 걷는 플레이어를 때려 밀치면 걸은 거리가 난수에 흔들린다.
+    w.auto_waves = false;
     w.enemies.clear();
     let p = w.player.pos;
     w.spawn_mob(Kind::Ropekeeper, p + right * 80.0);
@@ -5847,6 +5849,7 @@ fn ropekeeper_rope_ties_feet_and_a_parry_ties_the_keeper() {
 
     // 받아치면 거미가 제 줄에 감긴다(보통 받아치기보다 길게), 플레이어는 안 묶인다.
     let mut w = World::new();
+    w.auto_waves = false;
     w.enemies.clear();
     w.spawn_mob(Kind::Ropekeeper, p + right * 60.0);
     w.enemies[0].state = State::Lash {
