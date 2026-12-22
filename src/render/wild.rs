@@ -3281,17 +3281,19 @@ pub(super) fn draw_latch(w: &World, i: usize) {
     }
 }
 
+/// 물목 위의 화살표: 오르면 위, 빠지면 아래. 촉 끝에서부터 한 줄씩의 너비 — 아래쪽은 같은 모양을 그대로 뒤집는다
+/// (화살대를 한자리에 두고 촉만 뒤집으면 대가 촉 끝을 덮어 깔때기로 보였다).
 pub(super) fn draw_sluice_arrow(anchor: Vec2, rising: bool) {
-    let y_tip = if rising { -3.0 } else { 3.0 };
-    let base = if rising { 1.0 } else { -1.0 };
+    const ROWS: [f32; 7] = [1.0, 3.0, 5.0, 7.0, 3.0, 3.0, 3.0];
     draw_rectangle(anchor.x - 4.0, anchor.y - 4.0, 9.0, 9.0, LOG_BARK_DARK);
-    draw_rectangle(anchor.x - 1.0, anchor.y - 2.0, 3.0, 5.0, SPILL_LIT);
-    draw_triangle(
-        anchor + vec2(0.5, y_tip),
-        anchor + vec2(-3.0, base),
-        anchor + vec2(4.0, base),
-        SPILL_LIT,
-    );
+    for (i, w) in ROWS.into_iter().enumerate() {
+        let dy = if rising {
+            i as f32 - 3.0
+        } else {
+            3.0 - i as f32
+        };
+        draw_rectangle(anchor.x - (w - 1.0) / 2.0, anchor.y + dy, w, 1.0, SPILL_LIT);
+    }
 }
 
 /// 한눈에 짝을 찾도록 말뚝 꼭대기에 색과 독립적인 새김을 얹는다(막대 한·두·세 줄, 마름모).
