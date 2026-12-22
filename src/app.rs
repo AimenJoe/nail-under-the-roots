@@ -833,6 +833,8 @@ impl App {
             place: w.adv.place,
             biome: w.biome,
             stage: w.adv.stage,
+            site: w.adv.region.and_then(crate::atlas::site_of_region),
+            night: w.night > 0.5,
             menu: self.scene != Scene::Game,
             hushed: w.juice.hush && self.scene == Scene::Cutscene,
             deep_fight: w.deep.as_ref().is_some_and(|d| d.done_t.is_none()),
