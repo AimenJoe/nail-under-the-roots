@@ -139,6 +139,10 @@ async fn load_font(path: &str) -> Option<Font> {
 
 #[macroquad::main(window_conf)]
 async fn main() {
+    // Windows: 입력기(IME)를 창에서 뗀다. miniquad는 창이 포커스를 받을 때마다 입력기를 다시 열어, 한글 상태로 WASD를
+    // 누르면 조합 창이 뜰 수 있다. 글자를 넣는 칸이 없으니 잃는 것은 없다(키는 스캔코드로 읽는다, 0483).
+    #[cfg(target_os = "windows")]
+    macroquad::miniquad::window::set_ime_enabled(false);
     // 웹은 "assets/…", Android는 APK assets 루트, 데스크톱은 실행 파일 기준(`assets_dir`). (macroquad set_pc_assets_folder)
     set_pc_assets_folder(&assets_dir());
     // 기기 언어로 시작한다. 설정에서 바꿀 수 있다(아직 저장하지 않음, docs/decisions/0013).
