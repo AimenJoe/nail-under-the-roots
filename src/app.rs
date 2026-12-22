@@ -463,6 +463,8 @@ pub struct App {
     title_cursor: usize,
     /// 저장 슬롯(0078): 지금 슬롯 밖의 기록(요약·비었나), 창의 커서·단추(0 이어하기, 1 지우기)·지우기 대기.
     slot_cache: Vec<crate::profile::Profile>,
+    /// 슬롯 창을 열거나 기록을 지울 때만 읽는 이어하기 요약.
+    slot_run_cache: [Option<slots::RunSummary>; crate::profile::SLOTS],
     slots_cursor: usize,
     slots_col: usize,
     slots_armed: Option<usize>,
@@ -714,6 +716,7 @@ impl App {
             slot_cache: (0..crate::profile::SLOTS)
                 .map(crate::profile::load_slot)
                 .collect(),
+            slot_run_cache: [None; crate::profile::SLOTS],
             slots_cursor: 0,
             slots_col: 0,
             slots_armed: None,

@@ -2302,8 +2302,7 @@ pub(super) fn draw_companion(
             w.time,
         ),
     }
-    if hop.is_none() && w.hand.full() {
-        let near = c.beside(w.player.pos);
+    if let Some(near) = hop.is_none().then(|| w.companion_hand_marker()).flatten() {
         let bob = if near {
             (w.time * 6.0).sin().abs() * -2.0
         } else {
@@ -3209,7 +3208,7 @@ fn draw_basin_set(s: &crate::wild::Sluices, deep: bool) {
         if a <= 0.01 {
             continue;
         }
-        let key = crate::terrain::water_key(&b.cells) ^ u64::from(deep);
+        let key = crate::terrain::water_key(b.cells.iter().copied()) ^ u64::from(deep);
         BASINS.with(|c| {
             let mut c = c.borrow_mut();
             if !c.iter().any(|(k, ..)| *k == key) {

@@ -439,46 +439,52 @@ impl Renderer {
                 draw_outside(tex, cam);
             }
             if let Some(g) = &w.room.grid {
+                let dungeon_paths;
                 let paths = match &w.adv.dungeon {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
-                        crate::terrain::dungeon_paths(d)
+                        dungeon_paths = crate::terrain::dungeon_paths(d);
+                        &dungeon_paths
                     }
                     // 들판: 길목으로 나가는 흙길(◆4).
-                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.clone(),
-                    _ => Vec::new(),
+                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.as_slice(),
+                    _ => &[],
                 };
                 let sunny_img = art.sunny.as_ref().map(|s| &s.sheet_img);
-                let water: Vec<Vec2> = w
-                    .room
-                    .streams
-                    .iter()
-                    .map(|s| s.0)
-                    .chain(w.room.pools.iter().copied())
-                    .collect();
+                let water = || {
+                    w.room
+                        .streams
+                        .iter()
+                        .map(|s| s.0)
+                        .chain(w.room.pools.iter().copied())
+                };
                 let den = den_floor(w);
                 // 수관 마을의 허공(0384): 허공 칸 + 다리 칸(다리는 그 위에 판자를 따로 그린다).
-                let air: Vec<Vec2> = w.room.air.iter().chain(&w.room.bridges).copied().collect();
-                let key = crate::terrain::key(g, w.biome, &paths)
+                let air = || w.room.air.iter().chain(&w.room.bridges).copied();
+                let key = crate::terrain::key(g, w.biome, paths)
                     ^ u64::from(sunny_img.is_some())
                     ^ (u64::from(den) << 2)
                     ^ (u64::from(art.den_img.is_some()) << 3)
-                    ^ crate::terrain::water_key(&water)
-                    ^ crate::terrain::water_key(&w.room.bed).rotate_left(7)
-                    ^ crate::terrain::water_key(&w.room.deep).rotate_left(13)
+                    ^ crate::terrain::water_key(water())
+                    ^ crate::terrain::water_key(w.room.bed.iter().copied()).rotate_left(7)
+                    ^ crate::terrain::water_key(w.room.deep.iter().copied()).rotate_left(13)
                     ^ (u64::from(art.plants_img.is_some()) << 1)
                     ^ ((w.room.cliff as u64) << 2)
-                    ^ crate::terrain::water_key(&air).rotate_left(19)
+                    ^ crate::terrain::water_key(air()).rotate_left(19)
                     ^ (u64::from(w.room.bark) << 5)
                     ^ (u64::from(w.room.ridge) << 6);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
-                    let hit = self.terrain.remove(i);
-                    self.terrain.insert(0, hit);
+                    if i > 0 {
+                        let hit = self.terrain.remove(i);
+                        self.terrain.insert(0, hit);
+                    }
                     self.baking = None;
                 } else {
                     if self.baking.as_ref().map(|(k, _)| *k) != Some(key) {
+                        let water = water().collect::<Vec<_>>();
+                        let air = air().collect::<Vec<_>>();
                         self.baking = Some((
                             key,
-                            crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
+                            crate::terrain::Baker::new(g, w.biome, paths, &campfires(w))
                                 .in_den(den)
                                 .with_den_art(art.den_img.as_ref())
                                 .with_water(&water)

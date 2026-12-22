@@ -35,6 +35,7 @@ pub struct Grid {
     pub w: usize,
     pub h: usize,
     cells: Vec<Cell>,
+    wall_key: std::sync::OnceLock<u64>,
 }
 
 impl Grid {
@@ -43,6 +44,7 @@ impl Grid {
             w,
             h,
             cells: vec![c; w * h],
+            wall_key: std::sync::OnceLock::new(),
         }
     }
 
@@ -61,8 +63,21 @@ impl Grid {
 
     pub fn set(&mut self, x: usize, y: usize, c: Cell) {
         if x < self.w && y < self.h {
-            self.cells[y * self.w + x] = c;
+            let cell = &mut self.cells[y * self.w + x];
+            if (*cell == Cell::Wall) != (c == Cell::Wall) {
+                self.wall_key.take();
+            }
+            *cell = c;
         }
+    }
+
+    /// 굽는 바닥에는 벽만 들어간다. 문·출구·저장점은 따로 그리므로 벽이 바뀔 때만 다시 센다.
+    pub fn wall_key(&self) -> u64 {
+        *self.wall_key.get_or_init(|| {
+            self.cells.iter().fold(0xcbf2_9ce4_8422_2325, |h, cell| {
+                (h ^ u64::from(*cell == Cell::Wall)).wrapping_mul(0x0000_0100_0000_01B3)
+            })
+        })
     }
 
     /// 이 종류의 칸 가운데 위치들.

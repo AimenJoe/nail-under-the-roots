@@ -20,12 +20,35 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      flavor: ${{ steps.flavor.outputs.name }}
+      smoke_needed: ${{ steps.select-smoke.outputs.needed }}
     permissions:
       contents: read
     env:
       ASSETS_REPO: ${{ secrets.ASSETS_REPO }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # 배포/필수 build를 건너뛰지 않고 브라우저 시험만 관련 변경으로 한정한다.
+      # push는 전체 변경(before → SHA), PR은 CI 배선이 바뀔 때만 아티팩트 경로를 본다.
+      - name: Select browser smoke
+        id: select-smoke
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          paths=(.github/workflows/deploy-web.yml .github/workflows/smoke-web.yml .github/actions/rust)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            paths+=(src assets web Cargo.toml Cargo.lock .cargo rust-toolchain.toml third_party tools/test tools/web)
+          fi
+          # 새 갈래·얕은 체크아웃·비교 실패는 검사를 생략하지 않는다.
+          if [[ "$BEFORE" =~ ^[[:xdigit:]]{40}$ && ! "$BEFORE" =~ ^0{40}$ ]] &&
+             (git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE") &&
+             git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "${paths[@]}"; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # 유료 에셋 팩(레포 밖, docs/decisions/0010). 시크릿이 없으면 건너뛰고 직접 그린 대체 타일로 빌드한다.
       # 운영판은 유료 팩 그림 없이 나가지 않는다(0277) — 시크릿이 없으면 대체 그림으로 조용히 빌드되던 자리.
@@ -47,12 +70,17 @@ jobs:
 
       # 운영판은 개발 기능을 뺀다(0193). 다른 갈래는 기본값(dev)을 쓴다.
       - name: Build flavor
+        id: flavor
         run: |
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            echo "FEATURES=--no-default-features" >> "$GITHUB_ENV"; echo "FLAVOR=release" >> "$GITHUB_ENV"
+            features=--no-default-features
+            flavor=release
           else
-            echo "FEATURES=" >> "$GITHUB_ENV"; echo "FLAVOR=dev" >> "$GITHUB_ENV"
+            features=
+            flavor=dev
           fi
+          printf 'FEATURES=%s\nFLAVOR=%s\n' "$features" "$flavor" >> "$GITHUB_ENV"
+          echo "name=$flavor" >> "$GITHUB_OUTPUT"
 
       - run: cargo fmt --all -- --check
       # 두 갈래 다 경고가 없어야 한다(cfg(feature = "dev")로만 쓰이는 것이 운영판에서 죽은 코드가 되지 않게).
@@ -99,6 +127,19 @@ jobs:
           path: |
             dist-play
             dist-moved
+
+  smoke-web:
+    needs: build
+    if: needs.build.outputs.smoke_needed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-web.yml
+    with:
+      reuse_flavor: ${{ needs.build.outputs.flavor }}
+      artifact_only: ${{ github.event_name == 'pull_request' }}
+    secrets:
+      ASSETS_REPO: ${{ secrets.ASSETS_REPO }}
+      ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
 
   publish:
     needs: build
