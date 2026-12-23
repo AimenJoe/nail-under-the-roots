@@ -104,8 +104,97 @@ Never draw green, grey or pale blue as the main color (the ground is short mount
 valley). No fangs, no red eyes, no purple threads.
 ```
 
+### 고른 안(Claude 정함 2026-12-23 — 0331, 게임 크기 시안으로)
+받은 여섯 안(`sprites/warden_concepts.png`)을 키 40px로 줄여 바람 고개 화면(풀 섬·안개 골짜기·줄다리) 위에 나란히 놓고 골랐다.
+| | 고른 것 | 까닭 | 바꾸려면 |
+|---|---|---|---|
+| 조청 할배 | **③ 오른쪽 위 — 눈을 덮는 굵은 흰 눈썹, 앞다리에 매듭 끈** | 40px에서 남는 것은 큰 덩어리뿐이다: 조청빛 둥근 배와 흰 얼굴 털. ③은 눈썹이 눈을 덮어 얼굴이 흰 덩어리 하나로 읽히고(늙음·지침이 눈이 없어도 보인다), 지금의 코드 대역(호박색 배 · 흰 눈썹, 0437)과 같은 모습이라 도감 글·장면과 어긋나지 않는다. 안경(④)·지팡이(⑥)·든 끈(②)은 줄이면 사라졌고, 줄 타래 위에 앉은 안(①)은 타래가 고개의 줄과 섞이고 걷는 싸움에 못 쓰며, 줄 숄(⑤)은 조청빛 배를 가려 이름의 빛이 없어졌다 | 아래 프롬프트의 첫 첨부를 다른 안으로(`warden_concepts.png`에서 잘라 `ref/ref_warden_pick.png`) |
+
 ## 3. 2단계 시트(고른 안으로)
-2를 받고 고르면 여기에(토리 3-1~3-4와 같은 꼴 — 열두 몸짓 두 장 3×2씩, 캐릭터 시트, 초상화 넷). 싸움의 수는 `regions.md` 5 "주인 — 바람길의 파수자": 미는 바람(틈이 있는 강풍) · 줄 쏘기(띠) · 다리 구르기(원판) · 줄을 하나씩 끊기(1초 떤다) · 가장 굵은 줄을 꽁무니에서 뽑아 던지기(받아친다).
+토리(`ch2-garden-prompts.md` 3-1~3-4)와 같은 꼴 — 열두 몸짓을 두 장(3×2씩)에 나누고, 둘째 장은 첫 장을 붙여 "같은 거미·같은 블록"으로 받는다.
+싸움의 수는 `regions.md` 5 "주인 — 바람길의 파수자"·`enemy/boss.rs warden_next`: 미는 바람(앞다리를 든다) · 줄 쏘기(띠) · 다리 구르기(원판) · 줄 끊기(한 다리를 뻗어 줄을 떤다) · 가장 굵은 줄을 꽁무니에서 뽑아 던지기(받아친다) · 물러나면 낮게 앉는다 · 풀린 뒤엔 다리 한끝에 앉아 끈을 센다.
+
+### 3-1. 조청 할배 시트 ① → `sprites/warden_v1.png`
+새 대화. 첨부: ① `sprites/ref/ref_warden_pick.png` ② `sprites/ref/ref_redo_style.png`(그림체만).
+```
+Redraw the old spider in the first attached image as a pixel art sprite sheet, in EXACTLY the pixel style of the
+second attached image (BIG chunky pixels, dark plum outline, soft 3-4 tone shading, light from the top-left). The
+second image is only a style reference: do not draw those animals. Draw only this one spider.
+Keep Grandpa Jocheong's design exactly as in the first image: a very big, round, glossy abdomen of deep warm AMBER
+(like grain syrup) with one soft highlight, a smaller head covered in shaggy pale CREAM fuzz, two THICK drooping
+cream eyebrows that completely hide the eyes, a cream moustache and a short pointed beard, eight thick jointed
+amber-brown legs, and a short CREAM cord with big round knots held in one front leg. Simplify the fur and the leg
+joints into a few big flat shapes: use pixel blocks as large as in the second image, no fine texture. Draw the
+eyebrows, the legs and the knots THICK (at least 3 pixel blocks) so they stay clear when the game shrinks the sheet.
+He is a boss but not a villain: old, heavy, stern and tired, never scary. No fangs, no glowing eyes, no red,
+no purple threads. Dark plum outline (#2B1D2A) of one color around the whole silhouette. Never green, grey or pale
+blue as the main color.
+
+3 columns x 2 rows, six frames evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines,
+no shadows, no ground, no web, no effects, no motion lines. Every frame the same spider size and the same pixel
+block size, the same three-quarter view facing RIGHT as the first image.
+Row 1: (1) standing still, head low; (2) standing, breathing: abdomen 1 pixel lower; (3) walking: the legs on the
+       near side stepping forward.
+Row 2: (1) walking: the legs on the far side stepping forward; (2) rearing: the two front legs raised HIGH above
+       the head, body tipped back, about to strike the ground; (3) stomp: the two front legs slammed down flat in
+       front, body pressed low, abdomen bouncing up.
+```
+
+### 3-2. 조청 할배 시트 ② → `sprites/warden_v1b.png`
+새 대화. 첨부: ① 3-1에서 받은 `sprites/warden_v1.png` ② `sprites/ref/ref_warden_pick.png`.
+```
+Using the first attached sprite sheet (the SAME old spider, the same size, the same pixel block size, the same
+colors and outline, the same layout of 3 columns x 2 rows), draw six NEW frames of the same spider. The second image
+is the spider's design: keep the big glossy amber abdomen, the shaggy cream head, the thick drooping eyebrows that
+hide the eyes, the moustache and beard and the eight thick legs exactly the same. Never scary.
+
+3 columns x 2 rows, six frames evenly spaced on a solid magenta background (#FF00FF), no text, no grid lines,
+no shadows, no ground, no web, no effects, no motion lines, the same three-quarter view facing RIGHT.
+Row 1: (1) aiming: braced on all legs, the abdomen curled forward under the body so its tip points to the right;
+       (2) shooting: the same pose, a straight THICK bright cream rope shooting out to the right from the tip of
+       the abdomen (draw only the first short piece of the rope, at least 3 pixel blocks thick);
+       (3) plucking: one front leg stretched far out to the right and hooked, as if pulling a tight rope (do not
+       draw the rope), the other legs braced.
+Row 2: (1) hurt: flinching back, eyebrows flying up so two small round surprised eyes show for once, legs pulled in;
+       (2) worn out: sitting flat on the ground, legs splayed out loosely, head hanging, eyebrows drooping low
+       (tired, not dead, not hurt); (3) at peace: sitting upright, holding the knotted cream cord up in two front
+       legs and counting the knots, a small gentle smile under the moustache.
+```
+
+### 3-3. 조청 할배 캐릭터 시트 → `sheets/warden.png`
+새 대화. 첨부: ① `sprites/ref/ref_warden_pick.png` ② `sheets/popo.png`(그림체만). 초상화(3-4)와 맺음 그림의 첨부가 된다.
+```
+Create a character reference sheet for a cozy pixel-art game: the old spider from the first attached image, shown
+from the front, from a three-quarter view and from the side, three figures in one row on a plain light background
+(#E8E0D0), full body, same proportions and colors as the first image. Grandpa Jocheong: a very old, big, heavy
+spider with a round glossy abdomen of deep warm amber (like grain syrup), a head covered in shaggy pale cream fuzz,
+two thick drooping cream eyebrows that hide the eyes, a cream moustache and a short pointed beard, eight thick
+jointed amber-brown legs, and a cream cord with big round knots held in one front leg. For years he has guarded the
+last mountain pass and tied one knot for everyone who crossed it and never came back: stern, tired and careful, a
+grandfather who is afraid of losing one more, never a villain. Use the second attached image only as a style
+reference for line, palette and pixel density: clean dark plum outline, fur drawn as a few big soft shapes with 3-4
+flat shades (no noisy texture), a clean face. Take the spider's design only from the first image. No fangs, no red,
+no purple. Never green, grey or pale blue as the main color. A clean, wordless image with no title, labels or color
+swatches. Aspect ratio 16:9.
+```
+
+### 3-4. 조청 할배 초상화 넷 → `sheets/warden_portraits_v1.png`
+새 대화. 첨부: ① 3-3에서 받은 `sheets/warden.png` 하나만. 받으면 `ai_portraits.py`의 다음 칸 넷(`warden_<표정>.png` — 엄함·지침·놀람·풀림).
+```
+Using the attached character sheet of the old spider, create a 2x2 grid of four dialogue portraits of Grandpa
+Jocheong for the same game. The four panels are squares of the same size, each with the same head-and-shoulders
+framing, centered, facing slightly to the right, with the whole shaggy head, the eyebrows and the beard fully inside
+the panel and the top of the amber abdomen behind it, on the same plain flat light background (#E8E0D0). The four
+panels are identical except for the face.
+Top left: stern, eyebrows low and level hiding the eyes, moustache straight, as if saying "no one passes".
+Top right: weary and sad, eyebrows drooping at the outer ends, head bowed a little, moustache sagging.
+Bottom left: startled, eyebrows lifted high so two small round dark eyes show, moustache puffed.
+Bottom right: at peace, eyebrows relaxed and lifted a little so the lower half of two gentle eyes shows, a small
+smile under the moustache.
+Exactly four panels and exactly one spider in each panel. Thin straight gaps of the background color between the
+panels, no borders, no text, no labels. Keep the character's design, colors and pixel style exactly the same as the
+sheet. Never scary. Aspect ratio 1:1.
+```
 
 ## 4. 줄에 걸린 여행자 셋 → `sprites/travelers_v1.png`
 B-2 "넘어가려던 것뿐인데." 셋 다 다치지 않았다 — 창피하고 배고프다. 풀려난 뒤엔 야영 자리에 앉아 있다가 짐을 찾아 주면 저마다 가려던 곳을 말한다.
