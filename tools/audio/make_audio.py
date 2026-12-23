@@ -111,6 +111,8 @@ OGA_MUSIC = [
 # 원본 끝의 빈 소리를 잘라 고리가 바로 이어지게 한다: 이름 → (초, 줄이는 초).
 # ch2_water 원본은 165.5초 — 여음이 160초에 −60dB 아래로 잦아들고 그 뒤 5.5초는 들리지 않는다.
 OGA_CUT = {"ch2_water": (160.0, 0.3)}
+# 같은 RMS로 맞춰도 귀에는 작은 곡을 더 올린다: 이름 → dB. ch2_water는 여린 앞뒤가 길고 낮은 소리가 많아 들판 곡 가운데 가장 작았다.
+OGA_GAIN = {"ch2_water": 2.0}
 # 환경음(음악 밑에 깔린다, 모노): (게임 이름, slug, 파일, 모양). "loop" = 그대로 고리,
 # "scatter" = 3초 새소리 조각을 AMB_BED초 바탕 위 `SCATTER` 자리에 흩어 둔다(3초마다 같은 소리가 되풀이되지 않게).
 OGA_AMB = [
@@ -227,12 +229,13 @@ def encode_music(name, a, label):
         print(f"{os.path.relpath(path, ROOT)}  {len(a) / SR:.1f}s  {os.path.getsize(path) // 1024}KB  ← {label}")
 
 
-def acoustic_level(a):
+def acoustic_level(a, extra_db=0.0):
     """어쿠스틱 곡은 봉우리가 드물게 튀어 봉우리로만 맞추면 칩튠보다 5dB까지 작다. 칩튠 크기(−19dB RMS)로
-    올리고 넘는 봉우리만 리미터로 누른다. 크기는 가운데(좌우 평균)로 잰다."""
+    올리고 넘는 봉우리만 리미터로 누른다. 크기는 가운데(좌우 평균)로 잰다.
+    `extra_db`만큼 목표보다 더 올린다(`OGA_GAIN`)."""
     mid = a.mean(axis=1) if a.ndim > 1 else a
     rms = np.sqrt((mid ** 2).mean())
-    return limit(a * (10 ** (ACOUSTIC_RMS / 20) / rms))
+    return limit(a * (10 ** ((ACOUSTIC_RMS + extra_db) / 20) / rms))
 
 
 def make_music(chip, acoustic):
@@ -267,7 +270,7 @@ def make_oga(oga, only=()):
             if name in OGA_CUT:
                 end, out = OGA_CUT[name]
                 a = fade_edges(a[: int(SR * end)], 0, out * 1000)
-            encode_music(name, acoustic_level(a), f)
+            encode_music(name, acoustic_level(a, OGA_GAIN.get(name, 0.0)), f)
     for name, slug, f, shape in OGA_AMB:
         if not pick(name):
             continue
