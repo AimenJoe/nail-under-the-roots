@@ -503,7 +503,6 @@ pub(super) fn guard_dig(w: &World) -> Option<f32> {
 /// 털리면 빈 자리만, 지켜 내면 통통 뛴다. 바닥 다음, 배우 앞(작고 낮아서 정렬하지 않는다).
 pub(super) fn draw_guard(w: &World) {
     let Some(g) = w.guard.as_ref() else {
-        super::ridge::draw_travelers_rest(w);
         return;
     };
     if crate::lore::site_of(w.adv.region) == Some(crate::atlas::WATER) {

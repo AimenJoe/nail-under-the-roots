@@ -239,9 +239,9 @@ impl World {
 
 /// 줄 한가운데의 짐에 닿는 거리(px): 줄을 타고 지나면 몸이 짐 위를 지난다.
 const PACK_REACH: f32 = 10.0;
-/// 앉아 쉬는 여행자 셋이 고치 자리(`GUARD_MARK`)에서 떨어진 자리.
-const TRAVELER_SEATS: [Vec2; crate::errands::PACK_COUNT] =
-    [vec2(-15.0, 6.0), vec2(0.0, 8.0), vec2(15.0, 6.0)];
+/// 앉아 쉬는 여행자 셋이 고치 자리(`GUARD_MARK`)에서 떨어진 자리 — 지키는 동안 풀려난 이도 여기 앉는다(`render/ridge.rs draw_cocoons`).
+pub const TRAVELER_SEATS: [Vec2; crate::errands::PACK_COUNT] =
+    [vec2(-19.0, 6.0), vec2(0.0, 9.0), vec2(19.0, 6.0)];
 
 impl World {
     /// 풀린 뒤(`caught` 끝, 0433) 고치 자리에 앉아 쉬는 여행자 셋의 자리 — 그림도 짐 건네기(0470)도 여기서 읽는다.

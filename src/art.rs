@@ -64,6 +64,9 @@ pub struct Art {
     /// 햇볕 언덕의 것(`hill.png`, 0359) — 전역 칸(`HILL`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub hill: Option<Texture2D>,
+    /// 바람 너머의 것(`beyond.png`, M8) — 전역 칸(`BEYOND`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub beyond: Option<Texture2D>,
     /// 물가 숲의 것(`water.png`, M5) — 전역 칸(`WATER`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub water: Option<Texture2D>,
@@ -354,6 +357,29 @@ pub const CAMP_SIZE: [(f32, f32); 5] = [
     (30.0, 19.0),
 ];
 
+/// 바람 너머의 것(M8, `assets/art/beyond.png`, `tools/art/beyond_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다. 줄에 걸린 여행자
+/// 셋(0433 — 겨울잠쥐·고슴도치·밭쥐): 여행자 `k`의 칸 = `k * 3` + 몸짓(`BEYOND_CAUGHT` 줄에 감겨 매달림 · `BEYOND_STAND` 섬 ·
+/// `BEYOND_SIT` 앉아 쉼).
+pub const BEYOND_CELL: f32 = 32.0;
+pub const BEYOND_CAUGHT: u32 = 0;
+pub const BEYOND_STAND: u32 = 1;
+pub const BEYOND_SIT: u32 = 2;
+/// 여행자 `k`의 몸짓 `pose`(`BEYOND_*`) 칸.
+pub const fn traveler_cell(k: usize, pose: u32) -> u32 {
+    k as u32 * 3 + pose
+}
+/// 칸마다 그림의 너비·키(외곽선 포함). `beyond_cells_match_the_sheet`가 시트와 견준다 — 매달린 칸의 머리 자리·그림자에 쓴다.
+pub const BEYOND_SIZE: [(f32, f32); 9] = [
+    (18.0, 24.0),
+    (20.0, 19.0),
+    (20.0, 18.0),
+    (18.0, 20.0),
+    (18.0, 19.0),
+    (18.0, 17.0),
+    (16.0, 23.0),
+    (19.0, 19.0),
+    (19.0, 18.0),
+];
 /// 햇볕 언덕의 남은 코드 그림(0359, `assets/art/hill.png`, `tools/art/hill_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const HILL_CELL: f32 = 32.0;
 /// 어린 들쥐(갇힌 무리) — 앉음·웅크림·걷기 둘.
@@ -628,6 +654,8 @@ thread_local! {
     static CAMP: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 햇볕 언덕의 것 그림의 약한 손잡이(주인은 `Art::hill`).
     static HILL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 바람 너머의 것 그림의 약한 손잡이(주인은 `Art::beyond`).
+    static BEYOND: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static WATER: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 물가 숲에 남은 것 그림의 약한 손잡이(주인은 `Art::water2`).
     static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
@@ -694,6 +722,34 @@ pub fn draw_camp_art(frame: u32, feet: Vec2) -> bool {
                     CAMP_CELL,
                     CAMP_CELL,
                 ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 바람 너머의 것 한 칸(`traveler_cell`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. 없으면 false — 부르는 쪽이
+/// 코드 그림으로.
+pub fn draw_beyond_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    BEYOND.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - BEYOND_CELL / 2.0).round(),
+            (feet.y - (BEYOND_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * BEYOND_CELL,
+                    0.0,
+                    BEYOND_CELL,
+                    BEYOND_CELL,
+                ))),
+                flip_x: flip,
                 ..Default::default()
             },
         );
@@ -1323,6 +1379,10 @@ pub const BIG_MORE: u32 = BIG_ONLY + 2 * CRITTER_ROWS;
 /// 윗마을 사람 넷(2장 수관 마을 C-2, 0406, `neighbors_ai.py` → `upper_fix.png`·`upper_cut.png`·`upper_path.png`·
 /// `upper_kid.png` 32칸 — 칸 0·1 서기, 4·5 말하기): `lore::Folk::Upper` 번호 차례(고치자 · 끊자 · 새 길 · 아이).
 pub const UPPER_ROWS: [u32; 4] = [BIG_MORE, BIG_MORE + 1, BIG_MORE + 2, BIG_MORE + 3];
+/// 2장 바람 너머 잡몹(0433·0434, `mobs_ai.py` → `spiderling.png`·`ropekeeper.png` 24칸): 새끼 거미(칸 8 = 실에 거꾸로
+/// 매달림 — 떨어져 내려오는 동안)·줄지기 거미(등에 줄 타래, 칸 8 = 제 줄에 감김 — 받아쳐 되감긴 동안).
+pub const SPIDERLING_ROW: u32 = BIG_MORE + 4;
+pub const ROPEKEEPER_ROW: u32 = BIG_MORE + 5;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1361,6 +1421,7 @@ impl Art {
                 "art/den.png",
                 "art/camp.png",
                 "art/hill.png",
+                "art/beyond.png",
                 "art/water.png",
                 "art/water2.png",
                 "art/canopy.png",
@@ -1465,6 +1526,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         HILL.with(|c| *c.borrow_mut() = hill.as_ref().map(|t| t.weak_clone()));
+        let beyond = crate::loading::texture("art/beyond.png").await.ok();
+        if let Some(h) = &beyond {
+            h.set_filter(FilterMode::Nearest);
+        }
+        BEYOND.with(|c| *c.borrow_mut() = beyond.as_ref().map(|t| t.weak_clone()));
         let water = crate::loading::texture("art/water.png").await.ok();
         if let Some(h) = &water {
             h.set_filter(FilterMode::Nearest);
@@ -1600,6 +1666,7 @@ impl Art {
             den,
             camp,
             hill,
+            beyond,
             water,
             water2,
             canopy,
@@ -1774,7 +1841,7 @@ pub mod frame {
     pub const MANTIS_SLASH2: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 42] = [
+pub const BIG_SHEETS: [BigSheet; 44] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -2170,6 +2237,25 @@ pub const BIG_SHEETS: [BigSheet; 42] = [
         walk4: 0,
         run4: 0,
         foot: 30.0,
+    },
+    // 2장 바람 너머 잡몹(0433·0434): 언덕 잡몹과 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/spiderling.png",
+        back: SPIDERLING_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/ropekeeper.png",
+        back: ROPEKEEPER_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
     },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
@@ -2671,6 +2757,32 @@ mod tests {
         let n = HILL_SIZE.len() as u32;
         assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
         for (f, (w, h)) in HILL_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 바람 너머의 것 시트(`beyond.png`): 아홉 칸(여행자 셋 × 몸짓 셋), 모두 칸 맨 아랫줄에 앉고 너비·키가 `BEYOND_SIZE` 그대로.
+    #[test]
+    fn beyond_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/beyond.png"), None).unwrap();
+        let cell = BEYOND_CELL as u32;
+        let n = BEYOND_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        assert_eq!(
+            traveler_cell(crate::errands::PACK_COUNT - 1, BEYOND_SIT) + 1,
+            n
+        );
+        for (f, (w, h)) in BEYOND_SIZE.iter().enumerate() {
             let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
             let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();

@@ -812,17 +812,13 @@ impl Renderer {
     }
 
     /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 그림을 기다리는 주인 둘(토리·조청 할배)은 싸움과 같은 코드 그림으로 —
-    /// 빌려 둔 시트 줄(까치·거미)을 보이면 다른 이웃이 된다. 줄지기 거미는 시트 위에 등의 타래. 그 밖은 `false`(시트로 그린다).
+    /// 빌려 둔 시트 줄(까치·거미)을 보이면 다른 이웃이 된다. 그 밖은 `false`(시트로 그린다).
     pub fn draw_dex_stand_in(&self, ui: &Ui, r: Rect, kind: crate::enemy::Kind) -> bool {
         use crate::enemy::{Enemy, Kind};
         // 몸이 차지하는 칸(발 자리 기준): 가운데에 맞추고, 칸을 넘으면 점이 고른 배율까지 줄인다.
         let body = match kind {
             Kind::Jay => Rect::new(-9.0, -13.0, 20.0, 17.0),
             Kind::Warden => Rect::new(-20.0, -22.0, 40.0, 28.0),
-            Kind::Ropekeeper => {
-                self.draw_critter(ui, r, kind.species().sheet_row, 0);
-                Rect::new(-8.0, -8.0, 16.0, 16.0)
-            }
             _ => return false,
         };
         let fit = (r.w / body.w).min(r.h / body.h).min(2.0);
@@ -843,8 +839,7 @@ impl Renderer {
                 e.spent = true;
                 jay::draw_jay(&e, Vec2::ZERO, 0.0);
             }
-            Kind::Warden => warden::draw_warden(&e, Vec2::ZERO, 0.0),
-            _ => ridge::draw_keeper_rope(Vec2::ZERO, 6.0, false),
+            _ => warden::draw_warden(&e, Vec2::ZERO, 0.0),
         }
         let gl = unsafe { get_internal_gl() };
         gl.quad_gl.pop_model_matrix();

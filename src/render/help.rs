@@ -2580,7 +2580,6 @@ fn pic_ropekeeper(c: PicCtx) {
             true,
             WHITE,
         );
-        super::ridge::draw_keeper_rope(keeper, 6.0, false);
         if len > 0.0 {
             super::ridge::draw_shot_rope(from, dir, len);
         }
@@ -2593,7 +2592,6 @@ fn pic_ropekeeper(c: PicCtx) {
         let out = ((ph - 2.2) / 0.35).min(1.0);
         let len = span * out;
         critter(art, Kind::Ropekeeper, F::STRIKE, keeper, true, WHITE);
-        super::ridge::draw_keeper_rope(keeper, 6.0, false);
         super::ridge::draw_shot_rope(from, dir, len);
         let swing = ph >= 2.5;
         nail(
@@ -2612,8 +2610,7 @@ fn pic_ropekeeper(c: PicCtx) {
         // 제 줄에 감긴 거미 — 다가가 친다.
         let k = ((ph - 3.0) / 0.8).clamp(0.0, 1.0);
         let at = me.lerp(keeper - vec2(16.0, 0.0), k);
-        critter(art, Kind::Ropekeeper, F::IDLE, keeper, true, WHITE);
-        super::ridge::draw_keeper_rope(keeper, 6.0, true);
+        critter(art, Kind::Ropekeeper, F::SPECIAL, keeper, true, WHITE);
         let walk = 2 + ((time * 10.0) as u32) % 4;
         let hit = ph > 4.1;
         nail(

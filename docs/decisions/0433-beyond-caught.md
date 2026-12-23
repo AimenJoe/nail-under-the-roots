@@ -11,6 +11,7 @@
 | 지키기 | 버팀 4, 42초를 다 버텨야 끝난다(`whole` — 배·바구니와 같은 "푸는 동안" 지키기). 14초마다 고치 하나가 풀려 밑에 앉는다(`Guard::freed`) — 끝나면 셋 다 | `wild::Guard::caught`·`freed` · `tuning::CAUGHT_*` |
 | 새끼 거미 | `Kind::Spiderling` — 체력 1, 개미와 같은 돌진(예고 0.3초), 조금 빠르고(58) 작다. 물결 4·5·6마리(털기 2·2·3), 위에서 떨어져 들어온다(`Entry::Drop` — "줄을 타고 내려온다"). 고치에 닿은 털기는 다시 감는다(버팀 −1) | `species::SPIDERLING` · `world/wild.rs guard_tick` |
 | 그림(대역) | 말뚝 둘 사이 꼰 줄에 매달린 고치 셋 — 위아래가 가는 실패 꼴·비스듬한 감개 띠·빼꼼 나온 얼굴(여행자마다 털빛), 다시 감길수록 줄에 엉킨 가닥, 막 감긴 동안 떨린다. 풀리면 고치 밑에 둥근 몸·머리·귀(고슴도치는 가시)의 여행자가 앉는다. 다 끝난 뒤에도 그 자리에 셋이 앉아 있다(`gather`가 데려갈 때까지). 새끼 거미 몸은 작은 거미 시트 | `render/ridge.rs draw_cocoons`·`draw_travelers_rest`·`traveler_fur` |
+| 그림(2026-12-23 받음) | 새끼 거미는 시트 `spiderling.png`(`mobs_ai.py` — 몸 8px: 더 작게는 다리가 뭉개진다, 내려오는 동안은 실에 매달린 아홉째 칸 + 위로 이어진 실 한 가닥). 여행자 셋은 `beyond.png`(`beyond_ai.py`, 원본 `travelers_v1.png` 3×3) — 걸린 동안은 고치 대신 줄에 감겨 매달린 몸, 풀리면 앉은 몸, 짐을 돌려받으면(0470) 선 몸. 풀린 뒤의 셋은 정렬 그리기(`Drawable::Traveler` — 키 18px라 뒤로 지나는 몸을 가려야 한다), 자리는 `TRAVELER_SEATS`(몸이 넓어 간격 15 → 19). 고치·둥근 몸 코드 그림은 시트가 없을 때의 대역으로 남긴다 | `tools/art/beyond_ai.py` · `art::traveler_cell`·`BEYOND_SIZE` · `render/ridge.rs draw_cocoons`·`draw_traveler` · `render/sorted.rs` |
 | 장면 | B-2: 카메라가 고치로 → 여행자·나일·여행자 → "나일이 줄을 풀기 시작한다…" → 포포 "푸는 동안만 버텨!" → 돌아온다. 끝: 카메라가 고치로 → "셋이 다 풀려났다." → 대본 그대로 셋 | `cutscene/beyond.rs caught`·`freed` |
 | 화자 | `Speaker::Traveler(k)`(0 겨울잠쥐·1 고슴도치·2 밭쥐) — 이름 "걸려 있던 여행자", 초상화 전엔 털빛 네모 | `cutscene.rs` |
 

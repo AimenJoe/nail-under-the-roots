@@ -287,7 +287,8 @@ pub fn traveler_fur(k: u8) -> Color {
 
 /// 줄에 걸린 것들(`caught`, 0433): 지킬 것 자리 위에 말뚝 둘 사이로 걸친 줄, 거기 매달린 고치 셋.
 /// 시간이 셋으로 나뉠 때마다 하나씩 풀려(`Guard::freed`) 고치 밑에 여행자가 앉는다. 새끼 거미가 닿아
-/// 다시 감으면(버팀이 줄면) 줄에 거미줄 가닥이 늘고, 막 감긴 동안(`shaken`) 고치가 떤다. 그림이 오기 전의 코드 그림.
+/// 다시 감으면(버팀이 줄면) 줄에 거미줄 가닥이 늘고, 막 감긴 동안(`shaken`) 고치가 떤다. 걸린 몸·앉은 몸은 받은 그림
+/// (`beyond.png` — 줄에 감겨 매달린 칸 · 앉아 쉬는 칸), 시트가 없을 때만 코드 그림(고치·`draw_sitting`의 대역).
 pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
     const XS: [f32; 3] = [-17.0, 0.0, 17.0];
     let c = g.at.round();
@@ -327,16 +328,23 @@ pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
         if i < freed {
             // 끊긴 실 한 토막 + 밑에 앉은 여행자.
             draw_rectangle(x, hang + 1.0, 1.0, 3.0, SILK_LO);
-            draw_sitting(x, c.y + 6.0, i, w.time);
+            let seat = c + crate::world::TRAVELER_SEATS[i];
+            draw_sitting(seat.x, seat.y, i, w.time, false);
             continue;
         }
         let sway = ((w.time * 1.6 + i as f32 * 2.1).sin() * 1.0).round() + shake;
         let cx = x + sway;
         // 매단 실.
         draw_rectangle(x, hang + 1.0, 1.0, 4.0, SILK_LO);
+        // 받은 그림: 줄에 감겨 매달린 몸 — 머리 꼭대기를 실 끝에 맞춘다(칸은 바닥에 앉아 있으니 그림의 키만큼 내린다).
+        let cell = crate::art::traveler_cell(i, crate::art::BEYOND_CAUGHT);
+        let tall = crate::art::BEYOND_SIZE[cell as usize].1;
+        draw_ellipse(cx, c.y + 6.0, 5.0, 2.0, 0.0, SILK_SHADOW);
+        if crate::art::draw_beyond_art(cell, vec2(cx, hang + 4.0 + tall), i == 2, WHITE) {
+            continue;
+        }
         // 고치: 위아래가 가는 실패 꼴 — 줄마다 너비를 재서 테두리 → 몸 → 오른쪽 그늘, 비스듬히 감은 띠, 땅에 그림자.
         let (cy, hw, hh) = (hang + 16.0, 5.0, 11.0);
-        draw_ellipse(cx, c.y + 6.0, 5.0, 2.0, 0.0, SILK_SHADOW);
         let rows = (hh * 2.0) as i32;
         for r in 0..rows {
             let t = (r as f32 + 0.5) / rows as f32;
@@ -368,14 +376,33 @@ pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
     }
 }
 
-/// 풀려난 여행자 하나(코드 그림 대역): 둥근 몸 위에 둥근 머리, 귀 둘(고슴도치는 등 가시), 밝은 배와 주둥이,
-/// 숨 쉬듯 한 점 오르내린다. `x`·`y` = 발밑 가운데.
-fn draw_sitting(x: f32, y: f32, i: usize, time: f32) {
+/// 풀려난 여행자 하나: 받은 그림(`beyond.png`)의 앉아 쉬는 칸 — 짐을 돌려받았으면(`stood`, 0470) 일어선 칸(짐을 멘 몸이
+/// 한 점 들썩인다). 오른쪽 끝 사람은 가운데를 보게 뒤집는다. 시트가 없으면 코드 그림 대역: 둥근 몸 위에 둥근 머리, 귀 둘
+/// (고슴도치는 등 가시), 밝은 배와 주둥이, 숨 쉬듯 한 점 오르내린다. `x`·`y` = 발밑 가운데.
+fn draw_sitting(x: f32, y: f32, i: usize, time: f32, stood: bool) {
+    draw_ellipse(x.round(), y.round(), 6.0, 2.0, 0.0, SILK_SHADOW);
+    draw_traveler(vec2(x, y), i, time, stood);
+}
+
+/// 여행자 하나의 몸(발밑 그림자 없이 — 정렬 그리기 `Drawable::Traveler`와 `draw_sitting`이 같이 쓴다).
+pub(super) fn draw_traveler(feet: Vec2, i: usize, time: f32, stood: bool) {
     let (fur, dark) = (TRAVELER[i], TRAVELER_DARK[i]);
     let belly = BELLY[i];
     let bob = ((time * 2.4 + i as f32).sin() * 0.6).round();
-    let (x, y) = (x.round(), y.round());
-    draw_ellipse(x, y, 6.0, 2.0, 0.0, SILK_SHADOW);
+    let (x, y) = (feet.x.round(), feet.y.round());
+    let (pose, lift) = if stood {
+        (crate::art::BEYOND_STAND, bob.max(0.0))
+    } else {
+        (crate::art::BEYOND_SIT, 0.0)
+    };
+    if crate::art::draw_beyond_art(
+        crate::art::traveler_cell(i, pose),
+        vec2(x, y + 1.0 - lift),
+        i == 2,
+        WHITE,
+    ) {
+        return;
+    }
     let y = y - bob;
     if i == 1 {
         // 고슴도치: 몸 둘레의 가시(머리 뒤 · 등).
@@ -413,13 +440,6 @@ fn blob(x: f32, cy: f32, hw: f32, hh: f32, fill: Color, edge: Color) {
         if r > 0 && r < rows - 1 {
             draw_rectangle(x - half, y, half * 2.0, 1.0, fill);
         }
-    }
-}
-
-/// 풀린 뒤(`caught` 끝, 0433): 지킬 것이 걷힌 자리에 여행자 셋이 앉아 쉰다(`World::travelers_here`).
-pub(super) fn draw_travelers_rest(w: &World) {
-    for (i, at) in w.travelers_here().into_iter().flatten().enumerate() {
-        draw_sitting(at.x, at.y, i, w.time);
     }
 }
 
@@ -557,36 +577,6 @@ pub(super) fn draw_shot_rope(start: Vec2, dir: Vec2, len: f32) {
         let c = if dy < 0.0 { ROPE_HI } else { ROPE_LO };
         draw_rectangle(tip.x + dx, tip.y + dy, 1.0, 1.0, c);
     }
-}
-
-/// 줄지기 거미의 표시(작은 거미 그림 위에): 등에 감은 줄 타래 — 받아쳐 제 줄에 감긴 동안(`Stunned`)은 몸을 두른 줄 두 가닥.
-pub(super) fn draw_keeper_rope(pos: Vec2, r: f32, wound: bool) {
-    let c = pos.round();
-    if wound {
-        let w = (r * 2.0 + 2.0) as i32;
-        for (row, hi) in [(-2.0, true), (1.0, false)] {
-            let y = c.y + row;
-            for i in 0..w {
-                let x = c.x - (w / 2) as f32 + i as f32;
-                let col = if i % 3 == 0 {
-                    ROPE_TWIST
-                } else if hi {
-                    ROPE_HI
-                } else {
-                    ROPE
-                };
-                draw_rectangle(x, y, 1.0, 1.0, col);
-            }
-        }
-        return;
-    }
-    // 등의 타래: 동그란 테 셋을 겹친 작은 덩이.
-    let (x, y) = (c.x - 2.0, c.y - r - 1.0);
-    draw_rectangle(x, y, 5.0, 3.0, ROPE_LO);
-    draw_rectangle(x + 1.0, y - 1.0, 3.0, 1.0, ROPE_HI);
-    draw_rectangle(x, y, 5.0, 1.0, ROPE_HI);
-    draw_rectangle(x + 1.0, y + 1.0, 3.0, 1.0, ROPE);
-    draw_rectangle(x + 2.0, y + 1.0, 1.0, 1.0, ROPE_TWIST);
 }
 
 /// 줄에 발이 묶인 플레이어: 발목을 감은 줄 두 바퀴와 늘어진 끝.

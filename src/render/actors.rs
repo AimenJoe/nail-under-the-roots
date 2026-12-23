@@ -1942,8 +1942,37 @@ pub(super) fn draw_enemy(
             frame = F::MANTIS_SLASH2;
         }
     }
-    // 뒤집힘 칸이 없는 적(줄 당기기로 뒤집힌 것 — 0408)·송충이(특수 칸이 늘어진 칸이다)는 맞음 칸으로 버둥댄다.
-    let own_down = special && e.kind != crate::enemy::Kind::Caterpillar;
+    // 바람 너머 잡몹(0433·0434): 줄지기 거미는 받아쳐 제 줄에 감긴 동안 감긴 칸, 새끼 거미는 줄을 타고 내려오는 동안
+    // 거꾸로 매달린 칸 + 위로 뻗은 실 한 가닥(내려앉을수록 옅어진다).
+    if special
+        && e.kind == crate::enemy::Kind::Ropekeeper
+        && matches!(e.state, enemy::State::Stunned { .. })
+    {
+        frame = F::SPECIAL;
+    }
+    if special && e.kind == crate::enemy::Kind::Spiderling {
+        if let Some((enemy::Entry::Drop, k)) = e.arriving() {
+            frame = F::SPECIAL;
+            if marks {
+                draw_rectangle(
+                    pos.x.round(),
+                    pos.y - 10.0 - 120.0,
+                    1.0,
+                    120.0,
+                    Color::new(0.96, 0.93, 0.82, 0.85 * (1.0 - k)),
+                );
+            }
+        }
+    }
+    // 뒤집힘 칸이 없는 적(줄 당기기로 뒤집힌 것 — 0408)·송충이와 바람 너머의 거미 둘(특수 칸이 늘어진·매달린·감긴 칸이다)은
+    // 맞음 칸으로 버둥댄다.
+    let own_down = special
+        && !matches!(
+            e.kind,
+            crate::enemy::Kind::Caterpillar
+                | crate::enemy::Kind::Spiderling
+                | crate::enemy::Kind::Ropekeeper
+        );
     if !own_down && !diver && matches!(e.state, enemy::State::Down { .. }) {
         frame = F::HURT;
         pos.x += if ((time * 16.0) as i32) % 2 == 0 {

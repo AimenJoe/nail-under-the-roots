@@ -944,7 +944,7 @@ pub static MANTIS: Species = Species {
 };
 
 /// 새끼 거미(2장 바람 너머, 0433 · `regions.md` "새끼 거미 — 체력 1, 줄을 타고 내려온다. 털기"): 개미처럼 가볍고 빠르다 —
-/// 떼로 와서 걸린 것들의 줄을 다시 감는다. 그림(`spiderling_v1.png`)이 오기 전에는 작은 거미 시트가 대역.
+/// 떼로 와서 걸린 것들의 줄을 다시 감는다. 그림은 `spiderling.png`(털공 하나에 눈 — 칸 8은 실에 매달린 몸).
 pub static SPIDERLING: Species = Species {
     name: |s| s.mob_spiderling,
     lore: |s| s.mob_spiderling_lore,
@@ -962,14 +962,14 @@ pub static SPIDERLING: Species = Species {
     glowbugs: (1, 1),
     seed_chance: 0.02,
     color: Color::new(0.86, 0.62, 0.28, 1.0),
-    sheet_row: crate::art::SPIDER_ROW,
+    sheet_row: crate::art::SPIDERLING_ROW,
     ..BASE
 };
 
 /// 줄지기 거미(2장 바람 너머 정예, 0434 · `regions.md` "줄지기 거미 — 체력 5, 줄을 쏘아 3초 묶는다(띠 — 받아치면 되감긴다)"):
 /// 두꺼비 혀의 손(`Behavior::Tongue` — 거리 두기 → 겨눔 띠 → 곧게 뻗는 줄)을 더 멀리(`ROPE_REACH`), 맞으면 다치지 않고
-/// 발이 묶인다(`Player::bound`). 받아치면 줄이 되감겨 제가 묶인다(`ROPE_SELF_BIND` 멈칫). 그림(`ropekeeper_v1.png`) 전엔
-/// 작은 거미 시트 + 등에 감은 줄(코드 그림).
+/// 발이 묶인다(`Player::bound`). 받아치면 줄이 되감겨 제가 묶인다(`ROPE_SELF_BIND` 멈칫). 그림은
+/// `ropekeeper.png`(등의 줄 타래까지 시트에 — 칸 8은 제 줄에 감긴 몸).
 /// 조청 할배(2장 바람 너머의 주인, 0437 — `regions.md` "체력 56"): 무겁고 느리다 — 가운데 섬을 떠나지 않는다(`WARDEN_LEASH`).
 /// 그림은 받기 전이라 코드 그림(`render/warden.rs draw_warden`) — 시트 줄은 거미의 것을 빌려 두되 그리지 않는다.
 pub static WARDEN: Species = Species {
@@ -1015,7 +1015,7 @@ pub static ROPEKEEPER: Species = Species {
     glowbugs: (3, 4),
     seed_chance: 0.15,
     color: Color::new(0.86, 0.62, 0.28, 1.0),
-    sheet_row: crate::art::SPIDER_ROW,
+    sheet_row: crate::art::ROPEKEEPER_ROW,
     ..BASE
 };
 

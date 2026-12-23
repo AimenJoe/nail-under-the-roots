@@ -69,6 +69,9 @@ pub(super) enum Drawable {
     StonePillar(Vec2),
     /// 수관 마을의 선 것(M6 — `canopy.png` 칸, 발 자리): 연결 자리 말뚝·옛 승강대 틀.
     CanopyThing(u32, Vec2),
+    /// 풀려나 쉬는 여행자(0433 — `World::travelers_here`): 차례, 발 자리, 짐을 돌려받아 일어섰나(0470). 몸이 커서
+    /// (받은 그림 18px쯤) 뒤로 지나는 몸을 가린다.
+    Traveler(usize, Vec2, bool),
     /// 윗마을 아이의 그림(0454): 그린 것, 발 자리.
     KidPicture(crate::errands::KidGift, Vec2),
     /// 2장 사람 곁의 등불(0472): 발 자리, 밝힌 수(0 = 빈 등불).
@@ -281,6 +284,15 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
         list.push((q.y + 6.0, Drawable::Helper));
         if ground {
             draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
+        }
+    }
+    if w.guard.is_none() {
+        for (i, at) in w.travelers_here().into_iter().flatten().enumerate() {
+            let stood = w.adv.lore.packs() & (1 << i) != 0;
+            list.push((at.y, Drawable::Traveler(i, at, stood)));
+            if ground {
+                draw_ellipse(at.x, at.y, 6.0, 2.0, 0.0, SHADOW_SOFT);
+            }
         }
     }
     if let Some(at) = w.board_here() {
@@ -747,14 +759,6 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 w.juice.feel.hitstop,
                 crate::world::in_pollen(&w.hazards.pollen, e.pos),
             );
-            if e.kind == crate::enemy::Kind::Ropekeeper && e.hp > 0 && !super::shadow::shadow_pass()
-            {
-                super::ridge::draw_keeper_rope(
-                    lerp(e.prev_pos, e.pos, alpha),
-                    e.radius(),
-                    matches!(e.state, crate::enemy::State::Stunned { .. }),
-                );
-            }
         }
         Drawable::Projectile(i) => draw_projectile(&w.projectiles[i], alpha),
         Drawable::Shot(i) => draw_shot(&w.toss.shots[i], alpha),
@@ -854,6 +858,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::StonePillar(at) => crate::render::wild::draw_pillar(w, at),
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::KidPicture(g, feet) => super::canopy::draw_kid_picture(g, feet),
+        Drawable::Traveler(i, feet, stood) => super::ridge::draw_traveler(feet, i, w.time, stood),
         // 그림자 패스에는 넣지 않는다(마을의 이웃 등불과 같게 — 빛이 그림자를 드리우면 안 된다).
         Drawable::RoadLamp(at, lit) => {
             if !shadow_pass() {
@@ -1192,6 +1197,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::StonePillar(at)
         | Drawable::CanopyThing(_, at)
         | Drawable::KidPicture(_, at)
+        | Drawable::Traveler(_, at, _)
         | Drawable::RoadLamp(at, _)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)
