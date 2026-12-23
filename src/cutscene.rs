@@ -1347,8 +1347,8 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         Speaker::Hami => hidden(i18n::s().name_hami, Portrait::HAMI, HAMI_FUR),
         Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
         Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
-        Speaker::Tori => story_actor(i18n::s().name_tori, JAY_BUFF),
-        Speaker::Warden => story_actor(i18n::s().name_warden, WARDEN_AMBER),
+        Speaker::Tori => hidden(i18n::s().name_tori, Portrait::TORI, JAY_BUFF),
+        Speaker::Warden => hidden(i18n::s().name_warden, Portrait::WARDEN, WARDEN_AMBER),
         Speaker::Traveler(k) => {
             story_actor(i18n::s().name_traveler, crate::render::traveler_fur(k))
         }

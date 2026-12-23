@@ -1,12 +1,13 @@
-//! 어치 토리의 싸움터 그림(0423 — 코드 대역): 묻을 자리·묻힌 도토리·덩굴 벽·싹(정렬 그리기), 떨어지는 도토리, 어치의 몸.
+//! 어치 토리의 싸움터 그림(0423): 묻을 자리·묻힌 도토리·덩굴 벽·싹(정렬 그리기), 떨어지는 도토리, 어치의 몸.
 //!
-//! 토리 그림(`jay_v1`·`jay_v1b`·시트·초상화)은 받는 중이다 — 오면 `draw_jay`를 시트 칸 고르기로 바꾼다(까치 `mari.png`처럼
-//! `art::BIG_SHEETS` 한 줄 + `species::JAY.sheet_row`). 덩굴 벽은 정원의 덩굴 벽 그림을 그대로 빌린다(`vines::draw_vine_wall`).
+//! 토리의 몸은 받은 시트 `jay.png`(0485 — `art::JAY_ROW`, 칸 `frame::JAY_*`)에서 `draw_jay`가 칸을 고른다. 그림 파일이 없을
+//! 때만 옛 코드 그림(`draw_jay_code`). 덩굴 벽은 정원의 덩굴 벽 그림을 그대로 빌린다(`vines::draw_vine_wall`).
 
 use macroquad::prelude::*;
 
 use super::actors::OUTLINE;
 use super::shadow::shadow_pass;
+use crate::art::{self, Art};
 use crate::enemy::{self, Enemy};
 use crate::tuning as t;
 use crate::world::World;
@@ -171,8 +172,90 @@ pub(super) fn draw_acorn_tells(w: &World) {
     }
 }
 
-/// 어치 토리의 몸(코드 대역). `pos`는 발 자리(날 때의 높이는 여기서 뺀다).
-pub(super) fn draw_jay(e: &Enemy, pos: Vec2, time: f32) {
+/// 어치 토리의 몸. `pos`는 몸 한가운데(날 때의 높이는 여기서 뺀다) — 시트(`jay.png`, 0485)가 있으면 칸을 고르고, 없으면
+/// 옛 코드 그림.
+///
+/// 칸: 날면 날개 위 ↔ 아래를 오가고(활강 채비는 날개를 든 채 떨고, 활강은 납작하게, 도토리를 떨굴 땐 떨구는 칸), 가림막에
+/// 매달리면 줄을 당기고, 묻거나 들여다보러 내려앉으면 깡충 ↔ 서기로 쪼고, 받아쳐 구르면(`Enemy::rolled`) 벌러덩. 물러나
+/// 가지에 앉으면 웅크린 칸 — 줄을 세다 가끔(고개를 두 번 돌릴 때마다 한 번) 한 날개로 가리킨다.
+pub(super) fn draw_jay(art: Option<&Art>, e: &Enemy, pos: Vec2, time: f32) {
+    use crate::art::frame as F;
+    use enemy::State as S;
+    let Some(a) = art.filter(|a| a.critter_is_big(art::JAY_ROW)) else {
+        draw_jay_code(e, pos, time);
+        return;
+    };
+    let flying = e.flying();
+    let lift = if flying {
+        let low = matches!(e.state, S::Charge { .. });
+        (if low { 4.0 } else { 12.0 }) + (time * 5.0 + e.pos.x * 0.02).sin()
+    } else {
+        0.0
+    };
+    let mut feet = vec2(pos.x.round(), (pos.y + e.radius() - lift).round());
+    if flying && !shadow_pass() {
+        draw_ellipse(
+            pos.x.round(),
+            (pos.y + e.radius()).round(),
+            8.0,
+            2.5,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.25),
+        );
+    }
+    let shake = |hz: f32| {
+        if ((time * hz) as i32) % 2 == 0 {
+            1.0
+        } else {
+            -1.0
+        }
+    };
+    let flap = if ((time * 9.0 + e.pos.x * 0.03) as u32).is_multiple_of(2) {
+        F::JAY_UP
+    } else {
+        F::JAY_FLY
+    };
+    let frame = match e.state {
+        _ if e.spent => {
+            let k = (time / (2.0 * t::TORI_COUNT_TURN)).fract();
+            if (0.62..0.8).contains(&k) {
+                F::JAY_CALL
+            } else {
+                F::JAY_PERCH
+            }
+        }
+        S::Stunned { .. } => F::HURT,
+        S::Guard { .. } => {
+            feet.x += shake(14.0);
+            F::JAY_PULL
+        }
+        S::Down { .. } if e.rolled => {
+            feet.x += shake(16.0).max(0.0);
+            F::DOWN
+        }
+        S::Down { .. } => F::IDLE + ((time * 5.0) as u32 % 2) * F::WALK,
+        S::Windup { .. } => {
+            feet.x += shake(60.0);
+            F::JAY_UP
+        }
+        S::Charge { .. } => F::STRIKE,
+        S::Howl { .. } => F::JAY_DROP,
+        S::Thump { .. } => {
+            feet.x += shake(30.0);
+            F::JAY_UP
+        }
+        _ if flying => flap,
+        _ => F::IDLE + (time * 2.0) as u32 % 2,
+    };
+    let flash = e.flash > 0.0;
+    let row = art::JAY_ROW + if flash { art::CRITTER_ROWS } else { 0 };
+    if let Some(c) = a.critter(frame, row) {
+        c.draw(feet, Vec2::ONE, e.facing.x < 0.0, WHITE);
+    }
+}
+
+/// 옛 코드 그림(0423 — 시트 파일이 없을 때만). `pos`는 발 자리.
+fn draw_jay_code(e: &Enemy, pos: Vec2, time: f32) {
     use enemy::State as S;
     let flying = e.flying();
     let hurt = e.flash > 0.0;

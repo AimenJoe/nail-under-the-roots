@@ -79,6 +79,12 @@ CHARACTERS = {
     # 그 얼굴이다), 걱정 자리에 둘째 얼굴: 마리 칸 63~65 = 뻔뻔·뻔뻔·뿔남, 모리 칸 66~68 = 값 부르기·값 부르기·삐침.
     'mari': (63, ('cheeky', 'cheeky', 'annoyed'), 1.0, 16),
     'mori': (66, ('sly', 'sly', 'sulk'), 1.0, 16),
+    # 토리(잊힌 정원의 주인 어치, M7 — 0485): 2×2 한 장(`sheets/jay_portraits_v1.png`)을 `split_portraits.py`로 넷으로
+    # (흰 틈 안쪽만) 나눠 `jay_<표정>.png`. 칸 69~72 = 바로잡는 보통·뿌듯함(기쁨 자리)·지침(걱정 자리)·고집(결의 자리).
+    'jay': (69, ('normal', 'proud', 'weary', 'stubborn'), 1.0, 16),
+    # 조청 할배(바람 너머의 주인, 늙은 거미, M8 — 0485): 같은 꼴(`sheets/warden_portraits_v1.png` → `warden_<표정>.png`).
+    # 칸 73~76 = 엄함(보통 자리)·풀림(기쁨 자리 — 싸움이 끝난 뒤의 얼굴)·지침(걱정 자리)·놀람(결의 자리 — 눈이 보인다).
+    'warden': (73, ('stern', 'peace', 'weary', 'startled'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
 CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted', 'pup'}
@@ -87,6 +93,9 @@ CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'cl
 CUT_AT = {'doto': 942, 'doto_tainted': 942, 'clover_tainted': 960}
 # 몸에 둘러싸인 배경 틈을 지울 캐릭터(_clear_holes): 할매 갓·대 사이, 수수 다리 사이.
 HOLES = {'halmae', 'susu'}
+# 몸 밑에 바닥 그림자가 깔린 원본: 그 색(배경과 이어진 것만 지운다)과 허용 거리. 조청 할배는 다리 사이에 그림자 조각이 남았다.
+FLOOR = {'warden': (212, 185, 157)}
+FLOOR_TOL = 14
 # 틀 맞출 때 가슴 아래를 칸 밖으로 보내는 몫(잘린 가슴 = Naïl의 칸 밖으로 나간 앞발과 같은 틀).
 FIT_CUT = 0.02
 # 틀이 1보다 클 때 귀 끝 위에 남길 여백 몫.
@@ -197,14 +206,16 @@ def _bg_color(img):
     return tuple(sum(c[i] for c in keep) // len(keep) for i in range(3))
 
 
-def _character_mask(img, tol=34, from_bottom=True):
+def _character_mask(img, tol=34, from_bottom=True, floor=None):
     """가장자리와 이어진 배경(밝은 베이지)을 빼고, 남은 것 가운데 가장 큰 덩어리(캐릭터)만 참.
     from_bottom: 아래 끝에서도 배경을 번질지. Naïl은 앞발 사이 아래에 갇힌 배경이 있어 켜야 하고,
     모모는 크림색 가슴이 아래 끝에 닿고 배경 베이지와 가까워 켜면 가슴이 통째로 투명해진다(CHEST_AT_BOTTOM)."""
     w, h = img.size
     px = img.load()
     bg = _bg_color(img)
-    near_bg = lambda c: sum((c[i] - bg[i]) ** 2 for i in range(3)) <= tol * tol
+    near = lambda c, to, r: sum((c[i] - to[i]) ** 2 for i in range(3)) <= r * r
+    # floor: 몸 밑에 깔린 바닥 그림자 색(조청 할배 — 다리 사이에 남았다). 배경과 이어진 것만, 좁은 허용으로 같이 지운다.
+    near_bg = lambda c: near(c, bg, tol) or (floor is not None and near(c, floor, FLOOR_TOL))
     is_bg = [[False] * w for _ in range(h)]
     stack = [(x, 0) for x in range(w)] + ([(x, h - 1) for x in range(w)] if from_bottom else [])
     stack += [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
@@ -486,7 +497,7 @@ def character(name):
         if fix:
             fix(img)
         images.append(img)
-        mask = _character_mask(img, from_bottom=name not in CHEST_AT_BOTTOM)
+        mask = _character_mask(img, from_bottom=name not in CHEST_AT_BOTTOM, floor=FLOOR.get(name))
         if name in HOLES:
             _clear_holes(img, mask)
         if name in HALO:

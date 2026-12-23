@@ -11,8 +11,8 @@
 |---|---|---|---|---|
 | 1 | 잡몹 둘 시트(4×2씩): 새끼 거미 · 줄지기 거미 | `sprites/ref/ref_redo_style.png` | `sprites/spiderling_v1.png`·`ropekeeper_v1.png` — **받아 붙임(2026-12-23)** | `mobs_ai.py` `MOBS` 한 줄씩(둘 다 24칸 — 새끼 거미는 몸 8px: 6·7px로는 다리가 뭉개졌다, 줄지기 15px) → `spiderling.png`·`ropekeeper.png`. 아홉째 칸: 새끼 거미 = 실에 매달려 내려옴, 줄지기 = 제 줄에 감김 |
 | 2 | 조청 할배(파수자, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/warden_concepts.png` — **받음(2026-12-23), ③으로 정함** | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) → `sprites/ref/ref_warden_pick.png` |
-| 3 | 고른 안으로 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/warden_v1.png`·`warden_v1b.png`·`sheets/warden.png`·`sheets/warden_portraits_v1.png` | 토리와 같은 길(`mobs_ai.py` 64칸) — 프롬프트는 **2를 받아 고른 뒤** 이 문서 3장에 |
-| 4 | 줄에 걸린 여행자 셋(한 장, 3×3) | `sprites/ref/ref_redo_style.png` | `sprites/travelers_v1.png` — **받아 붙임(2026-12-23)** | `beyond_ai.py` → `beyond.png`(32칸 아홉: 여행자마다 매달림·섬·앉음 — 걷지 않는 사람이라 이웃 표 대신 물건 시트로). 줄에 걸린 동안은 매달린 칸, 풀리면 앉은 칸, 짐을 돌려받으면(0470) 선 칸 |
+| 3 | 고른 안으로 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/warden_v1.png`·`warden_v1b.png`·`sheets/warden.png`·`sheets/warden_portraits_v1.png` — **받아 붙임(2026-12-23, 0485)** | `mobs_ai.py` `warden` → `warden.png` 56칸 열둘(원본이 왼쪽을 봐서 칸마다 뒤집는다) · `split_portraits.py` → `ai_portraits.py` 칸 73~76 — 프롬프트는 이 문서 3장 |
+| 4 | 줄에 걸린 여행자 셋(한 장, 3×3) | `sprites/ref/ref_redo_style.png` | `sprites/travelers_v1.png` — **받아 붙임(2026-12-23)**, 같은 날 매달린 줄·앉은 줄의 짐을 뺀 판으로 바꿈(0485) | `beyond_ai.py` → `beyond.png`(32칸 아홉: 여행자마다 매달림·섬·앉음 — 걷지 않는 사람이라 이웃 표 대신 물건 시트로). 줄에 걸린 동안은 매달린 칸, 풀리면 앉은 칸, 짐을 돌려받으면(0470) 선 칸 |
 | 5 | 바람 너머의 것 — 큰 것 다섯 · 작은 것 여덟 | `sprites/ref/ref_hub_style.png` | `sprites/beyond_big_v1.png`·`beyond_small_v1.png` | 정원 `garden_ai.py`와 같은 틀(`beyond_ai.py`) |
 | 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` | `ai_illust.py` `AI_SCENES` |
 | 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` — **받음(2026-12-17)** | 같음 — `cutscene/beyond.rs bridge_end`의 `Illust::BeyondBridge`(0444) |

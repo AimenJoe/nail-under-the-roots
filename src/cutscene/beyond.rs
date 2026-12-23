@@ -239,13 +239,13 @@ pub fn warden_open(w: &World) -> Cutscene {
 pub fn warden_beat(w: &World, b: crate::adventure::WardenBeat) -> Cutscene {
     use crate::adventure::WardenBeat as B;
     use crate::world::Who;
-    use Face::{Happy as H, Normal as N, Worried as Wo};
+    use Face::{Happy as H, Worried as Wo};
     use Speaker::{Doto, Kongi, Miru, Momo, Popo, Susu, Warden};
     let beats = match b {
         B::Close => vec![s(Warden, Wo, |s| s.warden_close)],
         B::Rise => vec![
             s(Susu, H, |s| s.warden_rise1),
-            s(Warden, Wo, |s| s.warden_rise2),
+            s(Warden, Face::Determined, |s| s.warden_rise2),
             s(Miru, H, |s| s.warden_rise3),
             s(Momo, H, |s| s.warden_momo),
         ],
@@ -258,7 +258,7 @@ pub fn warden_beat(w: &World, b: crate::adventure::WardenBeat) -> Cutscene {
             vec![
                 pan(Some(at), 0.8),
                 n(|s| s.warden_spent_n),
-                s(Warden, N, |s| s.warden_spent),
+                s(Warden, Face::Worried, |s| s.warden_spent),
                 pan(None, 0.6),
             ]
         }
@@ -298,7 +298,7 @@ pub fn warden_end(w: &World) -> Cutscene {
             Beat::Do(Step::Wait(0.6)),
             // 주인의 것(0412): 줄을 걸던 이가 남은 줄을 건넨다 — 줄 타래(0476).
             n(|s| s.warden_skein_n),
-            s(Speaker::Warden, N, |s| s.warden_skein),
+            s(Speaker::Warden, Face::Happy, |s| s.warden_skein),
             Beat::Do(Step::GiveCharm(crate::equipment::ROPE_SKEIN)),
             pan(None, 1.0),
         ],
@@ -347,7 +347,7 @@ pub fn bridge_head(w: &World) -> Cutscene {
             n(|s| s.bridge_n3),
             s(Rami, N, |s| s.bridge_7),
             s(Rami, H, |s| s.bridge_8),
-            s(Warden, N, |s| s.bridge_9),
+            s(Warden, Face::Happy, |s| s.bridge_9),
             s(Rami, H, |s| s.bridge_10),
             pan(None, 0.8),
         ],

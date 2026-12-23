@@ -1607,14 +1607,14 @@ pub(super) fn draw_enemy(
         }
         _ => {}
     }
-    // 조청 할배(0437): 그림을 받는 중 — 코드 대역(`render/warden.rs`).
+    // 조청 할배(0437 · 시트 0485): 꽁무니를 돌려 쏘는 칸·앉은 뒤의 칸 고르기가 제 것이라 따로 그린다(`render/warden.rs`).
     if e.kind == crate::enemy::Kind::Warden {
-        super::warden::draw_warden(e, pos, time);
+        super::warden::draw_warden(art, e, pos, time);
         return;
     }
-    // 어치 토리(0423): 그림을 받는 중 — 코드 대역(`render/jay.rs`).
+    // 어치 토리(0423 · 시트 0485): 날 때의 높이·그림자·칸 고르기가 제 것이라 따로 그린다(`render/jay.rs`).
     if e.kind == crate::enemy::Kind::Jay {
-        super::jay::draw_jay(e, pos, time);
+        super::jay::draw_jay(art, e, pos, time);
         return;
     }
     // 황새: 두두 시트(0338)가 있으면 아래 칸 고르기로, 그림 파일이 없을 때만 코드 그림(`draw_stork`).

@@ -370,15 +370,15 @@ pub const fn traveler_cell(k: usize, pose: u32) -> u32 {
 }
 /// 칸마다 그림의 너비·키(외곽선 포함). `beyond_cells_match_the_sheet`가 시트와 견준다 — 매달린 칸의 머리 자리·그림자에 쓴다.
 pub const BEYOND_SIZE: [(f32, f32); 9] = [
-    (18.0, 24.0),
-    (20.0, 19.0),
+    (15.0, 23.0),
+    (21.0, 19.0),
     (20.0, 18.0),
-    (18.0, 20.0),
-    (18.0, 19.0),
-    (18.0, 17.0),
-    (16.0, 23.0),
+    (16.0, 20.0),
     (19.0, 19.0),
-    (19.0, 18.0),
+    (16.0, 17.0),
+    (13.0, 23.0),
+    (19.0, 19.0),
+    (18.0, 17.0),
 ];
 /// 햇볕 언덕의 남은 코드 그림(0359, `assets/art/hill.png`, `tools/art/hill_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const HILL_CELL: f32 = 32.0;
@@ -1383,6 +1383,12 @@ pub const UPPER_ROWS: [u32; 4] = [BIG_MORE, BIG_MORE + 1, BIG_MORE + 2, BIG_MORE
 /// 매달림 — 떨어져 내려오는 동안)·줄지기 거미(등에 줄 타래, 칸 8 = 제 줄에 감김 — 받아쳐 되감긴 동안).
 pub const SPIDERLING_ROW: u32 = BIG_MORE + 4;
 pub const ROPEKEEPER_ROW: u32 = BIG_MORE + 5;
+/// 토리(2장 잊힌 정원의 주인 어치, 0485, `mobs_ai.py` → `jay.png` 40칸 — 칸 0 서기·1 날숨·2 깡충·4 날개 위(활강 채비)·5 낮은
+/// 활강·6 맞음·7 벌러덩, 8 날개 아래·9 도토리 떨구기·10 줄 당기기·11 웅크려 앉음·12 자리 부르기 `frame::JAY_*`).
+pub const JAY_ROW: u32 = BIG_MORE + 6;
+/// 조청 할배(2장 바람 너머의 주인, 0485, `mobs_ai.py` → `warden.png` 56칸 — 칸 0 서기·1 날숨·2·3 걷기·4 앞다리 들기·5 찍기·
+/// 6 맞음(눈이 보인다)·7 지쳐 앉음, 8 겨누기·9 줄 쏘기(꽁무니에서 뒤로)·10 줄 뜯기·11 매듭 세기 `frame::WARDEN_*`).
+pub const WARDEN_ROW: u32 = BIG_MORE + 7;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1837,11 +1843,25 @@ pub mod frame {
     pub const MAGPIE_CARRY: u32 = 9;
     /// 민달팽이(0422, `slug.png` 칸 8): 끈끈한 자국 웅덩이에 앉음 · 사마귀(`mantis.png` 칸 8·9): 뒷걸음 · 둘째 베기.
     pub const SLUG_PUDDLE: u32 = 8;
+    /// 토리(0485, `jay.png`): 날개 위(= 활강 채비 칸 — 날갯짓은 이 칸과 `JAY_FLY`를 오간다) · 날개 아래 · 도토리 떨구기 ·
+    /// 가림막 줄 당기기 · 가지에 웅크려 앉음 · 자리 부르기(한 날개로 가리킨다).
+    pub const JAY_UP: u32 = 4;
+    pub const JAY_FLY: u32 = 8;
+    pub const JAY_DROP: u32 = 9;
+    pub const JAY_PULL: u32 = 10;
+    pub const JAY_PERCH: u32 = 11;
+    pub const JAY_CALL: u32 = 12;
+    /// 조청 할배(0485, `warden.png`): 겨누기 · 줄 쏘기(둘 다 꽁무니가 겨눈 쪽 — 줄이 꽁무니에서 나간다) · 줄 뜯기(한 다리를
+    /// 뻗는다) · 매듭 세기(풀린 뒤 다리 한끝에 앉아).
+    pub const WARDEN_AIM: u32 = 8;
+    pub const WARDEN_SHOOT: u32 = 9;
+    pub const WARDEN_PLUCK: u32 = 10;
+    pub const WARDEN_PEACE: u32 = 11;
     pub const MANTIS_BACK: u32 = 8;
     pub const MANTIS_SLASH2: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 44] = [
+pub const BIG_SHEETS: [BigSheet; 46] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -2257,6 +2277,26 @@ pub const BIG_SHEETS: [BigSheet; 44] = [
         run4: 0,
         foot: 22.0,
     },
+    // 토리(0485): 외곽선까지 키 32 — 포포보다 조금 크다.
+    BigSheet {
+        file: "art/jay.png",
+        back: JAY_ROW,
+        tainted: None,
+        cell: 40.0,
+        walk4: 0,
+        run4: 0,
+        foot: 38.0,
+    },
+    // 조청 할배(0485): 외곽선까지 키 36·너비 약 43 — 2장에서 가장 큰 몸.
+    BigSheet {
+        file: "art/warden.png",
+        back: WARDEN_ROW,
+        tainted: None,
+        cell: 56.0,
+        walk4: 0,
+        run4: 0,
+        foot: 54.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -2594,6 +2634,16 @@ impl Portrait {
     pub const MORI: Portrait = Portrait {
         first: 66,
         faces: 3,
+    };
+    /// 토리(M7, 0485): 칸 69~72(바로잡는 보통·뿌듯함·지침·고집 — 지침은 걱정 자리, 고집은 결의 자리).
+    pub const TORI: Portrait = Portrait {
+        first: 69,
+        faces: 4,
+    };
+    /// 조청 할배(M8, 0485): 칸 73~76(엄함·풀림·지침·놀람 — 풀림은 기쁨 자리, 놀람은 결의 자리).
+    pub const WARDEN: Portrait = Portrait {
+        first: 73,
+        faces: 4,
     };
 
     pub fn frame(self, face: Face) -> u32 {

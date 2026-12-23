@@ -96,6 +96,7 @@ impl World {
         e.pos = at;
         e.prev_pos = at;
         e.facing = vec2(1.0, 0.0);
+        e.seated = true;
     }
 
     /// 끊기고 걸린 줄대로 허공·줄 칸을 다시 놓는다.

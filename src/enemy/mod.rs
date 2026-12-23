@@ -282,6 +282,12 @@ pub struct Enemy {
     pub asleep: bool,
     /// 2장의 주인이 싸움을 그쳤다(A3 — 죽이지 않는다): 제자리에 주저앉아 움직이지도 맞지도 않는다.
     pub spent: bool,
+    /// 어치(0485): 받아쳐져 바닥을 구르는 중(`JAY_TUMBLE`) — 묻거나 들여다보러 내려앉은 `Down`과 그림이 갈린다. 다음 수를
+    /// 고를 때 걷힌다(`jay_next`). 규칙은 보지 않는다.
+    pub rolled: bool,
+    /// 조청 할배(0485): 풀린 뒤 줄다리 한끝에 앉았다(`World::seat_warden`) — 막 주저앉은 몸과 그림이 갈린다(매듭을 센다).
+    /// 규칙은 보지 않는다.
+    pub seated: bool,
     /// 자다가 깨는 거리. 보통은 `ENEMY_AGGRO_RADIUS`, 2장 들판의 보이는 적은 월드가 틱마다 넣는다(`WILD_WAKE`).
     pub aggro: f32,
     /// 던전 방: 이 시간 동안 제자리(들어온 플레이어가 자리 잡게).
@@ -492,6 +498,8 @@ impl Enemy {
             thorn_cd: 0.0,
             asleep: false,
             spent: false,
+            rolled: false,
+            seated: false,
             aggro: t::ENEMY_AGGRO_RADIUS,
             wake_delay: 0.0,
             entry: Entry::Wake,
@@ -1166,6 +1174,7 @@ impl Enemy {
             && matches!(self.state, State::Charge { .. } | State::Windup { .. })
         {
             self.vel = Vec2::ZERO;
+            self.rolled = true;
             self.state = State::Down {
                 time: t::JAY_TUMBLE,
             };

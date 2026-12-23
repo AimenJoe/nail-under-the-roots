@@ -597,6 +597,7 @@ impl Enemy {
     /// 건너뛴다. 내려앉을 자리(`origin`)도 월드가 적는다 — 반 아래면 싹 튼 자리만(`World::grove_aim`).
     pub(super) fn jay_next(&mut self, dist: f32) -> State {
         let sp = self.sp();
+        self.rolled = false;
         match self.pattern % 6 {
             0 if self.fire_cd <= 0.0 && dist < sp.trigger => {
                 self.pattern += 1;
@@ -633,6 +634,7 @@ impl Enemy {
     pub fn jay_look(&mut self, at: Vec2) {
         self.origin = at;
         self.chain = 2;
+        self.rolled = false;
         self.state = State::Gather { time: 0.0 };
     }
 

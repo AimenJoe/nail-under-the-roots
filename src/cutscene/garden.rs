@@ -11,7 +11,7 @@
 //! - `jay_end`: G-4 — 토리가 물러나 참나무 가지에 앉았다(앱이 `jay`를 끝낸다). 끝에 어치의 푸른 깃(`JAY_FEATHER`).
 //!
 //! - `handover`: G-5 — 토리가 물러난 뒤 참나무 곁의 도토·토리에게 말을 걸었다(앱이 `handover`를 끝낸다). 라미가 받아 적고, 지도에
-//!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 일러스트 `garden_handover`는 오면 끼운다(그 전엔 월드 안 카메라, 0424).
+//!   씨앗길이 그어지고, 도토가 제 도토리를 담 밑에 묻는다. 가운데 대목은 일러스트 `garden_handover` 위에서(0485).
 //! - `tori_chat`·`rami_chat`: 풀린 뒤 가지 위의 토리(흘끗 보고 한마디)·참나무 동쪽의 라미(0424).
 //! - `tori_seed`·`seed_found`: 고르는 일 어치의 씨앗 — 토리의 부탁·모퉁이의 싹·그냥 두기(0427).
 //! - `survey_open`·`survey_wrong`·`survey_done`: 고르는 일 생태 조사 — 엉킨 풀 일곱을 꼬리표 자리에 갈라 꽂는다(0428).
@@ -160,13 +160,13 @@ pub fn jay_open(w: &World) -> Cutscene {
             s(Tori, N, |s| s.garden3_6),
             s(Tori, N, |s| s.garden3_7),
             s(Nail, N, |s| s.garden3_8),
-            s(Tori, Wo, |s| s.garden3_9),
+            s(Tori, Face::Determined, |s| s.garden3_9),
             s(Popo, N, |s| s.garden3_10),
             s(Tori, N, |s| s.garden3_11),
             s(Doto, Wo, |s| s.garden3_12),
             s(Tori, N, |s| s.garden3_13),
             n(|s| s.garden3_n4),
-            s(Tori, Wo, |s| s.garden3_14),
+            s(Tori, Face::Determined, |s| s.garden3_14),
             pan(None, 0.8),
             Beat::Do(Step::Hush(false)),
         ],
@@ -196,7 +196,7 @@ pub fn jay_end(w: &World) -> Cutscene {
             s(Tori, N, |s| s.garden4_9),
             s(Popo, N, |s| s.garden4_10),
             s(Tori, Wo, |s| s.garden4_11),
-            s(Tori, N, |s| s.garden4_12),
+            s(Tori, Face::Determined, |s| s.garden4_12),
             n(|s| s.garden4_feather_n),
             Beat::Do(Step::GiveCharm(crate::equipment::JAY_FEATHER)),
             pan(None, 1.0),
@@ -208,10 +208,8 @@ pub fn jay_end(w: &World) -> Cutscene {
 /// 지도 위에 씨앗이 가던 길이 그어져 아직 그려지지 않은 고개 하나로 모인다(지도의 씨앗길 `atlas::Lore::seeds`). 도토가 제
 /// 도토리를 돌려받아 담 밑에 묻고(`lore::ACORN_MARK`), 토리는 그것도 적어 둔다(장면이 끝나면 앱이 `handover`를 끝낸다).
 ///
-/// 그림 자리: 명세의 `Illust`(자리를 부르는 어치와 받아 적는 라미, `illust/garden_handover.png`)는 아직 없어 월드 안 카메라로
-/// 대신한다(C-7의 "그림 전엔 월드 안 카메라"와 같다). 그림이 오면 `illust.rs`에 `Illust::GardenHandover`(`LOADED`·`spec`
-/// "garden_handover")를 더하고, 아래 `// 그림 자리` 두 곳을 `super::cut_to(Some(Illust::GardenHandover))` · `super::cut_to(None)`로
-/// 바꾼다 — G-1의 `trail_open`처럼 그림 안에서 n1·n2를 읽는다.
+/// 그림(0485): 일러스트 「자리를 부르는 어치와 받아 적는 라미」(`Illust::GardenHandover`) 위에서 n1·n2("새는 불렀고, 들쥐는
+/// 적었다…")를 읽고 월드로 돌아온다 — G-1의 `trail_open`과 같은 꼴.
 pub fn handover(w: &World) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Doto, Nail, Rami, Tori};
@@ -229,14 +227,15 @@ pub fn handover(w: &World) -> Cutscene {
         s(Rami, Wo, |s| s.garden5_3),
         s(Tori, N, |s| s.garden5_4),
         s(Rami, N, |s| s.garden5_5),
-        // 그림 자리(앞): 자리를 부르는 어치와 받아 적는 라미.
-        n(|s| s.garden5_n1),
-        n(|s| s.garden5_n2),
-        // 그림 자리(뒤).
+    ];
+    beats.extend(super::cut_to(Some(Illust::GardenHandover)).map(Beat::Do));
+    beats.extend([n(|s| s.garden5_n1), n(|s| s.garden5_n2)]);
+    beats.extend(super::cut_to(None).map(Beat::Do));
+    beats.extend([
         s(Rami, N, |s| s.garden5_6),
         s(Nail, N, |s| s.garden5_7),
         n(|s| s.garden5_n3),
-    ];
+    ]);
     if let Some(q) = acorn {
         beats.push(pan(Some(q), 0.9));
     }
@@ -244,7 +243,7 @@ pub fn handover(w: &World) -> Cutscene {
         n(|s| s.garden5_n4),
         s(Tori, N, |s| s.garden5_8),
         s(Doto, H, |s| s.garden5_9),
-        s(Tori, N, |s| s.garden5_10),
+        s(Tori, Face::Happy, |s| s.garden5_10),
         pan(None, 1.0),
     ]);
     scene(w, beats)
@@ -343,7 +342,7 @@ pub fn tori_seed(w: &World) -> Cutscene {
             vec![
                 s(Popo, H, |s| s.tori_seed_5),
                 n(|s| s.tori_seed_n2),
-                s(Tori, N, |s| s.tori_seed_6),
+                s(Tori, Face::Happy, |s| s.tori_seed_6),
                 n(|s| s.tori_seed_n3),
             ],
         );
@@ -352,7 +351,7 @@ pub fn tori_seed(w: &World) -> Cutscene {
         w,
         vec![
             n(|s| s.tori_seed_n),
-            s(Tori, N, |s| s.tori_seed_1),
+            s(Tori, Face::Worried, |s| s.tori_seed_1),
             s(Popo, N, |s| s.tori_seed_2),
             s(Tori, N, |s| s.tori_seed_3),
             s(Popo, H, |s| s.tori_seed_4),
@@ -458,8 +457,8 @@ pub fn doto_chat(w: &World) -> Cutscene {
 mod tests {
     use super::*;
 
-    /// G-5(0424): 라미가 오고, 토리가 부르고, 나일이 "다 한 군데로" — 도토리는 도토가 묻고 토리가 적는다. 그림이 오기 전엔
-    /// 일러스트 없이 월드 안 카메라.
+    /// G-5(0424): 라미가 오고, 토리가 부르고, 나일이 "다 한 군데로" — 도토리는 도토가 묻고 토리가 적는다. 가운데
+    /// 대목("새는 불렀고, 들쥐는 적었다…")은 일러스트 위에서 읽고 씨앗길 말 앞에 월드로 돌아온다(0485).
     #[test]
     fn g5_rami_writes_down_what_tori_calls() {
         let w = World::wild(crate::wild::GARDEN, Some('2'));
@@ -477,7 +476,15 @@ mod tests {
         assert_eq!(who.last(), Some(&s.name_tori));
         assert!(who.contains(&s.name_doto));
         assert!(who.len() >= 10, "{who:?}");
-        assert!(!c.steps.iter().any(|st| matches!(st, Step::Illust(Some(_)))));
+        let at = |f: &dyn Fn(&Step) -> bool| c.steps.iter().position(f);
+        let told = |t: Tr| at(&|st| matches!(st, Step::Narrate(n) if i18n::tr(*n) == i18n::tr(t)));
+        let open =
+            at(&|st| matches!(st, Step::Illust(Some(Illust::GardenHandover)))).expect("그림");
+        let close = at(&|st| matches!(st, Step::Illust(None))).expect("월드로");
+        let wrote = told(|s| s.garden5_n1).expect("받아 적는다");
+        let lines = told(|s| s.garden5_n2).expect("선이 그어진다");
+        let meet = told(|s| s.garden5_n3).expect("고개에서 만난다");
+        assert!(open < wrote && wrote < lines && lines < close && close < meet);
         assert_eq!(tori_chat(&w, 0).steps.len(), tori_chat(&w, 1).steps.len());
     }
 

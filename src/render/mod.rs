@@ -811,12 +811,22 @@ impl Renderer {
         draw_body_fit(ui, r, c.tex, c.src, c.size, c.body);
     }
 
-    /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 그림을 기다리는 주인 둘(토리·조청 할배)은 싸움과 같은 코드 그림으로 —
-    /// 빌려 둔 시트 줄(까치·거미)을 보이면 다른 이웃이 된다. 그 밖은 `false`(시트로 그린다).
+    /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 시트 파일이 없는 주인(토리·조청 할배, 0485)은 싸움과 같은
+    /// 코드 그림으로. 그 밖은 `false`(시트로 그린다).
     pub fn draw_dex_stand_in(&self, ui: &Ui, r: Rect, kind: crate::enemy::Kind) -> bool {
         use crate::enemy::{Enemy, Kind};
         // 몸이 차지하는 칸(발 자리 기준): 가운데에 맞추고, 칸을 넘으면 점이 고른 배율까지 줄인다.
+        let jay_sheet = self
+            .art
+            .as_ref()
+            .is_some_and(|a| a.critter_is_big(crate::art::JAY_ROW));
+        let warden_sheet = self
+            .art
+            .as_ref()
+            .is_some_and(|a| a.critter_is_big(crate::art::WARDEN_ROW));
         let body = match kind {
+            Kind::Jay if jay_sheet => return false,
+            Kind::Warden if warden_sheet => return false,
             Kind::Jay => Rect::new(-9.0, -13.0, 20.0, 17.0),
             Kind::Warden => Rect::new(-20.0, -22.0, 40.0, 28.0),
             _ => return false,
@@ -837,9 +847,9 @@ impl Renderer {
             Kind::Jay => {
                 // 가지에 앉은 모습(날개를 접은 칸).
                 e.spent = true;
-                jay::draw_jay(&e, Vec2::ZERO, 0.0);
+                jay::draw_jay(None, &e, Vec2::ZERO, 0.0);
             }
-            _ => warden::draw_warden(&e, Vec2::ZERO, 0.0),
+            _ => warden::draw_warden(None, &e, Vec2::ZERO, 0.0),
         }
         let gl = unsafe { get_internal_gl() };
         gl.quad_gl.pop_model_matrix();

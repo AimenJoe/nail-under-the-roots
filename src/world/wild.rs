@@ -2465,6 +2465,7 @@ impl World {
                     e.pos = at;
                     e.prev_pos = at;
                     e.facing = vec2(1.0, 0.0);
+                    e.seated = true;
                 }
             }
             self.enemies.push(e);

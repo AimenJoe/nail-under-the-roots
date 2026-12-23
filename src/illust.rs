@@ -67,6 +67,9 @@ pub enum Illust {
     /// 2장 C-7(수관 마을 `lift` 끝, 0484): 꼭대기에서 내려다본 숲 — 언덕이 저기, 물빛이 저기, 숲 한가운데 빛깔이 다른
     /// 둥근 터. 사람은 없다(대화는 그림 위에서), 구석에 까치 둥지 한 귀퉁이.
     CanopyTop,
+    /// 2장 G-5(잊힌 정원 `handover`, 0485): 참나무 가지 위에서 한 날개로 자리를 부르는 토리와, 뿌리에 앉아 지도판에 받아
+    /// 적는 라미. 지는 볕, 흩어진 쪽지.
+    GardenHandover,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -111,7 +114,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 24] = [
+    pub const LOADED: [Illust; 25] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -136,6 +139,7 @@ impl Illust {
         Illust::GardenBuried,
         Illust::BeyondBridge,
         Illust::CanopyTop,
+        Illust::GardenHandover,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -188,6 +192,7 @@ impl Illust {
             Illust::GardenBuried => ("garden_buried", still, 1.0, Fx::Spores),
             Illust::BeyondBridge => ("beyond_bridge", still, 1.0, Fx::Leaves),
             Illust::CanopyTop => ("canopy_top", still, 1.0, Fx::Leaves),
+            Illust::GardenHandover => ("garden_handover", still, 1.0, Fx::Leaves),
         };
         Spec {
             file,

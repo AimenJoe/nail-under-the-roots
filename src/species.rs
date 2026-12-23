@@ -842,8 +842,8 @@ pub static MORI: Species = Species {
     ..MARI
 };
 
-/// 어치 토리(2장 잊힌 정원의 주인, 0423 — `regions.md` "체력 44"): 까치보다 조금 무겁고 느리게 돈다. 그림은 받는 중이라
-/// 코드 그림(`render/jay.rs draw_jay`) — 시트 줄은 까치의 것을 빌려 두되 그리지 않는다.
+/// 어치 토리(2장 잊힌 정원의 주인, 0423 — `regions.md` "체력 44"): 까치보다 조금 무겁고 느리게 돈다. 몸은 받은 시트
+/// `jay.png`(0485) — 칸 고르기는 `render/jay.rs draw_jay`(날 때의 높이·그림자가 제 것이라 따로 그린다).
 pub static JAY: Species = Species {
     name: |s| s.name_tori,
     lore: |s| s.mob_tori_lore,
@@ -866,7 +866,7 @@ pub static JAY: Species = Species {
     glowbugs: (0, 0),
     seed_chance: 0.0,
     color: Color::new(0.82, 0.62, 0.52, 1.0),
-    sheet_row: crate::art::MARI_ROW,
+    sheet_row: crate::art::JAY_ROW,
     ..BASE
 };
 
@@ -971,7 +971,7 @@ pub static SPIDERLING: Species = Species {
 /// 발이 묶인다(`Player::bound`). 받아치면 줄이 되감겨 제가 묶인다(`ROPE_SELF_BIND` 멈칫). 그림은
 /// `ropekeeper.png`(등의 줄 타래까지 시트에 — 칸 8은 제 줄에 감긴 몸).
 /// 조청 할배(2장 바람 너머의 주인, 0437 — `regions.md` "체력 56"): 무겁고 느리다 — 가운데 섬을 떠나지 않는다(`WARDEN_LEASH`).
-/// 그림은 받기 전이라 코드 그림(`render/warden.rs draw_warden`) — 시트 줄은 거미의 것을 빌려 두되 그리지 않는다.
+/// 몸은 받은 시트 `warden.png`(0485) — 칸 고르기는 `render/warden.rs draw_warden`(꽁무니를 돌려 쏘는 칸이 있어 따로 그린다).
 pub static WARDEN: Species = Species {
     name: |s| s.name_warden,
     lore: |s| s.mob_warden_lore,
@@ -994,7 +994,7 @@ pub static WARDEN: Species = Species {
     glowbugs: (0, 0),
     seed_chance: 0.0,
     color: Color::new(0.52, 0.40, 0.30, 1.0),
-    sheet_row: crate::art::SPIDER_ROW,
+    sheet_row: crate::art::WARDEN_ROW,
     ..BASE
 };
 

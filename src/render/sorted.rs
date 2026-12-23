@@ -1144,14 +1144,15 @@ pub(super) fn draw_road_person(art: &Art, i: usize, pos: Vec2, time: f32) {
     let calm = |kind| {
         let mut e = crate::enemy::Enemy::new(kind, pos);
         e.spent = true;
+        e.seated = true;
         e
     };
     match i {
         rl::RAMI => draw_critter_at(art, art::RAMI_ROW, pos, false, false, time),
         rl::MIRU => draw_critter_at(art, art::MIRU_ROW, pos, false, false, time),
         rl::HAMI => draw_critter_at(art, art::HAMI_ROW, pos, false, false, time),
-        rl::TORI => super::jay::draw_jay(&calm(crate::enemy::Kind::Jay), pos, time),
-        _ => super::warden::draw_warden(&calm(crate::enemy::Kind::Warden), pos, time),
+        rl::TORI => super::jay::draw_jay(Some(art), &calm(crate::enemy::Kind::Jay), pos, time),
+        _ => super::warden::draw_warden(Some(art), &calm(crate::enemy::Kind::Warden), pos, time),
     }
 }
 

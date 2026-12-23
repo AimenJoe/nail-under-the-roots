@@ -2479,7 +2479,7 @@ fn pic_jay(c: PicCtx) {
     if hit {
         e.flash = 0.1;
     }
-    super::jay::draw_jay(&e, pos, time);
+    super::jay::draw_jay(art, &e, pos, time);
     // Naïl: 첫 그림자에서 비켜 서고 → 내려앉은 어치에게 다가가 친다 → 물러선다.
     let home = vec2(mid - 22.0, y);
     let aside = vec2(mid - 36.0, y);
@@ -2651,7 +2651,7 @@ fn pic_warden(c: PicCtx) {
     super::ridge::draw_post(post.x, post.y);
     let hand = |at: Vec2| at - vec2(0.0, 6.0);
     let tail = old - vec2(0.0, 10.0);
-    super::warden::draw_warden(&e, old, time);
+    super::warden::draw_warden(art, &e, old, time);
     if ph < 2.0 {
         // 줄이 날아온다 — 띠가 다 차기 직전에 휘두른다.
         let k = (ph / 1.9).min(1.0);

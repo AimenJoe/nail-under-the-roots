@@ -1,11 +1,12 @@
-//! 조청 할배의 싸움 그림(0437 — 코드 대역): 늙은 거미의 몸, 날아오는 굵은 줄의 띠, 쥔 줄·건 줄, 다음 말뚝, 바람 줄기.
+//! 조청 할배의 싸움 그림(0437): 늙은 거미의 몸, 날아오는 굵은 줄의 띠, 쥔 줄·건 줄, 다음 말뚝, 바람 줄기.
 //!
-//! 할배 그림(시트·초상화)은 아직 없다 — 오면 `draw_warden`을 시트 칸 고르기로 바꾼다(까치 `mari.png`처럼 `art::BIG_SHEETS` 한 줄 +
-//! `species::WARDEN.sheet_row`). 색은 다 불투명(KB 픽셀 아트 — 반투명 덧칠은 얼룩이 된다), 테두리는 몸의 가장 어두운 색.
+//! 몸은 받은 시트 `warden.png`(0485 — `art::WARDEN_ROW`, 칸 `frame::WARDEN_*`)에서 `draw_warden`이 칸을 고른다. 그림 파일이
+//! 없을 때만 옛 코드 그림(`draw_warden_code`). 코드로 그리는 줄·바람의 색은 다 불투명(KB 픽셀 아트 — 반투명 덧칠은 얼룩이 된다), 테두리는 몸의 가장 어두운 색.
 
 use macroquad::prelude::*;
 
 use super::actors::OUTLINE;
+use crate::art::{self, Art};
 use crate::enemy::{self, Enemy};
 use crate::tuning as t;
 use crate::world::World;
@@ -36,9 +37,69 @@ fn limb(a: Vec2, b: Vec2, c: Color) {
     draw_line(a.x, a.y, b.x, b.y, 1.0, c);
 }
 
-/// 할배의 몸(발 자리 `pos`): 큰 호박색 배 · 작은 머리가슴 · 마디진 다리 여덟. 상태에 따라 앞다리를 든다(바람·찍기),
-/// 한 다리를 줄 쪽으로 뻗어 흔든다(끊기), 물러나면 다리를 벌리고 낮게 앉는다.
-pub(super) fn draw_warden(e: &Enemy, pos: Vec2, time: f32) {
+/// 할배의 몸(`pos`는 몸 한가운데) — 시트(`warden.png`, 0485)가 있으면 칸을 고르고, 없으면 옛 코드 그림.
+///
+/// 칸: 바람·찍기 채비는 앞다리를 들고(찍는 순간 찍기 칸), 줄을 쏠 땐 꽁무니를 겨눈 쪽으로 돌려 겨누다(떤다) 쏘고, 끊을 땐 한
+/// 다리를 뻗어 떨고, 맞으면 눈썹이 들려 눈이 보인다. 물러나면 지쳐 앉고, 줄다리 한끝에 앉은 뒤엔(`Enemy::seated`) 매듭을 센다.
+pub(super) fn draw_warden(art: Option<&Art>, e: &Enemy, pos: Vec2, time: f32) {
+    use crate::art::frame as F;
+    use enemy::State as S;
+    let Some(a) = art.filter(|a| a.critter_is_big(art::WARDEN_ROW)) else {
+        draw_warden_code(e, pos, time);
+        return;
+    };
+    let mut feet = vec2(pos.x.round(), (pos.y + e.radius()).round());
+    let shake = |hz: f32| {
+        if ((time * hz) as i32) % 2 == 0 {
+            1.0
+        } else {
+            -1.0
+        }
+    };
+    let moving = (e.pos - e.prev_pos).length() > 0.05;
+    let steps = e.walked / (e.radius() * t::WALK_STEP_PER_RADIUS);
+    // 꽁무니를 겨눈 쪽으로(줄은 꽁무니에서 나간다).
+    let mut rear = false;
+    let frame = match e.state {
+        _ if e.spent && e.seated => F::WARDEN_PEACE,
+        _ if e.spent => F::DOWN,
+        S::Stunned { .. } => F::HURT,
+        S::Howl { .. } => {
+            feet.x += shake(24.0);
+            F::CROUCH
+        }
+        S::Thump { time } => {
+            if time / e.thump_windup().max(0.01) < 0.85 {
+                F::CROUCH
+            } else {
+                F::STRIKE
+            }
+        }
+        S::Aim { .. } => {
+            rear = true;
+            feet.x += shake(40.0);
+            F::WARDEN_AIM
+        }
+        S::Lash { .. } => {
+            rear = true;
+            F::WARDEN_SHOOT
+        }
+        S::Gather { time } if time > 0.0 => {
+            feet.y += shake(38.0).max(0.0);
+            F::WARDEN_PLUCK
+        }
+        _ if moving => F::WALK + steps as u32 % 2,
+        _ => F::IDLE + (time * 1.6) as u32 % 2,
+    };
+    let left = e.facing.x < 0.0;
+    let row = art::WARDEN_ROW + if e.flash > 0.0 { art::CRITTER_ROWS } else { 0 };
+    if let Some(c) = a.critter(frame, row) {
+        c.draw(feet, Vec2::ONE, left != rear, WHITE);
+    }
+}
+
+/// 옛 코드 그림(0437 — 시트 파일이 없을 때만). `pos`는 발 자리.
+fn draw_warden_code(e: &Enemy, pos: Vec2, time: f32) {
     use enemy::State as S;
     let hurt = e.flash > 0.0;
     let body_c = if hurt { HURT } else { AMBER };

@@ -331,6 +331,45 @@ MOBS = {
         marks=[],
         cell=(48, 46),
     ),
+    # 토리(2장 잊힌 정원의 주인, 어치, M7 — 0485): 두 장(3×2씩) — `jay_v1.png` 서기·숨·깡충 / 날아오르기(날개 위)·날기(날개
+    # 아래)·낮은 활강, 아래 `jay_v1b.png` 도토리 떨구기·줄 당기기·벌러덩 / 맞음·웅크려 앉음·자리 부르기
+    # (`docs/art/ch2-garden-prompts.md` 3-1·3-2). 게임 칸 8 = 서기·숨·깡충·서기·날개 위(활강 채비)·활강·맞음·벌러덩, 뒤 칸 =
+    # 날개 아래·떨구기·줄 당기기·앉음·부르기(`frame::JAY_*`). 떨구는 도토리는 떨어진 조각이라 버려진다(게임이 따로 그린다),
+    # 줄 당기기의 줄은 부리 곁 한 토막만 남게 상자를 자른다(다 넣으면 칸을 넘는다).
+    "jay": dict(
+        frames={"stand": (32, 60, 356, 392), "hop": (864, 76, 1196, 376),
+                "up": (32, 468, 384, 792), "fly": (432, 508, 808, 772), "swoop": (848, 544, 1232, 712),
+                "drop": (32, 884, 384, 1208), "pull": (560, 924, 816, 1240), "tumble": (856, 944, 1224, 1216),
+                "hurt": (40, 1316, 356, 1624), "perch": (448, 1340, 772, 1604), "call": (848, 1288, 1224, 1632)},
+        below="jay_v1b.png",
+        order=["stand", "~stand", "hop", "stand", "up", "swoop", "hurt", "tumble"],
+        extra=["fly", "drop", "pull", "perch", "call"],
+        body_h=30,   # 외곽선까지 32(프롬프트 "게임 칸 40(키 약 32px)")
+        strip=6,
+        marks=[],
+        cell=(40, 38),
+    ),
+    # 조청 할배(2장 바람 너머의 주인, 늙은 거미, M8 — 0485): 두 장(3×2씩) — `warden_v1.png` 서기·숨·걷기 / 걷기·앞다리 들기·
+    # 찍기, 아래 `warden_v1b.png` 겨누기·줄 쏘기·줄 뜯기 / 맞음(눈이 보인다)·지쳐 앉음·매듭 세기
+    # (`docs/art/ch2-beyond-prompts.md` 3-1·3-2). 게임 칸 8 = 서기·숨·걷기 둘·앞다리 들기·찍기·맞음·지쳐 앉음, 뒤 칸 = 겨누기·
+    # 줄 쏘기·줄 뜯기·매듭 세기(`frame::WARDEN_*`). 첫 장은 발밑에 매듭 끈이 있는 칸과 없는 칸이 섞여 있다 — 끈까지 넣으면
+    # 발 줄이 칸마다 달라 몸이 들썩여서, 서기·걷기 상자를 발끝에서 자른다(끈은 "매듭 세기" 칸에만 온전히).
+    "warden": dict(
+        frames={"stand": (16, 44, 396, 334), "walk_a": (848, 52, 1232, 327),
+                "walk_b": (12, 472, 408, 780), "rear": (440, 456, 816, 800), "stomp": (848, 476, 1232, 787),
+                "aim": (16, 884, 396, 1188), "shoot": (432, 912, 832, 1200), "pluck": (848, 884, 1232, 1176),
+                "hurt": (16, 1304, 408, 1612), "worn": (424, 1376, 828, 1624), "peace": (848, 1308, 1224, 1640)},
+        below="warden_v1b.png",
+        order=["stand", "~stand", "walk_a", "walk_b", "rear", "stomp", "hurt", "worn"],
+        extra=["aim", "shoot", "pluck", "peace"],
+        body_h=34,   # 외곽선까지 36 — 너비 약 43(조청빛 배가 화면에서 가장 큰 덩어리)
+        strip=6,
+        marks=[],
+        # 원본은 왼쪽을 본다(프롬프트는 오른쪽이었다) — 다른 시트처럼 오른쪽을 보게 칸마다 뒤집는다. 줄 쏘기 칸의 줄은
+        # 꽁무니에서 뒤로 나가므로, 게임은 겨누기·쏘기 동안 꽁무니를 겨눈 쪽으로 돌린다(`render/warden.rs`).
+        mirror=True,
+        cell=(56, 54),
+    ),
     # 민달팽이(2장 잊힌 정원 잡몹, M7, `docs/art/ch2-garden-prompts.md` 1-1): 4×2 — 쉼·길게 기기·움츠려 기기·앞을 듦 /
     # 뛰어듦·다침·끈끈한 자국 웅덩이·벌러덩. 게임 칸 8 = 웅덩이에 앉음(자국을 남긴다). 길고 낮다(키 약 12, 길이 약 17).
     "slug": dict(
@@ -499,7 +538,7 @@ def build(name):
         sprite = spr[base]
         if src_name.startswith("~"):
             sprite = breathe(sprite)
-        if src_name.startswith("!"):
+        if src_name.startswith("!") or m.get("mirror"):
             sprite = sprite[:, ::-1]
         cell = seat(sprite, size, foot)
         for pred, ink, hits in m.get("marks", TAINT) if not src_name.startswith("!") else []:

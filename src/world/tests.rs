@@ -6395,6 +6395,10 @@ fn bridge_span_opens_when_the_third_rope_is_hung() {
     let seat = w.wild_mark(crate::wild::WARDEN_SEAT).unwrap();
     skip_scene(crate::cutscene::beyond_warden_end(&w), &mut w);
     assert_eq!(w.enemies[warden_at(&w)].pos, seat, "건너뛰어도 다리 한끝");
+    assert!(
+        w.enemies[warden_at(&w)].seated,
+        "앉은 뒤엔 매듭 세는 칸(0485)"
+    );
 }
 
 /// W-3(걸린 가지)을 건너뛰어도 물벽이 나루로 쓸어 간다(QA 0440 뒤 — 전엔 둑 밑에 남아 다시 읽어야 했다).

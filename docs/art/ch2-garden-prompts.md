@@ -10,10 +10,10 @@
 |---|---|---|---|---|
 | 1 | 잡몹 둘 시트(4×2씩): 민달팽이 · 사마귀(정예) | `sprites/ref/ref_redo_style.png` | `sprites/slug_v1.png`·`mantis_v1.png` — **받음(2026-12-15)** | `mobs_ai.py` `MOBS` 한 줄씩(민달팽이 24칸, 사마귀 32칸) |
 | 2 | 토리(어치, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/jay_concepts.png` — **받음(2026-12-15)**, ①을 골랐다(아래) | 실제 크기 시안 → 고르기(0331로 Claude가 정하고 보고) → `sprites/ref/ref_jay_pick.png` |
-| 3 | 고른 안으로 토리 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/jay_v1.png`·`jay_v1b.png`·`sheets/jay.png`·`sheets/jay_portraits_v1.png` | 까치 내외와 같은 길(`mobs_ai.py` 40칸, 초상화 칸 다음 번호) — 프롬프트는 이 문서 3장 |
+| 3 | 고른 안으로 토리 시트 둘 · 캐릭터 시트 · 초상화 넷 | 고른 안 | `sprites/jay_v1.png`·`jay_v1b.png`·`sheets/jay.png`·`sheets/jay_portraits_v1.png` — **받아 붙임(2026-12-23, 0485)** | `mobs_ai.py` `jay` → `jay.png` 40칸 열셋 · `split_portraits.py` → `ai_portraits.py` 칸 69~72 — 프롬프트는 이 문서 3장 |
 | 4 | 정원의 것 넷(큰 것 다섯 · 참나무 · 덩굴 여덟 · 작은 것 여덟) | `sprites/ref/ref_hub_style.png` | `sprites/garden_big_v1.png`·`garden_oak_v1.png`·`garden_vine_v1.png`·`garden_small_v1.png` — **받음(2026-12-15)** | 수관 `canopy_ai.py`와 같은 틀(`garden_ai.py`) |
 | 5 | 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) | 없음(사람 없는 풍경) | `illust/garden_buried.png` — **받음(2026-12-15)** | `ai_illust.py` `AI_SCENES` |
-| 6 | 일러스트 `garden_handover` — 자리를 부르는 어치와 받아 적는 라미(G-5) | 토리 캐릭터 시트 `sheets/jay.png` · 라미 캐릭터 시트 `sheets/rami.png` | `illust/garden_handover.png` | 같음 — **3을 받은 뒤에** |
+| 6 | 일러스트 `garden_handover` — 자리를 부르는 어치와 받아 적는 라미(G-5) | 토리 캐릭터 시트 `sheets/jay.png` · 라미 캐릭터 시트 `sheets/rami.png` | `illust/garden_handover.png` — **받아 붙임(2026-12-23, 0485)** | 같음 — G-5 가운데 두 줄을 그림 위에서 |
 | 7 | 씨앗 굴 어귀(흙 둔덕의 돌 문틀 구멍) 한 장 — 0419에서 더함 | `sprites/ref/ref_hub_style.png` | `sprites/garden_cellar_v1.png` | 지금은 풀뿌리 굴 어귀(`CAMP_CAVE`)를 빌려 그린다 → `garden_ai.py`에 한 묶음(32칸, 30×19) |
 | — | 도토 동행 · 라미 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
