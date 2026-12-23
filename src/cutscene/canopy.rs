@@ -596,22 +596,23 @@ pub fn lift_arrive(w: &World, held: bool) -> Cutscene {
     scene(w, beats)
 }
 
-/// C-7 꼭대기(`lift` 끝, 0411): 숲이 발밑에 — 카메라가 멀리 빛깔이 다른 둥근 터로 갔다가 돌아온다(그림 `Illust`은 아직 —
-/// 월드 안에서 내려다본다, 프롬프트는 `docs/art/ch2-canopy-prompts.md`). 까치가 떨군 끈 달린 나무 조각, 포포는 값표라 하고
-/// 도토는 묻는 자리 표시라 한다. 하미·도토·수수는 꼭대기 바구니 곁에 서 있다(`World::top_crew`).
+/// C-7 꼭대기(`lift` 끝, 0411 · 그림 0484): 숲이 발밑에 — 일러스트 「꼭대기에서 내려다본 숲」 위에서 언덕·물빛·빛깔이
+/// 다른 둥근 터를 보고("저긴 뭐야?"), 월드로 돌아와 까치가 떨군 끈 달린 나무 조각 — 포포는 값표라 하고 도토는 묻는 자리
+/// 표시라 한다. 끝에 도토가 둥근 터를 볼 때 카메라가 월드의 먼 터로 갔다가 돌아온다. 하미·도토·수수는 꼭대기 바구니
+/// 곁에 서 있다(`World::top_crew`).
 pub fn lift_top(w: &World) -> Cutscene {
     use Face::{Happy as H, Normal as N, Worried as Wo};
     use Speaker::{Doto, Hami, Mari, Nail, Popo};
     let mut beats = vec![Beat::Do(Step::Hush(true))];
-    if let Some(q) = w.far_clearing_at() {
-        beats.push(pan(Some(q), 1.8));
-    }
+    beats.extend(super::cut_to(Some(Illust::CanopyTop)).map(Beat::Do));
     beats.extend([
         n(|s| s.canopy7_n1),
         n(|s| s.canopy7_n2),
         s(Nail, N, |s| s.canopy7_1),
         s(Hami, N, |s| s.canopy7_2),
-        pan(None, 1.2),
+    ]);
+    beats.extend(super::cut_to(None).map(Beat::Do));
+    beats.extend([
         Beat::Do(Step::Hush(false)),
         n(|s| s.canopy7_n3),
         s(Mari, N, |s| s.canopy7_3),
@@ -622,8 +623,16 @@ pub fn lift_top(w: &World) -> Cutscene {
         s(Popo, Wo, |s| s.canopy7_6),
         s(Doto, N, |s| s.canopy7_7),
         s(Popo, Wo, |s| s.canopy7_8),
-        n(|s| s.canopy7_n6),
     ]);
+    // 도토가 둥근 터를 본다 — 월드의 먼 터(`draw_far_clearing`)로 카메라가 갔다 온다.
+    let far = w.far_clearing_at();
+    if let Some(q) = far {
+        beats.push(pan(Some(q), 1.6));
+    }
+    beats.push(n(|s| s.canopy7_n6));
+    if far.is_some() {
+        beats.push(pan(None, 1.2));
+    }
     scene(w, beats)
 }
 
@@ -737,6 +746,20 @@ mod tests {
             .filter(|st| matches!(st, Step::Card { name, .. } if *name == i18n::s().name_magpies))
             .count();
         assert_eq!(cards, 1);
+    }
+
+    /// C-7(0484): 일러스트 「꼭대기에서 내려다본 숲」 위에서 둥근 터를 묻고, 까치가 나무 조각을 떨구기 전에 월드로 돌아온다.
+    #[test]
+    fn lift_top_looks_down_over_the_illustration() {
+        let w = World::wild(crate::wild::TOP, Some(crate::wild::LIFT_TOP));
+        let c = lift_top(&w);
+        let at = |f: &dyn Fn(&Step) -> bool| c.steps.iter().position(f);
+        let told = |t: Tr| at(&|s| matches!(s, Step::Narrate(n) if i18n::tr(*n) == i18n::tr(t)));
+        let open = at(&|s| matches!(s, Step::Illust(Some(Illust::CanopyTop)))).expect("그림");
+        let close = at(&|s| matches!(s, Step::Illust(None))).expect("월드로");
+        let seen = told(|s| s.canopy7_n2).expect("둥근 터");
+        let drop = told(|s| s.canopy7_n3).expect("나무 조각");
+        assert!(open < seen && seen < close && close < drop);
     }
 
     /// C-6·C-6 끝(0411): 장면은 `Cue::Lift`로 끝난다 — 그 장면이 바구니로 옮긴다(앞에 끝나면 바구니에 못 탄다).

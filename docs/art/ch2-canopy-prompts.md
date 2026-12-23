@@ -13,7 +13,7 @@
 | 2 | 마리와 모리(까치 내외, 주인) 생김새 여섯 안 | `sprites/ref/ref_redo_style.png` | `sprites/magpie_concepts.png` | 같음 |
 | 3 | 고른 안으로 하미 시트·걷기 영상·캐릭터 시트·초상화 넷 · 까치 시트 둘·캐릭터 시트·초상화 넷 | 고른 안 | `sprites/hami_v1.png`·`hami_walk_v1.gif`·`sheets/hami.png`·`sheets/hami_portraits_v1.png` · `sprites/magpie_v1.png`·`magpie_v1b.png`·`sheets/magpies.png`·`sheets/magpie_portraits_v1.png` | 물가의 미루·다루와 같은 길 — 프롬프트는 고른 뒤 이 문서 3장에 |
 | 4 | 수관의 것 세 장(큰 것 다섯 · 다리와 연결 자리 다섯 · 작은 것 다섯) | `sprites/ref/ref_hub_style.png` | `sprites/canopy_big_v1.png`·`canopy_rope_v1.png`·`canopy_small_v1.png` | 물가 `water_ai.py`와 같은 틀(`canopy_ai.py`) |
-| 5 | 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) | 없음(사람 없는 풍경) | `illust/canopy_top.png` | `ai_illust.py` `AI_SCENES` |
+| 5 | 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) | 없음(사람 없는 풍경) | `illust/canopy_top.png` — **받아 붙임(2026-12-23, 0484)** | `ai_illust.py` `AI_SCENES` · `cutscene/canopy.rs lift_top`의 `Illust::CanopyTop` |
 | 6 | 윗마을 사람 넷(고치자 쪽 · 끊자 쪽 · 새 길 쪽 · 아이) 한 장 — 다투는 마을 C-2(0406) | `sprites/ref/ref_redo_style.png` · 하미 시트 `sprites/hami_v1.png`(같은 마을 사람으로) | `sprites/upper_folk_v1.png` | `neighbors_ai.py` 한 줄씩(32칸) → `render/canopy.rs draw_upper_at`의 코드 대역을 바꾼다 |
 | — | 수수 동행 · 도토 길잡이 | 없음 — 지금 `susu.png`(걷기 넷 있음)·`doto.png`를 쓴다 | | |
 
@@ -149,7 +149,7 @@ Never draw brown or green as the main color.
 - 2-1 → `sprites/hami_concepts.png`, 2-2 → `sprites/magpie_concepts.png`: 여섯 안씩 왔다. 아래 "고른 안".
 - 4-1 → `sprites/canopy_big_v1.png`: 다섯 다 프롬프트대로(집·넘어진 바구니와 줄 똬리·옛 승강대 틀·새 바구니·둥지). `canopy_ai.py`로 옮기는 것은 아직.
 - 4-3 → `sprites/canopy_small_v1.png`: 다섯 다 프롬프트대로(쇠고리·병뚜껑·씨앗 꼬리표·방울·까치 고리). 씨앗 꼬리표는 밝은 갈색이라 나무껍질 위에서 읽히는지는 옮길 때 본다.
-- 5 → `illust/canopy_top.png`: 언덕·물빛·둥근 터·구석의 둥지가 다 있다. `ai_illust.py`로 옮기는 것은 아직.
+- 5 → `illust/canopy_top.png`: 언덕·물빛·둥근 터·구석의 둥지가 다 있다. 2026-12-23에 게임 그림으로 옮겨 C-7에 붙였다(0484).
 - 3-1~3-4 하미 넷(같은 날, ✦ 지움): 시트 `sprites/hami_v1.png`(여섯 칸 다 프롬프트대로 — 놀람·활공에서 비막이 넓게 펴진다),
   걷기 영상 `sprites/hami_walk_v1.gif`(30칸, 제자리 걸음 — 첫 칸 그림 없이 만들었지만 시트와 같은 몸이다, 영상은 ✦가 남은 채 두고
   `walk_ai.CLIPS`의 상자로 피한다), 캐릭터 시트 `sheets/hami.png`, 초상화 넷 `sheets/hami_portraits_v1.png`.

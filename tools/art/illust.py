@@ -103,6 +103,7 @@ AI_SCENES = [
     'water_gate',   # 2장 W-7: 물문 앞의 수달과 비버(물가 숲 `beaver` 끝)
     'garden_buried',   # 2장 G-1: 풀에 묻힌 돌담(잊힌 정원 `trail` 첫머리, 0416)
     'beyond_bridge',   # 2장 B-8: 줄다리 위의 황새(바람 너머 `bridge` 끝, 0444)
+    'canopy_top',   # 2장 C-7: 꼭대기에서 내려다본 숲과 둥근 터(수관 마을 `lift` 끝, 0484)
 ]
 # 코드로 그리는 것.
 CODE_SCENES = {
