@@ -575,7 +575,8 @@ shadows, no glow.
 나루 못의 물고기 떼와 길머리 선반 앞의 비늘 하나. 떼는 물고기 하나가 4점(은빛 등 셋 + 꼬리)인 코드 그림(`render/wild.rs draw_school`)이라 그림을 받지 않는다 — 시트로 받아 줄이면 점 하나 크기의 물고기가 남지 않는다. 받는 것은 선반의 비늘 하나뿐(`draw_shelf_small` `Small::Scale` 대역 자리).
 
 ### 8-1. 선반의 물고기 비늘 → `sprites/ending_small_scale_v1.png`
-**받아 붙임(2026-12-25, 0488)** — `ending_small.png` 칸 9.
+**받아 붙임(2026-12-25, 0488)** — `ending_small.png` 칸 9. **그 뒤 점 그림으로 바꿈(0489)**: 받은 그림을 줄이면 은빛 둥근 덩어리라
+조약돌과 헷갈렸다 — `ending_small_ai.py`의 `DOTS`(하늘빛 부채꼴)가 칸 9를 찍는다. 받은 원본은 그대로 둔다(쓰지 않음).
 
 7-2(조개)와 같은 크기·같은 길 — 같은 대화에서 이어 받아도 된다. 받으면 변환기 표에 한 칸 더하고 `draw_shelf_small`이 칸을 고른다.
 첨부: `sprites/ref/ref_hub_style.png` 한 장(그림체만).

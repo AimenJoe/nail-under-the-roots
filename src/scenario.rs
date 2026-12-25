@@ -235,7 +235,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 234] = [
+pub const LIST: [Entry; 235] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1869,6 +1869,13 @@ pub const LIST: [Entry; 234] = [
     },
     Entry {
         cat: Cat::Ch2,
+        name: "M8 맺음: 선반의 비늘(E-2c)",
+        desc: "위 줄과 같은 기록에서 물가 숲 줄만 바꿨다 — 수달 아이의 목걸이는 안 돌려주고 숨은 못의 물고기 떼를 따라갔다(0449). 선반 판 앞 땅의 둘째가 조개 대신 비늘 하나: 하늘빛 부채꼴(0489). 확인: 조약돌·조개와 헷갈리지 않는지.",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_shelf_scale),
+    },
+    Entry {
+        cat: Cat::Ch2,
         name: "M8 맺음: 다 자란 지도",
         desc: "맺음까지 본 기록에 모든 자리를 '다 봄'으로, 모든 길(숨은 길 셋 포함)을 연 지도. 길머리 오른쪽 끝에서 시작 — 오른쪽으로 걸으면 들판 지도. 끌기·휠·오른쪽 스틱으로 둘러본다. 일러스트 `beyond_map`(E-2 끝)의 첨부를 찍는 줄이기도 하다(`docs/art/ch2-beyond-prompts.md` 6-3).",
         scenario: Scenario::Ch2Trailhead,
@@ -2545,6 +2552,13 @@ fn prep_c2_shelf_smalls(p: &mut crate::profile::Profile) {
     p.set(crate::errands::LOST_LEFT);
     // 넷째(QA 0457): 나이테 조각까지 — 넷이면 오른쪽 끝이 방울 기둥 곁에 온다.
     p.set_count(crate::errands::RINGS_KEY, crate::errands::RINGS_ALL as u32);
+}
+
+/// 선반의 비늘(0489) 확인: 위와 같되 물가 숲 줄이 조개가 아니라 비늘(목걸이는 안 돌려주고 물고기 떼를 따라갔다).
+fn prep_c2_shelf_scale(p: &mut crate::profile::Profile) {
+    prep_c2_shelf_smalls(p);
+    p.unset(crate::errands::SHELL_BACK);
+    p.set(crate::errands::FISH_FOUND);
 }
 
 /// 다 자란 지도 확인: 맺음까지 본 기록 + 모든 자리 '다 봄' + 모든 길(숨은 길까지).

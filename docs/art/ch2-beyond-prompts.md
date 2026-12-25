@@ -311,7 +311,7 @@ Scene: The bridge runs from the lower-left corner out across a deep gap filled w
 - 두두가 앞을 보고 나오면: `… Dudu is flying AWAY from the viewer toward the far land; we see its back and the undersides of its wings.`
 
 ### 6-3. `beyond_map` — 다 자란 지도(E-2 끝) → `illust/beyond_map.png`
-**받아 붙임(2026-12-25, 0488)** — 맺음 첫째 답의 끝줄이 이 그림 위에서 나온다(`Illust::BeyondMap`). 프롬프트에 없던 나침반이 오른쪽 아래에 있다 — 그대로 두었다(뺄지는 사장이 정한다).
+**받아 붙임(2026-12-25, 0488)** — 맺음 첫째 답의 끝줄이 이 그림 위에서 나온다(`Illust::BeyondMap`). 프롬프트에 없던 나침반이 오른쪽 아래에 있었다 — 변환기가 지운다(사장 "나침반도 지워 줘", `ai_illust.py MEND`, 0489). 원본 파일은 받은 그대로.
 
 걷는 지도를 다 그린 모습(모든 자리·모든 길·숨은 길 셋)을 찍어 첨부한다(`render/atlas/paper.rs`가 굽는 한 장 — 받기 전에 Claude가 찍어 둔다).
 ```

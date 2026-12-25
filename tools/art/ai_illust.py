@@ -70,6 +70,10 @@ FOCUS = {
     'beyond_map': [(1125, 165, 1295, 250)],   # 가장자리의 작은 바람 세 줄과 꽃씨(옅은 선이 종이색에 묻혔다), 0488
     'mem_dyed_thread': [(460, 300, 570, 380)],   # 할매 얼굴(꼭 감은 눈·볼)   # 작은 할매: 감은 눈·볼 홍조·버섯갓이 흰 덩어리에 묻혔다(0273)
 }
+# 장면 → 지울 자리(원본 px, 자르기 전): 네모 안을 둘레의 종이 색으로 메운다(`_mend`). 원본은 그대로 두고 여기서 지운다.
+MEND = {
+    'beyond_map': [(1138, 552, 1252, 665)],   # 프롬프트에 없던 나침반(사장 "나침반도 지워 줘", 0489) — 테두리 선·귀퉁이 무늬는 네모 밖
+}
 # 세로로 남을 때 자를 높이(0 위·1 아래). 없으면 가운데.
 CROP_Y = {}
 def _vivid(rgb):
@@ -117,6 +121,27 @@ def _crop_box(w, h, aspect, y_at=0.5):
     return (0, y0, w, y0 + nh)
 
 
+def _mend(img, box, rounds=4000):
+    """네모 안을 둘레에서 번져 들어온 색으로 메운다: 네 변을 잇는 면으로 시작해 이웃 넷의 평균을 되풀이한다(라플라스).
+
+    옆의 종이를 오려 덮으면 네모 자국이 남는다 — 종이는 얼룩이 넓게 번져 있어 자리마다 밝기가 다르다. 둘레 값에서 풀면
+    네 변에서 이어지고 안쪽은 매끈하다(그 뒤 팔레트 줄이기·줄이기에서 둘레와 같은 색 띠가 된다).
+    """
+    x0, y0, x1, y1 = box
+    a = np.asarray(img, np.float64)
+    p = a[y0 - 1:y1 + 1, x0 - 1:x1 + 1].copy()   # 둘레 한 줄 포함
+    h, w = p.shape[:2]
+    v, u = np.linspace(0, 1, h)[:, None, None], np.linspace(0, 1, w)[None, :, None]
+    top, bot, left, right = p[:1], p[-1:], p[:, :1], p[:, -1:]
+    coons = ((1 - v) * top + v * bot + (1 - u) * left + u * right
+             - ((1 - u) * (1 - v) * p[0, 0] + u * (1 - v) * p[0, -1] + (1 - u) * v * p[-1, 0] + u * v * p[-1, -1]))
+    p[1:-1, 1:-1] = coons[1:-1, 1:-1]
+    for _ in range(rounds):
+        p[1:-1, 1:-1] = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4
+    a[y0:y1, x0:x1] = p[1:-1, 1:-1]
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), 'RGB')
+
+
 def scene(name, size=None):
     """원본이 있으면 size(게임 그림 크기, 짝수, 없으면 SIZE)의 그림, 없으면 None."""
     size = size or SIZE.get(name)
@@ -126,11 +151,16 @@ def scene(name, size=None):
     img = Image.open(path).convert('RGB')
     for star in SPARKLES.get(name, ()):
         ref_pack.erase_star_at(img, *star)
+    # 지울 자리는 메운 그림을 따로 둔다: 팔레트는 받은 그림에서 그대로 뽑아야 그림의 다른 곳이 점 하나도 안 바뀐다
+    # (메운 그림에서 뽑으면 지운 것의 색이 빠져 팔레트가 다시 나뉘고, 지도 전체의 색이 조금씩 옮겨 갔다, 0489).
+    mended = img
+    for box in MEND.get(name, ()):
+        mended = _mend(mended, box)
     # 자리 안의 어두운 바탕(밝기 합 150 아래)은 빼고 캐릭터 색만: 넣으면 칸 대부분이 바탕 검정에 갔다.
     # 채도 높은 점도 넣는다: 따뜻한 굴 방 안에서는 털·목도리가 다 채도 높은 색이라 빼면 Naïl이 회색·분홍이 됐다(title).
     focus = [p for box in FOCUS.get(name, ()) for p in img.crop(box).getdata() if sum(p) > 150]
     crop = _crop_box(*img.size, size[0] / size[1], CROP_Y.get(name, 0.5))
-    img = img.crop(crop)
+    img, mended = img.crop(crop), mended.crop(crop)
     w, h = img.size
     # 팔레트: 나머지 색은 점을 고르게 뽑아(전부 쓰면 느리다), 채도 높은 색은 원본 점을 전부 쓴다.
     # 4칸마다 뽑았더니 빨간 눈(눈 하나 3×2px)이 빠져 팔레트에 빨강이 없었다.
@@ -141,7 +171,7 @@ def scene(name, size=None):
     pal = Image.new('P', (1, 1))
     flat = [v for c in entries for v in c]
     pal.putpalette(flat + flat[-3:] * (256 - len(entries)))
-    idx = np.asarray(img.quantize(palette=pal, dither=Image.Dither.NONE))
+    idx = np.asarray(mended.quantize(palette=pal, dither=Image.Dither.NONE))
     is_vivid = np.array([_vivid(c) for c in entries] + [False] * (256 - len(entries)))
     k = len(entries)
     lum = np.array([0.3 * r + 0.59 * g + 0.11 * b for r, g, b in entries])
