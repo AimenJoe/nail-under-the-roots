@@ -17,6 +17,8 @@
 | 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` — **받아 붙임(2026-12-23, 0486)** | `ai_illust.py` → `Illust::BeyondCaught`, B-2의 첫 해설 한 줄이 그림 위에서 |
 | 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` — **받음(2026-12-17)** | 같음 — `cutscene/beyond.rs bridge_end`의 `Illust::BeyondBridge`(0444) |
 | 8 | 일러스트 `beyond_map` — 다 자란 지도(E-2 끝) | 없음 | `illust/beyond_map.png` | 같음 — 걷는 지도 그림(`render/atlas/paper.rs`)을 찍어 첨부로 줄 수 있다 |
+| 9 | 일러스트 `ending_lanterns` — 등불이 켜지는 마을(맺음 둘째 답) | 마을 집 · 큰 나무(6-4) | `illust/ending_lanterns.png` — **받음(2026-12-25)** | `ai_illust.py` → 맺음 둘째 답의 끝 그림 |
+| 10 | 일러스트 `ending_first_line` — 빈 종이의 첫 선(맺음 셋째 답) | 포포 · Naïl 캐릭터 시트(6-5) | `illust/ending_first_line.png` — **받음(2026-12-25)** | `ai_illust.py` → 맺음 셋째 답의 끝 그림 |
 | — | 모모 · 콩이 · 수수 · 도토 · 라미 · 미루 · 까치 내외 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
 타일(고갯바위·줄·말뚝·안개 골짜기)은 코드로 먼저 짰다(0431 — `terrain.rs air_px_ridge`, `render/ridge.rs`). 모자라면 그때 목록을 낸다.
@@ -274,7 +276,7 @@ Every item must be a COMPLETE closed shape with the dark outline all the way aro
 8. A small blue-and-black barred jay feather.
 ```
 
-## 6. 일러스트 셋
+## 6. 일러스트 다섯
 16:9 그대로, 둘레는 검게(0325). 꼭 보여야 하는 것은 가운데에, 아래 1/3은 대사 창이 덮으니 조용하게.
 
 ### 6-1. `beyond_caught` — 줄에 걸린 것들(B-2) → `illust/beyond_caught.png`
@@ -326,6 +328,29 @@ right a mountain pass with a tiny rope bridge. Dotted and solid paths link them.
 map puts it. At the right edge, beyond the pass, the paper is still blank, and a tiny curl of wind (a few small
 curved lines and one drifting flower seed) moves across that blank part. Seen from straight above, flat on a wooden
 table, with a small ink pot and a feather pen at one corner. No text, no letters. Aspect ratio 16:9.
+```
+
+### 6-4. `ending_lanterns` — 등불이 켜지는 마을(맺음 둘째 답) → `illust/ending_lanterns.png`
+새 대화. 첨부 둘을 차례로: ① 마을 집 그림(`illust/molehill.png` — 집 생김새만) ② 큰 나무 그림(832×832 — 나무 생김새만).
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This is one of the last images of chapter 2: after a long journey the friends decide to go home, and in the evening the lanterns of their little village light up one by one. The mood is warm, safe and quietly happy, like seeing your own window lit from far away.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Outlines in dark plum (#2B1D2A), about two pixels thick. A warm, muted limited palette: dusky lavender and deep blue evening shadows, moss greens, earthy browns, and small pools of soft gold lantern light.
+Layout: a landscape game screen. The important things sit in the upper two-thirds; the bottom third is calm, simple dark grass, because a dialogue box covers it. The picture is a clean, wordless illustration that fills the frame edge to edge.
+There are no violet threads anywhere in this scene; all roots are clean, bare brown wood.
+References: use the first attached image only for the look of the houses: small round grassy mound houses with round wooden doors, round windows and little stone chimneys. Use the second attached image only for the look of the great tree: a huge, thick, gnarled brown trunk with spreading roots, bare twisting branches and a few round clumps of fresh green leaves with tiny pink blossoms. Do not copy the thin young tree, the dirt pile or the mole from the first image.
+Scene: Early evening, just after sunset, seen from a low grassy rise looking down at the village. The great tree stands left of the center, and five or six small mound houses nestle around its roots. Small round glass lanterns with tiny wooden roofs hang from curved wooden posts beside the houses and along a dirt path. The lanterns closest to the tree are already glowing soft gold, one in the middle is just beginning to glow, and the two farthest away are still dark, so it is clear that they are lighting up one after another. A few round windows glow too. A thin curl of smoke rises from a small campfire that has burned low. On the right, the dirt path leads out of the village to a simple wooden gate between two bushes, and there, small and far away, one little round-eared animal stands as a plain dark silhouette against the last pale light of the sky, one arm raised high, waving. Nobody else is visible. Two or three fireflies drift above the grass. Aspect ratio 16:9.
+```
+
+### 6-5. `ending_first_line` — 빈 종이의 첫 선(맺음 셋째 답) → `illust/ending_first_line.png`
+새 대화. 첨부 둘을 차례로: ① 포포 캐릭터 시트(`sheets/popo.png`) ② Naïl 캐릭터 시트(`sheets/nail_v2.png`).
+```
+Purpose: a full-screen story cutscene illustration for "Naïl: Under the Roots", a cozy top-down pixel-art action game about a baby mole and his neighbors. This is one of the last images of chapter 2: the mole says they will go wherever his friend the raccoon wants to go, and the raccoon, shy and delighted, spreads out a blank sheet of paper and draws the very first line of a new map. The mood is intimate, hopeful and full of quiet excitement.
+Style: high-quality 2D pixel art like a cutscene from a 16-bit era console game. Chunky, clean pixel clusters, crisp hard pixel edges, and solid flat color bands with 3 to 5 shades per material. Characters are outlined in dark plum (#2B1D2A), about two pixels thick. A warm, muted, earthy limited palette of browns, moss greens, dusky lavender and soft gold. Cute, round animal characters with big gentle eyes.
+Layout: a landscape game screen. Faces, paws and the paper sit in the upper two-thirds; the bottom third is calm, simple dark grass, because a dialogue box covers it. The picture is a clean, wordless illustration that fills the frame edge to edge, with no text and no letters anywhere. Do not copy the captions or the layout of the attached sheets.
+There are no violet threads anywhere in this scene; all roots are clean, bare brown wood.
+Popo: a raccoon with grey fur, a black eye mask, a white muzzle and round ears with white rims. Match the first attached character sheet of Popo. His small yellow pencil is in his paw now, not behind his ear.
+Naïl: a tiny baby mole with no visible ears, a round, fluffy brown body, a big pink snout, large pink front paws with cream claws, small shiny lavender eyes with a white highlight, and a knitted red-orange scarf tied at the front. Match the second attached character sheet of Naïl. He is clearly smaller than Popo.
+Scene: Evening at the foot of a huge old tree, seen from slightly above. Thick brown roots curve around a small grassy hollow like the back of a sofa. Popo kneels on the grass a little left of the center, leaning forward over one large sheet of cream paper spread flat on the ground, with small pebbles holding down two of its corners. He is smiling and concentrating, and the tip of his pencil has just drawn ONE short, slightly wobbly dark line near the middle of the paper. The rest of the paper is completely empty: no other lines, no drawings, no letters, no symbols, no compass. Naïl sits close beside him on the right, both big paws on his knees, leaning in to watch, eyes shining. A small round glass lantern on the grass behind the paper throws soft gold light on their faces and makes the empty paper the brightest thing in the picture. A tiny green sprout with two leaves grows beside the root. Behind them, the dim blue-lavender evening and a few fireflies. Aspect ratio 16:9.
 ```
 
 ## 7. 맺음: 선반 앞의 작은 것 여덟 → `sprites/ending_small_v1.png` (E-2c, 0447)

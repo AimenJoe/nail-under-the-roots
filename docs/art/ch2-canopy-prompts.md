@@ -15,6 +15,8 @@
 | 4 | 수관의 것 세 장(큰 것 다섯 · 다리와 연결 자리 다섯 · 작은 것 다섯) | `sprites/ref/ref_hub_style.png` | `sprites/canopy_big_v1.png`·`canopy_rope_v1.png`·`canopy_small_v1.png` | 물가 `water_ai.py`와 같은 틀(`canopy_ai.py`) |
 | 5 | 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) | 없음(사람 없는 풍경) | `illust/canopy_top.png` — **받아 붙임(2026-12-23, 0484)** | `ai_illust.py` `AI_SCENES` · `cutscene/canopy.rs lift_top`의 `Illust::CanopyTop` |
 | 6 | 윗마을 사람 넷(고치자 쪽 · 끊자 쪽 · 새 길 쪽 · 아이) 한 장 — 다투는 마을 C-2(0406) | `sprites/ref/ref_redo_style.png` · 하미 시트 `sprites/hami_v1.png`(같은 마을 사람으로) | `sprites/upper_folk_v1.png` | `neighbors_ai.py` 한 줄씩(32칸) → `render/canopy.rs draw_upper_at`의 코드 대역을 바꾼다 |
+| 7 | 까치 잡동사니 넷(병뚜껑 · 쇠고리 · 굽은 철사 · 단추) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/magpie_junk_v1.png` — **받음(2026-12-25)** | 까치 내외가 싸움에서 떨구는 것의 대역을 바꾼다 |
+| 8 | 줄사다리 둘(내린 것 · 걷은 것) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/rope_ladder_v1.png` — **받음(2026-12-25)** | 까치 둥지로 오르는 사다리의 대역을 바꾼다 — 가로대 굵기를 고르게 |
 | — | 수수 동행 · 도토 길잡이 | 없음 — 지금 `susu.png`(걷기 넷 있음)·`doto.png`를 쓴다 | | |
 
 타일(가지 바닥의 나무껍질·그 아래 아득한 숲·줄기 속)은 먼저 코드로 짜 보고(`terrain.rs`), 모자라면 그때 목록을 낸다.
@@ -446,3 +448,33 @@ Each row: (1) idle standing; (2) idle breathing: body 1 pixel lower; (3) arguing
 clearly speaking up (for the child: looking up, holding the shell).
 ```
 
+## 7. 까치 잡동사니 넷 → `sprites/magpie_junk_v1.png`
+까치 내외가 싸움에서 떨구는 것. 게임에서 약 12px. 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+```
+Draw four new small game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+These objects are shown VERY SMALL in the game (about 12 pixels wide), so keep them SIMPLE and BOLD: big chunky shapes, at most 4 colors each, one bright white highlight, a thick clear silhouette, NO thin lines, NO tiny details, NO texture. Use very large pixel blocks and make EVERY part at least 3 blocks thick. The four must be easy to tell apart by shape alone.
+Sizes compared to the mole in the reference: every object is half a mole wide.
+They lie on light brown tree bark, so never use brown as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image.
+One row, four objects well separated, no text, no shadows, no glow, no sparkles.
+Every object must be a COMPLETE closed shape with the dark outline all the way around it. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No ground, no characters. Seen from the same top-down three-quarter view as the reference.
+1. Bottle cap: one round bright RED bottle cap with a chunky crimped edge, lying flat, seen a little from the side.
+2. Metal ring: one thick, round, shiny pale-gold ring lying flat, with a clear hole in the middle (the hole shows the magenta background).
+3. Bent wire: one short, very THICK piece of pale silver wire bent into a clear zigzag, like a fat letter Z.
+4. Button: one round BLUE button with a raised rim and two big dark holes.
+```
+
+## 8. 줄사다리 둘 → `sprites/rope_ladder_v1.png`
+까치 둥지로 오르는 사다리의 내린 모습과 걷은 모습. 게임에서 너비 약 14px. 새 대화, 첨부는 `sprites/ref/ref_hub_style.png` 한 장(그림체만).
+```
+Draw two new game objects in EXACTLY the same pixel art style as the attached sprites (a cute top-down action game: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left, warm cozy colors). The attached sprites are only a STYLE reference: do not redraw them.
+These objects are shown SMALL in the game (about 14 pixels wide), so keep them SIMPLE and BOLD: at most 4 colors each, a thick clear silhouette, NO thin lines, NO tiny details, NO rope texture. Use very large pixel blocks and make EVERY part, the ropes and the rungs too, at least 2 blocks thick.
+Sizes compared to the mole in the reference: 1 is two thirds of a mole wide and three and a half moles tall, 2 is two thirds of a mole wide and two moles tall. Both are exactly the same width and use the same pixel block size.
+They hang in front of dark brown tree bark and dark green leaves, so use bright CREAM rope and LIGHT honey-colored wood, never dark brown or green as the main color.
+Background: solid pure MAGENTA (#FF00FF), exactly like the attached image. The gaps between the rungs show the magenta background.
+One row, two objects well separated, no text, no shadows, no glow, no sparkles. Nothing may touch or be cut off by the image edge.
+IMPORTANT: draw ONLY the objects. No tree, no ground, no leaves, no characters. Seen straight from the front, perfectly vertical, not tilted and not swaying.
+1. Rope ladder, let down: two straight thick cream ropes side by side with nine short wooden rungs between them, every rung the same shape and evenly spaced, so that the middle part could be repeated. The two rope ends at the bottom finish in small round knots.
+2. The same rope ladder, pulled up: the same two ropes and the same rungs at the top, only three rungs long, and below them the rest of the ladder rolled up into one fat round bundle of cream rope with two rung ends sticking out.
+```
