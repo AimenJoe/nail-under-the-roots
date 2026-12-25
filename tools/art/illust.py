@@ -106,6 +106,7 @@ AI_SCENES = [
     'canopy_top',   # 2장 C-7: 꼭대기에서 내려다본 숲과 둥근 터(수관 마을 `lift` 끝, 0484)
     'garden_handover',   # 2장 G-5: 자리를 부르는 어치와 받아 적는 라미(잊힌 정원 `handover`, 0485)
     'beyond_caught',   # 2장 B-2: 줄에 걸린 것들(바람 너머 `caught` 첫머리, 0486)
+    'beyond_map',   # 2장 E-2 끝: 다 자란 지도(맺음의 첫째 답 「아직 가 보지 못한 곳」, 0488)
 ]
 # 코드로 그리는 것.
 CODE_SCENES = {

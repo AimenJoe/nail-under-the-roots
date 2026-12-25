@@ -7366,3 +7366,54 @@ fn dream_keepers_wake_in_their_own_yards_and_yield() {
         assert!(w.dream_won(), "{v}: 이겼다");
     }
 }
+
+/// 바람 고개의 말뚝(QA, 0488): 서 있는 것이라 정렬 그리기에 들어가고(`pass_posts`) 밑동은 막는다 — 말뚝을 뚫고 지나가지 못한다.
+/// 줄을 걸 거리(`WARDEN_POST_R`)와 곁에 선 이의 자리는 막힌 네모 밖이다. 다시 지은 벽(`wild_walls`)에도 같은 네모가 남는다.
+#[test]
+fn the_pass_posts_stand_and_block() {
+    let mut w = World::wild(crate::wild::PASS, Some('1'));
+    let posts = w.pass_posts();
+    assert_eq!(posts.len(), crate::lore::POST_MARKS.len());
+    assert!(posts.iter().all(|(_, tied)| !tied), "처음엔 빈 말뚝");
+    for round in 0..2 {
+        for (c, _) in &posts {
+            let b = World::post_block(*c);
+            assert!(w.room.blocked_by(b), "{round}: 말뚝 밑동이 막는다");
+            assert!(
+                c.distance(b.center()) < crate::tuning::WARDEN_POST_R - 8.0,
+                "줄을 걸 거리 안"
+            );
+            for who in [
+                crate::lore::Folk::Mari,
+                crate::lore::Folk::Mori,
+                crate::lore::Folk::Susu,
+            ] {
+                assert!(
+                    !b.contains(*c + super::beyond::post_side(who)),
+                    "곁에 선 이는 막힌 자리 밖"
+                );
+            }
+        }
+        w.wild_walls();
+    }
+    // 위에서 아래로 말뚝을 지나 걸어도 밑동을 넘지 못한다.
+    let c = posts[0].0;
+    w.player.pos = c + vec2(0.0, -12.0);
+    w.player.prev_pos = w.player.pos;
+    let down = Actions {
+        move_dir: vec2(0.0, 1.0),
+        ..Default::default()
+    };
+    for _ in 0..60 {
+        w.tick(&down);
+    }
+    let p = w.player.pos;
+    assert!(
+        (p.x - c.x).abs() > 3.0 || p.y < c.y + 1.0,
+        "말뚝을 뚫고 지나갔다: {p:?} (말뚝 {c:?})"
+    );
+    // 오르막에는 말뚝이 없다.
+    assert!(World::wild(crate::wild::CLIMB, None)
+        .pass_posts()
+        .is_empty());
+}

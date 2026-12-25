@@ -72,6 +72,8 @@ pub(super) enum Drawable {
     /// 풀려나 쉬는 여행자(0433 — `World::travelers_here`): 차례, 발 자리, 짐을 돌려받아 일어섰나(0470). 몸이 커서
     /// (받은 그림 18px쯤) 뒤로 지나는 몸을 가린다.
     Traveler(usize, Vec2, bool),
+    /// 바람 고개의 말뚝(0488): 칸 한가운데, 줄을 걸었나.
+    Post(Vec2, bool),
     /// 윗마을 아이의 그림(0454): 그린 것, 발 자리.
     KidPicture(crate::errands::KidGift, Vec2),
     /// 2장 사람 곁의 등불(0472): 발 자리, 밝힌 수(0 = 빈 등불).
@@ -288,6 +290,10 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
     }
     // 여행자 셋(0433·0470): 풀린 뒤의 셋과, 지키는 동안 풀려나 앉은 이 — 앉은 몸도 정렬 그리기에 넣어야 그 뒤(위쪽)로
     // 지나는 몸에 덮이지 않는다(`World::travelers_drawn`, 0487).
+    // 바람 고개의 말뚝 셋(0488): 발 자리는 칸 한가운데에서 5px 아래(`ridge::draw_post`).
+    for (c, tied) in w.pass_posts() {
+        list.push((c.y.round() + 5.0, Drawable::Post(c, tied)));
+    }
     for (i, at, stood) in w.travelers_drawn() {
         list.push((at.y, Drawable::Traveler(i, at, stood)));
         if ground {
@@ -869,6 +875,7 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
         Drawable::CanopyThing(frame, feet) => super::canopy::draw_standing_thing(frame, feet),
         Drawable::KidPicture(g, feet) => super::canopy::draw_kid_picture(g, feet),
         Drawable::Traveler(i, feet, stood) => super::ridge::draw_traveler(feet, i, w.time, stood),
+        Drawable::Post(c, tied) => super::ridge::draw_post(c.x, c.y, tied),
         // 그림자 패스에는 넣지 않는다(마을의 이웃 등불과 같게 — 빛이 그림자를 드리우면 안 된다).
         Drawable::RoadLamp(at, lit) => {
             if !shadow_pass() {
@@ -958,7 +965,21 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     super::canopy::draw_upper_at(k, at, left, w.time);
                     return;
                 }
-                // 수달 아이(0448): 코드로 그린 대역.
+                // 수달 아이(0448): 받은 그림 `otter_kid.png`(0488) — 목걸이를 돌려받기 전엔 걱정하는 서기, 뒤엔 목걸이를 든 칸.
+                // 시트가 없을 때만 코드로 그린 대역.
+                crate::lore::Folk::OtterKid
+                    if art.critter(art::frame::IDLE, art::OTTER_KID_ROW).is_some() =>
+                {
+                    if w.adv.lore.shell() >= 3 {
+                        let frame = art::frame::OTTER_KID_NECKLACE + ((w.time * 2.0) as u32) % 2;
+                        if let Some(c) = art.critter(frame, art::OTTER_KID_ROW) {
+                            let feet = vec2(at.x, (at.y - 9.0).round() + art::CRITTER_FOOT);
+                            c.draw(feet, Vec2::ONE, left, WHITE);
+                            return;
+                        }
+                    }
+                    art::OTTER_KID_ROW
+                }
                 crate::lore::Folk::OtterKid => {
                     super::canopy::draw_otter_kid_at(at, left, w.time);
                     return;
@@ -1209,6 +1230,7 @@ pub(super) fn drawable_x(w: &World, alpha: f32, d: &Drawable) -> f32 {
         | Drawable::CanopyThing(_, at)
         | Drawable::KidPicture(_, at)
         | Drawable::Traveler(_, at, _)
+        | Drawable::Post(at, _)
         | Drawable::RoadLamp(at, _)
         | Drawable::Chime(at)
         | Drawable::EdgeTree(at, ..)

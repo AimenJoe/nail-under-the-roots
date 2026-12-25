@@ -207,6 +207,12 @@ impl World {
             w.room.cliff = crate::terrain::Cliff::Drawn;
         }
         walls.extend(w.room.bridge_rails());
+        // 바람 고개의 말뚝 셋(0488): 밑동만 막는다(`pass_posts` — 다시 지을 땐 `wild_walls`가 같은 네모를).
+        if region == wild::PASS {
+            for m in crate::lore::POST_MARKS {
+                walls.extend(wild::cells_of(r.rows, m).into_iter().map(Self::post_block));
+            }
+        }
         w.room.set_blockers(walls);
         w.keeper = wild::Perch::parse(r.rows);
         w.enemies = foes;
@@ -2085,6 +2091,12 @@ impl World {
         if let Some(b) = self.bell_here() {
             v.push(Rect::new(b.x - 6.0, b.y + 16.0, 4.0, 4.0));
         }
+        // 바람 고개의 말뚝 셋(0488): 밑동만.
+        v.extend(
+            self.pass_posts()
+                .into_iter()
+                .map(|(c, _)| Self::post_block(c)),
+        );
         // 밧줄 다리의 난간(QA 0465 — 수관의 다리, 다시 걷기의 새 다리 포함).
         v.extend(self.room.bridge_rails());
         // 다시 걷기(0465): 나루의 징검돌·정원 도랑의 디딤돌 칸은 막지 않는다.

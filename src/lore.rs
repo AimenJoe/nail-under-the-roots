@@ -42,7 +42,7 @@ pub enum Folk {
     Mari,
     Mori,
     /// 수달 아이(0448 — 물가 숲의 고르는 일, 이름 없이): 물문이 열린 뒤 아랫마을 집 앞에서 못 쪽을 돌아본다. 못에 빠뜨린
-    /// 조개 목걸이. 그림이 오기 전까지 코드로 그린 대역(`render/canopy.rs draw_otter_kid_at`).
+    /// 조개 목걸이. 몸은 받은 시트 `otter_kid.png`(0488 — 없을 때만 코드 대역 `render/canopy.rs draw_otter_kid_at`).
     OtterKid,
     /// 어치 토리(풀린 뒤, 0424): 참나무 가지에 앉아 줄을 센다. 말을 걸면 한마디(`handover` 하는 중이면 G-5). 서는 자리는
     /// 표가 아니라 월드의 주인(`World::tori_calm_at` — 가지 아래 밑동 앞에서 말을 건다).
@@ -638,7 +638,7 @@ pub fn shelf_at(site: usize, l: &Lore) -> bool {
 }
 
 /// 선반 곁 땅에 놓인 작은 것(E-2c, 0447 — `docs/chapter-2/endings.md` 2 "선반"): 지역마다 끝낸 고르는 일(0354) 하나에 하나.
-/// 그림은 받은 시트 `ending_small.png`의 칸 = 이 차례(`art::draw_ending_small` — 조개·비늘은 아직 코드 대역 `render/wild.rs draw_shelf_small`).
+/// 그림은 받은 시트 `ending_small.png`의 칸 = 이 차례(`art::draw_ending_small` — 나이테 조각만 아직 코드 대역 `render/wild.rs draw_shelf_small`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Small {
     /// 언덕: 라미의 노란 끈(샛길 셋).

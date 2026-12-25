@@ -256,6 +256,30 @@ impl World {
         Some(TRAVELER_SEATS.map(|d| at + d))
     }
 
+    /// 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): (칸 한가운데, 줄을 걸었나 — 끝의 걸기 `Pass::hung`, 풀린 뒤엔
+    /// 셋 다). 서 있는 것이라 정렬 그리기에 넣고(`Drawable::Post`) 밑동은 막는다(`wild_walls`) — 바닥 층에 그렸을 땐 말뚝 뒤에
+    /// 선 몸이 말뚝을 덮고 말뚝을 뚫고 지나갔다(QA, 0488).
+    pub fn pass_posts(&self) -> Vec<(Vec2, bool)> {
+        if self.adv.place != crate::adventure::Place::Wild || self.adv.region != Some(wild::PASS) {
+            return Vec::new();
+        }
+        let tied = self
+            .pass
+            .as_ref()
+            .map_or(0, |p| if p.calm { crate::warden::HANGS } else { p.hung })
+            as usize;
+        crate::lore::POST_MARKS
+            .into_iter()
+            .enumerate()
+            .filter_map(|(k, m)| self.wild_mark(m).map(|c| (c, k < tied)))
+            .collect()
+    }
+
+    /// 말뚝 밑동이 막는 네모(발 자리 `c + (0, 5)` 위의 좁은 자리 — 줄을 걸 거리 `WARDEN_POST_R`·곁에 선 이 `post_side`는 그 밖).
+    pub fn post_block(c: Vec2) -> Rect {
+        Rect::new(c.x.round() - 3.0, c.y.round() + 1.0, 6.0, 4.0)
+    }
+
     /// 정렬 그리기에 넣을 여행자(0487): (차례, 발 자리, 짐을 돌려받아 섰나). 지키는 동안(0433)엔 풀려나 앉은 이만 — 줄에
     /// 매달린 이는 바닥 층 그림(`render/ridge.rs draw_cocoons`) — 풀린 뒤엔 셋 다. 앉은 몸을 바닥 층에 그리면 그 뒤(위쪽)로
     /// 지나는 Naïl·동행이 그 위에 그려졌다(QA).

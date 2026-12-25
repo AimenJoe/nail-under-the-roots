@@ -574,11 +574,11 @@ pub const GARDEN_SMALL_ACORN: u32 = 6;
 #[allow(dead_code)]
 pub const GARDEN_SMALL_FEATHER: u32 = 7;
 /// 2장 맺음: 길머리 선반 앞 땅의 작은 것(`ending_small.png`, E-2c 0447 — `tools/art/ending_small_ai.py`): 16칸 한 줄, 칸 바닥에
-/// 앉는다. 칸 번호 = `lore::Small` 차례(노란 끈 · 핀 꽃 · 꽃잎 · 방울 짝 · 뿌리 조각 · 깍정이의 싹 · 풀 다발 · 조약돌). 조개·비늘은
-/// 그림이 오기 전이라 칸이 없다(코드 그림).
+/// 앉는다. 칸 번호 = `lore::Small` 차례(노란 끈 · 핀 꽃 · 꽃잎 · 방울 짝 · 뿌리 조각 · 깍정이의 싹 · 풀 다발 · 조약돌 · 조개 · 비늘 — 조개·비늘은
+/// 따로 받은 한 장씩, 0488). 나이테 조각은 그림이 오기 전이라 칸이 없다(코드 그림).
 pub const ENDING_SMALL_CELL: f32 = 16.0;
 #[cfg_attr(not(test), allow(dead_code))]
-pub const ENDING_SMALL_SIZE: [(f32, f32); 8] = [
+pub const ENDING_SMALL_SIZE: [(f32, f32); 10] = [
     (12.0, 9.0),
     (11.0, 9.0),
     (12.0, 8.0),
@@ -587,6 +587,8 @@ pub const ENDING_SMALL_SIZE: [(f32, f32); 8] = [
     (10.0, 10.0),
     (10.0, 10.0),
     (10.0, 7.0),
+    (11.0, 9.0),
+    (11.0, 9.0),
 ];
 /// 정원의 참나무(`garden_oak.png`, 0418): 64칸 한 줄, 칸 바닥(발 = 칸 아래 가운데 = 밑동 자리)에 앉는다. 0 참나무 · 1 감은 덩굴 고리
 /// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다) · 2 어린 참나무(마을 텃밭에서 자란 어치의 도토리, 0430 — 같은 나무를 반 키로).
@@ -1406,6 +1408,9 @@ pub const JAY_ROW: u32 = BIG_MORE + 6;
 /// 조청 할배(2장 바람 너머의 주인, 0485, `mobs_ai.py` → `warden.png` 56칸 — 칸 0 서기·1 날숨·2·3 걷기·4 앞다리 들기·5 찍기·
 /// 6 맞음(눈이 보인다)·7 지쳐 앉음, 8 겨누기·9 줄 쏘기(꽁무니에서 뒤로)·10 줄 뜯기·11 매듭 세기 `frame::WARDEN_*`).
 pub const WARDEN_ROW: u32 = BIG_MORE + 7;
+/// 수달 아이(2장 물가 숲의 고르는 일 ① 조개 목걸이, 0448 — 그림 0488, `neighbors_ai.py` → `otter_kid.png` 32칸 — 칸 0·1 걱정하는
+/// 서기, 4·5 조개 목걸이를 든 칸 `frame::OTTER_KID_NECKLACE`(돌려받은 뒤), 6·7 웃는 서기(예비)).
+pub const OTTER_KID_ROW: u32 = BIG_MORE + 8;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
@@ -1819,6 +1824,8 @@ pub mod frame {
     /// 공격·차기·던지기·뛰어들기.
     pub const STRIKE: u32 = 5;
     pub const HURT: u32 = 6;
+    /// 수달 아이(`otter_kid.png`, 0488): 조개 목걸이를 든 두 칸(숨) — 돌려받은 뒤의 서기.
+    pub const OTTER_KID_NECKLACE: u32 = 4;
     /// 큰 시트의 쓰러짐(옛 critters 줄은 없어 맞음 칸으로).
     pub const DOWN: u32 = 7;
     /// 울기·부르기(대장 chief.png 칸 7, 0216). 큰 시트에서는 쓰러짐과 같은 자리라 대장만 쓴다.
@@ -1878,7 +1885,7 @@ pub mod frame {
     pub const MANTIS_SLASH2: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 46] = [
+pub const BIG_SHEETS: [BigSheet; 47] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -2313,6 +2320,16 @@ pub const BIG_SHEETS: [BigSheet; 46] = [
         walk4: 0,
         run4: 0,
         foot: 54.0,
+    },
+    // 수달 아이(0488): 윗마을 사람과 같은 32칸, 걷지 않는다.
+    BigSheet {
+        file: "art/otter_kid.png",
+        back: OTTER_KID_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
     },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").

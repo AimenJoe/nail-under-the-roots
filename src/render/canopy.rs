@@ -1000,7 +1000,7 @@ pub fn otter_kid_fur() -> Color {
     OTTER_KID.fur
 }
 
-/// 수달 아이(0448): 코드로 그린 대역 — 그림이 오면 시트 칸으로.
+/// 수달 아이(0448): 코드로 그린 대역 — 받은 시트 `otter_kid.png`(0488)가 없을 때만.
 pub(super) fn draw_otter_kid_at(at: Vec2, left: bool, time: f32) {
     draw_tree_folk(&OTTER_KID, at, left, time + 0.4, 3.0, true);
 }

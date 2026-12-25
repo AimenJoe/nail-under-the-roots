@@ -249,6 +249,12 @@ impl Room {
         }
     }
 
+    /// 이 네모가 막는 자리(`set_blockers`)에 그대로 들어 있나 — 시험이 본다.
+    #[cfg(test)]
+    pub fn blocked_by(&self, r: Rect) -> bool {
+        self.blockers.contains(&r)
+    }
+
     /// 던전 방의 문을 잠그거나 연다(격자 방만).
     /// 문 그림 시계를 한 틱 돌린다. 방금 열렸으면 true(월드가 풀리는 실·흙먼지를 낸다).
     pub fn tick_doors(&mut self, dt: f32) -> bool {

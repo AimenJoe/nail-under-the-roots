@@ -1687,7 +1687,7 @@ pub(super) fn draw_shelf(
 }
 
 /// 선반 곁의 작은 것 하나. `feet` = 아래 가운데. 받은 그림(`ending_small.png`, 칸 = `Small` 차례)이 있으면 그 칸, 없거나
-/// 칸이 아직 없는 것(조개·비늘)은 코드 대역 — 6×6 안의 불투명한 점 그림, 빛깔은 그 일의 것(프롬프트
+/// 칸이 아직 없는 것(나이테 조각)은 코드 대역 — 6×6 안의 불투명한 점 그림, 빛깔은 그 일의 것(프롬프트
 /// `docs/art/ch2-beyond-prompts.md` 7·`ch2-waterwood-prompts.md` 8).
 fn draw_shelf_small(small: crate::lore::Small, feet: Vec2) {
     use crate::lore::Small;

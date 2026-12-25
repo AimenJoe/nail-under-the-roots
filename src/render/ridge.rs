@@ -87,20 +87,7 @@ pub(super) fn draw_ridge_ground(w: &World) {
     for (i, (at, done)) in w.rope_seeds().into_iter().enumerate() {
         draw_rope_seed(at, i, done, w.time);
     }
-    // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 줄을 건 말뚝(끝의 걸기 `Pass::hung`, 풀린 뒤엔 셋 다)은
-    // 줄이 감긴 그림으로.
-    if r == wild::PASS {
-        let tied = w
-            .pass
-            .as_ref()
-            .map_or(0, |p| if p.calm { crate::warden::HANGS } else { p.hung })
-            as usize;
-        for (k, m) in crate::lore::POST_MARKS.into_iter().enumerate() {
-            for c in wild::cells_of(wild::REGIONS[r].rows, m) {
-                draw_post(c.x, c.y, k < tied);
-            }
-        }
-    }
+    // 바람 고개의 말뚝 셋은 서 있는 것이라 정렬 그리기에(`World::pass_posts` → `Drawable::Post`, 0488).
 }
 
 /// 판자.
@@ -160,7 +147,7 @@ fn draw_span(cells: &[Vec2]) {
 
 /// 줄을 걸 말뚝(고개): 줄 끝 말뚝보다 굵고 높다, 머리는 비스듬히 깎았고 밑동에 돌 둘. `(x, y)` = 칸 한가운데. 받은 그림(0486)은
 /// 빈 말뚝·줄 감은 말뚝(`tied`) 두 칸 — 시트가 없을 때만 아래 코드 그림(빈 말뚝뿐).
-pub(super) fn draw_post(x: f32, y: f32, tied: bool) {
+pub(crate) fn draw_post(x: f32, y: f32, tied: bool) {
     let (cell, dx) = if tied {
         (crate::art::BEYOND_POST_TIED, 1.0)
     } else {

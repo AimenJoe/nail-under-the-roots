@@ -67,6 +67,9 @@ pub enum Illust {
     /// 2장 B-2(바람 너머 `caught` 첫머리, 0486): 줄에 걸린 것들 — 바위 사이 줄에 씨앗·깃털·마른 잎이 주렁주렁, 그 사이에
     /// 줄에 감긴 작은 몸 셋. 첫 해설 한 줄만 그림 위에서, 여행자의 첫 말 전에 월드로.
     BeyondCaught,
+    /// 2장 E-2 끝(맺음의 첫째 답 「아직 가 보지 못한 곳이 많잖아」, 0488): 다 자란 지도 — 나무 탁자 위에 펼친 포포의 손 지도,
+    /// 마을에서 바람 고개까지 다 그려졌고 오른쪽 가장자리의 빈 종이에 작은 바람 한 줄과 꽃씨 하나.
+    BeyondMap,
     /// 2장 C-7(수관 마을 `lift` 끝, 0484): 꼭대기에서 내려다본 숲 — 언덕이 저기, 물빛이 저기, 숲 한가운데 빛깔이 다른
     /// 둥근 터. 사람은 없다(대화는 그림 위에서), 구석에 까치 둥지 한 귀퉁이.
     CanopyTop,
@@ -117,7 +120,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 26] = [
+    pub const LOADED: [Illust; 27] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -144,6 +147,7 @@ impl Illust {
         Illust::CanopyTop,
         Illust::GardenHandover,
         Illust::BeyondCaught,
+        Illust::BeyondMap,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -198,6 +202,7 @@ impl Illust {
             Illust::CanopyTop => ("canopy_top", still, 1.0, Fx::Leaves),
             Illust::GardenHandover => ("garden_handover", still, 1.0, Fx::Leaves),
             Illust::BeyondCaught => ("beyond_caught", still, 1.0, Fx::Leaves),
+            Illust::BeyondMap => ("beyond_map", still, 1.0, Fx::Dust),
         };
         Spec {
             file,

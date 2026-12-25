@@ -532,7 +532,9 @@ Every frame must be a COMPLETE closed shape with the dark outline all the way ar
 ```
 
 ## 7. 수달 아이와 조개 — 고르는 일 ① 조개 목걸이(0448)
-아랫마을 북쪽 집 앞의 수달 아이(이름 없음)와 길머리 선반 앞에 놓이는 조개 하나. 지금은 둘 다 코드 대역(`render/canopy.rs draw_otter_kid_at` — 나무 사람 아이 틀에 수달 털빛, `render/wild.rs draw_shelf_small` `Small::Shell`). 초상화는 색 네모로 둔다(대사가 짧다).
+**받아 붙임(2026-12-25, 0488)** — 수달 아이 `otter_kid.png`(`neighbors_ai.py` `otter_kid` 줄), 조개는 `ending_small.png` 칸 8.
+
+아랫마을 북쪽 집 앞의 수달 아이(이름 없음)와 길머리 선반 앞에 놓이는 조개 하나. 받기 전에는 둘 다 코드 대역(`render/canopy.rs draw_otter_kid_at` — 나무 사람 아이 틀에 수달 털빛, `render/wild.rs draw_shelf_small` `Small::Shell`). 초상화는 색 네모로 둔다(대사가 짧다).
 
 ### 7-1. 수달 아이 → `sprites/otter_kid_v1.png`
 게임 칸 32(키 약 18px — 미루보다 작게). 받으면 `neighbors_ai.py` 한 줄 → `draw_otter_kid_at`의 대역을 바꾼다.
@@ -573,6 +575,8 @@ shadows, no glow.
 나루 못의 물고기 떼와 길머리 선반 앞의 비늘 하나. 떼는 물고기 하나가 4점(은빛 등 셋 + 꼬리)인 코드 그림(`render/wild.rs draw_school`)이라 그림을 받지 않는다 — 시트로 받아 줄이면 점 하나 크기의 물고기가 남지 않는다. 받는 것은 선반의 비늘 하나뿐(`draw_shelf_small` `Small::Scale` 대역 자리).
 
 ### 8-1. 선반의 물고기 비늘 → `sprites/ending_small_scale_v1.png`
+**받아 붙임(2026-12-25, 0488)** — `ending_small.png` 칸 9.
+
 7-2(조개)와 같은 크기·같은 길 — 같은 대화에서 이어 받아도 된다. 받으면 변환기 표에 한 칸 더하고 `draw_shelf_small`이 칸을 고른다.
 첨부: `sprites/ref/ref_hub_style.png` 한 장(그림체만).
 ```

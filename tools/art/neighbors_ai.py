@@ -135,6 +135,23 @@ SHEETS = {
         strip=8,
         eyes=True,
     ),
+    # 수달 아이(2장 물가 숲의 고르는 일 ① 조개 목걸이, 0448 — `docs/art/ch2-waterwood-prompts.md` 7-1, 받아 붙임 0488): 한 줄 세 칸 —
+    # 걱정하는 서기 · 웃는 서기 · 조개 목걸이를 든 기쁨. 둘째 칸은 "숨"으로 부탁했는데 웃는 얼굴로 와서 번갈아 쓰면 표정이
+    # 깜빡인다 → 숨은 칸마다 1px 내쉰 칸으로. 칸 0·1 걱정(목걸이를 찾기 전), 4·5 목걸이를 든 칸(돌려받은 뒤 — `happy: None`:
+    # 눈이 ^가 아니라 둥근 눈이라 다른 칸과 같은 눈으로 찍는다), 6·7 웃는 서기(예비). 걷지 않는다. 키는 윗마을 아이와 같게.
+    "otter_kid": dict(
+        frames={"worried": (36, 100, 452, 568), "smile": (512, 118, 928, 568), "give": (988, 100, 1424, 568)},
+        order=["worried", "~worried", "worried", "~worried", "give", "~give"],
+        extra=["smile", "~smile"],
+        happy=None,
+        body_h=19,
+        strip=9,
+        # 목걸이의 조개: 분홍·크림 작은 덩어리라 색표·다수결에서 배털에 묻힌다 → 원본에서 옮겨 칠한다(든 칸에만 있는 색).
+        marks=[(lambda r: (r[..., 0] > 235) & (r[..., 1] > 160) & (r[..., 1] < 200) & (r[..., 2] > 150) & (r[..., 2] < 186)
+                & (r[..., 0] - r[..., 1] > 50), (240, 156, 164), 40)],
+        eyes=True,
+        eye_lum=58,     # 눈이 외곽선보다 밝은 자두빛(밝기 49쯤)이라 기본 문턱 45로는 못 찾는다
+    ),
     "popo_pack": dict(
         frames=dict(zip(NAMES, [(33, 12, 196, 184), (292, 21, 459, 184), (547, 11, 717, 185),
                                 (36, 200, 204, 375), (292, 200, 466, 375), (549, 200, 716, 375)])),
@@ -213,12 +230,12 @@ def body_map(cell, src, box):
     return r, body, lambda y, x: (cys.min() + (y - rows.min()) * sy, cxs.min() + (x - cols.min()) * sx)
 
 
-def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55), eye_min=300):
-    """눈을 원본에서 다시 찍는다: 원본의 검은 눈(밝기 45 미만, 바탕에 닿지 않는 덩어리, 몸 위쪽 반, 꽉 찬 둥근 꼴)을 찾아
+def redraw_eyes(cell, src, box, happy, ink=OUTLINE, band=(0.2, 0.55), eye_min=300, lum_max=45):
+    """눈을 원본에서 다시 찍는다: 원본의 검은 눈(밝기 `lum_max`(기본 45) 미만, 바탕에 닿지 않는 덩어리, 몸 위쪽 반, 꽉 찬 둥근 꼴)을 찾아
     (몸 키의 20~55% 줄 — 고글·앞발 테두리를 빼려고) 칸 자리로 옮기고, 그 둘레의 줄이며 남은 검은 점을 얼굴색으로 덮은 뒤 2×2 눈 + 오른쪽 위 흰 빛점(기쁨은 ^)을 찍는다.
     32칸으로 줄이면 원본의 둥근 눈 + 빛점이 십자 모양 검은 덩어리가 됐다. `ink`는 눈 색(잡몹은 물든 붉은 눈, 0221)."""
     r, body, to = body_map(cell, src, box)
-    dark = body & ((r * [0.299, 0.587, 0.114]).sum(-1) < 45)
+    dark = body & ((r * [0.299, 0.587, 0.114]).sum(-1) < lum_max)
     h, w = dark.shape
     seen = np.zeros_like(dark)
     found = []
@@ -306,8 +323,10 @@ def build(name):
         wsrc = np.asarray(Image.open(walk_ai.source(name)).convert("RGB")).astype(int)
         walk = walk_ai.cells(name, sp.sources[0], CELL, FOOT, sp.palette_ref[1])
         plan += [(k, walk[k], wsrc, box) for k, box in zip(walk_ai.NAMES, walk_ai.WALK[name]["boxes"])]
-    for base in SHEETS[name].get("extra", []):
-        plan.append((base, seat(spr[base], CELL, FOOT), src, SHEETS[name]["frames"][base]))
+    for src_name in SHEETS[name].get("extra", []):
+        base = src_name.lstrip("~")
+        plan.append((base, seat(breathe(spr[base]) if src_name.startswith("~") else spr[base], CELL, FOOT), src,
+                     SHEETS[name]["frames"][base]))
     if "acts" in SHEETS[name]:
         a = SHEETS[name]["acts"]
         apath = HERE / "sources" / "ai" / "sprites" / a["file"]
@@ -324,7 +343,8 @@ def build(name):
         for pred, ink, hits, *outside in SHEETS[name].get("marks", []):
             cell = transfer(cell, src, box, pred, ink, hits, *outside)
         if SHEETS[name].get("eyes"):
-            cell = redraw_eyes(cell, src, box, k == "happy", eye_min=SHEETS[name].get("eye_min", 300))
+            cell = redraw_eyes(cell, src, box, k == SHEETS[name].get("happy", "happy"),
+                               eye_min=SHEETS[name].get("eye_min", 300), lum_max=SHEETS[name].get("eye_lum", 45))
         if "sparkle" in SHEETS[name] and k != "happy":
             cell = sparkle(cell, SHEETS[name]["sparkle"])
         cols.append((cell, cell))
