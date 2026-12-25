@@ -115,4 +115,4 @@ Do NOT use pink, red or purple.
 Background: solid pure MAGENTA (#FF00FF). No text, no ground, no shadow, no glow, no characters.
 A traveler's bundle resting on the ground, seen slightly from above: a plump round cloth bundle in muted teal-blue, tied at the top with one big knot whose two cloth ears stick up left and right, and a short thick wooden walking stick leaning behind it from lower left to upper right.
 ```
-- 들어갈 곳: 야영 물건 시트(`art::CAMP_*`)의 새 칸 — 지금은 코드 그림 `render/wild.rs draw_friends_pack`.
+- **받아 붙임(2026-12-25, 0490)**: `sprites/friends_pack_v1.png` → `camp_ai.py` → `camp.png` 칸 5(`art::CAMP_PACK`, 18×13). 그림이 없을 때만 코드 그림 `render/wild.rs draw_friends_pack`.

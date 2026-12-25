@@ -341,20 +341,23 @@ pub const DEN_DRILL: u32 = 4;
 /// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
 pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
 
-/// 야영 자리의 물건 넷(0356) + 풀뿌리 굴 어귀(0355)(`assets/art/camp.png`, `tools/art/camp_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
+/// 야영 자리의 물건 넷(0356) + 풀뿌리 굴 어귀(0355) + 친구들의 짐 보따리(0475 — 그림은 0490)(`assets/art/camp.png`,
+/// `tools/art/camp_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const CAMP_CELL: f32 = 32.0;
 pub const CAMP_STALL: u32 = 0;
 pub const CAMP_MAP: u32 = 1;
 pub const CAMP_SIGN: u32 = 2;
 pub const CAMP_STAKE: u32 = 3;
 pub const CAMP_CAVE: u32 = 4;
+pub const CAMP_PACK: u32 = 5;
 /// 칸마다 그림의 너비·키(외곽선 포함). `camp_cells_match_the_sheet`가 시트와 견준다 — 바닥 그림자 너비에 쓴다.
-pub const CAMP_SIZE: [(f32, f32); 5] = [
+pub const CAMP_SIZE: [(f32, f32); 6] = [
     (22.0, 12.0),
     (17.0, 11.0),
     (15.0, 19.0),
     (10.0, 14.0),
     (30.0, 19.0),
+    (18.0, 13.0),
 ];
 
 /// 바람 너머의 것(M8, `assets/art/beyond.png`, `tools/art/beyond_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다. 줄에 걸린 여행자
@@ -477,8 +480,8 @@ pub const WATER_SIZE: [(f32, f32); 17] = [
     (22.0, 20.0),
 ];
 
-/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6·13은 칸 바닥에 앉고(발 = 칸 아래
-/// 가운데), 7~12의 다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`).
+/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6·13~17은 칸 바닥에 앉고(발 = 칸 아래
+/// 가운데), 7~12의 다리 조각과 18~21의 줄사다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`·`CANOPY_LADDER_SIZE`).
 pub const CANOPY_CELL: f32 = 48.0;
 /// 하늘다람쥐네 나무 구멍 집(가지 층 `H` — 문 칸 아래 가운데에 발).
 pub const CANOPY_HOUSE: u32 = 0;
@@ -503,6 +506,21 @@ pub const CANOPY_BELL_HOOK: (f32, f32) = (2.0, -13.0);
 /// 칸 13의 그림 너비·키.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const CANOPY_BELL_SIZE: (f32, f32) = (15.0, 13.0);
+/// 까치 잡동사니 넷(0409 — 그림은 0490): 병뚜껑 · 쇠고리 · 굽은 철사 · 단추, 칸 14부터 차례로. 원본의 한 점이 게임의 한 점.
+pub const CANOPY_JUNK: u32 = 14;
+/// 잡동사니 넷의 그림 너비·키.
+pub const CANOPY_JUNK_SIZE: [(f32, f32); 4] =
+    [(12.0, 9.0), (12.0, 10.0), (10.0, 11.0), (12.0, 9.0)];
+/// 꼭대기로 오르는 줄사다리 조각(0409 — 그림은 0490): 위 끝 · 한 단(가로대 + 빈 두 줄 — 이것만 되풀이해 가로대가 고르다) ·
+/// 아래 매듭 · 걷어 올린 뭉치. 칸 왼쪽 위에, 모두 같은 너비의 띠 안에 밧줄을 가운데 두고 — 위에서 아래로 쌓는다
+/// (`draw_canopy_ladder`).
+pub const CANOPY_LADDER_CAP: u32 = 18;
+pub const CANOPY_LADDER_STEP: u32 = 19;
+pub const CANOPY_LADDER_KNOTS: u32 = 20;
+pub const CANOPY_LADDER_ROLL: u32 = 21;
+/// 줄사다리 조각 넷(칸 18~21)의 너비·키(`canopy_ai.py --table`이 찍는다).
+pub const CANOPY_LADDER_SIZE: [(f32, f32); 4] =
+    [(18.0, 4.0), (18.0, 6.0), (18.0, 4.0), (18.0, 12.0)];
 /// 앉는 칸 0~6의 그림 너비·키(외곽선 포함). `canopy_cells_match_the_sheet`가 시트와 견준다.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const CANOPY_SIZE: [(f32, f32); 7] = [
@@ -533,13 +551,16 @@ pub const GARDEN_SCREEN_ROLLED: u32 = 1;
 pub const GARDEN_JARS: u32 = 2;
 pub const GARDEN_GATE: u32 = 3;
 pub const GARDEN_BELL: u32 = 4;
+/// 씨앗 굴 어귀(0419 — 그림은 0490): 밝은 흙 둔덕에 박힌 돌 문틀, 짚 지붕과 문 위의 꼬리표. 발 = 문턱 아래 가운데.
+pub const GARDEN_CELLAR: u32 = 5;
 /// 칸마다 그림의 너비·키(외곽선 포함, `garden_ai.py`가 찍는다). `garden_cells_match_the_sheet`가 시트와 견준다.
-pub const GARDEN_SIZE: [(f32, f32); 5] = [
+pub const GARDEN_SIZE: [(f32, f32); 6] = [
     (27.0, 27.0),
     (28.0, 27.0),
     (36.0, 23.0),
     (45.0, 31.0),
     (36.0, 17.0),
+    (40.0, 25.0),
 ];
 /// 정원의 덩굴(`garden_vine.png`): 24칸 한 줄, 칸 바닥에 앉는다. 길·벽은 너비가 지도 칸 하나(16)쯤.
 pub const GARDEN_VINE_CELL: f32 = 24.0;
@@ -873,7 +894,7 @@ pub fn has_canopy_art() -> bool {
     CANOPY.with(|t| t.borrow().is_some())
 }
 
-/// 수관 마을의 것 그림(`canopy.png`, M6): 앉는 칸(0~6)을 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+/// 수관 마을의 것 그림(`canopy.png`, M6): 앉는 칸(0~6·13~17)을 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
 pub fn draw_canopy_art(frame: u32, feet: Vec2, flip: bool) -> bool {
     CANOPY.with(|t| {
         let t = t.borrow();
@@ -1055,6 +1076,26 @@ pub fn draw_canopy_piece(frame: u32, at: Vec2, len: Option<f32>) -> bool {
             },
         );
         true
+    })
+}
+
+/// 줄사다리 조각(칸 18~21)을 띠의 위 가운데 `top`에 그리고 그 키를 돌려준다(다음 조각은 그만큼 아래에). 그림이 없으면 None.
+pub fn draw_canopy_ladder(frame: u32, top: Vec2) -> Option<f32> {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let tex = t.as_ref()?;
+        let (w, h) = CANOPY_LADDER_SIZE[(frame - CANOPY_LADDER_CAP) as usize];
+        draw_texture_ex(
+            tex,
+            (top.x - w / 2.0).round(),
+            top.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * CANOPY_CELL, 0.0, w, h))),
+                ..Default::default()
+            },
+        );
+        Some(h)
     })
 }
 
@@ -2811,13 +2852,14 @@ mod tests {
         assert!(top.abs_diff(bottom) <= 1, "드릴은 한가운데({top}·{bottom})");
     }
 
-    /// 야영 자리의 것 시트(`camp.png`): 다섯 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `CAMP_SIZE` 그대로.
+    /// 야영 자리의 것 시트(`camp.png`): 여섯 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `CAMP_SIZE` 그대로.
     #[test]
     fn camp_cells_match_the_sheet() {
         let img =
             Image::from_file_with_format(include_bytes!("../assets/art/camp.png"), None).unwrap();
         let cell = CAMP_CELL as u32;
-        assert_eq!((img.width() as u32, img.height() as u32), (cell * 5, cell));
+        let n = CAMP_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
         for (f, (w, h)) in CAMP_SIZE.iter().enumerate() {
             let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
@@ -2903,15 +2945,23 @@ mod tests {
         }
     }
 
-    /// 수관 마을의 것 시트(`canopy.png`): 앉는 칸 일곱은 맨 아랫줄에 앉고 너비·키가 `CANOPY_SIZE` 그대로, 다리 조각 여섯은
-    /// 칸 왼쪽 위의 `CANOPY_PIECE` 네모 안에만 있고 그 네모의 위·왼 끝에 닿는다(잘라 이어 붙일 자리).
+    /// 수관 마을의 것 시트(`canopy.png`): 앉는 칸(0~6·방울·잡동사니 넷)은 맨 아랫줄에 앉고 너비·키가 표 그대로, 다리 조각 여섯은
+    /// 칸 왼쪽 위의 `CANOPY_PIECE` 네모 안에만 있고 그 네모의 위·왼 끝에 닿는다(잘라 이어 붙일 자리). 줄사다리 조각 넷은
+    /// `CANOPY_LADDER_SIZE` 네모의 첫 줄부터 끝 줄까지 차 있다(위아래로 쌓을 자리).
     #[test]
     fn canopy_cells_match_the_sheet() {
         let img =
             Image::from_file_with_format(include_bytes!("../assets/art/canopy.png"), None).unwrap();
         let cell = CANOPY_CELL as u32;
-        let n = (CANOPY_SIZE.len() + CANOPY_PIECE.len() + 1) as u32;
-        assert_eq!(CANOPY_BELL, n - 1);
+        let pieces = (CANOPY_SIZE.len() + CANOPY_PIECE.len()) as u32;
+        assert_eq!(CANOPY_BELL, pieces);
+        assert_eq!(CANOPY_JUNK, CANOPY_BELL + 1);
+        assert_eq!(
+            CANOPY_LADDER_CAP,
+            CANOPY_JUNK + CANOPY_JUNK_SIZE.len() as u32
+        );
+        assert_eq!(CANOPY_LADDER_ROLL, CANOPY_LADDER_CAP + 3);
+        let n = CANOPY_LADDER_CAP + CANOPY_LADDER_SIZE.len() as u32;
         assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
         for f in 0..n {
             let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
@@ -2919,7 +2969,10 @@ mod tests {
             let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
             let seated = CANOPY_SIZE
                 .get(f as usize)
-                .or((f == CANOPY_BELL).then_some(&CANOPY_BELL_SIZE));
+                .or((f == CANOPY_BELL).then_some(&CANOPY_BELL_SIZE))
+                .or(f
+                    .checked_sub(CANOPY_JUNK)
+                    .and_then(|i| CANOPY_JUNK_SIZE.get(i as usize)));
             if let Some((w, h)) = seated {
                 assert_eq!(
                     *rows.last().unwrap(),
@@ -2928,6 +2981,11 @@ mod tests {
                 );
                 assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
                 assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+            } else if f >= CANOPY_LADDER_CAP {
+                let (w, h) = CANOPY_LADDER_SIZE[(f - CANOPY_LADDER_CAP) as usize];
+                assert_eq!(rows[0], 0, "칸 {f}: 첫 줄부터");
+                assert_eq!(rows.len() as f32, h, "칸 {f}: 끝 줄까지 빈 줄 없이");
+                assert!((*cols.last().unwrap() as f32) < w, "칸 {f}의 너비");
             } else {
                 let (w, h) = CANOPY_PIECE[f as usize - CANOPY_SIZE.len()];
                 assert!((*rows.last().unwrap() as f32) < h, "칸 {f}의 키");

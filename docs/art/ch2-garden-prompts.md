@@ -14,7 +14,7 @@
 | 4 | 정원의 것 넷(큰 것 다섯 · 참나무 · 덩굴 여덟 · 작은 것 여덟) | `sprites/ref/ref_hub_style.png` | `sprites/garden_big_v1.png`·`garden_oak_v1.png`·`garden_vine_v1.png`·`garden_small_v1.png` — **받음(2026-12-15)** | 수관 `canopy_ai.py`와 같은 틀(`garden_ai.py`) |
 | 5 | 일러스트 `garden_buried` — 풀에 묻힌 돌담(G-1) | 없음(사람 없는 풍경) | `illust/garden_buried.png` — **받음(2026-12-15)** | `ai_illust.py` `AI_SCENES` |
 | 6 | 일러스트 `garden_handover` — 자리를 부르는 어치와 받아 적는 라미(G-5) | 토리 캐릭터 시트 `sheets/jay.png` · 라미 캐릭터 시트 `sheets/rami.png` | `illust/garden_handover.png` — **받아 붙임(2026-12-23, 0485)** | 같음 — G-5 가운데 두 줄을 그림 위에서 |
-| 7 | 씨앗 굴 어귀(흙 둔덕의 돌 문틀 구멍) 한 장 — 0419에서 더함 | `sprites/ref/ref_hub_style.png` | `sprites/garden_cellar_v1.png` | 지금은 풀뿌리 굴 어귀(`CAMP_CAVE`)를 빌려 그린다 → `garden_ai.py`에 한 묶음(32칸, 30×19) |
+| 7 | 씨앗 굴 어귀(흙 둔덕의 돌 문틀 구멍) 한 장 — 0419에서 더함 | `sprites/ref/ref_hub_style.png` | `sprites/garden_cellar_v1.png` — **받아 붙임(2026-12-25, 0490)** | `garden_ai.py BIG_MORE` → `garden.png` 칸 5(`art::GARDEN_CELLAR`, 40×25 — 꼬리표가 읽히게 30×19보다 크게) |
 | — | 도토 동행 · 라미 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
 타일(돌담·도랑·두둑·볕 드는 칸의 밝기)은 먼저 코드로 짜 보고(`terrain.rs`), 모자라면 그때 목록을 낸다(수관과 같다).

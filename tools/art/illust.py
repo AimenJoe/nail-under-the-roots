@@ -107,6 +107,8 @@ AI_SCENES = [
     'garden_handover',   # 2장 G-5: 자리를 부르는 어치와 받아 적는 라미(잊힌 정원 `handover`, 0485)
     'beyond_caught',   # 2장 B-2: 줄에 걸린 것들(바람 너머 `caught` 첫머리, 0486)
     'beyond_map',   # 2장 E-2 끝: 다 자란 지도(맺음의 첫째 답 「아직 가 보지 못한 곳」, 0488)
+    'ending_lanterns',   # 2장 E-2 끝: 등불이 켜지는 마을(맺음의 둘째 답 「일단 집에」, 0490)
+    'ending_first_line',   # 2장 E-2 끝: 빈 종이의 첫 선(맺음의 셋째 답 「포포가 가고 싶은 데로」, 0490)
 ]
 # 코드로 그리는 것.
 CODE_SCENES = {

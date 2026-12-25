@@ -2062,8 +2062,9 @@ impl World {
             }
         }
         // 씨앗 굴(0419): 정원의 흙 둔덕(구멍 칸 위 — 앞과 옆으로 들어간다) · 굴 안의 문 덩굴(꼬리표 셋 전)과 항아리 줄.
+        // 둔덕 그림은 40×25(0490) — 문 위쪽 둔덕을 그림 너비만큼 막는다.
         if let Some(c) = self.cellar_mouth() {
-            v.push(Rect::new(c.x - 14.0, c.y - 18.0, 28.0, 10.0));
+            v.push(Rect::new(c.x - 18.0, c.y - 18.0, 36.0, 11.0));
         }
         if self.cellar_gate_shut() {
             v.extend(

@@ -15,8 +15,8 @@
 | 4 | 수관의 것 세 장(큰 것 다섯 · 다리와 연결 자리 다섯 · 작은 것 다섯) | `sprites/ref/ref_hub_style.png` | `sprites/canopy_big_v1.png`·`canopy_rope_v1.png`·`canopy_small_v1.png` | 물가 `water_ai.py`와 같은 틀(`canopy_ai.py`) |
 | 5 | 일러스트 `canopy_top` — 꼭대기에서 내려다본 숲과 둥근 터(C-7) | 없음(사람 없는 풍경) | `illust/canopy_top.png` — **받아 붙임(2026-12-23, 0484)** | `ai_illust.py` `AI_SCENES` · `cutscene/canopy.rs lift_top`의 `Illust::CanopyTop` |
 | 6 | 윗마을 사람 넷(고치자 쪽 · 끊자 쪽 · 새 길 쪽 · 아이) 한 장 — 다투는 마을 C-2(0406) | `sprites/ref/ref_redo_style.png` · 하미 시트 `sprites/hami_v1.png`(같은 마을 사람으로) | `sprites/upper_folk_v1.png` | `neighbors_ai.py` 한 줄씩(32칸) → `render/canopy.rs draw_upper_at`의 코드 대역을 바꾼다 |
-| 7 | 까치 잡동사니 넷(병뚜껑 · 쇠고리 · 굽은 철사 · 단추) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/magpie_junk_v1.png` — **받음(2026-12-25)** | 까치 내외가 싸움에서 떨구는 것의 대역을 바꾼다 |
-| 8 | 줄사다리 둘(내린 것 · 걷은 것) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/rope_ladder_v1.png` — **받음(2026-12-25)** | 까치 둥지로 오르는 사다리의 대역을 바꾼다 — 가로대 굵기를 고르게 |
+| 7 | 까치 잡동사니 넷(병뚜껑 · 쇠고리 · 굽은 철사 · 단추) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/magpie_junk_v1.png` — **받아 붙임(2026-12-25, 0490)** | `canopy_ai.py` → `canopy.png` 칸 14~17(`art::CANOPY_JUNK`) — 원본 한 점 = 게임 한 점 |
+| 8 | 줄사다리 둘(내린 것 · 걷은 것) 한 장 | `sprites/ref/ref_hub_style.png` | `sprites/rope_ladder_v1.png` — **받아 붙임(2026-12-25, 0490)** | `canopy_ai.py ladder_pieces` → `canopy.png` 칸 18~21(위 끝 · 한 단 · 매듭 · 뭉치) — 한 단만 되풀이해 가로대가 고르다 |
 | — | 수수 동행 · 도토 길잡이 | 없음 — 지금 `susu.png`(걷기 넷 있음)·`doto.png`를 쓴다 | | |
 
 타일(가지 바닥의 나무껍질·그 아래 아득한 숲·줄기 속)은 먼저 코드로 짜 보고(`terrain.rs`), 모자라면 그때 목록을 낸다.

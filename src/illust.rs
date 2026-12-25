@@ -70,6 +70,12 @@ pub enum Illust {
     /// 2장 E-2 끝(맺음의 첫째 답 「아직 가 보지 못한 곳이 많잖아」, 0488): 다 자란 지도 — 나무 탁자 위에 펼친 포포의 손 지도,
     /// 마을에서 바람 고개까지 다 그려졌고 오른쪽 가장자리의 빈 종이에 작은 바람 한 줄과 꽃씨 하나.
     BeyondMap,
+    /// 2장 E-2 끝(맺음의 둘째 답 「일단 집에. 다들 기다려」, 0490): 등불이 켜지는 마을 — 해 진 뒤 큰 나무 둘레의 둔덕 집들,
+    /// 나무 가까운 등불부터 하나씩 켜지고 먼 둘은 아직 꺼져 있다. 오른쪽 길머리 문 너머에 손을 흔드는 작은 그림자 하나.
+    EndingLanterns,
+    /// 2장 E-2 끝(맺음의 셋째 답 「포포가 가고 싶은 데로」, 0490): 빈 종이의 첫 선 — 큰 나무 뿌리 사이, 등불 곁에서 포포가
+    /// 빈 종이에 첫 선을 긋고 Naïl이 곁에서 들여다본다. 뿌리 곁에 새싹 하나.
+    EndingFirstLine,
     /// 2장 C-7(수관 마을 `lift` 끝, 0484): 꼭대기에서 내려다본 숲 — 언덕이 저기, 물빛이 저기, 숲 한가운데 빛깔이 다른
     /// 둥근 터. 사람은 없다(대화는 그림 위에서), 구석에 까치 둥지 한 귀퉁이.
     CanopyTop,
@@ -120,7 +126,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 27] = [
+    pub const LOADED: [Illust; 29] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -148,6 +154,8 @@ impl Illust {
         Illust::GardenHandover,
         Illust::BeyondCaught,
         Illust::BeyondMap,
+        Illust::EndingLanterns,
+        Illust::EndingFirstLine,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -203,6 +211,8 @@ impl Illust {
             Illust::GardenHandover => ("garden_handover", still, 1.0, Fx::Leaves),
             Illust::BeyondCaught => ("beyond_caught", still, 1.0, Fx::Leaves),
             Illust::BeyondMap => ("beyond_map", still, 1.0, Fx::Dust),
+            Illust::EndingLanterns => ("ending_lanterns", still, 1.0, Fx::Spores),
+            Illust::EndingFirstLine => ("ending_first_line", still, 1.0, Fx::Spores),
         };
         Spec {
             file,

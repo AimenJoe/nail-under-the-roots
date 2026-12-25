@@ -424,10 +424,47 @@ fn draw_far_nest(c: Vec2, time: f32) {
 /// 가지 층에서 꼭대기로 가는 길목 글자(`wild::REGIONS[BOUGHS].ways`의 `^`).
 const TOP_WAY: char = '^';
 
-/// 꼭대기로 오르는 줄사다리(0409, 코드 대역 — 받을 그림은 결정 0409의 프롬프트): 길목 칸 `c` 위로 하늘을 향해 밧줄 두 가닥과
-/// 가로대. 내려와 있으면 길목 칸 발치까지 닿고, 아직이면(`knots` 전) 위로 걷어 올려 끝이 머리 위에 똬리로 매달려 있다.
+/// 줄사다리의 단 수: 내려와 있을 때(길목 칸 발치까지) · 걷어 올렸을 때(끝의 뭉치가 머리 위에).
+const LADDER_STEPS_DOWN: usize = 12;
+const LADDER_STEPS_ROLLED: usize = 5;
+
+/// 꼭대기로 오르는 줄사다리(0409): 길목 칸 `c` 위로 하늘을 향해 밧줄 두 가닥과 가로대. 내려와 있으면 길목 칸 발치까지 닿고,
+/// 아직이면(`knots` 전) 위로 걷어 올려 끝이 머리 위에 뭉치로 매달려 있다. 받은 그림의 조각(`art::CANOPY_LADDER_*`, 0490)을
+/// 위에서 아래로 쌓는다 — 위 끝 · 한 단 × n · 매듭(내린 것)이나 뭉치(걷은 것). 두 모습의 위 끝은 같은 자리. 그림이 없을 때만
+/// 아래의 코드 그림.
 fn draw_top_ladder(c: Vec2, down: bool) {
+    use crate::art::{
+        draw_canopy_ladder, CANOPY_LADDER_CAP, CANOPY_LADDER_KNOTS, CANOPY_LADDER_ROLL,
+        CANOPY_LADDER_SIZE, CANOPY_LADDER_STEP,
+    };
     let (cx, cy) = (c.x.round(), c.y.round());
+    // 위 끝: 내린 사다리의 매듭 끝이 길목 칸 발치(cy + 6)에 닿는 높이.
+    let h = |frame: u32| CANOPY_LADDER_SIZE[(frame - CANOPY_LADDER_CAP) as usize].1;
+    let full = h(CANOPY_LADDER_CAP)
+        + h(CANOPY_LADDER_STEP) * LADDER_STEPS_DOWN as f32
+        + h(CANOPY_LADDER_KNOTS);
+    let mut y = cy + 6.0 - full;
+    if let Some(cap) = draw_canopy_ladder(CANOPY_LADDER_CAP, vec2(cx, y)) {
+        y += cap;
+        let (steps, end) = if down {
+            (LADDER_STEPS_DOWN, CANOPY_LADDER_KNOTS)
+        } else {
+            (LADDER_STEPS_ROLLED, CANOPY_LADDER_ROLL)
+        };
+        for _ in 0..steps {
+            y += draw_canopy_ladder(CANOPY_LADDER_STEP, vec2(cx, y)).unwrap_or(0.0);
+        }
+        // 밑의 그림자: 내려와 있으면 발 디딜 자리에 한 줄(매듭 뒤로), 걷어 올렸으면 뭉치 밑 바닥에 옅게 — 떠 있는 것으로 읽힌다.
+        if down {
+            draw_rectangle(cx - 6.0, cy + 6.0, 13.0, 1.0, UNDER);
+        } else {
+            let soft = Color::new(0.0, 0.0, 0.0, 0.18);
+            draw_rectangle(cx - 5.0, cy + 4.0, 11.0, 3.0, soft);
+            draw_rectangle(cx - 7.0, cy + 5.0, 15.0, 1.0, soft);
+        }
+        draw_canopy_ladder(end, vec2(cx, y));
+        return;
+    }
     let top = cy - 72.0;
     let bottom = if down { cy + 6.0 } else { cy - 34.0 };
     // 밑의 그림자(내려와 있을 때만 — 발 디딜 자리).

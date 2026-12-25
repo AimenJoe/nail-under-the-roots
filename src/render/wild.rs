@@ -1014,9 +1014,12 @@ const PACK: Color = Color::new(0.25, 0.47, 0.55, 1.0);
 const PACK_LIT: Color = Color::new(0.43, 0.67, 0.72, 1.0);
 const PACK_DARK: Color = Color::new(0.16, 0.31, 0.40, 1.0);
 
-/// 친구들의 짐 보따리(0475): 묶은 귀가 둘 선 푸른 보자기(13×9)와 뒤에 기대 둔 지팡이 — 좌판의 붉은 깔개·지도 돌과
-/// 색과 윤곽으로 갈린다. 그림이 오면 `camp_art`로.
+/// 친구들의 짐 보따리(0475): 묶은 귀가 둘 선 푸른 보자기와 뒤에 기대 둔 지팡이 — 좌판의 붉은 깔개·지도 돌과
+/// 색과 윤곽으로 갈린다. 받은 그림(`art::CAMP_PACK`, 18×13 — 0490), 그림이 없을 때만 아래의 코드 그림.
 pub(super) fn draw_friends_pack(c: Vec2) {
+    if camp_art(crate::art::CAMP_PACK, c + vec2(0.0, 4.0)) {
+        return;
+    }
     draw_rectangle(c.x - 7.0, c.y + 4.0, 15.0, 1.0, SEED_SHADOW);
     // 지팡이: 왼쪽 아래에서 오른쪽 위로 비스듬히.
     for i in 0..7 {
@@ -1220,9 +1223,15 @@ pub(super) fn draw_cave_mouth(w: &World) {
     if let Some(at) = w.cave_mouth() {
         draw_burrow(at, w.time);
     }
-    // 정원의 씨앗 굴 어귀(0419): 같은 둔덕 구멍(굴 어귀 그림을 빌린다 — 돌 문틀 그림이 오면 바꾼다).
+    // 정원의 씨앗 굴 어귀(0419): 밝은 흙 둔덕에 박힌 돌 문틀(받은 그림 `art::GARDEN_CELLAR`, 0490 — 문턱이 구멍 칸의 바닥 줄에
+    // 닿는다). 그림이 없을 때만 풀뿌리 굴의 둔덕 구멍.
     if let Some(at) = w.cellar_mouth() {
-        draw_burrow(at, w.time);
+        let c = at.round();
+        if crate::art::draw_garden_art(crate::art::GARDEN_CELLAR, c + vec2(0.0, 7.0), false) {
+            draw_rectangle(c.x - 16.0, c.y + 8.0, 31.0, 1.0, SEED_SHADOW);
+        } else {
+            draw_burrow(at, w.time);
+        }
     }
 }
 
@@ -2060,8 +2069,9 @@ fn draw_dropped_twigs(c: Vec2) {
     }
 }
 
-/// 까치의 잡동사니(0409) 코드 대역: 병뚜껑·쇠고리·굽은 철사·단추를 번갈아 — 반짝이는 작은 것 한 무더기
-/// (`MAGPIE_JUNK_R` 안). 받은 그림이 오면 갈아 끼운다(프롬프트는 결정 0409). `lift`는 공중 높이(px).
+/// 까치의 잡동사니(0409): 병뚜껑·쇠고리·굽은 철사·단추를 차례로 하나씩(`MAGPIE_JUNK_R` 안) — 받은 그림 넷
+/// (`art::CANOPY_JUNK`, 0490 — 한 무더기에 하나, 12px쯤이라 걸림돌의 크기와 같다), 그림이 없을 때만 아래의 코드 그림(둘씩).
+/// `lift`는 공중 높이(px).
 fn draw_junk(at: Vec2, lift: f32, i: usize) {
     const METAL: Color = Color::new(0.74, 0.76, 0.80, 1.0);
     const METAL_DARK: Color = Color::new(0.36, 0.38, 0.44, 1.0);
@@ -2077,6 +2087,13 @@ fn draw_junk(at: Vec2, lift: f32, i: usize) {
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.25),
         );
+    }
+    let kind = i % crate::art::CANOPY_JUNK_SIZE.len();
+    let (_, h) = crate::art::CANOPY_JUNK_SIZE[kind];
+    // 그림의 가운데가 떨어진 자리에 오게: 발 = 가운데에서 키의 반 아래.
+    let feet = p + vec2(0.0, (h / 2.0).floor());
+    if crate::art::draw_canopy_art(crate::art::CANOPY_JUNK + kind as u32, feet, false) {
+        return;
     }
     // 한 무더기 = 둘씩 — 종류는 차례로 돌린다.
     for (j, off) in [vec2(-2.0, 0.0), vec2(3.0, -1.0)].into_iter().enumerate() {

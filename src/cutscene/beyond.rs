@@ -460,12 +460,13 @@ pub fn home_fire(w: &World, ep: &Epilogue) -> Cutscene {
             n(|s| s.home2_n4),
         ]
     };
-    // 끝 그림 셋(`docs/chapter-2/endings.md` E-2): 첫째 답은 일러스트 「다 자란 지도」(0488) 위에서 끝줄을 읽는다. 둘째·셋째는
-    // 그림이 아직 없어 카메라로 대신한다 — 오면 `cut_to`로.
-    let end = |reply: Vec<Beat>, tail: Vec<Beat>| {
+    // 끝 그림 셋(`docs/chapter-2/endings.md` E-2): 답마다 일러스트 한 장 위에서 끝줄을 읽는다 — 「다 자란 지도」(0488)·
+    // 「등불이 켜지는 마을」·「빈 종이의 첫 선」(0490). 화면이 물러나 그림, 그 위에 해설 한 줄.
+    let end = |reply: Vec<Beat>, picture: Illust, line: Tr| {
         let mut v = reply;
         v.extend(common());
-        v.extend(tail);
+        v.extend(super::cut_to(Some(picture)).map(Beat::Do));
+        v.push(n(line));
         v.push(Beat::Do(Step::Wait(0.6)));
         v
     };
@@ -520,41 +521,33 @@ pub fn home_fire(w: &World, ep: &Epilogue) -> Cutscene {
                             s(Popo, H, |s| s.home2_1c),
                             s(Nail, H, |s| s.home2_1d),
                         ],
-                        // 다 자란 지도(일러스트 `Illust::BeyondMap`) — 화면이 물러나 지도, 가장자리의 작은 바람.
-                        super::cut_to(Some(Illust::BeyondMap))
-                            .map(Beat::Do)
-                            .into_iter()
-                            .chain([n(|s| s.home2_e1)])
-                            .collect(),
+                        // 다 자란 지도 — 가장자리의 작은 바람.
+                        Illust::BeyondMap,
+                        |s| s.home2_e1,
                     ),
                 ),
                 (
                     |s| s.home2_a2,
                     end(
                         vec![s(Popo, H, |s| s.home2_2a), s(Nail, H, |s| s.home2_2b)],
-                        // 그림 자리: 등불이 켜지는 마을
-                        vec![
-                            pan(Some(at.fire), 1.2),
-                            Beat::Do(Step::Cue {
-                                cue: Cue::Sparkle,
-                                at: at.fire - vec2(0.0, TILE),
-                            }),
-                            n(|s| s.home2_e2),
-                        ],
+                        // 등불이 켜지는 마을 — 길머리 쪽에서 손을 흔드는 누군가.
+                        Illust::EndingLanterns,
+                        |s| s.home2_e2,
                     ),
                 ),
                 (
                     |s| s.home2_a3,
                     end(
                         vec![s(Popo, H, |s| s.home2_3a), s(Nail, H, |s| s.home2_3b)],
-                        // 그림 자리: 빈 종이의 첫 선
-                        vec![pan(None, 1.0), n(|s| s.home2_e3)],
+                        // 빈 종이의 첫 선 — 큰 나무 밑의 포포와 Naïl.
+                        Illust::EndingFirstLine,
+                        |s| s.home2_e3,
                     ),
                 ),
             ],
         ),
         fade(false, 0.8),
-        // 첫째 답의 끝 그림을 걷는다(다른 답에는 그림이 없어 아무 일도 없다).
+        // 답의 끝 그림을 걷는다.
         Beat::Do(Step::Illust(None)),
         Beat::Do(Step::Night {
             to: 0.0,
@@ -642,9 +635,9 @@ mod tests {
         assert_eq!(nights.last(), Some(&0.0), "끝엔 낮으로");
     }
 
-    /// E-2 끝(0488): 첫째 답만 일러스트 「다 자란 지도」 위에서 끝줄을 읽고, 장면은 어느 답이든 그림을 걷고 끝난다.
+    /// E-2 끝(0488·0490): 답마다 제 일러스트 위에서 끝줄을 읽고, 장면은 어느 답이든 그림을 걷고 끝난다.
     #[test]
-    fn the_first_answer_ends_over_the_grown_map() {
+    fn each_answer_ends_over_its_own_picture() {
         let w = World::village(crate::village::State::default());
         let c = home_fire(&w, &Epilogue::of(&crate::profile::Profile::default()));
         let k = crate::i18n::Lang::Ko.strings();
@@ -656,21 +649,27 @@ mod tests {
         let Step::Choose { answers, .. } = &c.steps[ask] else {
             unreachable!()
         };
-        let shows_map = |v: &[Step]| {
-            let map = v
+        let ends = [
+            (Illust::BeyondMap, k.home2_e1),
+            (Illust::EndingLanterns, k.home2_e2),
+            (Illust::EndingFirstLine, k.home2_e3),
+        ];
+        assert_eq!(answers.len(), ends.len());
+        for ((_, steps), (picture, text)) in answers.iter().zip(ends) {
+            let shown: Vec<_> = steps
                 .iter()
-                .position(|st| matches!(st, Step::Illust(Some(Illust::BeyondMap))));
-            let line = v
+                .enumerate()
+                .filter_map(|(i, st)| match st {
+                    Step::Illust(Some(il)) => Some((i, *il)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(shown.len(), 1, "답 하나에 그림 한 장");
+            assert_eq!(shown[0].1, picture);
+            let line = steps
                 .iter()
-                .position(|st| matches!(st, Step::Narrate(t) if t(k) == k.home2_e1));
-            matches!((map, line), (Some(m), Some(l)) if m < l)
-        };
-        assert!(shows_map(&answers[0].1), "첫째 답의 끝줄은 지도 위에서");
-        for (_, steps) in &answers[1..] {
-            assert!(
-                !steps.iter().any(|st| matches!(st, Step::Illust(Some(_)))),
-                "다른 답은 아직 카메라로"
-            );
+                .position(|st| matches!(st, Step::Narrate(t) if t(k) == text));
+            assert!(line.is_some_and(|l| shown[0].0 < l), "끝줄은 그림 위에서");
         }
         assert!(
             c.steps[ask..]

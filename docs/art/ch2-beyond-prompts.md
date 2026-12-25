@@ -17,8 +17,8 @@
 | 6 | 일러스트 `beyond_caught` — 줄에 걸린 것들(B-2) | 없음(사람 없는 풍경) | `illust/beyond_caught.png` — **받아 붙임(2026-12-23, 0486)** | `ai_illust.py` → `Illust::BeyondCaught`, B-2의 첫 해설 한 줄이 그림 위에서 |
 | 7 | 일러스트 `beyond_bridge` — 줄다리 위의 황새(B-8) | `sprites/ref/ref_dudu.png` · `sprites/ref/ref_bridge_game.png` | `illust/beyond_bridge.png` — **받음(2026-12-17)** | 같음 — `cutscene/beyond.rs bridge_end`의 `Illust::BeyondBridge`(0444) |
 | 8 | 일러스트 `beyond_map` — 다 자란 지도(E-2 끝) | 없음 | `illust/beyond_map.png` | 같음 — 걷는 지도 그림(`render/atlas/paper.rs`)을 찍어 첨부로 줄 수 있다 |
-| 9 | 일러스트 `ending_lanterns` — 등불이 켜지는 마을(맺음 둘째 답) | 마을 집 · 큰 나무(6-4) | `illust/ending_lanterns.png` — **받음(2026-12-25)** | `ai_illust.py` → 맺음 둘째 답의 끝 그림 |
-| 10 | 일러스트 `ending_first_line` — 빈 종이의 첫 선(맺음 셋째 답) | 포포 · Naïl 캐릭터 시트(6-5) | `illust/ending_first_line.png` — **받음(2026-12-25)** | `ai_illust.py` → 맺음 셋째 답의 끝 그림 |
+| 9 | 일러스트 `ending_lanterns` — 등불이 켜지는 마을(맺음 둘째 답) | 마을 집 · 큰 나무(6-4) | `illust/ending_lanterns.png` — **받아 붙임(2026-12-25, 0490)** | `ai_illust.py` → `Illust::EndingLanterns`, 맺음 둘째 답의 끝줄이 그림 위에서 |
+| 10 | 일러스트 `ending_first_line` — 빈 종이의 첫 선(맺음 셋째 답) | 포포 · Naïl 캐릭터 시트(6-5) | `illust/ending_first_line.png` — **받아 붙임(2026-12-25, 0490)** | `ai_illust.py` → `Illust::EndingFirstLine`, 맺음 셋째 답의 끝줄이 그림 위에서(목도리·불꽃 색은 `FOCUS`로 지킨다) |
 | — | 모모 · 콩이 · 수수 · 도토 · 라미 · 미루 · 까치 내외 · 포포 | 없음 — 지금 시트를 쓴다 | | |
 
 타일(고갯바위·줄·말뚝·안개 골짜기)은 코드로 먼저 짰다(0431 — `terrain.rs air_px_ridge`, `render/ridge.rs`). 모자라면 그때 목록을 낸다.
