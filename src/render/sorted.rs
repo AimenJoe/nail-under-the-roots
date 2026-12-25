@@ -286,13 +286,12 @@ fn collect_folk(w: &World, alpha: f32, ground: bool, list: &mut Vec<(f32, Drawab
             draw_ellipse(q.x, q.y + 6.0, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
     }
-    if w.guard.is_none() {
-        for (i, at) in w.travelers_here().into_iter().flatten().enumerate() {
-            let stood = w.adv.lore.packs() & (1 << i) != 0;
-            list.push((at.y, Drawable::Traveler(i, at, stood)));
-            if ground {
-                draw_ellipse(at.x, at.y, 6.0, 2.0, 0.0, SHADOW_SOFT);
-            }
+    // 여행자 셋(0433·0470): 풀린 뒤의 셋과, 지키는 동안 풀려나 앉은 이 — 앉은 몸도 정렬 그리기에 넣어야 그 뒤(위쪽)로
+    // 지나는 몸에 덮이지 않는다(`World::travelers_drawn`, 0487).
+    for (i, at, stood) in w.travelers_drawn() {
+        list.push((at.y, Drawable::Traveler(i, at, stood)));
+        if ground {
+            draw_ellipse(at.x, at.y, 6.0, 2.0, 0.0, SHADOW_SOFT);
         }
     }
     if let Some(at) = w.board_here() {

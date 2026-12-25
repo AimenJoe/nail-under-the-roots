@@ -356,10 +356,9 @@ pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
         let x = c.x + dx;
         let hang = (top + (((dx + 29.0) / 58.0) * std::f32::consts::PI).sin() * SAG).round();
         if i < freed {
-            // 끊긴 실 한 토막 + 밑에 앉은 여행자.
+            // 끊긴 실 한 토막. 밑에 앉은 여행자는 정렬 그리기가 맡는다(`render/sorted.rs collect_folk` — 뒤로 지나는 몸에
+            // 덮이지 않게, 0487).
             draw_rectangle(x, hang + 1.0, 1.0, 3.0, SILK_LO);
-            let seat = c + crate::world::TRAVELER_SEATS[i];
-            draw_sitting(seat.x, seat.y, i, w.time, false);
             continue;
         }
         let sway = ((w.time * 1.6 + i as f32 * 2.1).sin() * 1.0).round() + shake;
@@ -406,15 +405,10 @@ pub(super) fn draw_cocoons(w: &World, g: &wild::Guard) {
     }
 }
 
-/// 풀려난 여행자 하나: 받은 그림(`beyond.png`)의 앉아 쉬는 칸 — 짐을 돌려받았으면(`stood`, 0470) 일어선 칸(짐을 멘 몸이
-/// 한 점 들썩인다). 오른쪽 끝 사람은 가운데를 보게 뒤집는다. 시트가 없으면 코드 그림 대역: 둥근 몸 위에 둥근 머리, 귀 둘
-/// (고슴도치는 등 가시), 밝은 배와 주둥이, 숨 쉬듯 한 점 오르내린다. `x`·`y` = 발밑 가운데.
-fn draw_sitting(x: f32, y: f32, i: usize, time: f32, stood: bool) {
-    draw_ellipse(x.round(), y.round(), 6.0, 2.0, 0.0, SILK_SHADOW);
-    draw_traveler(vec2(x, y), i, time, stood);
-}
-
-/// 여행자 하나의 몸(발밑 그림자 없이 — 정렬 그리기 `Drawable::Traveler`와 `draw_sitting`이 같이 쓴다).
+/// 풀려난 여행자 하나의 몸(발밑 그림자 없이 — 정렬 그리기 `Drawable::Traveler`): 받은 그림(`beyond.png`)의 앉아 쉬는 칸 —
+/// 짐을 돌려받았으면(`stood`, 0470) 일어선 칸(짐을 멘 몸이 한 점 들썩인다). 오른쪽 끝 사람은 가운데를 보게 뒤집는다. 시트가
+/// 없으면 코드 그림 대역: 둥근 몸 위에 둥근 머리, 귀 둘(고슴도치는 등 가시), 밝은 배와 주둥이, 숨 쉬듯 한 점 오르내린다.
+/// `feet` = 발밑 가운데.
 pub(super) fn draw_traveler(feet: Vec2, i: usize, time: f32, stood: bool) {
     let (fur, dark) = (TRAVELER[i], TRAVELER_DARK[i]);
     let belly = BELLY[i];

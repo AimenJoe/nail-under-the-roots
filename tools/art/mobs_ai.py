@@ -365,9 +365,13 @@ MOBS = {
         body_h=34,   # 외곽선까지 36 — 너비 약 43(조청빛 배가 화면에서 가장 큰 덩어리)
         strip=6,
         marks=[],
-        # 원본은 왼쪽을 본다(프롬프트는 오른쪽이었다) — 다른 시트처럼 오른쪽을 보게 칸마다 뒤집는다. 줄 쏘기 칸의 줄은
-        # 꽁무니에서 뒤로 나가므로, 게임은 겨누기·쏘기 동안 꽁무니를 겨눈 쪽으로 돌린다(`render/warden.rs`).
+        # 원본은 왼쪽을 본다(프롬프트는 오른쪽이었다) — 다른 시트처럼 오른쪽을 보게 칸마다 뒤집는다. 줄은 꽁무니에서
+        # 뒤로 나가므로, 게임은 겨누기·쏘기 동안 꽁무니를 겨눈 쪽으로 돌린다(`render/warden.rs`).
         mirror=True,
+        # 줄 쏘기 칸에 그려 온 줄 토막은 바탕색으로 덮는다(0487): 그림의 줄은 늘 수평인데 게임의 줄은 겨눈 쪽으로 나가서,
+        # 비스듬히·위로 쏘면 줄이 둘로 보였다. 꽁무니의 실젖(짧은 돌기)만 남기고, 줄은 게임이 거기서부터 그린다
+        # (`render/warden.rs spinneret`).
+        blank=[(736, 976, 840, 1024)],
         cell=(56, 54),
     ),
     # 민달팽이(2장 잊힌 정원 잡몹, M7, `docs/art/ch2-garden-prompts.md` 1-1): 4×2 — 쉼·길게 기기·움츠려 기기·앞을 듦 /
@@ -505,19 +509,21 @@ def src_path(name):
 
 
 def source_img(name):
-    """원본(`below`가 있으면 그 장을 아래에 이어 붙인 한 장)."""
+    """원본(`below`가 있으면 그 장을 아래에 이어 붙인 한 장, `blank`의 네모는 바탕색으로 덮는다)."""
     img = np.asarray(Image.open(src_path(name)).convert("RGB")).astype(int)
     if MOBS[name].get("below"):
         low = np.asarray(Image.open(HERE / "sources" / "ai" / "sprites" / MOBS[name]["below"]).convert("RGB")).astype(int)
         assert low.shape == img.shape, (name, low.shape, img.shape)
         img = np.concatenate([img, low])
+    for x0, y0, x1, y1 in MOBS[name].get("blank", ()):
+        img[y0:y1, x0:x1] = (255, 0, 255)
     return img
 
 
 def spec(name):
     m = MOBS[name]
     ref = m["order"][0].lstrip("~")
-    prep = (lambda img, frames: (source_img(name), frames)) if m.get("below") else None
+    prep = (lambda img, frames: (source_img(name), frames)) if m.get("below") or m.get("blank") else None
     return Spec(
         sources=[Source(src_path(name), m["frames"],
                         groups=dict.fromkeys(m["frames"], ref), tidy=0.15, strip=m["strip"], prep=prep,

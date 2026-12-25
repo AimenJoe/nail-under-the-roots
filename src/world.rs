@@ -17,7 +17,6 @@ use crate::sfx;
 use crate::tuning as t;
 
 pub mod toss;
-pub use beyond::TRAVELER_SEATS;
 pub use camp::CampThing;
 pub use toss::Toss;
 mod beyond;

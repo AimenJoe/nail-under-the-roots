@@ -17,6 +17,11 @@ pub(super) fn n(text: Tr) -> Beat {
     Beat::Do(Step::Narrate(text))
 }
 
+/// 어둠 띠 없는 내레이션(`Step::NarrateBare`, 0487) — 카메라가 화면 아래쪽의 무엇을 보여 주는 줄에.
+pub(super) fn n_bare(text: Tr) -> Beat {
+    Beat::Do(Step::NarrateBare(text))
+}
+
 /// 말하는 차례(갈래 안까지): 배우 0은 늘 플레이어.
 fn speakers(beats: &[Beat], order: &mut Vec<Speaker>) {
     for b in beats {

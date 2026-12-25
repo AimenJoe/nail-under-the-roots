@@ -2442,7 +2442,8 @@ impl App {
             // 아래 끝은 화면 밖까지 — 대사가 홈 막대 위로 비켜도(`Ui::pin`) 어둠은 화면 끝에 닿는다.
             let bottom_y = t::VIEW_H + if c.illust.is_some() { 0.0 } else { 16.0 };
             let top_y = 112.0;
-            let mut y = top_y;
+            // 띠 없는 내레이션(`Step::NarrateBare`, 0487)은 어둠을 건너뛴다 — 글은 테두리로 읽힌다.
+            let mut y = if d.bare { bottom_y } else { top_y };
             while y < bottom_y {
                 let k = ((y - top_y) / (b.y - top_y)).clamp(0.0, 1.0);
                 let a = 0.72 * k * k * (3.0 - 2.0 * k);

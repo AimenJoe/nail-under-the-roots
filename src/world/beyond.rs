@@ -256,6 +256,32 @@ impl World {
         Some(TRAVELER_SEATS.map(|d| at + d))
     }
 
+    /// 정렬 그리기에 넣을 여행자(0487): (차례, 발 자리, 짐을 돌려받아 섰나). 지키는 동안(0433)엔 풀려나 앉은 이만 — 줄에
+    /// 매달린 이는 바닥 층 그림(`render/ridge.rs draw_cocoons`) — 풀린 뒤엔 셋 다. 앉은 몸을 바닥 층에 그리면 그 뒤(위쪽)로
+    /// 지나는 Naïl·동행이 그 위에 그려졌다(QA).
+    pub fn travelers_drawn(&self) -> Vec<(usize, Vec2, bool)> {
+        if let Some(g) = self.guard.as_ref() {
+            if self.adv.place != crate::adventure::Place::Wild
+                || self.adv.region != Some(wild::CLIMB)
+            {
+                return Vec::new();
+            }
+            return TRAVELER_SEATS
+                .iter()
+                .enumerate()
+                .take(g.freed())
+                .map(|(i, seat)| (i, g.at.round() + *seat, false))
+                .collect();
+        }
+        let back = self.adv.lore.packs();
+        self.travelers_here()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(i, at)| (i, at, back & (1 << i) != 0))
+            .collect()
+    }
+
     /// 줄에 아직 걸려 있는 짐(0470): (여행자 차례, 자리). 줄 셋의 한가운데 — 아래 줄부터, 양 끝의 씨앗(0464)과 자리를
     /// 나누지 않는다. 풀어 든 것과 돌려준 것은 없다.
     pub fn lost_packs(&self) -> Vec<(usize, Vec2)> {

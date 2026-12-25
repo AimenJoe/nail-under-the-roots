@@ -12,7 +12,7 @@
 //! 하미·윗마을 사람·모모의 몸은 월드가 그린다(배우는 말만 한다 — 하미·윗마을 사람은 초상화가 아직 없다). 수수만은 장면 안에서
 //! 줄기를 뚫고 나오는 배우로 선다(`quarrel` 끝에 월드의 수수가 같은 자리에 선다).
 
-use super::beat::{actor_of, n, pan, s, scene, walk, Beat};
+use super::beat::{actor_of, n, n_bare, pan, s, scene, walk, Beat};
 use super::*;
 use crate::lore::{Folk, UPPER_CUT, UPPER_FIX, UPPER_KID, UPPER_PATH};
 
@@ -624,12 +624,17 @@ pub fn lift_top(w: &World) -> Cutscene {
         s(Doto, N, |s| s.canopy7_7),
         s(Popo, Wo, |s| s.canopy7_8),
     ]);
-    // 도토가 둥근 터를 본다 — 월드의 먼 터(`draw_far_clearing`)로 카메라가 갔다 온다.
+    // 도토가 둥근 터를 본다 — 월드의 먼 터(`draw_far_clearing`)로 카메라가 갔다 온다. 터는 꼭대기 지도의 아래 끝이라
+    // 카메라가 멈춘 화면에서 아래쪽(내레이션 어둠 띠 자리)에 온다 — 이 줄은 띠 없이 글만(0487).
     let far = w.far_clearing_at();
     if let Some(q) = far {
         beats.push(pan(Some(q), 1.6));
     }
-    beats.push(n(|s| s.canopy7_n6));
+    beats.push(if far.is_some() {
+        n_bare(|s| s.canopy7_n6)
+    } else {
+        n(|s| s.canopy7_n6)
+    });
     if far.is_some() {
         beats.push(pan(None, 1.2));
     }
@@ -760,6 +765,11 @@ mod tests {
         let seen = told(|s| s.canopy7_n2).expect("둥근 터");
         let drop = told(|s| s.canopy7_n3).expect("나무 조각");
         assert!(open < seen && seen < close && close < drop);
+        // 끝줄(0487): 카메라가 화면 아래쪽의 먼 터로 가 있는 동안의 해설은 어둠 띠 없이 — 띠가 터를 덮었다.
+        let far =
+            at(&|s| matches!(s, Step::NarrateBare(n) if i18n::tr(*n) == i18n::s().canopy7_n6))
+                .expect("먼 터를 보는 줄");
+        assert!(matches!(c.steps[far - 1], Step::Pan { .. }) && far > drop);
     }
 
     /// C-6·C-6 끝(0411): 장면은 `Cue::Lift`로 끝난다 — 그 장면이 바구니로 옮긴다(앞에 끝나면 바구니에 못 탄다).

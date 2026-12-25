@@ -2316,10 +2316,17 @@ pub(super) fn draw_tongue(w: &World, e: &crate::enemy::Enemy, pos: Vec2, dir: Ve
     let start = pos + dir * e.radius();
     let reach = w.room.ray_len(start, dir, 1.0, e.lash_reach());
     let len = reach * crate::enemy::tongue_out(time);
-    if matches!(
-        e.kind,
-        crate::enemy::Kind::Ropekeeper | crate::enemy::Kind::Warden
-    ) {
+    // 조청 할배(0487): 줄은 몸 한가운데가 아니라 꽁무니의 실젖에서 나가 맞는 길의 끝에 닿는다 — 칸 그림의 줄 토막과 게임의
+    // 줄이 따로 보이지 않게(그림의 줄은 지웠다). 맞는 판정의 길(몸 가운데에서 `dir`)은 그대로다.
+    if e.kind == crate::enemy::Kind::Warden {
+        let from = super::warden::spinneret(e, pos);
+        let to = start + dir * len - vec2(0.0, 2.0) - from;
+        if len >= 1.0 {
+            super::ridge::draw_shot_rope(from, to.normalize_or(dir), to.length());
+        }
+        return;
+    }
+    if e.kind == crate::enemy::Kind::Ropekeeper {
         super::ridge::draw_shot_rope(start - vec2(0.0, 2.0), dir, len);
         return;
     }

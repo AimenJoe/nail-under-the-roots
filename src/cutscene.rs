@@ -545,6 +545,9 @@ pub enum Step {
     Illust(Option<Illust>),
     /// 내레이션: 이름·초상화 없이 아래에 글만. 넘기기는 대화와 같다.
     Narrate(Tr),
+    /// 어둠 띠 없는 내레이션(0487): 글만(테두리로 읽힌다) — 카메라가 화면 아래쪽의 무엇을 보여 주는 줄에. 보통 내레이션의
+    /// 아래 어둠은 화면 아래 3분의 1을 덮어, C-7의 먼 둥근 터가 그 밑에 묻혔다.
+    NarrateBare(Tr),
     /// 물음과 답(0443, `docs/chapter-2/endings.md` 3): 말하는 이의 대화창에 물음이 다 찍히면 그 위에 답 줄 — 위아래 + 확인
     /// (터치는 줄을 짚는다). 고른 답의 스텝이 바로 뒤에 끼어들고, 고른 번호는 `Cutscene::chosen`으로 앱이 읽는다(월드는 기록을 모른다).
     /// 건너뛰기는 여기서 멈춘다 — 답은 플레이어가 고른다.
@@ -622,6 +625,8 @@ pub struct Dialogue {
     pub complete: bool,
     /// 내레이션(이름표·초상화 없음).
     pub narration: bool,
+    /// 내레이션의 아래 어둠 띠를 그리지 않는다(`Step::NarrateBare`).
+    pub bare: bool,
     /// 지금 장(0부터, `LINES_PER_PAGE`줄씩). 다음 장이 있어도 다 찍히면 같은 ▼(누르면 다음 장).
     pub page: usize,
 }
@@ -785,7 +790,7 @@ impl Cutscene {
         self.illust_t += dt;
         let advance = match step {
             Step::Say { text, arg, .. } => self.type_text(&say_text(text, arg), a, dt),
-            Step::Narrate(text) => self.type_text(i18n::tr(text), a, dt),
+            Step::Narrate(text) | Step::NarrateBare(text) => self.type_text(i18n::tr(text), a, dt),
             Step::Illust(il) => {
                 self.illust = il;
                 self.illust_t = 0.0;
@@ -1129,10 +1134,11 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: shown >= end,
                     narration: false,
+                    bare: false,
                     page: self.page,
                 })
             }
-            Step::Narrate(text) => {
+            Step::Narrate(text) | Step::NarrateBare(text) => {
                 let text = i18n::tr(*text).to_string();
                 let (_, end, _) = self.page_bounds(text.chars().count());
                 let shown = (self.shown as usize).min(end);
@@ -1144,6 +1150,7 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: shown >= end,
                     narration: true,
+                    bare: matches!(self.steps.get(self.idx), Some(Step::NarrateBare(_))),
                     page: self.page,
                 })
             }
@@ -1163,6 +1170,7 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: false,
                     narration: false,
+                    bare: false,
                     page: self.page,
                 })
             }

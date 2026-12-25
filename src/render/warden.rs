@@ -98,6 +98,16 @@ pub(super) fn draw_warden(art: Option<&Art>, e: &Enemy, pos: Vec2, time: f32) {
     }
 }
 
+/// 줄이 나가는 자리(실젖, 0487): 겨누기·쏘기 칸은 꽁무니를 겨눈 쪽으로 돌리니(`draw_warden`의 `rear`), 그 칸 그림의 꽁무니
+/// 돌기 — 몸 한가운데에서 겨눈 쪽으로 `SPIN_X`, 위로 `SPIN_UP`(칸의 발 줄에서 22~23px 위). 줄 쏘기 칸의 그림 줄은 변환기가
+/// 지웠고(`mobs_ai.py`의 `blank`), 게임의 줄(`actors::draw_tongue`)이 여기서 시작한다.
+pub(super) fn spinneret(e: &Enemy, pos: Vec2) -> Vec2 {
+    const SPIN_X: f32 = 13.0;
+    const SPIN_UP: f32 = 10.0;
+    let side = if e.facing.x < 0.0 { -1.0 } else { 1.0 };
+    vec2(pos.x + side * SPIN_X, pos.y - SPIN_UP)
+}
+
 /// 옛 코드 그림(0437 — 시트 파일이 없을 때만). `pos`는 발 자리.
 fn draw_warden_code(e: &Enemy, pos: Vec2, time: f32) {
     use enemy::State as S;

@@ -5752,12 +5752,23 @@ fn the_cocoons_open_caught_and_spiderlings_come_down() {
         .filter(|e| e.kind != Kind::Ropekeeper)
         .all(|e| e.kind == Kind::Spiderling && !w.room.over_air(e.pos)));
     assert_eq!(told(&w), 1, "장면은 한 번");
+    // 지키는 동안 풀려나 앉은 이는 정렬 그리기에 든다(0487) — 뒤로 지나는 몸에 덮이지 않게. 매달린 이는 아직 아니다.
+    assert!(w.travelers_drawn().is_empty(), "처음엔 셋 다 매달려 있다");
+    let g = w.guard.as_mut().unwrap();
+    g.clock = Some(g.time * 0.4);
+    let at = g.at.round();
+    assert_eq!(
+        w.travelers_drawn(),
+        vec![(0, at + super::beyond::TRAVELER_SEATS[0], false)],
+        "첫 사람이 풀려 앉았다"
+    );
     // 끝난 기록으로 다시 지으면 고치(지킬 것)가 없다.
     ventures::finish(&mut p, ventures::get("caught").unwrap());
     let mut w = World::wild(crate::wild::CLIMB, Some('3'));
     w.adv.lore = Lore::of(&p);
     w.apply_facts();
     assert!(w.guard.is_none(), "풀린 뒤엔 고치가 없다");
+    assert_eq!(w.travelers_drawn().len(), 3, "풀린 뒤엔 셋 다 앉아 있다");
 }
 
 /// 줄지기 거미(0434): 줄에 맞으면 다치지 않고 발이 묶인다 — 묶인 동안 걷지 못하고, 줄은 한 번 쏘아 한 번(거둬 들인다).
