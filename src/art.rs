@@ -368,8 +368,17 @@ pub const BEYOND_SIT: u32 = 2;
 pub const fn traveler_cell(k: usize, pose: u32) -> u32 {
     k as u32 * 3 + pose
 }
+/// 여행자 뒤의 칸(0486): 고개의 말뚝 둘(빈 것 · 줄 감은 것, 같은 배율) · 줄에 걸린 것 더미 · 바람막이 돌 · 선반의 매듭 끈 · 여행자 짐
+/// `BEYOND_PACK + k`(봇짐 · 만 담요 · 엮은 배낭). 줄 끝 씨앗(0464)은 코드 그림 그대로다 — 받은 갓털·날개 씨는 게임 크기에서
+/// 흰 공·금빛 막대로 읽혔고, 색으로 가르게 고친 것(0467~0469)을 되돌린다.
+pub const BEYOND_POST: u32 = 9;
+pub const BEYOND_POST_TIED: u32 = 10;
+pub const BEYOND_CLUMP: u32 = 11;
+pub const BEYOND_ROCK: u32 = 12;
+pub const BEYOND_CORD: u32 = 13;
+pub const BEYOND_PACK: u32 = 14;
 /// 칸마다 그림의 너비·키(외곽선 포함). `beyond_cells_match_the_sheet`가 시트와 견준다 — 매달린 칸의 머리 자리·그림자에 쓴다.
-pub const BEYOND_SIZE: [(f32, f32); 9] = [
+pub const BEYOND_SIZE: [(f32, f32); 17] = [
     (15.0, 23.0),
     (21.0, 19.0),
     (20.0, 18.0),
@@ -379,6 +388,14 @@ pub const BEYOND_SIZE: [(f32, f32); 9] = [
     (13.0, 23.0),
     (19.0, 19.0),
     (18.0, 17.0),
+    (13.0, 19.0),
+    (15.0, 19.0),
+    (22.0, 14.0),
+    (17.0, 14.0),
+    (10.0, 9.0),
+    (13.0, 11.0),
+    (13.0, 9.0),
+    (10.0, 11.0),
 ];
 /// 햇볕 언덕의 남은 코드 그림(0359, `assets/art/hill.png`, `tools/art/hill_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
 pub const HILL_CELL: f32 = 32.0;
@@ -729,7 +746,7 @@ pub fn draw_camp_art(frame: u32, feet: Vec2) -> bool {
     })
 }
 
-/// 바람 너머의 것 한 칸(`traveler_cell`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. 없으면 false — 부르는 쪽이
+/// 바람 너머의 것 한 칸(`traveler_cell`·`BEYOND_POST`~)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. 없으면 false — 부르는 쪽이
 /// 코드 그림으로.
 pub fn draw_beyond_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
     BEYOND.with(|t| {
@@ -2820,7 +2837,7 @@ mod tests {
         }
     }
 
-    /// 바람 너머의 것 시트(`beyond.png`): 아홉 칸(여행자 셋 × 몸짓 셋), 모두 칸 맨 아랫줄에 앉고 너비·키가 `BEYOND_SIZE` 그대로.
+    /// 바람 너머의 것 시트(`beyond.png`): 여행자 아홉 칸(셋 × 몸짓 셋) + 큰 것·작은 것 여덟 칸(0486), 모두 칸 맨 아랫줄에 앉고 너비·키가 `BEYOND_SIZE` 그대로.
     #[test]
     fn beyond_cells_match_the_sheet() {
         let img =
@@ -2830,8 +2847,9 @@ mod tests {
         assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
         assert_eq!(
             traveler_cell(crate::errands::PACK_COUNT - 1, BEYOND_SIT) + 1,
-            n
+            BEYOND_POST
         );
+        assert_eq!(BEYOND_PACK + crate::errands::PACK_COUNT as u32, n);
         for (f, (w, h)) in BEYOND_SIZE.iter().enumerate() {
             let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
             let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();

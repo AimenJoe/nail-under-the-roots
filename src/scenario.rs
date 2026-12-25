@@ -235,7 +235,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 233] = [
+pub const LIST: [Entry; 234] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1867,6 +1867,13 @@ pub const LIST: [Entry; 233] = [
         scenario: Scenario::Ch2Trailhead,
         prep: Some(prep_c2_shelf_smalls),
     },
+    Entry {
+        cat: Cat::Ch2,
+        name: "M8 맺음: 다 자란 지도",
+        desc: "맺음까지 본 기록에 모든 자리를 '다 봄'으로, 모든 길(숨은 길 셋 포함)을 연 지도. 길머리 오른쪽 끝에서 시작 — 오른쪽으로 걸으면 들판 지도. 끌기·휠·오른쪽 스틱으로 둘러본다. 일러스트 `beyond_map`(E-2 끝)의 첨부를 찍는 줄이기도 하다(`docs/art/ch2-beyond-prompts.md` 6-3).",
+        scenario: Scenario::Ch2Trailhead,
+        prep: Some(prep_c2_atlas_full),
+    },
 ];
 
 /// 0307 확인용 마을의 바탕 기록: 이웃이 다 돌아왔고(반쪽 엔딩까지), 들어설 때의 한마디는 이미 들었고, 돌 우물이 놓여 있다.
@@ -2538,6 +2545,18 @@ fn prep_c2_shelf_smalls(p: &mut crate::profile::Profile) {
     p.set(crate::errands::LOST_LEFT);
     // 넷째(QA 0457): 나이테 조각까지 — 넷이면 오른쪽 끝이 방울 기둥 곁에 온다.
     p.set_count(crate::errands::RINGS_KEY, crate::errands::RINGS_ALL as u32);
+}
+
+/// 다 자란 지도 확인: 맺음까지 본 기록 + 모든 자리 '다 봄' + 모든 길(숨은 길까지).
+fn prep_c2_atlas_full(p: &mut crate::profile::Profile) {
+    use crate::atlas;
+    prep_c2_shelf_smalls(p);
+    for id in atlas::SITES.iter().filter_map(|s| s.id) {
+        p.set_count(&atlas::place_key(id), atlas::Know::Done as u32);
+    }
+    for key in atlas::PATHS.iter().filter_map(|l| l.key) {
+        p.set(&atlas::path_key(key));
+    }
 }
 
 /// 어치의 도토리(0430) 확인: 돌아온 길머리(G-7)를 본 기록 — 텃밭에 심을 수 있다.

@@ -659,6 +659,17 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                         );
                     }
                 }
+                // 바람 너머(오르막·고개)의 바위 칸은 받은 바람막이 돌(0486) — 자리 해시로 좌우를 뒤집는다.
+                PropKind::Rock
+                    if w.adv.place == crate::adventure::Place::Wild
+                        && crate::wild::is_ridge(w.adv.region)
+                        && art.beyond.is_some() =>
+                {
+                    let foot = vec2(r.center().x, r.bottom() + 2.0);
+                    draw_ellipse(foot.x, foot.y - 1.0, 9.0, 2.5, 0.0, SHADOW_SOFT);
+                    let flip = (r.x as usize / 16 * 7 + r.y as usize / 16 * 3) % 2 == 1;
+                    art::draw_beyond_art(art::BEYOND_ROCK, foot, flip, w.biome.wall_tint());
+                }
                 // 새 그림(0224 A)이 있으면 그루터기·바위는 그것(마을 들판의 나무는 위에서 팩 나무).
                 PropKind::Stump | PropKind::Rock if art.hub.is_some() => {
                     if let Some(hub) = &art.hub {

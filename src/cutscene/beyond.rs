@@ -88,8 +88,11 @@ pub fn caught(w: &World) -> Cutscene {
     if let Some(q) = w.wild_mark(crate::wild::GUARD_MARK) {
         beats.push(pan(Some(q), 0.8));
     }
+    // 일러스트 「줄에 걸린 것들」(0486) 위에서 첫 줄 — 줄에 걸린 것을 한눈에 보이고, 여행자의 첫 말부터는 월드.
+    beats.extend(super::cut_to(Some(Illust::BeyondCaught)).map(Beat::Do));
+    beats.push(n(|s| s.caught1_n1));
+    beats.extend(super::cut_to(None).map(Beat::Do));
     beats.extend([
-        n(|s| s.caught1_n1),
         s(Traveler(0), Wo, |s| s.caught1_1),
         s(Nail, N, |s| s.caught1_2),
         s(Traveler(1), Wo, |s| s.caught1_3),
@@ -599,6 +602,21 @@ mod tests {
             at(&|s| matches!(s, Step::Narrate(t) if i18n::tr(*t) == i18n::s().bridge_end_n3))
                 .expect("콩이 대목");
         assert!(open < wings && wings < close && close < kongi);
+    }
+
+    /// B-2(0486): 첫 줄은 일러스트 「줄에 걸린 것들」 위에서, 여행자의 첫 말 전에 월드로 돌아온다.
+    #[test]
+    fn caught_opens_over_the_illustration() {
+        let w = World::wild(crate::wild::CLIMB, None);
+        let c = caught(&w);
+        let at = |f: &dyn Fn(&Step) -> bool| c.steps.iter().position(f);
+        let open = at(&|s| matches!(s, Step::Illust(Some(Illust::BeyondCaught)))).expect("그림");
+        let line = at(&|s| matches!(s, Step::Narrate(t) if i18n::tr(*t) == i18n::s().caught1_n1))
+            .expect("첫 줄");
+        let close = at(&|s| matches!(s, Step::Illust(None))).expect("월드로");
+        let later = at(&|s| matches!(s, Step::Narrate(t) if i18n::tr(*t) == i18n::s().caught1_n2))
+            .expect("줄을 푸는 대목");
+        assert!(open < line && line < close && close < later);
     }
 
     /// E-1 마을(0441): 저녁으로 내렸다가 끝엔 낮으로 — 마을엔 밤을 옮기는 틱이 없어 장면이 걷지 않으면 밤이 남는다.

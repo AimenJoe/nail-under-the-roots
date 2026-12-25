@@ -2648,7 +2648,7 @@ fn pic_warden(c: PicCtx) {
     let mut e = Enemy::new(Kind::Warden, old);
     e.spent = true;
     e.facing = vec2(-1.0, 0.0);
-    super::ridge::draw_post(post.x, post.y);
+    super::ridge::draw_post(post.x, post.y, false);
     let hand = |at: Vec2| at - vec2(0.0, 6.0);
     let tail = old - vec2(0.0, 10.0);
     super::warden::draw_warden(art, &e, old, time);

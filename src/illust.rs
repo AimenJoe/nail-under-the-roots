@@ -64,6 +64,9 @@ pub enum Illust {
     /// 2장 B-8(바람 너머 `bridge` 끝, 0444): 줄다리 위의 황새 — 고개 너머 들판과 연기 한 줄, 다리 위를 지나는 두두의 날개
     /// 그림자. 다리 위에 사람은 없다(대화는 그림 위에서).
     BeyondBridge,
+    /// 2장 B-2(바람 너머 `caught` 첫머리, 0486): 줄에 걸린 것들 — 바위 사이 줄에 씨앗·깃털·마른 잎이 주렁주렁, 그 사이에
+    /// 줄에 감긴 작은 몸 셋. 첫 해설 한 줄만 그림 위에서, 여행자의 첫 말 전에 월드로.
+    BeyondCaught,
     /// 2장 C-7(수관 마을 `lift` 끝, 0484): 꼭대기에서 내려다본 숲 — 언덕이 저기, 물빛이 저기, 숲 한가운데 빛깔이 다른
     /// 둥근 터. 사람은 없다(대화는 그림 위에서), 구석에 까치 둥지 한 귀퉁이.
     CanopyTop,
@@ -114,7 +117,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 25] = [
+    pub const LOADED: [Illust; 26] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -140,6 +143,7 @@ impl Illust {
         Illust::BeyondBridge,
         Illust::CanopyTop,
         Illust::GardenHandover,
+        Illust::BeyondCaught,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -193,6 +197,7 @@ impl Illust {
             Illust::BeyondBridge => ("beyond_bridge", still, 1.0, Fx::Leaves),
             Illust::CanopyTop => ("canopy_top", still, 1.0, Fx::Leaves),
             Illust::GardenHandover => ("garden_handover", still, 1.0, Fx::Leaves),
+            Illust::BeyondCaught => ("beyond_caught", still, 1.0, Fx::Leaves),
         };
         Spec {
             file,

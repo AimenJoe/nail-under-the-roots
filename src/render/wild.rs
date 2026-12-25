@@ -1647,8 +1647,15 @@ pub(super) fn draw_shelf(
         super::jay::draw_acorn(vec2(l + 17.0, top));
     }
     // 파수자의 매듭 끈(E-1, 0441 — `lore::cord_on_shelf`): 판 앞으로 늘어뜨린 크림색 끈 한 토막, 매듭 셋(넘어간 것을 세던
-    // 매듭). 줄다리 밧줄과 같은 빛. 끝 한 가닥은 판 다리 쪽으로 처진다.
-    if cord {
+    // 매듭). 줄다리 밧줄과 같은 빛. 끝 한 가닥은 판 다리 쪽으로 처진다. 받은 그림(0486)이 있으면 그것 — 없을 때만 점 그림.
+    if cord
+        && !crate::art::draw_beyond_art(
+            crate::art::BEYOND_CORD,
+            vec2(l + 9.0, top + 9.0),
+            false,
+            WHITE,
+        )
+    {
         const CORD: [&str; 6] = [
             "c.....c.", "k.....c.", ".c...k..", "..ckc...", "......c.", "......k.",
         ];

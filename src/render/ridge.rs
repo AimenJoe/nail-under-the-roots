@@ -64,19 +64,40 @@ pub(super) fn draw_ridge_ground(w: &World) {
     if let Some(p) = w.pass.as_ref().filter(|p| p.calm) {
         draw_span(&p.span0);
     }
+    // 줄에 걸린 것 더미(0486 — 씨앗·깃털·마른 잎이 엉킨 것): 오르막 가로 줄마다 하나, 끝(씨앗 0464)·한가운데(짐 0470)를 피해
+    // 번갈아 4분의 1 자리에. 그림이 없으면 그리지 않는다.
+    if r == wild::CLIMB {
+        let runs = wild::rope_runs(wild::REGIONS[r].rows);
+        for (i, run) in runs.into_iter().filter(|run| !run.3).enumerate() {
+            let (a, b) = wild::rope_ends(run);
+            let at = a.lerp(b, if i % 2 == 0 { 0.27 } else { 0.73 });
+            crate::art::draw_beyond_art(
+                crate::art::BEYOND_CLUMP,
+                vec2(at.x, at.y.round() + 9.0),
+                i % 2 == 1,
+                WHITE,
+            );
+        }
+    }
     // 여행자 셋의 짐(0470)은 줄 한가운데 매달린다.
-    for (_, p) in w.lost_packs() {
-        draw_pack(p);
+    for (k, p) in w.lost_packs() {
+        draw_pack(k, p, true);
     }
     // 줄에 걸린 씨앗들(0464): 줄 끝 매듭마다 씨앗 하나. 아직 살피지 않은 것은 가끔 반짝, 맞힌 것은 작은 쪽지가 붙는다.
     for (i, (at, done)) in w.rope_seeds().into_iter().enumerate() {
         draw_rope_seed(at, i, done, w.time);
     }
-    // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 아직 줄이 없는 굵은 말뚝.
+    // 바람 고개의 말뚝 셋(B-3 0436 — 받은 줄을 걸 자리, B-6): 줄을 건 말뚝(끝의 걸기 `Pass::hung`, 풀린 뒤엔 셋 다)은
+    // 줄이 감긴 그림으로.
     if r == wild::PASS {
-        for m in crate::lore::POST_MARKS {
+        let tied = w
+            .pass
+            .as_ref()
+            .map_or(0, |p| if p.calm { crate::warden::HANGS } else { p.hung })
+            as usize;
+        for (k, m) in crate::lore::POST_MARKS.into_iter().enumerate() {
             for c in wild::cells_of(wild::REGIONS[r].rows, m) {
-                draw_post(c.x, c.y);
+                draw_post(c.x, c.y, k < tied);
             }
         }
     }
@@ -137,8 +158,17 @@ fn draw_span(cells: &[Vec2]) {
     }
 }
 
-/// 줄을 걸 말뚝(고개): 줄 끝 말뚝보다 굵고 높다, 머리는 비스듬히 깎았고 밑동에 돌 둘. `(x, y)` = 칸 한가운데.
-pub(super) fn draw_post(x: f32, y: f32) {
+/// 줄을 걸 말뚝(고개): 줄 끝 말뚝보다 굵고 높다, 머리는 비스듬히 깎았고 밑동에 돌 둘. `(x, y)` = 칸 한가운데. 받은 그림(0486)은
+/// 빈 말뚝·줄 감은 말뚝(`tied`) 두 칸 — 시트가 없을 때만 아래 코드 그림(빈 말뚝뿐).
+pub(super) fn draw_post(x: f32, y: f32, tied: bool) {
+    let (cell, dx) = if tied {
+        (crate::art::BEYOND_POST_TIED, 1.0)
+    } else {
+        (crate::art::BEYOND_POST, 0.0)
+    };
+    if crate::art::draw_beyond_art(cell, vec2(x.round() + dx, y.round() + 5.0), false, WHITE) {
+        return;
+    }
     let (x, y) = (x.round() - 3.0, y.round() - 10.0);
     // 밑동의 돌과 그늘.
     draw_rectangle(x - 2.0, y + 13.0, 10.0, 2.0, ROPE_SHADE);
@@ -443,8 +473,28 @@ fn blob(x: f32, cy: f32, hw: f32, hh: f32, fill: Color, edge: Color) {
     }
 }
 
-/// 여행자의 봇짐 하나(0470): 줄 `p`에 걸린 끈 → 묶은 매듭의 귀 둘 → 밑이 불룩한 보자기 10×8. 불투명 점만, 빛은 왼쪽 위.
-fn draw_pack(p: Vec2) {
+/// 여행자 `k`의 짐(0470 · 그림 0486 — 겨울잠쥐 봇짐 · 고슴도치 담요 · 밭쥐 배낭): `hung`이면 줄 `p`에 끈으로 매달리고, 아니면
+/// 머리 위(`p` = 옛 보자기의 윗줄)에 얹힌다. 시트가 없으면 옛 보자기 하나.
+fn draw_pack(k: usize, p: Vec2, hung: bool) {
+    let cell = crate::art::BEYOND_PACK + k.min(crate::errands::PACK_COUNT - 1) as u32;
+    let tall = crate::art::BEYOND_SIZE[cell as usize].1;
+    let p = p.round();
+    let feet = if hung {
+        vec2(p.x, p.y + 1.0 + tall)
+    } else {
+        vec2(p.x, p.y + 10.0)
+    };
+    if !crate::art::draw_beyond_art(cell, feet, false, WHITE) {
+        draw_pack_code(p);
+        return;
+    }
+    if hung {
+        draw_rectangle(p.x - 1.0, p.y, 2.0, 2.0, ROPE_LO);
+    }
+}
+
+/// 옛 코드 그림 봇짐: 줄 `p`에 걸린 끈 → 묶은 매듭의 귀 둘 → 밑이 불룩한 보자기 10×8. 불투명 점만, 빛은 왼쪽 위.
+fn draw_pack_code(p: Vec2) {
     let o = p.round() + vec2(-5.0, 0.0);
     let r = |x: f32, y: f32, w: f32, h: f32, c: Color| draw_rectangle(o.x + x, o.y + y, w, h, c);
     r(4.0, 0.0, 2.0, 3.0, ROPE_LO);
@@ -509,8 +559,9 @@ pub(super) fn draw_held_packs(w: &World, alpha: f32) {
         2 => &[vec2(-5.0, 1.0), vec2(5.0, 1.0)],
         _ => &[vec2(-5.0, 1.0), vec2(5.0, 1.0), vec2(0.0, -6.0)],
     };
-    for d in spots {
-        draw_pack(head + *d);
+    let held = (0..crate::errands::PACK_COUNT).filter(|k| w.packs_held & (1 << k) != 0);
+    for (k, d) in held.zip(spots) {
+        draw_pack(k, head + *d, false);
     }
 }
 
@@ -519,8 +570,8 @@ pub(super) fn draw_packs_note(foot: Vec2) {
     let o = (foot + vec2(-12.0, -13.0)).round();
     draw_rectangle(o.x, o.y, 25.0, 1.0, ROPE);
     draw_rectangle(o.x, o.y + 1.0, 25.0, 1.0, ROPE_LO);
-    draw_pack(o + vec2(6.0, 1.0));
-    draw_pack(o + vec2(19.0, 1.0));
+    draw_pack(0, o + vec2(6.0, 1.0), true);
+    draw_pack(2, o + vec2(19.0, 1.0), true);
 }
 
 #[cfg(test)]
