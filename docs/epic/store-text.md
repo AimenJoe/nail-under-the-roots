@@ -77,7 +77,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     • A fourth path that opens after you see an ending
 
     BEYOND THE ROOT DOOR
-    After the true ending, chapter 2 opens onto the land above: five outdoor regions to walk, from a windy hill to a village in the treetops, crossed on a map Popo draws as you go. Friends fight at your side, campfires are your resting places, and every region has its own keeper, hidden burrow and weapons.
+    After the true ending, chapter 2 opens onto the land above: five outdoor regions to walk, from a windy hill to a village in the treetops, crossed on a map Popo draws as you go. Friends fight at your side, campfires are your resting places, each region has its own keeper, and four of them hide a burrow with weapons of their own.
 
     PLAY YOUR WAY
     Keyboard or gamepad, with remappable controls. Popo's Cheer assist mode, warnings readable without color, and options to tone down shake, flashes and rumble. Eleven languages.
@@ -102,7 +102,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     • 엔딩을 본 뒤 열리는 넷째 길
 
     뿌리 문 너머
-    참 엔딩 뒤에는 2장이 땅 위로 열린다. 바람 부는 언덕에서 나무 꼭대기 마을까지, 걸어 다니는 지역 다섯을 포포가 그려 가는 지도로 잇는다. 친구가 곁에서 함께 싸우고, 모닥불에서 쉬어 간다. 지역마다 주인과 숨은 굴, 그곳의 무기가 있다.
+    참 엔딩 뒤에는 2장이 땅 위로 열린다. 바람 부는 언덕에서 나무 꼭대기 마을까지, 걸어 다니는 지역 다섯을 포포가 그려 가는 지도로 잇는다. 친구가 곁에서 함께 싸우고, 모닥불에서 쉬어 간다. 지역마다 주인이 있고, 그 가운데 네 곳에는 숨은 굴과 그곳의 무기가 있다.
 
     내 방식대로
     키보드·게임패드, 버튼 바꾸기. 포포의 응원(도움 모드), 색 없이도 읽히는 예고, 흔들림·번쩍임·진동 줄이기. 열한 언어.
