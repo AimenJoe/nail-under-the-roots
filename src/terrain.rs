@@ -36,6 +36,9 @@ struct Palette {
 }
 
 const OUT: Rgb = (43, 29, 42);
+/// 벼랑 처마 아래의 옅은 선·옆면에 박힌 돌(밝은 윗면·그늘), 0344.
+const OUT_SOFT: Rgb = (74, 52, 40);
+const STONE: [Rgb; 2] = [(176, 170, 156), (120, 114, 106)];
 const ROOT: [Rgb; 2] = [(170, 130, 92), (120, 86, 60)];
 
 fn palette(b: Biome) -> Palette {
@@ -136,6 +139,48 @@ fn palette(b: Biome) -> Palette {
             roots_on_top: false,
             stone_top: true,
         },
+        // 나무 속 굴(0456): 갉아 낸 속나무 바닥(밝은 나뭇결)에 짙은 송진 얼룩, 벽 윗면은 껍질빛(줄기 속 `BARK_GRAIN` 결),
+        // 옆면은 속나무 결. 굵은 뿌리 대신 덩굴뿌리가 조금.
+        Biome::Wood => Palette {
+            floor: [
+                (176, 132, 90),
+                (188, 144, 100),
+                (160, 118, 80),
+                (204, 162, 116),
+            ],
+            soil: [(122, 84, 54), (106, 72, 46), (138, 98, 64)],
+            patch_is_soil: false,
+            patch_at: 0.64,
+            path: [(196, 156, 110), (174, 134, 92)],
+            top: [(118, 88, 64), (134, 102, 74), (98, 72, 54), (152, 118, 86)],
+            face: [(140, 100, 66), (118, 84, 56), (164, 122, 82), (96, 66, 44)],
+            roots_on_face: 0.25,
+            roots_on_top: false,
+            stone_top: false,
+        },
+        // 돌담 굴(0461): 다져진 흙 바닥에 이끼 얼룩, 벽 윗면은 이끼 낀 잿빛 쌓은 돌, 옆면도 돌빛 — 뿌리는 돌 틈으로 조금.
+        Biome::Wall => Palette {
+            floor: [
+                (138, 120, 96),
+                (150, 132, 106),
+                (124, 108, 86),
+                (164, 146, 118),
+            ],
+            soil: [(96, 128, 78), (82, 112, 68), (112, 142, 90)],
+            patch_is_soil: false,
+            patch_at: 0.66,
+            path: [(170, 154, 128), (150, 134, 110)],
+            top: [
+                (128, 132, 120),
+                (146, 150, 136),
+                (104, 110, 100),
+                (110, 140, 92),
+            ],
+            face: [(118, 116, 106), (98, 96, 88), (140, 138, 126), (78, 76, 70)],
+            roots_on_face: 0.2,
+            roots_on_top: false,
+            stone_top: true,
+        },
     }
 }
 
@@ -187,10 +232,15 @@ fn vnoise_wrap(x: f32, y: f32, scale: f32, salt: u32, period: i32) -> f32 {
 /// 먼 벽(둘레에 바닥이 없는 칸)을 채우는 64×64 무늬: 윗면과 같은 덤불·돌을 테두리 없이.
 const PAT: i32 = 64;
 /// 지도 밖을 메우는 흙(먼 벽 무늬 한 장, `PAT`px 정사각 — 월드 좌표에 맞춰 깔면 지도 안의 먼 벽과 이어진다).
-/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게.
-pub fn outside_tile(b: Biome) -> Image {
+/// 시야가 방보다 넓을 때 방 밖이 빈 색이 아니라 굴의 흙으로 보이게. `bark`(나무 속, 0384)면 속나무 무늬.
+pub fn outside_tile(b: Biome, bark: bool) -> Image {
     let mut img = Image::gen_image_color(PAT as u16, PAT as u16, BLACK);
-    for (i, c) in far_pattern(&palette(b)).into_iter().enumerate() {
+    let pat = if bark {
+        heartwood_pattern()
+    } else {
+        far_pattern(&palette(b))
+    };
+    for (i, c) in pat.into_iter().enumerate() {
         let [r, g, bl, a] = tint_px(c, b.wall_tint());
         img.set_pixel(
             i as u32 % PAT as u32,
@@ -201,6 +251,29 @@ pub fn outside_tile(b: Biome) -> Image {
     img
 }
 pub const OUTSIDE_TILE: f32 = PAT as f32;
+
+/// 먼 벽의 속나무 무늬(줄기 속, 0384): `heartwood_px`의 나이테·얼룩을 이음매 없는 한 장으로.
+fn heartwood_pattern() -> Vec<Rgb> {
+    let mut out = Vec::with_capacity((PAT * PAT) as usize);
+    for y in 0..PAT {
+        for x in 0..PAT {
+            let (xf, yf) = (x as f32, y as f32);
+            let v = vnoise_wrap(xf, yf, 16.0, 71, PAT) * 9.0;
+            let ring = (v - v.floor() - 0.5).abs();
+            let k = vnoise_wrap(xf, yf, 8.0, 72, PAT);
+            out.push(if ring < 0.05 {
+                HEART_RING
+            } else if k < 0.38 {
+                HEART[0]
+            } else if k < 0.7 {
+                HEART[1]
+            } else {
+                HEART[2]
+            });
+        }
+    }
+    out
+}
 
 fn far_pattern(p: &Palette) -> Vec<Rgb> {
     let mut out = Vec::with_capacity((PAT * PAT) as usize);
@@ -326,11 +399,7 @@ pub fn key(g: &Grid, b: Biome, paths: &[(Vec2, Vec2)]) -> u64 {
     eat(g.w as u64);
     eat(g.h as u64);
     eat(b as u64);
-    for y in 0..g.h {
-        for x in 0..g.w {
-            eat(u64::from(g.get(x, y) == Cell::Wall));
-        }
-    }
+    eat(g.wall_key());
     for (a, c) in paths {
         eat(a.x as u64 ^ ((a.y as u64) << 16) ^ ((c.x as u64) << 32) ^ ((c.y as u64) << 48));
     }
@@ -383,7 +452,7 @@ pub fn calm(b: Biome, den: bool) -> Calm {
         cluster: 1,
     };
     match b {
-        Biome::Meadow | Biome::Roots | Biome::Water => base,
+        Biome::Meadow | Biome::Roots | Biome::Water | Biome::Wood | Biome::Wall => base,
         Biome::Deep => Calm { glow: 3, ..base },
         // 흰 실 굴은 바닥 무늬를 실 그물이 맡는다(0346 2) — 얼룩의 결은 더 줄인다.
         Biome::Silk => Calm {
@@ -471,7 +540,7 @@ fn shape(g: &Grid) -> Vec<bool> {
     let uniform = shape_uniform(g);
     let mut solid = vec![false; (w * g.h as i32 * T) as usize];
     for y in 0..g.h as i32 * T {
-        shape_row(g, &uniform, y, &mut solid);
+        shape_row(g, &uniform, &[], y, &mut solid);
     }
     solid
 }
@@ -489,11 +558,36 @@ fn shape_uniform(g: &Grid) -> Vec<Option<bool>> {
 }
 
 /// 모양 한 줄(y).
-fn shape_row(g: &Grid, uniform: &[Option<bool>], y: i32, solid: &mut [bool]) {
+fn shape_row(g: &Grid, uniform: &[Option<bool>], side: &[bool], y: i32, solid: &mut [bool]) {
     let w = g.w as i32 * T;
     for x in 0..w {
         let (cx, cy) = (x / T, y / T);
         let i = (y * w + x) as usize;
+        // 단의 옆면(팩 무늬 벼랑): 옆면 칸은 칸 그대로 벽, 옆면 칸만 곁에 둔 바닥 칸은 칸 그대로 바닥 — 곧은 띠.
+        if !side.is_empty() {
+            // 지도 밖은 옆면이 아니다(막힌 칸) — 가장자리 칸이 바닥·물이어도 밖을 읽지 않는다(0365: 배 지도는 좌우 끝이 물 칸이라
+            // 여기서 지도 밖 번호를 읽어 웹 빌드가 멈췄다. 전에는 "지역 지도의 맨 아래 줄은 벽"으로 피해 갔다).
+            let is_side = |cx: i32, cy: i32| {
+                (0..g.w as i32).contains(&cx)
+                    && (0..g.h as i32).contains(&cy)
+                    && side[cy as usize * g.w + cx as usize]
+            };
+            if is_side(cx, cy) {
+                solid[i] = true;
+                continue;
+            }
+            let only_sides = !solid_cell(g, cx, cy)
+                && (-1..=1).all(|dy| {
+                    (-1..=1).all(|dx| {
+                        let (nx, ny) = (cx + dx, cy + dy);
+                        !solid_cell(g, nx, ny) || is_side(nx, ny)
+                    })
+                });
+            if only_sides {
+                solid[i] = false;
+                continue;
+            }
+        }
         if let Some(me) = uniform[cy as usize * g.w + cx as usize] {
             solid[i] = me;
             continue;
@@ -524,6 +618,81 @@ pub fn bake(
     let mut k = Baker::new(g, b, paths, &[]);
     k.step(tiles, sunny, &mut || false);
     k.finish()
+}
+
+/// 벼랑 앞면의 그림(2장 높낮이 시안, 사장 2026-12-07 "높낮이는 에셋을 이용해서 구현할 수도 있는 거고").
+/// `Sunny`·`SunnyRaw`는 굽는 동안 Sunnyside 타일셋에서 무늬를 읽는다(흙 옆면 물결 줄·끝의 빗금·풀 끝 붉은 입술) —
+/// 팩 그림은 레포 밖이라 점을 코드에 옮겨 적지 않는다. 팩이 없으면 `Drawn`으로 굽는다.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Cliff {
+    /// 지금까지의 코드 그림(1장 모든 곳).
+    #[default]
+    Drawn,
+    /// 무늬는 팩, 색은 이 지대의 팔레트(풀·흙)로 옮긴다.
+    Sunny,
+    /// 팩 색 그대로(밝은 주황 흙·붉은 입술).
+    SunnyRaw,
+    /// 2장 들판(0380): 벼랑 앞면은 코드 그림(둥근 끝·고르지 않은 입술 — 지도의 굽은 벼랑을 따라간다), 바닥은 팩 벼랑의
+    /// 들판처럼 차분하게(0345). 사장 2026-12-10 "높낮이 벼랑은 불규칙한 곡면이 있어서 그런지 옛 그림이 더 괜찮아 보임" —
+    /// 팩 무늬는 곧은 띠라 굽은 벼랑의 끝이 잘려 보였다.
+    Wild,
+}
+
+impl Cliff {
+    /// 앞면을 팩 무늬로 굽나.
+    fn pack_faces(self) -> bool {
+        matches!(self, Cliff::Sunny | Cliff::SunnyRaw)
+    }
+}
+
+/// 팩 타일셋의 칸(16px 칸 번호): 흙 옆면 가운데·왼끝·오른끝. 처마·잔뿌리·돌·명암은 굽기가 얹는다(0344).
+const CLIFF_FACE: (u32, u32) = (2, 31);
+const CLIFF_FACE_L: (u32, u32) = (1, 31);
+const CLIFF_FACE_R: (u32, u32) = (3, 31);
+
+/// 단의 옆면 칸: 위·아래가 다 바닥인 벽 칸(한 칸 두께의 옆면). 바깥 큰 벽은 아니다.
+fn side_cells(g: &Grid) -> Vec<bool> {
+    (0..g.h as i32)
+        .flat_map(|cy| (0..g.w as i32).map(move |cx| (cx, cy)))
+        .map(|(cx, cy)| {
+            solid_cell(g, cx, cy) && !solid_cell(g, cx, cy - 1) && !solid_cell(g, cx, cy + 1)
+        })
+        .collect()
+}
+
+fn sheet_px(img: &Image, (tx, ty): (u32, u32), x: i32, y: i32) -> [u8; 4] {
+    let (px, py) = (tx as i32 * T + x, ty as i32 * T + y);
+    let i = (py as usize * img.width() + px as usize) * 4;
+    img.bytes
+        .get(i..i + 4)
+        .map_or([0; 4], |b| [b[0], b[1], b[2], b[3]])
+}
+
+fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    let m = |u: u8, v: u8| (u as f32 + (v as f32 - u as f32) * t) as u8;
+    (m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
+}
+
+/// 팩의 흙 옆면·입술 색을 지대 팔레트로(밝기 차례를 지킨다). 풀색이면 None — 그 자리는 위 단 바닥색으로 칠한다.
+fn sunny_to_palette(p: &Palette, c: [u8; 4]) -> Option<Rgb> {
+    let rgb = (c[0], c[1], c[2]);
+    // 풀: 초록이 가장 센 색.
+    if c[1] > c[0] && c[1] > c[2] {
+        return None;
+    }
+    Some(match rgb {
+        // 붉은 입술과 그 그늘.
+        (190, 74, 47) | (171, 53, 32) => (138, 66, 46),
+        (115, 62, 57) => (70, 40, 38),
+        // 가운데 옆면 물결 줄: 어두운 · 가운데 · 밝은.
+        (183, 97, 69) | (184, 111, 80) => p.face[0],
+        (189, 108, 82) | (190, 124, 95) => mix(p.face[0], p.face[2], 0.5),
+        (193, 117, 90) | (194, 133, 105) => p.face[2],
+        // 끝의 빗금: 밝은 · 어두운 · 사이.
+        (172, 103, 77) => p.face[0],
+        (157, 87, 63) => p.face[1],
+        _ => mix(p.face[0], p.face[1], 0.5),
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -560,8 +729,24 @@ pub struct Baker {
     /// 물살 칸(0275, 칸 좌표)과 1px마다 물인가. 물은 바닥보다 낮다: 위 물가는 땅이 떨어지는 면, 그 아래 그늘.
     water_cells: Vec<(i32, i32)>,
     water: Vec<bool>,
+    /// 마른 개울 바닥 칸(2장 물가 숲, `Room::bed`)과 1px마다 바닥인가. 물이 빠진 자갈 바닥 — 둘레 땅보다 낮다.
+    bed_cells: Vec<(i32, i32)>,
+    bed: Vec<bool>,
+    /// 깊은 물 칸(2장 물가 숲, `Room::deep` — 막는 물, 0368)과 1px마다 깊은가. 물 칸 가운데 더 어둡게 굽는다.
+    deep_cells: Vec<(i32, i32)>,
+    deep: Vec<bool>,
+    /// 허공 칸(2장 수관 마을의 벼랑, `Room::air` + 밧줄 다리 칸 — 0384): 칸마다 참이면 아득한 아래 숲으로 굽는다.
+    air: Vec<bool>,
+    /// 바닥이 나무껍질(수관 마을의 줄기 속·가지).
+    bark: bool,
+    /// 바람 너머(0431): 허공의 옆면은 바위, 밑은 안개 낀 골짜기.
+    ridge: bool,
     /// 바탕에 섞어 굽는 작은 들꽃 시트(`art::Art::plants_img`, 0306). 들판(`Biome::Meadow`)에서만 찍는다.
     wild: Option<Image>,
+    /// 벼랑 앞면 그림(2장 높낮이 시안).
+    cliff: Cliff,
+    /// 단의 옆면 칸(`side_cells`) — 팩 무늬 벼랑일 때만, 아니면 비었다.
+    side: Vec<bool>,
     /// 싸우는 곳(길의 굴·가장 깊은 곳)이면 바닥을 조용하게(0346).
     den: bool,
     calm: Calm,
@@ -614,7 +799,16 @@ impl Baker {
             patch_n: vec![0.0; hw * hh],
             water_cells: Vec::new(),
             water: Vec::new(),
+            bed_cells: Vec::new(),
+            bed: Vec::new(),
+            deep_cells: Vec::new(),
+            deep: Vec::new(),
+            air: Vec::new(),
+            bark: false,
+            ridge: false,
             wild: None,
+            cliff: Cliff::Drawn,
+            side: Vec::new(),
             den: false,
             calm: LOUD,
             den_art: None,
@@ -625,6 +819,17 @@ impl Baker {
     /// 바탕 들꽃 시트(0306, `assets/art/plants.png` 1줄 — CC0 SpiderDave). 없으면 찍지 않는다. 열쇠는 부르는 쪽이 섞는다.
     pub fn with_wild(mut self, plants: Option<&Image>) -> Self {
         self.wild = plants.cloned();
+        self
+    }
+
+    /// 벼랑 앞면 그림(2장 높낮이). 열쇠는 부르는 쪽이 섞는다.
+    pub fn with_cliff(mut self, cliff: Cliff) -> Self {
+        self.cliff = cliff;
+        self.side = if !cliff.pack_faces() {
+            Vec::new()
+        } else {
+            side_cells(&self.g)
+        };
         self
     }
 
@@ -643,15 +848,52 @@ impl Baker {
 
     /// 물살 칸(칸 가운데 월드 좌표, `Room::streams`)을 바닥에 굽는다(0275). 열쇠는 `water_key`로.
     pub fn with_water(mut self, cells: &[Vec2]) -> Self {
-        self.water_cells = cells
-            .iter()
-            .map(|c| {
-                (
-                    (c.x / T as f32).floor() as i32,
-                    (c.y / T as f32).floor() as i32,
-                )
-            })
-            .collect();
+        self.water_cells = cell_coords(cells);
+        self
+    }
+
+    /// 마른 개울 바닥 칸(`Room::bed`)을 자갈 바닥으로 굽는다. 열쇠는 `water_key(bed)`를 비틀어 섞는다.
+    pub fn with_bed(mut self, cells: &[Vec2]) -> Self {
+        self.bed_cells = cell_coords(cells);
+        self
+    }
+
+    /// 깊은 물 칸(`Room::deep`, 0368)을 물 가운데 더 어둡게 굽는다 — 걷는 웅덩이와 막는 물이 색으로 갈린다.
+    /// 물 칸(`with_water`)에도 들어 있어야 한다. 열쇠는 `water_key(deep)`를 비틀어 섞는다.
+    pub fn with_deep(mut self, cells: &[Vec2]) -> Self {
+        self.deep_cells = cell_coords(cells);
+        self
+    }
+
+    /// 허공 칸(`Room::air`·`Room::bridges`, 0384)과 나무껍질 바닥. 허공은 칸 그대로(둥글리지 않는다 — 떨어지는 자리가
+    /// 그림과 같아야 한다). 열쇠는 `water_key(air)`를 비틀어 섞고 `bark`도 섞는다.
+    pub fn with_air(mut self, cells: &[Vec2], bark: bool) -> Self {
+        self.bark = bark;
+        if bark {
+            // 먼 벽도 속나무(지대의 이끼 낀 흙 대신).
+            let t = self.b.wall_tint();
+            self.far = heartwood_pattern()
+                .into_iter()
+                .map(|c| tint_px(c, t))
+                .collect();
+        }
+        if cells.is_empty() {
+            return self;
+        }
+        let (gw, gh) = (self.g.w, self.g.h);
+        let mut m = vec![false; gw * gh];
+        for (x, y) in cell_coords(cells) {
+            if x >= 0 && y >= 0 && (x as usize) < gw && (y as usize) < gh {
+                m[y as usize * gw + x as usize] = true;
+            }
+        }
+        self.air = m;
+        self
+    }
+
+    /// 바람 너머의 허공(0431): 옆면이 바위, 밑은 안개 낀 골짜기(`air_px_ridge`). 열쇠는 `Room::ridge`를 섞는다.
+    pub fn with_ridge(mut self, ridge: bool) -> Self {
+        self.ridge = ridge;
         self
     }
 
@@ -690,13 +932,20 @@ impl Baker {
             }
             let y = self.row;
             match self.stage {
-                Stage::Shape => shape_row(&self.g, &self.uniform, y, &mut self.solid),
+                Stage::Shape => {
+                    if y == 0 && sunny.is_none() && self.cliff.pack_faces() {
+                        // 팩이 없으면 코드 그림 벼랑.
+                        self.cliff = Cliff::Drawn;
+                        self.side.clear();
+                    }
+                    shape_row(&self.g, &self.uniform, &self.side, y, &mut self.solid)
+                }
                 Stage::Depth => {
                     self.depth_and_paths();
                     self.water_mask();
                 }
                 Stage::Noise => self.noise_row(y as usize),
-                Stage::Color => self.color_row(y),
+                Stage::Color => self.color_row(y, sunny),
                 Stage::Decor => self.decor_row(y, tiles.unwrap(), sunny),
                 Stage::Done => {}
             }
@@ -753,12 +1002,19 @@ impl Baker {
     /// 물 모양(0275): 칸 가운데 값을 겹선형으로 잇고 잡음을 더해 0.5에서 자른다 — 벽 윤곽(`shape_row`)과 같은 법이라
     /// 물가가 벽처럼 비스듬히 깎이고 들쭉날쭉하다. 벽 위에는 물이 없다.
     fn water_mask(&mut self) {
-        if self.water_cells.is_empty() {
-            return;
+        self.water = self.blob_mask(&self.water_cells, 61);
+        self.bed = self.blob_mask(&self.bed_cells, 67);
+        self.deep = self.blob_mask(&self.deep_cells, 71);
+    }
+
+    /// 칸 목록을 1px 덩어리로: 칸 가운데를 이은 쌍선형 보간 + 잔 잡음이 반을 넘는 점(모서리가 둥글고 가장자리가 들쭉날쭉).
+    /// 칸이 없으면 빈 목록(색칠이 `is_empty`로 건너뛴다).
+    fn blob_mask(&self, cells: &[(i32, i32)], seed: u32) -> Vec<bool> {
+        if cells.is_empty() {
+            return Vec::new();
         }
         let (w, h) = (self.w, self.h);
-        self.water = vec![false; (w * h) as usize];
-        let cells = &self.water_cells;
+        let mut out = vec![false; (w * h) as usize];
         let m = |cx: i32, cy: i32| f32::from(u8::from(cells.contains(&(cx, cy))));
         for &(cx, cy) in cells {
             for y in (cy - 1) * T..(cy + 2) * T {
@@ -773,13 +1029,14 @@ impl Baker {
                     let top = m(ci, cj) + (m(ci + 1, cj) - m(ci, cj)) * fu;
                     let bot = m(ci, cj + 1) + (m(ci + 1, cj + 1) - m(ci, cj + 1)) * fu;
                     let f = top + (bot - top) * fv;
-                    let n = (vnoise(x as f32, y as f32, 7.0, 61) - 0.5) * 0.26;
+                    let n = (vnoise(x as f32, y as f32, 7.0, seed) - 0.5) * 0.26;
                     if f + n > 0.5 {
-                        self.water[(y * w + x) as usize] = true;
+                        out[(y * w + x) as usize] = true;
                     }
                 }
             }
         }
+        out
     }
 
     /// 바닥 큰 잡음(띠·얼룩)은 2×2 px마다 한 번만(도트 덩어리, 굽기 시간 ¼). 보이는 칸만.
@@ -800,7 +1057,7 @@ impl Baker {
     }
 
     /// 4. 색 한 줄.
-    fn color_row(&mut self, y: i32) {
+    fn color_row(&mut self, y: i32, sunny: Option<&Image>) {
         let Baker {
             g,
             b,
@@ -815,11 +1072,29 @@ impl Baker {
             band_n,
             patch_n,
             water,
+            bed,
+            deep,
+            air,
+            bark,
+            ridge,
             img,
+            cliff,
+            side,
             calm,
             ..
         } = self;
-        let Calm { speck, grain, .. } = *calm;
+        let bark = *bark;
+        let ridge = *ridge;
+        // 팩 무늬로 그리는 벼랑(팩이 없으면 코드 그림).
+        let sheet = sunny.filter(|_| cliff.pack_faces());
+        let raw = *cliff == Cliff::SunnyRaw;
+        // 2장 들판의 풀은 잔 점을 덜(0345 — 예제 화면의 풀밭은 거의 한 빛에 큰 얼룩만 있다). 1장 굴은 지대마다(0346).
+        let Calm { grain, .. } = *calm;
+        let speck = if *cliff != Cliff::Drawn {
+            0.35
+        } else {
+            calm.speck
+        };
         let (w, h) = (*w, *h);
         let wu = w as usize;
         let is_water = |x: i32, y: i32| {
@@ -829,6 +1104,10 @@ impl Baker {
                 && x < w
                 && y < h
                 && water[y as usize * wu + x as usize]
+        };
+        // 깊은 물(0368): 물이면서 깊은 칸 덩어리 안.
+        let is_deep = |x: i32, y: i32| {
+            !deep.is_empty() && is_water(x, y) && deep[y as usize * wu + x as usize]
         };
         let hw = wu.div_ceil(2);
         let idx = |x: i32, y: i32| y as usize * wu + x as usize;
@@ -841,6 +1120,15 @@ impl Baker {
         };
         let is_face =
             |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && depth[idx(x, y)] != u16::MAX;
+        let gw = g.w;
+        let is_air = |x: i32, y: i32| {
+            !air.is_empty()
+                && x >= 0
+                && y >= 0
+                && x < w
+                && y < h
+                && air[(y / T) as usize * gw + (x / T) as usize]
+        };
         let (ft, wt) = (b.floor_tint(), b.wall_tint());
         let checker = |x: i32, y: i32| (x + y) & 1 == 0;
         for x in 0..w {
@@ -851,14 +1139,106 @@ impl Baker {
                 continue;
             }
             if is_water(x, y) {
-                let px = water_px(pal, x, y, &is_water);
+                let px = water_px(pal, x, y, &is_water, &is_deep);
                 let i = idx(x, y) * 4;
                 img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
                 continue;
             }
-            let c: Rgb = if is_solid(x, y) {
+            // 허공(수관 마을, 0384): 아득한 아래 숲 + 바로 위가 가지 바닥이면 가지의 옆면.
+            if is_air(x, y) {
+                let floor = |x, y| !is_air(x, y) && !is_solid(x, y);
+                let px = if ridge {
+                    air_px_ridge(x, y, &floor)
+                } else {
+                    air_px(x, y, &floor)
+                };
+                let i = idx(x, y) * 4;
+                img.bytes[i..i + 4].copy_from_slice(&[px.0, px.1, px.2, 255]);
+                continue;
+            }
+            // 팩 무늬 벼랑(2장 높낮이): 옆면 칸 = 팩의 흙 옆면(끝 칸은 빗금), 그 위 바닥 칸의 아래 세 줄 = 풀 끝 입술.
+            let sunny_c: Option<Rgb> = sheet.and_then(|img| {
+                let (cx, cy) = (x / T, y / T);
+                let is_side = |cx: i32, cy: i32| {
+                    cx >= 0
+                        && cy >= 0
+                        && (cx as usize) < g.w
+                        && (cy as usize) < g.h
+                        && side[cy as usize * g.w + cx as usize]
+                };
+                let (mx, my) = (x.rem_euclid(T), y.rem_euclid(T));
+                let to = |c: [u8; 4]| {
+                    if raw && !(c[1] > c[0] && c[1] > c[2]) {
+                        Some((c[0], c[1], c[2]))
+                    } else {
+                        sunny_to_palette(pal, c)
+                    }
+                };
+                if is_side(cx, cy) {
+                    let open = |cx: i32| !solid_cell(g, cx, cy);
+                    let tile = if open(cx - 1) {
+                        CLIFF_FACE_L
+                    } else if open(cx + 1) {
+                        CLIFF_FACE_R
+                    } else {
+                        CLIFF_FACE
+                    };
+                    // 위 단의 풀이 옆면 위로 1~3px 늘어진다(처마) — 팩의 붉은 입술 점줄 대신(0344, "에셋으로 그린 게 이 정도?").
+                    let hang =
+                        1 + (rnd(x, cy, 21) * 2.6) as i32 + i32::from(rnd(x / 3, cy, 22) < 0.3);
+                    if my < hang {
+                        return Some(if my + 1 == hang {
+                            pal.floor[2]
+                        } else {
+                            pal.floor[0]
+                        });
+                    }
+                    if my == hang {
+                        return Some(OUT_SOFT);
+                    }
+                    // 늘어진 잔뿌리(칸마다 0~2가닥) · 박힌 돌(칸마다 하나쯤).
+                    for k in 0..2 {
+                        let rx = (rnd(cx, cy, 30 + k) * 13.0) as i32 + 1;
+                        let len = 3 + (rnd(cx, cy, 32 + k) * 6.0) as i32;
+                        if rnd(cx, cy, 34 + k) < 0.55 && mx == rx && my > hang && my <= hang + len {
+                            return Some(if my == hang + len { ROOT[1] } else { ROOT[0] });
+                        }
+                    }
+                    let (sx, sy) = (
+                        2 + (rnd(cx, cy, 40) * 10.0) as i32,
+                        7 + (rnd(cx, cy, 41) * 4.0) as i32,
+                    );
+                    if rnd(cx, cy, 42) < 0.45
+                        && (0..3).contains(&(mx - sx))
+                        && (0..2).contains(&(my - sy))
+                    {
+                        return Some(if my == sy { STONE[0] } else { STONE[1] });
+                    }
+                    // 명암: 위는 볕을 받아 밝고 아래로 갈수록 어둡다, 맨 아래 한 줄은 그늘 선.
+                    let base = to(sheet_px(img, tile, mx, my)).unwrap_or(pal.face[0]);
+                    let k = match my {
+                        15 => 0.62,
+                        13 | 14 => 0.80,
+                        10..=12 => 0.90,
+                        _ if my <= hang + 2 => 1.10,
+                        _ => 1.0,
+                    };
+                    let f = |v: u8| (v as f32 * k).min(255.0) as u8;
+                    return Some((f(base.0), f(base.1), f(base.2)));
+                }
+                // 위 단 바닥의 끝 줄: 볕 받은 풀 테(옆면으로 꺾이는 자리가 밝다).
+                if my == T - 1 && !solid_cell(g, cx, cy) && is_side(cx, cy + 1) {
+                    return Some(pal.floor[3]);
+                }
+                None
+            });
+            let c: Rgb = if let Some(c) = sunny_c {
+                c
+            } else if is_solid(x, y) {
                 if is_face(x, y) {
                     face_px(pal, x, y, depth[idx(x, y)], &is_solid, &is_face)
+                } else if self.bark {
+                    heartwood_px(pal, x, y, &is_solid, &is_face)
                 } else {
                     top_px(pal, x, y, &is_solid, &is_face)
                 }
@@ -899,6 +1279,29 @@ impl Baker {
                         c = pal.floor[3];
                     }
                 }
+                // 마른 개울 바닥: 옅은 잿빛 자갈 + 굵은 조약돌 점, 가장자리 2px는 낮은 둑의 그늘.
+                let in_bed = |x: i32, y: i32| {
+                    !bed.is_empty() && x >= 0 && y >= 0 && x < w && y < h && bed[idx(x, y)]
+                };
+                if in_bed(x, y) {
+                    let r = rnd(x, y, 21);
+                    c = if r < 0.08 {
+                        BED_PEBBLE_LIGHT
+                    } else if r < 0.15 {
+                        BED_PEBBLE_DARK
+                    } else if patch_n[hb] > 0.55 {
+                        BED_GRAVEL[1]
+                    } else {
+                        BED_GRAVEL[0]
+                    };
+                    // 위쪽 둑(바닥이 낮다 — 빛이 위에서 와서 윗가장자리가 그늘).
+                    if !in_bed(x, y - 1) || !in_bed(x, y - 2) {
+                        c = shade(c, 0.8);
+                    }
+                } else if (-1..=1).any(|d| in_bed(x + d, y) || in_bed(x, y + d)) {
+                    // 바닥 둘레의 마른 흙 테 1px.
+                    c = pal.soil[0];
+                }
                 if path[idx(x, y)] {
                     c = if rnd(x, y, 9) < 0.2 {
                         pal.path[1]
@@ -910,6 +1313,10 @@ impl Baker {
                     if edge && rnd(x, y, 10) < 0.2 {
                         c = (150, 146, 140);
                     }
+                }
+                // 나무껍질 바닥(수관 마을): 결을 따라 줄진 꿀빛 껍질 + 이끼 얼룩, 허공 쪽 끝은 볕 받은 테·어두운 테.
+                if bark {
+                    c = bark_px(x, y, band_n[hb], patch_n[hb], &is_air);
                 }
                 // 그늘: 벼랑 앞면 아래로 5px, 옆벽 곁 2px.
                 let mut k = 1.0;
@@ -954,12 +1361,16 @@ impl Baker {
             img,
             fires,
             wild,
+            cliff,
             den,
-            calm,
+            calm: quiet,
             den_art,
             ..
         } = self;
-        let (w, h, b, den, calm) = (*w, *h, *b, *den, *calm);
+        let (w, h, b, den, quiet) = (*w, *h, *b, *den, *quiet);
+        // 2장 들판(팩 벼랑을 쓰는 곳)은 바닥을 차분하게(0345 — Sunnyside 예제 화면의 풀밭은 넓게 비고, 풀포기·조약돌이
+        // 드문드문, 꽃은 가끔 한 무리다). 꽃은 셋에 하나만, 둘레 꽃은 하나까지, 바탕 들꽃은 반.
+        let calm = *cliff != Cliff::Drawn;
         // 흰 실 굴 바닥의 옅은 실 그물(0346): 밟으면 느려지는 실 그물(`Room::webs`, 밝고 둥근 빛)과 헷갈리지 않게 바닥에 스민 빛깔로만.
         let floor_web = den_art.as_ref().filter(|_| den && b == Biome::Silk);
         let bright = b.darkness().0 <= 0.0;
@@ -1000,10 +1411,24 @@ impl Baker {
         };
         let ft = b.floor_tint();
         let wet = &self.water_cells;
+        let bed = &self.bed_cells;
+        let air = &self.air;
+        let bark = self.bark;
         for cx in 0..g.w as i32 {
             if g.get_i(cx, cy) != Cell::Floor || wet.contains(&(cx, cy)) {
                 continue;
             }
+            // 허공·나무껍질 바닥에는 풀·꽃을 찍지 않는다(수관 마을 — 이끼는 바닥 빛깔에 들어 있다).
+            if bark
+                || air
+                    .get(cy as usize * g.w + cx as usize)
+                    .copied()
+                    .unwrap_or(false)
+            {
+                continue;
+            }
+            // 마른 개울 바닥에는 풀·꽃이 없다 — 조약돌만.
+            let on_bed = bed.contains(&(cx, cy));
             if let Some(sheet) = floor_web {
                 if hash(cx, cy, 95) % 1000 < (WEB_FLOOR_CHANCE * 1000.0) as u32 {
                     let q = hash(cx, cy, 96);
@@ -1033,11 +1458,16 @@ impl Baker {
                     }
                 }
             }
-            let Some((d, ox, oy)) = decor_at(b, cx, cy, den) else {
+            let decor = decor_at(b, cx, cy, den).filter(|(d, ..)| !on_bed || *d == Decor::Pebble);
+            let Some((d, ox, oy)) = decor else {
+                if on_bed {
+                    continue;
+                }
                 // 빈 풀밭 칸에 가끔 작은 들꽃 한 포기(0306): 팩 꽃 무리와 섞여 들판이 덜 한결같게.
                 if let (Some(sheet), Biome::Meadow) = (wild.as_ref(), b) {
                     let roll = hash(cx, cy, 71);
-                    if (roll % 1000) as f32 / 1000.0 < crate::tuning::WILD_PLANT_CHANCE {
+                    let chance = crate::tuning::WILD_PLANT_CHANCE * if calm { 0.5 } else { 1.0 };
+                    if (roll % 1000) as f32 / 1000.0 < chance {
                         let k = (hash(cx, cy, 72) % WILD_PLANTS) as u16;
                         let r = (k * WILD_W, WILD_Y, WILD_W, WILD_H);
                         let ox = (hash(cx, cy, 73) % 7) as i32 - 3;
@@ -1055,6 +1485,13 @@ impl Baker {
             // 팩이 있으면 꽃·풀·조약돌은 Sunnyside 그림으로(0066). 칸 가운데 아래에 발을 둔다.
             // 빛나는 버섯은 굽지 않는다: 어둠 뒤에 팩의 파란 버섯(움직임)으로 그린다.
             if sunny.is_some() && d == Decor::Mushroom {
+                continue;
+            }
+            let flower = matches!(
+                d,
+                Decor::FlowerWhite | Decor::FlowerYellow | Decor::FlowerPink
+            );
+            if calm && flower && !hash(cx, cy, 91).is_multiple_of(3) {
                 continue;
             }
             if let Some(sheet) = sunny {
@@ -1086,7 +1523,9 @@ impl Baker {
                         d,
                         Decor::FlowerWhite | Decor::FlowerYellow | Decor::FlowerPink
                     ) {
-                        for k in 0..(pick >> 3) % (calm.cluster + 1) as usize {
+                        // 둘레 송이: 2장 들판(0345)은 하나까지, 1장 굴은 지대마다(0346).
+                        let more = if calm { 1 } else { quiet.cluster };
+                        for k in 0..(pick >> 3) % (more + 1) as usize {
                             let set = match d {
                                 Decor::FlowerWhite => crate::sunny::FLOWERS_WHITE,
                                 Decor::FlowerYellow => crate::sunny::FLOWERS_BLUE,
@@ -1150,11 +1589,26 @@ impl Baker {
 
 /// 물 한 px(0275, Sunnyside 물을 굴 빛으로): 물은 바닥보다 낮다. 위 물가는 땅이 물로 떨어지는 짧은 면(벼랑 면 색 2px) +
 /// 그 아래 그늘 3px, 아래 물가는 밝은 물결 1px, 옆 물가는 어두운 테. 가운데는 거의 한 색에 옅은 빛 그물(두 겹 잡음).
-fn water_px(p: &Palette, x: i32, y: i32, is_water: &impl Fn(i32, i32) -> bool) -> Rgb {
+/// 깊은 물(`is_deep`, 0368 — 2장의 막는 물)은 같은 꼴을 한 단 어두운 색으로, 얕은 물에서 깊은 물로 내려가는 자리는
+/// 바닥이 꺼지는 그늘 띠(위)·어두운 테(옆)·밝은 턱 1px(아래)로 — 걷는 웅덩이와 막는 물이 밝기로 갈린다.
+fn water_px(
+    p: &Palette,
+    x: i32,
+    y: i32,
+    is_water: &impl Fn(i32, i32) -> bool,
+    is_deep: &impl Fn(i32, i32) -> bool,
+) -> Rgb {
     const DEEP: Rgb = (30, 70, 88);
     const MID: Rgb = (46, 100, 118);
     const LITE: Rgb = (66, 128, 144);
     const FOAM: Rgb = (150, 196, 206);
+    const RIM: Rgb = (24, 44, 56);
+    // 깊은 물: 한 단 아래(밝기 ~0.6, 색조는 조금 더 파랑 — 어두운 단은 파랑 쪽으로, KB 코드 그림 v2).
+    const D_SHADE: Rgb = (12, 32, 48);
+    const D_DEEP: Rgb = (18, 44, 62);
+    const D_MID: Rgb = (26, 62, 82);
+    const D_LITE: Rgb = (42, 88, 110);
+    const D_RIM: Rgb = (14, 30, 42);
     let up = (1..=5).find(|d| !is_water(x, y - d)).unwrap_or(9);
     if up == 1 {
         return p.face[0];
@@ -1162,31 +1616,270 @@ fn water_px(p: &Palette, x: i32, y: i32, is_water: &impl Fn(i32, i32) -> bool) -
     if up == 2 {
         return p.face[3];
     }
+    let deep = is_deep(x, y);
     if !is_water(x - 1, y) || !is_water(x + 1, y) {
-        return (24, 44, 56);
+        return if deep { D_RIM } else { RIM };
     }
     if !is_water(x, y + 1) {
         return FOAM;
     }
+    let (dark, mid, lite) = if deep {
+        (D_DEEP, D_MID, D_LITE)
+    } else {
+        (DEEP, MID, LITE)
+    };
     if up <= 5 {
-        return DEEP;
+        return dark;
+    }
+    if deep {
+        // 얕은 물 → 깊은 물: 위로 얕은 물이 가까우면 꺼지는 그늘, 옆이 얕으면 테, 아래가 얕으면 밝은 턱.
+        let shelf = (1..=4).find(|d| !is_deep(x, y - d)).unwrap_or(9);
+        if shelf <= 3 {
+            return D_SHADE;
+        }
+        if !is_deep(x - 1, y) || !is_deep(x + 1, y) {
+            return D_RIM;
+        }
+        if !is_deep(x, y + 1) {
+            return LITE;
+        }
     }
     // 빛 그물: 잡음 두 겹의 등고선이 가늘게 겹치는 곳만 밝다(Sunnyside 물 무늬의 꼴).
     let (xf, yf) = (x as f32, y as f32);
     let a = (vnoise(xf, yf, 9.0, 71) - 0.5).abs();
     let b = (vnoise(xf + 3.0, yf, 5.0, 72) - 0.5).abs();
     if a < 0.03 || (b < 0.02 && rnd(x, y, 73) < 0.6) {
-        LITE
+        lite
     } else if !is_water(x, y + 2) {
-        DEEP
+        dark
     } else {
-        MID
+        mid
     }
 }
 
+/// 마른 개울 자갈(2장 물가 숲): 물빛도 길빛도 아닌 옅은 잿빛 베이지 — 길(`pal.path`)과 갈려야 한다.
+/// 허공 아래 아득한 숲(0384): 짙은 잎 덩어리 셋 + 드문 볕 든 잎, 사이사이 더 깊은 틈.
+const AIR_LEAF: [Rgb; 4] = [(22, 46, 38), (32, 64, 46), (46, 84, 54), (70, 108, 64)];
+const AIR_GAP: Rgb = (14, 28, 26);
+/// 가지의 옆면(허공 위로 드리운 두께) — 위는 볕, 아래로 갈수록 그늘.
+const BOUGH_SIDE: [Rgb; 3] = [(150, 112, 78), (118, 86, 62), (86, 62, 48)];
+/// 나무껍질 바닥: 바탕 둘 · 결 · 밝은 테 · 이끼 둘.
+const BARK: [Rgb; 2] = [(178, 144, 104), (164, 130, 94)];
+const BARK_GRAIN: Rgb = (134, 102, 74);
+const BARK_LIP: Rgb = (214, 184, 140);
+const BARK_EDGE: Rgb = (110, 82, 60);
+const BARK_MOSS: [Rgb; 2] = [(112, 140, 76), (94, 122, 66)];
+/// 가지 옆면의 두께(px) — 허공 칸 위쪽에 드리운다.
+const BOUGH_THICK: i32 = 5;
+
+/// 허공 한 점: 바로 위 `BOUGH_THICK` px 안에 가지 바닥이 있으면 가지의 옆면, 아니면 아래 숲.
+fn air_px(x: i32, y: i32, floor: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if let Some(d) = (1..=BOUGH_THICK).find(|d| floor(x, y - d)) {
+        // 옆면의 결: 세로 줄이 드문드문(나무껍질의 갈라진 틈).
+        let crack = rnd(x, 0, 61) < 0.18;
+        let k = if d == BOUGH_THICK {
+            2
+        } else if d >= 3 {
+            1
+        } else {
+            0
+        };
+        return if crack && d > 1 {
+            BOUGH_SIDE[2]
+        } else {
+            BOUGH_SIDE[k]
+        };
+    }
+    let n =
+        vnoise(x as f32, y as f32, 13.0, 91) * 0.65 + vnoise(x as f32, y as f32, 5.0, 92) * 0.35;
+    if n < 0.30 {
+        AIR_GAP
+    } else if n < 0.48 {
+        AIR_LEAF[0]
+    } else if n < 0.66 {
+        AIR_LEAF[1]
+    } else if n < 0.80 || rnd(x, y, 93) < 0.7 {
+        AIR_LEAF[2]
+    } else {
+        AIR_LEAF[3]
+    }
+}
+
+/// 바람 너머의 허공(0431): 위가 바위 띠면 바위의 옆면(볕 → 그늘, 세로 금), 아니면 아득한 아래 골짜기 — 옅은 안개 바탕에
+/// 먼 숲 얼룩과 더 밝은 구름 자락. 다 불투명한 색(KB 픽셀 아트 — 반투명 섞기는 얼룩이 된다).
+const RIDGE_SIDE: [Rgb; 3] = [(152, 142, 124), (120, 112, 100), (90, 84, 76)];
+const RIDGE_CRACK: Rgb = (74, 68, 62);
+const RIDGE_HAZE: [Rgb; 2] = [(158, 176, 182), (142, 162, 170)];
+const RIDGE_FAR: [Rgb; 2] = [(108, 134, 128), (90, 116, 112)];
+const RIDGE_CLOUD: Rgb = (204, 214, 218);
+/// 바위 옆면의 두께(px).
+const RIDGE_THICK: i32 = 8;
+
+fn air_px_ridge(x: i32, y: i32, floor: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if let Some(d) = (1..=RIDGE_THICK).find(|d| floor(x, y - d)) {
+        let crack = rnd(x, 0, 67) < 0.14;
+        if crack && d > 2 {
+            return RIDGE_CRACK;
+        }
+        return RIDGE_SIDE[((d - 1) * 3 / RIDGE_THICK) as usize];
+    }
+    // 틈의 옆 가장자리: 바위 테 두 줄(풀이 칼로 자른 듯 끝나지 않게).
+    if floor(x - 1, y) || floor(x + 1, y) {
+        return RIDGE_SIDE[2];
+    }
+    if floor(x - 2, y) || floor(x + 2, y) {
+        return RIDGE_SIDE[1];
+    }
+    let (xf, yf) = (x as f32, y as f32);
+    // 구름 자락: 가로로 길게 늘인 얼룩.
+    if vnoise(xf * 0.3, yf, 14.0, 94) > 0.80 {
+        return RIDGE_CLOUD;
+    }
+    // 먼 숲: 큰 덩어리 안에서만 나무 머리가 모인다.
+    if vnoise(xf, yf, 40.0, 95) > 0.58 && vnoise(xf, yf, 6.0, 96) > 0.5 {
+        return RIDGE_FAR[usize::from(vnoise(xf, yf, 3.0, 98) > 0.6)];
+    }
+    RIDGE_HAZE[usize::from(vnoise(xf * 0.4, yf, 30.0, 97) > 0.55)]
+}
+
+/// 나무껍질 바닥 한 점(0384): 가로 결(가지를 따라) + 이끼 얼룩 + 허공 쪽 끝의 테.
+fn bark_px(x: i32, y: i32, band: f32, patch: f32, air: &dyn Fn(i32, i32) -> bool) -> Rgb {
+    if air(x, y + 1) {
+        return BARK_LIP;
+    }
+    if air(x - 1, y) || air(x + 1, y) || air(x, y - 1) {
+        return BARK_EDGE;
+    }
+    // 이끼는 얼룩 한가운데에만 듬성듬성(넓게 덮으면 풀밭으로 읽혔다).
+    if patch > 0.80 && rnd(x, y, 64) < 0.55 {
+        return if rnd(x, y, 65) < 0.3 {
+            BARK_MOSS[1]
+        } else {
+            BARK_MOSS[0]
+        };
+    }
+    let grain = vnoise(x as f32 * 0.12, y as f32, 4.0, 62);
+    if grain > 0.74 {
+        return BARK_GRAIN;
+    }
+    if band < 0.45 {
+        BARK[1]
+    } else {
+        BARK[0]
+    }
+}
+
+/// 나무 속(줄기 속 옛길, 0384)의 벽 윗면: 바닥 껍질보다 진한 속나무 + 나이테 결. 지대(뿌리 지대)의 이끼 낀 윗면 대신.
+const HEART: [Rgb; 3] = [(92, 62, 44), (106, 72, 50), (120, 84, 58)];
+const HEART_RING: Rgb = (78, 52, 38);
+const HEART_LIP: Rgb = (146, 108, 76);
+
+fn heartwood_px(
+    p: &Palette,
+    x: i32,
+    y: i32,
+    is_solid: &impl Fn(i32, i32) -> bool,
+    is_face: &impl Fn(i32, i32) -> bool,
+) -> Rgb {
+    let top = top_px(p, x, y, is_solid, is_face);
+    // 테두리 선(OUT)은 그대로 — 윗면의 모양은 다른 굽기와 같다.
+    if top == OUT {
+        return OUT;
+    }
+    if top == p.top[3] {
+        return HEART_LIP;
+    }
+    // 나이테: 느린 잡음의 등고선(둥글게 굽은 줄).
+    let (xf, yf) = (x as f32, y as f32);
+    let v = vnoise(xf, yf, 22.0, 71) * 9.0;
+    let ring = (v - v.floor() - 0.5).abs();
+    if ring < 0.05 {
+        return HEART_RING;
+    }
+    let k = vnoise(xf, yf, 6.0, 72);
+    HEART[if k < 0.38 {
+        0
+    } else if k < 0.7 {
+        1
+    } else {
+        2
+    }]
+}
+
+const BED_GRAVEL: [Rgb; 2] = [(176, 166, 142), (164, 154, 132)];
+const BED_PEBBLE_LIGHT: Rgb = (204, 196, 176);
+const BED_PEBBLE_DARK: Rgb = (128, 118, 102);
+
+fn shade(c: Rgb, k: f32) -> Rgb {
+    (
+        (c.0 as f32 * k) as u8,
+        (c.1 as f32 * k) as u8,
+        (c.2 as f32 * k) as u8,
+    )
+}
+
+/// 칸 가운데 월드 좌표 → 칸 좌표.
+fn cell_coords(cells: &[Vec2]) -> Vec<(i32, i32)> {
+    cells
+        .iter()
+        .map(|c| {
+            (
+                (c.x / T as f32).floor() as i32,
+                (c.y / T as f32).floor() as i32,
+            )
+        })
+        .collect()
+}
+
+/// 수위의 물 묶음 한 장(0370): 찬 물일 때 칸들 위에 겹쳐 그리는 깊은 물(막는 물이라 `water_px`의 깊은 색).
+/// 굽기의 물가와 같은 법(칸 가운데 쌍선형 + 잔 잡음)으로 모서리가 둥글다. 반환: (그림, 그림 왼쪽 위 월드 좌표).
+/// 그림 밖은 투명 — 빠진 바닥(굽기의 자갈)이 그 밑에 있다. 앱은 물 양(`Basin::level`)을 투명도로 곱한다.
+pub fn basin_image(cells: &[Vec2], deep: bool) -> (Image, Vec2) {
+    let cs = cell_coords(cells);
+    let x0 = cs.iter().map(|c| c.0).min().unwrap_or(0) - 1;
+    let y0 = cs.iter().map(|c| c.1).min().unwrap_or(0) - 1;
+    let x1 = cs.iter().map(|c| c.0).max().unwrap_or(0) + 2;
+    let y1 = cs.iter().map(|c| c.1).max().unwrap_or(0) + 2;
+    let (w, h) = ((x1 - x0) * T, (y1 - y0) * T);
+    let m = |cx: i32, cy: i32| f32::from(u8::from(cs.contains(&(cx, cy))));
+    let mut mask = vec![false; (w * h) as usize];
+    for py in 0..h {
+        for px in 0..w {
+            let (x, y) = (px + x0 * T, py + y0 * T);
+            let u = (x as f32 + 0.5) / T as f32 - 0.5;
+            let v = (y as f32 + 0.5) / T as f32 - 0.5;
+            let (ci, cj) = (u.floor() as i32, v.floor() as i32);
+            let (fu, fv) = (u - ci as f32, v - cj as f32);
+            let top = m(ci, cj) + (m(ci + 1, cj) - m(ci, cj)) * fu;
+            let bot = m(ci, cj + 1) + (m(ci + 1, cj + 1) - m(ci, cj + 1)) * fu;
+            let f = top + (bot - top) * fv;
+            let n = (vnoise(x as f32, y as f32, 7.0, 79) - 0.5) * 0.26;
+            mask[(py * w + px) as usize] = f + n > 0.5;
+        }
+    }
+    let is_water = |x: i32, y: i32| {
+        let (px, py) = (x - x0 * T, y - y0 * T);
+        px >= 0 && py >= 0 && px < w && py < h && mask[(py * w + px) as usize]
+    };
+    let pal = palette(Biome::Meadow);
+    let mut img = Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 0.0));
+    for py in 0..h {
+        for px in 0..w {
+            if !mask[(py * w + px) as usize] {
+                continue;
+            }
+            let (x, y) = (px + x0 * T, py + y0 * T);
+            // 막는 물(수위·마당의 물)은 깊은 물의 한 단 어두운 빛, 걸어 건너는 개울(0374)은 웅덩이와 같은 얕은 빛.
+            let c = water_px(&pal, x, y, &is_water, &|x, y| deep && is_water(x, y));
+            img.set_pixel(px as u32, py as u32, Color::from_rgba(c.0, c.1, c.2, 255));
+        }
+    }
+    (img, vec2((x0 * T) as f32, (y0 * T) as f32))
+}
+
 /// 물살 칸의 굽기 열쇠(0275): `key`와 XOR한다.
-pub fn water_key(cells: &[Vec2]) -> u64 {
-    cells.iter().fold(0x0057_4311_u64, |h, c| {
+pub fn water_key(cells: impl IntoIterator<Item = Vec2>) -> u64 {
+    cells.into_iter().fold(0x0057_4311_u64, |h, c| {
         (h ^ (c.x as u64 ^ ((c.y as u64) << 20))).wrapping_mul(0x0000_0100_0000_01B3)
     })
 }
@@ -1412,6 +2105,129 @@ mod tests {
         assert_ne!(dry.bytes, one.bytes);
     }
 
+    /// 깊은 물(0368): 같은 물 덩어리 안에서 깊은 칸 가운데가 얕은 칸 가운데보다 어둡고, 깊은 칸이 없으면
+    /// 굽기가 그대로다(1장 물길 굴·마을 물길은 점 하나 안 바뀐다). 나눠 구워도 같다.
+    #[test]
+    fn deep_water_bakes_darker_than_pools() {
+        let g = room();
+        let tiles = Image::gen_image_color(512, 512, Color::new(0.5, 0.6, 0.4, 1.0));
+        let cell = |x: i32, y: i32| crate::map::cell_center(x as usize, y as usize);
+        let mut water = Vec::new();
+        let mut deep = Vec::new();
+        for y in 3..10 {
+            for x in 2..18 {
+                water.push(cell(x, y));
+                if x >= 10 {
+                    deep.push(cell(x, y));
+                }
+            }
+        }
+        let plain = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_water(&water);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        let none = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+                .with_water(&water)
+                .with_deep(&[]);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        assert_eq!(plain.bytes, none.bytes);
+        let one = {
+            let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+                .with_water(&water)
+                .with_deep(&deep);
+            k.step(Some(&tiles), None, &mut || false);
+            k.finish()
+        };
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[])
+            .with_water(&water)
+            .with_deep(&deep);
+        while !k.step(Some(&tiles), None, &mut || true) {}
+        assert_eq!(k.finish().bytes, one.bytes);
+        // 칸 한가운데 둘레 8×8 px의 평균 밝기.
+        let lum = |img: &Image, cx: i32, cy: i32| {
+            let mut sum = 0u32;
+            for y in cy * T + 4..cy * T + 12 {
+                for x in cx * T + 4..cx * T + 12 {
+                    let i = (y as usize * img.width as usize + x as usize) * 4;
+                    sum += u32::from(img.bytes[i])
+                        + u32::from(img.bytes[i + 1])
+                        + u32::from(img.bytes[i + 2]);
+                }
+            }
+            sum / 64
+        };
+        let (shallow, deep_c) = (lum(&one, 5, 6), lum(&one, 14, 6));
+        assert!(deep_c * 10 < shallow * 8, "깊은 {deep_c} · 얕은 {shallow}");
+        assert_eq!(lum(&one, 5, 6), lum(&plain, 5, 6), "얕은 물은 그대로");
+    }
+
+    /// 팩 무늬 벼랑(2장 높낮이 시안): 한 칸 두께 벽만 단의 옆면이고, 팩이 없으면 코드 그림과 점 하나까지 같고,
+    /// 팩이 있으면 옆면 칸은 칸 그대로 곧은 띠(들쭉날쭉하지 않다)로 굽는다.
+    #[test]
+    fn sunny_cliffs_are_straight_side_cells() {
+        #[rustfmt::skip]
+        let g = crate::map::parse(&[
+            "##########",
+            "#........#",
+            "#........#",
+            "#.######.#",
+            "#........#",
+            "#........#",
+            "##########",
+        ])
+        .grid;
+        let side = side_cells(&g);
+        let at = |x: usize, y: usize| side[y * g.w + x];
+        assert!((2..=7).all(|x| at(x, 3)), "가운데 줄은 옆면");
+        assert!(
+            !at(0, 3) && !at(4, 0) && !at(4, 6),
+            "바깥 벽은 옆면이 아니다"
+        );
+        let drawn = bake(&g, Biome::Meadow, &[], None, None);
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, None, &mut || false);
+        assert_eq!(k.finish().bytes, drawn.bytes, "팩이 없으면 그대로");
+        // 팩 대신 흙색 한 장: 옆면 칸(3줄)은 위 처마(풀, 4px 안) 아래로 다 흙빛(붉은 쪽이 초록보다 세다 — 박힌 돌·잔뿌리도),
+        // 그 위아래 칸은 풀빛 바닥(곧은 띠).
+        let sheet = Image::gen_image_color(1024, 1024, Color::from_rgba(183, 97, 69, 255));
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, Some(&sheet), &mut || false);
+        let img = k.finish();
+        let px = |x: u32, y: u32| img.get_pixel(x, y);
+        let soil = |c: Color| c.r > c.g;
+        for x in 3 * 16..7 * 16 {
+            for y in 3 * 16 + 5..4 * 16 {
+                assert!(soil(px(x, y)), "옆면 칸 ({x},{y})");
+            }
+            assert!(!soil(px(x, 3 * 16)), "옆면 맨 윗줄은 늘어진 풀 ({x})");
+            assert!(!soil(px(x, 3 * 16 - 4)), "위 칸은 바닥 ({x})");
+            assert!(!soil(px(x, 4 * 16 + 1)), "아래 칸은 바닥 ({x})");
+        }
+    }
+
+    /// 지도 가장자리가 바닥·물이어도(벽으로 두르지 않은 지도 — 떠내려가는 배, 0365) 팩 무늬 벼랑 굽기가 지도 밖을 읽지 않는다.
+    /// 전에는 옆면 칸 곁을 살피다 지도 밖 번호를 읽어 웹 빌드가 멈췄다("지역 지도의 맨 아래 줄은 벽"으로 피해 가던 것).
+    #[test]
+    fn sunny_cliffs_bake_maps_with_open_edges() {
+        #[rustfmt::skip]
+        let g = crate::map::parse(&[
+            "..........",
+            "..######..",
+            "..........",
+            "..........",
+        ])
+        .grid;
+        let sheet = Image::gen_image_color(1024, 1024, Color::from_rgba(183, 97, 69, 255));
+        let mut k = Baker::new(&g, Biome::Meadow, &[], &[]).with_cliff(Cliff::Sunny);
+        k.step(None, Some(&sheet), &mut || false);
+        let img = k.finish();
+        assert_eq!(img.width as usize, g.w * 16);
+    }
+
     /// 물길 굴(0275) 굽기 미리 보기: `NAIL_WATER_PREVIEW=<경로>`면 물살 있는 첫 방을 RGBA 날것(폭·높이 머리 8바이트)으로 쓴다.
     /// `NAIL_WATER_PREVIEW=/tmp/w.rgba cargo test water_bake_preview -- --ignored`.
     #[test]
@@ -1472,6 +2288,23 @@ mod tests {
         let t = std::time::Instant::now();
         let _ = bake(&g, Biome::Roots, &[], None, None);
         println!("bake 100×60: {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn baked_wall_key_updates_on_live_edits_and_reuses_revisited_layout() {
+        let mut g = room();
+        let before = key(&g, Biome::Meadow, &[]);
+        // 같은 격자를 쓰는 살아 있는 방에서 저장점·문·출구를 바꾸어도 바닥은 같다.
+        for cell in [Cell::Save, Cell::Door, Cell::Exit] {
+            g.set(5, 5, cell);
+            assert_eq!(key(&g, Biome::Meadow, &[]), before);
+        }
+        g.set(5, 5, Cell::Wall);
+        assert_ne!(key(&g, Biome::Meadow, &[]), before);
+        g.set(5, 5, Cell::Floor);
+        assert_eq!(key(&g, Biome::Meadow, &[]), before);
+        let path = [(vec2(24.0, 24.0), vec2(64.0, 24.0))];
+        assert_ne!(key(&g, Biome::Meadow, &path), before);
     }
 
     /// 같은 지도면 같은 열쇠, 벽 하나가 바뀌면 다른 열쇠. 출구가 생겨도(바닥 → 출구) 열쇠는 같다.

@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// 깍정이 투구가 울리는 고리(0463) — 깍정이의 밤색.
+const CUP_RING: Color = Color::new(0.80, 0.60, 0.36, 1.0);
+/// 말벌 침이 등을 친 자리의 노란 불똥(0458) — 말벌의 노랑.
+const STING_SPARK: Color = Color::new(1.0, 0.86, 0.30, 1.0);
+
 /// 맞혔을 때의 손맛(0168): 멈춤·흔들림, 맞힌 쪽으로 카메라 킥(박자·딱 맞춤이면 조금 더), 강공격은 번쩍.
 pub(super) fn strike_feel(feel: &mut Feel, player: &Player, s: &Strike, dir: Vec2) {
     feel.add_hitstop(s.hitstop);
@@ -105,6 +110,26 @@ fn carry_to_wall(juice: &mut super::Juice, dust: Color, room: &crate::room::Room
 }
 
 impl World {
+    /// 도토리 깍정이 투구(0463): 깍정이가 울려 둘레의 다른 적(이 타격에 안 맞은)을 바깥으로 밀고 잠깐 세운다 — 피해는 없다.
+    /// 보스·나는 적은 빼고.
+    pub(super) fn cup_ring(&mut self, at: Vec2, src: u32) {
+        self.juice.fx.push(ring(at, 4.0, t::RING_R, 0.24, CUP_RING));
+        self.juice
+            .fx
+            .push(ring(at, 2.0, t::RING_R * 0.6, 0.16, WHITE));
+        for e in self.enemies.iter_mut().filter(|e| {
+            e.alive
+                && e.hittable()
+                && !e.is_boss()
+                && !e.flying()
+                && e.last_hit_by != src
+                && e.pos.distance(at) <= t::RING_R + e.radius()
+        }) {
+            let out = (e.pos - at).normalize_or(vec2(1.0, 0.0));
+            e.hurt(0, out, t::RING_KNOCK, t::RING_STUN);
+        }
+    }
+
     /// 볼링(0267): 날려 보낸 적(`Enemy::launched`)이 빠르게 날다 다른 적에 닿으면 그 적을 친다. 맞은 적도 날아가
     /// 다음 적을 칠 수 있고(공은 `BOWL_KEEP`배로 느려진다), 벽에 박히면 벽 쿵. 타격 규칙은 적이 정한다(`Enemy::receive`).
     pub(super) fn bowl(&mut self, deaths: &mut Vec<(Vec2, Kind)>) {
@@ -139,6 +164,7 @@ impl World {
                 shake: 0.2,
                 finisher: false,
                 poison: 0.0,
+                burr: 0.0,
                 crush: false,
                 src: 0,
             };
@@ -247,13 +273,60 @@ impl World {
             // 마무리 타·솟구치기가 맞힌 첫 자리(0090): 한 번만 쿵 소리와 충격 고리.
             let mut impact_at = None;
             // 볼링(0267): 모모의 마무리 차기·강타는 맞은 적을 날려 보낸다(보스는 안 날아간다).
-            let launch = !ranged
-                && self.character.def().launch
-                && (s.kind == crate::combat::StrikeKind::Heavy
-                    || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_))));
+            let big = s.kind == crate::combat::StrikeKind::Heavy
+                || (s.finisher && matches!(s.kind, crate::combat::StrikeKind::Claw(_)));
+            // 무기의 솜씨(0452): 말조개 투구는 모든 박치기가 미끄러뜨리고(볼링과 같은 길), 가재 집게는 마무리·강타가 끌어당긴다.
+            let knack = if ranged {
+                crate::moveset::Knack::None
+            } else {
+                self.player.moveset.knack
+            };
+            let slide = knack == crate::moveset::Knack::Slide
+                && matches!(
+                    s.kind,
+                    crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+                );
+            let launch = (!ranged && self.character.def().launch && big) || slide;
+            let pull = knack == crate::moveset::Knack::Pull && big;
+            // 수관 굴의 무기(0458): 하늘소 뿔 투구는 마무리·강타가 등 뒤로 넘기고, 말벌 침 발톱은 등을 친 타가 세다.
+            let toss = knack == crate::moveset::Knack::Toss && big;
+            let rear_knack = knack == crate::moveset::Knack::Rear;
+            // 정원 돌담 굴의 무기(0463): 끈끈이 덧신은 마무리·강타가 맞힌 적 밑에 자국, 깍정이 투구는 마무리·강타가 둘레를 민다,
+            // 사마귀 낫은 손 타격이 맞으면 둘째 날을 건다(루프 뒤에서 — 적을 빌린 동안은 월드를 못 고친다).
+            let hand = matches!(
+                s.kind,
+                crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+            );
+            let goo_knack = knack == crate::moveset::Knack::Goo && big;
+            let ring_knack = knack == crate::moveset::Knack::Ring && big;
+            let echo_knack = knack == crate::moveset::Knack::Echo && hand;
+            let mut goo_at: Vec<Vec2> = Vec::new();
+            // 2장 T3: 손 타격이 처음 맞힌 자리 — 곁의 동행이 이어 찬다.
+            let mut first_hit: Option<Vec2> = None;
             for e in &mut self.enemies {
+                // 같은 단끼리만 맞는다(2장 T2 — 높낮이가 없는 곳은 늘 같다).
+                if !self.room.same_level(origin, e.pos) {
+                    continue;
+                }
+                // 몰래 다가간 첫 타(2장, ◆1 m1-r-sneak): 들판에서 자는 적을 치면 피해가 `SNEAK_MUL`배 — 큰 풀이 길이 된다.
+                let sneak =
+                    self.adv.place == crate::adventure::Place::Wild && e.asleep && !e.is_boss();
+                let mut hit = s;
+                if sneak {
+                    hit.damage *= t::SNEAK_MUL;
+                }
+                // 말벌 침(0458): 적이 보는 쪽의 반대에서 — 하늘소는 제 뒤 판정이 이미 세게 받으니 겹치지 않게 뺀다.
+                let stung = rear_knack
+                    && e.kind != Kind::Longhorn
+                    && e.facing
+                        .normalize_or_zero()
+                        .dot((origin - e.pos).normalize_or_zero())
+                        < t::LONGHORN_REAR_COS;
+                if stung {
+                    hit.damage *= t::STING_REAR_MUL;
+                }
                 // 닿나·튕기나·얼마나 밀리나는 적이 정한다(0170 R10). 월드는 결과로 연출·통계만.
-                let dir = match e.receive(&s, origin, facing) {
+                let dir = match e.receive(&hit, origin, facing) {
                     enemy::Struck::Miss => continue,
                     // 밀치기(0214): 흙먼지만 — 맞힘 연출·소리·게이지·통계는 없다.
                     enemy::Struck::Shoved { dir } => {
@@ -271,9 +344,38 @@ impl World {
                         shell_from = Some((e.pos, e.kind));
                         continue;
                     }
+                    // 물속의 물방개(M5-3): 물만 튄다 — 맞힘 연출·게이지·통계는 없다. 끌어냈으면 물보라가 크다.
+                    enemy::Struck::Splashed { flushed } => {
+                        let (n, sp) = if flushed { (12, 80.0) } else { (5, 40.0) };
+                        splash(&mut self.juice.fx, e.pos, n, sp);
+                        self.juice
+                            .fx
+                            .push(ring(e.pos, 3.0, 9.0 + n as f32, 0.3, SPLASH));
+                        self.juice.audio.play(sfx::Id::Splash);
+                        if flushed {
+                            self.juice.feel.add_hitstop(t::BOWL_HITSTOP);
+                        }
+                        continue;
+                    }
                     enemy::Struck::Hit { dir, broke_guard } => {
                         if broke_guard {
                             broke_at = Some(e.pos);
+                        }
+                        if !ranged && first_hit.is_none() {
+                            first_hit = Some(e.pos);
+                        }
+                        if sneak {
+                            puff(
+                                &mut self.juice.fx,
+                                e.pos,
+                                6,
+                                super::wild::SNEAK_SPARK,
+                                18.0,
+                                0.35,
+                            );
+                        }
+                        if stung {
+                            puff(&mut self.juice.fx, e.pos, 5, STING_SPARK, 16.0, 0.3);
                         }
                         dir
                     }
@@ -300,7 +402,29 @@ impl World {
                 if launch && e.alive && !e.is_boss() {
                     e.launched = t::LAUNCH_TIME * self.player.talents.launch_mul();
                     e.bowl_cd = t::BOWL_CD;
-                    e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+                    // 미끄러뜨리기(0452)는 가벼운 박치기에도 걸려 벽 쿵은 마무리·강타만.
+                    if big {
+                        e.slam = e.slam.max(t::WALL_SLAM_DAMAGE);
+                    }
+                }
+                if pull && e.alive {
+                    e.pull_toward(origin, t::PLAYER_RADIUS + t::PINCER_STOP);
+                }
+                // 몸끼리는 지나가지 못하니 머리 너머로 넘긴다: 콩이 등 뒤 바로 곁에 내려놓고 그쪽으로 민다.
+                // 등 뒤가 벽이면 넘기지 않는다(그냥 앞으로 밀린다).
+                if toss && e.alive && !e.is_boss() {
+                    let back = (origin - e.pos).normalize_or(-facing);
+                    let land = origin + back * (t::PLAYER_RADIUS + e.radius() + t::HORN_TOSS_GAP);
+                    if !self.room.is_solid(land, e.radius()) {
+                        puff(&mut self.juice.fx, e.pos, 4, DIRT, 14.0, 0.3);
+                        e.pos = land;
+                        e.prev_pos = land;
+                        e.vel = back * e.vel.length() * t::HORN_TOSS_KEEP;
+                        puff(&mut self.juice.fx, land, 4, DIRT, 14.0, 0.3);
+                    }
+                }
+                if goo_knack && !e.flying() {
+                    goo_at.push(e.pos);
                 }
                 if s.finisher {
                     self.stats.finisher_hits += 1;
@@ -355,6 +479,37 @@ impl World {
             if hit_any && !ranged {
                 // 맞히면 전진이 멈춘다(0168): 빗나감과 맞힘이 손에서 다르다.
                 self.player.vel = Vec2::ZERO;
+                // 휘는 가지 각반(0458): 차기가 맞으면 처음 맞은 적의 반대쪽으로 튕겨 물러난다.
+                if knack == crate::moveset::Knack::Rebound
+                    && matches!(
+                        s.kind,
+                        crate::combat::StrikeKind::Claw(_) | crate::combat::StrikeKind::Heavy
+                    )
+                {
+                    let away = first_hit.map_or(-facing, |at| (origin - at).normalize_or(-facing));
+                    let speed = if big {
+                        t::REBOUND_FINISH
+                    } else {
+                        t::REBOUND_SPEED
+                    };
+                    self.player.vel = away * speed;
+                }
+            }
+            for at in goo_at {
+                self.spread_goo(at);
+            }
+            if hit_any && echo_knack && !self.toss.nicks.iter().any(|n| n.src == s.id) {
+                self.toss.nicks.push(crate::world::toss::Nick {
+                    src: s.id,
+                    left: t::SCYTHE_ECHO,
+                    dir: facing.normalize_or(vec2(1.0, 0.0)),
+                });
+            }
+            if hit_any && ring_knack {
+                self.cup_ring(origin, s.id);
+            }
+            if let Some(at) = first_hit {
+                self.together_on_hit(at, self.player.on_beat);
             }
             if let Some((p, dir)) = impact_at {
                 self.juice.audio.play(sfx::Id::Impact);
@@ -422,6 +577,10 @@ impl World {
                 self.strike_projectiles(&s);
                 self.dig_mines(&s);
             }
+            // 섬의 솟는 구멍은 탄으로도 메운다(도토, 0366).
+            self.plug_seeps(&s);
+            self.hit_latches(&s);
+            self.hit_screens(&s);
         }
     }
 
@@ -489,14 +648,22 @@ impl World {
     /// 4. 적·투사체·위험물(구름·돌·충격파·덤불·지뢰) → 플레이어. 받아치기 판정도 여기.
     pub(super) fn hit_player(&mut self, landed: &[Vec2], popped: &[Vec2]) {
         self.shell_bounce();
-        // 4. 적·투사체 → 플레이어
+        // 4. 적·투사체 → 플레이어. 나룻배 위(T5, 0367)에는 닿지 않는다 — 배는 물 위로만 다닌다.
+        if self.aboard {
+            return;
+        }
         if self.player.is_alive() && !self.player.is_invulnerable() {
             let pr = self.player.radius();
             let ppos = self.player.pos;
             let mut hurt_from = None;
             let parry = self.player.parry_dir();
             let mut parried = false;
+            let mut shove = None;
             for e in &mut self.enemies {
+                // 다른 단의 적은 닿지 않는다(2장 T2).
+                if !self.room.same_level(e.pos, ppos) {
+                    continue;
+                }
                 // 닿기 직전 받아치기(0258, 사장 "패링 윈도우가 뒤쪽이 아닌 앞쪽에"): 곧게 오는 것(돌진·혀)이 닿기 전에도
                 // 받아치기 창이 열려 있으면 발톱이 먼저 맞받는다 — 돌진은 `PARRY_REACH` 안에서 다가오는 중, 혀는 뻗어 갈 줄 위.
                 // 일찍 누른 손이 닿는 순간까지 창을 붙들 필요가 없다(창 0.12초가 닿는 때보다 앞에 놓인다).
@@ -511,7 +678,7 @@ impl World {
                     if coming && d.dot(from) > t::PARRY_FRONT {
                         let counter = self.player.talents.parry_counter();
                         let trip = self.player.talents.parry_stun_mul();
-                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, parry_stun(e) * trip);
                         e.on_parried();
                         launch_parried(e, self.player.talents);
                         parried = true;
@@ -537,6 +704,10 @@ impl World {
                             parried = true;
                             break;
                         }
+                        // 하늘소(0385): 머리로 민다 — 맞으면 민 쪽으로 3칸쯤(벼랑으로 밀려 떨어질 수 있다).
+                        if e.kind == crate::enemy::Kind::Longhorn {
+                            shove = Some((ppos - e.pos).normalize_or(e.facing) * t::LONGHORN_SHOVE);
+                        }
                         e.on_hit_player();
                         let tier = crate::combat::HurtTier::of_contact(
                             e.is_boss() || e.elite,
@@ -549,7 +720,8 @@ impl World {
                 }
             }
             // 두꺼비 혀(0146): 내민 틱에 혀 줄에 걸리면 맞고 두꺼비 쪽으로 끌려간다. 받아치면 두꺼비가 멈칫한다.
-            let mut pull = None;
+            let mut pull = shove;
+            let mut tied = None;
             // 독구름(포자 구름)은 스며드는 피해(0264): 밀리지도·멈추지도(히트스톱)·하던 것이 끊기지도 않는다.
             let mut seep = false;
             if hurt_from.is_none() && !parried {
@@ -561,9 +733,24 @@ impl World {
                     if parry.is_some_and(|d| d.dot(from) > t::PARRY_FRONT) {
                         let counter = self.player.talents.parry_counter();
                         let trip = self.player.talents.parry_stun_mul();
-                        e.hurt(counter, from, t::PARRY_KNOCKBACK, t::PARRY_STUN * trip);
+                        e.hurt(counter, from, t::PARRY_KNOCKBACK, parry_stun(e) * trip);
                         launch_parried(e, self.player.talents);
                         parried = true;
+                        break;
+                    }
+                    // 줄지기 거미(0434): 다치지 않고 발이 묶인다 — 줄은 그 자리에서 거둬 들인다(한 번 쏘아 한 번).
+                    // 조청 할배(0437)의 줄도 같다.
+                    if matches!(
+                        e.kind,
+                        crate::enemy::Kind::Ropekeeper | crate::enemy::Kind::Warden
+                    ) {
+                        if let crate::enemy::State::Lash { dir, .. } = e.state {
+                            e.state = crate::enemy::State::Lash {
+                                time: t::TOAD_EXTEND_TIME + t::TICK_DT,
+                                dir,
+                            };
+                        }
+                        tied = Some(e.pos);
                         break;
                     }
                     hurt_from = Some((e.pos, 1, crate::combat::HurtTier::Heavy));
@@ -573,6 +760,9 @@ impl World {
             }
             if parried {
                 self.parry_feedback();
+            }
+            if let Some(at) = tied {
+                self.tie_player(at);
             }
             if hurt_from.is_none() && !parried {
                 let rr = pr + t::SPORE_CLOUD_R;
@@ -590,6 +780,184 @@ impl World {
                     .find(|p| (**p - ppos).length_squared() <= rr * rr)
                 {
                     hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                }
+            }
+            // 떠내려가는 배의 통나무(T4, 0365): 띠로 예고하고 곧게 오는 것 — 흐르는 쪽(동)을 보고 받아치면 쪼개지고
+            // (띠 = 받아침, 0187), 아니면 맞고 굴러가는 쪽(서)으로 밀린다. 통나무 하나는 한 번. 땅속·뛰기는 밑·위로 지나간다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut smashed = None;
+                if let Some(d) = self.drift.as_mut() {
+                    let east = vec2(1.0, 0.0);
+                    for l in d.logs.iter_mut().filter(|l| l.rolling() && !l.hit) {
+                        let lane = (ppos.y - l.y).abs() <= t::LOG_HALF_THICK + pr;
+                        if lane
+                            && l.x > ppos.x
+                            && l.touches(ppos, pr + t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(east) > t::PARRY_FRONT)
+                        {
+                            l.hit = true;
+                            smashed = Some(vec2(l.x, l.y));
+                            break;
+                        }
+                        if l.touches(ppos, pr) {
+                            l.hit = true;
+                            hurt_from = Some((vec2(l.x, l.y), 1, crate::combat::HurtTier::Hazard));
+                            pull = Some(vec2(-t::LOG_KNOCK, 0.0));
+                            break;
+                        }
+                    }
+                    if let Some(p) = smashed {
+                        d.logs.retain(|l| vec2(l.x, l.y) != p);
+                    }
+                }
+                if let Some(p) = smashed {
+                    clods(&mut self.juice.fx, p, 10, BARK, 110.0);
+                    splash(&mut self.juice.fx, p, 6, 50.0);
+                    self.juice.audio.play(sfx::Id::Break);
+                    parried = true;
+                    self.parry_feedback();
+                }
+            }
+            // 오르는 바구니의 곁가지(T4, 0411): 통나무를 세로로 돌린 꼴 — 위(다가오는 쪽)를 보고 받아치면 꺾이고, 아니면 맞고
+            // 아래로 밀린다(바구니 가장자리 너머면 떨어져 다치지 않고 올라온다). 가지 하나는 한 번.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut snapped = None;
+                if let Some(l) = self.lift.as_mut() {
+                    let up = vec2(0.0, -1.0);
+                    for g in l.twigs.iter_mut().filter(|g| g.sweeping() && !g.hit) {
+                        let lane = (ppos.x - g.x).abs() <= t::TWIG_HALF_W + pr;
+                        if lane
+                            && g.y < ppos.y
+                            && g.touches(ppos, pr + t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(up) > t::PARRY_FRONT)
+                        {
+                            g.hit = true;
+                            snapped = Some(vec2(g.x, g.y));
+                            break;
+                        }
+                        if g.touches(ppos, pr) {
+                            g.hit = true;
+                            hurt_from = Some((vec2(g.x, g.y), 1, crate::combat::HurtTier::Hazard));
+                            pull = Some(vec2(0.0, t::TWIG_KNOCK));
+                            break;
+                        }
+                    }
+                    if let Some(p) = snapped {
+                        l.twigs.retain(|g| vec2(g.x, g.y) != p);
+                    }
+                }
+                if let Some(p) = snapped {
+                    clods(&mut self.juice.fx, p, 10, BARK, 110.0);
+                    self.juice.audio.play(sfx::Id::Break);
+                    parried = true;
+                    self.parry_feedback();
+                }
+            }
+            // 섬의 솟는 구멍의 물기둥(0366): 원판 + X로 예고(피한다, 0187) — 솟구친 그 틱에 둘레 안이면 맞고 구멍에서 밀려난다.
+            // 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                if let Some(h) = self.seeps.as_ref().and_then(|sp| {
+                    sp.holes.iter().find(|h| {
+                        h.gushed < t::TICK_DT * 1.5 && h.at.distance(ppos) <= t::SEEP_GUSH_R + pr
+                    })
+                }) {
+                    hurt_from = Some((h.at, 1, crate::combat::HurtTier::Hazard));
+                    pull = Some((ppos - h.at).normalize_or(vec2(0.0, 1.0)) * t::SEEP_GUSH_KNOCK);
+                }
+            }
+            // 황새(2장 P4)의 날개 쓸기는 둘레 원판으로 밀어내고, 떨어진 가지는 닿은 자리에서 한 번. 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                if let Some(y) = self.yard.as_ref() {
+                    let rr = pr + t::STORK_SWEEP_R;
+                    let rb = pr + t::STORK_BRANCH_R;
+                    if let Some(p) = y
+                        .sweeps
+                        .iter()
+                        .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                    {
+                        hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                        pull =
+                            Some((ppos - *p).normalize_or(vec2(0.0, 1.0)) * t::STORK_SWEEP_KNOCK);
+                    } else if let Some(p) = y
+                        .thuds
+                        .iter()
+                        .find(|p| (**p - ppos).length_squared() <= rb * rb)
+                    {
+                        hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                    }
+                }
+            }
+            // 조청 할배(0437)의 다리 찍기: 원판(피한다) — 찍은 그 틱에 원판 안이면 맞고 바깥으로 밀린다(섬 끝이면 허공으로).
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let rr = pr + t::WARDEN_STOMP_R;
+                if let Some(p) = self
+                    .pass
+                    .iter()
+                    .flat_map(|w| &w.stomps)
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                    pull = Some((ppos - *p).normalize_or(vec2(0.0, 1.0)) * t::WARDEN_STOMP_KNOCK);
+                }
+            }
+            // 어치 토리(0423)의 도토리: 원판 + X(피한다) — 떨어진 그 틱에 원판 안이면 맞는다. 땅속·뛰기는 안 맞는다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let rr = pr + t::JAY_ACORN_R;
+                if let Some(p) = self
+                    .grove
+                    .iter()
+                    .flat_map(|g| &g.thuds)
+                    .find(|p| (**p - ppos).length_squared() <= rr * rr)
+                {
+                    hurt_from = Some((*p, 1, crate::combat::HurtTier::Hazard));
+                }
+            }
+            // 다루네 마당(0373): 굴러오는 통나무는 띠로 예고하고 곧게 온다 — 앞에서 받아치면 되굴러가 다루를 친다(띠 =
+            // 받아침, 0187), 아니면 맞고 구르는 쪽으로 밀린다(통나무는 거기서 멎는다). 쓰러지는 나무는 원판 + X(피한다) —
+            // 넘어진 그 틱에 원판 안이면 맞고 옆으로 밀려난다. 땅속·뛰기는 밑·위로 지나간다.
+            if hurt_from.is_none() && !parried && self.player.on_foot() {
+                let mut turned = None;
+                if let Some(l) = self.lodge.as_mut() {
+                    for g in l.logs.iter_mut().filter(|g| !g.back && !g.done) {
+                        if g.coming_at(ppos, pr, t::PARRY_REACH)
+                            && parry.is_some_and(|d| d.dot(-g.dir) > t::PARRY_FRONT)
+                        {
+                            g.back = true;
+                            g.dir = -g.dir;
+                            g.went = 0.0;
+                            turned = Some(g.pos);
+                            break;
+                        }
+                        if g.touches(ppos, pr) {
+                            g.done = true;
+                            hurt_from = Some((g.pos, 1, crate::combat::HurtTier::Boss));
+                            pull = Some(g.dir * t::BEAVER_LOG_KNOCK);
+                            break;
+                        }
+                    }
+                    if hurt_from.is_none() && turned.is_none() {
+                        let rr = pr + t::BEAVER_FELL_R;
+                        if let Some((p, dir)) = l
+                            .thuds
+                            .iter()
+                            .find(|(p, _)| (*p - ppos).length_squared() <= rr * rr)
+                        {
+                            hurt_from = Some((*p, 1, crate::combat::HurtTier::Boss));
+                            let side = dir.perp();
+                            let side = if (ppos - *p).dot(side) >= 0.0 {
+                                side
+                            } else {
+                                -side
+                            };
+                            pull = Some(side * t::BEAVER_FELL_KNOCK);
+                        }
+                    }
+                }
+                if let Some(p) = turned {
+                    clods(&mut self.juice.fx, p, 8, BARK, 90.0);
+                    self.juice.audio.play(sfx::Id::Impact);
+                    parried = true;
+                    self.parry_feedback();
                 }
             }
             // 토끼풀의 충격파(0165)·소금쟁이의 물결(0275 P4): 퍼지는 고리가 지나는 순간 한 번, 밀린다. 땅속·깡충·드릴은 안 맞는다.
@@ -639,7 +1007,11 @@ impl World {
             if hurt_from.is_none() && !parried {
                 for p in &mut self.projectiles {
                     let rr = pr + p.radius();
-                    if p.alive && !p.friendly && (p.pos - ppos).length_squared() <= rr * rr {
+                    if p.alive
+                        && !p.friendly
+                        && (p.pos - ppos).length_squared() <= rr * rr
+                        && p.reaches(&self.room, ppos)
+                    {
                         p.alive = false;
                         hurt_from =
                             Some((p.pos, t::PROJECTILE_DAMAGE, crate::combat::HurtTier::Light));
@@ -836,5 +1208,14 @@ impl World {
 fn launch_parried(e: &mut crate::enemy::Enemy, tal: crate::talents::Talents) {
     if tal.parry_launch() && !e.is_boss() {
         e.launched = t::LAUNCH_TIME * tal.launch_mul();
+    }
+}
+
+/// 받아친 적이 멈칫하는 시간: 줄지기 거미는 되감긴 줄에 제가 묶여 더 길다(0434).
+fn parry_stun(e: &crate::enemy::Enemy) -> f32 {
+    if e.kind == crate::enemy::Kind::Ropekeeper {
+        t::ROPE_SELF_BIND
+    } else {
+        t::PARRY_STUN
     }
 }

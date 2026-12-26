@@ -30,6 +30,23 @@ pub enum Spot {
     Trace(u8),
     /// 이웃 곁의 등불(0304) — 그림은 걸린 등불 하나.
     Lamps,
+    /// 2장 고르는 일(0354): 언덕 꽃 셋을 다 읽었다 · 모모의 방울이 걸렸다.
+    Bloom,
+    Chime,
+    /// 잊힌 정원의 고르는 일(0427): 어치가 자리를 잊은 씨앗 하나 — 그림은 싹.
+    LostSeed,
+    /// 생태 조사(0428): 엉킨 풀 일곱을 갈라 꽂았다 — 그림은 세 곳의 풀 한 포기씩.
+    Survey,
+    /// 물가 숲 생태 조사(0449): 갈대밭 속 숨은 못 — 그림은 맴도는 물고기 떼.
+    Fish,
+    /// 수관 생태 조사(0455): 나이테 방의 새김 셋 — 그림은 옛 승강대(도르래·바구니·맞돌).
+    Rings,
+    /// 바람 너머 생태 조사(0464): 줄에 걸린 씨앗 여섯이 어디 것인지 다 알아냈다.
+    RopeSeeds,
+    /// 다시 걷기(0465): 지나온 네 곳에 사람들이 낸 새 길을 다 걸어 보았다.
+    Rewalk,
+    /// 바람 너머 주민의 부탁(0470): 여행자 셋의 짐을 줄에서 찾아 돌려줬다.
+    Packs,
 }
 
 impl Spot {
@@ -68,7 +85,7 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
-pub const NOTES: [Note; 21] = [
+pub const NOTES: [Note; 30] = [
     Note {
         spot: Spot::Tree,
         title: |s| s.vn_tree,
@@ -198,6 +215,68 @@ pub const NOTES: [Note; 21] = [
         title: |s| s.vn_lamps,
         body: |s| s.vn_lamps_d,
         gate: Some(|p| (0..crate::lanterns::ALL.len()).any(|i| crate::lanterns::level(p, i) >= 1)),
+    },
+    // 2장 고르는 일(0354): 포포가 씨를 받아 온 언덕 꽃 · 모모 자리 곁의 방울.
+    Note {
+        spot: Spot::Bloom,
+        title: |s| s.vn_bloom,
+        body: |s| s.vn_bloom_d,
+        gate: Some(crate::errands::blooms_read),
+    },
+    Note {
+        spot: Spot::Chime,
+        title: |s| s.vn_chime,
+        body: |s| s.vn_chime_d,
+        gate: Some(|p| crate::errands::charm_stage(p) == 3),
+    },
+    // 잊힌 정원의 고르는 일(0427): 토리가 세지 않고 둔 싹.
+    Note {
+        spot: Spot::LostSeed,
+        title: |s| s.vn_lost_seed,
+        body: |s| s.vn_lost_seed_d,
+        gate: Some(|p| crate::errands::lost_stage(p) == 3),
+    },
+    // 잊힌 정원의 생태 조사(0428): 일곱 다 제자리에.
+    Note {
+        spot: Spot::Survey,
+        title: |s| s.vn_survey,
+        body: |s| s.vn_survey_d,
+        gate: Some(|p| crate::errands::survey_bits(p) == crate::errands::SURVEY_ALL),
+    },
+    // 물가 숲 생태 조사(0449): 물고기 떼를 따라 닿은 숨은 못.
+    Note {
+        spot: Spot::Fish,
+        title: |s| s.vn_fish,
+        body: |s| s.vn_fish_d,
+        gate: Some(|p| crate::errands::fish_stage(p) == 2),
+    },
+    // 수관 생태 조사(0455): 나이테 방의 새김 셋을 다 드러냈다.
+    Note {
+        spot: Spot::Rings,
+        title: |s| s.vn_rings,
+        body: |s| s.vn_rings_d,
+        gate: Some(|p| crate::errands::rings_bits(p) == crate::errands::RINGS_ALL),
+    },
+    // 바람 너머 생태 조사(0464): 줄에 걸린 씨앗 여섯이 어디 것인지 다 알아냈다.
+    Note {
+        spot: Spot::RopeSeeds,
+        title: |s| s.vn_seeds,
+        body: |s| s.vn_seeds_d,
+        gate: Some(|p| crate::errands::seeds_bits(p) == crate::errands::SEEDS_ALL),
+    },
+    // 다시 걷기(0465): 다녀온 뒤에 난 새 길 넷.
+    Note {
+        spot: Spot::Rewalk,
+        title: |s| s.vn_rewalk,
+        body: |s| s.vn_rewalk_d,
+        gate: Some(|p| crate::errands::rewalk_bits(p) == crate::errands::REWALK_ALL),
+    },
+    // 여행자 셋의 짐(0470): 셋이 가려던 곳 — 소문만 들은 세 곳.
+    Note {
+        spot: Spot::Packs,
+        title: |s| s.vn_packs,
+        body: |s| s.vn_packs_d,
+        gate: Some(|p| crate::errands::packs_bits(p) == crate::errands::PACKS_ALL),
     },
 ];
 

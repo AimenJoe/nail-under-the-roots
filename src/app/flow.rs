@@ -93,6 +93,14 @@ pub enum Fall {
     Restart,
 }
 
+/// "다시 시작"이 여는 장면: 같은 것을 처음부터 — 2장 나들이는 마을에서 나선 것이라 마을로(0474, 굴 런이 아니다).
+pub fn again(s: Scenario, in_field: bool) -> Scenario {
+    match s {
+        Scenario::Normal if in_field => Scenario::Village,
+        s => s,
+    }
+}
+
 /// 런이 끝나면 마을로 돌아가나(이야기 런). 아니면 타이틀로(개발).
 pub fn back_to_village(s: Scenario) -> bool {
     s == Scenario::Normal
@@ -100,7 +108,19 @@ pub fn back_to_village(s: Scenario) -> bool {
 
 pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
     // 이야기 런(새 런·마을에서 나선 런·튜토리얼)만 저장 지점에서 깬다.
-    let story = matches!(s, Scenario::Normal | Scenario::Village | Scenario::Tutorial);
+    // 2장 들판의 개발 줄(언덕 한 장·길머리)도 깬다 — 야영 자리 규칙(0333)을 해 볼 수 있게.
+    let story = matches!(
+        s,
+        Scenario::Normal
+            | Scenario::Village
+            | Scenario::Tutorial
+            | Scenario::Ch2Full(_)
+            | Scenario::Ch2Trailhead
+            | Scenario::Ch2Verge
+            | Scenario::Ch2Water(_)
+            | Scenario::Ch2Canopy(..)
+            | Scenario::Ch2Warden(_)
+    );
     if in_arena || alive {
         Fall::Restart
     } else if run_over {
@@ -114,6 +134,44 @@ pub fn fall(s: Scenario, in_arena: bool, alive: bool, run_over: bool) -> Fall {
         }
     } else {
         Fall::Restart
+    }
+}
+
+/// 2장 프롤로그(0336, P-1~P-3)를 지금 마을에 들어서며 틀까(순수 함수 — 시험이 본다): 참 엔딩을 봤고, 뿌리 문은
+/// 아직이고, 엔딩 뒤 처음 온 날의 포포 한마디(`popo_true`)는 이미 들은 뒤 — 엔딩에서 올라온 그날이 아니라 그다음
+/// 아침이다. 2장의 풀리지 않은 맨 앞 사건은 Naïl이 처음 걷는다(0330) — 모모·도토로 걸으면 기다린다.
+pub fn prologue_due(p: &crate::profile::Profile, ch: Character) -> bool {
+    use crate::profile::key;
+    ch == Character::Mole
+        && p.flag(key::TRUE_ENDING)
+        && !p.flag(key::C2_OPEN)
+        && p.flag(&key::line("popo_true"))
+}
+
+/// 다녀왔습니다·꽃씨(E-1·E-2, 0441·0443)의 마을 장면을 틀 때인가: 맺음(`home`)이 도는 중이고 길머리 장면을 봤다.
+/// 장면 끝의 물음에 답하면 `home`이 끝나 다시 틀지 않는다(답 전에 꺼지면 다음 마을에서 처음부터).
+pub fn home_fire_due(p: &crate::profile::Profile, who: Character) -> bool {
+    use crate::ventures::{stage, Stage};
+    // 맺음은 Naïl로 걸을 때(0475 — 다른 이로 마을에 들었으면 다음 Naïl의 귀가에서).
+    who == Character::Mole
+        && stage(p, "home") == Stage::Doing
+        && p.flag(crate::lore::BEYOND_HOME_KEY)
+}
+
+/// 이어하기를 적는 자리인가(0259 · 2장 0333): 1장 런은 쉼터를 지난 뒤의 쉼터·굴, 2장 나들이는 들판(지역 지도·길머리) 어디서나.
+/// 마을·필드(쉼터 전)·가장 깊은 곳은 적지 않는다.
+pub fn run_saves_here(
+    home: crate::adventure::Place,
+    place: crate::adventure::Place,
+    region: bool,
+) -> bool {
+    use crate::adventure::Place;
+    match place {
+        Place::Camp => home == Place::Camp,
+        // 들판에서 들어간 굴도(어귀에서 잇는다, 0474).
+        Place::Dungeon => home == Place::Camp || region,
+        Place::Wild => region,
+        Place::Arena | Place::Field | Place::Village | Place::Deep => false,
     }
 }
 
@@ -132,6 +190,75 @@ pub fn seen_an_ending(p: &crate::profile::Profile) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 이어하기를 적는 자리(0333): 2장 나들이는 들판 어디서나, 1장은 쉼터를 지난 런의 쉼터·굴만.
+    /// 프롤로그(0336): 참 엔딩 뒤 다음 날(포포의 엔딩 뒤 한마디를 들은 뒤), Naïl로, 뿌리 문이 아직일 때만.
+    #[test]
+    fn prologue_waits_for_the_morning_after_and_for_nail() {
+        use crate::profile::{key, Profile};
+        let mut p = Profile::default();
+        assert!(!prologue_due(&p, Character::Mole), "1장 중");
+        p.set(key::TRUE_ENDING);
+        assert!(!prologue_due(&p, Character::Mole), "엔딩에서 올라온 그날");
+        p.set(&key::line("popo_true"));
+        assert!(prologue_due(&p, Character::Mole));
+        assert!(!prologue_due(&p, Character::Momo), "모모·도토는 기다린다");
+        assert!(!prologue_due(&p, Character::Doto));
+        p.set(key::C2_OPEN);
+        assert!(!prologue_due(&p, Character::Mole), "한 번만");
+    }
+
+    /// E-1·E-2 마을 장면(0441·0443): 맺음이 돌고 길머리 장면을 본 뒤, 물음에 답해 맺음이 끝나기 전까지.
+    #[test]
+    fn the_home_fire_waits_for_the_trailhead_scene_and_plays_once() {
+        use crate::ventures;
+        let mut p = crate::profile::Profile::default();
+        assert!(!home_fire_due(&p, Character::Mole));
+        let home = ventures::get("home").unwrap();
+        ventures::start(&mut p, home);
+        assert!(!home_fire_due(&p, Character::Mole), "길머리 장면 전");
+        p.set(crate::lore::BEYOND_HOME_KEY);
+        assert!(home_fire_due(&p, Character::Mole));
+        assert!(
+            !home_fire_due(&p, Character::Momo),
+            "맺음은 Naïl로 걸을 때(0475)"
+        );
+        ventures::pass_part(&mut p, "home", 1);
+        assert!(
+            home_fire_due(&p, Character::Mole),
+            "토막은 보지 않는다 — 답 전에 꺼지면 다시"
+        );
+        ventures::finish(&mut p, home);
+        assert!(!home_fire_due(&p, Character::Mole), "답하면 끝");
+    }
+
+    #[test]
+    fn outings_save_in_the_wild_and_chapter_one_runs_after_the_camp() {
+        use crate::adventure::Place;
+        assert!(run_saves_here(Place::Wild, Place::Wild, true));
+        assert!(!run_saves_here(Place::Wild, Place::Wild, false));
+        assert!(run_saves_here(Place::Camp, Place::Dungeon, false));
+        assert!(!run_saves_here(Place::Field, Place::Dungeon, false));
+        assert!(
+            run_saves_here(Place::Wild, Place::Dungeon, true),
+            "들판의 굴"
+        );
+        assert!(!run_saves_here(Place::Wild, Place::Village, false));
+        assert!(!run_saves_here(Place::Camp, Place::Deep, false));
+    }
+
+    /// 2장 들판의 개발 줄은 쓰러지면 깬다(야영 자리를 해 보게), 다른 개발 줄은 다시 시작.
+    #[test]
+    fn wild_dev_lines_wake_at_the_campfire() {
+        assert!(matches!(
+            fall(Scenario::Ch2Full(None), false, false, false),
+            Fall::Respawn { wake_line: false }
+        ));
+        assert_eq!(
+            fall(Scenario::Ch2Stork(false), false, false, false),
+            Fall::Restart
+        );
+    }
 
     /// 물길 굴(0275): 처음 하는 기록은 닫혀 있고, 어느 캐릭터의 끝이든 하나면 열린다.
     #[test]
@@ -222,6 +349,14 @@ mod tests {
             first(Scenario::Arena, false, false, false),
             First::Play { tutorial: false }
         );
+    }
+
+    #[test]
+    fn starting_an_outing_over_goes_back_to_the_village() {
+        assert_eq!(again(Scenario::Normal, true), Scenario::Village);
+        assert_eq!(again(Scenario::Normal, false), Scenario::Normal);
+        let dev = Scenario::Ch2Trailhead;
+        assert_eq!(again(dev, true), dev, "개발 줄은 그 줄 그대로");
     }
 
     #[test]

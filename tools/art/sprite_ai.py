@@ -428,3 +428,31 @@ def convert(spec):
         a, b = spec.breathe
         out[b] = breathe(out[a])
     return out
+
+
+def thick_lines(segments, color, width, wood=lambda a: (a[..., 0] > 180) & (a[..., 1] > 90) & (a[..., 1] < 135)
+                & (a[..., 2] < 95)):
+    """`Source.prep`: 줄이면 사라지는 가는 막대(미루의 장대)를 원본 위에 굵은 곧은 띠로 다시 칠한다. `segments`는 대강 짚은
+    선분(x0, y0, x1, y1, 원본 좌표) — 그 둘레 띠(폭 60) 안의 나무 빛 점(`wood`)에 곧은 선을 맞춰(주성분) 그 위에 `width` px
+    굵기로 칠한다(짚은 자리가 어긋나면 원래 막대와 두 줄이 됐다). 원래 막대의 어두운 테두리는 변환기의 `strip`이 걷고,
+    외곽선은 변환기가 두른다. KB `agent-sprite-forge-small-sprite-lessons`: 줄일 때 사라지는 것은 선이고, 꼭 남아야 하는
+    것은 줄이기 전 큰 그림에서 손본다."""
+    def near(xx, yy, x0, y0, x1, y1):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        return np.hypot(xx - (x0 + t * dx), yy - (y0 + t * dy))
+
+    def prep(img, frames):
+        img = img.copy()
+        h, w = img.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        for x0, y0, x1, y1 in segments:
+            pts = np.argwhere((near(xx, yy, x0, y0, x1, y1) < 30) & wood(img))
+            c = pts.mean(0)
+            _, _, vt = np.linalg.svd(pts - c, full_matrices=False)
+            d = vt[0]
+            t = (pts - c) @ d
+            (ay, ax), (by, bx) = c + d * t.min(), c + d * t.max()
+            img[near(xx, yy, ax, ay, bx, by) <= width / 2] = color
+        return img, frames
+    return prep

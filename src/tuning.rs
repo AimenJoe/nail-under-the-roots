@@ -593,6 +593,42 @@ pub const PICKUP_GLINT_EVERY: f32 = 1.6;
 pub const FADE_HALF: f32 = 0.3;
 /// 내려가는 전환(굴로·다음 쉼터로)의 반: 이 동안 지층 단면이 흐른다(0156). 굽기가 길면 가운데가 더 길어진다.
 pub const DESCENT_HALF: f32 = 0.6;
+/// 수관 마을의 층 사이를 오르내리는 전환의 반(0384): 이 동안 줄기 속 단면이 흐른다 — 검은 화면보다 어디로 가는지 읽힌다.
+pub const CLIMB_HALF: f32 = 0.55;
+/// 허공에 발이 닿고 아래 층으로 옮겨지기까지(S5 "벼랑" — 0.6초 뒤 아래의 정해진 자리, 다치지 않는다).
+pub const AIR_FALL_SINK: f32 = 0.6;
+/// 수관 마을 밑동(C-1, 0384): 닿고 나서 이만큼(초) 뒤에 하미가 내려온다 — 밝아진 둘레를 한 번 볼 틈.
+pub const CANOPY_ARRIVE_WAIT: f32 = 1.2;
+/// 잊힌 정원(0417): 놓인 씨앗을 줍는 둘레(px) — 무더기 한가운데에 닿으면.
+pub const SOW_PICK_R: f32 = 11.0;
+/// 생태 조사(0428): 엉킨 풀 포기에서 이만큼 안에 처음 서면 포포가 말을 꺼낸다(한 칸 반 — 지나가다 스치면).
+pub const SURVEY_NOTICE_R: f32 = 24.0;
+/// 수관 생태 조사(0455): 나이테 방 한가운데에서 이만큼 안에 처음 서면 포포가 말을 꺼낸다(둥근 방의 반지름쯤 — 들어서면).
+pub const RINGS_NOTICE_R: f32 = 64.0;
+/// 줄에 걸린 씨앗들(0464): 씨앗 곁 이 안에 처음 서면 포포가 말을 꺼낸다(px).
+pub const SEEDS_NOTICE_R: f32 = 30.0;
+/// 새김을 드러낸 장면(QA 0457): 앞 바닥 자리에서 이만큼 아래로 물러서서 본다 — 판(바닥 9~19px 위)이 머리에 가리지 않게
+/// (몸이 가장 큰 콩이의 머리 끝도 판 밑보다 아래).
+pub const RINGS_LOOK_BACK: f32 = 26.0;
+/// 물가 숲 생태 조사(0449): 물고기 떼가 배를 기다리다 다음 자리로 가는 거리 · 헤엄 빠르기(배 `BOAT_SPEED`의 3/4 —
+/// 배가 따라잡아 곁에서 같이 간다) · 포포가 떼를 알아보는 거리 · 숨은 못의 떼 곁에 닿았다고 보는 거리.
+pub const FISH_LEAD_R: f32 = 64.0;
+pub const FISH_SPEED: f32 = BOAT_SPEED * 0.75;
+pub const FISH_NOTICE_R: f32 = 80.0;
+pub const FISH_FOUND_R: f32 = 40.0;
+/// 볕 드는 뜰의 잠든 화단(0418): 이만큼 다가가면 핀다.
+pub const YARD_BED_R: f32 = 14.0;
+/// 참나무의 덩굴 고리(0418): 맨 아래 고리의 바닥이 밑동에서 이만큼 위, 고리마다 이만큼 더 위.
+pub const OAK_RING_LOW: f32 = 3.0;
+pub const OAK_RING_STEP: f32 = 4.0;
+/// 씨앗 굴(0419): 꼬리표를 줍는 거리 · 씨앗 항아리 줄 앞에 선 거리(줄은 막는 것 — 그 앞 한 칸쯤).
+pub const CELLAR_TAG_R: f32 = 12.0;
+pub const CELLAR_SHELF_R: f32 = 24.0;
+/// 가지 층 광장(`P`)에서 이만큼 안에 서면 다투는 마을(C-2, 0406)이 시작된다 — 줄기에서 나온 자리 `1`(두 칸 곁)도 든다.
+pub const PLAZA_NEAR: f32 = 64.0;
+/// 꼭대기의 까치 둥지(가지 층에서 올려다보는 것, 0406): 큰 줄기 칸의 윗끝에서 이만큼 위 — 줄기 그림은 지도 위끝 너머까지
+/// 솟으니 둥지는 그 줄기 높이에 걸린다(가지 층 지도의 넷째 줄쯤).
+pub const NEST_RISE: f32 = 88.0;
 /// 엔딩 뒤 마을로 올라오는 전환의 반(0204). 가장 깊은 곳(130m) → 땅 위라 내려가기 한 칸보다 길다.
 pub const ASCENT_HALF: f32 = 1.6;
 /// 런의 첫 내려가기에서 다 덮인 뒤 깊이가 흐르기 전에 멈추는 시간(초, 0327): 파 들어가 → 우리를 보고 윙크 → 돌아서기까지
@@ -786,6 +822,8 @@ pub const LAYOUT_ODDS: [f32; 3] = [0.3, 0.55, 0.78];
 pub const OPEN_ROOM_CHANCE: f32 = 0.7;
 /// 문을 넘어 쫓기(0321): 거리 지도를 따라 앞으로 몇 칸까지 보고 곧게 갈 수 있는 가장 먼 칸을 겨누나.
 pub const CHASE_AHEAD: usize = 8;
+/// 2장 T2: 적이 턱에서 뛰어내리는 길의 걸음 값(바닥 한 칸 = 1).
+pub const CHASE_LEDGE_COST: u8 = 2;
 /// 걷는 적의 거리 지도(0327): 칸에 들어설 때의 걸음 값(바닥 1). 가시덤불은 돌아가는 길이 이 칸 수보다 짧으면 돌아간다 —
 /// 덤불은 찌르고 멈춰 세우니(`THORN_STUN`) 크게. 물살은 밀려나고, 실 그물은 느려지니 조금.
 pub const CHASE_THORN_COST: u8 = 8;
@@ -983,6 +1021,72 @@ pub const THORN_PATCH_PERIOD: f32 = 0.5;
 pub const THORN_PATCH_DAMAGE: i32 = 1;
 /// 한 번에 놓일 수 있는 가시 덤불 수(오래된 것부터 사라진다).
 pub const THORN_PATCH_MAX: usize = 6;
+
+// ---- 언덕의 무기 셋(0358, 2장 풀뿌리 굴 첫 완주) ----
+/// 잔가지 발톱(Naïl): 가지가 길어 멀리 닿는다 — 근접 타 범위(`CLAW_RANGE` 17)보다 넓고, 대신 한 방이 덜 민다.
+pub const TWIG_RANGE: f32 = 22.0;
+/// 도꼬마리(도토): 맞은 적에게 이만큼(초) 붙어, 그동안 그 적의 시간이 `BURR_SLOW`배로 간다(주인은 `BURR_SLOW_BOSS`).
+/// 다시 맞으면 남은 시간을 새로 채운다(더하지 않는다).
+pub const BURR_TIME: f32 = 2.5;
+pub const BURR_SLOW: f32 = 0.6;
+pub const BURR_SLOW_BOSS: f32 = 0.85;
+pub const BURR_SPEED: f32 = 250.0;
+pub const BURR_REACH: f32 = 100.0;
+pub const BURR_RADIUS: f32 = 3.0;
+
+// ---- 물가 숲 굴의 무기 넷 + 콩이의 언덕 투구(0452) ----
+/// 가재 집게(Naïl): 마무리·강타에 맞은 적이 플레이어 몸 앞 `PINCER_STOP`px까지 끌려온다. 끄는 속도는 남은 거리 × 넉백 마찰
+/// (`KNOCKBACK_FRICTION` — 마찰로 서는 거리가 곧 남은 거리)이고 `PINCER_PULL_MAX`를 넘지 않는다(약 60px까지).
+pub const PINCER_STOP: f32 = 3.0;
+pub const PINCER_PULL_MAX: f32 = 540.0;
+/// 집게에 끌려온 가재(꼬리 치기로 달아나려던 몸)가 멈칫하는 시간 — 끌려오는 동안(약 0.3초) + 칠 틈(0459).
+pub const PINCER_HOLD: f32 = 0.6;
+/// 갈대 각반(모모): 길게 닿는 차기 — 여느 뒷발(15.6~20.4)·황새 깃(16.8~21)보다 멀다.
+pub const REED_RANGE: f32 = 22.8;
+/// 물수제비 돌(도토): 탄이 처음 맞은 적에서 튀어 이만큼 더 적을 치고, 튈 때마다 남은 거리를 `SKIP_REACH_KEEP`배로.
+pub const SKIP_PASSES: u8 = 1;
+pub const SKIP_REACH_KEEP: f32 = 0.8;
+pub const SKIP_SPEED: f32 = 300.0;
+pub const SKIP_REACH: f32 = 124.0;
+pub const SKIP_RADIUS: f32 = 3.0;
+/// 수관 굴의 무기(0458). 말벌 침 발톱(Naïl): 적이 보는 쪽의 반대에서 친 손 타격은 `STING_REAR_MUL`배(하늘소의 뒤 판정
+/// `LONGHORN_REAR_COS`와 같은 넓이 — 하늘소에게는 겹치지 않고 한 번만).
+pub const STING_REAR_MUL: i32 = 2;
+/// 휘는 가지 각반(모모): 차기가 맞으면 맞은 쪽 반대로 튕겨 물러난다 — 이음 타 · 마무리·강타(px/s, 넉백 마찰로 선다).
+pub const REBOUND_SPEED: f32 = 130.0;
+pub const REBOUND_FINISH: f32 = 210.0;
+/// 단풍 씨앗(도토): 느리게 날아 닿는 거리 끝에서 `SAMARA_DRIFT`px/s로 `SAMARA_HOVER`초 떠 있다 — 그동안 닿는 첫 적을 친다.
+pub const SAMARA_SPEED: f32 = 200.0;
+pub const SAMARA_REACH: f32 = 92.0;
+pub const SAMARA_RADIUS: f32 = 3.5;
+pub const SAMARA_DRIFT: f32 = 10.0;
+pub const SAMARA_HOVER: f32 = 2.4;
+/// 하늘소 뿔 투구(콩이): 마무리·강타가 맞은 적을 머리 너머 등 뒤로 넘긴다 — 콩이 몸 뒤 이만큼 떨어진 자리에 내려놓고,
+/// 미는 속도는 이만큼 남겨 등 뒤 쪽으로.
+pub const HORN_TOSS_GAP: f32 = 2.0;
+pub const HORN_TOSS_KEEP: f32 = 0.9;
+/// 정원 돌담 굴의 무기(0463). 사마귀 낫 발톱(Naïl): 손 타격이 맞으면 `SCYTHE_ECHO`초 뒤 같은 적을 둘째 날이 한 번 더 벤다
+/// (피해 `SCYTHE_ECHO_DAMAGE` — 사마귀의 두 칼 0438, 그 사이 다른 것에 맞으면 둘째 날은 빗나간다).
+pub const SCYTHE_ECHO: f32 = 0.2;
+pub const SCYTHE_ECHO_DAMAGE: i32 = 1;
+/// 끈끈이 덧신(모모): 마무리·강타가 맞힌 적 밑에 적만 느려지는 끈끈이 자국을 남긴다 — 반지름·남는 시간, 안에 있는 동안
+/// 적의 시계를 도꼬마리처럼 늦춘다(`burr`를 `GOO_SLOW`초씩 이어 붙인다).
+pub const GOO_R: f32 = 12.0;
+pub const GOO_TIME: f32 = 4.0;
+pub const GOO_SLOW: f32 = 0.25;
+pub const GOO_MAX: usize = 3;
+/// 진흙 덩이(도토): 포물선으로 던져 날아가는 동안 적을 넘고, 닿는 거리 끝(또는 벽)에서 철퍽 터져 둘레를 친다.
+pub const CLOD_SPEED: f32 = 190.0;
+pub const CLOD_REACH: f32 = 88.0;
+pub const CLOD_RADIUS: f32 = 4.0;
+pub const CLOD_SPLASH: f32 = 14.0;
+pub const CLOD_SPLASH_BIG: f32 = 20.0;
+/// 그림: 포물선의 가장 높은 곳(px).
+pub const CLOD_ARC: f32 = 12.0;
+/// 도토리 깍정이 투구(콩이): 마무리·강타가 맞으면 깍정이가 울려 둘레(반지름)의 다른 적을 바깥으로 밀고 잠깐 세운다(피해 없음).
+pub const RING_R: f32 = 34.0;
+pub const RING_KNOCK: f32 = 150.0;
+pub const RING_STUN: f32 = 0.45;
 /// 뒤로 뛰기(회피): 시간·거리·높이. 서 있으면 겨눈 쪽 반대로, 움직이면 그쪽으로. 공중에서는 안 맞는다.
 pub const BACKLEAP_TIME: f32 = 0.32;
 pub const BACKLEAP_DIST: f32 = 62.0;
@@ -1010,6 +1114,8 @@ pub const TAL_QUICK_FUSE: f32 = 0.6;
 pub const TAL_QUICK_RADIUS: f32 = 13.0;
 // ---- 콩이(셋째 길의 보스, docs/decisions/0054) -----------------------------------------
 /// 구르기: 벽에 몇 번 튕기나(체력이 반 아래면 더). 튕길 때 플레이어 쪽으로 이만큼 꺾는다.
+/// 디딤돌 콩이(둑 허리 끝, 0382): 플레이어가 이만큼 가까이 서면 눌린 채 한쪽 눈을 뜬다(그림).
+pub const KONGI_STEP_NEAR: f32 = 22.0;
 /// 싸움의 빛(0383): 센 타·받아치기 터짐이 잠깐 켜는 놓인 빛 — 반지름·처음 세기(효과 길이 동안 제곱으로 꺼진다).
 /// 어둠을 걷고 곁의 몸에 그림자를 드리운다. 모닥불(80·0.95)보다 작고 약하게: 번쩍이 아니라 "둘레가 데워졌다".
 pub const IMPACT_LIGHT_R: f32 = 44.0;
@@ -1019,8 +1125,10 @@ pub const PARRY_LIGHT_MUL: f32 = 0.5;
 /// 물에 비친 모닥불(0383): 불 아래로 비치는 길이(px)와 조각 하나의 세기(더하기, 밤 짙기를 곱한다).
 pub const FIRE_REFLECT_REACH: f32 = 56.0;
 pub const FIRE_REFLECT: f32 = 0.30;
-/// 화면을 휘는 충격 고리(0383): 미는 폭은 `SHOCK_AMP` 점(정수로 끊는다 — 점 격자를 지킨다),
+/// 화면을 휘는 충격 고리(0382, 함께 치기): 다 퍼진 반지름·시간. 미는 폭은 `SHOCK_AMP` 점(정수로 끊는다 — 점 격자를 지킨다),
 /// 고리 두께 `SHOCK_WIDTH` — 기울기(폭 × 2.33 ÷ 두께)가 0.6쯤을 넘으면 그림이 찢어져 보인다(KB PoE 노트).
+pub const SHOCK_R: f32 = 46.0;
+pub const SHOCK_TIME: f32 = 0.32;
 pub const SHOCK_AMP: f32 = 2.0;
 pub const SHOCK_WIDTH: f32 = 8.0;
 pub const KONGI_BOUNCES: u32 = 2;
@@ -1114,6 +1222,31 @@ pub const PRICE_CHARM: u32 = 12;
 pub const PACK_SEEDS: u32 = 2;
 /// 이웃 곁에서 말 걸기 버튼이 먹히는 거리(px).
 pub const INTERACT_RADIUS: f32 = 22.0;
+/// 동행 수다(0357): 다음 수다까지 쉬는 시간(초).
+pub const BANTER_GAP: f32 = 25.0;
+/// 싸움 없이 이만큼 걸으면 걷는 수다를 묻는다(초).
+pub const BANTER_IDLE: f32 = 35.0;
+/// 지역에 들어서 이만큼 조용히 걸으면 들어섬 수다(초).
+pub const BANTER_ARRIVE: f32 = 3.0;
+/// 멈춘 수다를 다시 잇기까지 조용한 시간(초).
+pub const BANTER_RESUME: f32 = 3.0;
+/// 이 안에 깨어난 적이 있으면 수다를 멈춘다(px).
+pub const BANTER_DANGER_R: f32 = 140.0;
+/// 지도 글자 곁 수다(`When::Near`)의 거리(px).
+pub const BANTER_NEAR_R: f32 = 48.0;
+/// 한 줄이 떠 있는 시간: 기본 + 글자마다, 최대(초).
+pub const BANTER_LINE_BASE: f32 = 1.4;
+pub const BANTER_LINE_PER_CHAR: f32 = 0.07;
+pub const BANTER_LINE_MAX: f32 = 5.0;
+/// 수다 말풍선의 글 너비(px)와 말하는 이 발밑에서 머리 위까지(px).
+pub const BANTER_BUBBLE_W: f32 = 150.0;
+pub const BANTER_HEAD: f32 = 22.0;
+/// 말풍선 윗끝은 위쪽 HUD 띠(체력·재화 칸, 바닥 12px) 아래로 — 긴 말(Pseudo 네 줄)이 위로 자라 재화 숫자를 덮었다. 머리 위에 자리가 없으면 발밑 아래로 뒤집는다.
+pub const BANTER_TOP: f32 = 14.0;
+/// 야영 자리 물건(0356)끼리 떨어진 거리(px) — 말풍선이 선 자리로 갈린다.
+pub const CAMP_THING_GAP: f32 = 26.0;
+/// 들판에서 찾은 굴(0355)의 싸움방 수 — 짧은 한 판(명세 S6 "방 5~7").
+pub const CAVE_ROOMS: usize = 6;
 
 // 큰 나무 갈래 셋 × 깊이 여덟(0246).
 /// 덤 칸 값(깊이마다, 처음 정한 값 — 실제는 `TALENT_PRICE_MUL`배). 깊이 0은 늘 고르기 칸이라 쓰지 않는다.
@@ -1249,3 +1382,662 @@ pub const PIPE_EVERY: u32 = 3;
 /// HUD 조각이 플레이어 곁에서 옅어지는 정도(0327): 몸이 겹치면 이만큼까지, 몸에서 `HUD_FADE_REACH` px 밖이면 그대로.
 pub const HUD_FADE_MIN: f32 = 0.3;
 pub const HUD_FADE_REACH: f32 = 14.0;
+
+// ── 2장 높낮이(T2, `docs/chapter-2/plan.md` · `src/heights.rs`) — 시험 줄의 출발값 ──
+/// 턱 쪽으로 이만큼 누르고 있어야 뛰어내린다(ALttP의 20프레임 턱 타이머 — 손을 떼거나 쪽을 바꾸면 처음부터. 실수로 떨어지지 않게).
+pub const LEDGE_HOLD: f32 = 0.3;
+/// 뛰어내리는 시간(공중 무적)과 높이(그리기 px — 몸만 뜨고 그림자는 땅에).
+pub const LEDGE_DROP_TIME: f32 = 0.34;
+pub const LEDGE_DROP_HEIGHT: f32 = 16.0;
+/// 뛰기 전 웅크림(제자리, 공중 무적 시간에 더한다)과 꼭대기의 자리(0..1 — 짧게 솟고 길게 떨어진다: 아래 단으로 내려가는 무게).
+/// 사장 2026-12-09 "난간에서 내려오는것도 그냥 '이동'의 느낌이지, 점프의 느낌이 아냐".
+pub const LEDGE_CROUCH: f32 = 0.07;
+pub const LEDGE_PEAK: f32 = 0.32;
+/// 내려앉은 뒤 몸이 눌리는 시간(그림 한 줄 웅크림)과 흔들림.
+pub const LEDGE_LAND_SQUASH: f32 = 0.10;
+pub const LEDGE_LAND_SHAKE: f32 = 0.10;
+/// 뛰어내려 찍기(턱 끝에서 턱 쪽으로 누른 채 공격): 내려앉는 자리 둘레의 강타.
+pub const PLUNGE_RADIUS: f32 = 26.0;
+pub const PLUNGE_DAMAGE: i32 = 3;
+pub const PLUNGE_KNOCKBACK: f32 = 150.0;
+pub const PLUNGE_STUN: f32 = 0.6;
+pub const PLUNGE_HITSTOP: f32 = 0.09;
+pub const PLUNGE_SHAKE: f32 = 0.35;
+/// 밀쳐 떨어뜨리기: 턱 칸에서 이 빠르기보다 세게 턱 쪽으로 밀린 적은 아래 단으로 떨어진다 — 피해와 어질.
+pub const KNOCK_FALL_SPEED: f32 = 60.0;
+pub const FALL_DAMAGE: i32 = 1;
+pub const FALL_STUN: f32 = 2.0;
+
+// ── 2장 P1: 큰 풀·맴도는 바람·보이는 적·따라오는 포포(`docs/chapter-2/systems.md` S3·S4·S5의 출발값, `src/wild.rs`) ──
+/// 큰 풀 안에서 걷는 속도.
+pub const GRASS_SLOW: f32 = 0.85;
+/// 벤 자리의 풀이 밑동만 남아 있는 시간(끝의 `GRASS_REGROW` 동안 다시 자란다). 3초는 "없어졌다 섰다"로만 읽혀
+/// 길을 내는 손짓이 못 됐다(◆1 m1-p1-flat·grass 사장 답, 0344).
+pub const GRASS_FLAT_TIME: f32 = 6.0;
+pub const GRASS_REGROW: f32 = 1.2;
+/// 친 자리에서 이 안에 가운데가 든 칸을 벤다(곁의 네 칸까지 — 대각선은 남아 벤 자리가 둥글다).
+pub const GRASS_CUT_R: f32 = 20.0;
+/// 큰 풀을 헤치고 걸을 때 풀잎이 날리는 간격(초), 벨 때 칸마다 날리는 풀잎 수.
+pub const GRASS_RUSTLE_EVERY: f32 = 0.22;
+pub const GRASS_CLIPPINGS: usize = 4;
+/// 들판의 보이는 적이 깨는 거리. 플레이어가 큰 풀 안이면 절반.
+pub const WILD_WAKE: f32 = 56.0;
+pub const WILD_WAKE_GRASS: f32 = 28.0;
+/// 사마귀(0422)는 들판에서 이만큼 와야 깬다 — 앉아서 기다리다 바로 앞에 온 것만 덮치는 매복 사냥꾼(QA 0463: 돌담 굴 뜰이
+/// 7×3칸이라 `WILD_WAKE`로는 어디서 와도 먼저 깨어 0461의 "잠든 사마귀 곁은 그대로 들어간다"가 되지 않았다).
+pub const MANTIS_WAKE: f32 = 28.0;
+/// 개미 굴 터(0335): 이만큼 다가가면 굴 터의 개미가 다 깬다 · 굴 터의 개미로 세는 제자리 반지름 · 다 잡으면 나오는 씨앗.
+pub const NEST_WAKE_R: f32 = 64.0;
+pub const NEST_R: f32 = 80.0;
+pub const NEST_REWARD_SEEDS: usize = 3;
+/// 주인을 이긴 지역(0331 m1-r-respawn · 0334)에서 피해 가는 "약한 적": 체력이 이만큼까지(개미 1·들쥐·거미 2 — 풍뎅이 4는 남는다).
+pub const WILD_SHY_HP: i32 = 3;
+/// 들판에서 자는 적을 친 첫 타의 피해 배수(◆1 m1-r-sneak, 2026-12-08 — 몰래 다가간 보상, 보스 빼고).
+pub const SNEAK_MUL: i32 = 2;
+/// 맴도는 바람(강풍)이 미는 속도. 걷기 90보다 약해서 불 때도 억지로 거슬러 들어갈 수 있고(느리고 옆으로 밀린다),
+/// 잦아든 틈에 건너면 편하다(◆1 m1-d-wind 사장 답 2026-12-08 — 0331의 130을 되돌림, 0344).
+pub const WIND_STRONG: f32 = 60.0;
+/// 바람 너머의 틈(줄 위·허공, 0431)에서 다 불 때 미는 속도. 걷기 90보다 느려 곧게 버티면 서 있을 수는 있지만, 줄을 따라 걸으며
+/// 버티지는 못한다(대각선으로 걸어도 0.7초면 줄 한 칸 반 폭에서 밀려난다) — 잦아든 틈에 건넌다. 바위 위에는 불지 않는다.
+/// 맴도는 바람(`WIND_STRONG`)보다 센 것은 줄이 한 칸이라서다(◆1 m1-d-wind "억지로 거슬러 갈 수 있게"는 땅 위에서 그대로).
+pub const RIDGE_GUST: f32 = 75.0;
+/// 바람 너머 B-1(0432): 첫 줄 앞 턱 글자에서 이만큼(px) 안에 들면 장면 — 서쪽 어귀에서 걸어와 줄이 보이는 자리.
+pub const BEYOND_ARRIVE_R: f32 = 40.0;
+/// 첫 줄을 건넜나: 줄 먼 끝 너머 바위 칸 한가운데에서 이만큼(px) 안의 바위에 섰다(줄의 가까운 끝 밖은 일곱 칸 넘게 멀다).
+pub const BEYOND_ACROSS_R: f32 = 40.0;
+/// 줄에 걸린 것들(B-2 `caught`, 0433): 고치 셋 곁 이만큼 안에 처음 서면 장면 — 지키기 시작(`GUARD_START_R`)보다 가까워
+/// 장면이 닫히자마자 지키기가 시작된다.
+pub const BEYOND_CAUGHT_R: f32 = 56.0;
+/// 고치 곁의 세로 너비(px, QA 0433): 가운데 띠(고치 위 세 줄·아래 다섯 줄)를 다 덮고 위·아래 띠에는 닿지 않는다(여섯 줄 = 96 미만).
+/// 가로로 `BEYOND_CAUGHT_R` 안이면 띠의 끝으로 비켜 지나가도 장면이 열린다.
+pub const BEYOND_CAUGHT_BAND: f32 = 88.0;
+/// 고치 셋을 푸는 동안(`regions.md` caught "버팀 4, 새끼 거미 떼"): 새끼 거미가 고치에 닿아 실을 다시 감으면 버팀 −1.
+pub const CAUGHT_STURDY: u8 = 4;
+/// 다 푸는 데 걸리는 시간 — 셋째 고치가 이때 열린다(하나는 `CAUGHT_TIME / 3`마다).
+pub const CAUGHT_TIME: f32 = 42.0;
+/// 새끼 거미 물결: (언제, 몇 마리, 그 가운데 털기). 체력 1이라 한 번에 많이, 털기는 반까지(`Guard::due_wave`).
+/// 줄지기 거미(0434): 줄이 닿는 거리(두꺼비 혀 70보다 멀다 — 거리를 두는 정예), 맞으면 발이 묶이는 시간(`regions.md` "3초 묶는다",
+/// 흰 실 매듭이 줄인다), 받아치면 제가 묶여 멈칫하는 시간(받아치기 멈칫 `PARRY_STUN`보다 길다 — 다가가 칠 틈).
+pub const ROPE_REACH: f32 = 100.0;
+pub const ROPE_BIND: f32 = 3.0;
+pub const ROPE_SELF_BIND: f32 = 2.4;
+pub const CAUGHT_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (13.0, 5, 2), (26.0, 6, 3)];
+/// 조청 할배(바람 너머의 주인, 0437 — `regions.md` "체력 56"). 가운데 섬 밖으로는 나서지 않는다(허공·줄 위로 밀리면 되돌린다 —
+/// 섬 위에서 싸운다). 기다리는 할배 앞 `WARDEN_NEAR_R` 안에 서면 B-4·깬다.
+pub const WARDEN_HP: i32 = 56;
+pub const WARDEN_NEAR_R: f32 = 60.0;
+/// 줄 쏘기(띠 — 받아친다): 줄지기 거미의 줄보다 멀리 닿는다. 맞으면 발이 묶인다(줄지기 거미와 같은 `ROPE_BIND`).
+pub const WARDEN_ROPE_REACH: f32 = 150.0;
+/// 다리로 찍기(원판 + X — 피한다): 예고 뒤 둘레 이만큼(px)을 한 번.
+pub const WARDEN_STOMP_WINDUP: f32 = 0.85;
+pub const WARDEN_STOMP_R: f32 = 34.0;
+pub const WARDEN_STOMP_KNOCK: f32 = 150.0;
+/// 바람(틈이 있다): 다리를 들고(`WARDEN_GUST_WARN`) 분다 — `WARDEN_GUST_ON` 불고 `WARDEN_GUST_OFF` 잦아들기를 되풀이해 모두
+/// `WARDEN_GUST_TIME`. 부는 동안 걷는 플레이어를 할배에게서 바깥으로 민다(px/초, 두두의 깃이 줄인다) — 섬 끝이면 떨어진다.
+pub const WARDEN_GUST_WARN: f32 = 0.5;
+pub const WARDEN_GUST_ON: f32 = 0.55;
+pub const WARDEN_GUST_OFF: f32 = 0.45;
+pub const WARDEN_GUST_TIME: f32 = 3.0;
+pub const WARDEN_GUST_PUSH: f32 = 95.0;
+/// 줄 끊기(2단계부터): 끊을 줄의 가운데 섬 쪽 끝에 가서 `WARDEN_CUT_TIME` 동안 줄을 흔든 뒤 끊는다(3단계는 `_P3` — 끊으러 가는
+/// 할배가 가장 큰 빈틈). 끊는 자리에서 줄 끝까지 이만큼(px) 안이어야 끊긴다. 처음 끊기까지·그 뒤 다음 줄까지(초).
+pub const WARDEN_CUT_TIME: f32 = 1.0;
+pub const WARDEN_CUT_TIME_P3: f32 = 2.6;
+pub const WARDEN_CUT_REACH: f32 = 26.0;
+pub const WARDEN_CUT_FIRST: f32 = 2.5;
+pub const WARDEN_CUT_EVERY: f32 = 8.0;
+pub const WARDEN_CUT_EVERY_P3: f32 = 6.0;
+/// 끊긴 줄을 말뚝 곁의 사람들이 다시 거는 데(초, `regions.md` "15초 안에 돌아온다"). 3단계는 더 빨리.
+pub const WARDEN_REHANG: f32 = 15.0;
+pub const WARDEN_REHANG_P3: f32 = 7.0;
+/// 받아서 건다(끝): 쓰러지고 첫 줄까지 · 줄 사이(초), 던진 줄이 날아오는 시간(느리다 — 띠가 차는 동안), 줄 끝이 닿기 이만큼 전부터
+/// 받아치면 잡힌다. 쥔 줄을 거는 말뚝까지의 거리(px). 받아치기 창은 플레이어의 것 그대로.
+pub const WARDEN_THROW_FIRST: f32 = 1.4;
+pub const WARDEN_THROW_GAP: f32 = 1.6;
+pub const WARDEN_THROW_TIME: f32 = 1.9;
+pub const WARDEN_CATCH_EARLY: f32 = 0.45;
+pub const WARDEN_THROW_REACH: f32 = 220.0;
+pub const WARDEN_POST_R: f32 = 22.0;
+/// 줄다리(0440 — B-7·B-8): 풀린 할배가 앉은 다리 한끝(`6`) 이 안에 서면 B-7, 다리 맞은편 끝(`7`) 이 안에 서면 B-8.
+pub const BRIDGE_HEAD_R: f32 = 44.0;
+pub const BRIDGE_END_R: f32 = 28.0;
+/// 맴도는 바람의 박자: `WIND_PERIOD`마다 끝의 `WIND_LULL` 동안 잦아든다. 오르내림은 `WIND_RAMP`.
+pub const WIND_PERIOD: f32 = 6.0;
+pub const WIND_LULL: f32 = 2.0;
+pub const WIND_RAMP: f32 = 0.3;
+/// 잦아들기 이만큼 전부터 꽃가루가 가라앉는다.
+pub const WIND_WARN: f32 = 1.0;
+/// 고리 바람이 도는 몫(나머지는 바깥으로 민다). 0이면 곧게 밀어내고 1이면 돌기만 한다.
+pub const WIND_SWIRL: f32 = 0.45;
+/// 포포: 플레이어 뒤로 두는 거리(자취를 따라 잰 길이), 이보다 자취가 길면 달려서 따라온다, 걷는 속도, 달리는 속도,
+/// 자취 점 간격. 찾아오는 게 먼저다 — 자취가 `TAIL_LOST`보다 길어야(화면 두 장 너머) 한 번에 곁으로 온다(◆1 m1-p1-popo 사장 답, 0344).
+pub const TAIL_GAP: f32 = 28.0;
+pub const TAIL_FAR: f32 = 72.0;
+pub const TAIL_SPEED: f32 = 112.0;
+pub const TAIL_RUN: f32 = 200.0;
+pub const TAIL_LOST: f32 = 560.0;
+pub const TAIL_CRUMB: f32 = 4.0;
+/// 보이는 적(S4): 제 자리에서 `LEASH_R` 넘게 끌려간 채 `LEASH_TIME`이 지나면 돌아가 다시 잔다(`LEASH_HOME` 안에 닿으면).
+pub const LEASH_R: f32 = 96.0;
+pub const LEASH_TIME: f32 = 5.0;
+pub const LEASH_HOME: f32 = 6.0;
+/// 돌아가다 이만큼 더 가까워지지 못하면(벽·옆면에 막혔다) 땅을 파고 제 자리에서 솟는다.
+pub const LEASH_STUCK: f32 = 1.5;
+/// 깨어 있는 적이 플레이어에게서 이 안에 있으면 포포는 웅크린다.
+pub const TAIL_HIDE_R: f32 = 150.0;
+/// 플레이어가 볼거리(닫힌 상자·길목)의 이 안에 들면 포포가 먼저 가서 곁에 선다(◆1 m1-r-popo). 이 1.5배 밖으로 멀어지면 다시 뒤따른다.
+pub const TAIL_LEAD_R: f32 = 96.0;
+/// 포포의 읽기(0342, `wild::Reading`): 읽을 것 곁(왼쪽)에 서는 자리, 걸어가다 이만큼 지나면 그 자리에 다시 선다,
+/// 손을 적시는 동안, 만지는 동안(끝나면 말이 열린다), 말이 끝난 뒤 이만큼 더 멀어지면 다시 따라온다.
+pub const READ_SIDE: f32 = 11.0;
+pub const READ_WALK_MAX: f32 = 1.5;
+pub const READ_WET: f32 = 0.55;
+pub const READ_TOUCH: f32 = 0.7;
+pub const READ_LEAVE_R: f32 = 40.0;
+
+// ── 2장 P2: 지키기·털기(`docs/chapter-2/systems.md` S4 "지키기"의 출발값, `src/wild.rs` `Guard`·`Raider`) ──
+/// 지킬 것에서 이 안으로 들어서면 싸움이 시작된다.
+pub const GUARD_START_R: f32 = 64.0;
+/// 버팀 칸(갇힌 무리 — `regions.md` herd).
+pub const GUARD_STURDY: u8 = 4;
+/// 버틸 시간. 다 되면 남은 무리는 흩어진다(이김).
+pub const GUARD_TIME: f32 = 45.0;
+/// 물결: (싸움이 시작되고 몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 털기는 그 물결의 절반까지(S4).
+pub const GUARD_WAVES: [(f32, usize, usize); 3] = [(0.0, 4, 2), (15.0, 3, 1), (30.0, 4, 2)];
+/// 물결이 솟는 자리: 지킬 것에서 이만큼 떨어진 둘레.
+pub const GUARD_SPAWN_R: f32 = 100.0;
+/// 연결 자리(M6 `knots`, `regions.md` "줄 묶는 수수 버팀 3, 30초 버티기"): 수수가 감는 줄 세 가닥 · 30초.
+pub const KNOT_STURDY: u8 = 3;
+pub const KNOT_TIME: f32 = 30.0;
+/// 연결 자리의 물결 (시각, 몇 마리, 그 가운데 갉는 송충이): 끝 가지가 좁아 한 번에 적게, 자주.
+pub const KNOT_WAVES: [(f32, usize, usize); 3] = [(0.0, 3, 2), (10.0, 3, 2), (20.0, 4, 2)];
+/// 털기의 걸음 = 플레이어 걷기의 이 배(억울하지 않게 — 따라잡을 수 있다).
+pub const RAID_SPEED: f32 = 0.6;
+/// 털기가 지킬 것에 닿았다고 보는 거리(가운데끼리).
+pub const RAID_REACH: f32 = 16.0;
+/// 파헤치기: 예고 원판이 다 차기까지. 다 차면 버팀 −1, 그 적은 물러났다(`RAID_BACK`) 다시 온다.
+pub const RAID_DIG: f32 = 2.5;
+pub const RAID_BACK: f32 = 1.5;
+/// 털기를 한 대라도 치면 이만큼 플레이어를 노린다(끊기).
+pub const RAID_ANGRY: f32 = 8.0;
+/// 한 번에 파헤치는 것은 이만큼까지. 나머지는 이 거리에서 둘레를 돈다.
+pub const RAID_DIGGERS: usize = 2;
+pub const RAID_ORBIT_R: f32 = 30.0;
+/// 지킬 것 위 예고 원판의 반지름.
+pub const GUARD_DISK_R: f32 = 14.0;
+/// 지켜 냈을 때 무리가 내놓는 씨앗.
+pub const GUARD_REWARD_SEEDS: usize = 5;
+/// 버팀이 한 칸 깎일 때의 흔들림.
+pub const GUARD_BREAK_SHAKE: f32 = 0.15;
+
+// --- 2장 P4 황새 두두(`docs/chapter-2/regions.md` "황새 두두", `docs/chapter-2/plan.md` P4) ---
+/// 받아친 부리가 땅에 박혀 있는 시간(빈틈 — 다리를 친다).
+pub const STORK_STUCK: f32 = 2.0;
+/// 날개 쓸기를 고르는 거리, 쓸리는 둘레(원판 — 물러난다).
+pub const STORK_SWEEP_NEAR: f32 = 56.0;
+pub const STORK_SWEEP_R: f32 = 40.0;
+/// 쓸려 밀리는 세기.
+pub const STORK_SWEEP_KNOCK: f32 = 160.0;
+/// 날갯바람: 날개를 드는 동안(바람 무늬가 모인다) → 부는 시간(반 아래면 더 길다).
+pub const STORK_GUST_WARN: f32 = 0.9;
+pub const STORK_GUST_TIME: f32 = 3.0;
+pub const STORK_GUST_TIME_ROUSED: f32 = 5.0;
+/// 날갯바람이 미는 빠르기(px/s) — 걷기 90보다 조금 세다: 거슬러 걸어도 천천히 밀려난다(바람막이를 찾게). 가장자리 덤불에 닿으면 그 바람은 더 밀지 않는다(`Yard::pricked`).
+pub const STORK_GUST_PUSH: f32 = 100.0;
+/// 바람막이: 바람이 오는 쪽으로 이만큼 안에 서 있는 큰 풀(누운 풀은 아니다)이나 떨어진 가지가 있으면 밀리지 않는다.
+pub const STORK_SHELTER_REACH: f32 = 28.0;
+/// 가지 떨구기: 개수, 떨어지는 시간(X 원이 차는 동안), 떨어진 가지가 바람막이로 남는 시간, 플레이어 둘레로 흩어지는 거리.
+pub const STORK_BRANCHES: usize = 3;
+pub const STORK_BRANCH_FALL: f32 = 1.1;
+pub const STORK_BRANCH_KEEP: f32 = 6.0;
+pub const STORK_BRANCH_SPREAD: f32 = 44.0;
+/// 가지가 맞히는 둘레.
+pub const STORK_BRANCH_R: f32 = 10.0;
+/// 반 아래: 수 몇 번마다 둥지로 가지를 붙잡으러 가나(수 하나 ≈ 3초 — 약 12초), 둥지에서 붙잡는 시간(빈틈).
+pub const STORK_GRAB_EVERY: u32 = 4;
+pub const STORK_GRAB_TIME: f32 = 4.0;
+
+// 까치 내외 마리와 모리(2장 수관 마을의 주인, 0409 — `regions.md` "주인 — 까치 내외").
+/// 받아친 내리꽂기: 그 까치가 바닥에서 버둥대는 시간(명세 1.5초 — 빈틈).
+pub const MAGPIE_FLOP: f32 = 1.5;
+/// 잡동사니를 둥지에서 물어 오는 시간(그동안 날개를 접고 물고 있다 — 떨어질 자리 X 원은 그 뒤에 찬다).
+pub const MAGPIE_CARRY_TIME: f32 = 0.45;
+/// 떨구는 잡동사니 수(명세 X 원 넷), 짝이 물러난 뒤(혼자 남아 `rouse` — "떨구는 것이 는다").
+pub const MAGPIE_JUNK: usize = 4;
+pub const MAGPIE_JUNK_ROUSED: usize = 6;
+/// 떨어진 잡동사니가 걸림돌로 남는 시간(명세 4초)과 그 몸(걸으면 비켜 간다), 플레이어 둘레로 흩는 거리.
+pub const MAGPIE_JUNK_KEEP: f32 = 4.0;
+pub const MAGPIE_JUNK_R: f32 = 7.0;
+pub const MAGPIE_JUNK_SPREAD: f32 = 40.0;
+/// 날개로 밀기: 예고(원판) 길이·원판 반지름·이 거리 안에서만 고른다, 미는 빠르기와 시간(다치지 않는다 — 벼랑으로 민다).
+/// 120 × 0.32 ≈ 38px(두 칸 남짓) — 둥지 곁에 붙어 있으면 벼랑까지 못 간다.
+pub const MAGPIE_PUSH_WINDUP: f32 = 0.75;
+pub const MAGPIE_PUSH_R: f32 = 40.0;
+pub const MAGPIE_PUSH_NEAR: f32 = 48.0;
+pub const MAGPIE_PUSH_SPEED: f32 = 120.0;
+pub const MAGPIE_PUSH_TIME: f32 = 0.32;
+/// 내리꽂기 사이(짝과 번갈아): 하나가 겨누거나 꽂는 동안 다른 하나의 차례를 이만큼 미룬다.
+pub const MAGPIE_TURN_GAP: f32 = 0.8;
+/// 내리꽂기 몇 번마다 둘이 함께(띠 둘이 엇갈린다)인가, 그 뒤 둘 다 쉬는 시간(빈틈).
+pub const MAGPIE_TOGETHER_EVERY: u32 = 4;
+pub const MAGPIE_TOGETHER_REST: f32 = 1.6;
+/// 플레이어가 벼랑으로 떨어지면 까치들이 둥지 곁 제자리에서 쉬는 시간(체력은 안 찬다 — 명세 "사다리로 10초 안에 돌아온다"를
+/// 한 번의 되돌리기로 줄였다, 0409).
+pub const MAGPIE_FALL_REST: f32 = 2.5;
+
+// 어치 토리(2장 잊힌 정원의 주인, 0423 — `regions.md` "주인 — 어치 토리"). 체력 44는 `species::JAY`.
+/// 받아친 낮은 활강(띠): 바닥을 구르며 버둥대는 시간(명세 "2초 빈틈").
+pub const JAY_TUMBLE: f32 = 2.0;
+/// 내려앉아 도토리를 묻는 시간(평소의 빈틈 — 이때만 맞는다, 명세 "내려앉았을 때만 맞는다").
+pub const JAY_PERCH: f32 = 1.4;
+/// 내려앉을 자리·가림막으로 날아가는 빠르기(종의 걸음 배수).
+pub const JAY_FLIT_MUL: f32 = 2.6;
+/// 날아가다 이만큼 가까우면 닿았다.
+pub const JAY_ARRIVE: f32 = 4.0;
+/// 날아가는 데 이보다 오래 걸리면 그 자리에서 내려앉는다(벽에 막혔을 때 빈틈이 끝없이 밀리지 않게).
+pub const JAY_FLIT_MAX: f32 = 2.4;
+/// 도토리 떨구기: 원판 수 · 원판 사이 · 하나가 떨어지는 시간 · 반지름 · 마지막 원판 뒤 쉬기 전 맴돎.
+pub const JAY_ACORNS: usize = 5;
+pub const JAY_ACORN_GAP: f32 = 0.34;
+pub const JAY_ACORN_FALL: f32 = 0.95;
+pub const JAY_ACORN_R: f32 = 9.0;
+/// 떨어진 도토리가 이만큼 안의 묻을 자리에 박힌다(명세 "도토리는 묻을 자리에 박힌다").
+pub const JAY_ACORN_STICK: f32 = 28.0;
+/// 덩굴 일으키기: 날개를 드는 예고 · 볕 든 묻을 자리에서 벽이 서는 시간 · 볕에서 선 채 있는 시간 · 그늘이 눕히는 시간.
+pub const JAY_RAISE_WINDUP: f32 = 0.9;
+pub const JAY_WALL_RISE: f32 = 0.5;
+pub const JAY_WALL_HOLD: f32 = 7.0;
+pub const JAY_WALL_LAY: f32 = 0.6;
+/// 덩굴이 그늘에 눕는 것을 보고 어치가 내려앉아 들여다보는 시간(빈틈, 명세 "그늘이 벽을 눕히면 어치가 내려앉는다").
+pub const JAY_LAND_LOOK: f32 = 2.2;
+/// 가림막 걷기: 매달려 걷어 올리는 시간(매달린 동안은 땅에 있다 — 맞으면서도 놓지 않는다).
+pub const JAY_PULL_TIME: f32 = 1.3;
+/// 반 아래에서 묻은 도토리가 싹을 틔우는 시간(싹은 막는다 — 싸움터가 좁아진다).
+pub const JAY_SPROUT_TIME: f32 = 0.8;
+/// 싸움이 끝나 참나무 가지로 날아오르는 빠르기.
+pub const JAY_PERCH_FLY: f32 = 70.0;
+/// 물러난 토리(0424, `regions.md` 풀린 뒤 "어치가 가끔 온 손님을 흘끗 본다"): 손님이 이만큼 가까우면 이 주기마다 한 번,
+/// 이만큼 고개를 돌린다 — 나머지는 줄을 센다(이 주기로 좌우를 번갈아 본다). 말 거는 자리는 가지에서 이만큼 아래(밑동 앞).
+pub const TORI_GLANCE_NEAR: f32 = 96.0;
+pub const TORI_GLANCE_EVERY: f32 = 4.5;
+pub const TORI_GLANCE_HOLD: f32 = 1.1;
+pub const TORI_COUNT_TURN: f32 = 1.7;
+pub const TORI_TALK_BELOW: f32 = 34.0;
+
+/// 언덕의 외나무 마루(0349): 싸움터(덤불이 두른 네모)에서 이만큼 더 멀어지면 떠난 것 — 황새가 둥지로 돌아가 다시
+/// 가지를 끼운다(깎인 체력은 그대로). 입구 곁에서 쪼기·날갯바람에 밀려 난 것은 떠난 것이 아니다 — 48이던 때
+/// 서쪽 입구에서 쪼기 한 번(밀림 ≈ 60)에 싸움이 풀렸다. 여섯 칸 ≈ 화면 반: 일부러 걸어 나가야 떠난다.
+pub const KEEPER_LEAVE: f32 = 96.0;
+/// 2장 주인의 꿈(0478): 싸움터 네모 밖으로 이만큼에 실을 두른다 ·
+/// 시작하는 거리 · 주인이 깨는 때(1장의 꿈과 같은 1초).
+pub const DREAM_PEN: f32 = 28.0;
+pub const DREAM_START: f32 = 72.0;
+pub const DREAM_WAKE: f32 = 1.0;
+
+// 비버 다루(2장 물가 숲의 주인, 0373 — `regions.md` "주인 — 비버 다루"). 체력 46은 `species::BEAVER`.
+/// 수를 낼 자리(줄 맞추기·가까이)를 이만큼 못 찾으면 그 수를 건너뛴다(초).
+pub const BEAVER_SEEK: f32 = 2.5;
+/// 같은 줄·칸으로 치는 어긋남(px) — 통나무 굵기 안.
+pub const BEAVER_ALIGN: f32 = 6.0;
+/// 통나무를 굴리는 거리(이보다 멀면 다가오며 줄을 맞춘다).
+pub const BEAVER_ROLL_RANGE: f32 = 190.0;
+/// 굴러가는 통나무: 빠르기·되굴러가는 빠르기·반굵기(구르는 쪽)·반길이(가로놓인 쪽)·가장 멀리 가는 길.
+pub const BEAVER_LOG_SPEED: f32 = 140.0;
+pub const BEAVER_LOG_BACK_SPEED: f32 = 190.0;
+pub const BEAVER_LOG_R: f32 = 6.0;
+pub const BEAVER_LOG_HALF: f32 = 13.0;
+pub const BEAVER_LOG_MAX: f32 = 260.0;
+/// 되굴러간 통나무가 다루를 친다: 피해(명세 3)·멈칫(명세 1.5초 빈틈)·밀림.
+pub const BEAVER_LOG_DMG: i32 = 3;
+pub const BEAVER_LOG_STUN: f32 = 1.5;
+pub const BEAVER_LOG_KNOCK: f32 = 150.0;
+/// 통나무를 민 뒤 다루가 굴러가는 것을 지켜보는 동안(되굴러온 통나무에 맞을 자리에 선다).
+pub const BEAVER_LOG_WATCH: f32 = 1.7;
+/// 나무 쓰러뜨리기: 가까이(이 안에서 갉는다)·갉는 시간(명세 2초 빈틈)·원판 셋(첫 원판까지·사이·반지름)·쓰러진 나무의 반굵기·
+/// 남는 나무 수(넘으면 가장 오래된 것을 다루가 끌어 간다).
+pub const BEAVER_FELL_NEAR: f32 = 76.0;
+pub const BEAVER_GNAW: f32 = 2.0;
+pub const BEAVER_FELL_START: f32 = 22.0;
+pub const BEAVER_FELL_STEP: f32 = 20.0;
+pub const BEAVER_FELL_R: f32 = 11.0;
+pub const BEAVER_TRUNK_HALF: f32 = 5.0;
+pub const BEAVER_TRUNKS: usize = 3;
+/// 쓰러지는 나무에 맞으면 비켜나는 세기.
+pub const BEAVER_FELL_KNOCK: f32 = 150.0;
+/// 꼬리 물결의 예고(무무의 물결 고리 `Wave::slam` 둘을 그대로 쓴다).
+pub const BEAVER_TAIL_WINDUP: f32 = 0.8;
+
+// ── 2장 T3 동행·함께 치기(systems.md S11 T3 · 0331 m1-r-auto) ──
+/// 동행이 걷는 자리: 플레이어 곁 옆으로 이만큼.
+pub const COMP_SIDE: f32 = 16.0;
+/// 동행이 걷는 빠르기(플레이어보다 조금 빨라 떨어지지 않는다).
+pub const COMP_SPEED: f32 = 120.0;
+/// 곁 자리로 다가가는 빠르기 = 남은 거리 × 이 값(1/초, `COMP_SPEED`까지). 플레이어가 걷는 동안 곁 자리에서 15px쯤 뒤에서
+/// 끊기지 않고 따라온다(0380).
+pub const COMP_EASE: f32 = 6.0;
+/// 이어 치기: 플레이어가 맞힌 적이 동행에게서 이 안이면 달려가 찬다.
+pub const COMP_FOLLOW_R: f32 = 72.0;
+/// 이어 치기 사이(초) — 혼자 판을 바꾸지 않게 드물게.
+pub const COMP_FOLLOW_CD: f32 = 1.4;
+/// 이어 치기: 달려가 차기까지(초).
+pub const COMP_FOLLOW_DELAY: f32 = 0.22;
+/// 이어 치기 피해(작게 — 마무리는 플레이어의 것).
+pub const COMP_FOLLOW_DMG: i32 = 1;
+pub const COMP_FOLLOW_KNOCK: f32 = 110.0;
+/// 함께 치기를 여는 거리(곁, S7b G1의 24px보다 조금 넉넉히 — 걸어 다니는 곁이 16px 옆이다).
+pub const COMP_JOIN_R: f32 = 28.0;
+/// 맞잡은 손 칸이 차는 몫(0379 — ◆4 사장 "공격을 안 하면 같이 모험하는 느낌이 없다… 나일보다는 일찍 차야 하지 않나?
+/// 가만히 있어도 조금씩 차고, 난사할 정도는 아니고"): 맞힌 타 하나(박자 밖도)·박자 맞춘 타의 덤·동행의 이어 치기 하나·
+/// 받아치기 하나, 그리고 동행이 곁에 있는 동안 초마다 조금. 세 타 콤보 + 이어 치기 둘이면 반쯤 —
+/// 필살 게이지(평타 아홉 남짓, `SP_MAX`)보다 일찍, 가만히 있으면 `1 / HAND_IDLE`초(45초)에 한 번.
+pub const HAND_HIT: f32 = 0.10;
+pub const HAND_BEAT: f32 = 0.08;
+pub const HAND_FOLLOW: f32 = 0.06;
+pub const HAND_PARRY: f32 = 0.34;
+pub const HAND_IDLE: f32 = 1.0 / 45.0;
+/// 차올려 받기(모모): Naïl 둘레 이 안의 적을 띄운다.
+pub const TOGETHER_R: f32 = 56.0;
+/// 띄운 뒤 모모가 차기까지(초).
+pub const TOGETHER_KICK_DELAY: f32 = 0.24;
+/// 띄우는 동안 묶어 두는 시간(초) — 차기 전에 떨어져 흩어지지 않게.
+pub const TOGETHER_LIFT: f32 = 0.4;
+/// 차서 날리는 피해·밀기.
+pub const TOGETHER_DMG: i32 = 2;
+pub const TOGETHER_KNOCK: f32 = 260.0;
+/// 함께 치기의 손맛: 띄울 때 흔들림, 찰 때 멈춤·흔들림.
+pub const TOGETHER_LIFT_SHAKE: f32 = 0.25;
+/// 함께 치기가 닿는 순간의 멈춤·카메라 킥(px)·번쩍(0380 — 0.06은 평타 한 타(0.08)보다 짧아 "타격감이 전혀 없다").
+/// 강타 끝(0.15)·벽 쿵(0.12) 사이, 킥은 강타(4)보다 조금 세게.
+pub const TOGETHER_HITSTOP: f32 = 0.13;
+pub const TOGETHER_KICK: f32 = 5.0;
+pub const TOGETHER_FLASH: f32 = 0.05;
+/// 굴러 가는 공이 적을 칠 때마다(한 굴림에 여럿 — 하나하나는 짧게).
+pub const TOGETHER_ROLL_HITSTOP: f32 = 0.07;
+pub const TOGETHER_ROLL_SHAKE: f32 = 0.25;
+pub const TOGETHER_KICK_SHAKE: f32 = 0.35;
+/// 콩이와 함께 치기 "굴려 보내기"(0378): 콩이가 Naïl 앞에서 몸을 말고 맞기까지(그동안 보는 쪽을 고친다).
+pub const TOGETHER_ROLL_DELAY: f32 = 0.22;
+/// 맞은 콩이가 굴러 가는 빠르기·가장 멀리(벽·깊은 물·높이가 다른 곳에서 먼저 멎는다).
+pub const TOGETHER_ROLL_SPEED: f32 = 300.0;
+pub const TOGETHER_ROLL_DIST: f32 = 176.0;
+/// 굴러 가는 공에 닿는 거리(공 가운데 ↔ 적 가운데).
+pub const TOGETHER_ROLL_R: f32 = 16.0;
+/// 지나며 미는 힘(날려 보내 벽에 박는다 — 0267의 날리기).
+pub const TOGETHER_ROLL_KNOCK: f32 = 240.0;
+/// 다 굴러 몸을 펴는 동안.
+pub const TOGETHER_UNROLL: f32 = 0.3;
+/// 수수와 함께 치기 "줄 당기기"(0408): 수수가 Naïl이 보는 쪽으로 갈고리 줄을 던진다 — 가장 멀리(벽·높이가 다른 곳에서
+/// 먼저 멎는다, 허공 위로는 건넌다)·갈고리가 날아가는 시간·줄에 걸리는 너비(줄 ↔ 적 가운데).
+pub const TOGETHER_PULL_LEN: f32 = 128.0;
+pub const TOGETHER_PULL_OUT: f32 = 0.3;
+pub const TOGETHER_PULL_BAND: f32 = 12.0;
+/// 걸린 적을 Naïl 쪽으로 끌어당기는 힘·뒤집혀 있는 시간(systems T3 "줄 위의 적을 2초 뒤집는다").
+pub const TOGETHER_PULL_KNOCK: f32 = 150.0;
+pub const TOGETHER_PULL_FLIP: f32 = 2.0;
+/// 당긴 뒤 팽팽한 줄이 보이는 시간.
+pub const TOGETHER_PULL_HOLD: f32 = 0.2;
+/// 도토와 함께 치기 "쪼개 치기"(0421): 도토가 Naïl 앞(`TOGETHER_SPLIT_FRONT` px)으로 큰 열매를 던져 올려 떨어지기까지(초)·
+/// 포물선 높이(px). 떨어지는 순간 Naïl이 쳐서 여섯 조각이 부채꼴로 난다 — 빠르기·가장 멀리·닿는 거리(조각 ↔ 적 몸 가장자리)·
+/// 미는 힘. 조각은 벽·높이가 다른 곳에서 멎는다. 띠(돌진)보다 짧고 넓다 — 앞의 무리를 한꺼번에.
+pub const TOGETHER_SPLIT_TOSS: f32 = 0.42;
+pub const TOGETHER_SPLIT_FRONT: f32 = 14.0;
+pub const TOGETHER_SPLIT_ARC: f32 = 26.0;
+pub const TOGETHER_SPLIT_SPEED: f32 = 260.0;
+pub const TOGETHER_SPLIT_LEN: f32 = 104.0;
+pub const TOGETHER_SPLIT_R: f32 = 6.0;
+pub const TOGETHER_SPLIT_KNOCK: f32 = 170.0;
+/// 배운 손(S7b G1, 0471): 이웃이 뛰어와 닿기까지·돌아가기까지(초)·뛰어오르는 높이(px).
+pub const HELP_COME: f32 = 0.34;
+pub const HELP_GO: f32 = 0.42;
+pub const HELP_ARC: f32 = 26.0;
+/// 혼자 하는 제 몫은 같이 맞춘 것보다 한 단 약하다(피해는 작은 정수라 2 → 1, 굴러 가는 거리·줄·조각이 닿는 거리는 이만큼).
+pub const HELP_DMG: i32 = 1;
+pub const HELP_REACH: f32 = 0.7;
+/// 수수가 혼자 당기면 뒤집혀 있는 시간(둘이면 `TOGETHER_PULL_FLIP`).
+pub const HELP_FLIP: f32 = 1.2;
+/// 혼자 하는 것의 멈춤·흔들림(함께 치기의 몫).
+pub const HELP_FEEL: f32 = 0.6;
+/// 동행 없이 걸을 때 손 칸이 차는 몫 — 같이 걷는 편이 빠르다(가만히 있으면 차지 않는다). 박자 맞춘 타 아홉 남짓.
+pub const HAND_ALONE: f32 = 0.6;
+/// 동행 콩이가 둑 허리 끝의 디딤돌 자리로 앉으러 가는 거리(같은 높이에서, 0378).
+pub const KONGI_PARK_R: f32 = 56.0;
+
+// ── 2장 T1 걷는 지도·P5 자라는 지도(systems.md S2·S11 T1 · 0332) ──
+/// 지도 위 걸음(px/s). 이웃한 자리 사이가 길 200px 남짓이라 4초쯤 — 40(5초)은 ◆4에서 "좀 느림"(0379).
+pub const ATLAS_SPEED: f32 = 50.0;
+/// 서두르기(확인 버튼을 쥐고 걷기·짚어 가는 길)의 배수 — 이웃한 자리 사이 2초쯤(0379).
+pub const ATLAS_HURRY: f32 = 2.0;
+/// 길 띠의 반폭(px): 발밑이 길의 가운데 선에서 이만큼 안이면 걷는다. 그림의 띠는 이보다 조금 좁다.
+pub const ATLAS_BAND: f32 = 6.0;
+/// 자리 그림의 걸을 수 있는 둘레·들어가기를 묻는 거리(px).
+pub const ATLAS_SITE_R: f32 = 13.0;
+/// 걷는 지도에서 손가락으로 자리를 짚었다고 볼 거리(px, 0343) — 손가락은 커서보다 굵다.
+pub const ATLAS_TAP_R: f32 = 28.0;
+/// 걷는 지도 둘러보기(사장 2026-12-09 "지도 화면에서 스크롤 되지 않는것도 불편해"): 오른쪽 스틱으로 미는 빠르기(px/초)·
+/// 휠 한 칸·다시 걸으면 걷는 이에게 돌아오는 빠르기(1/초).
+pub const ATLAS_LOOK_SPEED: f32 = 180.0;
+pub const ATLAS_LOOK_WHEEL: f32 = 24.0;
+pub const ATLAS_LOOK_RETURN: f32 = 6.0;
+/// 포포가 지나온 길을 따라 뒤에 서는 거리(px).
+pub const ATLAS_POPO_GAP: f32 = 20.0;
+/// 떠내려가는 가지의 빠르기(px/s)와 한 번 흘러간 뒤 다음 가지까지 쉬는 시간(초).
+pub const ATLAS_DRIFT_SPEED: f32 = 14.0;
+pub const ATLAS_DRIFT_REST: f32 = 3.0;
+
+// ── 2장 언덕 잡몹(M4-3, `regions.md` 잡몹 표 · 0348) ──
+/// 풍뎅이의 앞(등껍질이 막는 쪽): 몸이 보는 쪽과 플레이어 쪽의 cos가 이보다 크면 앞 — 0.5 = 양옆 60°씩, 앞 120°.
+pub const BEETLE_FRONT_COS: f32 = 0.5;
+/// 받아치거나 벽에 박으면 뒤집혀 버둥대는 시간(초, 명세 2초)과 그동안 배에 받는 피해 배율.
+pub const BEETLE_FLIP: f32 = 2.0;
+pub const BEETLE_BELLY_MUL: i32 = 2;
+/// 작은 거미가 줄에 닿은 플레이어를 느끼는 거리(px). 줄 셋이 거미 둘레 이 안에 놓인다.
+pub const SPIDER_SENSE_R: f32 = 56.0;
+/// 물방개(M5-3): 잠겨 헤엄치는 빠르기(px/s — 땅의 걸음 `DIVING_BEETLE.speed`보다 훨씬 빠르다)와
+/// 잠긴 뒤 다시 솟을 수 있기까지(초 — 물에 들자마자 또 솟지 않게, 땅에서 물로 돌아가는 동안과 합쳐 한 번의 틈).
+pub const DIVER_SWIM_SPEED: f32 = 58.0;
+pub const DIVER_UNDER_MIN: f32 = 1.2;
+/// 물속의 물방개 위를 친 타가 닿는 덤 둘레(px, 물 위로 보이는 등보다 조금 넓게)와,
+/// 강타·솟구치기로 물을 쳐 끌어냈을 때 뒤집혀 버둥대는 시간(초 — 그 뒤 `rest`만큼 더 쉬고 물로 간다).
+pub const DIVER_SPLASH_R: f32 = 4.0;
+pub const DIVER_FLUSHED: f32 = 1.6;
+/// 거미 곁의 줄 자리(거미에서, px): 풀 사이에 걸린 세 매듭.
+pub const SPIDER_WEB_AT: [(f32, f32); 3] = [(-20.0, 2.0), (20.0, 2.0), (0.0, 18.0)];
+/// 호박벌이 꽃 둘레를 도는 반지름(px)·각속도(rad/s).
+pub const BEE_ORBIT_R: f32 = 18.0;
+pub const BEE_ORBIT_SPEED: f32 = 1.8;
+/// 돌진 끝에 꽃줄기에 박혀 어질어질한 시간(초, 명세 1.5초).
+pub const BEE_STUCK: f32 = 1.5;
+/// 꽃가루 구름: 반지름(px)·머무는 시간(초). 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 그린다.
+pub const POLLEN_R: f32 = 26.0;
+pub const POLLEN_TIME: f32 = 5.0;
+
+// ── 2장 수관 마을 잡몹(0385, `regions.md` 수관 마을 적 표) ──
+/// 송충이: 천장에 매달려 자는 높이(px, 그림만 — 실이 그 위로 화면 밖까지)·떨어지기 시작하는 거리(px)·떨어지는 시간(초).
+/// 떨어지는 동안은 안 맞고 안 아프다(`Enemy::arriving`) — 내려앉을 자리의 그림자가 커진다.
+pub const CATER_HANG: f32 = 34.0;
+pub const CATER_DROP_NEAR: f32 = 40.0;
+pub const CATER_DROP_TIME: f32 = 0.45;
+/// 말벌: 벽에 박은 침이 박혀 있는 시간(초 — 그동안 땅에 있다)과, 한 말벌이 찌른 뒤 다음 말벌이 겨누기까지의 틈(초, "셋이 번갈아").
+pub const WASP_STUCK: f32 = 1.4;
+pub const WASP_TURN_GAP: f32 = 0.5;
+/// 말벌 하나가 깨면 이 둘레(px)의 자는 말벌도 함께 깬다(한 무리).
+pub const WASP_RALLY: f32 = 96.0;
+/// 하늘소: 돌아서는 빠르기(rad/s — 느려서 옆·뒤로 돌아 들 수 있다), 뒤(약점)의 cos(몸이 보는 쪽과 친 자리 쪽이
+/// 이보다 작으면 뒤 — -0.3 = 뒤쪽 약 145°), 뒤에서 친 피해 배율, 머리로 민 플레이어의 밀림 빠르기
+/// (px/s — 마찰 `KNOCKBACK_FRICTION` 9로 약 48px = 3칸).
+pub const LONGHORN_TURN: f32 = 1.6;
+pub const LONGHORN_REAR_COS: f32 = -0.3;
+pub const LONGHORN_REAR_MUL: i32 = 2;
+pub const LONGHORN_SHOVE: f32 = 430.0;
+// --- 잊힌 정원 잡몹(0422, `regions.md` 4 "적") ---
+/// 민달팽이의 끈끈한 자국: 한 방울 반지름(px — 판정·그림), 남는 시간(초, 명세 "6초"), 방울 사이(px — 이만큼 기어가면 새 방울),
+/// 밟고 벗어난 뒤에도 발에 붙어 느린 시간(초 — 그물 `WEB_STICK`보다 짧게: 자국은 흔하고 얇다).
+pub const SLIME_R: f32 = 5.0;
+pub const SLIME_TIME: f32 = 6.0;
+pub const SLIME_GAP: f32 = 7.0;
+pub const SLIME_STICK: f32 = 0.35;
+/// 덩굴 덫: 닿는 둘레(px), 감겨 손을 못 쓰는 시간(초 — 흰 실 매듭 `wrap_mul`이 줄인다), 한 번 감은 뒤 다시 감기까지(초 — 그동안 걸어 나간다),
+/// 감을 때 덫 가운데로 끌어당기는 몫(0..1).
+pub const SNARE_R: f32 = 7.0;
+pub const SNARE_LOCK: f32 = 0.8;
+pub const SNARE_REARM: f32 = 2.2;
+pub const SNARE_PULL: f32 = 0.5;
+/// 덩굴 덫이 볕에서 다 서기까지·그늘에서 다 눕기까지(초): 눕기는 빠르게 — 가림막을 치면 곧 지나갈 수 있다(명세 "그늘이 되면 눕는다").
+pub const SNARE_RISE: f32 = 3.0;
+pub const SNARE_FALL: f32 = 0.8;
+/// 덫에 감기는 순간의 화면 흔들림.
+pub const SNARE_TRAUMA: f32 = 0.15;
+/// 사마귀: 첫 베기 뒤 둘째 베기 예고가 남는 몫(뒤쥐 `SHREW_REAIM`처럼 — 예고 0.56초의 절반 0.28초 + 첫 베기 0.12초 = 두 띠가
+/// 0.4초 사이, 명세), 둘째 베기 뒤 뒷걸음 빠르기(px/s)·시간(초)·뒷걸음 끝의 쉼(초), 뒷걸음하다 벽에 박힌 멈칫(초).
+pub const MANTIS_REAIM: f32 = 0.5;
+pub const MANTIS_BACK_SPEED: f32 = 150.0;
+pub const MANTIS_BACK_TIME: f32 = 0.32;
+pub const MANTIS_BACK_REST: f32 = 0.7;
+pub const MANTIS_WALL_STUN: f32 = 1.1;
+// --- 나루의 밤(0364) ---
+/// 밤의 어둠 짙기·플레이어 둘레 빛 반지름(px): 물길 굴(0.56·114)보다 조금 옅게 — 밤이지 굴이 아니다, 모닥불과 달빛.
+pub const NIGHT_DARK: f32 = 0.5;
+pub const NIGHT_R: f32 = 120.0;
+/// 밤의 그늘빛(어둠 지도를 채우는 색): 검정이 아니라 푸른 밤.
+pub const NIGHT_SHADE: (f32, f32, f32) = (0.012, 0.022, 0.075);
+/// 들판에서 밤이 오고 가는 데 걸리는 시간(초). 장면 속 밤은 `Step::Night`가 따로.
+pub const NIGHT_FADE: f32 = 2.5;
+// --- 윗마을의 방울(C-8, 0414) ---
+/// 나들이에서 길머리로 돌아와 방울이 울리기까지(초) — 건너오는 어둠이 걷힌 뒤에 들린다.
+pub const BELL_DELAY: f32 = 0.9;
+/// 친 방울이 흔들리다 멎기까지(초) · 흔들림 폭(px, 처음).
+pub const BELL_SWING: f32 = 1.4;
+pub const BELL_SWAY: f32 = 2.0;
+/// 떠내려가는 배(트인 강) 위의 밤 짙기 몫(0380): 달빛 — 흐르는 물·강가가 보여야 배가 가는 줄 안다.
+pub const DRIFT_MOON: f32 = 0.45;
+
+// ── 나루의 밤 둘째 토막: 떠내려가는 배(T4 — `docs/chapter-2/systems.md` T4 "12×6칸, 90초" · `regions.md` ferry "버팀 5", 0365) ──
+/// 배 위 짐의 버팀 칸(`regions.md` ferry ② "버팀 5").
+pub const BOAT_STURDY: u8 = 5;
+/// 섬에 닿기까지(T4 "90초"). 무리를 다 잡아도 배는 이 시간을 다 간다.
+pub const BOAT_TIME: f32 = 90.0;
+/// 물결: (몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 땅 위 지키기(45초에 셋)와 같은 숨 — 15~18초마다 하나, 통나무가 사이를 메운다.
+pub const BOAT_WAVES: [(f32, usize, usize); 5] = [
+    (0.0, 3, 1),
+    (16.0, 3, 1),
+    (34.0, 4, 2),
+    (52.0, 3, 1),
+    (70.0, 4, 2),
+];
+/// 첫 통나무는 싸움이 시작되고 이만큼 뒤(첫 물결을 먼저 보게).
+pub const LOG_FIRST: f32 = 7.0;
+/// 통나무 사이(초). 땅 위 위험물(돌·덤불)처럼 "늘 하나는 눈에" — 예고 + 지나가기 ≈ 3초, 그 두 배 남짓.
+pub const LOG_EVERY: f32 = 6.5;
+/// 예고 띠(흐르는 쪽 가장자리에서 배를 가로질러): 이 시간 동안 차고 `TELE_FULL_HOLD` 남긴 채 다 찬다(0327).
+pub const LOG_WARN: f32 = 1.4;
+/// 통나무가 배를 가로지르는 빠르기(px/s): 배 너비 192px을 1.3초 남짓.
+pub const LOG_SPEED: f32 = 150.0;
+/// 통나무 몸의 반 길이(가로)·반 두께(세로). 맞기 판정은 몸 네모 + 몸 반지름.
+pub const LOG_HALF_LEN: f32 = 14.0;
+pub const LOG_HALF_THICK: f32 = 5.0;
+/// 통나무에 맞으면 흐르는 쪽(서쪽)으로 밀린다.
+pub const LOG_KNOCK: f32 = 170.0;
+/// 통나무가 적을 치는 피해·밀림·멈칫(돌과 같은 꼴 — 무리를 통나무 줄로 끄는 수).
+pub const LOG_ENEMY_DAMAGE: i32 = 2;
+pub const LOG_ENEMY_KNOCK: f32 = 160.0;
+pub const LOG_ENEMY_STUN: f32 = 0.6;
+/// 통나무 줄은 짐 가운데에서 이만큼 넘게 떨어진 가로줄만(짐을 치지 않는다 — 짐 바로 위아래 줄은 들어간다:
+/// 짐을 파헤치는 털기가 통나무에 쓸리는 수, 0365).
+pub const LOG_CARGO_CLEAR: f32 = 12.0;
+/// 섬에 닿기 이만큼 전부터는 새 통나무가 오지 않는다(닿는 장면이 깨끗하게).
+pub const LOG_QUIET_END: f32 = 4.0;
+
+// ── 수관 마을 새 승강대: 오르는 바구니(T4 — `docs/chapter-2/systems.md` T4 "8×6칸, 60초" · `regions.md` lift "말벌 떼 물결 둘", 0411) ──
+/// 수수가 감는 줄의 버팀(C-6 "줄을 둘로 걸어. 하나가 가면 하나가 잡게" — 두 줄 + 잡아 주는 줄).
+pub const LIFT_STURDY: u8 = 3;
+/// 꼭대기에 닿기까지(T4 "60초"). 무리를 다 잡아도 바구니는 이 시간을 다 오른다.
+pub const LIFT_TIME: f32 = 60.0;
+/// 물결 둘(`regions.md` "말벌 떼 물결 둘"): (몇 초 뒤, 몇 마리, 그 가운데 털기 몇). 털기는 곁가지에서 실을 타고 떨어지는
+/// 송충이(줄을 갉는다), 나머지는 말벌. 배(15~18초마다)보다 성기고 크다 — 사이는 곁가지가 메운다.
+pub const LIFT_WAVES: [(f32, usize, usize); 2] = [(0.0, 4, 1), (26.0, 5, 2)];
+/// 둘레가 흘러내리는 빠르기(px/s, 그림만): 바구니가 오르는 빠르기.
+pub const LIFT_RISE: f32 = 36.0;
+/// 첫 곁가지는 싸움이 시작되고 이만큼 뒤(첫 물결을 먼저 보게).
+pub const TWIG_FIRST: f32 = 6.0;
+/// 곁가지 사이(초). 배의 통나무(6.5초)보다 조금 잦다 — 바구니가 작아 한 번에 쓸리는 길이 짧다.
+pub const TWIG_EVERY: f32 = 5.0;
+/// 예고 띠(위 가장자리에서 바구니를 세로로): 통나무와 같은 숨(`LOG_WARN`).
+pub const TWIG_WARN: f32 = LOG_WARN;
+/// 곁가지가 바구니를 쓸고 내려가는 빠르기(px/s): 바구니 높이 96px을 0.7초 남짓.
+pub const TWIG_SPEED: f32 = 130.0;
+/// 곁가지 몸의 반 너비(가로)·반 두께(세로). 맞기 판정은 몸 네모 + 몸 반지름.
+pub const TWIG_HALF_W: f32 = 12.0;
+pub const TWIG_HALF_H: f32 = 5.0;
+/// 곁가지에 맞으면 아래로 밀린다(바구니 가장자리 쪽 — 떨어져도 다치지 않고 올라온다).
+pub const TWIG_KNOCK: f32 = 150.0;
+/// 수수가 앉은 세로줄은 곁가지가 오지 않는다(줄을 감는 자리).
+pub const TWIG_SUSU_CLEAR: f32 = 10.0;
+/// 꼭대기에 닿기 이만큼 전부터는 새 곁가지가 오지 않는다.
+pub const TWIG_QUIET_END: f32 = 4.0;
+
+// 수위(0370, `systems.md` S5 "물목을 치면 그 묶음이 2초에 걸쳐 바뀐다 … 바뀌기 전에 물결이 인다").
+/// 물목을 친 뒤 묶음이 다 바뀌기까지(초).
+pub const SLUICE_TURN: f32 = 2.0;
+/// 그 가운데 처음 이만큼은 물결만 인다(예고) — 그 뒤 물이 오르내린다. 차오르는 묶음은 이때부터 막는다.
+pub const SLUICE_WARN: f32 = 0.5;
+/// 물목 빗장의 맞는 반지름(px)과 몸으로 막는 네모 반 너비.
+pub const LATCH_R: f32 = 8.0;
+pub const LATCH_HALF: (f32, f32) = (9.0, 3.0);
+/// 차오르는 물에서 밀려나 설 마른 칸을 찾는 거리(칸).
+pub const SLUICE_PUSH_CELLS: i32 = 6;
+
+// 볕과 자람(0415, `systems.md` S5 "볕과 자람" — 잊힌 정원).
+/// 볕 든 덩굴씨가 다 자라기까지·그늘의 덩굴이 다 시들기까지(초). 길은 다 자란 뒤부터 다 시들 때까지 밟히고,
+/// 벽은 다 자란 뒤부터 다 시들 때까지 막는다 — 그늘이 지고도 4초는 건널 수 있다.
+pub const VINE_GROW: f32 = 4.0;
+pub const VINE_WITHER: f32 = 4.0;
+/// 펴진 가림막이 그늘을 드리우는 칸(가림막 칸에서 가로 `.0`..=`.1`, 세로 `.2`..=`.3` — 해가 왼쪽 위라 오른쪽 아래로).
+pub const SCREEN_SHADE: (i32, i32, i32, i32) = (0, 2, 1, 3);
+/// 가림막을 접고 펴는 몸짓(초, 그림).
+pub const SCREEN_TURN: f32 = 0.35;
+/// 가림막의 맞는 반지름(px)과 기둥 발이 막는 네모 반 너비.
+pub const SCREEN_R: f32 = 9.0;
+pub const SCREEN_HALF: (f32, f32) = (10.0, 3.0);
+
+// 나루의 밤 셋째 토막 — 섬의 솟는 구멍(0366, `regions.md` `ferry` ③ "물이 솟는 구멍 셋을 쳐서 막는다(버티기, 다 막으면 끝)").
+/// 구멍 하나를 막는 데 드는 흙(타 하나 = 1, 강타·솟구치기·드릴·여는 타 = 2). 평타 이음 셋이면 한 구멍 — 한 번 다가가 다 메운다.
+pub const SEEP_FILL: u8 = 3;
+/// 구멍의 맞는 둘레(타의 모양이 이 원에 닿으면 메운다).
+pub const SEEP_HOLE_R: f32 = 7.0;
+/// 섬에 들어 이만큼 가까워지면 구멍이 열린다(섬에 내린 자리에서 다 닿는다).
+pub const SEEP_START_R: f32 = 96.0;
+/// 구멍마다 물것이 솟는 첫 때와 사이(구멍 차례마다 `SEEP_SPAWN_STAGGER`씩 늦게) — 막을수록 덜 온다(끝이 있는 솟음, KB room-variety).
+pub const SEEP_SPAWN_FIRST: f32 = 3.0;
+pub const SEEP_SPAWN_EVERY: f32 = 7.0;
+pub const SEEP_SPAWN_STAGGER: f32 = 2.3;
+/// 구멍에서 솟은 것이 한꺼번에 이만큼 넘게 살아 있으면 더 솟지 않는다.
+pub const SEEP_MAX_FOES: usize = 4;
+/// 물기둥: 열린 구멍은 이만큼마다 솟구친다 — `SEEP_GUSH_WARN` 동안 둘레가 차오르고(원판 + X = 피한다, 0187), 다 차면
+/// `SEEP_GUSH_R` 안을 친다(피해 1, 밀림). 구멍마다 `SEEP_GUSH_STAGGER`씩 어긋나 셋이 한꺼번에 솟지 않는다.
+pub const SEEP_GUSH_EVERY: f32 = 4.8;
+pub const SEEP_GUSH_WARN: f32 = 1.1;
+pub const SEEP_GUSH_STAGGER: f32 = 1.6;
+pub const SEEP_GUSH_R: f32 = 20.0;
+pub const SEEP_GUSH_KNOCK: f32 = 150.0;
+/// 물기둥이 서 있는 시간(그림).
+pub const SEEP_GUSH_SHOW: f32 = 0.45;
+
+// ── 장대로 모는 나룻배(T5, 0367) ──
+/// 배의 빠르기: 걷기의 0.8배(명세 T5).
+pub const BOAT_SPEED: f32 = PLAYER_SPEED * 0.8;
+/// 누른 쪽으로 붙는 빠르기(1/초): 작을수록 미끄러진다. 4면 ¼초쯤에 거의 붙는다 — "조금 미끄러진다".
+pub const BOAT_GRIP: f32 = 4.0;
+/// 물살이 배를 미는 빠르기(px/초): 걷는 이를 미는 물살(`STREAM_PUSH`)의 0.7 — 거슬러 오를 수는 있되 느리게.
+pub const BOAT_CURRENT: f32 = STREAM_PUSH * 0.7;
+/// 배 몸의 반 너비·반 높이(px): 그림(2칸 너비)보다 조금 좁게 — 2칸 물길을 지난다.
+pub const BOAT_HALF: (f32, f32) = (13.0, 6.0);
+/// 기슭에 부딪으면 되튀는 몫·부딪힘으로 치는 빠르기.
+pub const BOAT_BOUNCE: f32 = 0.25;
+pub const BOAT_BUMP: f32 = 30.0;
+/// 배 댈 곳에 이만큼 다가가면 내릴 수 있다(px).
+pub const DOCK_REACH: f32 = 26.0;
+/// 배 곁 이만큼이면 탈 수 있다(px) — 내린 땅에서 배까지(두 칸)보다 넉넉히.
+pub const BOARD_REACH: f32 = 40.0;
+/// 줄을 당겨 부른 배(미루의 배웅, 0472): 오는 빠르기(px/초)·이만큼 앞에서부터 온다(px — 그보다 먼 길은 건너뛴다).
+pub const BOAT_CALL_SPEED: f32 = 150.0;
+pub const BOAT_CALL_FAR: f32 = 210.0;

@@ -50,6 +50,38 @@ pub enum Illust {
     MemFirstSprout,
     /// 실의 기억 6: 실이 물든 날 — 늙은 큰 나무의 뿌리를 꽉 붙잡은 할매, 흰 실이 뿌리 쪽으로 보라로 물든다.
     MemDyedThread,
+    /// 2장 프롤로그 P-5(0339): 언덕 마루에서 돌아본 큰 나무 — 손바닥만 한 큰 나무, 등짐 진 포포와 Naïl의 뒷모습.
+    /// 2장 앨범은 아직 정하지 않아 `ALL`이 아니라 `LOADED`에만.
+    RidgeTree,
+    /// 2장 H-6: 제 둥지를 부리로 푸는 황새 두두(0339). 그리는 곳은 M4 `stork` 끝 — 지금은 `LOADED`에만.
+    StorkNest,
+    /// 2장 W-7(물가 숲 `beaver` 끝): 물문 앞의 수달과 비버 — 다루가 둑에 문을 갉고, 콩이가 물목을 몸으로 막고,
+    /// 미루가 판자를 나르고, 새끼 셋이 본다. 그리는 곳은 M5 `beaver` 끝 — 지금은 `LOADED`에만.
+    WaterGate,
+    /// 2장 G-1(잊힌 정원 `trail` 첫머리, 0416): 풀에 묻힌 돌담 — 언덕의 풀·물가의 부들·수관의 덩굴이 뒤섞여 자라고, 담 밑에
+    /// 빈 흙 자리 셋. 사람은 없다(대화는 그림 위에서). 그리는 곳은 M7 `trail` — 지금은 `LOADED`에만.
+    GardenBuried,
+    /// 2장 B-8(바람 너머 `bridge` 끝, 0444): 줄다리 위의 황새 — 고개 너머 들판과 연기 한 줄, 다리 위를 지나는 두두의 날개
+    /// 그림자. 다리 위에 사람은 없다(대화는 그림 위에서).
+    BeyondBridge,
+    /// 2장 B-2(바람 너머 `caught` 첫머리, 0486): 줄에 걸린 것들 — 바위 사이 줄에 씨앗·깃털·마른 잎이 주렁주렁, 그 사이에
+    /// 줄에 감긴 작은 몸 셋. 첫 해설 한 줄만 그림 위에서, 여행자의 첫 말 전에 월드로.
+    BeyondCaught,
+    /// 2장 E-2 끝(맺음의 첫째 답 「아직 가 보지 못한 곳이 많잖아」, 0488): 다 자란 지도 — 나무 탁자 위에 펼친 포포의 손 지도,
+    /// 마을에서 바람 고개까지 다 그려졌고 오른쪽 가장자리의 빈 종이에 작은 바람 한 줄과 꽃씨 하나.
+    BeyondMap,
+    /// 2장 E-2 끝(맺음의 둘째 답 「일단 집에. 다들 기다려」, 0490): 등불이 켜지는 마을 — 해 진 뒤 큰 나무 둘레의 둔덕 집들,
+    /// 나무 가까운 등불부터 하나씩 켜지고 먼 둘은 아직 꺼져 있다. 오른쪽 길머리 문 너머에 손을 흔드는 작은 그림자 하나.
+    EndingLanterns,
+    /// 2장 E-2 끝(맺음의 셋째 답 「포포가 가고 싶은 데로」, 0490): 빈 종이의 첫 선 — 큰 나무 뿌리 사이, 등불 곁에서 포포가
+    /// 빈 종이에 첫 선을 긋고 Naïl이 곁에서 들여다본다. 뿌리 곁에 새싹 하나.
+    EndingFirstLine,
+    /// 2장 C-7(수관 마을 `lift` 끝, 0484): 꼭대기에서 내려다본 숲 — 언덕이 저기, 물빛이 저기, 숲 한가운데 빛깔이 다른
+    /// 둥근 터. 사람은 없다(대화는 그림 위에서), 구석에 까치 둥지 한 귀퉁이.
+    CanopyTop,
+    /// 2장 G-5(잊힌 정원 `handover`, 0485): 참나무 가지 위에서 한 날개로 자리를 부르는 토리와, 뿌리에 앉아 지도판에 받아
+    /// 적는 라미. 지는 볕, 흩어진 쪽지.
+    GardenHandover,
 }
 
 /// 그림 위에 떠다니는 것.
@@ -94,7 +126,7 @@ impl Illust {
     ];
 
     /// 불러오는 그림 전부(앨범 일러스트 칸 `ALL` + 실의 기억 그림). 텍스처는 이 순서로 둔다.
-    pub const LOADED: [Illust; 18] = [
+    pub const LOADED: [Illust; 29] = [
         Illust::GreatTree,
         Illust::MotherBurrow,
         Illust::BoriFreed,
@@ -113,6 +145,17 @@ impl Illust {
         Illust::MemAlone,
         Illust::MemFirstSprout,
         Illust::MemDyedThread,
+        Illust::RidgeTree,
+        Illust::StorkNest,
+        Illust::WaterGate,
+        Illust::GardenBuried,
+        Illust::BeyondBridge,
+        Illust::CanopyTop,
+        Illust::GardenHandover,
+        Illust::BeyondCaught,
+        Illust::BeyondMap,
+        Illust::EndingLanterns,
+        Illust::EndingFirstLine,
     ];
 
     /// 텍스처 칸 번호(`LOADED` 순서).
@@ -159,6 +202,17 @@ impl Illust {
             Illust::MemAlone => ("mem_alone", still, 1.0, Fx::Spores),
             Illust::MemFirstSprout => ("mem_first_sprout", still, 1.0, Fx::Sparkles),
             Illust::MemDyedThread => ("mem_dyed_thread", still, 1.0, Fx::Leaves),
+            Illust::RidgeTree => ("ridge_tree", still, 1.0, Fx::Leaves),
+            Illust::StorkNest => ("stork_nest", still, 1.0, Fx::Leaves),
+            Illust::WaterGate => ("water_gate", still, 1.0, Fx::Leaves),
+            Illust::GardenBuried => ("garden_buried", still, 1.0, Fx::Spores),
+            Illust::BeyondBridge => ("beyond_bridge", still, 1.0, Fx::Leaves),
+            Illust::CanopyTop => ("canopy_top", still, 1.0, Fx::Leaves),
+            Illust::GardenHandover => ("garden_handover", still, 1.0, Fx::Leaves),
+            Illust::BeyondCaught => ("beyond_caught", still, 1.0, Fx::Leaves),
+            Illust::BeyondMap => ("beyond_map", still, 1.0, Fx::Dust),
+            Illust::EndingLanterns => ("ending_lanterns", still, 1.0, Fx::Spores),
+            Illust::EndingFirstLine => ("ending_first_line", still, 1.0, Fx::Spores),
         };
         Spec {
             file,

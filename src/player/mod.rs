@@ -22,6 +22,7 @@ mod attack;
 mod burrow;
 mod doto;
 mod kongi;
+mod ledge;
 mod momo;
 mod run;
 
@@ -93,6 +94,14 @@ pub enum State {
         dir: Vec2,
         dist: f32,
         thrown: bool,
+    },
+    /// 턱에서 뛰어내리기(2장 T2, `ledge.rs`): 위 단의 끝에서 옆면(벽)을 넘어 아래 단으로. 이 동안 벽을 보지 않고 안 맞는다.
+    /// `slam` = 뛰어내려 찍기(턱 쪽으로 누른 채 공격) — 내려앉으며 둘레를 친다.
+    Drop {
+        time: f32,
+        from: Vec2,
+        to: Vec2,
+        slam: bool,
     },
     /// 모모의 이어 뛰기(특기): 남은 뛰기 수, 이번 뛰기 시간·방향. 착지마다 둘레에 피해.
     Chain {
@@ -177,6 +186,8 @@ pub enum Event {
     /// 회피의 밀치기(0214): 모모 깡충 착지·도토 뒤로 뛰기 도약.
     Shove,
     /// 멀리뛰기 착지(0209). `stomp` = 모모의 밟기(둘레 `jump_stomp_radius`).
+    /// 턱에서 뛰어내려 내려앉았다(쿵 소리·작은 흔들림 — 착지 흙먼지는 `JumpLand`가 같이).
+    LedgeLand,
     JumpLand {
         stomp: bool,
     },
@@ -206,6 +217,8 @@ pub struct Player {
     pub sp: f32,
     pub invuln: f32,
     pub flash: f32,
+    /// 턱에서 내려앉은 뒤 몸이 눌리는 남은 시간(그리기만, `LEDGE_LAND_SQUASH`).
+    pub land_squash: f32,
     /// 마지막 피해가 몸을 밀친 피해였나(맞은 자세는 그때만). 독구름처럼 스며드는 피해는 false(0264).
     pub knocked: bool,
     pub state: State,
@@ -235,11 +248,19 @@ pub struct Player {
     pub targets: Vec<Vec2>,
     /// 흰 실 그물(0165)에 걸려 있다: 월드가 틱마다 정한다. 걷는 속도 `WEB_SLOW`배.
     pub slow: bool,
+    /// 2장 큰 풀 안(`wild::Grass`): 걷기가 `GRASS_SLOW`배. 월드가 플레이어 틱 전에 넣는다.
+    pub wade: bool,
     /// 그물에서 벗어난 뒤 발에 붙은 실이 남은 시간(0346, `WEB_STICK`).
     pub web_stick: f32,
+    /// 줄지기 거미의 줄에 발이 묶여 남은 시간(0434, `ROPE_BIND`): 걷지도 피하지도 못하고 휘두르기·받아치기만 — 특기로 끊는다.
+    pub bound: f32,
     /// 받아칠 위협이 가까이 있다(0189): 월드가 틱마다 정한다. 그러면 창 전에 눌러 둔 타도 박자를 기다리지 않는다
     /// (박자 스냅이 받아치기를 늦추면 안 된다).
     pub threat: bool,
+    /// 지금 자리에서 누르는 쪽으로 뛰어내릴 턱(2장 T2): `update`가 방에서 읽는다.
+    ledge: Option<crate::heights::Drop>,
+    /// 턱 쪽으로 누르고 있은 시간(`LEDGE_HOLD`가 차면 뛰어내린다).
+    ledge_hold: f32,
     /// 시동 중 겨눈 적(그리기용 표시). 없으면 입력 방향 그대로.
     pub drill_lock: Option<Vec2>,
     /// 콤보 표. 무기·캐릭터에 따라 바뀐다(moveset.rs).
@@ -314,6 +335,7 @@ impl Player {
             sp: 0.0,
             invuln: 0.0,
             flash: 0.0,
+            land_squash: 0.0,
             knocked: false,
             state: State::Free,
             burrow_cd: 0.0,
@@ -330,8 +352,12 @@ impl Player {
             spawns: Vec::new(),
             targets: Vec::new(),
             slow: false,
+            wade: false,
             web_stick: 0.0,
+            bound: 0.0,
             threat: false,
+            ledge: None,
+            ledge_hold: 0.0,
             drill_lock: None,
             moveset: &moveset::CLAWS,
             face_left: false,
@@ -375,7 +401,14 @@ impl Player {
     /// 큰 나무 "가벼운 발"(0246)이 곱해진다.
     fn speed(&self) -> f32 {
         let base = crate::lab::tun(crate::lab::K::PLAYER_SPEED) * self.stats.speed;
-        if self.slow {
+        let base = if self.wade {
+            base * t::GRASS_SLOW
+        } else {
+            base
+        };
+        if self.bound > 0.0 {
+            0.0
+        } else if self.slow {
             base * t::WEB_SLOW
         } else {
             base
@@ -437,6 +470,7 @@ impl Player {
                     | State::Leap { .. }
                     | State::Chain { .. }
                     | State::Jump { .. }
+                    | State::Drop { .. }
                     | State::Curl { .. }
                     | State::Roll { .. }
             )
@@ -450,6 +484,7 @@ impl Player {
             State::Leap { time, .. } => (time, t::BACKLEAP_TIME, t::BACKLEAP_HEIGHT),
             State::Chain { time, .. } => (time, t::CHAIN_HOP_TIME, t::CHAIN_HOP_HEIGHT),
             State::Jump { time, .. } => (time, t::JUMP_TIME, t::JUMP_HEIGHT),
+            State::Drop { time, .. } => return ledge::drop_height(time),
             _ => return 0.0,
         };
         let k = (time / dur).clamp(0.0, 1.0);
@@ -463,6 +498,10 @@ impl Player {
 
     /// 회피 시작(캐릭터마다): 굴파기 / 깡충 / 뒤로 뛰기.
     fn start_dodge(&mut self, move_dir: Vec2) {
+        // 발이 묶인 동안은 피하지 못한다(0434) — 눌러 둔 회피는 풀린 뒤에 나간다.
+        if self.bound > 0.0 {
+            return;
+        }
         match self.kit.def().dodge {
             crate::characters::Dodge::Hop => self.start_hop(move_dir),
             crate::characters::Dodge::Burrow => self.start_burrow(),
@@ -473,6 +512,8 @@ impl Player {
 
     /// 특기 시작(캐릭터마다): 드릴 / 이어 뛰기 / 도토리 묻기.
     fn start_special(&mut self, move_dir: Vec2) {
+        // 특기는 묶인 줄을 끊고 나간다(0434 — 덩굴 덫처럼).
+        self.bound = 0.0;
         self.special_buf = 0.0;
         self.special_sp = 0.0;
         match self.kit.def().special {
@@ -827,6 +868,9 @@ impl Player {
         let a = c.a;
         let dt = c.dt;
         let move_dir = c.move_dir;
+        if self.ledge_step(c) {
+            return None;
+        }
         if self.special_ready() {
             self.start_special(move_dir);
         } else if self.dodge_buf > 0.0 && self.burrow_cd <= 0.0 {
@@ -923,11 +967,13 @@ impl Player {
 
         self.invuln = (self.invuln - dt).max(0.0);
         self.flash = (self.flash - dt).max(0.0);
+        self.land_squash = (self.land_squash - dt).max(0.0);
         self.combo_timer = (self.combo_timer - dt).max(0.0);
         self.burrow_cd = (self.burrow_cd - dt).max(0.0);
         self.item_cd = (self.item_cd - dt).max(0.0);
         self.parry_cd = (self.parry_cd - dt).max(0.0);
         self.no_attack = (self.no_attack - dt).max(0.0);
+        self.bound = (self.bound - dt).max(0.0);
         self.earth_claw = (self.earth_claw - dt).max(0.0);
         self.guard = (self.guard - dt).max(0.0);
         self.swing_age += dt;
@@ -948,6 +994,12 @@ impl Player {
         }
 
         let move_dir = a.move_dir;
+        // 줄지기 거미의 줄에 발이 묶이면(0434) 턱에서도 뛰어내리지 못한다.
+        self.ledge = if self.bound > 0.0 {
+            None
+        } else {
+            room.drop_toward(self.pos, move_dir)
+        };
         if move_dir != Vec2::ZERO
             && !matches!(self.state, State::Attack { .. } | State::Heavy { .. })
         {
@@ -990,6 +1042,12 @@ impl Player {
             } => strike = self.tick_drill(&c, time, dir, aim, next_hit),
             State::Recover { time } => strike = self.tick_recover(&c, time),
             State::Eat { item, time } => strike = self.tick_eat(&c, item, time),
+            State::Drop {
+                time,
+                from,
+                to,
+                slam,
+            } => strike = self.tick_drop(&c, time, from, to, slam),
             State::Curl { time } => strike = self.tick_curl(&c, time),
             State::Roll { time, dir, left } => strike = self.tick_roll(&c, time, dir, left),
         }
@@ -1007,8 +1065,10 @@ impl Player {
         self.pos += self.vel * dt;
         combat::apply_friction(&mut self.vel, dt);
         let r = self.radius();
+        // 뛰어내리는 동안은 옆면(벽)을 넘어간다 — 내려앉은 뒤에만 벽을 본다.
         let before = self.pos;
-        let bumped = room.sweep_circle(from, &mut self.pos, r);
+        let bumped =
+            !matches!(self.state, State::Drop { .. }) && room.sweep_circle(from, &mut self.pos, r);
         if bumped {
             self.roll_wall(self.pos - before);
         }
@@ -1035,6 +1095,7 @@ impl Player {
                     shake: t::DRILL_WALL_SHAKE,
                     finisher: false,
                     poison: 0.0,
+                    burr: 0.0,
                     crush: false,
                     src: 0,
                 });

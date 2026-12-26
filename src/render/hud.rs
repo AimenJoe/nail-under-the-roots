@@ -18,24 +18,71 @@ fn top_center_drop(left_end: f32, nw: f32) -> f32 {
 }
 
 pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
-    let Some(b) = w.enemies.iter().find(|e| e.is_boss() && !e.asleep) else {
-        return;
-    };
-    let name = crate::i18n::tr(b.sp().name);
+    // 까치 내외(0409): 둘이 한 싸움 — 이름은 "마리와 모리", 막대는 둘(서 = 마리, 동 = 모리), 물러난 쪽은 빈 막대로 남는다.
+    let duo: Vec<&crate::enemy::Enemy> = w
+        .enemies
+        .iter()
+        .filter(|e| {
+            e.alive
+                && !e.asleep
+                && matches!(e.kind, crate::enemy::Kind::Mari | crate::enemy::Kind::Mori)
+        })
+        .collect();
+    let (name, bosses): (&str, Vec<&crate::enemy::Enemy>) =
+        if duo.len() == 2 && duo.iter().any(|e| !e.spent) {
+            let mut d = duo;
+            d.sort_by_key(|e| e.kind != crate::enemy::Kind::Mari);
+            (crate::i18n::s().name_magpies, d)
+        } else {
+            let Some(b) = w
+                .enemies
+                .iter()
+                .find(|e| e.is_boss() && !e.asleep && !e.spent)
+            else {
+                return;
+            };
+            // 꿈은 이긴 뒤에 꾼다 — 고르기 창에서 고른 이름 그대로(황새 = 두두).
+            let name = if w.dream {
+                crate::species::known_name(b.kind)
+            } else {
+                b.sp().name
+            };
+            (crate::i18n::tr(name), vec![b])
+        };
     let nw = ui.text_w(name, crate::ui::FONT_PX) + 10.0;
     let dy = top_center_drop(left_end, nw);
-    let bar = Rect::new(90.0, dy + 4.0 + crate::ui::FONT_PX + 4.0, 140.0, 4.0);
     ui.rect(
         Rect::new(160.0 - nw / 2.0, dy + 2.0, nw, crate::ui::FONT_PX + 3.0),
         Color::new(0.07, 0.05, 0.09, 0.75),
     );
     ui.text_center(name, 160.0, dy + 3.0, crate::ui::FONT_PX, crate::ui::ACCENT);
+    let n = bosses.len() as f32;
+    let gap = 6.0;
+    let bw = ((140.0 - gap * (n - 1.0)) / n).floor();
+    for (i, b) in bosses.iter().enumerate() {
+        let bar = Rect::new(
+            90.0 + i as f32 * (bw + gap),
+            dy + 4.0 + crate::ui::FONT_PX + 4.0,
+            bw,
+            4.0,
+        );
+        draw_one_boss_bar(ui, b, bar, bosses.len() == 1);
+    }
+}
+
+/// 보스 막대 하나. `notch`면 반 자리 눈금(여기 아래에서 2단계로 깨어난다) — 까치 내외는 반이 아니라 짝이 물러날 때 깨어나
+/// 눈금이 없다(0409).
+fn draw_one_boss_bar(ui: &Ui, b: &crate::enemy::Enemy, bar: Rect, notch: bool) {
     ui.rect(
         Rect::new(bar.x - 1.0, bar.y - 1.0, bar.w + 2.0, bar.h + 2.0),
         OUTLINE,
     );
     ui.rect(bar, Color::new(0.20, 0.10, 0.14, 1.0));
-    let k = (b.hp.max(0) as f32 / b.max_hp.max(1) as f32).clamp(0.0, 1.0);
+    let k = if b.spent {
+        0.0
+    } else {
+        (b.hp.max(0) as f32 / b.max_hp.max(1) as f32).clamp(0.0, 1.0)
+    };
     // 2단계(0233): 깨어나면 막대가 짙은 붉은 보라로 숨 쉰다.
     let (fill, top) = if b.roused {
         let p = 0.5 + 0.5 * (get_time() as f32 * 6.0).sin();
@@ -51,8 +98,7 @@ pub(super) fn draw_boss_bar(ui: &Ui, w: &World, left_end: f32) {
     };
     ui.rect(Rect::new(bar.x, bar.y, (bar.w * k).round(), bar.h), fill);
     ui.rect(Rect::new(bar.x, bar.y, (bar.w * k).round(), 1.0), top);
-    // 반 자리 눈금: 여기 아래에서 보스가 2단계로 깨어난다.
-    if !b.roused {
+    if notch && !b.roused {
         ui.rect(
             Rect::new((bar.x + bar.w / 2.0).round(), bar.y - 1.0, 1.0, bar.h + 2.0),
             OUTLINE,
@@ -183,6 +229,134 @@ pub(super) fn draw_deep_bar(ui: &Ui, w: &World, left_end: f32) {
 
 /// 퀵 슬롯(왼쪽 아래): 산딸기·지렁이 두 칸, 고른 칸은 테두리 강조, 개수, 먹기 키 안내.
 /// HUD 바탕판(0091): 풀밭·흙 위에서도 HUD가 묻히지 않게 반투명 어두운 판 + 어두운 테두리.
+/// 화면 밖 월드 자리 `at`을 가리키는 가장자리 표시의 자리와 쪽(UI 칸 좌표). 화면 안이면 `None`.
+/// 화면 가운데에서 그쪽으로 나가는 선이 안쪽 테두리와 만나는 점.
+fn edge_point(w: &World, at: Vec2) -> Option<(Vec2, Vec2)> {
+    let m = crate::view::margin();
+    let v = at - w.adv.cam - m;
+    // 보이는 시야(UI 칸 좌표, 0325 — 넓은 화면이면 320×180 칸 밖도 보인다).
+    let (vw, vh) = (crate::view::w(), crate::view::h());
+    let inside = Rect::new(-m.x - 8.0, -m.y - 8.0, vw + 16.0, vh + 16.0);
+    if inside.contains(v) {
+        return None;
+    }
+    let c = vec2(t::VIEW_W / 2.0, t::VIEW_H / 2.0 + 4.0);
+    let d = v - c;
+    let bounds = Rect::new(-m.x + 14.0, -m.y + 18.0, vw - 28.0, vh - 40.0);
+    let kx = if d.x.abs() < 1e-3 {
+        f32::MAX
+    } else if d.x > 0.0 {
+        (bounds.right() - c.x) / d.x
+    } else {
+        (bounds.x - c.x) / d.x
+    };
+    let ky = if d.y.abs() < 1e-3 {
+        f32::MAX
+    } else if d.y > 0.0 {
+        (bounds.bottom() - c.y) / d.y
+    } else {
+        (bounds.y - c.y) / d.y
+    };
+    let k = kx.min(ky).min(1.0);
+    Some(((c + d * k).round(), d.normalize_or(vec2(1.0, 0.0))))
+}
+
+/// 2장 지키기(S4): 털기가 파헤치는데 지킬 것이 화면 밖이면 가장자리에 무리 표시와 그쪽 화살(예고 빛깔로 깜박).
+pub(super) fn draw_guard_mark(ui: &Ui, w: &World) {
+    let Some(g) = w.guard.as_ref() else { return };
+    if super::wild::guard_dig(w).is_none() {
+        return;
+    }
+    let Some((p, dir)) = edge_point(w, g.at) else {
+        return;
+    };
+    let pulse = 0.55 + 0.45 * (w.time * 8.0).sin();
+    ui.rect(
+        Rect::new(p.x - 6.0, p.y - 5.0, 12.0, 10.0),
+        Color::new(0.07, 0.05, 0.09, 0.7),
+    );
+    herd_icon(ui, p);
+    let tip = p + dir * 12.0;
+    let n = vec2(-dir.y, dir.x);
+    let col = Color::new(1.0, 0.42, 0.38, pulse);
+    ui.tri(tip, p + dir * 6.0 + n * 4.0, p + dir * 6.0 - n * 4.0, col);
+}
+
+/// 작은 무리 그림(HUD): 벌레 하나 — `render/wild.rs draw_guard`의 한 마리와 같은 꼴.
+fn herd_icon(ui: &Ui, c: Vec2) {
+    let edge = Color::new(0.24, 0.40, 0.20, 1.0);
+    ui.rect(Rect::new(c.x - 3.0, c.y - 2.0, 6.0, 4.0), edge);
+    ui.rect(Rect::new(c.x - 2.0, c.y - 3.0, 4.0, 6.0), edge);
+    ui.rect(
+        Rect::new(c.x - 2.0, c.y - 2.0, 4.0, 4.0),
+        Color::new(0.70, 0.86, 0.50, 1.0),
+    );
+    ui.rect(
+        Rect::new(c.x + 1.0, c.y - 1.0, 1.0, 1.0),
+        Color::new(0.10, 0.08, 0.10, 1.0),
+    );
+}
+
+/// 2장 지키기(S4)의 위쪽 표시(싸움 띠 자리): 무리 그림 + 버팀 칸(남은 것은 무리, 털린 것은 빈 테) + 남은 시간 막대.
+/// 글은 없다 — 판정(◆2)에서 "글 없이 읽히나"를 본다.
+pub(super) fn draw_guard_bar(ui: &Ui, w: &World, left_end: f32) {
+    let Some(g) = w.guard.as_ref().filter(|g| g.live()) else {
+        return;
+    };
+    let gap = 10.0;
+    let nw = g.max as f32 * gap + 8.0;
+    let dy = top_center_drop(left_end, nw);
+    let x0 = 160.0 - nw / 2.0;
+    let plate = Rect::new(x0, dy + 2.0, nw, 18.0);
+    let ui = &ui.faded(near_fade(ui, plate));
+    ui.rect(plate, Color::new(0.07, 0.05, 0.09, 0.75));
+    let shake = if g.shaken < 0.4 {
+        ((w.time * 40.0).sin() * 1.5).round()
+    } else {
+        0.0
+    };
+    for i in 0..g.max {
+        let c = vec2(x0 + 4.0 + gap * (i as f32 + 0.5), dy + 9.0);
+        if i < g.sturdy {
+            herd_icon(
+                ui,
+                c + vec2(if i + 1 == g.sturdy { shake } else { 0.0 }, 0.0),
+            );
+        } else {
+            ui.rect_lines(Rect::new(c.x - 3.0, c.y - 3.0, 6.0, 6.0), OUTLINE);
+        }
+    }
+    let k = g.left() / g.time;
+    let bar = Rect::new(x0 + 4.0, dy + 15.0, nw - 8.0, 2.0);
+    if w.drift.is_some() {
+        // 떠내려가는 배(0380): 줄어드는 시간 막대 대신 강 한 줄 — 작은 배가 서쪽에서 끝의 섬으로 간다.
+        ui.rect(bar, Color::new(0.14, 0.26, 0.36, 1.0));
+        let go = ((1.0 - k) * (bar.w - 4.0)).round();
+        ui.rect(
+            Rect::new(bar.x, bar.y, go, bar.h),
+            Color::new(0.48, 0.72, 0.84, 1.0),
+        );
+        let isle = Color::new(0.38, 0.62, 0.30, 1.0);
+        ui.rect(Rect::new(bar.x + bar.w - 3.0, bar.y - 2.0, 3.0, 4.0), isle);
+        ui.rect(Rect::new(bar.x + bar.w - 4.0, bar.y, 5.0, 2.0), isle);
+        let bx = bar.x + go;
+        ui.rect(
+            Rect::new(bx - 2.0, bar.y - 1.0, 5.0, 2.0),
+            Color::new(0.50, 0.34, 0.20, 1.0),
+        );
+        ui.rect(
+            Rect::new(bx - 2.0, bar.y - 1.0, 5.0, 1.0),
+            Color::new(0.80, 0.64, 0.40, 1.0),
+        );
+        return;
+    }
+    ui.rect(bar, Color::new(0.16, 0.12, 0.10, 1.0));
+    ui.rect(
+        Rect::new(bar.x, bar.y, (bar.w * k).round(), bar.h),
+        Color::new(0.86, 0.66, 0.34, 1.0),
+    );
+}
+
 /// 끝방 출구가 화면 밖일 때(0159) 가장자리에 구멍 표시와 그쪽을 가리키는 화살을 띄운다. 보상을 줍는 동안
 /// (`EXIT_MARK_DELAY`)은 조용히. 화면 안이면 출구 자체가 보이니 아무것도 안 그린다.
 pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
@@ -192,38 +366,10 @@ pub(super) fn draw_exit_mark(ui: &Ui, w: &World) {
     if w.adv.fade.is_some() || w.exit_age < t::EXIT_MARK_DELAY {
         return;
     }
-    let m = crate::view::margin();
-    let v = e - w.adv.cam - m;
-    // 보이는 시야(UI 칸 좌표, 0325 — 넓은 화면이면 320×180 칸 밖도 보인다).
-    let (vw, vh) = (crate::view::w(), crate::view::h());
-    let inside = Rect::new(-m.x - 8.0, -m.y - 8.0, vw + 16.0, vh + 16.0);
-    if inside.contains(v) {
+    let Some((p, dir)) = edge_point(w, e) else {
         return;
-    }
-    // 화면 가운데에서 출구 쪽으로 나가는 선이 안쪽 테두리와 만나는 점.
-    let c = vec2(t::VIEW_W / 2.0, t::VIEW_H / 2.0 + 4.0);
-    let d = v - c;
-    let bounds = Rect::new(-m.x + 14.0, -m.y + 18.0, vw - 28.0, vh - 40.0);
-    let k = {
-        let kx = if d.x.abs() < 1e-3 {
-            f32::MAX
-        } else if d.x > 0.0 {
-            (bounds.right() - c.x) / d.x
-        } else {
-            (bounds.x - c.x) / d.x
-        };
-        let ky = if d.y.abs() < 1e-3 {
-            f32::MAX
-        } else if d.y > 0.0 {
-            (bounds.bottom() - c.y) / d.y
-        } else {
-            (bounds.y - c.y) / d.y
-        };
-        kx.min(ky).min(1.0)
     };
-    let p = (c + d * k).round();
     let pulse = 0.55 + 0.45 * (w.time * 4.0).sin();
-    let dir = d.normalize_or(vec2(1.0, 0.0));
     // 작은 구멍 아이콘 + 화살.
     ui.rect(
         Rect::new(p.x - 6.0, p.y - 4.0, 12.0, 8.0),
@@ -804,7 +950,8 @@ pub(super) fn hp_step(sheet: Option<&Texture2D>) -> f32 {
     }
 }
 
-pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, left_fade: f32) {
+pub(super) fn draw_hud_bars(base: &Ui, w: &World, art: Option<&Art>, left_fade: f32) {
+    let sheet = art.and_then(|a| a.sunny.as_ref()).map(|s| &s.sheet);
     let ui = &base.pin(-1, -1).faded(left_fade);
     let dark = Color::new(0.2, 0.15, 0.2, 1.0);
     let step = hp_step(sheet);
@@ -916,6 +1063,46 @@ pub(super) fn draw_hud_bars(base: &Ui, w: &World, sheet: Option<&Texture2D>, lef
             Color::new(c.r, c.g, c.b, a),
         );
     }
+    // 2장 T3 맞잡은 손 칸(SP 판 아래, 동행이 있거나 배운 손을 꼈을 때만): 박자 맞춘 타·받아치기로 찬다. 가득이면 복숭아빛이
+    // 숨 쉰다 — 동행 곁에서 특기 버튼이 함께 치기(머리 위 표시는 `render/wild.rs draw_companion`), 아니면 낀 이웃이 온다.
+    // 왼쪽의 작은 얼굴이 지금 나올 이다(0471 — 가득 차기 전엔 어둡게, 쓸 수 없으면 얼굴 없이 칸만).
+    if w.hand_gauge_visible() {
+        let who = w.hand_face();
+        let ready = w.hand.full() && who.is_some();
+        if let Some((tex, src)) = who.and_then(|who| art.and_then(|a| a.hand_face(who))) {
+            let lit = ready;
+            let r = Rect::new(x - 20.0, 8.0, 16.0, 16.0);
+            ui.rect(r, frame);
+            ui.rect(Rect::new(r.x + 1.0, r.y + 1.0, 14.0, 14.0), dark);
+            let tint = if lit {
+                WHITE
+            } else {
+                Color::new(0.78, 0.74, 0.80, 1.0)
+            };
+            ui.sprite(tex, src, r.x + 1.0, r.y + 1.0, tint);
+            if lit {
+                ui.rect_lines(r, crate::world::HAND_GLOW);
+            }
+        }
+        let hand = w.hand.fill;
+        let glow = crate::world::HAND_GLOW;
+        hud_plate(ui, Rect::new(x - 3.0, 15.0, bw + 6.0, 8.0));
+        ui.rect(Rect::new(x - 1.0, 16.0, bw + 2.0, 5.0), frame);
+        ui.rect(Rect::new(x, 17.0, bw, 3.0), dark);
+        let col = if ready && ((w.time * 6.0) as i32) % 2 == 0 {
+            WHITE
+        } else {
+            glow
+        };
+        ui.rect(Rect::new(x, 17.0, (bw * hand).round(), 3.0), col);
+        if ready {
+            let a = 0.5 + 0.5 * (w.time * 5.0).sin();
+            ui.rect_lines(
+                Rect::new(x - 2.0, 15.0, bw + 4.0, 7.0),
+                Color::new(glow.r, glow.g, glow.b, a),
+            );
+        }
+    }
 }
 
 /// 할 수 없는 행동(0149)의 붉은 테두리.
@@ -990,8 +1177,9 @@ pub(super) fn draw_hud_screen(w: &World, scale: f32, ox: f32, oy: f32, gamepad_c
             gamepad_count
         ),
         format!(
-            "player {:?}  hp {}  inv {:.2}  cd {:.2}  hitstop {:.2}  trauma {:.2}",
+            "player {:?}  lv {}  hp {}  inv {:.2}  cd {:.2}  hitstop {:.2}  trauma {:.2}",
             short_state(&w.player.state),
+            w.room.heights.as_ref().map_or(0, |h| h.level(w.player.pos)),
             w.player.hp,
             w.player.invuln,
             w.player.burrow_cd,
@@ -1032,6 +1220,7 @@ pub(super) fn short_state(s: &player::State) -> &'static str {
         player::State::Chain { .. } => "chain",
         player::State::Run { .. } => "run",
         player::State::Jump { .. } => "jump",
+        player::State::Drop { .. } => "drop",
         player::State::Revive { .. } => "revive",
         player::State::Curl { .. } => "curl",
         player::State::Roll { .. } => "roll",

@@ -2,15 +2,18 @@
 (컷씬 일러스트·초상화·스프라이트 — 모두 나노바나나 원본에서 만든 우리 그림, 타일 팩 그림은 쓰지 않는다).
 
 실행: python3 tools/steam/achievement_icons.py        → docs/steam/icons/<API>_ACHIEVED.png·<API>_UNACHIEVED.png(256×256) + 한눈에 보기 sheet.png
+이미 있는 아이콘은 다시 만들지 않는다 — 상점에 올라간 것이고, 원본 그림이 그 뒤로 바뀌면 조용히 달라진다(0479).
+다시 만들 것은 이름을 준다: python3 tools/steam/achievement_icons.py ACH_…
 그림은 64점으로 짓고 4배로 키워 낸다(Steam 권장 256, 최소 64 — Steamworks 업적 문서 2026-11-04).
 업적 표는 `src/achievements.rs` — 줄이 바뀌면 여기 `ICONS`도 바꾼다(`cargo test`가 아이콘이 다 있는지 본다).
 
 - 그림: 일러스트·초상화는 게임 점의 2배로 저장돼 있어(초상화 88 = 44점, 일러스트 640 = 320점) 128×128을 잘라 반으로 줄이면
   점이 그대로 64×64에 맞는다(초상화는 64×64를 잘라 그대로 = 32점 × 2). 스프라이트는 정수 배로 키워 가운데에.
-- 테두리: 바깥 1px 자두빛 선 + 2px 갈래 색(발자국 `journal::Cat::color`와 같은 색 — 이야기·싸움·탐험·이웃·마을).
+- 테두리: 바깥 1px 자두빛 선 + 2px 갈래 색(발자국 `journal::Cat::color`와 같은 색 — 이야기·싸움·탐험·이웃·마을·들판).
 - 잠김: 그림을 흑백으로 어둡게, 테두리도 회색 — Steam이 이루기 전에 보여 주는 칸.
 """
 import os
+import sys
 
 from PIL import Image, ImageOps
 
@@ -27,6 +30,7 @@ CAT = {
     'explore': (140, 191, 115),
     'neighbors': (128, 179, 217),
     'village': (217, 140, 191),
+    'wild': (237, 214, 107),
 }
 
 # (API 이름, 갈래, 그림): ('illust', 파일, 가운데 x, y) — 파일 점 기준, 128×128을 잘라 반으로
@@ -63,6 +67,17 @@ ICONS = [
     ('ACH_DREAM_RUSH', 'village', ('portrait', 30, 12, 12)),
     ('ACH_VILLAGE_DECOR', 'village', ('portrait', 6, 12, 12)),
     ('ACH_FIRST_KNOT', 'village', ('portrait', 16, 12, 12)),
+    # 2장 들판(0479)
+    ('ACH_ROOT_DOOR', 'wild', ('illust', 'kongi_beyond.png', 96, 150)),
+    ('ACH_HILL_HOME', 'wild', ('portrait', 44, 14, 12)),
+    ('ACH_FIGHT_TOGETHER', 'wild', ('portrait', 12, 12, 10)),
+    ('ACH_CREEK_BACK', 'wild', ('illust', 'water_gate.png', 226, 240)),
+    ('ACH_CANOPY_LIFT', 'wild', ('portrait', 60, 12, 8)),
+    ('ACH_GARDEN_OAK', 'wild', ('illust', 'garden_buried.png', 410, 80)),
+    ('ACH_GARDEN_SURVEY', 'wild', ('sprite', 'garden_small.png', 16, 1, 0, 3)),
+    ('ACH_WIND_BRIDGE', 'wild', ('illust', 'beyond_bridge.png', 350, 110)),
+    ('ACH_FIELD_ENDING', 'wild', ('illust', 'ridge_tree.png', 108, 208)),
+    ('ACH_NEW_PATHS', 'wild', ('illust', 'ridge_tree.png', 480, 170)),
 ]
 
 
@@ -122,14 +137,19 @@ def locked(im):
 def main():
     os.makedirs(OUT, exist_ok=True)
     tiles = []
+    path = lambda api, tag: os.path.join(OUT, f'{api}_{tag}.png')
+    tags = ('ACHIEVED', 'UNACHIEVED')
     for api, cat, src in ICONS:
+        if api not in sys.argv[1:] and all(os.path.exists(path(api, t)) for t in tags):
+            tiles.append(tuple(Image.open(path(api, t)).resize((S, S), Image.NEAREST) for t in tags))
+            continue
         pic = picture(src, CAT[cat])
         on = frame(pic, CAT[cat])
         off = locked(pic)
         # Steam 권장 256×256(최소 64) — 64점 그림을 4배 최근접으로 키워 점을 그대로 둔다.
         # 파일 이름은 Steam 일괄 올리기 규칙 `<API>_ACHIEVED.png`·`<API>_UNACHIEVED.png`(이름으로 업적에 붙는다).
-        for im, tag in ((on, 'ACHIEVED'), (off, 'UNACHIEVED')):
-            im.convert('RGB').resize((BIG, BIG), Image.NEAREST).save(os.path.join(OUT, f'{api}_{tag}.png'))
+        for im, tag in zip((on, off), tags):
+            im.convert('RGB').resize((BIG, BIG), Image.NEAREST).save(path(api, tag))
         tiles.append((on, off))
     # 한눈에 보기: 열 여섯 칸씩 열림 줄 + 잠김 줄.
     cols = 10

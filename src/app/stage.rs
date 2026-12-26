@@ -16,6 +16,7 @@ use crate::items::Consumable;
 use crate::route::{NodeKind, Route};
 use crate::tuning as t;
 use crate::ui::{self, Ui, FONT_PX};
+use crate::world::CampThing;
 use crate::world::{Gift, Who};
 
 /// 가게 물건.
@@ -291,6 +292,10 @@ impl App {
     /// 모험이 알린 일(게임 갱신 뒤): 보스·쉼터 컷씬, 길 지도.
     pub(super) fn take_adventure_events(&mut self) {
         let events = std::mem::take(&mut self.world.adv.events);
+        // 실의 꿈(0478): 싸움의 장면·기록은 없다 — 이긴 것은 `World::dream_won`이 안다.
+        if self.world.dream {
+            return;
+        }
         for e in events {
             match e {
                 AdvEvent::BossIntro => self.play(cutscene::boss_intro(&self.world)),
@@ -328,6 +333,80 @@ impl App {
                 }
                 // 굴의 방 경계(0265): 방을 비웠을 때·문이 열린 채 다음 방으로 넘어설 때. 바뀐 것이 없으면 쓰지 않는다.
                 AdvEvent::RoomEntered | AdvEvent::RoomCleared => self.save_progress(true),
+                // 2장(0332): 지역의 나가는 길 → 걷는 지도, 전망 자리 → 지도에 흐린 윤곽.
+                AdvEvent::AtlasOpen(site) => self.open_atlas(site),
+                AdvEvent::OutingBegins => self.outing_begins(),
+                AdvEvent::OutingHome => self.outing_home(),
+                AdvEvent::Venture(f) => self.venture_fact(f),
+                AdvEvent::Read(i) => self.read_done(i),
+                AdvEvent::CampReached(i) => self.camp_reached(i),
+                AdvEvent::Vantage(site) => self.atlas_vantage(site),
+                AdvEvent::GuardBeat(b) => self.guard_beat(b),
+                AdvEvent::WardenBeat(b) => self.warden_beat(b),
+                AdvEvent::KeeperNear => self.keeper_near(),
+                // 고르는 일(0354).
+                AdvEvent::PathSeen(i) => self.path_seen(i),
+                AdvEvent::BeeDown => {
+                    self.errand_found(crate::errands::BEE_KEY, cutscene::hill_bee_down)
+                }
+                AdvEvent::MantisDown => {
+                    self.errand_found(crate::errands::MANTIS_KEY, cutscene::garden_mantis_down)
+                }
+                AdvEvent::CharmFound => {
+                    self.errand_found(crate::errands::CHARM_KEY, cutscene::hill_charm_found)
+                }
+                AdvEvent::LostSeed => {
+                    self.errand_found(crate::errands::LOST_FOUND, cutscene::garden_seed_found)
+                }
+                AdvEvent::ShellFound => {
+                    self.errand_found(crate::errands::SHELL_FOUND, cutscene::water_shell_found)
+                }
+                AdvEvent::FishSeen => {
+                    self.errand_found(crate::errands::FISH_SEEN, cutscene::water_fish_seen)
+                }
+                AdvEvent::FishFound => {
+                    self.errand_found(crate::errands::FISH_FOUND, cutscene::water_fish_found)
+                }
+                AdvEvent::SurveyOpen => {
+                    self.errand_found(crate::errands::SURVEY_ASK, cutscene::garden_survey_open)
+                }
+                AdvEvent::RingsOpen => {
+                    self.errand_found(crate::errands::RINGS_ASK, cutscene::canopy_rings_open)
+                }
+                AdvEvent::PackTaken => {
+                    let c = cutscene::beyond_pack_taken(&self.world);
+                    self.play(c);
+                }
+                AdvEvent::NewPath(i) => self.new_path_walked(i as usize),
+                AdvEvent::SeedsOpen => {
+                    self.errand_found(crate::errands::SEEDS_ASK, cutscene::beyond_seeds_open)
+                }
+                AdvEvent::DrainFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::DRAIN_PATH),
+                    cutscene::garden_drain_found,
+                ),
+                AdvEvent::BurrowFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::BURROW_PATH),
+                    cutscene::water_burrow_found,
+                ),
+                AdvEvent::BranchFound => self.errand_found(
+                    &crate::atlas::path_key(crate::errands::BRANCH_PATH),
+                    cutscene::canopy_branch_found,
+                ),
+                AdvEvent::CaveCleared(region) => self.cave_cleared(region),
+                // 동행 수다 한 마당을 다 했다(0357): 기록에 남겨 다시 하지 않는다.
+                AdvEvent::Banter(id) => self.banter_said(id),
+                AdvEvent::SeepOpen => self.seep_open(),
+                AdvEvent::CanopyArrive => self.canopy_arrive(),
+                AdvEvent::GardenArrive => self.garden_arrive(),
+                AdvEvent::BeyondArrive => self.beyond_arrive(),
+                AdvEvent::BeyondCaught => self.beyond_caught(),
+                AdvEvent::BridgeHead => self.bridge_head(),
+                AdvEvent::BridgeEnd => self.bridge_end(),
+                AdvEvent::GardenYard(bit) => self.garden_yard(bit),
+                AdvEvent::CanopyPlaza => self.canopy_plaza(),
+                // 나룻배로 댈 곳에 내렸다(0369): 발자국 "다섯 말뚝"의 기록.
+                AdvEvent::Docked(i) => self.docked(i),
                 // 쓰러져 다시 섰다(0259): 감긴 실뿌리까지 이어하기에. 전에는 다음 쉼터까지 옛 글이 남아, 끄고 이으면 실뿌리가 풀렸다.
                 AdvEvent::Woke => self.checkpoint_run(),
                 // 셋째 길 끝 출구, 물길 굴이 열린 기록(0275): 어디로 갈지 묻는다(커서는 가장 깊은 곳에서).
@@ -475,6 +554,8 @@ impl App {
 
     pub(super) fn play(&mut self, c: Cutscene) {
         if self.cutscene.is_none() {
+            // 달려온 이웃(배운 손, 0471)은 장면에 끼지 않는다 — 같은 이웃이 배우로 설 수 있다.
+            self.world.helper = None;
             self.cutscene = Some(c);
             self.scene = Scene::Cutscene;
         }
@@ -489,6 +570,23 @@ impl App {
                 self.save_progress(true);
             }
             Interact::Exit => self.world.use_exit(),
+            // 새 승강대(0411): 가지 층 ↔ 꼭대기.
+            Interact::Lift => self.world.use_lift(),
+            // 잊힌 정원(0417): 들고 있는 맞는 씨앗을 꼬리표 자리에.
+            Interact::Plant(i) => self.world.plant(i),
+            Interact::Graft(i) => self.graft(i),
+            Interact::Pluck(i) => self.world.pluck(i),
+            Interact::Rub(i) => self.rub_ring(i),
+            Interact::Pack(i) => self.give_pack(i),
+            Interact::Lamp(i) => self.ask_road_lamp(i),
+            Interact::BoatCall(i) => self.world.call_boat(i),
+            Interact::Seed(i) => {
+                let c = cutscene::beyond_rope_seed(&self.world, i);
+                self.play(c);
+            }
+            // 2장 들판(0342): 사람에게 말 걸기 · 포포가 읽을 것을 읽는다(다 만지면 `AdvEvent::Read`).
+            Interact::Meet(who) => self.meet_folk(who),
+            Interact::Read(i) => self.world.begin_read(i),
             // 빈 자리: 모모를 이긴 만큼 꽃잎이 물들어 있다(0046). 줄은 `story::seat_line`(0269 R34).
             Interact::Seat => {
                 let (line, face) = crate::story::seat_line(
@@ -588,6 +686,23 @@ impl App {
             Interact::Dream => self.open_dream(),
             // 텃밭(0304 G1): 마을 창의 텃밭 탭.
             Interact::Garden(i) => self.open_garden(i),
+            // 야영 자리의 물건(0356).
+            Interact::Camp(i, th) => self.use_camp(i, th),
+            // 들판의 굴 어귀(0355).
+            Interact::Cave => self.world.enter_cave(),
+            Interact::Burrow => self.world.use_burrow(),
+            // 뿌리 문(0475): 고를 이가 둘 이상이거나 지금 걷는 이가 아직 들판에 나설 수 없으면 누구로 나설지 고른다.
+            Interact::RootDoor => {
+                let lore = crate::lore::Lore::of(&self.profile);
+                let who = crate::walkers::choices(crate::atlas::HEAD, &lore);
+                if who.len() > 1 || !who.contains(&self.world.character) {
+                    self.open_pick(super::pick::Pick::Door);
+                } else {
+                    self.world.use_root_door();
+                }
+            }
+            // 나룻배(0365).
+            Interact::Boat => self.world.use_boat(),
             // 큰 나무: 반딧불로 재주를 깨운다(0047).
             Interact::Tree => {
                 self.tree_cursor = (0, 0);
@@ -599,11 +714,10 @@ impl App {
             }
             // 마을의 뿌리 길: 내려가면 런이 시작된다.
             // 고를 수 있는 캐릭터가 둘 이상이면 누구와 내려갈지 고른다(0056·0195).
-            Interact::Gate if village && self.pick_list().len() > 1 => {
-                self.char_cursor = self.picked_index();
-                self.pick_for = None;
-                self.world.freeze();
-                self.scene = Scene::CharPick;
+            Interact::Gate
+                if village && crate::characters::available(&self.profile).count() > 1 =>
+            {
+                self.open_pick(super::pick::Pick::Run);
             }
             Interact::Gate if village => self.village_route(),
             Interact::Gate => self.open_route(),
@@ -1111,6 +1225,79 @@ impl App {
     }
 
     /// 쉼터: 말 걸 수 있는 것 위에 "버튼 + 할 일" 말풍선.
+    /// 걷는 동안의 동행 수다(0357): 말하는 이의 머리 위에 꼬리 달린 말풍선. 말 걸기 말풍선이 떠 있으면 그 위로 비킨다.
+    pub(super) fn draw_banter_bubble(&self, ui: &Ui) {
+        let w = &self.world;
+        let Some((who, text)) = w.chatter.now.and_then(|t| t.shown()) else {
+            return;
+        };
+        let Some(at) = w.voice_at(who) else {
+            return;
+        };
+        let text = text(i18n::s());
+        let lines = crate::ui::wrap(ui, text, t::BANTER_BUBBLE_W, FONT_PX);
+        let lh = FONT_PX + 1.0;
+        let tw = lines
+            .iter()
+            .map(|l| ui.text_w(l, FONT_PX))
+            .fold(0.0, f32::max)
+            + 8.0;
+        let th = lh * lines.len() as f32 + 3.0;
+        let head = self.renderer.world_to_ui(at) - vec2(0.0, t::BANTER_HEAD);
+        let feet = head + vec2(0.0, t::BANTER_HEAD);
+        // 머리 위에 자리가 없으면(말하는 이가 화면 위쪽 · 긴 말) 발밑 아래로 뒤집는다 — 꼬리가 말하는 이를 가리켜야 누가 말하는지 안다.
+        let below = head.y - th - 4.0 < t::BANTER_TOP;
+        let mut r = Rect::new(
+            (head.x - tw / 2.0).clamp(2.0, 318.0 - tw),
+            if below {
+                feet.y + 4.0
+            } else {
+                head.y - th - 4.0
+            },
+            tw,
+            th,
+        );
+        // 말 걸기 말풍선(플레이어 곁)과 겹칠 만하면 그 위로 — 할 수 있는 일이 먼저 보여야 한다.
+        if let (false, Some(_), Some(ia)) = (below, w.interactable(), w.interact_anchor()) {
+            if at.distance(w.player.pos) < t::BANTER_NEAR_R {
+                let top = self.renderer.world_to_ui(ia).y - FONT_PX - 8.0;
+                r.y = r.y.min(top - th - 2.0).max(t::BANTER_TOP);
+            }
+        }
+        // 꼬리: 말풍선 가장자리에서 말하는 이 쪽으로(말풍선 안에서만 옆으로 민다).
+        let tx = head.x.clamp(r.x + 4.0, r.right() - 4.0);
+        let (edge, tip, dir) = if below {
+            (r.y + 1.0, (r.y - 3.0).max(feet.y), -1.0)
+        } else {
+            (r.bottom() - 1.0, (r.bottom() + 3.0).min(head.y), 1.0)
+        };
+        ui.rect(r, ui::PANEL);
+        ui.rect_lines(r, ui::BORDER);
+        if (tip - edge) * dir > 1.0 {
+            ui.tri(
+                vec2(tx - 3.0, edge),
+                vec2(tx + 3.0, edge),
+                vec2(tx, tip),
+                ui::BORDER,
+            );
+            ui.tri(
+                vec2(tx - 2.0, edge),
+                vec2(tx + 2.0, edge),
+                vec2(tx, tip - 1.5 * dir),
+                ui::PANEL,
+            );
+        }
+        for (i, l) in lines.iter().enumerate() {
+            ui.text_center(
+                l,
+                r.center().x,
+                r.y + 2.0 + lh * i as f32,
+                FONT_PX,
+                ui::TEXT,
+            );
+        }
+    }
+
     pub(super) fn draw_interact_bubble(&self, ui: &Ui) {
         let w = &self.world;
         let (Some(i), Some(anchor)) = (w.interactable(), w.interact_anchor()) else {
@@ -1131,19 +1318,56 @@ impl App {
                 | Who::Nail,
             ) => s.ia_talk,
             Interact::Talk(Who::Halmae) => s.ia_knots,
+            Interact::Meet(_) => s.ia_talk,
+            Interact::Read(_) => s.ia_read,
             Interact::Seat => s.ia_look,
             Interact::Tree => s.ia_tree,
             Interact::Dream => s.ia_dream,
             Interact::Garden(_) => s.ia_garden,
+            Interact::Camp(_, CampThing::Fire) => s.ia_rest,
+            Interact::Camp(_, CampThing::Stall) => s.ia_stall,
+            Interact::Camp(_, CampThing::Map) => s.ia_map,
+            Interact::Camp(_, CampThing::Sign) => s.ia_home,
+            // 갈 자리가 아직 없으면 막대를 살펴보기(쓰면 알림).
+            Interact::Camp(k, CampThing::Hop) if self.hop_target(k).is_some() => s.ia_hop,
+            Interact::Camp(_, CampThing::Hop) => s.ia_look,
+            Interact::Camp(_, CampThing::Pack) => s.ia_swap,
+            Interact::Cave => s.ia_cave,
+            Interact::Burrow => s.ia_burrow,
+            Interact::RootDoor => s.ia_out,
+            Interact::Boat if self.world.drift.is_some() => s.ia_land,
+            Interact::Boat if self.world.aboard => s.ia_moor,
+            Interact::Boat => s.ia_board,
+            Interact::Lift => s.ia_lift,
+            Interact::Plant(_) | Interact::Graft(_) => s.ia_plant,
+            Interact::Pluck(_) => s.ia_pluck,
+            Interact::Rub(_) => s.ia_rub,
+            Interact::Seed(_) => s.ia_seed,
+            Interact::Pack(_) => s.ia_give,
+            Interact::Lamp(_) => s.ia_lamp,
+            Interact::BoatCall(_) => s.ia_call,
             Interact::Gate if village => s.ia_descend,
             Interact::Gate => s.ia_route,
             Interact::Chest(_) => s.ia_open,
             // 길의 굴의 끝(0323·0324): 구멍은 길 지도를 연다 — 쉼터의 뿌리 길과 같은 말.
             Interact::Exit if w.exit_opens_route() => s.ia_route,
+            // 들판에서 들어온 굴(0355)의 구멍은 들판으로 나간다.
+            Interact::Exit if w.in_cave() => s.ia_out,
             Interact::Exit => s.ia_descend,
         };
-        let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack))]);
-        let p = (anchor - w.adv.cam - crate::view::margin()).round();
+        // 건너가기 막대는 갈 자리 이름까지(0356 — 없으면 막대만).
+        let hop = match i {
+            Interact::Camp(k, CampThing::Hop) => self
+                .hop_target(k)
+                .and_then(|c| {
+                    let site = w.adv.region.and_then(crate::atlas::site_of_region)?;
+                    crate::errands::camp_name(site, c)
+                })
+                .map_or(String::new(), |t| t(s).to_string()),
+            _ => String::new(),
+        };
+        let text = fill(verb, &[&crate::ui::key(input::prompt(Act::Attack)), &hop]);
+        let p = self.renderer.world_to_ui(anchor);
         let tw = ui.text_w(&text, FONT_PX) + 8.0;
         let mut r = Rect::new(
             (p.x - tw / 2.0).clamp(2.0, 318.0 - tw),

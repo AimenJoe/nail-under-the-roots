@@ -35,6 +35,7 @@ pub struct Grid {
     pub w: usize,
     pub h: usize,
     cells: Vec<Cell>,
+    wall_key: std::sync::OnceLock<u64>,
 }
 
 impl Grid {
@@ -43,6 +44,7 @@ impl Grid {
             w,
             h,
             cells: vec![c; w * h],
+            wall_key: std::sync::OnceLock::new(),
         }
     }
 
@@ -61,8 +63,21 @@ impl Grid {
 
     pub fn set(&mut self, x: usize, y: usize, c: Cell) {
         if x < self.w && y < self.h {
-            self.cells[y * self.w + x] = c;
+            let cell = &mut self.cells[y * self.w + x];
+            if (*cell == Cell::Wall) != (c == Cell::Wall) {
+                self.wall_key.take();
+            }
+            *cell = c;
         }
+    }
+
+    /// 굽는 바닥에는 벽만 들어간다. 문·출구·저장점은 따로 그리므로 벽이 바뀔 때만 다시 센다.
+    pub fn wall_key(&self) -> u64 {
+        *self.wall_key.get_or_init(|| {
+            self.cells.iter().fold(0xcbf2_9ce4_8422_2325, |h, cell| {
+                (h ^ u64::from(*cell == Cell::Wall)).wrapping_mul(0x0000_0100_0000_01B3)
+            })
+        })
     }
 
     /// 이 종류의 칸 가운데 위치들.
@@ -132,6 +147,13 @@ pub fn parse(rows: &[&str]) -> Parsed {
                 'o' => spawn_points.push(at),
                 'c' => enemies.push((Kind::FieldMouse, at)),
                 'm' => enemies.push((Kind::HouseMouse, at)),
+                'a' => enemies.push((Kind::Ant, at)),
+                // 2장 언덕 잡몹(M4-3): 풍뎅이 `e` · 작은 거미 `i`(곁에 줄 셋) · 호박벌 `l`(이 자리의 꽃 둘레를 돈다).
+                'e' => enemies.push((Kind::Beetle, at)),
+                'i' => enemies.push((Kind::Spider, at)),
+                'l' => enemies.push((Kind::Bumblebee, at)),
+                // 2장 물가 숲 잡몹(M5-3): 물방개 `;` — 그 칸은 얕은 물이다(`wild::DIVER_MARK`).
+                ';' => enemies.push((Kind::DivingBeetle, at)),
                 'r' => enemies.push((Kind::SewerRat, at)),
                 's' => enemies.push((Kind::Chipmunk, at)),
                 'q' => enemies.push((Kind::RedSquirrel, at)),
@@ -164,7 +186,31 @@ pub fn parse(rows: &[&str]) -> Parsed {
                     | 'h'
                     | 'p'
                     | 'f'
-                    | '1'..='9'
+                    // 2장 들판의 사람·읽을 것(0342, `lore.rs`).
+                    | 'L'
+                    | 'O'
+                    // 둥지 어귀(바람 고리 한가운데)에서 기다리는 모모(0347).
+                    | 'Q'
+                    // 외나무 마루(0349): 황새 · 둥지 곁 · 지켜보는 라미.
+                    | '!'
+                    | '&'
+                    | 'J'
+                    // 바람 아래의 표지 돌 · 길머리의 보리·모모·라미·판자(0351).
+                    | 'N'
+                    | 'A'
+                    | 'C'
+                    | 'Z'
+                    | 'E'
+                    | 'V'
+                    // 고르는 일(0354): 라미의 표시 막대 · 큰 풀 속의 방울.
+                    | 'I'
+                    | 't'
+                    | 'x'
+                    | 'y'
+                    // 물가 숲 둑 밑의 걸린 가지 더미(M5-2).
+                    | '?'
+                    // 섬의 솟는 구멍(0366, `wild::SEEP_MARK`).
+                    | '0'..='9'
             ) {
                 marks.push((ch, at));
             }

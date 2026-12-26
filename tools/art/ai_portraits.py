@@ -58,14 +58,44 @@ CHARACTERS = {
     'mumu': (42, ('normal',), None, 16),
     # 물든 무무: 보통 초상화를 고쳐 그려 틀이 같다. 눈 대신 피부 밑 붉은 빛 둘, 보라 실은 목·앞발·아가미 밑동.
     'mumu_tainted': (41, ('glare',), None, 16),
+    # 라미(2장 햇볕 언덕의 길잡이 들쥐, 0338): 2×2 한 장(`sheets/rami_portraits_v1.png`)을 네 칸으로 잘라 받았다.
+    # 칸 43~46 = 보통·기쁨·걱정·뿌듯함(뿌듯함은 `Face::Determined` 자리). 지팡이·가방까지 들어 높이로 맞추면 얼굴이
+    # 포포보다 작다 — 1.0(가방은 칸 아래로). 1.1은 얼굴이 포포만 해지지만 넓은 오른귀가 칸 옆에서 잘렸다.
+    'rami': (43, ('normal', 'happy', 'worried', 'proud'), 1.0, 16),
+    # 작은 들쥐(H-4의 말하는 이, 0357 뒤): 2×2 한 장(`sheets/pup_portraits_v1.png`)을 네 칸으로 잘랐다.
+    # 칸 47~50 = 보통(궁금함)·기쁨·걱정·놀람(놀람은 `Face::Determined` 자리). 라미와 같은 틀.
+    'pup': (47, ('normal', 'happy', 'worried', 'surprised'), 1.0, 16),
+    # 미루(2장 물가 숲의 나루지기 수달, M5): 2×2 한 장(`sheets/miru_portraits_v1.png`)을 네 칸으로 잘랐다(넷을 2배로 키운 1024칸).
+    # 칸 51~54 = 보통(조금 불안)·기쁨·걱정·뿌듯함(뿌듯함은 결의 자리). 넓은 밀짚모자가 칸을 채워 라미와 같은 틀.
+    'miru': (51, ('normal', 'happy', 'worried', 'proud'), 1.0, 16),
+    # 다루(물가 숲의 주인, 둑 목수 비버, M5): 같은 꼴(`sheets/daru_portraits_v1.png`). 칸 55~58 = 고집(보통 자리)·뿌듯한 웃음
+    # (기쁨 자리)·걱정·다정함(결의 자리 — 싸움이 끝난 뒤의 얼굴).
+    'daru': (55, ('stubborn', 'proud', 'worried', 'gentle'), 1.0, 16),
+    # 하미(수관 마을의 바구니지기 하늘다람쥐, M6): 같은 꼴(`sheets/hami_portraits_v1.png` → `hami_<표정>.png` 넷). 칸 59~62 =
+    # 점잖은 보통·흐뭇함(기쁨 자리)·한숨(걱정 자리)·놀람(결의 자리).
+    'hami': (59, ('normal', 'happy', 'sigh', 'surprised'), 1.0, 16),
+    # 마리와 모리(수관 마을의 주인 까치 내외, M6): 한 장 2×2(`sheets/magpie_portraits_v1.png` — 윗줄 마리, 아랫줄 모리)를 넷으로
+    # 나눠 `mari_<표정>.png`·`mori_<표정>.png`. 둘 다 표정이 둘이라 보통·기쁨 자리에 같은 얼굴(뻔뻔함 — 이 내외는 웃을 때도
+    # 그 얼굴이다), 걱정 자리에 둘째 얼굴: 마리 칸 63~65 = 뻔뻔·뻔뻔·뿔남, 모리 칸 66~68 = 값 부르기·값 부르기·삐침.
+    'mari': (63, ('cheeky', 'cheeky', 'annoyed'), 1.0, 16),
+    'mori': (66, ('sly', 'sly', 'sulk'), 1.0, 16),
+    # 토리(잊힌 정원의 주인 어치, M7 — 0485): 2×2 한 장(`sheets/jay_portraits_v1.png`)을 `split_portraits.py`로 넷으로
+    # (흰 틈 안쪽만) 나눠 `jay_<표정>.png`. 칸 69~72 = 바로잡는 보통·뿌듯함(기쁨 자리)·지침(걱정 자리)·고집(결의 자리).
+    'jay': (69, ('normal', 'proud', 'weary', 'stubborn'), 1.0, 16),
+    # 조청 할배(바람 너머의 주인, 늙은 거미, M8 — 0485): 같은 꼴(`sheets/warden_portraits_v1.png` → `warden_<표정>.png`).
+    # 칸 73~76 = 엄함(보통 자리)·풀림(기쁨 자리 — 싸움이 끝난 뒤의 얼굴)·지침(걱정 자리)·놀람(결의 자리 — 눈이 보인다).
+    'warden': (73, ('stern', 'peace', 'weary', 'startled'), 1.0, 16),
 }
 # 크림색 가슴이 원본 아래 끝에 닿는 캐릭터: 배경 지우기를 아래 끝에서 시작하지 않는다(_character_mask).
-CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted'}
+CHEST_AT_BOTTOM = {'momo', 'momo_tainted', 'halmae', 'doto', 'doto_tainted', 'clover_tainted', 'pup'}
 # 몸이 원본 아래 끝보다 위에서 잘린 캐릭터: 그 줄(원본 1024px)까지만 쓴다. 도토는 942줄에서 몸이 끝나고 아래가 배경 띠라,
 # 크림색 배(배경과 거리 30, 허용 34 안)가 그 띠를 타고 지워져 칸에 구멍이 났다. 잘라서 몸이 아래 끝에 닿게 하고 CHEST_AT_BOTTOM.
 CUT_AT = {'doto': 942, 'doto_tainted': 942, 'clover_tainted': 960}
 # 몸에 둘러싸인 배경 틈을 지울 캐릭터(_clear_holes): 할매 갓·대 사이, 수수 다리 사이.
 HOLES = {'halmae', 'susu'}
+# 몸 밑에 바닥 그림자가 깔린 원본: 그 색(배경과 이어진 것만 지운다)과 허용 거리. 조청 할배는 다리 사이에 그림자 조각이 남았다.
+FLOOR = {'warden': (212, 185, 157)}
+FLOOR_TOL = 14
 # 틀 맞출 때 가슴 아래를 칸 밖으로 보내는 몫(잘린 가슴 = Naïl의 칸 밖으로 나간 앞발과 같은 틀).
 FIT_CUT = 0.02
 # 틀이 1보다 클 때 귀 끝 위에 남길 여백 몫.
@@ -132,6 +162,7 @@ def _glow_eyes(img, boxes, hues, out_hue, min_sat=0.4, out_sat=0.82):
 # 얼린 팔레트(frozen_palette): 확인을 받은 캐릭터의 팔레트를 파일로 두고, 나중에 다시 그린 표정은 그 팔레트에 맞춰 찍기만 한다.
 # 팔레트를 표정들로 새로 만들면 표정 하나를 다시 그려도 다른 표정의 색까지 바뀌었다(Naïl 결의를 다시 그리자 기쁨의 볼이
 # 진한 빨강이 되고, 털빛 변형의 주둥이 중간 단이 털로 칠해졌다, 0117). Naïl만 얼렸다.
+# 0340: Naïl 초상화를 새 그림체(`sheets/nail_portraits_v3b.png` — 코를 키운 판 — 2×2를 넷으로)로 바꾸며 팔레트를 새 넷에서 다시 떠 얼렸다(옛 것은 git에).
 
 # 원본별로 더 고칠 것(원본 px 좌표). Naïl 결의 표정의 눈 색 고침은 다시 그린 원본이 처음부터 연보라라 뺐다(0117).
 FIXES = {}
@@ -149,6 +180,21 @@ for _face in ('normal', 'happy', 'worried', 'tainted_normal', 'tainted_pained'):
     FIXES[f'momo_{_face}'] = lambda img: _plum_lines(img, MOMO_EYES)
 
 
+def _drop_edge(img, n=4):
+    """원본 네 가장자리의 흰 띠(2×2 한 장을 자를 때 남은 칸 사이 흰 줄, 1~2px)를 바로 안쪽 색으로 덮는다.
+    작은 들쥐는 이 띠에서 배경색을 재어(_bg_color) 크림색 바탕이 하나도 지워지지 않고 네모로 남았다."""
+    w, h = img.size
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            if x < n or y < n or x >= w - n or y >= h - n:
+                px[x, y] = px[min(max(x, n), w - 1 - n), min(max(y, n), h - 1 - n)]
+
+
+for _face in ('normal', 'happy', 'worried', 'surprised'):
+    FIXES[f'pup_{_face}'] = _drop_edge
+
+
 def _bg_color(img):
     """배경색: 위 두 모서리와 좌우 가운데 네 점의 평균. 네 점 가운데 나머지와 먼(거리 40 넘는) 점은 뺀다.
     물든 콩이는 왼쪽 가운데가 짙은 등딱지 위라 평균이 배경에서 벗어나, 배경이 하나도 지워지지 않았다(0122)."""
@@ -160,14 +206,16 @@ def _bg_color(img):
     return tuple(sum(c[i] for c in keep) // len(keep) for i in range(3))
 
 
-def _character_mask(img, tol=34, from_bottom=True):
+def _character_mask(img, tol=34, from_bottom=True, floor=None):
     """가장자리와 이어진 배경(밝은 베이지)을 빼고, 남은 것 가운데 가장 큰 덩어리(캐릭터)만 참.
     from_bottom: 아래 끝에서도 배경을 번질지. Naïl은 앞발 사이 아래에 갇힌 배경이 있어 켜야 하고,
     모모는 크림색 가슴이 아래 끝에 닿고 배경 베이지와 가까워 켜면 가슴이 통째로 투명해진다(CHEST_AT_BOTTOM)."""
     w, h = img.size
     px = img.load()
     bg = _bg_color(img)
-    near_bg = lambda c: sum((c[i] - bg[i]) ** 2 for i in range(3)) <= tol * tol
+    near = lambda c, to, r: sum((c[i] - to[i]) ** 2 for i in range(3)) <= r * r
+    # floor: 몸 밑에 깔린 바닥 그림자 색(조청 할배 — 다리 사이에 남았다). 배경과 이어진 것만, 좁은 허용으로 같이 지운다.
+    near_bg = lambda c: near(c, bg, tol) or (floor is not None and near(c, floor, FLOOR_TOL))
     is_bg = [[False] * w for _ in range(h)]
     stack = [(x, 0) for x in range(w)] + ([(x, h - 1) for x in range(w)] if from_bottom else [])
     stack += [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
@@ -449,7 +497,7 @@ def character(name):
         if fix:
             fix(img)
         images.append(img)
-        mask = _character_mask(img, from_bottom=name not in CHEST_AT_BOTTOM)
+        mask = _character_mask(img, from_bottom=name not in CHEST_AT_BOTTOM, floor=FLOOR.get(name))
         if name in HOLES:
             _clear_holes(img, mask)
         if name in HALO:

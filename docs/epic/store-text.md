@@ -76,6 +76,9 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     • Cat's Cradle difficulty 1–10, the Thread Dream boss rush, neighbors' requests, journal goals, bestiary and album
     • A fourth path that opens after you see an ending
 
+    BEYOND THE ROOT DOOR
+    After the true ending, chapter 2 opens onto the land above: five outdoor regions to walk, from a windy hill to a village in the treetops, crossed on a map Popo draws as you go. Friends fight at your side, campfires are your resting places, each region has its own keeper, and four of them hide a burrow with weapons of their own.
+
     PLAY YOUR WAY
     Keyboard or gamepad, with remappable controls. Popo's Cheer assist mode, warnings readable without color, and options to tone down shake, flashes and rumble. Eleven languages.
 
@@ -97,6 +100,9 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     • 큰 나무 재주: 세 갈래 × 여덟 깊이, 캐릭터마다 따로
     • 실뜨기 1~10 단계, 실의 꿈(보스 다시 싸우기), 이웃의 부탁, 발자국 목표, 도감과 앨범
     • 엔딩을 본 뒤 열리는 넷째 길
+
+    뿌리 문 너머
+    참 엔딩 뒤에는 2장이 땅 위로 열린다. 바람 부는 언덕에서 나무 꼭대기 마을까지, 걸어 다니는 지역 다섯을 포포가 그려 가는 지도로 잇는다. 친구가 곁에서 함께 싸우고, 모닥불에서 쉬어 간다. 지역마다 주인이 있고, 그 가운데 네 곳에는 숨은 굴과 그곳의 무기가 있다.
 
     내 방식대로
     키보드·게임패드, 버튼 바꾸기. 포포의 응원(도움 모드), 색 없이도 읽히는 예고, 흔들림·번쩍임·진동 줄이기. 열한 언어.
@@ -120,7 +126,64 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### 2026-12-14 — 1.0.9 (빌드는 store-deploy 실행 뒤 적는다 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.8-5504e50)
+### (초안) 1.1.0 — 2장 (빌드·날짜는 올릴 때 적는다. 소개 글의 "뿌리 문 너머" 문단도 포털에 옮겨 붙일 것. **업적 10개를 더하고 총 XP를 1,000 → 1,500으로 늘려야 한다** — `docs/decisions/0479`)
+    Version 1.1.0: Chapter 2, a new story chapter included at no extra cost, which opens after the true ending.
+    Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the same cartoon animal fights with no blood or gore; beaten foes run off or calm down. The IARC answers are unchanged.
+
+    - Areas: five outdoor regions past a small starting meadow, walked as continuous maps, plus a hand-drawn map to walk between them and four hidden burrows.
+    - Play: wind and tall grass, water levels and a small ferry, climbing layers and rope bridges, vines that grow in sun and wither in shade, rope crossings. Up to one friend fights beside the player with a team-up strike.
+    - Characters: new animal folk to talk to, five region bosses who are freed and not killed, about a dozen new insect and spider foes.
+    - Items: sixteen weapons and five charms, earned by play only; a third charm slot.
+    - Story: new scenes and short choices, optional favors, lantern stories for five new people, 25 journal goals, five boss rematches, 10 achievements.
+    - Finished regions can also be walked as Momo, Doto or Kongi. Chapter 1 saves carry over.
+    - No new currencies, purchases, ads, online play or data collection. All text in 11 languages.
+
+#### 1.1.0 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.1.0 — Chapter 2: Beyond the Root Door
+
+    After the true ending, return to the village once more as Naïl. A door in the roots behind the great tree opens onto the land above.
+
+    New regions
+    - Walk Sunny Hill, Waterside Wood, Canopy Village, Forgotten Garden and Beyond the Wind, and cross between them on a map Popo draws as you go.
+    - Each region plays its own way: circling winds, sluices and a ferry, rope bridges high in the branches, vines that follow the sun, and ropes to cross in the wind.
+    - Rest at campfires. If you fall in the fields, you wake where you last rested.
+
+    Side by side
+    - Momo, Kongi, Susu and Doto fight at your side. Fill the hand gauge and press special to strike together.
+    - Regions whose story is finished can be walked as Momo, Doto or Kongi.
+
+    More to find
+    - Four hidden burrows with sixteen new weapons, a charm from each region's keeper and a third charm slot.
+    - Optional favors, nature surveys and hidden paths, and lantern stories for five new people.
+    - 25 journal goals, five more Thread Dreams and 10 achievements.
+
+    Your chapter 1 save carries over.
+
+한국어:
+
+    버전 1.1.0 — 2장: 뿌리 문 너머
+
+    참 엔딩을 본 다음 나일로 마을에 다시 들어서면, 큰 나무 뒤 뿌리의 문이 땅 위로 열립니다.
+
+    새 지역
+    - 햇볕 언덕·물가 숲·수관 마을·잊힌 정원·바람 너머를 걷고, 지역 사이는 포포가 그려 가는 지도 위를 걸어서 넘습니다.
+    - 지역마다 놀이가 다릅니다. 맴도는 바람, 물목과 나룻배, 나뭇가지 위의 밧줄 다리, 볕을 따라 자라는 덩굴, 바람 속에 건너는 줄.
+    - 모닥불에서 쉽니다. 들판에서 쓰러지면 마지막으로 쉰 자리에서 깨어납니다.
+
+    나란히
+    - 모모·콩이·수수·도토가 곁에서 싸웁니다. 손 칸이 차면 특기 버튼으로 함께 칩니다.
+    - 이야기를 다 푼 지역은 모모·도토·콩이로도 걸을 수 있습니다.
+
+    더 찾을 것
+    - 숨은 굴 4곳과 새 무기 16개, 지역의 주인이 건네는 장신구, 장신구 셋째 칸.
+    - 지나쳐도 되는 부탁과 생태 조사·숨은 길, 새로 만난 다섯 사람의 등불 이야기.
+    - 발자국 25개, 실의 꿈 5개, 업적 10개.
+
+    1장의 기록은 그대로 이어집니다.
+
+### 2026-12-14 — 1.0.9 (빌드 `1.0.9-173b474-windows`·`-macos`, 2026-12-14 store-deploy 실행 run 49296861344 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.0.8-5504e50)
     Version 1.0.9: neighbor requests can be taken on together, and a few fixes.
     Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
 

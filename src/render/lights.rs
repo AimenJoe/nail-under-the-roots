@@ -106,6 +106,17 @@ pub(super) fn draw_world_lights(
             (0.06 + 0.05 * breathe) * k,
         );
     }
+    // 2장 사람의 켜진 등불(0472): 유리 둘레의 따뜻한 빛, 둘째 등불이면 조금 크게.
+    if let Some((_, at, lit)) = w.road_lamp().filter(|l| l.2 > 0) {
+        let breathe = 0.5 + 0.5 * (t * 1.6).sin();
+        let big = if lit >= 2 { 1.0 } else { 0.0 };
+        soft_glow(
+            at.round() + art::HUB_LAMP_GLASS,
+            13.0 + 5.0 * big,
+            Color::new(1.0, 0.78, 0.36, 1.0),
+            (0.30 + 0.08 * big + 0.06 * breathe) * k,
+        );
+    }
     if !mapped {
         if light.is_some() {
             gl_use_default_material();
@@ -132,7 +143,13 @@ pub(super) fn draw_world_lights(
         );
     }
     // 물살(0275): 어둠 속에서도 물빛이 일렁인다.
-    for (c, _) in &w.room.streams {
+    // 떠내려가는 배(0366) 밑의 물은 빛나지 않는다 — 더하기 빛은 배의 몸 위로 비친다.
+    for (c, _) in w
+        .room
+        .streams
+        .iter()
+        .filter(|(c, _)| !super::wild::under_boat(w, *c, 9.0))
+    {
         let pulse = 0.5 + 0.5 * (t * 2.0 + c.x * 0.13 + c.y * 0.07).sin();
         draw_circle(
             c.x.round(),
@@ -156,6 +173,29 @@ pub(super) fn draw_world_lights(
             r.pos.y.round(),
             t::ROCK_R * q,
             Color::new(0.9, 0.2, 0.15, 0.12 * q * k),
+        );
+    }
+    // 호박벌의 꽃가루 구름(M4-3): 넓이는 여기서 더해서 — 풀밭 위에 보통 섞기로 칠하면 탁한 갈색 덩어리였다(KB "빛은 더해서").
+    // 바닥 패스(`draw_pollen_cloud`)는 불투명한 가루 점만. 한 겹 기준으로 은은하게(둘이 겹쳐도 하얗게 타지 않게).
+    for c in &w.hazards.pollen {
+        let grow = (c.time / 0.4).min(1.0);
+        let fade = 1.0 - ((c.time / t::POLLEN_TIME - 0.7) / 0.3).clamp(0.0, 1.0);
+        let r = t::POLLEN_R * (0.5 + 0.5 * grow);
+        for i in 0..5 {
+            let ang = i as f32 * std::f32::consts::TAU / 5.0 + t * 0.3;
+            let p = c.pos + vec2(ang.cos(), ang.sin() * 0.7) * r * 0.45;
+            draw_circle(
+                p.x.round(),
+                p.y.round(),
+                r * 0.55,
+                Color::new(1.0, 0.85, 0.35, 0.05 * fade * k),
+            );
+        }
+        draw_circle(
+            c.pos.x.round(),
+            c.pos.y.round(),
+            r,
+            Color::new(1.0, 0.88, 0.45, 0.07 * fade * k),
         );
     }
     // 포자 구름(0146)은 어둠 속에서도 옅게 빛난다(아플 때만 조금 더).
@@ -248,12 +288,9 @@ pub(super) fn draw_world_lights(
     // 잠긴 문의 실과 빛(0094): 어둠 마스크 위에 더해 그려 어두운 심층에서도 막힌 문이 보인다.
     if w.room.door_anim > 0.0 {
         if let Some(g) = &w.room.grid {
-            let (x0, y0) = (
-                (cam.x / 16.0).floor() as i32 - 1,
-                (cam.y / 16.0).floor() as i32 - 1,
-            );
-            for cy in y0..y0 + 14 {
-                for cx in x0..x0 + 23 {
+            let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
+            for cy in y0..y1 {
+                for cx in x0..x1 {
                     if g.get_i(cx, cy) == Cell::Door {
                         draw_root_gate(g, cx, cy, w.room.door_anim, t, true, sheet);
                     }
@@ -431,7 +468,7 @@ pub fn light_sources(w: &World, alpha: f32, cam: Vec2, player_radius: f32) -> Ve
     // 어둠 속의 배우(사장 2026-12-02 "어두운 스테이지는 캐릭터들이 잘 보이지 않는다"): 적·길동무·이웃의 몸 둘레는 어둠을 걷는다.
     // 빛을 켜는 것이 아니라 어둠이 배우를 덮지 않게 하는 것 — 바닥은 어두운 채로 두고, 봐야 할 것만 읽히게 한다.
     // 세기는 그 지대 어둠의 몫: 옅은 어둠(뿌리 지대)에서 다 걷으면 적이 등불을 든 것처럼 바닥에 밝은 원이 생긴다.
-    let dark = w.biome.darkness().0;
+    let dark = w.darkness().0;
     let aid = |pos: Vec2, body: f32| LightSrc {
         pos,
         radius: body * 1.3 + t::ACTOR_AID_R,
@@ -561,7 +598,7 @@ pub(super) fn impact_lights(w: &World) -> impl Iterator<Item = (Vec2, f32)> + '_
 /// 물결 마루에서만 빛난다). 빛 아래쪽 물 칸 위에 더하기 빛의 짧은 가로 조각을 두 줄마다 — 멀수록 좁고 옅고 많이 흔들린다.
 /// 모닥불은 따뜻하게 길게, 야광버섯은 푸르게 짧게. 어둠이 짙을수록 진하다(밝은 낮엔 물빛이 덮는다). 물 칸 밖으로는 넘치지 않는다.
 fn draw_fire_reflections(w: &World, k: f32) {
-    let dark = w.biome.darkness().0;
+    let dark = w.darkness().0;
     if dark < 0.05 {
         return;
     }

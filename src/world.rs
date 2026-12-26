@@ -17,12 +17,31 @@ use crate::sfx;
 use crate::tuning as t;
 
 pub mod toss;
+pub use camp::CampThing;
 pub use toss::Toss;
+mod beyond;
+mod camp;
+mod canopy;
+mod cave;
+mod chatter;
 mod deep;
+mod dream;
 mod fx;
 mod hazards;
+mod jay;
+mod ledge;
+mod lift;
+mod lodge;
+pub(crate) mod magpie;
+mod rewalk;
+mod road;
 mod story;
 mod strike;
+mod together;
+mod vines;
+mod warden;
+pub use together::{HAND_GLOW, NUT_SHELL};
+mod wild;
 pub use deep::*;
 pub use fx::*;
 pub use hazards::*;
@@ -155,6 +174,8 @@ pub struct Inventory {
     pub charm_pool: Vec<usize>,
     /// 이 런의 길(상자·가게)에서 찾을 수 있는 무기(그 캐릭터 것 중 아직 없는 것, 0246). 앱이 기록에서 넣는다.
     pub road_weapons: Vec<usize>,
+    /// 기록이 더해 주는 장신구 칸(2장 S7b G4 — 수수가 단 주머니, 0412). 앱이 `lore::charm_pockets`로 넣고 `refresh_stats`가 더한다.
+    pub pockets: usize,
 }
 
 /// 런 통계(0169 R2): 저널 `stat.*`·튜토리얼 단계가 읽는 수. `app/run.rs`가 저장한다.
@@ -171,6 +192,8 @@ pub struct RunStats {
     pub slams: u32,
     /// 볼링으로 부딪힌 수(0267).
     pub bowls: u32,
+    /// 2장 함께 치기를 한 수(저널 0353).
+    pub together: u32,
     pub kills: u32,
     /// 솟구침으로 잡은 수(저널용).
     pub emerge_kills: u32,
@@ -253,6 +276,130 @@ pub struct World {
     pub seen: Vec<Kind>,
     /// 모험 구조: 장소·카메라·던전·저장 지점(adventure.rs).
     pub adv: Adventure,
+    /// 2장: 따라오는 포포가 밟는 자취(`wild::Trail`). 포포의 몸은 `npc`.
+    pub trail: crate::wild::Trail,
+    /// 2장 T3: 같이 싸우는 동행(지역의 1장 이웃 — `wild::Companion`)과 맞잡은 손 칸.
+    pub companion: Option<crate::wild::Companion>,
+    /// 지금 동행은 기록이 불러 세운 것인가(`sync_companion`) — 기록이 더는 부르지 않으면 물러난다(개발 줄이 손으로 세운 동행은 남는다).
+    pub companion_lore: bool,
+    pub hand: crate::wild::Hand,
+    /// 낀 배운 손(0471, `hands::held` — 앱이 기록에서 넣는다)과 지금 달려와 있는 그 이웃.
+    pub learned_hand: Option<Who>,
+    pub helper: Option<crate::wild::Helper>,
+    /// 지키기 동안 처음 함께 치기를 띄웠다 — 차기가 끝나면 `GuardBeat::Together`를 낸다(0347).
+    pub(crate) cheer_due: bool,
+    /// 이 지역 지도의 전망 자리(P5, `atlas::VANTAGES`): (표시 자리, 지도에 보이게 될 자리). 서면 한 번 알리고 비운다.
+    pub vantage: Option<(Vec2, usize)>,
+    /// 곁에 선 야영 자리(S1, 0333): 바뀌는 순간 한 번 `AdvEvent::CampReached` — 그 자리를 지도에 "감"으로.
+    pub camp_at: Option<usize>,
+    /// 꽃 그늘(고르는 일 0354): 꽃 둔덕의 호박벌을 이긴 뒤 그 꽃 자리 — 야영 자리 하나 더(`camps` 끝).
+    pub shade: Option<Vec2>,
+    /// 지난 틱에 살아 있던 언덕 호박벌의 (꽃 자리, 몸 자리) — 쓰러진 적은 같은 틱에 치워지므로 "있다가 없어짐"으로 잡는다.
+    bee_last: Option<(Vec2, Vec2)>,
+    /// 지난 틱에 살아 있던 정원 사마귀의 몸 자리(0462 — 호박벌과 같은 "있다가 없어짐").
+    mantis_last: Option<Vec2>,
+    /// 정원 돌담의 헐거운 칸이 트였나(0462 — 기록이면 지을 때 `apply_errands`, 처음엔 장면의 `Cue::WallGap`).
+    pub gap_open: bool,
+    /// 물가 숲 생태 조사(0449): 나루 못의 물고기 떼(나루 지도에서만, `fish_tick`이 세운다 — 기록엔 단계만).
+    pub school: Option<crate::errands::School>,
+    /// 들판에서 들어온 굴(0355) 동안 비켜 둔 것 — 있으면 지금 굴 안이거나 굴에서 쓰러져 어귀에서 깬 참.
+    pub cave: Option<cave::CaveAside>,
+    /// 동행 수다(0357).
+    pub chatter: chatter::Chatter,
+    /// 2장 지키기(S4): 이 지도의 지킬 것과 싸움(`wild::Guard`). 털기는 적의 `raid`.
+    pub guard: Option<crate::wild::Guard>,
+    /// 떠내려가는 배(T4, 0365): 배 바닥과 흐르는 쪽에서 오는 통나무(`wild::Drift`). 그 지역에서만.
+    pub drift: Option<crate::wild::Drift>,
+    /// 오르는 바구니(T4, 0411): 바구니 바닥과 위에서 쓸고 내려오는 곁가지(`wild::Lift`). 그 지역에서만.
+    pub lift: Option<crate::wild::Lift>,
+    /// 섬의 솟는 구멍(나루의 밤 셋째 토막, 0366 — `wild::Seeps`). 나루 지도에서만, 열리는 때는 `lore::seeps_open`.
+    pub seeps: Option<crate::wild::Seeps>,
+    /// 수위(0370 — `wild::Sluices`): 물 칸 묶음과 물목. 찬 묶음의 칸은 막는 자리(`World::wild_walls`).
+    pub sluices: Option<crate::wild::Sluices>,
+    /// 볕과 자람(0415 — `vines::Vines`): 잊힌 정원의 가림막과 덩굴씨. 막는 덩굴 칸은 `World::wild_walls`.
+    pub vines: Option<crate::vines::Vines>,
+    /// 세 곳의 씨앗(`trail`, 0417 — `vines::Sowing`): 정원 지도에서만. 끝난 뒤 다시 지으면 다 심은 채(`World::sync_sowing`).
+    pub sowing: Option<crate::vines::Sowing>,
+    /// 생태 조사(0428): 꺾어 든 엉킨 풀 포기(지도 글자 차례) — 기록에 남기지 않는다(나갔다 오면 다시 꺾는다).
+    pub survey_hold: Option<usize>,
+    /// 여행자 셋의 짐(0470): 줄에서 풀어 든 짐(여행자 차례 비트) — 기록이 아니라 월드에만, 장소를 떠나면 짐은 줄에 다시 걸려 있다.
+    pub packs_held: u8,
+    /// 이 월드에서 `GardenArrive`(G-1)를 냈다 · `Fact::Sown`을 냈다(한 번씩).
+    pub garden_told: bool,
+    /// 뜰 셋(0418): 이 월드에서 막 깨운 화단·끝낸 뜰의 비트 — 앱이 기록에 적기 전에 다시 알리지 않게(`yard_bits`).
+    yard_seen: u8,
+    /// 씨앗 굴(0419)에서 찾은 꼬리표(비트, 이 월드에서만 — 굴을 나가면 처음부터).
+    cellar_found: u8,
+    /// 물이 돌아온 개울(0374 — 다루가 풀린 뒤 물가 숲 세 장): 마른 바닥을 덮는 물. 막지 않는다 — 그림만.
+    pub creek: Option<crate::wild::Sluices>,
+    /// 이 월드에서 구멍을 다 막았다(0366): 날이 샌 뒤에도 장면 동안·나루로 돌아갈 때까지 배가 섬 기슭에 있다 —
+    /// 기록(날이 샘)만 보면 배가 선착으로 튄다. 월드를 새로 지으면(돌아가면) 없다.
+    pub boat_isle: bool,
+    /// 못의 물 지도(T5, 0367): 배 댈 곳(`wild::DOCK_MARK`)이 있는 지도에서만.
+    pub pond: Option<crate::wild::Pond>,
+    pub docks: Vec<crate::wild::Dock>,
+    /// 장대로 모는 나룻배(T5): 나루의 밤이 끝난 뒤 못에 떠 있다(`World::pilot_tick`). 월드를 새로 지으면
+    /// 플레이어에게 가장 가까운 댈 곳에서 다시 시작한다 — 기록에 자리를 적지 않는다.
+    pub pilot: Option<crate::wild::Pilot>,
+    /// 줄을 당겨 부른 배가 지나올 물길 점들(미루의 배웅, 0472 — `world/road.rs`).
+    pub boat_glide: Option<Vec<Vec2>>,
+    /// 장면 속에서 막 밝힌 2장 등불의 단계(0472) — 기록은 장면 끝에 앱이 적으니 그때까지 그림만 앞선다.
+    pub lamp_lit: u8,
+    /// 배에 타고 있다: 걷기·공격 입력이 배를 몰고, 적은 닿지 않는다.
+    pub aboard: bool,
+    /// 수관 마을(0384): 허공에 발이 닿아 떨어지는 중(지난 시간, 초) — `AIR_FALL_SINK` 뒤 아래 층으로.
+    pub air_fall: Option<f32>,
+    /// 바람 너머(0431): 마지막으로 디딘 바위 칸의 가운데 — 줄·허공에서 떨어지면 여기로 돌아온다(다치지 않는다).
+    pub ridge_ledge: Option<Vec2>,
+    /// 바람 너머의 사건 알림(B-1 닿음 · 첫 줄 건넘, 0432)을 이 월드에서 이미 냈다 — 앱이 기록을 적기 전에 다시 알리지 않게.
+    pub beyond_told: bool,
+    /// 줄다리(0440)의 장면 알림을 이 월드에서 몇째까지 냈나(1 = B-7 `BridgeHead`, 2 = B-8 `BridgeEnd`) — `beyond_told`와 따로라
+    /// 같은 월드에서 B-7 다음 B-8이 열린다.
+    pub bridge_told: u8,
+    /// 수관 마을의 사건 알림을 이 월드에서 이미 냈다(밑동 닿음 C-1 · 가지 층에 섬 — 0384). 장소마다 새 월드라 한 번씩.
+    pub canopy_told: bool,
+    /// 이 월드에서 `CanopyPlaza`를 냈다(C-2, 0406 — 한 번만).
+    pub plaza_told: bool,
+    /// 길머리 선반 곁의 윗마을 방울(C-8, 0414): 마지막으로 친 때(`World::time` — 흔들림 그림) · 나들이에서 돌아와 칠 때까지 남은 초.
+    pub bell_rung: f32,
+    pub bell_wait: Option<f32>,
+    /// 2장 초록 가장자리: 개미 굴 터(0335). 다 잡으면 비운다.
+    pub nest: Option<crate::wild::Nest>,
+    /// 2장 들판 지도의 글자 칸(0342): 사람·읽을 것이 서는 자리(`lore.rs`의 글자). 누가 서는지는 `adv.lore`.
+    pub wild_marks: Vec<(char, Vec2)>,
+    /// 이 들판 지역의 길목 칸(지도 끝의 `<`·`>`·`^`·`v` 등) — 숲 가장자리 나무가 길목을 막아 보이지 않게 비운다(◆4).
+    pub way_cells: Vec<(i32, i32)>,
+    /// 길목으로 나가는 흙길(굽기의 길 선분, `wild::Region::way_paths`).
+    pub way_paths: Vec<(Vec2, Vec2)>,
+    /// 포포가 볼 길목과 자리: 지역을 만들 때 셈하고 진행에 따른 막힘은 그때그때 본다.
+    way_marks: Vec<(crate::wild::Way, Vec2)>,
+    /// 포포가 읽고 있는 것(0342): 곁으로 가서 손을 적시고 만진다 — 다 읽으면 `AdvEvent::Read`.
+    pub reading: Option<crate::wild::Reading>,
+    /// 2장 P4: 황새 두두의 싸움터(가지·날개 쓸기). 황새가 없는 곳은 None.
+    pub yard: Option<crate::wild::Yard>,
+    /// 2장 외나무 마루(0349): 이 지도의 주인 자리와 싸움터. 주인이 지금 어떤지는 `adv.lore`(`World::sync_keeper`).
+    pub keeper: Option<crate::wild::Perch>,
+    /// 물가 숲의 주인 다루네 마당(0373 — `wild::Lodge`): 굴러가는 통나무·쓰러진 나무·차오르는 물. 둑 지도에서만.
+    pub lodge: Option<crate::wild::Lodge>,
+    /// 잊힌 정원의 주인 어치 토리의 싸움터(0423 — `jay::Grove`): 묻을 자리·떨어지는 도토리·덩굴 벽·싹. 정원 지도에서만.
+    pub grove: Option<crate::jay::Grove>,
+    /// 바람 너머의 주인 조청 할배의 싸움(0437 — `warden::Pass`): 섬을 잇는 줄 셋·단계·굵은 줄. 바람 고개 지도에서만.
+    pub pass: Option<crate::warden::Pass>,
+    /// 확인용 개발 줄(0437): 주인이 처음 설 때의 체력(단계 확인 — 한 번 쓰고 비운다).
+    pub keeper_hp_once: Option<i32>,
+    /// 라미의 판자를 잠시 걷어 둔다(H-8 장면, 0351): 기록은 장면 앞에 적히지만 판자는 장면 속에서 선다(`Cue::Board`).
+    pub board_down: bool,
+    /// 밤의 짙기(0..1, 0364): 들판은 기록의 함수 `lore::night_at`을 향해 `wild_pre`가 `NIGHT_FADE`초에 걸쳐 옮기고,
+    /// 장면은 `Step::Night`로 내린다. 어둠 지도는 지대의 어둠에 이것을 섞는다(`World::darkness`).
+    pub night: f32,
+    /// 둑 위의 다루가 꼬리로 물을 친 때(`World::time`, W-3 `Cue::TailSlap`) — 그림이 꼬리 들기 → 치기 칸을 고른다.
+    pub daru_slap: Option<f32>,
+    /// 물벽에 떠밀리는 중(W-3 `Cue::Wash`): 나루에 닿으면 `AdvEvent::Venture(Fact::Washed)`.
+    pub washing: bool,
+    /// 언덕 굴 끝방의 물구멍으로 드는 중(0453): 건너가면 굴을 끝내고 물가 숲 웅덩이 곁으로.
+    pub burrowing: bool,
+    /// 물구멍으로 막 나왔다: 들판의 첫 틱에 `AdvEvent::BurrowFound`(굴 완주 장면이 먼저 돌고 난 뒤 — 장면 동안 월드는 멈춘다).
+    pub burrow_due: bool,
     pub debug: Debug,
     /// 적을 다 잡으면 다음 웨이브를 자동으로 띄운다. 시나리오는 끌 수 있다.
     pub auto_waves: bool,
@@ -260,6 +407,8 @@ pub struct World {
     pub knots: crate::knots::Knots,
     /// 실의 꿈(0055): 쓰러진 적이 아무것도 떨어뜨리지 않는다(기록이 공정하게).
     pub dream: bool,
+    /// 2장 주인의 꿈(0478)을 두른 실 — 싸움터 밖으로 나가지 못한다(`world/dream.rs`).
+    pub dream_pen: Option<Rect>,
     /// 길의 샘(0159): 쉼방 가운데의 맑은 샘. 발을 담그면 한 번 가득 회복.
     pub spring: Option<Spring>,
     /// 가장 깊은 곳의 실매듭 끊기(0162). 있으면 할매·매듭·당기기가 돈다.
@@ -273,6 +422,8 @@ pub struct World {
     pub biome_by_wave: bool,
     pub wave: u32,
     pub time: f32,
+    /// 이 지역에 들어선 시각(`time` 기준, 0390). `take_way`는 시계를 옮기니(그림이 이어지게) "들어선 지"는 이것으로 잰다.
+    pub here_since: f32,
     /// 이번 틱의 공격 히트박스(디버그 표시용).
     pub last_strike: Option<Strike>,
     respawn_timer: f32,
@@ -286,6 +437,39 @@ pub struct World {
 }
 
 impl World {
+    /// 지금의 어둠(짙기, 플레이어 둘레 빛 반지름): 지대의 어둠에 밤(0364)을 섞는다. 렌더는 `biome.darkness()` 대신 이것을.
+    pub fn darkness(&self) -> (f32, f32) {
+        let (d, r) = self.biome.darkness();
+        let n = self.night.clamp(0.0, 1.0);
+        if n <= 0.0 {
+            return (d, r);
+        }
+        let (nd, nr) = if d > 0.0 {
+            (d.max(t::NIGHT_DARK), r.min(t::NIGHT_R))
+        } else {
+            (t::NIGHT_DARK, t::NIGHT_R)
+        };
+        let (d, r) = (d + (nd - d) * n, r + (nr - r) * n);
+        if self.drift.is_some() {
+            // 탁 트인 강 위의 밤은 달빛이 든다(0380 — 어두운 물에 흐름이 안 보였다).
+            return (d * t::DRIFT_MOON, r * 1.5);
+        }
+        (d, r)
+    }
+
+    /// 어둠의 색(`Biome::shade`에 밤의 푸른 그늘을 섞는다).
+    pub fn shade(&self) -> (f32, f32, f32) {
+        let (r, g, b) = self.biome.shade();
+        let n = self.night.clamp(0.0, 1.0);
+        let (nr, ng, nb) = t::NIGHT_SHADE;
+        (r + (nr - r) * n, g + (ng - g) * n, b + (nb - b) * n)
+    }
+
+    /// 해가 드는 몫(`Biome::sunlit`): 밤이면 해 그림자가 없다.
+    pub fn sunlit(&self) -> f32 {
+        self.biome.sunlit() * (1.0 - self.night.clamp(0.0, 1.0))
+    }
+
     /// 싸움이 남긴 것을 치운다(0230 R13 → 0248): 위험물 + 플레이어가 던지고 묻고 깐 것(`toss` — 도토리 탄·묻은 도토리·가시 덤불).
     /// 방에 들어갈 때·쓰러져 일어날 때·꿈의 다음 보스 앞에서. 둘을 따로 부르면 한쪽을 빠뜨린다(쓰러진 자리에 덤불이 남았다).
     pub fn clear_fight(&mut self) {
@@ -350,6 +534,68 @@ impl World {
             assist: false,
             tell_mul: 1.0,
             adv: Adventure::default(),
+            trail: crate::wild::Trail::default(),
+            companion: None,
+            companion_lore: false,
+            hand: crate::wild::Hand::default(),
+            learned_hand: None,
+            helper: None,
+            cheer_due: false,
+            vantage: None,
+            camp_at: None,
+            shade: None,
+            bee_last: None,
+            mantis_last: None,
+            gap_open: false,
+            school: None,
+            cave: None,
+            chatter: Default::default(),
+            nest: None,
+            wild_marks: Vec::new(),
+            way_cells: Vec::new(),
+            way_paths: Vec::new(),
+            way_marks: Vec::new(),
+            reading: None,
+            guard: None,
+            drift: None,
+            lift: None,
+            seeps: None,
+            sluices: None,
+            vines: None,
+            sowing: None,
+            survey_hold: None,
+            packs_held: 0,
+            garden_told: false,
+            yard_seen: 0,
+            cellar_found: 0,
+            creek: None,
+            boat_isle: false,
+            pond: None,
+            docks: Vec::new(),
+            pilot: None,
+            boat_glide: None,
+            lamp_lit: 0,
+            aboard: false,
+            air_fall: None,
+            ridge_ledge: None,
+            beyond_told: false,
+            bridge_told: 0,
+            canopy_told: false,
+            plaza_told: false,
+            bell_rung: f32::NEG_INFINITY,
+            bell_wait: None,
+            yard: None,
+            keeper: None,
+            lodge: None,
+            grove: None,
+            pass: None,
+            keeper_hp_once: None,
+            board_down: false,
+            night: 0.0,
+            daru_slap: None,
+            washing: false,
+            burrowing: false,
+            burrow_due: false,
             debug: Debug {
                 overlay: false,
                 hitboxes: false,
@@ -357,6 +603,7 @@ impl World {
             auto_waves: true,
             knots: crate::knots::Knots::default(),
             dream: false,
+            dream_pen: None,
             spring: None,
             deep: None,
             exit_at: None,
@@ -365,6 +612,7 @@ impl World {
             biome_by_wave: true,
             wave: 0,
             time: 0.0,
+            here_since: 0.0,
             last_strike: None,
             respawn_timer: t::WAVE_RESPAWN_DELAY,
             run_rumble: false,
@@ -434,6 +682,26 @@ impl World {
         } else {
             a
         };
+        // 포포가 읽는 동안(0342)은 곁에 서서 기다린다 — 만지기가 끝나면(말이 열린다) 다시 움직인다.
+        // 그 사이 적이 깨어 다가오면 읽기를 그만둔다(0390): 서서 맞지 않게.
+        if self.reading.is_some_and(|r| !r.told) && self.threatened() {
+            self.reading = None;
+            if let Some(n) = self.npc.as_ref() {
+                self.trail.rejoin(n.pos);
+            }
+        }
+        let a = if self.reading.is_some_and(|r| !r.told) {
+            &still
+        } else {
+            a
+        };
+        // 나룻배(T5, 0367): 타고 있으면 걷는 입력이 배를 몬다 — 플레이어는 가만히 서서 배와 함께 간다(`pin_aboard`).
+        let a = if self.pilot_tick(a, dt) { &still } else { a };
+        // 허공으로 떨어지는 중(0384): 손을 쓸 수 없다.
+        let a = if self.air_fall.is_some() { &still } else { a };
+        // 2장 T3: 함께 치기가 특기 입력을 먹었으면 그 뒤 모두(플레이어·거절 표시)가 먹은 입력을 본다.
+        let together = self.together_press(a);
+        let a = together.as_ref().unwrap_or(a);
         // 1. 플레이어 → 아이템·줍기
         let strike = self.tick_player(a, dt);
         self.tick_items(a, dt);
@@ -442,8 +710,38 @@ impl World {
         let frozen = self.player.drill_revving();
         let mut deaths: Vec<(Vec2, Kind)> = Vec::new();
         self.tick_enemies(dt);
+        self.tick_companion(dt, &mut deaths);
+        self.tick_helper(dt, &mut deaths);
+        self.tick_tail(dt);
+        // 들판의 것은 들판에서만 — 굴(0355)에 들어간 동안 들판의 지키기·굴 터·마루는 그대로 멈춰 있다.
+        if self.adv.place == Place::Wild {
+            self.guard_tick(dt);
+            self.drift_tick(dt, &mut deaths);
+            self.lift_tick(dt, &mut deaths);
+            self.seep_tick(dt, &mut deaths);
+            self.sluice_tick(dt);
+            self.vine_tick(dt);
+            self.snare_tick();
+            self.sow_tick();
+            self.nest_tick();
+            self.keeper_tick();
+            self.stork_tick(dt);
+            self.magpie_tick(dt);
+            self.lodge_tick(dt);
+            self.grove_tick(dt);
+            self.warden_tick(dt);
+        }
         self.tick_deaths(&mut deaths);
         self.bowl(&mut deaths);
+        self.ledge_falls(&mut deaths);
+        self.air_falls(dt);
+        self.canopy_tick();
+        self.plaza_tick();
+        self.garden_tick();
+        self.beyond_tick();
+        self.yard_tick();
+        self.cellar_tick();
+        self.ditch_tick();
         self.charge_dust(dt);
         let (summon, bury) = self.enemy_events();
         self.enemy_dirt(dt, frozen);
@@ -461,6 +759,7 @@ impl World {
         // 5. 적끼리 겹침 방지
         self.separate_enemies(dt);
         self.push_enemies_from_player();
+        self.dream_hold();
         // 6. 정리
         self.cleanup(dt);
         // 7. 모험(입구·출구·저장, 던전 방, 카메라)
@@ -487,6 +786,7 @@ impl World {
                     !pl.judged && pl.time >= pl.windup() * t::PARRY_THREAT_TELE
                 })
             })
+            || self.log_threat(p)
     }
 
     /// 받아치기가 볼 쪽(0375, Knellroot 0360을 옮김): 받아칠 수 있는 공격(돌진·혀·날아오는 탄) 가운데 받아치기 창
@@ -520,6 +820,16 @@ impl World {
                 take((along - pr).max(0.0) / speed, b.pos);
             }
         }
+        // 다루의 통나무(0373): 앞에서 오는 것은 받아칠 것 — 다루를 겨누지 않고 통나무 쪽으로 돈다.
+        for g in self.lodge.iter().flat_map(|l| l.logs.iter()) {
+            if !g.back && !g.done && g.coming_at(p, pr, t::BEAVER_LOG_MAX) {
+                let along = (p - g.pos).dot(g.dir) - t::BEAVER_LOG_R - pr;
+                take(
+                    along.max(0.0) / g.speed(),
+                    p - g.dir * (pr + t::BEAVER_LOG_R),
+                );
+            }
+        }
         best.map(|(_, _, d)| d)
     }
 
@@ -534,10 +844,17 @@ impl World {
                 .map(|e| e.pos),
         );
         self.web_tick();
+        self.wild_pre(dt);
+        // 나무 속 굴(0456)의 말벌도 번갈아 찌른다 — 들판은 `wild_pre`가 이미 했다.
+        if self.adv.place != Place::Wild {
+            self.wasp_turns();
+        }
         self.player.threat = self.parry_threat();
         self.player.parry_aim = self.parry_aim();
         let strike = self.player.update(a, &self.room, dt);
         self.stream_push_player(dt);
+        self.pin_aboard();
+        self.wild_post(strike.as_ref(), dt);
         self.last_strike = strike;
         self.deep_tick(dt);
         // 도토의 던지는 손(`Toss`)은 받아치기만 — 매듭·그물·고치·부술 것에는 탄이 닿는다(0195).
@@ -603,6 +920,7 @@ impl World {
     fn player_events(&mut self) {
         let mut ate = None;
         let mut rose = false;
+        let mut parried = false;
         for ev in &self.player.events {
             match ev {
                 player::Event::Swing(i) => self.juice.audio.play(sfx::Id::Claw(*i)),
@@ -837,6 +1155,18 @@ impl World {
                         0.4,
                     );
                 }
+                player::Event::LedgeLand => {
+                    self.juice.audio.play(sfx::Id::Step);
+                    self.juice.feel.add_trauma(t::LEDGE_LAND_SHAKE);
+                    puff(
+                        &mut self.juice.fx,
+                        self.player.pos + vec2(0.0, 5.0),
+                        3,
+                        self.biome.dust(),
+                        7.0,
+                        0.45,
+                    );
+                }
                 player::Event::Bury => {
                     // 도토리 묻기(0195): 흙이 튀고 묻는 소리.
                     self.juice.audio.play(sfx::Id::Burrow);
@@ -844,6 +1174,7 @@ impl World {
                     clods(&mut self.juice.fx, p, 8, DIRT, 70.0);
                 }
                 player::Event::Rose => rose = true,
+                player::Event::Parry => parried = true,
                 // 콩이(0372): 웅크리면 흙먼지, 풀면 작은 고리, 껍데기에 튕기면 딱 + 흰 고리.
                 player::Event::Curl => {
                     self.stats.burrows += 1;
@@ -879,10 +1210,7 @@ impl World {
                     clods(&mut self.juice.fx, p, 4, DIRT, 90.0);
                 }
                 // 등딱지 튕김은 맞기 판정(플레이어 틱 뒤)에서 월드가 바로 소리·효과를 낸다(`shell_bounce`).
-                player::Event::Hurt
-                | player::Event::Die
-                | player::Event::Parry
-                | player::Event::ShellBounce => {}
+                player::Event::Hurt | player::Event::Die | player::Event::ShellBounce => {}
             }
         }
         if let Some(c) = ate {
@@ -890,6 +1218,9 @@ impl World {
         }
         if rose {
             self.worm_rise();
+        }
+        if parried {
+            self.together_on_parry();
         }
     }
 
@@ -945,6 +1276,8 @@ impl World {
         let ppos = self.player.pos;
         let mut got = Vec::new();
         let pull = t::LOOT_MAGNET_MAX_SPEED * dt;
+        // 까치 고리(0412): 끌려오는 거리가 늘어난다.
+        let magnet = t::LOOT_MAGNET_RADIUS * self.player.stats.reach;
         let room = &self.room;
         self.pickups.retain_mut(|p| {
             p.age += dt;
@@ -954,7 +1287,7 @@ impl World {
             }
             let to = ppos - p.pos;
             let d = to.length();
-            if d < t::LOOT_MAGNET_RADIUS && d > 0.0 {
+            if d < magnet && d > 0.0 {
                 // 반딧불처럼 벽에 막힌다(0388) — 전에는 벽을 보지 않고 곧게 끌려와 한 칸 벽 너머의 무기가 벽을 뚫고 주워졌다.
                 let from = p.pos;
                 p.pos += to / d * pull.min(d);
@@ -987,7 +1320,7 @@ impl World {
                     LootKind::Berry => bag.has_room(Consumable::Berry),
                     LootKind::Worm => bag.has_room(Consumable::Worm),
                 };
-            if !l.update(dt, ppos, can, room) {
+            if !l.update(dt, ppos, can, magnet, room) {
                 return true;
             }
             match l.kind {
@@ -1058,27 +1391,52 @@ impl World {
     /// 2. 적·이웃 한 틱(필살기 시동 중엔 멈춘다). 깨어 있는 적은 도감에 적는다.
     fn tick_enemies(&mut self, dt: f32) {
         // 2. 적·투사체
-        let targetable = self.player.is_alive() && !self.player.is_burrowed();
+        // 호박벌의 꽃가루 구름(M4-3) 안이면 적은 플레이어를 못 본다.
+        // 나룻배에 탄 동안(T5, 0367)도 — 물 위라 걷는 것도 헤엄치는 것도 닿지 않는다.
+        let targetable = self.player.is_alive()
+            && !self.player.is_burrowed()
+            && !self.aboard
+            && !hazards::in_pollen(&self.hazards.pollen, self.player.pos);
         self.enemy_events.clear();
         // 필살기 시동 중에는 적·투사체가 멈춘다(필살기 정지 연출).
         let frozen = self.player.drill_revving();
         // 문을 넘어 쫓기(0321) → 걷는 적 모두(0327): 플레이어 칸에서 퍼진 거리 지도 한 장을 같이 쓴다 —
         // 기둥·막힌 길·가시덤불을 돌아온다.
         if targetable && !frozen && self.enemies.iter().any(|e| e.chases() || e.walks_paths()) {
-            if !self
-                .chase
-                .as_ref()
-                .is_some_and(|f| f.fresh(&self.room, self.player.pos))
-            {
-                self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
-            }
+            crate::chase::Flow::refresh(&mut self.chase, &self.room, self.player.pos);
         } else {
             self.chase = None;
         }
+        let gust = crate::wild::gust(self.time);
+        // 2장 지키기: 털기는 플레이어가 아니라 지킬 것으로 걷는다(`wild::Raider::steer`).
+        let guard_at = self.guard.as_ref().filter(|g| g.live()).map(|g| g.at);
         for e in self.enemies.iter_mut().filter(|_| !frozen) {
             // 플레이어가 몸 폭으로 곧게 보이면 예전 그대로(다가가고, 예고하고, 친다). 안 보이면 길을 따라 걷는다 —
             // 쫓는 적은 길이 없으면(잠긴 문 너머) 그 자리에서 기다리고, 방 안의 적은 예전처럼 곧게 온다.
             let chaser = e.chases();
+            // 2장 T2: 턱 위의 적은 그 턱으로 뛰어내리는 것이 플레이어로 가는 가장 짧은 길이면 뛰어내린다(위에서 떨어지는 등장으로).
+            if (chaser || e.walks_paths())
+                && targetable
+                && e.alive
+                && !e.asleep
+                && e.wake_delay <= 0.0
+                && !e.flying()
+                && !e.is_boss()
+                && e.raid.is_none_or(|r| r.steer(e.pos, e.pos, 1.0).is_none())
+                && matches!(
+                    e.state,
+                    crate::enemy::State::Approach | crate::enemy::State::Keep
+                )
+                && !self.room.same_level(e.pos, self.player.pos)
+            {
+                if let Some(land) = self.chase.as_ref().and_then(|f| f.drop_from(e.pos)) {
+                    e.pos = land;
+                    e.prev_pos = land;
+                    e.vel = Vec2::ZERO;
+                    e.arrive(crate::enemy::Entry::Drop, t::LEDGE_DROP_TIME);
+                    continue;
+                }
+            }
             let was_following = e.trail.is_some_and(|v| v != Vec2::ZERO);
             e.trail = self
                 .chase
@@ -1091,6 +1449,29 @@ impl World {
                     }
                     f.steer(e.pos, r).or(chaser.then_some(Vec2::ZERO))
                 });
+            // 2장 보이는 적: 멀리 끌려갔으면 제 자리로 돌아가 다시 잔다.
+            if !e.asleep && e.alive {
+                if let Some(l) = e.leash.as_mut() {
+                    match l.step(e.pos, e.hp, dt) {
+                        crate::wild::LeashStep::Walk(d) => e.trail = Some(d),
+                        crate::wild::LeashStep::Home => e.asleep = true,
+                        crate::wild::LeashStep::Dig => {
+                            e.pos = l.nest;
+                            e.prev_pos = l.nest;
+                            e.vel = Vec2::ZERO;
+                            e.asleep = true;
+                            e.arrive(crate::enemy::Entry::Burrow, t::BURROW_ARRIVE);
+                        }
+                        crate::wild::LeashStep::Stay => {}
+                    }
+                }
+            }
+            if let (Some(at), Some(r)) = (guard_at, e.raid) {
+                let pace = (t::RAID_SPEED * t::PLAYER_SPEED / e.speed().max(1.0)).min(1.0);
+                if let Some(d) = r.steer(e.pos, at, pace) {
+                    e.trail = Some(d);
+                }
+            }
             // 알아챔(0346): 열린 싸움의 적이 처음으로 길을 따라 쫓기 시작하면 머리 위에 "!" 한 번.
             e.alert = (e.alert - dt).max(0.0);
             if chaser && !e.alerted && !was_following && e.trail.is_some_and(|v| v != Vec2::ZERO) {
@@ -1118,6 +1499,19 @@ impl World {
                 &mut self.projectiles,
                 &mut self.enemy_events,
             );
+            // 2장 맴도는 바람: 걷는 적도 밀린다(나는 것·보스·숨은 것은 그대로).
+            if gust > 0.0 && e.alive && e.hittable() && !e.flying() && !e.is_boss() {
+                if let Some((d, strength)) = self
+                    .room
+                    .wind
+                    .as_ref()
+                    .and_then(|w| w.at(e.pos).map(|d| (d, w.strength)))
+                {
+                    e.pos += d * strength * gust * dt;
+                    let r = e.radius();
+                    self.room.resolve_circle(&mut e.pos, r);
+                }
+            }
             // 물살(0275): 걷는 적도 흐르는 쪽으로(나는 것·보스·숨은 것은 그대로) — 밀어 넣기 전술.
             if !self.room.streams.is_empty()
                 && e.alive
@@ -1148,8 +1542,11 @@ impl World {
                     }
                 }
             }
-            let r = 5.0;
-            self.room.resolve_circle(&mut n.pos, r);
+            // 2장 들판의 포포는 충돌이 없다(S3 — 플레이어가 밟은 자리를 그대로 밟는다, `tick_tail`).
+            if self.adv.place != Place::Wild {
+                let r = 5.0;
+                self.room.resolve_circle(&mut n.pos, r);
+            }
         }
         // 도감: 깨어 있는 적을 처음 보면 적어 둔다.
         for e in &self.enemies {
@@ -1169,6 +1566,12 @@ impl World {
         let mut threads = Vec::new();
         let mut rouse = Vec::new();
         let mut arrived = Vec::new();
+        let mut drop_branches = false;
+        let mut pushes: Vec<Vec2> = Vec::new();
+        let mut logs = Vec::new();
+        let mut fells = Vec::new();
+        let mut jay: Vec<enemy::Event> = Vec::new();
+        let mut stomps: Vec<Vec2> = Vec::new();
         for ev in &self.enemy_events {
             match ev {
                 enemy::Event::Arrived(entry, at) => arrived.push((*entry, *at)),
@@ -1186,6 +1589,11 @@ impl World {
                 enemy::Event::Summon => summon = true,
                 enemy::Event::Bury(n) => bury = *n,
                 enemy::Event::Dig => self.juice.audio.play(sfx::Id::Burrow),
+                enemy::Event::Dive(at) => {
+                    self.juice.audio.play(sfx::Id::Splash);
+                    splash(&mut self.juice.fx, *at, 8, 55.0);
+                    self.juice.fx.push(ring(*at, 3.0, 12.0, 0.35, SPLASH));
+                }
                 enemy::Event::Pop => {
                     self.juice.audio.play(sfx::Id::Emerge);
                     self.juice.feel.add_trauma(t::ENEMY_POP_SHAKE);
@@ -1198,6 +1606,59 @@ impl World {
                 enemy::Event::Thread(at, dir) => threads.push((*at, *dir)),
                 enemy::Event::Rouse(at) => rouse.push(*at),
                 enemy::Event::Glint => self.juice.audio.play(sfx::Id::Glint),
+                enemy::Event::Sweep(at) => {
+                    if let Some(y) = self.yard.as_mut() {
+                        y.sweeps.push(*at);
+                    }
+                    puff(&mut self.juice.fx, *at, 8, FEATHER, 16.0, 0.6);
+                    self.juice.audio.play(sfx::Id::Impact);
+                    self.juice.feel.add_trauma(t::ENEMY_LAND_SHAKE);
+                }
+                enemy::Event::Branches => drop_branches = true,
+                enemy::Event::Stomp(at) => stomps.push(*at),
+                enemy::Event::Push(at) => pushes.push(*at),
+                enemy::Event::RollLog(at, dir) => logs.push((*at, *dir)),
+                enemy::Event::Fell(at, dir) => fells.push((*at, *dir)),
+                enemy::Event::Acorns
+                | enemy::Event::Raise
+                | enemy::Event::Cache(_)
+                | enemy::Event::Pull(_) => jay.push(*ev),
+                enemy::Event::Pollen(at) => {
+                    self.hazards.pollen.push(hazards::Cloud {
+                        pos: *at,
+                        time: 0.0,
+                    });
+                    self.juice.audio.play(sfx::Id::Burrow);
+                }
+            }
+        }
+        if drop_branches {
+            if self.yard.as_ref().is_some_and(|y| y.junk) {
+                self.drop_junk();
+            } else {
+                self.drop_branches();
+            }
+        }
+        for at in pushes {
+            self.magpie_push(at);
+        }
+        for at in stomps {
+            self.warden_stomp(at);
+        }
+        for (at, dir) in logs {
+            self.roll_log(at, dir);
+        }
+        for (at, dir) in fells {
+            self.fell_tree(at, dir);
+        }
+        // 어치 토리(0423): 떨구기·일으키기·묻기·걷기.
+        for ev in jay {
+            match ev {
+                enemy::Event::Acorns => self.jay_volley(),
+                enemy::Event::Raise => self.jay_raise(),
+                enemy::Event::Cache(at) => self.jay_cache(at),
+                enemy::Event::Pull(at) => self.jay_pull(at),
+                _ => {}
             }
         }
         for at in rouse {
@@ -1353,10 +1814,12 @@ impl World {
 
     /// 장신구·씨앗으로 능력치를 다시 계산한다.
     pub fn refresh_stats(&mut self) {
+        let mut m = self.player.talents.mods();
+        m.charm_slots += self.inv.pockets;
         self.player.set_stats(Stats::compute(
             &self.inv.charms,
             self.inv.root_hearts + self.inv.kept_hearts,
-            &self.player.talents.mods(),
+            &m,
         ));
     }
 
@@ -1443,6 +1906,9 @@ impl World {
         for l in &mut self.loot {
             l.prev_pos = l.pos;
         }
+        if let Some(h) = self.helper.as_mut() {
+            h.c.prev_pos = h.c.pos;
+        }
         if let Some(n) = self.npc.as_mut() {
             n.prev_pos = n.pos;
         }
@@ -1502,6 +1968,10 @@ pub const STREAM_SPRAY: Color = Color::new(0.80, 0.92, 1.0, 0.9);
 /// 가시뿌리 덤불(0147)·무너지는 돌.
 pub const THORN: Color = Color::new(0.52, 0.34, 0.58, 1.0);
 pub const ROCK: Color = Color::new(0.46, 0.42, 0.44, 1.0);
+/// 황새의 흰 깃(2장 P4 — 날개 쓸기·주저앉을 때).
+pub const FEATHER: Color = Color::new(0.97, 0.96, 0.92, 1.0);
+/// 떨어진 가지·나무 부스러기.
+pub const BARK: Color = Color::new(0.50, 0.36, 0.24, 1.0);
 pub const PROJECTILE: Color = Color::new(1.0, 0.85, 0.30, 1.0);
 /// 분노 게이지·드릴 불꽃(주황).
 pub const RAGE: Color = Color::new(1.0, 0.55, 0.22, 1.0);

@@ -39,6 +39,8 @@ pub enum Breakable {
     RockPile,
     SilkBall,
     RiverStone,
+    /// 덩굴 마개(수관 마을 줄기 속의 막힌 데 `{`, M6): 마른 덩굴과 나무 부스러기를 틀어막은 둥근 마개.
+    Vine,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -54,11 +56,19 @@ impl Prop {
     }
 }
 
+// 방 교체와 같은 개수의 장애물 이동도 길찾기 캐시를 무효로 한다.
+fn next_block_layout() -> usize {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub struct Room {
     /// 걸을 수 있는 바깥 경계. 아레나는 벽 안쪽, 격자 방은 지도 전체.
     pub inner: Rect,
     /// 막는 사각형(벽 칸 묶음 + 소품).
     pub solids: Vec<Rect>,
+    block_layout: usize,
     pub props: Vec<Prop>,
     pub spawn_points: Vec<Vec2>,
     pub grid: Option<Grid>,
@@ -75,8 +85,32 @@ pub struct Room {
     pub streams: Vec<(Vec2, Vec2)>,
     /// 고인 물웅덩이 칸(0275, 칸 가운데). 물살처럼 굽지만 흐르지도 밀지도 않는다.
     pub pools: Vec<Vec2>,
+    /// 마른 개울 바닥 칸(2장 물가 숲, 칸 가운데). 막지 않는다 — 굽기가 자갈 바닥으로 그린다(`Baker::with_bed`).
+    pub bed: Vec<Vec2>,
+    /// 깊은 물 칸(2장 물가 숲, 칸 가운데 — `wild::is_deep`, 0368). 막는 것은 막는 자리(`set_blockers`)가 맡고,
+    /// 이것은 굽기가 물 가운데 더 어둡게 그리는 데만 쓴다(`Baker::with_deep`). 물 칸(`pools`·`streams`)에도 들어 있다.
+    pub deep: Vec<Vec2>,
+    /// 허공 칸(2장 수관 마을의 벼랑 — `wild::AIR_MARK`, 칸 가운데, 0384). 막지 않는다(밀려 나갈 수 있게) — 발이 닿으면 떨어진다
+    /// (`World::fall_tick`). 굽기는 아득한 아래 숲으로(`Baker::with_air`).
+    pub air: Vec<Vec2>,
+    /// 밧줄 다리 칸(허공 위의 길, `wild::BRIDGE_MARK`). 걷는 바닥 — 굽기는 허공으로, 판자는 위에 그린다.
+    pub bridges: Vec<Vec2>,
+    /// 바닥이 나무껍질인가(수관 마을의 줄기 속·가지, `wild::Layer::bark`).
+    pub bark: bool,
+    /// 바람 너머(0431): 허공 틈의 옆면이 바위, 밑은 안개 낀 골짜기(`Baker::with_ridge`).
+    pub ridge: bool,
+    /// 허공 칸의 칸마다 표(격자 너비 × 높이, `set_air`가 만든다) — `over_air`가 빨리 본다.
+    air_map: Vec<bool>,
     /// 격자·소품 밖에서 막는 자리(마을의 돌 우물처럼 놓은 꾸미기). `set_blockers`로만 바꾼다.
     blockers: Vec<Rect>,
+    /// 높낮이(2장 T2): 칸마다 단·비탈·턱. 없으면 모두 한 단(1장의 모든 곳).
+    pub heights: Option<crate::heights::Heights>,
+    /// 벼랑 앞면 그림(2장 높낮이 시안 — 굽기가 본다). 1장은 늘 `Drawn`.
+    pub cliff: crate::terrain::Cliff,
+    /// 2장 큰 풀(`wild::Grass`): 칸 종류. 막지 않는다 — 가리고, 느리게 하고, 치면 눕는다.
+    pub grass: Option<crate::wild::Grass>,
+    /// 2장 맴도는 바람(`wild::Wind`): 칸마다 미는 쪽. 세기의 박자는 `wild::gust(월드 시간)`.
+    pub wind: Option<crate::wild::Wind>,
 }
 
 impl Room {
@@ -95,6 +129,7 @@ impl Room {
                 tuning::VIEW_H - tuning::WALL_TOP - w,
             ),
             solids: pillars.to_vec(),
+            block_layout: next_block_layout(),
             props: vec![
                 Prop {
                     rect: pillars[0],
@@ -121,7 +156,18 @@ impl Room {
             webs: Vec::new(),
             streams: Vec::new(),
             pools: Vec::new(),
+            bed: Vec::new(),
+            deep: Vec::new(),
+            air: Vec::new(),
+            bridges: Vec::new(),
+            bark: false,
+            ridge: false,
+            air_map: Vec::new(),
             blockers: Vec::new(),
+            heights: None,
+            cliff: crate::terrain::Cliff::Drawn,
+            grass: None,
+            wind: None,
         }
     }
 
@@ -131,6 +177,7 @@ impl Room {
         let mut r = Self {
             inner,
             solids: Vec::new(),
+            block_layout: 0,
             props,
             spawn_points,
             grid: Some(grid),
@@ -141,7 +188,18 @@ impl Room {
             webs: Vec::new(),
             streams: Vec::new(),
             pools: Vec::new(),
+            bed: Vec::new(),
+            deep: Vec::new(),
+            air: Vec::new(),
+            bridges: Vec::new(),
+            bark: false,
+            ridge: false,
+            air_map: Vec::new(),
             blockers: Vec::new(),
+            heights: None,
+            cliff: crate::terrain::Cliff::Drawn,
+            grass: None,
+            wind: None,
         };
         r.rebuild_solids();
         r
@@ -176,6 +234,11 @@ impl Room {
         solids.extend(self.props.iter().filter(|p| p.solid()).map(|p| p.rect));
         solids.extend(self.blockers.iter().copied());
         self.solids = solids;
+        self.block_layout = next_block_layout();
+    }
+
+    pub fn block_layout(&self) -> usize {
+        self.block_layout
     }
 
     /// 격자·소품 밖에서 막는 자리를 정한다(마을의 꾸미기). 같은 목록이면 아무것도 하지 않는다.
@@ -184,6 +247,12 @@ impl Room {
             self.blockers = blockers;
             self.rebuild_solids();
         }
+    }
+
+    /// 이 네모가 막는 자리(`set_blockers`)에 그대로 들어 있나 — 시험이 본다.
+    #[cfg(test)]
+    pub fn blocked_by(&self, r: Rect) -> bool {
+        self.blockers.contains(&r)
     }
 
     /// 던전 방의 문을 잠그거나 연다(격자 방만).
@@ -251,6 +320,72 @@ impl Room {
         self.inner.center()
     }
 
+    /// 허공 칸과 밧줄 다리 칸을 놓는다(수관 마을, 0384). 격자가 있어야 한다.
+    pub fn set_air(&mut self, air: Vec<Vec2>, bridges: Vec<Vec2>) {
+        let Some(g) = self.grid.as_ref() else {
+            return;
+        };
+        let mut map = vec![false; g.w * g.h];
+        for c in &air {
+            let (x, y) = ((c.x / TILE).floor() as usize, (c.y / TILE).floor() as usize);
+            if x < g.w && y < g.h {
+                map[y * g.w + x] = true;
+            }
+        }
+        self.air_map = map;
+        self.air = air;
+        self.bridges = bridges;
+    }
+
+    /// 밧줄 다리의 난간(QA 0465): 다리 칸 곁(위·아래·왼·오른)의 허공 칸을 막는 네모로. 한 칸 너비 다리를 비스듬히
+    /// 걷거나 하늘소에 밀려도 발이 허공으로 나가지 않는다 — 다리 끝의 섬 가장자리는 그대로(떨어질 수 있다).
+    /// 바람 너머의 줄(`ridge`)은 바람에 밀려 떨어지는 것이 놀이라 없다.
+    pub fn bridge_rails(&self) -> Vec<Rect> {
+        if self.ridge || self.air_map.is_empty() {
+            return Vec::new();
+        }
+        let mut out: Vec<Rect> = Vec::new();
+        for b in &self.bridges {
+            for d in [
+                vec2(TILE, 0.0),
+                vec2(-TILE, 0.0),
+                vec2(0.0, TILE),
+                vec2(0.0, -TILE),
+            ] {
+                let c = *b + d;
+                if !self.over_air(c) || self.over_bridge(c) {
+                    continue;
+                }
+                let cell = (c / TILE).floor() * TILE;
+                let r = Rect::new(cell.x, cell.y, TILE, TILE);
+                if !out.iter().any(|o| o.x == r.x && o.y == r.y) {
+                    out.push(r);
+                }
+            }
+        }
+        out
+    }
+
+    /// 이 자리 발밑이 허공인가(떨어진다).
+    pub fn over_air(&self, p: Vec2) -> bool {
+        let Some(g) = self.grid.as_ref() else {
+            return false;
+        };
+        if self.air_map.is_empty() || p.x < 0.0 || p.y < 0.0 {
+            return false;
+        }
+        let (x, y) = ((p.x / TILE).floor() as usize, (p.y / TILE).floor() as usize);
+        x < g.w && y < g.h && self.air_map[y * g.w + x]
+    }
+
+    /// 이 자리 발밑이 밧줄 다리·줄 칸인가.
+    pub fn over_bridge(&self, p: Vec2) -> bool {
+        let (x, y) = ((p.x / TILE).floor(), (p.y / TILE).floor());
+        self.bridges
+            .iter()
+            .any(|c| (c.x / TILE).floor() == x && (c.y / TILE).floor() == y)
+    }
+
     /// 이 위치의 칸(격자 방만).
     pub fn cell_at(&self, p: Vec2) -> Option<Cell> {
         let g = self.grid.as_ref()?;
@@ -283,6 +418,16 @@ impl Room {
         let h = TILE * 0.5;
         self.water_cells()
             .any(|c| (p.x - c.x).abs() <= h && (p.y - c.y).abs() <= h)
+    }
+
+    /// 두 자리가 같은 단인가(2장 T2). 높낮이가 없는 곳은 늘 같다. 타격·맞기는 같은 단끼리만.
+    pub fn same_level(&self, a: Vec2, b: Vec2) -> bool {
+        self.heights.as_ref().is_none_or(|h| h.same(a, b))
+    }
+
+    /// `p`에서 `dir`로 움직이려 할 때 뛰어내릴 턱(2장 T2).
+    pub fn drop_toward(&self, p: Vec2, dir: Vec2) -> Option<crate::heights::Drop> {
+        self.heights.as_ref()?.drop_toward(p, dir)
     }
 
     /// 원을 벽·기둥 밖으로 밀어낸다. 무언가에 닿았으면 true.
@@ -332,6 +477,31 @@ impl Room {
             d = next;
         }
         max
+    }
+
+    /// `a`에서 `b`까지 곧은 줄이 벽에 막히지 않는가(점 하나 굵기, `ray_len`으로 잰다).
+    pub fn clear_line(&self, a: Vec2, b: Vec2) -> bool {
+        let d = b - a;
+        let len = d.length();
+        len < 1.0 || self.ray_len(a, d / len, 0.5, len) >= len
+    }
+
+    /// `is_solid`과 같되 `skip`이 참인 막는 네모는 보지 않는다(다루의 통나무는 찬 물 칸 위로 구른다, 0373).
+    pub fn is_solid_but(&self, p: Vec2, r: f32, skip: impl Fn(&Rect) -> bool) -> bool {
+        if p.x - r < self.inner.x
+            || p.x + r > self.inner.right()
+            || p.y - r < self.inner.y
+            || p.y + r > self.inner.bottom()
+        {
+            return true;
+        }
+        self.solids.iter().filter(|rect| !skip(rect)).any(|rect| {
+            let c = vec2(
+                p.x.clamp(rect.x, rect.right()),
+                p.y.clamp(rect.y, rect.bottom()),
+            );
+            (p - c).length_squared() < r * r
+        })
     }
 
     /// 점이 벽/기둥 안에 있는가(투사체용).

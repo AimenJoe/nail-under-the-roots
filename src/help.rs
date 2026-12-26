@@ -65,6 +65,65 @@ fn halmae(p: &Profile) -> bool {
     p.flag(key::HALF_ENDING) || p.flag(key::TRUE_ENDING)
 }
 
+/// 2장 들판에 나섰다(뿌리 문이 열렸다, 0353).
+fn wild(p: &Profile) -> bool {
+    p.flag(key::C2_OPEN)
+}
+/// 둥지 어귀 지키기가 시작됐다(동행·함께 치기·지키기를 처음 만나는 일, 0353).
+fn herd(p: &Profile) -> bool {
+    p.count(&crate::atlas::ev_key("herd")) > 0
+}
+/// 물가 숲에 가 봤다(물방개를 처음 만날 곳, 0363).
+fn waterside(p: &Profile) -> bool {
+    crate::atlas::Know::from_count(p.count(&crate::atlas::place_key("water")))
+        >= crate::atlas::Know::Known
+}
+
+/// 떠내려가는 배에 올랐다(나루의 밤 첫 토막을 넘겼다 — 통나무를 처음 만날 곳, 0365).
+fn drift(p: &Profile) -> bool {
+    crate::ventures::part(p, "ferry") >= 1
+}
+
+/// 떠내려가는 배가 섬에 닿았다(나루의 밤 둘째 토막을 넘겼다 — 솟는 구멍을 처음 만날 곳, 0366).
+fn isle(p: &Profile) -> bool {
+    crate::ventures::part(p, "ferry") >= 2
+}
+
+/// 나루의 밤이 끝났다(0367): 못의 선착에 배가 매여 있다.
+fn pond(p: &Profile) -> bool {
+    crate::ventures::done(p, "ferry")
+}
+
+/// 수관 마을(0384·0385): 하미를 만나 `fall`이 시작되면 — 하늘소는 가지 층에.
+fn canopy(p: &Profile) -> bool {
+    crate::ventures::stage(p, "fall") >= crate::ventures::Stage::Doing
+}
+
+/// 잊힌 정원(0417·0422): 돌담 어귀에서 `trail`이 시작되면 — 덩굴 덫·민달팽이가 정원에.
+fn garden(p: &Profile) -> bool {
+    crate::ventures::stage(p, "trail") >= crate::ventures::Stage::Doing
+}
+
+/// 어치 토리(0423): 참나무 밑에서 `jay`가 시작되면.
+fn jay(p: &Profile) -> bool {
+    crate::ventures::stage(p, "jay") >= crate::ventures::Stage::Doing
+}
+
+/// 바람 너머(0432): 오르막의 첫 줄 앞에서 `offmap`이 시작되면.
+fn beyond(p: &Profile) -> bool {
+    crate::ventures::stage(p, "offmap") >= crate::ventures::Stage::Doing
+}
+
+/// 조청 할배(0437): 바람 고개에서 `warden`이 시작되면.
+fn warden(p: &Profile) -> bool {
+    crate::ventures::stage(p, "warden") >= crate::ventures::Stage::Doing
+}
+
+/// 둑 허리의 물목(0370·0371): 콩이를 만나 `weir`가 시작되면.
+fn weir(p: &Profile) -> bool {
+    crate::ventures::stage(p, "weir") >= crate::ventures::Stage::Doing
+}
+
 /// 안내 주제의 힌트 그림(0180): 진짜 그림(Naïl·생쥐·소품)으로 그 기능 한 장면을 되풀이한다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pic {
@@ -112,9 +171,42 @@ pub enum Pic {
     Water,
     /// 텃밭(0304 G1): 씨앗 → 새싹 → 산딸기 덤불·꽃이 칸마다 차례로.
     Garden,
+    /// 큰 풀과 바람(2장 0353): 풀을 헤치고 걷는 Naïl · 바람 부스러기가 흐르다 가라앉는다.
+    Grass,
+    /// 턱(0350·0353): 단 끝의 풀 자락 → 내려앉을 자리 → 뛰어내린다.
+    Ledge,
+    /// 포포의 읽기(0342·0353): 반짝이는 씨앗을 적시고 만진다.
+    Read,
+    /// 함께 치기(0331·0353): 손 칸이 차고 → 모모가 둘레를 띄워 한 줄로 찬다.
+    Together,
+    /// 배운 손(0471): 손 칸이 차고 → 이웃이 뛰어와 차고 돌아간다.
+    Hands,
+    Walkers,
+    /// 2장 사람 곁의 등불(0472).
+    RoadLamps,
+    /// 지키기(0347·0353): 무리로 가던 적이 한 대 맞고 나를 돌아본다.
+    Guard,
+    /// 물방개(0363): 그냥 치면 물만 튀고, 강타로 내리치면 끌려 나와 뒤집혀 버둥댄다.
+    Diver,
+    /// 통나무(0365): 배 판자 위로 띠가 차고 → 굴러오는 통나무를 오는 쪽을 보고 쳐서 쪼갠다.
+    Logs,
+    Seeps,
+    /// 나룻배(0367): 물 위로 배를 몰아 기슭의 말뚝까지 → 내려선다.
+    Boat,
+    Sluice,
+    Longhorn,
+    /// 덩굴 덫(0422): 볕 든 덫에 감기고 → 가림막을 쳐 그늘이 지면 덫이 눕는다 → 지나간다.
+    Snare,
+    /// 어치 토리(0423): 공중에서 떨군 도토리 그림자를 피하고 → 내려앉아 묻는 동안 친다.
+    Jay,
+    /// 줄 건너기(0431·0432): 바람이 부는 동안 바위 끝에서 기다리고 → 잦아들면 줄을 건넌다.
+    Rope,
+    /// 줄지기 거미(0434): 날아온 줄에 발이 묶이고 → 다음 줄을 받아치면 거미가 제 줄에 감긴다.
+    Ropekeeper,
+    Warden,
 }
 
-pub const TOPICS: [Topic; 28] = [
+pub const TOPICS: [Topic; 48] = [
     Topic {
         id: "move",
         title: |s| s.h_move,
@@ -322,6 +414,161 @@ pub const TOPICS: [Topic; 28] = [
                 .any(|i| p.flag(&crate::quests::key_of(i, crate::quests::ASKED)))
         }),
     },
+    // 2장 들판(0353): 뿌리 문이 열리면(`c2.open`) 들판·풀·턱, 라미를 만나면(`tracks` 시작) 읽기, 지키기가
+    // 열리면(`herd` 시작) 함께 치기·지키기. 장소·사람 이야기는 쓰지 않는다(조작·규칙만).
+    Topic {
+        id: "wild",
+        title: |s| s.h_wild,
+        body: |s| s.h_wild_d,
+        pic: Pic::Camp,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "grass",
+        title: |s| s.h_grass,
+        body: |s| s.h_grass_d,
+        pic: Pic::Grass,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "ledge",
+        title: |s| s.h_ledge,
+        body: |s| s.h_ledge_d,
+        pic: Pic::Ledge,
+        gate: Some(wild),
+    },
+    Topic {
+        id: "read",
+        title: |s| s.h_read,
+        body: |s| s.h_read_d,
+        pic: Pic::Read,
+        gate: Some(|p| p.count(&crate::atlas::ev_key("tracks")) > 0),
+    },
+    Topic {
+        id: "together",
+        title: |s| s.h_together,
+        body: |s| s.h_together_d,
+        pic: Pic::Together,
+        gate: Some(herd),
+    },
+    Topic {
+        id: "hands",
+        title: |s| s.h_hands,
+        body: |s| s.h_hands_d,
+        pic: Pic::Hands,
+        gate: Some(crate::hands::any_learned),
+    },
+    Topic {
+        id: "walkers",
+        title: |s| s.h_walkers,
+        body: |s| s.h_walkers_d,
+        pic: Pic::Walkers,
+        gate: Some(|p| {
+            crate::walkers::choices(crate::atlas::HEAD, &crate::lore::Lore::of(p)).len() > 1
+        }),
+    },
+    Topic {
+        id: "road_lamps",
+        title: |s| s.h_rlamps,
+        body: |s| s.h_rlamps_d,
+        pic: Pic::RoadLamps,
+        gate: Some(crate::road_lamps::any_open),
+    },
+    Topic {
+        id: "guard",
+        title: |s| s.h_guard,
+        body: |s| s.h_guard_d,
+        pic: Pic::Guard,
+        gate: Some(herd),
+    },
+    // 물가 숲(0363): 물속의 적 — 맞지 않는 때와 끌어내는 타.
+    Topic {
+        id: "diver",
+        title: |s| s.h_diver,
+        body: |s| s.h_diver_d,
+        pic: Pic::Diver,
+        gate: Some(waterside),
+    },
+    // 떠내려가는 배(0365): 통나무 — 띠를 보고 비키거나 받아친다.
+    Topic {
+        id: "logs",
+        title: |s| s.h_logs,
+        body: |s| s.h_logs_d,
+        pic: Pic::Logs,
+        gate: Some(drift),
+    },
+    // 섬의 솟는 구멍(0366): 쳐서 흙으로 메운다 — 물기둥은 원판 + X(피한다).
+    Topic {
+        id: "seeps",
+        title: |s| s.h_seeps,
+        body: |s| s.h_seeps_d,
+        pic: Pic::Seeps,
+        gate: Some(isle),
+    },
+    // 장대로 모는 나룻배(0367): 나루의 밤이 끝나면 못을 배로 다닌다.
+    Topic {
+        id: "boat",
+        title: |s| s.h_boat,
+        body: |s| s.h_boat_d,
+        pic: Pic::Boat,
+        gate: Some(pond),
+    },
+    // 수위(0370): 물목을 치면 같은 빛깔 말뚝의 물이 바뀐다 — 둑 허리(`weir`, 0371).
+    Topic {
+        id: "sluice",
+        title: |s| s.h_sluice,
+        body: |s| s.h_sluice_d,
+        pic: Pic::Sluice,
+        gate: Some(weir),
+    },
+    // 하늘소(0385): 들이받아 멀리 밀고, 등은 두 배 — 돌아서 치거나 쉬는 틈에.
+    Topic {
+        id: "longhorn",
+        title: |s| s.h_longhorn,
+        body: |s| s.h_longhorn_d,
+        pic: Pic::Longhorn,
+        gate: Some(canopy),
+    },
+    // 덩굴 덫·민달팽이(0422): 볕에서만 서고 그늘이면 눕는다, 끈끈한 자국은 느리게.
+    Topic {
+        id: "snare",
+        title: |s| s.h_snare,
+        body: |s| s.h_snare_d,
+        pic: Pic::Snare,
+        gate: Some(garden),
+    },
+    // 어치 토리(0423): 날 때는 안 맞고 땅에 있을 때만 — 도토리 그림자를 피하고 덩굴 벽은 그늘로 눕힌다.
+    Topic {
+        id: "jay",
+        title: |s| s.h_jay,
+        body: |s| s.h_jay_d,
+        pic: Pic::Jay,
+        gate: Some(jay),
+    },
+    // 줄 건너기(0431·0432): 바람 너머 오르막의 첫 줄 앞에서(`offmap` 시작).
+    Topic {
+        id: "rope",
+        title: |s| s.h_rope,
+        body: |s| s.h_rope_d,
+        pic: Pic::Rope,
+        gate: Some(beyond),
+    },
+    // 줄지기 거미(0434): 오르막의 정예 — 바람 너머에 들면.
+    Topic {
+        id: "ropekeeper",
+        title: |s| s.h_ropekeeper,
+        body: |s| s.h_ropekeeper_d,
+        pic: Pic::Ropekeeper,
+        gate: Some(beyond),
+    },
+    // 조청 할배(0437): 바람 고개의 주인 — 끝에 던지는 굵은 줄을 받아쳐 잡고 말뚝에 건다.
+    Topic {
+        id: "warden",
+        title: |s| s.h_warden,
+        body: |s| s.h_warden_d,
+        pic: Pic::Warden,
+        gate: Some(warden),
+    },
 ];
 
 #[cfg(test)]
@@ -338,6 +585,46 @@ mod tests {
         assert!(!water.open(&p));
         p.set(key::SIDE_PATH);
         assert!(water.open(&p) && water.fresh(&p));
+    }
+
+    /// 2장 안내(0353): 뿌리 문 → 들판·풀·턱, 라미 → 읽기, 지키기 → 함께 치기·지키기.
+    #[test]
+    fn wild_topics_open_with_the_chapter_two_records() {
+        let mut p = Profile::default();
+        p.add(key::RUNS, 1);
+        let open = |p: &Profile, id: &str| TOPICS.iter().find(|t| t.id == id).unwrap().open(p);
+        for id in ["wild", "grass", "ledge", "read", "together", "guard"] {
+            assert!(!open(&p, id), "{id}");
+        }
+        p.set(key::C2_OPEN);
+        assert!(open(&p, "wild") && open(&p, "grass") && open(&p, "ledge"));
+        assert!(!open(&p, "read") && !open(&p, "guard"));
+        p.add(&crate::atlas::ev_key("tracks"), 1);
+        assert!(open(&p, "read") && !open(&p, "together"));
+        p.add(&crate::atlas::ev_key("herd"), 1);
+        assert!(open(&p, "together") && open(&p, "guard"));
+        // 물가 숲은 소문·봄으로는 안 열리고 가 봐야(0363).
+        assert!(!open(&p, "diver"));
+        p.add(&crate::atlas::place_key("water"), 2);
+        assert!(!open(&p, "diver"));
+        p.add(&crate::atlas::place_key("water"), 1);
+        assert!(open(&p, "diver"));
+        // 통나무는 떠내려가는 배에 오를 때(나루의 밤 첫 토막을 넘김, 0365).
+        assert!(!open(&p, "logs"));
+        crate::ventures::pass_part(&mut p, "ferry", 1);
+        assert!(open(&p, "logs"));
+        // 솟는 구멍은 섬에 닿을 때(둘째 토막을 넘김, 0366).
+        assert!(!open(&p, "seeps"));
+        crate::ventures::pass_part(&mut p, "ferry", 2);
+        assert!(open(&p, "seeps"));
+        // 나룻배는 나루의 밤이 끝난 뒤(0367).
+        assert!(!open(&p, "boat"));
+        for id in ["dry", "jam", "ferry"] {
+            let v = crate::ventures::get(id).unwrap();
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+        }
+        assert!(open(&p, "boat"));
     }
 
     #[test]

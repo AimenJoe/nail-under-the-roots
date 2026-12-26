@@ -136,6 +136,10 @@ impl Lang {
         let rest: Vec<&str> = parts.collect();
         match primary {
             "ko" => Some(Lang::Ko),
+            // 개발 빌드: 가짜 언어의 표준 태그 en-XA(Android·Chrome의 pseudolocale)면 Pseudo — 스크린숏 도구가
+            // `LOCALES=en-XA`로 넘침을 본다(설정 화면을 몰지 않고).
+            #[cfg(feature = "dev")]
+            "en" if rest.first() == Some(&"xa") => Some(Lang::Pseudo),
             "en" => Some(Lang::En),
             "ja" => Some(Lang::Ja),
             // zh-Hans-HK처럼 문자 표시가 있으면 그것이 먼저.
@@ -344,6 +348,8 @@ strings! {
     title_start, title_settings, title_dev, title_controls, title_pick, version, copyright,
     // 저장 슬롯(docs/decisions/0078)
     title_continue, title_new, slot_overwrite, slot_name, slot_empty, slot_summary, slot_summary_start, slot_resting, slot_erase, slot_erase_again, slots_hint,
+    // 나들이 이어하기(0474)
+    slot_outing,
     // 설정
     settings, set_sound, set_music, set_shake, set_flash, set_rumble, set_home, set_home_d, set_effects, set_debug, set_language, set_back, on, off, settings_hint, settings_hint_web,
     // 일시정지
@@ -358,7 +364,7 @@ strings! {
     map_floor,
     // 저널
     // 환경
-    biome_meadow, biome_roots, biome_deep, biome_silk, biome_water, side_ask_q, depth_m, depth_short,
+    biome_meadow, biome_roots, biome_deep, biome_silk, biome_water, biome_wood, biome_wall, side_ask_q, depth_m, depth_short,
     // 무기
     w_sprout, w_sprout_desc, w_mole, w_mole_desc, w_stone, w_stone_desc, w_venom, w_venom_desc,
     gift_title,
@@ -373,7 +379,9 @@ strings! {
     // 모험(docs/decisions/0019)
     toast_save, toast_respawn, toast_fall, toast_fall_root, toast_fall_last, toast_run_lost, toast_boss, gift_charm, gift_elsewhere, map_field, map_dungeon, map_legend, toast_parry,
     // 적 종류·도감·게이지(docs/decisions/0021)
-    gauge_rage, gauge_ki, mob_field_mouse, mob_field_mouse_lore, mob_field_mouse_atk, mob_field_mouse_tip, mob_house_mouse, mob_house_mouse_lore, mob_house_mouse_atk, mob_house_mouse_tip, mob_sewer_rat, mob_sewer_rat_lore, mob_sewer_rat_atk, mob_sewer_rat_tip, mob_chipmunk, mob_chipmunk_lore, mob_chipmunk_atk, mob_chipmunk_tip, mob_red_squirrel, mob_red_squirrel_lore, mob_red_squirrel_atk, mob_red_squirrel_tip, mob_shrew, mob_shrew_lore, mob_shrew_atk, mob_shrew_tip, mob_hedgehog, mob_hedgehog_lore, mob_hedgehog_atk, mob_hedgehog_tip, mob_toad, mob_toad_lore, mob_toad_atk, mob_toad_tip, mob_bat, mob_bat_lore, mob_bat_atk, mob_bat_tip, mob_spore, mob_spore_lore, mob_spore_atk, mob_spore_tip, mob_crayfish, mob_crayfish_lore, mob_crayfish_atk, mob_crayfish_tip, mob_strider, mob_strider_lore, mob_strider_atk, mob_strider_tip, mob_mumu, mob_mumu_lore, mob_mumu_atk, mob_mumu_tip, name_mumu, mumu_meet_1, mumu_meet_1b, mumu_b1, mumu_b2, mumu_b3, mumu_b4, mumu_b5, vn_spring, vn_spring_d, jg_side, jg_side_d, jg_mumu, jg_mumu_d, h_water, h_water_d, mob_dummy, mob_dummy_lore, mob_dummy_atk, mob_dummy_tip, w_hp_1, w_hp_2, w_hp_3, w_hp_4, w_pow_1, w_pow_2, w_spd_1, w_spd_2, w_spd_3, w_spd_4,
+    gauge_rage, gauge_ki, mob_field_mouse, mob_field_mouse_lore, mob_field_mouse_atk, mob_field_mouse_tip, mob_house_mouse, mob_house_mouse_lore, mob_house_mouse_atk, mob_house_mouse_tip, mob_sewer_rat, mob_sewer_rat_lore, mob_sewer_rat_atk, mob_sewer_rat_tip, mob_chipmunk, mob_chipmunk_lore, mob_chipmunk_atk, mob_chipmunk_tip, mob_red_squirrel, mob_red_squirrel_lore, mob_red_squirrel_atk, mob_red_squirrel_tip, mob_shrew, mob_shrew_lore, mob_shrew_atk, mob_shrew_tip, mob_hedgehog, mob_hedgehog_lore, mob_hedgehog_atk, mob_hedgehog_tip, mob_toad, mob_toad_lore, mob_toad_atk, mob_toad_tip, mob_bat, mob_bat_lore, mob_bat_atk, mob_bat_tip, mob_spore, mob_spore_lore, mob_spore_atk, mob_spore_tip, mob_crayfish, mob_crayfish_lore, mob_crayfish_atk, mob_crayfish_tip, mob_strider, mob_strider_lore, mob_strider_atk, mob_strider_tip, mob_mumu, mob_mumu_lore, mob_mumu_atk, mob_mumu_tip, mob_stork, mob_ant, mob_beetle, mob_spider, mob_bumblebee, mob_diving_beetle, mob_caterpillar, mob_wasp, mob_longhorn, mob_slug, mob_mantis, name_mumu, mumu_meet_1, mumu_meet_1b, mumu_b1, mumu_b2, mumu_b3, mumu_b4, mumu_b5, vn_spring, vn_spring_d, jg_side, jg_side_d, jg_mumu, jg_mumu_d, h_water, h_water_d, mob_dummy, mob_dummy_lore, mob_dummy_atk, mob_dummy_tip, w_hp_1, w_hp_2, w_hp_3, w_hp_4, w_pow_1, w_pow_2, w_spd_1, w_spd_2, w_spd_3, w_spd_4,
+    // 2장 도감 글(0481): 잡몹 열둘·주인 다섯 — 이야기·공격·요령
+    mob_ant_lore, mob_ant_atk, mob_ant_tip, mob_beetle_lore, mob_beetle_atk, mob_beetle_tip, mob_spider_lore, mob_spider_atk, mob_spider_tip, mob_bumblebee_lore, mob_bumblebee_atk, mob_bumblebee_tip, mob_diving_beetle_lore, mob_diving_beetle_atk, mob_diving_beetle_tip, mob_caterpillar_lore, mob_caterpillar_atk, mob_caterpillar_tip, mob_wasp_lore, mob_wasp_atk, mob_wasp_tip, mob_longhorn_lore, mob_longhorn_atk, mob_longhorn_tip, mob_slug_lore, mob_slug_atk, mob_slug_tip, mob_mantis_lore, mob_mantis_atk, mob_mantis_tip, mob_spiderling_lore, mob_spiderling_atk, mob_spiderling_tip, mob_ropekeeper_lore, mob_ropekeeper_atk, mob_ropekeeper_tip, mob_stork_lore, mob_stork_atk, mob_stork_tip, mob_daru_lore, mob_daru_atk, mob_daru_tip, mob_magpies_lore, mob_magpies_atk, mob_magpies_tip, mob_tori_lore, mob_tori_atk, mob_tori_tip, mob_warden_lore, mob_warden_atk, mob_warden_tip,
     // 상태 탭·도감 탭
     tab_bestiary, stat_power, stat_aspd, stat_dig_cd, stat_gauge, stat_weapon, seeds, fmt_secs, fmt_pct, fmt_hp, wallet_note, best_unknown, best_unseen, best_hp, best_pow, best_spd, best_atk, best_tip, best_count,
     // 조작 설정(docs/decisions/0022)
@@ -425,6 +433,8 @@ strings! {
     name_nail,
     // 모모와 내려가기(docs/decisions/0056)
     w_kick, w_kick_desc, toast_shell_momo, stat_hop_cd, pick_title, pick_title_dream, pick_nail, pick_momo, pick_clears, pick_hint, mend_1, mend_2, mend_3, mend_4, run_momo, seat_momo, halmae_petal, jg_momo_deep, jg_momo_deep_d,
+    // 모모·도토로 풀린 지역 걷기(0475)
+    pick_title_out, pick_hint_out, ia_swap, walk_nail_first, pm_restart_ask_out, walk_nail_pond, walk_nail_boughs, walk_nail_pass, walk_nail_post, walk_nail_step, h_walkers, h_walkers_d,
     // 안내 화면(docs/decisions/0178)
     pm_help, h_move, h_move_d, h_combo, h_combo_d, h_heavy, h_heavy_d, h_burrow, h_burrow_d, h_parry, h_parry_d, h_special, h_special_d, h_eat, h_eat_d, h_enemy, h_enemy_d, h_loot, h_loot_d, h_camp, h_camp_d, h_gear, h_gear_d, h_break, h_break_d,
     // 플레이어블 도토(0195)
@@ -434,12 +444,12 @@ strings! {
     // 굴 미니맵·지도(0315)
     set_minimap, h_map, h_map_d,
     // 지도 탭의 층·범례(0316)
-    map_layer_here, map_layer_road, map_here, map_unseen, map_reward, map_long, map_chest, map_end,
+    map_layer_here, map_layer_road, map_layer_atlas, map_here, map_unseen, map_reward, map_long, map_chest, map_end,
     // 안내 나누기·마을 수첩(0269 2.6·2.7)
     h_signs, h_signs_d, h_road, h_road_d, h_hazards, h_hazards_d, h_nodes, h_nodes_d, h_tree, h_tree_d, h_journal, h_journal_d, h_knot, h_knot_d, notes_tab, vn_tree, vn_tree_d, vn_fire, vn_fire_d, vn_gate, vn_gate_d, vn_popo_d, vn_seat, vn_seat_d, vn_bori_d, vn_momo_d, vn_doto_d, vn_kongi_d, vn_clover_d, vn_halmae_d, vn_loop, vn_loop_d,
     h_doto, h_doto_d, h_kongi, h_kongi_d, h_run, h_run_d, h_rooms, h_rooms_d, enc_waves, enc_wave_next, enc_ambush, enc_hold, enc_hold_done, enc_hold_hud, enc_waves_hud,
     // 놓아준 뒤의 이야기(0270)
-    halmae_half, halmae_true, hc_half_nail, hc_half_momo, hc_half_doto, hc_half_a, hc_half_b, hc_true_nail, hc_true_momo, hc_true_doto, hc_true_a, hc_true_b, kongi_t_halmae, kongi_t_halmae_true, clover_t_halmae, clover_t_halmae_true, susu_t_halmae, susu_t_halmae_true, doto_t_halmae, doto_t_halmae_true, nail_t_halmae, nail_t_halmae_true, half_1_again, half_2_again, deep_1_again, deep_1_again_momo, deep_1_again_doto, rep_half, rep_true_1, rep_true_2, mend_3_done, mend_4_done, dend_3_done, dend_4_done, mem_1, mem_2, mem_3, mem_4, mem_5, mem_6, halmae_memory, halmae_memory_true, jg_memory, jg_memory_d, h_memory, h_memory_d, tale_popo_t, tale_popo, tale_bori_t, tale_bori, tale_momo_t, tale_momo, tale_doto_t, tale_doto, tale_kongi_t, tale_kongi, tale_clover_t, tale_clover, r_tale, j_got_tale, jg_all_back, jg_all_back_d, q_popo_ask, q_popo_found, q_popo_thanks, q_bori_ask, q_bori_found, q_bori_thanks, q_momo_ask, q_momo_found, q_momo_thanks, q_doto_ask, q_doto_found, q_doto_thanks, jg_q_popo, jg_q_popo_d, jg_q_bori, jg_q_bori_d, jg_q_momo, jg_q_momo_d, jg_q_doto, jg_q_doto_d, h_quest, h_quest_d, gift_quest, gift_heart, gift_found, petal_name, q_popo_item, q_bori_item, q_momo_item, q_doto_item, q_susu_ask, q_susu_item, q_susu_found, q_susu_thanks, q_kongi_ask, q_kongi_item, q_kongi_found, q_kongi_thanks, q_clover_ask, q_clover_item, q_clover_found, q_clover_thanks, jg_q_susu, jg_q_susu_d, jg_q_kongi, jg_q_kongi_d, jg_q_clover, jg_q_clover_d, tale_susu_t, tale_susu, tale_kongi_ball_t, tale_kongi_ball, tale_clover_kits_t, tale_clover_kits, vn_tr_popo, vn_tr_popo_d, vn_tr_bori, vn_tr_bori_d, vn_tr_momo, vn_tr_momo_d, vn_tr_doto, vn_tr_doto_d, vn_tr_susu, vn_tr_susu_d, vn_tr_kongi, vn_tr_kongi_d, vn_tr_clover, vn_tr_clover_d, vn_lamps, vn_lamps_d, ia_garden, garden_tab, garden_say, garden_flower, garden_berry, garden_empty, garden_ripe, garden_plant, garden_growing, garden_ripe_berry, garden_ripe_flower, garden_planted, garden_wait, garden_picked, garden_moved, garden_replant, bloom_blue, bloom_violet, bloom_pink, bloom_lavender, bloom_marigold, bloom_yellow, garden_stock, h_garden, h_garden_d, garden_hint,
+    halmae_half, halmae_true, hc_half_nail, hc_half_momo, hc_half_doto, hc_half_a, hc_half_b, hc_true_nail, hc_true_momo, hc_true_doto, hc_true_a, hc_true_b, kongi_t_halmae, kongi_t_halmae_true, clover_t_halmae, clover_t_halmae_true, susu_t_halmae, susu_t_halmae_true, doto_t_halmae, doto_t_halmae_true, nail_t_halmae, nail_t_halmae_true, half_1_again, half_2_again, deep_1_again, deep_1_again_momo, deep_1_again_doto, rep_half, rep_true_1, rep_true_2, mend_3_done, mend_4_done, dend_3_done, dend_4_done, mem_1, mem_2, mem_3, mem_4, mem_5, mem_6, halmae_memory, halmae_memory_true, jg_memory, jg_memory_d, h_memory, h_memory_d, tale_popo_t, tale_popo, tale_bori_t, tale_bori, tale_momo_t, tale_momo, tale_doto_t, tale_doto, tale_kongi_t, tale_kongi, tale_clover_t, tale_clover, r_tale, j_got_tale, jg_all_back, jg_all_back_d, q_popo_ask, q_popo_found, q_popo_thanks, q_bori_ask, q_bori_found, q_bori_thanks, q_momo_ask, q_momo_found, q_momo_thanks, q_doto_ask, q_doto_found, q_doto_thanks, jg_q_popo, jg_q_popo_d, jg_q_bori, jg_q_bori_d, jg_q_momo, jg_q_momo_d, jg_q_doto, jg_q_doto_d, h_quest, h_quest_d, gift_quest, gift_heart, gift_found, petal_name, q_popo_item, q_bori_item, q_momo_item, q_doto_item, q_susu_ask, q_susu_item, q_susu_found, q_susu_thanks, q_kongi_ask, q_kongi_item, q_kongi_found, q_kongi_thanks, q_clover_ask, q_clover_item, q_clover_found, q_clover_thanks, jg_q_susu, jg_q_susu_d, jg_q_kongi, jg_q_kongi_d, jg_q_clover, jg_q_clover_d, tale_susu_t, tale_susu, tale_kongi_ball_t, tale_kongi_ball, tale_clover_kits_t, tale_clover_kits, vn_tr_popo, vn_tr_popo_d, vn_tr_bori, vn_tr_bori_d, vn_tr_momo, vn_tr_momo_d, vn_tr_doto, vn_tr_doto_d, vn_tr_susu, vn_tr_susu_d, vn_tr_kongi, vn_tr_kongi_d, vn_tr_clover, vn_tr_clover_d, vn_lamps, vn_lamps_d, ia_garden, garden_tab, garden_say, garden_flower, garden_berry, garden_empty, garden_ripe, garden_plant, garden_growing, garden_ripe_berry, garden_ripe_flower, garden_planted, garden_wait, garden_picked, garden_moved, garden_replant, garden_acorn, garden_sapling, garden_say_acorn, garden_plant_acorn, garden_ripe_oak, garden_oak_moved, bloom_blue, bloom_violet, bloom_pink, bloom_lavender, bloom_marigold, bloom_yellow, garden_stock, h_garden, h_garden_d, garden_hint,
     run_doto, seat_doto, nail_v1, nail_v2, nail_v_momo, nail_v_doto, dend_1, dend_2, dend_3, dend_4, doto_t_deep,
     // 캐릭터마다 다른 필살기 설명·대사(0264)
     special_desc_momo, special_desc_doto, momo_meet_1_doto, momo_meet_1b_doto, momo_meet_2b_doto, momo_meet_3b_doto, momo_r3_doto, clover_b3_doto, deep_k3_momo, deep_k3_doto, deep_wrap_momo, deep_wrap_doto, momo_t_doto_self, momo_t_true_doto, bori_t_doto_self, bori_t_momo_self, doto_t_deep_momo, toast_save_failed,
@@ -561,6 +571,43 @@ strings! {
     lamp_clover_3_3,
     lamp_clover_3_4,
     lamp_clover_3_5,
+    // 2장 걷는 지도(0332)
+    atlas_title, atlas_enter, atlas_later, atlas_seen, atlas_close, atlas_tap, atlas_hurry, site_village, site_head, site_verge, site_hill, site_water, site_canopy, site_garden, site_beyond,
+    // 2장 야영 자리(0333)
+    ia_rest, ia_stall, ia_map, ia_home, toast_rested,
+    // 2장 프롤로그(0336, script.md P-1~P-5): pro<장면>_<차례>, 내레이션은 _n
+    pro1_n1, pro1_1, pro1_2, pro1_n2, pro1_3, pro1_4, pro1_5, pro1_6, pro1_n3, pro1_7, pro1_8, pro1_n4, pro1_9, pro1_10, pro1_11, pro1_n5, pro1_12, pro1_13, pro1_14, pro2_1, pro2_2, pro2_3, pro2_4, pro2_5, pro2_6, pro2_7, pro2_8, pro2_9, pro2_10, pro2_11, pro3_n1, pro3_1, pro3_2, pro3_3, pro3_4, pro3_5, pro3_6, pro3_7, pro3_n2, pro4_n1, pro4_1, pro4_2, pro4_n2, pro4_3, pro4_4, pro4_5, pro4_6, pro5_n1, pro5_n2, pro5_1, pro5_2, pro5_3, pro5_4, pro5_n3,
+    // 2장 햇볕 언덕(0342, script.md H-1~H-3): hill<장면>_<차례>, 라미의 한마디 rami_c*
+    name_rami, card_rami, ia_read, hill1_1, hill1_2, hill1_3, hill1_4, hill1_5, hill1_6, hill1_7, hill1_8, hill1_9, hill1_10, hill1_11, hill1_12, rami_c1, rami_c2, rami_c3, hill2_mouth, hill2_grass, hill2_edge, hill2_seeds, hill2_c1, hill2_c2, hill2_c3, hill2_cn, hill2_c4, hill2_c5, hill2_c6, hill2_c7, hill3_1, hill3_2, hill3_3, hill3_4, hill3_5, hill3_n1, hill3_6, hill3_7, hill3_8, hill3_9, hill3_10, hill3_11,
+    // 둥지 어귀(0347, script.md H-4): 작은 들쥐 name_pup, hill4_*
+    name_pup, hill4_1, hill4_2, hill4_n1, hill4_3, hill4_4, hill4_5, hill4_6, hill4_lost, hill4_7, hill4_8, hill4_9,
+    // 외나무 마루(0349, script.md H-5·H-6): 황새의 이름 카드 card_stork, hill5_*·hill6_*
+    card_stork, hill5_n1, hill5_1, hill5_2, hill5_3, hill5_4, hill5_5, hill5_n2, hill5_6, hill6_n1, hill6_n2, hill6_1, hill6_2, hill6_3, hill6_n3, hill6_4, hill6_5, hill6_n4, hill6_6, hill6_7, hill6_8, hill6_9, hill6_10, hill6_11, hill6_n5, hill6_12, hill6_13,
+    // 바람 아래의 표지·원정대 귀환(0351, script.md H-7·H-8): hill7_*·hill8_*, 판자 곁 라미 rami_b*
+    hill7_1, hill7_2, hill7_3, hill7_4, hill7_n1, hill7_5, hill7_6, hill7_7, hill7_8, hill7_n2, hill8_1, hill8_2, hill8_3, hill8_n1, hill8_4, hill8_5, hill8_6, hill8_0m, hill8_0r, rami_b1, rami_b2, rami_s1, rami_s2, rami_d1, rami_d2, dudu_n, dudu_1, dudu_2, dudu_3, dudu_4, c2_hill_bori, c2_hill_momo, c2_hill_clover, cat_wild, jg_c2_open, jg_c2_open_d, jg_c2_rami, jg_c2_rami_d, jg_c2_seeds, jg_c2_seeds_d, jg_c2_together, jg_c2_together_d, jg_c2_hill, jg_c2_hill_d, h_wild, h_wild_d, h_grass, h_grass_d, h_ledge, h_ledge_d, h_read, h_read_d, h_together, h_together_d, h_guard, h_guard_d, h_diver, h_diver_d, rami_pa1, rami_pa2, paths_popo, rami_pa4, rami_pw1, rami_pd1, path_0, path_1, path_2, path_drawn, path_done, bloom_0, bloom_1, bloom_2, bloom_all, bee_1, charm_1, ia_cave, ia_out, cave_1, cave_water_1, cave_wood_1, cave_wall_1, mantis_1, mantis_2, mantis_3, bt_hill_arrive_1, bt_hill_arrive_2, bt_hill_wind_1, bt_hill_wind_2, bt_hill_wind_3, bt_hill_grass_1, bt_hill_won_1, bt_hill_won_2, bt_hill_wonm_1, bt_hill_wonm_2, bt_hill_wonm_3, bt_hill_mwalk_1, bt_hill_mwalk_2, bt_hill_mwalk_3, bt_hill_cave_1, bt_hill_cave_2, bt_hill_clack_1, bt_hill_clack_2, bt_hill_clack_3, bt_hill_quiet_1, bt_hill_quiet_2, bt_hill_hurt_1, bt_camp_stall_1, bt_camp_stall_2, bt_camp_stall_3, bt_camp_stall_4, bt_camp_momo_1, bt_camp_momo_2, bt_camp_momo_3, bt_camp_momo_4, bt_camp_momo_5, bt_camp_board_1, bt_camp_board_2, bt_camp_board_3, bt_resume_me, bt_resume_popo, bt_resume_momo, c2_momo_ask, c2_momo_thanks, ia_hop, toast_no_hop, h_hands, h_hands_d, toast_hand, hand_momo_d, hand_kongi_d, hand_susu_d, hand_doto_d, hand_unknown, hand_self, camp_mouth, camp_ridge, camp_field, camp_shade, vn_bloom, vn_bloom_d, vn_chime, vn_chime_d,
+    // 새 사람들의 등불(0472)
+    ia_lamp, ia_call, wl_ask1, wl_ask2, wl_poor, wl_yes, wl_no, wl_cost, toast_wl_light, toast_wl_marks, toast_wl_boat, toast_wl_basket, toast_wl_knot, toast_knot_tied, toast_knot_untied, map_not_seen, map_all_seen, h_rlamps, h_rlamps_d, wl_rami1_t, wl_rami1_1, wl_rami1_2, wl_rami1_3, wl_rami1_4, wl_rami1_5, wl_rami2_t, wl_rami2_1, wl_rami2_2, wl_rami2_3, wl_rami2_4, wl_rami2_5, wl_rami2_6, wl_miru1_t, wl_miru1_1, wl_miru1_2, wl_miru1_3, wl_miru1_4, wl_miru1_5, wl_miru1_6, wl_miru1_7, wl_miru2_t, wl_miru2_1, wl_miru2_2, wl_miru2_3, wl_miru2_4, wl_miru2_5, wl_miru2_6, wl_hami1_t, wl_hami1_1, wl_hami1_2, wl_hami1_3, wl_hami1_4, wl_hami1_5, wl_hami2_t, wl_hami2_1, wl_hami2_2, wl_hami2_3, wl_hami2_4, wl_hami2_5, wl_tori1_t, wl_tori1_1, wl_tori1_2, wl_tori1_3, wl_tori1_4, wl_tori1_5, wl_tori2_t, wl_tori2_1, wl_tori2_2, wl_tori2_3, wl_tori2_4, wl_tori2_5, wl_tori2_6, wl_warden1_t, wl_warden1_1, wl_warden1_2, wl_warden1_3, wl_warden1_4, wl_warden1_5, wl_warden1_6, wl_warden2_t, wl_warden2_1, wl_warden2_2, wl_warden2_3, wl_warden2_4, wl_warden2_5, wl_warden2_6,
+    // 2장 물가 숲(M5, script.md W-1·W-2): 나루지기 미루 name_miru, water<장면>_<차례>, 미루·모모의 한마디 miru_c*·miru_u*·momo_w*
+    name_miru, card_miru, water1_1, water1_2, water1_3, water1_4, water1_5, water1_n1, water1_6, water1_7, water1_n2, water1_8, water1_9, water1_10, miru_c1, miru_c2, miru_u1, miru_u2, momo_w1, momo_w2, water2_pool, water2_fish, water2_r1, water2_r2, water2_r3, water2_r4, water2_done1, water2_done2,
+    // 황새 두두의 이름 name_dudu: H-6에서 지어 준 뒤의 도감·꿈(그 전엔 mob_stork)
+    name_dudu,
+    // 2장 물가 숲 W-3(M5-2, `jam`): 둑 목수 다루 name_daru·card_daru, 걸린 가지·물벽 water3_*
+    name_daru, card_daru, water3_1, water3_2, water3_3, water3_4, water3_5, water3_6, water3_7, water3_8, water3_9, water3_n1, water3_10,
+    water4_1, water4_2, water4_3, water4_n1, water4_4, water4_5, water4_6, water4_n2, water4_7, water4_8,
+    // 나루의 밤 둘째 토막(0365): 떠내려가는 배·섬에 닿음·통나무 안내
+    water4_n3, ia_board, ia_land, h_logs, h_logs_d,
+    // 나루의 밤 셋째 토막·날이 샘(0366): 섬의 솟는 구멍·W-4 끝·안내
+    water4_9, water4_10, water4_11, water4_n4, water4_12, water4_13, water4_14, water4_15, water4_16, water4_n5, h_seeps, h_seeps_d, h_boat, h_boat_d, ia_moor, water5_n1, water5_1, water5_2, water5_3, water5_4, water5_5, water5_6, water5_7, water5_8, water5_9, water5_10, water5_n2, water5_11, water5_12, water6_n1, water6_1, water6_2, water6_n2, water6_3, water6_4, water6_5, water6_6, water6_7, water6_8, water6_9, water6_n3, water6_10, water7_n1, water7_1, water7_2, water7_3, water7_4, water7_n2, water7_5, water7_n3, water7_6, water7_7, water7_n4, water7_n5, water7_8, water7_9, water7_10, water7_11, water7_n6, water7_12, water8_n1, water8_1, water8_n2, water8_2, water8_3, water8_4, water8_n3, water8_5, water8_6, water8_7, gate_m1, gate_m2, gate_d1, gate_d2, otter_kid_n, otter_kid_1, otter_kid_2, otter_kid_3, otter_kid_4, otter_kid_wait, shell_found_1, otter_kid_5, otter_kid_n2, otter_kid_6, otter_kid_n3, otter_kid_chat, fish_seen_1, fish_seen_2, fish_found_n, fish_found_1, fish_found_mumu, fish_found_2, vn_fish, vn_fish_d, water9_n1, water9_1, water9_2, water9_3, water9_4, water9_n2, water9_5, water9_6, c2_water_kongi, h_sluice, h_sluice_d, h_longhorn, h_longhorn_d, h_snare, h_snare_d, h_jay, h_jay_d, jg_c2_miru, jg_c2_miru_d, jg_c2_creek, jg_c2_creek_d, jg_c2_dawn, jg_c2_dawn_d, jg_c2_docks, jg_c2_docks_d, jg_c2_home, jg_c2_home_d, jg_c2_answers, jg_c2_answers_d, bt_water_arrive_1, bt_water_arrive_2, bt_water_bed_1, bt_water_jam_1, bt_water_jam_2, bt_water_jam_3, bt_water_won_1, bt_water_won_2, bt_water_hurt_1, bt_water_reeds_1, bt_water_pole_1, bt_water_pole_2, bt_water_pole_3, bt_camp_miru_1, bt_camp_miru_2, bt_camp_miru_3, bt_camp_miru_4, bt_camp_daru_1, bt_camp_daru_2, bt_camp_daru_3, bt_camp_daru_4, bt_camp_dawn_1, bt_camp_dawn_2, bt_camp_dawn_3,
+    // 발자국: 물가의 끝·수관·정원·바람 너머·다시 걷기(0477)
+    jg_c2_dam, jg_c2_dam_d, jg_c2_canopy, jg_c2_canopy_d, jg_c2_lift, jg_c2_lift_d, jg_c2_rings, jg_c2_rings_d, jg_c2_kid, jg_c2_kid_d, jg_c2_trail, jg_c2_trail_d, jg_c2_yards, jg_c2_yards_d, jg_c2_survey, jg_c2_survey_d, jg_c2_oak, jg_c2_oak_d, jg_c2_caught, jg_c2_caught_d, jg_c2_packs, jg_c2_packs_d, jg_c2_ropes, jg_c2_ropes_d, jg_c2_bridge, jg_c2_bridge_d, jg_c2_rewalk, jg_c2_rewalk_d,
+    // 언덕의 무기 셋(0358)
+    w_twig, w_twig_desc, w_feather, w_feather_desc, w_burr, w_burr_desc, cave_gift_twig, cave_gift_feather, cave_gift_burr,
+    w_rootcap, w_rootcap_desc, w_pincer, w_pincer_desc, w_reed, w_reed_desc, w_skip, w_skip_desc, w_mussel, w_mussel_desc,
+    w_sting, w_sting_desc, w_bough, w_bough_desc, w_samara, w_samara_desc, w_horn, w_horn_desc,
+    cave_gift_rootcap, cave_gift_pincer, cave_gift_reed, cave_gift_skip, cave_gift_mussel,
+    cave_gift_sting, cave_gift_bough, cave_gift_samara, cave_gift_horn,
+    w_scythe, w_scythe_desc, w_goo, w_goo_desc, w_clod, w_clod_desc, w_cup, w_cup_desc,
+    cave_gift_scythe, cave_gift_goo, cave_gift_clod, cave_gift_cup,
     // 콩이 플레이어블(0372)
     pick_kongi,
     act_dodge_kongi,
@@ -645,6 +692,261 @@ strings! {
     kend_4,
     kend_3_done,
     kend_4_done,
+    // 2장 수관 마을 C-1(M6, `fall`, 0384): 바구니지기 하미 name_hami·card_hami, 끊어진 줄 canopy1_*, 그 뒤 hami_c*
+    name_hami, name_mari, name_mori, name_magpies, name_tori,
+    card_hami,
+    canopy1_n1,
+    canopy1_1,
+    canopy1_2,
+    canopy1_3,
+    canopy1_4,
+    canopy1_5,
+    canopy1_6,
+    canopy1_7,
+    canopy1_n2,
+    canopy1_8,
+    canopy1_9,
+    canopy1_10,
+    canopy1_11,
+    hami_c1,
+    hami_c2,
+    // 2장 수관 마을 C-2(M6, `quarrel`, 0405): 윗마을의 세 쪽과 아이 name_upper_*, 다투는 마을 canopy2_*, 광장의 한마디
+    // hami_c3·4 · upper_c_* · momo_canopy* · susu_canopy*
+    name_upper_fix,
+    name_upper_cut,
+    name_upper_path,
+    name_upper_kid, name_otter_kid,
+    canopy2_n1,
+    canopy2_1,
+    canopy2_2,
+    canopy2_3,
+    canopy2_4,
+    canopy2_5,
+    canopy2_n2,
+    canopy2_6,
+    canopy2_7,
+    canopy2_n3,
+    canopy2_8,
+    canopy2_9,
+    canopy2_10,
+    canopy2_n4,
+    canopy2_11,
+    canopy2_12,
+    canopy2_13,
+    canopy2_n5,
+    hami_c3,
+    hami_c4,
+    upper_c_fix,
+    upper_c_cut,
+    upper_c_path,
+    upper_c_kid,
+    momo_canopy1,
+    momo_canopy2,
+    susu_canopy1,
+    susu_canopy2,
+    knots1_n1,
+    knots1_1,
+    knots1_n2,
+    knots1_2,
+    knots1_3,
+    knots1_4,
+    knots1_5,
+    knots1_6,
+    knots2_1,
+    knots2_2,
+    knots2_3,
+    knots2_n1,
+    knots2_4,
+    knots3_1,
+    knots3_2,
+    knots3_3,
+    knots_pulled,
+    knots_tied1,
+    knots_tied2,
+    knots_frayed,
+    knots_end_n,
+    knots_end1,
+    knots_end2,
+    knots_end3,
+    knots_end4,
+    doto_k0,
+    doto_k1,
+    doto_k2,
+    doto_k3,
+    // 까치 내외(C-4·C-5, 0410): 이름 카드 card_magpies, 꼭대기에서 canopy4_*, 흥정 canopy5_*
+    card_magpies,
+    canopy4_n1,
+    canopy4_1,
+    canopy4_2,
+    canopy4_3,
+    canopy4_4,
+    canopy4_5,
+    canopy4_6,
+    canopy4_7,
+    canopy4_8,
+    canopy4_9,
+    canopy4_10,
+    canopy4_11,
+    canopy4_12,
+    canopy4_n2,
+    canopy5_n1,
+    canopy5_1,
+    canopy5_2,
+    canopy5_n2,
+    canopy5_3,
+    canopy5_4,
+    canopy5_5,
+    canopy5_6,
+    canopy5_7,
+    canopy5_n3,
+    canopy5_8,
+    canopy5_9,
+    canopy5_10,
+    canopy5_11,
+    canopy5_12,
+    canopy5_13,
+    canopy5_14,
+    canopy5_15,
+    canopy5_n4,
+    canopy5_16,
+    canopy5_17,
+    // 새 승강대(C-6·C-7, 0411): 틀 앞 canopy6_*, 오르는 바구니 canopy6_10·11·frayed, 꼭대기 canopy7_*, 말풍선 ia_lift
+    canopy6_n1,
+    canopy6_1,
+    canopy6_2,
+    canopy6_3,
+    canopy6_4,
+    canopy6_5,
+    canopy6_6,
+    canopy6_n2,
+    canopy6_7,
+    canopy6_8,
+    canopy6_n3,
+    canopy6_9,
+    canopy6_10,
+    canopy6_11,
+    canopy6_frayed,
+    canopy6_n4,
+    canopy6_12,
+    canopy7_n1,
+    canopy7_n2,
+    canopy7_1,
+    canopy7_2,
+    canopy7_n3,
+    canopy7_3,
+    canopy7_n4,
+    canopy7_4,
+    canopy7_n5,
+    canopy7_5,
+    canopy7_6,
+    canopy7_7,
+    canopy7_8,
+    canopy7_n6,
+    ia_lift,
+    // 주인 장신구 셋과 건네는 줄, 수수의 주머니(0412)
+    c_stork,
+    c_stork_desc,
+    c_tooth,
+    c_tooth_desc,
+    c_magpie,
+    c_magpie_desc,
+    c_jay,
+    c_jay_desc,
+    // 조청 할배의 줄 타래(0476)
+    c_skein, c_skein_desc, warden_skein_n, warden_skein,
+    // 어치 토리(G-3·G-4, 0423): 이름 카드 card_tori, 싸움 앞 garden3_*, 싸움 뒤 garden4_*
+    card_tori,
+    garden3_n1,
+    garden3_n2,
+    garden3_1,
+    garden3_2,
+    garden3_3,
+    garden3_4,
+    garden3_5,
+    garden3_n3,
+    garden3_6,
+    garden3_7,
+    garden3_8,
+    garden3_9,
+    garden3_10,
+    garden3_11,
+    garden3_12,
+    garden3_13,
+    garden3_n4,
+    garden3_14,
+    garden4_n1,
+    garden4_1,
+    garden4_2,
+    garden4_3,
+    garden4_4,
+    garden4_5,
+    garden4_n2,
+    garden4_6,
+    garden4_7,
+    garden4_8,
+    garden4_9,
+    garden4_10,
+    garden4_11,
+    garden4_12,
+    garden4_feather_n, garden5_n0, garden5_1, garden5_2, garden5_3, garden5_4, garden5_5, garden5_n1, garden5_n2, garden5_6, garden5_7, garden5_n3, garden5_n4, garden5_8, garden5_9, garden5_10, tori_chat0, tori_chat1, tori_glance_n, tori_seed_n, tori_seed_1, tori_seed_2, tori_seed_3, tori_seed_4, seed_found_1, tori_seed_5, tori_seed_n2, tori_seed_6, tori_seed_n3, tori_chat2, vn_lost_seed, vn_lost_seed_d, survey_n, survey_1, survey_2, survey_wrong, survey_done_1, survey_done_n, drain_n, drain_1, drain_2, ia_burrow, burrow_n, burrow_1, burrow_2, burrow_2_flow, burrow_3, branch_n, branch_1, branch_2, branch_3, kid_gift_1, kid_gift_2, kid_gift_ask, kid_gift_map, kid_gift_n1, kid_gift_f1, kid_gift_f2, kid_gift_t1, kid_gift_t2, kid_gift_n2, kid_gift_m1, kid_gift_m2, kid_gift_3, kid_gift_n3, kid_gift_chat, ia_rub, rings_n, rings_1, rings_2, rings_p0_n, rings_p0, rings_p1_n, rings_p1, rings_p2_n, rings_p2, rings_done_1, rings_done_lift, rings_done_wait, rings_done_n, vn_rings, vn_rings_d, seeds_n, seeds_1, seeds_2, seeds_ask, seeds_unknown, seed_look_0, seed_look_1, seed_look_2, seed_look_3, seed_look_4, seed_look_5, seed_right_0, seed_right_1, seed_right_2, seed_right_3, seed_right_4, seed_right_5, seed_wrong_0, seed_wrong_1, seed_wrong_2, seed_wrong_3, seed_wrong_4, seed_wrong_5, seeds_done_1, seeds_done_n, vn_seeds, vn_seeds_d, ia_seed, pack_n, pack_1, pack_a, pack_b, pack_c, pack_note_n, pack_done, vn_packs, vn_packs_d, ia_give, rewalk_n_0, rewalk_0, rewalk_b_0, rewalk_n_1, rewalk_1, rewalk_b_1, rewalk_n_2, rewalk_2, rewalk_b_2, rewalk_n_3, rewalk_3, rewalk_b_3, rewalk_done_1, rewalk_done_n, vn_rewalk, vn_rewalk_d, vn_survey, vn_survey_d, rami_g0, rami_g1, doto_g2, garden6_n1, garden6_1, garden6_2, garden6_3, garden6_n2, garden6_4, garden6_5, garden6_6, garden6_7, garden6_8, garden6_n3, garden6_9, garden6_10, garden6_11, garden6_12, garden6_n4, garden7_n1, garden7_1, garden7_2, garden7_3, garden7_4, garden7_5, c2_garden_halmae, c2_garden_doto,
+    hill6_feather_n,
+    water7_tooth_n,
+    canopy5_ring_n,
+    canopy5_18,
+    canopy6_pocket,
+    canopy6_pocket_n,
+    // 수관 마을 풀린 뒤: 승강대 앞의 세 쪽·아이·까치 내외(0413)
+    upper_l_1,
+    upper_l_2,
+    upper_l_3,
+    upper_l_4,
+    upper_l_kid,
+    magpie_l1,
+    magpie_l2,
+    magpie_l3,
+    magpie_l4,
+    magpie_l5,
+    magpie_l6,
+    magpie_l_n,
+    magpie_l7,
+    magpie_l8,
+    // 돌아온 길머리: 윗마을의 방울(C-8, 0414) · 마을의 수수 한마디
+    canopy8_n1,
+    canopy8_1,
+    canopy8_2,
+    canopy8_3,
+    canopy8_n2,
+    canopy8_4,
+    canopy8_5,
+    canopy8_6,
+    c2_canopy_susu,
+    // 잊힌 정원 G-1(0417): 돌담 앞 garden1_*, 담을 넘는 길 garden1_n5·10~12, 정원의 도토 doto_g*, 말풍선 ia_plant
+    garden1_n1,
+    garden1_n2,
+    garden1_1,
+    garden1_2,
+    garden1_n3,
+    garden1_3,
+    garden1_4,
+    garden1_5,
+    garden1_6,
+    garden1_n4,
+    garden1_7,
+    garden1_8,
+    garden1_9,
+    garden1_n5,
+    garden1_10,
+    garden1_11,
+    garden1_12,
+    doto_g0,
+    doto_g1,
+    // 뜰 셋 G-2(0418): 뜰마다 한마디 · 마지막 덩굴과 가지 위의 새.
+    garden2_seed,
+    garden2_ditch,
+    garden2_sun,
+    garden2_n1,
+    garden2_n2,
+    ia_plant, ia_pluck, beyond1_n1, beyond1_1, beyond1_n2, beyond1_2, beyond1_3, beyond1_4, beyond1_5, beyond1_6, beyond1_n3, beyond1_7, beyond_cross, momo_b1, momo_b2, h_rope, h_rope_d, mob_spiderling, name_traveler, caught1_n1, caught1_1, caught1_2, caught1_3, caught1_n2, caught1_4, caught2_n1, caught2_1, caught2_2, caught2_3, mob_ropekeeper, h_ropekeeper, h_ropekeeper_d, gather_n1, gather_1, gather_2, gather_3, gather_4, gather_5, gather_6, gather_n2, gather_7, gather_n3, gather_8, gather_9, gather_10, gather_11, gather_12, name_warden, warden_n1, warden_1, warden_2, warden_3, warden_4, warden_n2, warden_5, warden_6, warden_7, warden_8, warden_9, warden_n3, warden_close, warden_rise1, warden_rise2, warden_rise3, warden_momo, warden_kongi, warden_susu, warden_doto, warden_spent_n, warden_spent, warden_caught, warden_tie1, warden_tie2, warden_tie3, warden_tie4, warden_end_n, h_warden, h_warden_d, bridge_n1, bridge_1, bridge_2, bridge_3, bridge_4, bridge_5, bridge_n2, bridge_6, bridge_n3, bridge_7, bridge_8, bridge_9, bridge_10, bridge_end_n1, bridge_end_1, bridge_end_2, bridge_end_n2, bridge_end_3, bridge_end_4, bridge_end_5, bridge_end_6, bridge_end_7, bridge_end_n3, bridge_end_8, bridge_end_9, bridge_end_10, home1_n1, home1_1, home1_2, home1_3, home1_n2, home1_n3, home1_4, home1_n4, home1_5, home2_n1, home2_ask, home2_a1, home2_a2, home2_a3, home2_1a, home2_1b, home2_1c, home2_1d, home2_2a, home2_2b, home2_3a, home2_3b, home2_n2, home2_n3, home2_d, home2_n4, home2_e1, home2_e2, home2_e3, home1_nf, fw_momo, fw_momo_guide, fw_kongi, fw_kongi_dream, fw_susu, fw_susu_long, fw_doto, fw_doto_half, fw_popo, fw_popo_half, fw_popo_board, card_warden,
 }
 
 #[cfg(test)]
@@ -785,6 +1087,8 @@ mod tests {
         assert_eq!(Lang::from_tag("de-AT"), Some(Lang::De));
         assert_eq!(Lang::from_tag("ru-RU"), Some(Lang::Ru));
         assert_eq!(Lang::from_tag("it"), None);
+        #[cfg(feature = "dev")]
+        assert_eq!(Lang::from_tag("en-XA"), Some(Lang::Pseudo));
         // 선호 목록에서 가진 첫 언어. 없으면 영어.
         assert_eq!(Lang::pick(["it-IT", "ko-KR", "en"]), Lang::Ko);
         assert_eq!(Lang::pick(["it-IT", "en-GB", "ko"]), Lang::En);

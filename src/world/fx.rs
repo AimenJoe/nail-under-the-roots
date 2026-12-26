@@ -41,6 +41,13 @@ pub enum FxKind {
         color: Color,
         phase: f32,
     },
+    /// 벤 풀잎(0344): 높이 `z`로 튀어 오르며 돌고(`turn` — 잎의 기울기), 팔랑이며 내려앉아 잠깐 누워 있다가 옅어진다.
+    Blade {
+        color: Color,
+        z: f32,
+        vz: f32,
+        turn: f32,
+    },
     /// 깨진 소품의 밑동(0327): 부순 자리에 들쭉날쭉한 아랫부분이 `WRECK_TIME` 남았다가 옅어진다. 바닥 높이라
     /// 정렬 그리기 전에 따로 그린다(`render/props.rs draw_wrecks`), `draw_fx`는 건너뛴다.
     Wreck {
@@ -52,6 +59,11 @@ pub enum FxKind {
         vfx: crate::vfx::Vfx,
         turn: u8,
         flip: bool,
+    },
+    /// 화면을 휘는 충격 고리(0382, PoE의 화면 굽힘): 그림이 아니라 올리는 패스가 `r1`까지 퍼지는 고리 자리의 점을
+    /// 통째로 민다(`render::shock`). 월드는 자리만 낸다 — `draw_fx`는 건너뛴다.
+    Shock {
+        r1: f32,
     },
 }
 
@@ -161,6 +173,45 @@ pub enum Cue {
     Trail,
     /// 아기들의 고치가 풀린다(0165): 고치마다 실이 풀리고 반짝임·분홍 꽃잎, 고치가 없어진다.
     Hatch,
+    /// 콩이가 뿌리 문을 밀어 연다(2장 프롤로그 P-3, 0336): 흙먼지·흙덩이·땅 울림, 마을의 뿌리 문 칸이 트인다.
+    /// 기록(`c2.open`)은 장면이 시작될 때 앱이 이미 적었다 — 이것은 월드의 마을 모습을 그 기록에 맞출 뿐이다.
+    RootOpen,
+    /// 휙 — 맴도는 바람 한 줄기(2장 H-2, 0342): 풀 부스러기가 둘레를 돌며 날리고 바람 소리.
+    Gust,
+    /// 딱딱 — 풀린 뒤의 황새가 부리를 친다(0352): 나무 두드리는 소리 둘과 부리 끝에 작은 흰 점 둘.
+    Clack,
+    /// 라미의 판자를 걷는다(false)·세운다(true, 흙먼지 조금) — H-8(0351). 기록이 정한 판자를 장면 동안만 가린다.
+    Board(bool),
+    /// 철썩 — 둑 위의 다루가 납작한 꼬리로 물을 친다(W-3, M5-2): 물방울 한 줌·물 고리·짧은 흔들림, 다루는 꼬리 치기 칸.
+    TailSlap,
+    /// 물벽(W-3 끝): 둑 위에서 물이 쏟아져 둘을 덮치고 아래로 떠밀어 간다 — 큰 물 고리·물방울·흔들림, 그리고 어두워졌다가
+    /// 나루(②)의 떠밀려 닿는 자리 `1`로. 닿으면 `AdvEvent::Venture(Fact::Washed)`(앱이 `jam`을 끝낸다).
+    Wash,
+    /// 나룻배로 간다(0365): 밧줄이 풀린 배에 뛰어오른다(W-4 첫 토막 뒤) · 배가 섬에 얹힌다(둘째 토막 끝) —
+    /// 갈 곳은 기록(`lore::boat_trip`, `World::take_boat`). 장면 앞에서 기록을 먼저 적는다.
+    Boat,
+    /// 콩이를 디딤돌로 둑 허리의 마지막 턱을 오른다(0371, `World::climb_weir`).
+    Climb,
+    /// 승강 바구니로 간다(0411): 새 바구니에 올라 첫 오름(C-6) · 꼭대기에 닿는다 — 갈 곳은 기록(`lore::lift_trip`,
+    /// `World::take_lift`). 장면 앞에서 기록을 먼저 적는다.
+    Lift,
+    /// 물문을 낸다(W-7, 0374 — `World::open_gate`): 물소리·물보라, 서쪽 못가의 물이 빠지기 시작한다.
+    Gate,
+    /// 나무껍질이 안에서부터 뚫린다(C-2, 0406): 줄기 곁에서 나무 부스러기가 튀고 쿵 — 수수가 파고 나온다.
+    BarkBurst,
+    /// 꼭대기의 까치 둥지에서 뭔가 햇빛에 번쩍(C-2 끝, 0406): 반짝임과 '팅' — `quarrel`을 끝내는 `Fact::NestSeen`.
+    NestGlint,
+    /// 길머리 선반 곁의 윗마을 방울을 친다(C-8, 0414 — `World::ring_bell`): 맑은 한 소리, 방울이 흔들리고 반짝임 둘.
+    Bell,
+    /// 풀린 조청 할배가 줄다리 한끝(`6`)에 가 앉는다(B-6 끝 → B-7, 0440 — `World::seat_warden`). 어두워진 동안 부른다.
+    WardenSeat,
+    /// 큰 날개가 지나가는 소리(B-8, 0440 → 0444): 휙 + 딱, 한 번. 그림자는 일러스트 「줄다리 위의 황새」가 그린다.
+    Wings,
+    /// 헐거운 담돌을 밀어 무너뜨린다(정원 숨은 싸움의 지름길, 0462 — `World::open_wall_gap`): 우르르·흙먼지·돌 조각,
+    /// 사마귀 뜰과 잔디 사이에 틈이 난다. `at`은 틈 한가운데.
+    WallGap,
+    /// 2장 사람의 등불이 한 단 밝아진다(0472).
+    RoadLamp,
 }
 
 pub(crate) fn ring(pos: Vec2, r0: f32, r1: f32, dur: f32, color: Color) -> Fx {
@@ -181,6 +232,17 @@ pub(crate) fn sheet(pos: Vec2, vfx: crate::vfx::Vfx, turn: u8, flip: bool) -> Fx
         time: 0.0,
         dur: vfx.dur(),
         kind: FxKind::Sheet { vfx, turn, flip },
+    }
+}
+
+/// 화면을 휘는 충격 고리 하나(0382).
+pub(crate) fn shock(pos: Vec2, r1: f32, dur: f32) -> Fx {
+    Fx {
+        pos,
+        vel: Vec2::ZERO,
+        time: 0.0,
+        dur,
+        kind: FxKind::Shock { r1 },
     }
 }
 
@@ -231,6 +293,26 @@ pub(crate) fn puff(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, size: f3
     }
 }
 
+/// 벤 풀잎 `n`개(0344): 벤 쪽(`dir`)으로 치우쳐 튀어 오르고, 팔랑이며 내려앉는다. 색은 `colors`에서 번갈아.
+pub(crate) fn clippings(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, colors: &[Color]) {
+    for i in 0..n {
+        let ang = rand::gen_range(0.0, std::f32::consts::TAU);
+        let spread = vec2(ang.cos(), ang.sin() * 0.6) * rand::gen_range(10.0, 34.0);
+        fx.push(Fx {
+            pos: pos + vec2(rand::gen_range(-6.0, 6.0), rand::gen_range(-4.0, 4.0)),
+            vel: spread + dir * rand::gen_range(14.0, 30.0),
+            time: 0.0,
+            dur: rand::gen_range(0.9, 1.4),
+            kind: FxKind::Blade {
+                color: colors[i % colors.len().max(1)],
+                z: rand::gen_range(3.0, 8.0),
+                vz: rand::gen_range(40.0, 75.0),
+                turn: rand::gen_range(0.0, std::f32::consts::TAU),
+            },
+        });
+    }
+}
+
 /// 흙덩이 `n`개: 사방으로 튀어 올랐다 떨어진다.
 pub(crate) fn clods(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: f32) {
     for _ in 0..n {
@@ -249,6 +331,14 @@ pub(crate) fn clods(fx: &mut Vec<Fx>, pos: Vec2, n: usize, color: Color, speed: 
         });
     }
 }
+
+/// 물 튀김(M5-2): 흙덩이처럼 튀어 올랐다 떨어지는 물방울 `n`개.
+pub(crate) fn splash(fx: &mut Vec<Fx>, pos: Vec2, n: usize, speed: f32) {
+    clods(fx, pos, n, SPLASH, speed);
+}
+
+/// 물 튀김·물 고리의 색: 밝은 물빛(불투명 — 바닥 위에서 탁해지지 않게).
+pub(crate) const SPLASH: Color = Color::new(0.80, 0.93, 1.0, 1.0);
 
 /// 벽에서 떨어져 나오는 흙·돌 조각(0397): `clods`처럼 튀어 올랐다 떨어지되, 벽 바깥쪽(`dir`) 반원으로만 날아간다.
 pub(super) fn chips(fx: &mut Vec<Fx>, pos: Vec2, dir: Vec2, n: usize, color: Color, speed: f32) {
@@ -368,6 +458,7 @@ impl World {
                     FxKind::Ring { .. }
                         | FxKind::Flash
                         | FxKind::Wreck { .. }
+                        | FxKind::Shock { .. }
                         | FxKind::Sheet {
                             vfx: crate::vfx::Vfx::Impact | crate::vfx::Vfx::Parry,
                             ..
@@ -458,6 +549,10 @@ impl World {
     pub(super) fn enemy_dirt(&mut self, dt: f32, frozen: bool) {
         // 모모가 숨는·튀어나오는 자리에 흙.
         for e in &self.enemies {
+            // 물방개(M5-3)는 흙을 내지 않는다 — 물보라는 `enemy::Event::Dive`가.
+            if e.sp().behavior == crate::species::Behavior::Diver {
+                continue;
+            }
             match e.state {
                 enemy::State::Under { time } if time <= dt => {
                     burst(&mut self.juice.fx, e.pos, 10, DIRT, 70.0);
@@ -480,6 +575,33 @@ impl World {
             c.time += dt;
         }
         self.hazards.clouds.retain(|c| c.time < t::SPORE_CLOUD_TIME);
+        for c in self.hazards.pollen.iter_mut().filter(|_| !frozen) {
+            c.time += dt;
+        }
+        self.hazards.pollen.retain(|c| c.time < t::POLLEN_TIME);
+        // 민달팽이의 자국(0422): 기어가는 민달팽이 밑에 방울을 떨군다(곁에 방울이 없을 때만 — 멈춰 있으면 하나), 오래되면 마른다.
+        for s in self.hazards.slime.iter_mut().filter(|_| !frozen) {
+            s.age += dt;
+        }
+        self.hazards.slime.retain(|s| s.age < t::SLIME_TIME);
+        let drops: Vec<Vec2> = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive && !e.asleep && e.kind == crate::enemy::Kind::Slug)
+            .map(|e| e.pos)
+            .filter(|p| {
+                !self
+                    .hazards
+                    .slime
+                    .iter()
+                    .any(|s| s.pos.distance_squared(*p) < t::SLIME_GAP * t::SLIME_GAP)
+            })
+            .collect();
+        if !frozen {
+            self.hazards
+                .slime
+                .extend(drops.into_iter().map(|pos| Slime { pos, age: 0.0 }));
+        }
         for wv in self.hazards.waves.iter_mut().filter(|_| !frozen) {
             wv.time += dt;
         }
@@ -512,6 +634,18 @@ impl World {
                         *z = 0.0;
                         *vz = -*vz * 0.35;
                         f.vel *= 0.5;
+                    }
+                }
+                // 벤 풀잎: 오를 때는 빨리 돌고, 내려올 때는 공기에 걸려 천천히 팔랑인다. 땅에 닿으면 눕는다.
+                FxKind::Blade { z, vz, turn, .. } => {
+                    if *z > 0.0 {
+                        *vz = (*vz - CLOD_GRAVITY * 0.45 * dt).max(-22.0);
+                        *z = (*z + *vz * dt).max(0.0);
+                        *turn += dt * if *vz > 0.0 { 14.0 } else { 6.0 };
+                        f.vel *= 0.94;
+                        f.vel.x += turn.sin() * 18.0 * dt;
+                    } else {
+                        f.vel = Vec2::ZERO;
                     }
                 }
                 // 실은 천천히 떠오른다.
@@ -661,6 +795,98 @@ impl World {
                         g.time = -0.06 * i as f32;
                         self.juice.fx.push(g);
                     }
+                }
+            }
+            Cue::RootOpen => {
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                puff(&mut self.juice.fx, at, 7, DIRT, 10.0, 0.9);
+                clods(&mut self.juice.fx, at, 8, DIRT, 50.0);
+                self.open_root_door();
+            }
+            Cue::Board(up) => {
+                self.board_down = !up;
+                if up {
+                    self.juice.audio.play(sfx::Id::Step);
+                    puff(&mut self.juice.fx, at, 4, DIRT, 6.0, 0.6);
+                }
+            }
+            Cue::TailSlap => {
+                self.daru_slap = Some(self.time);
+                self.juice.audio.play(sfx::Id::Splash);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                splash(&mut self.juice.fx, at + vec2(10.0, -2.0), 10, 60.0);
+                self.juice
+                    .fx
+                    .push(ring(at + vec2(10.0, 0.0), 4.0, 22.0, 0.4, SPLASH));
+            }
+            Cue::Wash => {
+                self.daru_slap = Some(self.time);
+                self.juice.audio.play(sfx::Id::Wash);
+                self.juice.feel.add_trauma(t::CUE_RISE_SHAKE);
+                // 둑 위에서 쏟아진 물이 둘 쪽으로 밀려든다: 위에서 아래로 쏟아지는 물방울 줄기 + 둘 둘레의 큰 고리.
+                let p = self.player.pos;
+                for k in 0..5 {
+                    let x = p.x + (k as f32 - 2.0) * 14.0;
+                    let mut f = ring(vec2(x, p.y - 6.0), 3.0, 18.0, 0.5, SPLASH);
+                    f.time = -0.06 * k as f32;
+                    self.juice.fx.push(f);
+                }
+                splash(&mut self.juice.fx, p, 24, 110.0);
+                splash(&mut self.juice.fx, at, 10, 70.0);
+                self.wash_away();
+            }
+            Cue::Boat => self.take_boat(),
+            Cue::Lift => self.take_lift(),
+            Cue::Climb => self.climb_weir(),
+            Cue::Gate => self.open_gate(false),
+            Cue::BarkBurst => self.bark_burst(at),
+            Cue::NestGlint => self.nest_glint(at),
+            Cue::Bell => self.ring_bell(),
+            Cue::WallGap => {
+                self.juice.audio.play(sfx::Id::Rumble);
+                self.juice.feel.add_trauma(t::CUE_VANISH_SHAKE);
+                puff(&mut self.juice.fx, at, 8, DIRT, 10.0, 0.9);
+                clods(&mut self.juice.fx, at, 10, DIRT, 60.0);
+                self.open_wall_gap();
+            }
+            Cue::RoadLamp => self.light_road_lamp(),
+            Cue::WardenSeat => self.seat_warden(),
+            // 날개 소리(B-8): 그림자는 일러스트(`Illust::BeyondBridge`)가 그린다 — 휙 + 딱, 한 번.
+            Cue::Wings => {
+                self.juice.audio.play(sfx::Id::Dodge);
+                self.juice.audio.play(sfx::Id::BeatTick);
+            }
+            Cue::Gust => {
+                self.juice.audio.play(sfx::Id::Dodge);
+                for k in 0..10 {
+                    let ang = k as f32 / 10.0 * std::f32::consts::TAU;
+                    let off = vec2(ang.cos() * 14.0, ang.sin() * 8.0);
+                    // 시계 방향으로 돌며 바깥으로(맴도는 바람과 같은 쪽).
+                    let vel = vec2(-ang.sin(), ang.cos()) * 70.0 + off * 1.5;
+                    self.juice.fx.push(Fx {
+                        pos: at + off - vec2(0.0, 6.0),
+                        vel,
+                        time: -0.03 * k as f32,
+                        dur: 0.6,
+                        kind: FxKind::Spark {
+                            color: super::wild::GRASS_CHAFF,
+                        },
+                    });
+                }
+            }
+            Cue::Clack => {
+                self.juice.audio.play(sfx::Id::BeatTick);
+                self.juice.audio.play(sfx::Id::WallHit);
+                // 부리는 몸(발 자리)보다 높이, 바라보는 쪽 — 64칸 황새의 머리 언저리.
+                for k in 0..2 {
+                    let mut g = glint(
+                        at + vec2(10.0 + 3.0 * k as f32, -34.0 - 2.0 * k as f32),
+                        WHITE,
+                        0.3,
+                    );
+                    g.time = -0.12 * k as f32;
+                    self.juice.fx.push(g);
                 }
             }
             Cue::Sparkle => {

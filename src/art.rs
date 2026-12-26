@@ -58,6 +58,38 @@ pub struct Art {
     /// 굴의 것 다섯(tools/art/den_ai.py, 사장 2026-12-01): 24칸(`DEN_*`) — 문가의 야광버섯·가시뿌리 덤불·묻힌 도토리·바닥의 실 그물·Naïl의 드릴.
     #[allow(dead_code)]
     pub den: Option<Texture2D>,
+    /// 야영 자리의 것(`camp.png`) — 전역 칸(`CAMP`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub camp: Option<Texture2D>,
+    /// 햇볕 언덕의 것(`hill.png`, 0359) — 전역 칸(`HILL`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub hill: Option<Texture2D>,
+    /// 바람 너머의 것(`beyond.png`, M8) — 전역 칸(`BEYOND`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub beyond: Option<Texture2D>,
+    /// 물가 숲의 것(`water.png`, M5) — 전역 칸(`WATER`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub water: Option<Texture2D>,
+    /// 물가 숲에 남은 것(`water2.png`, 0382) — 전역 칸(`WATER2`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub water2: Option<Texture2D>,
+    /// 수관 마을의 것(`canopy.png`, M6) — 전역 칸(`CANOPY`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub canopy: Option<Texture2D>,
+    /// 잊힌 정원의 것(`garden.png`·`garden_vine.png`, M7) — 전역 칸(`GARDEN`·`GARDEN_VINE`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub garden: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_vine: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_small: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub ending_small: Option<Texture2D>,
+    #[allow(dead_code)]
+    pub garden_oak: Option<Texture2D>,
+    /// 마을 뒤편 뿌리 문(tools/art/root_door_ai.py, 0341): 44칸 셋 — 닫힘·열리는 중·열림(`ROOT_DOOR_*`).
+    #[allow(dead_code)]
+    pub root_door: Option<Texture2D>,
     /// 같은 그림의 CPU 사본: 흰 실 굴 바닥에 실 그물을 옅게 굽는다(0346).
     pub den_img: Option<Image>,
     /// 고유 재주 셋(tools/art/sig_ai.py, 사장 2026-12-01): 16칸 — 독 발톱·가시 발·갈라지는 열매. `draw_sig_art`가 읽는다(재주 나무 칸).
@@ -178,12 +210,14 @@ pub fn draw_halmae(tex: &Texture2D, frame: u32, big: bool, feet: Vec2) {
     );
 }
 
-/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌.
+/// props.png(0222·0327): 24×24 칸 한 줄, 발바닥 22. 칸: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌, 7 덩굴 마개.
 pub const PROP_CELL: f32 = 24.0;
 pub const PROP_FOOT: f32 = 22.0;
 pub const PROP_CHEST: u32 = 4;
 pub const PROP_CHEST_OPEN: u32 = 5;
 pub const PROP_RIVER_STONE: u32 = 6;
+/// 덩굴 마개(수관 마을 줄기 속, `canopy_rope_v1.png`의 다섯째).
+pub const PROP_VINE: u32 = 7;
 
 /// 파 내려가기 영상 그림(0327): 캐릭터 표의 `dig` 번호 차례 — (파일, 칸 안 몸의 가운데). 영상에서 뽑은 30칸 한 줄,
 /// 몸의 가운데를 옛 32칸 그림의 몸 가운데 자리에 맞춘다. 도토는 꼬리가 높아 원본 창을 20px 올려 잘랐다(`dig_ai.py CLIPS`) —
@@ -278,17 +312,18 @@ pub const LOOT_H: [f32; 5] = [5.0, 11.0, 14.0, 11.0, 8.0];
 pub const GEAR_CELL: f32 = 16.0;
 /// 칸마다 그림의 키(외곽선 포함). **0 = 아직 그림이 없는 무기** — `draw_gear_art`가 false를 돌려주고 부르는 쪽이 옛 코드 그림을 그린다
 /// (독 발톱 — 자리만 남은 줄). `gear_cells_match_the_sheet`가 시트와 견준다.
-pub const GEAR_H: [f32; 20] = [
+pub const GEAR_H: [f32; 36] = [
     14.0, 14.0, 14.0, 0.0, 13.0, 14.0, 14.0, 11.0, 12.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0, 10.0,
-    13.0, 11.0, 13.0, 10.0,
+    13.0, 11.0, 13.0, 10.0, 16.0, 16.0, 16.0, 13.0, 14.0, 13.0, 10.0, 11.0, 13.0, 12.0, 14.0, 12.0,
+    14.0, 10.0, 8.0, 12.0,
 ];
 
 /// 장신구 그림(`assets/art/charms.png`, `tools/art/charms_ai.py`, 사장 2026-12-01): 무기와 같은 틀 — 16칸 한 줄,
 /// **칸 번호 = 장신구 번호**(`equipment::CHARMS`의 자리). 전에는 스물넷이 "끈에 매단 둥근 돌" 한 꼴에 색만 달랐다.
 /// 칸마다 그림의 키(외곽선 포함), 0 = 그림 없음(지금은 없다). `charm_cells_match_the_sheet`가 시트와 견준다.
-pub const CHARM_H: [f32; 27] = [
+pub const CHARM_H: [f32; 32] = [
     10.0, 11.0, 14.0, 14.0, 13.0, 14.0, 13.0, 13.0, 14.0, 13.0, 14.0, 13.0, 14.0, 12.0, 13.0, 14.0,
-    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0, 13.0, 14.0, 14.0,
+    13.0, 14.0, 14.0, 14.0, 14.0, 14.0, 10.0, 14.0, 13.0, 14.0, 14.0, 14.0, 14.0, 12.0, 14.0, 13.0,
 ];
 
 /// 부탁 물건 그림(`assets/art/quests.png`, `tools/art/quests_ai.py`): 무기·장신구와 같은 틀 — 16칸, 칸 번호 = 부탁 번호(`quests::ALL`).
@@ -305,6 +340,336 @@ pub const DEN_WEB: u32 = 3;
 pub const DEN_DRILL: u32 = 4;
 /// 앞 네 칸 그림의 키(외곽선 포함). `den_cells_match_the_sheet`가 시트와 견준다.
 pub const DEN_H: [f32; 4] = [10.0, 14.0, 9.0, 13.0];
+
+/// 야영 자리의 물건 넷(0356) + 풀뿌리 굴 어귀(0355) + 친구들의 짐 보따리(0475 — 그림은 0490)(`assets/art/camp.png`,
+/// `tools/art/camp_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const CAMP_CELL: f32 = 32.0;
+pub const CAMP_STALL: u32 = 0;
+pub const CAMP_MAP: u32 = 1;
+pub const CAMP_SIGN: u32 = 2;
+pub const CAMP_STAKE: u32 = 3;
+pub const CAMP_CAVE: u32 = 4;
+pub const CAMP_PACK: u32 = 5;
+/// 칸마다 그림의 너비·키(외곽선 포함). `camp_cells_match_the_sheet`가 시트와 견준다 — 바닥 그림자 너비에 쓴다.
+pub const CAMP_SIZE: [(f32, f32); 6] = [
+    (22.0, 12.0),
+    (17.0, 11.0),
+    (15.0, 19.0),
+    (10.0, 14.0),
+    (30.0, 19.0),
+    (18.0, 13.0),
+];
+
+/// 바람 너머의 것(M8, `assets/art/beyond.png`, `tools/art/beyond_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다. 줄에 걸린 여행자
+/// 셋(0433 — 겨울잠쥐·고슴도치·밭쥐): 여행자 `k`의 칸 = `k * 3` + 몸짓(`BEYOND_CAUGHT` 줄에 감겨 매달림 · `BEYOND_STAND` 섬 ·
+/// `BEYOND_SIT` 앉아 쉼).
+pub const BEYOND_CELL: f32 = 32.0;
+pub const BEYOND_CAUGHT: u32 = 0;
+pub const BEYOND_STAND: u32 = 1;
+pub const BEYOND_SIT: u32 = 2;
+/// 여행자 `k`의 몸짓 `pose`(`BEYOND_*`) 칸.
+pub const fn traveler_cell(k: usize, pose: u32) -> u32 {
+    k as u32 * 3 + pose
+}
+/// 여행자 뒤의 칸(0486): 고개의 말뚝 둘(빈 것 · 줄 감은 것, 같은 배율) · 줄에 걸린 것 더미 · 바람막이 돌 · 선반의 매듭 끈 · 여행자 짐
+/// `BEYOND_PACK + k`(봇짐 · 만 담요 · 엮은 배낭). 줄 끝 씨앗(0464)은 코드 그림 그대로다 — 받은 갓털·날개 씨는 게임 크기에서
+/// 흰 공·금빛 막대로 읽혔고, 색으로 가르게 고친 것(0467~0469)을 되돌린다.
+pub const BEYOND_POST: u32 = 9;
+pub const BEYOND_POST_TIED: u32 = 10;
+pub const BEYOND_CLUMP: u32 = 11;
+pub const BEYOND_ROCK: u32 = 12;
+pub const BEYOND_CORD: u32 = 13;
+pub const BEYOND_PACK: u32 = 14;
+/// 칸마다 그림의 너비·키(외곽선 포함). `beyond_cells_match_the_sheet`가 시트와 견준다 — 매달린 칸의 머리 자리·그림자에 쓴다.
+pub const BEYOND_SIZE: [(f32, f32); 17] = [
+    (15.0, 23.0),
+    (21.0, 19.0),
+    (20.0, 18.0),
+    (16.0, 20.0),
+    (19.0, 19.0),
+    (16.0, 17.0),
+    (13.0, 23.0),
+    (19.0, 19.0),
+    (18.0, 17.0),
+    (13.0, 19.0),
+    (15.0, 19.0),
+    (22.0, 14.0),
+    (17.0, 14.0),
+    (10.0, 9.0),
+    (13.0, 11.0),
+    (13.0, 9.0),
+    (10.0, 11.0),
+];
+/// 햇볕 언덕의 남은 코드 그림(0359, `assets/art/hill.png`, `tools/art/hill_ai.py`): 32칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const HILL_CELL: f32 = 32.0;
+/// 어린 들쥐(갇힌 무리) — 앉음·웅크림·걷기 둘.
+pub const HILL_PUP_SIT: u32 = 0;
+pub const HILL_PUP_HUDDLE: u32 = 1;
+pub const HILL_PUP_WALK: u32 = 2;
+pub const HILL_SEED: u32 = 4;
+pub const HILL_SPROUT: u32 = 5;
+pub const HILL_BUD: u32 = 6;
+pub const HILL_FLOWERS: u32 = 7;
+pub const HILL_BELL: u32 = 8;
+pub const HILL_BRANCH: u32 = 9;
+pub const HILL_NEST: u32 = 10;
+pub const HILL_NEST_HALF: u32 = 11;
+pub const HILL_STONE: u32 = 12;
+pub const HILL_STONE_READ: u32 = 13;
+pub const HILL_BOARD: u32 = 14;
+/// 칸마다 그림의 너비·키(외곽선 포함). `hill_cells_match_the_sheet`가 시트와 견준다 — 그림자·자리 맞추기에 쓴다.
+pub const HILL_SIZE: [(f32, f32); 15] = [
+    (11.0, 12.0),
+    (11.0, 11.0),
+    (11.0, 13.0),
+    (11.0, 13.0),
+    (8.0, 6.0),
+    (10.0, 6.0),
+    (8.0, 9.0),
+    (11.0, 10.0),
+    (9.0, 8.0),
+    (14.0, 10.0),
+    (28.0, 18.0),
+    (26.0, 18.0),
+    (18.0, 10.0),
+    (18.0, 10.0),
+    (25.0, 23.0),
+];
+
+/// 물가 숲의 것(M5, `assets/art/water.png`, `tools/art/water_ai.py`): 48칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const WATER_CELL: f32 = 48.0;
+/// 수달네 집(문 칸 아래 가운데에 발).
+pub const WATER_HOUSE: u32 = 0;
+/// 나룻배(장대가 안에 누워 있다).
+pub const WATER_BOAT: u32 = 1;
+/// 통나무: 아랫마을 개울 아래를 막은 더미(M5-2 `jam` 전) · 떠내려오는 통나무(`ferry` ②).
+pub const WATER_LOG: u32 = 2;
+/// 물문 닫힘·열림(`beaver` 끝, 아직 쓰지 않는다).
+#[allow(dead_code)]
+pub const WATER_GATE: u32 = 3;
+#[allow(dead_code)]
+pub const WATER_GATE_OPEN: u32 = 4;
+/// 물목 닫힘·열림과 같은 빛깔 말뚝 셋(띠 1·2·3 — 수위, 0370).
+pub const WATER_LATCH: u32 = 5;
+pub const WATER_LATCH_OPEN: u32 = 6;
+pub const WATER_STAKE: [u32; 3] = [7, 8, 9];
+/// 수달의 조개(미루의 선물 — 길머리 선반, 0374).
+pub const WATER_CLAM: u32 = 10;
+/// 다루네 새끼 셋: 서기·반기기(같은 차례, 다루가 꼬리를 내린 뒤 집 앞에).
+pub const WATER_KIT: [u32; 3] = [11, 12, 13];
+pub const WATER_KIT_UP: [u32; 3] = [14, 15, 16];
+/// 칸마다 그림의 너비·키(외곽선 포함). `water_cells_match_the_sheet`가 시트와 견준다.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const WATER_SIZE: [(f32, f32); 17] = [
+    (43.0, 45.0),
+    (32.0, 18.0),
+    (35.0, 19.0),
+    (43.0, 27.0),
+    (43.0, 31.0),
+    (24.0, 17.0),
+    (26.0, 22.0),
+    (10.0, 21.0),
+    (10.0, 21.0),
+    (10.0, 22.0),
+    (10.0, 8.0),
+    (19.0, 19.0),
+    (22.0, 20.0),
+    (22.0, 19.0),
+    (20.0, 20.0),
+    (23.0, 21.0),
+    (22.0, 20.0),
+];
+
+/// 수관 마을의 것(M6, `assets/art/canopy.png`, `tools/art/canopy_ai.py`): 48칸 한 줄. 0~6·13~17은 칸 바닥에 앉고(발 = 칸 아래
+/// 가운데), 7~12의 다리 조각과 18~21의 줄사다리 조각은 칸 왼쪽 위에 붙는다(`CANOPY_PIECE`·`CANOPY_LADDER_SIZE`).
+pub const CANOPY_CELL: f32 = 48.0;
+/// 하늘다람쥐네 나무 구멍 집(가지 층 `H` — 문 칸 아래 가운데에 발).
+pub const CANOPY_HOUSE: u32 = 0;
+/// 넘어진 바구니와 줄 똬리(밑동 `]`).
+pub const CANOPY_BASKET_FALLEN: u32 = 1;
+/// 옛 승강대 틀(가지 층 `>` — C-3 끝) · 새 승강 바구니(T4 `lift`, 아직 쓰지 않는다).
+pub const CANOPY_LIFT_FRAME: u32 = 2;
+#[allow(dead_code)]
+pub const CANOPY_BASKET_NEW: u32 = 3;
+/// 까치 둥지(가지 층에서 올려다보는 먼 둥지 — 꼭대기 지도가 오면 거기서도).
+pub const CANOPY_NEST: u32 = 4;
+/// 연결 자리 말뚝 풀림·묶임(`knots` — 가지 층 `7`·`8`·`5`).
+pub const CANOPY_POST: u32 = 5;
+pub const CANOPY_POST_TIED: u32 = 6;
+/// 밧줄 다리 조각: 가로 왼끝·가운데·오른끝, 세로 위끝·가운데·아래끝 — 끝 둘 사이에 가운데를 되풀이한다(`draw_canopy_piece`).
+pub const CANOPY_BRIDGE_H: [u32; 3] = [7, 8, 9];
+pub const CANOPY_BRIDGE_V: [u32; 3] = [10, 11, 12];
+/// 윗마을의 방울(C-8, 0414 — 길머리 선반 곁 고리에 매단다): 다리 조각 뒤에 붙여 앞 칸 번호를 지켰다. 끈 끝(매다는 자리)은
+/// 발 자리에서 오른쪽 위 `CANOPY_BELL_HOOK`.
+pub const CANOPY_BELL: u32 = 13;
+pub const CANOPY_BELL_HOOK: (f32, f32) = (2.0, -13.0);
+/// 칸 13의 그림 너비·키.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CANOPY_BELL_SIZE: (f32, f32) = (15.0, 13.0);
+/// 까치 잡동사니 넷(0409 — 그림은 0490): 병뚜껑 · 쇠고리 · 굽은 철사 · 단추, 칸 14부터 차례로. 원본의 한 점이 게임의 한 점.
+pub const CANOPY_JUNK: u32 = 14;
+/// 잡동사니 넷의 그림 너비·키.
+pub const CANOPY_JUNK_SIZE: [(f32, f32); 4] =
+    [(12.0, 9.0), (12.0, 10.0), (10.0, 11.0), (12.0, 9.0)];
+/// 꼭대기로 오르는 줄사다리 조각(0409 — 그림은 0490): 위 끝 · 한 단(가로대 + 빈 두 줄 — 이것만 되풀이해 가로대가 고르다) ·
+/// 아래 매듭 · 걷어 올린 뭉치. 칸 왼쪽 위에, 모두 같은 너비의 띠 안에 밧줄을 가운데 두고 — 위에서 아래로 쌓는다
+/// (`draw_canopy_ladder`).
+pub const CANOPY_LADDER_CAP: u32 = 18;
+pub const CANOPY_LADDER_STEP: u32 = 19;
+pub const CANOPY_LADDER_KNOTS: u32 = 20;
+pub const CANOPY_LADDER_ROLL: u32 = 21;
+/// 줄사다리 조각 넷(칸 18~21)의 너비·키(`canopy_ai.py --table`이 찍는다).
+pub const CANOPY_LADDER_SIZE: [(f32, f32); 4] =
+    [(18.0, 4.0), (18.0, 6.0), (18.0, 4.0), (18.0, 12.0)];
+/// 앉는 칸 0~6의 그림 너비·키(외곽선 포함). `canopy_cells_match_the_sheet`가 시트와 견준다.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CANOPY_SIZE: [(f32, f32); 7] = [
+    (44.0, 43.0),
+    (24.0, 16.0),
+    (31.0, 37.0),
+    (22.0, 29.0),
+    (45.0, 32.0),
+    (14.0, 16.0),
+    (11.0, 15.0),
+];
+/// 다리 조각 여섯(칸 7~12)의 너비·키 — 칸 왼쪽 위부터 이만큼을 잘라 쓴다(`canopy_ai.py --table`이 찍는다).
+pub const CANOPY_PIECE: [(f32, f32); 6] = [
+    (15.0, 18.0),
+    (6.0, 18.0),
+    (13.0, 18.0),
+    (17.0, 14.0),
+    (17.0, 6.0),
+    (17.0, 12.0),
+];
+
+/// 잊힌 정원의 것(M7, `assets/art/garden.png`, `tools/art/garden_ai.py`): 48칸 한 줄, 모두 칸 바닥에 앉는다(발 = 칸 아래 가운데).
+pub const GARDEN_CELL: f32 = 48.0;
+/// 가림막(볕과 자람의 손잡이, 0415): 펴짐 · 걷힘(같은 기둥 — 같은 배율).
+pub const GARDEN_SCREEN_OPEN: u32 = 0;
+pub const GARDEN_SCREEN_ROLLED: u32 = 1;
+/// 씨앗 항아리 줄 · 문 덩굴(씨앗 굴 — 0419) · 울리지 않는 방울과 긁힌 돌(G-6, 0425 — 읽을 것 `lore::STONE`).
+pub const GARDEN_JARS: u32 = 2;
+pub const GARDEN_GATE: u32 = 3;
+pub const GARDEN_BELL: u32 = 4;
+/// 씨앗 굴 어귀(0419 — 그림은 0490): 밝은 흙 둔덕에 박힌 돌 문틀, 짚 지붕과 문 위의 꼬리표. 발 = 문턱 아래 가운데.
+pub const GARDEN_CELLAR: u32 = 5;
+/// 칸마다 그림의 너비·키(외곽선 포함, `garden_ai.py`가 찍는다). `garden_cells_match_the_sheet`가 시트와 견준다.
+pub const GARDEN_SIZE: [(f32, f32); 6] = [
+    (27.0, 27.0),
+    (28.0, 27.0),
+    (36.0, 23.0),
+    (45.0, 31.0),
+    (36.0, 17.0),
+    (40.0, 25.0),
+];
+/// 정원의 덩굴(`garden_vine.png`): 24칸 한 줄, 칸 바닥에 앉는다. 길·벽은 너비가 지도 칸 하나(16)쯤.
+pub const GARDEN_VINE_CELL: f32 = 24.0;
+pub const GARDEN_VINE_SEED: u32 = 0;
+pub const GARDEN_VINE_GROW: u32 = 1;
+pub const GARDEN_VINE_PATH: u32 = 2;
+pub const GARDEN_VINE_WALL: u32 = 3;
+pub const GARDEN_VINE_DRY: u32 = 4;
+/// 덩굴 덫(섬 · 누움, 0422) · 심는 자리.
+pub const GARDEN_VINE_TRAP_UP: u32 = 5;
+pub const GARDEN_VINE_TRAP_DOWN: u32 = 6;
+pub const GARDEN_VINE_SPOT: u32 = 7;
+pub const GARDEN_VINE_SIZE: [(f32, f32); 8] = [
+    (17.0, 9.0),
+    (16.0, 13.0),
+    (16.0, 12.0),
+    (15.0, 21.0),
+    (16.0, 9.0),
+    (15.0, 17.0),
+    (15.0, 9.0),
+    (17.0, 9.0),
+];
+
+/// 정원의 작은 것(`garden_small.png`, 0417): 16칸 한 줄, 칸 바닥에 앉는다. 꼬리표 셋(`vines::Sprig` 차례 — 언덕 풀 · 물결 · 잎 무늬),
+/// 씨앗 셋(같은 차례 — 띠풀 씨 · 부들 솜 · 덩굴 꼬투리), 어치의 도토리 · 푸른 깃.
+pub const GARDEN_SMALL_CELL: f32 = 16.0;
+pub const GARDEN_SMALL_TAG: u32 = 0;
+pub const GARDEN_SMALL_SEED: u32 = 3;
+/// 어치의 도토리(선물) · 푸른 깃(장신구) — 그 조각에서 붙인다.
+#[allow(dead_code)]
+pub const GARDEN_SMALL_ACORN: u32 = 6;
+#[allow(dead_code)]
+pub const GARDEN_SMALL_FEATHER: u32 = 7;
+/// 2장 맺음: 길머리 선반 앞 땅의 작은 것(`ending_small.png`, E-2c 0447 — `tools/art/ending_small_ai.py`): 16칸 한 줄, 칸 바닥에
+/// 앉는다. 칸 번호 = `lore::Small` 차례(노란 끈 · 핀 꽃 · 꽃잎 · 방울 짝 · 뿌리 조각 · 깍정이의 싹 · 풀 다발 · 조약돌 · 조개 · 비늘 — 조개는
+/// 따로 받은 한 장 0488, 비늘은 변환기의 점 그림 0489). 나이테 조각은 그림이 오기 전이라 칸이 없다(코드 그림).
+pub const ENDING_SMALL_CELL: f32 = 16.0;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const ENDING_SMALL_SIZE: [(f32, f32); 10] = [
+    (12.0, 9.0),
+    (11.0, 9.0),
+    (12.0, 8.0),
+    (12.0, 9.0),
+    (11.0, 10.0),
+    (10.0, 10.0),
+    (10.0, 10.0),
+    (10.0, 7.0),
+    (11.0, 9.0),
+    (12.0, 11.0),
+];
+/// 정원의 참나무(`garden_oak.png`, 0418): 64칸 한 줄, 칸 바닥(발 = 칸 아래 가운데 = 밑동 자리)에 앉는다. 0 참나무 · 1 감은 덩굴 고리
+/// (줄기에 겹쳐 그린다 — 가운데 구멍으로 줄기가 비친다) · 2 어린 참나무(마을 텃밭에서 자란 어치의 도토리, 0430 — 같은 나무를 반 키로).
+pub const GARDEN_OAK_CELL: f32 = 64.0;
+pub const GARDEN_OAK_TREE: u32 = 0;
+pub const GARDEN_OAK_RING: u32 = 1;
+pub const GARDEN_OAK_SAPLING: u32 = 2;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const GARDEN_OAK_SIZE: [(f32, f32); 3] = [(52.0, 57.0), (38.0, 25.0), (27.0, 29.0)];
+#[cfg_attr(not(test), allow(dead_code))]
+pub const GARDEN_SMALL_SIZE: [(f32, f32); 8] = [
+    (14.0, 16.0),
+    (14.0, 16.0),
+    (14.0, 16.0),
+    (12.0, 13.0),
+    (13.0, 13.0),
+    (12.0, 11.0),
+    (11.0, 11.0),
+    (13.0, 13.0),
+];
+
+/// 물가 숲에 남은 코드 그림을 바꾼 것(0382, `assets/art/water2.png`, `tools/art/water2_ai.py`): 64칸 한 줄, 모두 칸 바닥에 앉는다.
+pub const WATER2_CELL: f32 = 64.0;
+/// 쓰러진 나무(밑동이 왼쪽 — 다루가 넘긴 나무 `Trunk`).
+pub const WATER2_TREE: u32 = 0;
+/// 둑 통나무 벽(통나무 더미 `[` 두 칸).
+pub const WATER2_DAM: u32 = 1;
+/// 걷어 쌓은 가지 더미(풀린 뒤 둑 밑).
+pub const WATER2_HEAP: u32 = 2;
+/// 짐 자루·짐 깔개(나루의 짐 지키기).
+pub const WATER2_SACK: u32 = 3;
+pub const WATER2_PALLET: u32 = 4;
+/// 갈대 포기(못의 `|` 칸).
+pub const WATER2_REED: u32 = 5;
+/// 굴러오는 통나무 앞모습(남북으로 누워 동서로 구른다): 위 껍질 `WATER2_LOG_BARK` 줄을 늘여 길이를 맞춘다.
+pub const WATER2_LOG_END: u32 = 6;
+/// 통나무 다리(찬 물 한 칸).
+pub const WATER2_BRIDGE: u32 = 7;
+/// 디딤돌 콩이: 말린 채 · 밟혀 눌린 채(둑 허리 끝).
+pub const WATER2_STEP: u32 = 8;
+pub const WATER2_STEP_ON: u32 = 9;
+/// 칸마다 그림의 왼쪽 끝·너비·키(외곽선 포함, 칸 안 px). `water2_cells_match_the_sheet`가 시트와 견준다.
+pub const WATER2_BOX: [(f32, f32, f32); 10] = [
+    (2.0, 61.0, 26.0),
+    (16.0, 31.0, 15.0),
+    (21.0, 22.0, 14.0),
+    (26.0, 12.0, 11.0),
+    (18.0, 27.0, 11.0),
+    (25.0, 13.0, 20.0),
+    (26.0, 12.0, 14.0),
+    (24.0, 15.0, 14.0),
+    (22.0, 19.0, 17.0),
+    (22.0, 19.0, 16.0),
+];
+
+/// 마을 뒤편 뿌리 문(`assets/art/root_door.png`, `tools/art/root_door_ai.py`, 0341): 44칸 한 줄, 칸 바닥에 앉아 있다.
+pub const ROOT_DOOR_CELL: f32 = 44.0;
+pub const ROOT_DOOR_CLOSED: u32 = 0;
+pub const ROOT_DOOR_OPENING: u32 = 1;
+pub const ROOT_DOOR_OPEN: u32 = 2;
 
 /// 고유 재주 그림(`assets/art/sig.png`, `tools/art/sig_ai.py`): 16칸 넷 — 0 독 발톱(Naïl)·1 가시 발(모모)·2 갈라지는 열매(도토)·3 울리는 머리(콩이, 0372).
 /// 재주 나무의 다른 칸은 동작 그림 × 바뀌는 것으로 그리고(`app/tree.rs`), 고유 재주만 물건에 가까워 그림이다.
@@ -326,12 +691,476 @@ thread_local! {
     static QUEST: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 굴의 것 그림의 약한 손잡이(주인은 `Art::den`).
     static DEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static CAMP: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 햇볕 언덕의 것 그림의 약한 손잡이(주인은 `Art::hill`).
+    static HILL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 바람 너머의 것 그림의 약한 손잡이(주인은 `Art::beyond`).
+    static BEYOND: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static WATER: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 물가 숲에 남은 것 그림의 약한 손잡이(주인은 `Art::water2`).
+    static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 수관 마을의 것 그림의 약한 손잡이(주인은 `Art::canopy`).
+    static CANOPY: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 잊힌 정원의 것 그림의 약한 손잡이(주인은 `Art::garden`·`Art::garden_vine`).
+    static GARDEN: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_VINE: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static ENDING_SMALL: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    static GARDEN_OAK: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 뿌리 문 그림의 약한 손잡이(주인은 `Art::root_door`).
+    static ROOT_DOOR: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 뿌리 문 한 칸(`ROOT_DOOR_*`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄 바로 아래)에 그린다. 없으면 false.
+pub fn draw_root_door_art(frame: u32, feet: Vec2) -> bool {
+    ROOT_DOOR.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - ROOT_DOOR_CELL / 2.0).round(),
+            (feet.y - ROOT_DOOR_CELL).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * ROOT_DOOR_CELL,
+                    0.0,
+                    ROOT_DOOR_CELL,
+                    ROOT_DOOR_CELL,
+                ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 부탁 물건 `i`의 그림을 그림의 가운데가 `c`에 오게 `k`배로(없으면 false — 부르는 쪽이 옛 코드 그림).
 pub fn draw_quest_art(i: usize, c: Vec2, k: f32, tint: Color) -> bool {
     let h = QUEST_H.get(i).copied().unwrap_or(0.0);
     QUEST.with(|t| draw_item_cell(t.borrow().as_ref(), i, h, c, k, tint))
+}
+
+/// 야영 자리의 것 한 칸을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. 없으면 false — 코드 그림으로.
+pub fn draw_camp_art(frame: u32, feet: Vec2) -> bool {
+    CAMP.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - CAMP_CELL / 2.0).round(),
+            (feet.y - (CAMP_CELL - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * CAMP_CELL,
+                    0.0,
+                    CAMP_CELL,
+                    CAMP_CELL,
+                ))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 바람 너머의 것 한 칸(`traveler_cell`·`BEYOND_POST`~)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. 없으면 false — 부르는 쪽이
+/// 코드 그림으로.
+pub fn draw_beyond_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    BEYOND.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - BEYOND_CELL / 2.0).round(),
+            (feet.y - (BEYOND_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * BEYOND_CELL,
+                    0.0,
+                    BEYOND_CELL,
+                    BEYOND_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 햇볕 언덕의 것 한 칸(`HILL_*`)을 **발밑** `feet`(가운데, 그림의 맨 아랫줄)에 그린다. `flip`이면 좌우로 뒤집는다.
+/// 없으면 false — 부르는 쪽이 코드 그림으로.
+pub fn draw_hill_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    HILL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - HILL_CELL / 2.0).round(),
+            (feet.y - (HILL_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * HILL_CELL,
+                    0.0,
+                    HILL_CELL,
+                    HILL_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 물가 숲의 것 그림(`water.png`, M5): 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_water_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    WATER.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - WATER_CELL / 2.0).round(),
+            (feet.y - (WATER_CELL - 1.0)).round(),
+            tint,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * WATER_CELL,
+                    0.0,
+                    WATER_CELL,
+                    WATER_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 물가 숲의 것 그림의 아래쪽(칸의 `row0`줄부터 끝까지)만 — 탄 이의 다리를 배의 앞 뱃전이 가리게(0367).
+pub fn draw_water_art_rows(frame: u32, feet: Vec2, flip: bool, row0: f32) -> bool {
+    WATER.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - WATER_CELL / 2.0).round(),
+            (feet.y - (WATER_CELL - 1.0)).round() + row0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * WATER_CELL,
+                    row0,
+                    WATER_CELL,
+                    WATER_CELL - row0,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 햇볕 언덕의 것 그림(`hill.png`)을 읽었나.
+pub fn has_hill_art() -> bool {
+    HILL.with(|t| t.borrow().is_some())
+}
+
+/// 물가 숲의 것 그림(`water.png`)을 읽었나.
+pub fn has_water_art() -> bool {
+    WATER.with(|t| t.borrow().is_some())
+}
+
+/// 수관 마을의 것 그림(`canopy.png`)을 읽었나.
+pub fn has_canopy_art() -> bool {
+    CANOPY.with(|t| t.borrow().is_some())
+}
+
+/// 수관 마을의 것 그림(`canopy.png`, M6): 앉는 칸(0~6·13~17)을 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_canopy_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - CANOPY_CELL / 2.0).round(),
+            (feet.y - (CANOPY_CELL - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * CANOPY_CELL,
+                    0.0,
+                    CANOPY_CELL,
+                    CANOPY_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 덩굴 그림(`garden_vine.png`)을 읽었나.
+pub fn has_garden_vine_art() -> bool {
+    GARDEN_VINE.with(|t| t.borrow().is_some())
+}
+
+/// 잊힌 정원의 것 그림(`garden.png`, M7): 칸 하나를 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_garden_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    GARDEN.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        draw_texture_ex(
+            tex,
+            (feet.x - GARDEN_CELL / 2.0).round(),
+            (feet.y - (GARDEN_CELL - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(
+                    frame as f32 * GARDEN_CELL,
+                    0.0,
+                    GARDEN_CELL,
+                    GARDEN_CELL,
+                ))),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 덩굴(`garden_vine.png`): 칸 하나를 발밑 `feet`에, 그림 키의 `show`(0..1)만큼 — 위에서부터 그만큼을 잘라 발밑에
+/// 세운다(땅에서 솟는 벽·가라앉는 벽). 그림이 없으면 false.
+pub fn draw_garden_vine(frame: u32, feet: Vec2, show: f32) -> bool {
+    GARDEN_VINE.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let h = GARDEN_VINE_SIZE[frame as usize].1;
+        let shown = (h * show.clamp(0.0, 1.0)).round();
+        if shown < 1.0 {
+            return true;
+        }
+        let c = GARDEN_VINE_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - shown).round() + 1.0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, c - h, c, shown))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 참나무(`garden_oak.png`, 0418): 칸 하나를 발밑 `feet`에. 그림이 없으면 false.
+pub fn draw_garden_oak(frame: u32, feet: Vec2) -> bool {
+    GARDEN_OAK.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = GARDEN_OAK_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 선반 앞의 작은 것(`ending_small.png`, 0447): 칸 하나를 발밑 `feet`(칸 아래 가운데)에. 그림이 없거나 칸이 없으면 false(코드 그림으로).
+pub fn draw_ending_small(frame: u32, feet: Vec2) -> bool {
+    if frame as usize >= ENDING_SMALL_SIZE.len() {
+        return false;
+    }
+    ENDING_SMALL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = ENDING_SMALL_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 정원의 작은 것(`garden_small.png`, 0417): 칸 하나를 발밑 `feet`에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_garden_small(frame: u32, feet: Vec2) -> bool {
+    GARDEN_SMALL.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let c = GARDEN_SMALL_CELL;
+        draw_texture_ex(
+            tex,
+            (feet.x - c / 2.0).round(),
+            (feet.y - (c - 1.0)).round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * c, 0.0, c, c))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 수관 마을의 다리 조각(칸 7~12)을 왼쪽 위 `at`에. `len`이 있으면 그 길이만(가로 조각은 너비, 세로 조각은 키 — 마지막
+/// 가운데 조각을 자른다). 그림이 없으면 false.
+pub fn draw_canopy_piece(frame: u32, at: Vec2, len: Option<f32>) -> bool {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let (w, h) = CANOPY_PIECE[(frame - CANOPY_BRIDGE_H[0]) as usize];
+        let vertical = CANOPY_BRIDGE_V.contains(&frame);
+        let (w, h) = match (len, vertical) {
+            (Some(l), false) => (l.min(w), h),
+            (Some(l), true) => (w, l.min(h)),
+            (None, _) => (w, h),
+        };
+        draw_texture_ex(
+            tex,
+            at.x.round(),
+            at.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * CANOPY_CELL, 0.0, w, h))),
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// 줄사다리 조각(칸 18~21)을 띠의 위 가운데 `top`에 그리고 그 키를 돌려준다(다음 조각은 그만큼 아래에). 그림이 없으면 None.
+pub fn draw_canopy_ladder(frame: u32, top: Vec2) -> Option<f32> {
+    CANOPY.with(|t| {
+        let t = t.borrow();
+        let tex = t.as_ref()?;
+        let (w, h) = CANOPY_LADDER_SIZE[(frame - CANOPY_LADDER_CAP) as usize];
+        draw_texture_ex(
+            tex,
+            (top.x - w / 2.0).round(),
+            top.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(Rect::new(frame as f32 * CANOPY_CELL, 0.0, w, h))),
+                ..Default::default()
+            },
+        );
+        Some(h)
+    })
+}
+
+/// 물가 숲에 남은 것 그림(`water2.png`, 0382)의 한 칸 중 그림이 든 네모(시트 좌표) — `WATER2_BOX`로.
+fn water2_rect(frame: u32) -> Rect {
+    let (left, w, h) = WATER2_BOX[frame as usize];
+    Rect::new(frame as f32 * WATER2_CELL + left, WATER2_CELL - h, w, h)
+}
+
+/// 물가 숲에 남은 것 그림(`water2.png`, 0382): 발밑 `feet`(그림 아래 가운데)에, `quarter`번 90° 돌려(1 = 시계 방향).
+/// 돌릴 때도 가운데는 그대로 — 돈 그림의 아래 가운데가 `feet`. 그림이 없으면 false(코드 그림으로).
+pub fn draw_water2_art(frame: u32, feet: Vec2, flip: bool, quarter: u8) -> bool {
+    WATER2.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let r = water2_rect(frame);
+        let turned = quarter % 2 == 1;
+        let (bw, bh) = if turned { (r.h, r.w) } else { (r.w, r.h) };
+        // 돌아간 그림의 왼쪽 위(정수) → 돌리기 전 네모의 왼쪽 위(가운데가 같다).
+        let left = (feet.x - (bw / 2.0).floor()).round();
+        let top = (feet.y - bh + 1.0).round();
+        let cx = left + bw / 2.0;
+        let cy = top + bh / 2.0;
+        draw_texture_ex(
+            tex,
+            cx - r.w / 2.0,
+            cy - r.h / 2.0,
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(r)),
+                flip_x: flip,
+                rotation: quarter as f32 * std::f32::consts::FRAC_PI_2,
+                ..Default::default()
+            },
+        );
+        true
+    })
+}
+
+/// `draw_water2_art`의 한 띠: 칸 그림의 `rows`(그림 위에서부터 줄) 띠를 `at`(왼쪽 위)에 `h` 높이로 늘여 그린다 — 구르는 통나무의
+/// 껍질을 길이만큼 늘이고(앞모습 원본은 짧다), 갈대를 줄마다 기울인다.
+pub fn draw_water2_band(frame: u32, rows: (f32, f32), at: Vec2, h: f32, flip: bool) -> bool {
+    WATER2.with(|t| {
+        let t = t.borrow();
+        let Some(tex) = t.as_ref() else {
+            return false;
+        };
+        let r = water2_rect(frame);
+        let src = Rect::new(r.x, r.y + rows.0, r.w, rows.1 - rows.0);
+        draw_texture_ex(
+            tex,
+            at.x.round(),
+            at.y.round(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(inset(src)),
+                dest_size: Some(vec2(r.w, h)),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
+        true
+    })
 }
 
 /// 굴의 것 그림(`den.png`)을 읽었나.
@@ -568,12 +1397,70 @@ pub const STRIDER_ROW: u32 = BIG_ONLY + 1;
 pub const MUMU_ROW: u32 = BIG_ONLY + 2;
 /// 풀린 무무(0275, `mumu_freed.png` — 싸움 시트를 고쳐 그린 판): 풀려남 컷씬의 배우.
 pub const MUMU_FREED_ROW: u32 = BIG_ONLY + 3;
+/// 2장 개미(0337, `mobs_ai.py` → `ant.png` 24칸 — 칸 8 = 파헤치기 `frame::SPECIAL`).
+pub const ANT_ROW: u32 = BIG_ONLY + 4;
+/// 등짐 진 포포(2장 마을 밖, 0338, `neighbors_ai.py` → `popo_pack.png` 32칸 — 칸 12·13 웅크려 숨기·엿보기).
+pub const POPO_PACK_ROW: u32 = BIG_ONLY + 5;
+/// 황새 두두(2장 햇볕 언덕의 주인, 0338, `mobs_ai.py` → `dudu.png` 64칸 — 칸 8~12 `frame::STORK_*`).
+pub const DUDU_ROW: u32 = BIG_ONLY + 6;
+/// 라미(2장 언덕의 원정대 들쥐, 0337·0342, `neighbors_ai.py` → `rami.png` 32칸 — 칸 4 길 가리키기·5 기쁨·6~9 걷기·10 지도 그리기·11 시무룩).
+pub const RAMI_ROW: u32 = BIG_ONLY + 7;
+/// 2장 언덕 잡몹(0337 시트, M4-3에서 게임에): 풍뎅이·작은 거미 24칸, 호박벌 32칸(박힘 칸의 꽃줄기·날개). 칸 8 = `frame::SPECIAL`.
+pub const BEETLE_ROW: u32 = BIG_ONLY + 8;
+pub const SPIDER_ROW: u32 = BIG_ONLY + 9;
+pub const BUMBLEBEE_ROW: u32 = BIG_ONLY + 10;
+/// 미루(2장 물가 숲의 나루지기 수달, M5, `neighbors_ai.py` → `miru.png` 32칸 — 칸 4 빠른 말·5 기쁨·6~9 걷기·10 장대 밀기·11 걱정).
+pub const MIRU_ROW: u32 = BIG_ONLY + 11;
+/// 다루(2장 물가 숲의 주인, 둑 목수 비버, M5, `mobs_ai.py` → `daru.png` 48칸 — 칸 4 꼬리 들기·5 꼬리 치기·6 맞음·7 주저앉음,
+/// 칸 8~12 통나무 밀기·갉기·돌진 준비·돌진·팔짱). 싸움은 M5 뒤 — 지금은 그림만.
+pub const DARU_ROW: u32 = BIG_ONLY + 12;
+/// 물방개(2장 물가 숲 잡몹, M5-3, `mobs_ai.py` → `diving_beetle.png` 24칸 — 칸 8 = `frame::SPECIAL` 잠김: 등과 눈만).
+pub const DIVING_BEETLE_ROW: u32 = BIG_ONLY + 13;
+/// 2장 수관 마을 잡몹(0385, `mobs_ai.py`): 송충이 24칸(칸 8 = 실에 늘어진 몸)·말벌 32칸(칸 8 = 침이 껍질에 박힘)·
+/// 하늘소 32칸(칸 8 = 돌아서 드러난 뒤 — 약점).
+pub const CATERPILLAR_ROW: u32 = BIG_ONLY + 14;
+pub const WASP_ROW: u32 = BIG_ONLY + 15;
+pub const LONGHORN_ROW: u32 = BIG_ONLY + 16;
+/// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6, `neighbors_ai.py` → `hami.png` 32칸 — 칸 4·5 말하기·6~9 걷기·
+/// 10 한숨·11 놀람·12 활공 `frame::HAMI_*`).
+pub const HAMI_ROW: u32 = BIG_ONLY + 17;
+/// 마리와 모리(2장 수관 마을의 주인 까치 내외, M6, `mobs_ai.py` → `mari.png`·`mori.png` 48칸 — 마리는 목에 쇠고리, 모리는 머리에
+/// 병뚜껑. 칸 0 서기·1 날숨·2 깡충(걷기)·4 내리꽂기 채비·5 내리꽂기·6 맞음·7 벌러덩(어질어질 — 틈), 8 날갯바람·9 고리 나르기
+/// `frame::MAGPIE_*`). 싸움은 꼭대기 지도와 함께 — 지금은 그림만.
+pub const MARI_ROW: u32 = BIG_ONLY + 18;
+pub const MORI_ROW: u32 = BIG_ONLY + 19;
+/// 2장 잊힌 정원 잡몹(M7, `mobs_ai.py`): 민달팽이 24칸(칸 8 = 끈끈한 자국 웅덩이에 앉음)·사마귀(정예) 32칸(칸 8 = 뒷걸음,
+/// 9 = 둘째 베기). 싸움은 뜰과 함께 — 지금은 그림만.
+pub const SLUG_ROW: u32 = BIG_ONLY + 20;
+pub const MANTIS_ROW: u32 = BIG_ONLY + 21;
+/// 큰 시트 둘째 묶음(M7): 첫 묶음(`BIG_ONLY` + 0..`CRITTER_ROWS`)이 다 차서 그 실루엣 줄 뒤에서 다시 센다 — 번쩍임은 여기도
+/// `+ CRITTER_ROWS`(`row_base`가 묶음마다 나눈다).
+pub const BIG_MORE: u32 = BIG_ONLY + 2 * CRITTER_ROWS;
+/// 윗마을 사람 넷(2장 수관 마을 C-2, 0406, `neighbors_ai.py` → `upper_fix.png`·`upper_cut.png`·`upper_path.png`·
+/// `upper_kid.png` 32칸 — 칸 0·1 서기, 4·5 말하기): `lore::Folk::Upper` 번호 차례(고치자 · 끊자 · 새 길 · 아이).
+pub const UPPER_ROWS: [u32; 4] = [BIG_MORE, BIG_MORE + 1, BIG_MORE + 2, BIG_MORE + 3];
+/// 2장 바람 너머 잡몹(0433·0434, `mobs_ai.py` → `spiderling.png`·`ropekeeper.png` 24칸): 새끼 거미(칸 8 = 실에 거꾸로
+/// 매달림 — 떨어져 내려오는 동안)·줄지기 거미(등에 줄 타래, 칸 8 = 제 줄에 감김 — 받아쳐 되감긴 동안).
+pub const SPIDERLING_ROW: u32 = BIG_MORE + 4;
+pub const ROPEKEEPER_ROW: u32 = BIG_MORE + 5;
+/// 토리(2장 잊힌 정원의 주인 어치, 0485, `mobs_ai.py` → `jay.png` 40칸 — 칸 0 서기·1 날숨·2 깡충·4 날개 위(활강 채비)·5 낮은
+/// 활강·6 맞음·7 벌러덩, 8 날개 아래·9 도토리 떨구기·10 줄 당기기·11 웅크려 앉음·12 자리 부르기 `frame::JAY_*`).
+pub const JAY_ROW: u32 = BIG_MORE + 6;
+/// 조청 할배(2장 바람 너머의 주인, 0485, `mobs_ai.py` → `warden.png` 56칸 — 칸 0 서기·1 날숨·2·3 걷기·4 앞다리 들기·5 찍기·
+/// 6 맞음(눈이 보인다)·7 지쳐 앉음, 8 겨누기·9 줄 쏘기(꽁무니에서 뒤로)·10 줄 뜯기·11 매듭 세기 `frame::WARDEN_*`).
+pub const WARDEN_ROW: u32 = BIG_MORE + 7;
+/// 수달 아이(2장 물가 숲의 고르는 일 ① 조개 목걸이, 0448 — 그림 0488, `neighbors_ai.py` → `otter_kid.png` 32칸 — 칸 0·1 걱정하는
+/// 서기, 4·5 조개 목걸이를 든 칸 `frame::OTTER_KID_NECKLACE`(돌려받은 뒤), 6·7 웃는 서기(예비)).
+pub const OTTER_KID_ROW: u32 = BIG_MORE + 8;
 
 /// 시트 줄 번호 → (실루엣을 뺀 줄, 흰 실루엣인가).
 fn row_base(row: u32) -> (u32, bool) {
     if row >= BIG_ONLY {
+        // 묶음(그림 줄 `CRITTER_ROWS` + 실루엣 줄 `CRITTER_ROWS`)마다 나눈다 — 첫 묶음은 옛 번호 그대로.
         let k = row - BIG_ONLY;
-        (BIG_ONLY + k % CRITTER_ROWS, k >= CRITTER_ROWS)
+        let band = BIG_ONLY + k / (2 * CRITTER_ROWS) * (2 * CRITTER_ROWS);
+        let within = k % (2 * CRITTER_ROWS);
+        (band + within % CRITTER_ROWS, within >= CRITTER_ROWS)
     } else {
         (row % CRITTER_ROWS, row >= CRITTER_ROWS)
     }
@@ -601,6 +1488,18 @@ impl Art {
                 "art/charms.png",
                 "art/quests.png",
                 "art/den.png",
+                "art/camp.png",
+                "art/hill.png",
+                "art/beyond.png",
+                "art/water.png",
+                "art/water2.png",
+                "art/canopy.png",
+                "art/garden.png",
+                "art/garden_vine.png",
+                "art/garden_small.png",
+                "art/ending_small.png",
+                "art/garden_oak.png",
+                "art/root_door.png",
                 "art/sig.png",
                 "art/tree.png",
                 "art/strata.png",
@@ -686,6 +1585,66 @@ impl Art {
             t
         });
         DEN.with(|c| *c.borrow_mut() = den.as_ref().map(|t| t.weak_clone()));
+        let camp = crate::loading::texture("art/camp.png").await.ok();
+        if let Some(c) = &camp {
+            c.set_filter(FilterMode::Nearest);
+        }
+        CAMP.with(|c| *c.borrow_mut() = camp.as_ref().map(|t| t.weak_clone()));
+        let hill = crate::loading::texture("art/hill.png").await.ok();
+        if let Some(h) = &hill {
+            h.set_filter(FilterMode::Nearest);
+        }
+        HILL.with(|c| *c.borrow_mut() = hill.as_ref().map(|t| t.weak_clone()));
+        let beyond = crate::loading::texture("art/beyond.png").await.ok();
+        if let Some(h) = &beyond {
+            h.set_filter(FilterMode::Nearest);
+        }
+        BEYOND.with(|c| *c.borrow_mut() = beyond.as_ref().map(|t| t.weak_clone()));
+        let water = crate::loading::texture("art/water.png").await.ok();
+        if let Some(h) = &water {
+            h.set_filter(FilterMode::Nearest);
+        }
+        WATER.with(|c| *c.borrow_mut() = water.as_ref().map(|t| t.weak_clone()));
+        let water2 = crate::loading::texture("art/water2.png").await.ok();
+        if let Some(h) = &water2 {
+            h.set_filter(FilterMode::Nearest);
+        }
+        WATER2.with(|c| *c.borrow_mut() = water2.as_ref().map(|t| t.weak_clone()));
+        let canopy = crate::loading::texture("art/canopy.png").await.ok();
+        if let Some(h) = &canopy {
+            h.set_filter(FilterMode::Nearest);
+        }
+        CANOPY.with(|c| *c.borrow_mut() = canopy.as_ref().map(|t| t.weak_clone()));
+        let garden = crate::loading::texture("art/garden.png").await.ok();
+        if let Some(h) = &garden {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN.with(|c| *c.borrow_mut() = garden.as_ref().map(|t| t.weak_clone()));
+        let garden_vine = crate::loading::texture("art/garden_vine.png").await.ok();
+        if let Some(h) = &garden_vine {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_VINE.with(|c| *c.borrow_mut() = garden_vine.as_ref().map(|t| t.weak_clone()));
+        let garden_small = crate::loading::texture("art/garden_small.png").await.ok();
+        if let Some(h) = &garden_small {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_SMALL.with(|c| *c.borrow_mut() = garden_small.as_ref().map(|t| t.weak_clone()));
+        let ending_small = crate::loading::texture("art/ending_small.png").await.ok();
+        if let Some(h) = &ending_small {
+            h.set_filter(FilterMode::Nearest);
+        }
+        ENDING_SMALL.with(|c| *c.borrow_mut() = ending_small.as_ref().map(|t| t.weak_clone()));
+        let garden_oak = crate::loading::texture("art/garden_oak.png").await.ok();
+        if let Some(h) = &garden_oak {
+            h.set_filter(FilterMode::Nearest);
+        }
+        GARDEN_OAK.with(|c| *c.borrow_mut() = garden_oak.as_ref().map(|t| t.weak_clone()));
+        let root_door = crate::loading::texture("art/root_door.png").await.ok();
+        if let Some(d) = &root_door {
+            d.set_filter(FilterMode::Nearest);
+        }
+        ROOT_DOOR.with(|c| *c.borrow_mut() = root_door.as_ref().map(|t| t.weak_clone()));
         let sig = crate::loading::texture("art/sig.png").await.ok();
         if let Some(s) = &sig {
             s.set_filter(FilterMode::Nearest);
@@ -774,6 +1733,18 @@ impl Art {
             charms,
             quests,
             den,
+            camp,
+            hill,
+            beyond,
+            water,
+            water2,
+            canopy,
+            garden,
+            garden_vine,
+            garden_small,
+            ending_small,
+            garden_oak,
+            root_door,
             den_img,
             sig,
             tree,
@@ -894,19 +1865,68 @@ pub mod frame {
     /// 공격·차기·던지기·뛰어들기.
     pub const STRIKE: u32 = 5;
     pub const HURT: u32 = 6;
+    /// 수달 아이(`otter_kid.png`, 0488): 조개 목걸이를 든 두 칸(숨) — 돌려받은 뒤의 서기.
+    pub const OTTER_KID_NECKLACE: u32 = 4;
     /// 큰 시트의 쓰러짐(옛 critters 줄은 없어 맞음 칸으로).
     pub const DOWN: u32 = 7;
     /// 울기·부르기(대장 chief.png 칸 7, 0216). 큰 시트에서는 쓰러짐과 같은 자리라 대장만 쓴다.
     pub const HOWL: u32 = 7;
+    /// 2장 잡몹만의 칸(0337, 원본의 일곱째 칸): 개미 파헤치기 · 풍뎅이 뒤집힘 · 거미 숨기 · 호박벌 박힘. 있는지는 `Art::has_special`.
+    pub const SPECIAL: u32 = 8;
+    /// 황새 두두(0338): 부리 박힘 · 날개 쓸기 · 날갯바람 · 가지 물기 · 부리 딱딱.
+    pub const STORK_STUCK: u32 = 8;
+    pub const STORK_SWEEP: u32 = 9;
+    pub const STORK_GUST: u32 = 10;
+    pub const STORK_TWIG: u32 = 11;
+    pub const STORK_CLATTER: u32 = 12;
+    /// 다루(0373, `daru.png`): 통나무 밀기·갉기(줄기 낀 칸)·돌진 채비·돌진·팔짱.
+    pub const DARU_PUSH: u32 = 8;
+    pub const DARU_GNAW: u32 = 9;
+    pub const DARU_READY: u32 = 10;
+    pub const DARU_CHARGE: u32 = 11;
+    pub const DARU_ARMS: u32 = 12;
+    /// 등짐 진 포포(0338): 손 적시기 · 흔적 읽기(읽을 것, 0342) · 웅크려 숨기 · 한 눈으로 엿보기.
+    pub const POPO_WET: u32 = 10;
+    pub const POPO_READ: u32 = 11;
+    pub const POPO_HIDE: u32 = 12;
+    pub const POPO_PEEK: u32 = 13;
     /// 콩이 플레이어 칸(kongi.png 12~16, 0372): 박치기 들기·박치기·박치기 뒤, 모으기(버팀), 반쯤 말기.
     pub const KONGI_BUTT_UP: u32 = 12;
     pub const KONGI_BUTT: u32 = 13;
     pub const KONGI_BUTT_AFTER: u32 = 14;
     pub const KONGI_BRACE: u32 = 15;
     pub const KONGI_HALF: u32 = 16;
+    /// 하미(M6, hami.png 10~12): 한숨(귀·꼬리 처짐 — 밑동에서) · 놀람(비막이 펼쳐짐) · 활공(네 다리 쭉).
+    /// 놀람·활공은 장면이 하미 배우를 직접 그릴 때(새 승강대 `lift`·꼭대기) 쓴다 — 지금은 시트에만.
+    pub const HAMI_SIGH: u32 = 10;
+    #[allow(dead_code)]
+    pub const HAMI_SURPRISED: u32 = 11;
+    #[allow(dead_code)]
+    pub const HAMI_GLIDE: u32 = 12;
+    /// 마리와 모리(M6, mari.png·mori.png 8·9): 날갯바람(날개를 앞으로 크게 한 번) · 나르기(마리는 쇠고리, 모리는 병뚜껑을 발에).
+    pub const MAGPIE_GUST: u32 = 8;
+    pub const MAGPIE_CARRY: u32 = 9;
+    /// 민달팽이(0422, `slug.png` 칸 8): 끈끈한 자국 웅덩이에 앉음 · 사마귀(`mantis.png` 칸 8·9): 뒷걸음 · 둘째 베기.
+    pub const SLUG_PUDDLE: u32 = 8;
+    /// 토리(0485, `jay.png`): 날개 위(= 활강 채비 칸 — 날갯짓은 이 칸과 `JAY_FLY`를 오간다) · 날개 아래 · 도토리 떨구기 ·
+    /// 가림막 줄 당기기 · 가지에 웅크려 앉음 · 자리 부르기(한 날개로 가리킨다).
+    pub const JAY_UP: u32 = 4;
+    pub const JAY_FLY: u32 = 8;
+    pub const JAY_DROP: u32 = 9;
+    pub const JAY_PULL: u32 = 10;
+    pub const JAY_PERCH: u32 = 11;
+    pub const JAY_CALL: u32 = 12;
+    /// 조청 할배(0485, `warden.png`): 겨누기 · 줄 쏘기(둘 다 꽁무니가 겨눈 쪽 — 줄이 꽁무니에서 나간다) · 줄 뜯기(한 다리를
+    /// 뻗는다) · 매듭 세기(풀린 뒤 다리 한끝에 앉아).
+    pub const WARDEN_AIM: u32 = 8;
+    pub const WARDEN_SHOOT: u32 = 9;
+    pub const WARDEN_PLUCK: u32 = 10;
+    pub const WARDEN_PEACE: u32 = 11;
+    pub const MANTIS_BACK: u32 = 8;
+    pub const MANTIS_SLASH2: u32 = 9;
 }
 
-pub const BIG_SHEETS: [BigSheet; 20] = [
+pub const BIG_SHEETS: [BigSheet; 47] = [
     BigSheet {
         file: "art/momo.png",
         back: MOMO_BLOOM_ROW,
@@ -1094,6 +2114,264 @@ pub const BIG_SHEETS: [BigSheet; 20] = [
         run4: 0,
         foot: 54.0,
     },
+    // 2장 개미(0337): 가장자리 굴 터·털기. 물든 모습이 없다(2장의 적은 물들지 않았다).
+    BigSheet {
+        file: "art/ant.png",
+        back: ANT_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    // 등짐 진 포포(0338): 걷기 넷(칸 6~9)은 아직 걷기 둘·서기로 채워 둔 자리 — 받으면 그 자리에 들어간다.
+    BigSheet {
+        file: "art/popo_pack.png",
+        back: POPO_PACK_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 황새 두두(0338): 외곽선까지 키 56.
+    BigSheet {
+        file: "art/dudu.png",
+        back: DUDU_ROW,
+        tainted: None,
+        cell: 64.0,
+        walk4: 0,
+        run4: 0,
+        foot: 62.0,
+    },
+    // 라미(0337·0342): 이웃 칸(포포·수수와 같은 꼴), 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/rami.png",
+        back: RAMI_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 2장 언덕 잡몹(0337 → M4-3): 개미와 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/beetle.png",
+        back: BEETLE_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/spider.png",
+        back: SPIDER_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/bumblebee.png",
+        back: BUMBLEBEE_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/diving_beetle.png",
+        back: DIVING_BEETLE_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    // 다루(M5): 외곽선까지 키 46.
+    BigSheet {
+        file: "art/daru.png",
+        back: DARU_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
+    },
+    // 미루(M5): 라미와 같은 이웃 칸, 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/miru.png",
+        back: MIRU_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 수관 마을 잡몹(0385): 언덕 잡몹과 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/caterpillar.png",
+        back: CATERPILLAR_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/wasp.png",
+        back: WASP_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/longhorn.png",
+        back: LONGHORN_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 하미(M6): 미루와 같은 이웃 칸, 걷기 넷은 영상에서.
+    BigSheet {
+        file: "art/hami.png",
+        back: HAMI_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 6,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 마리와 모리(M6): 외곽선까지 키 36, 다루와 같은 주인 칸.
+    BigSheet {
+        file: "art/mari.png",
+        back: MARI_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
+    },
+    BigSheet {
+        file: "art/mori.png",
+        back: MORI_ROW,
+        tainted: None,
+        cell: 48.0,
+        walk4: 0,
+        run4: 0,
+        foot: 46.0,
+    },
+    // 민달팽이·사마귀(M7): 1장 잡몹 칸 · 하늘소와 같은 32칸.
+    BigSheet {
+        file: "art/slug.png",
+        back: SLUG_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/mantis.png",
+        back: MANTIS_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_fix.png",
+        back: UPPER_ROWS[0],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_cut.png",
+        back: UPPER_ROWS[1],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_path.png",
+        back: UPPER_ROWS[2],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    BigSheet {
+        file: "art/upper_kid.png",
+        back: UPPER_ROWS[3],
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
+    // 2장 바람 너머 잡몹(0433·0434): 언덕 잡몹과 같은 꼴, 물든 모습이 없다.
+    BigSheet {
+        file: "art/spiderling.png",
+        back: SPIDERLING_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    BigSheet {
+        file: "art/ropekeeper.png",
+        back: ROPEKEEPER_ROW,
+        tainted: None,
+        cell: 24.0,
+        walk4: 0,
+        run4: 0,
+        foot: 22.0,
+    },
+    // 토리(0485): 외곽선까지 키 32 — 포포보다 조금 크다.
+    BigSheet {
+        file: "art/jay.png",
+        back: JAY_ROW,
+        tainted: None,
+        cell: 40.0,
+        walk4: 0,
+        run4: 0,
+        foot: 38.0,
+    },
+    // 조청 할배(0485): 외곽선까지 키 36·너비 약 43 — 2장에서 가장 큰 몸.
+    BigSheet {
+        file: "art/warden.png",
+        back: WARDEN_ROW,
+        tainted: None,
+        cell: 56.0,
+        walk4: 0,
+        run4: 0,
+        foot: 54.0,
+    },
+    // 수달 아이(0488): 윗마을 사람과 같은 32칸, 걷지 않는다.
+    BigSheet {
+        file: "art/otter_kid.png",
+        back: OTTER_KID_ROW,
+        tainted: None,
+        cell: 32.0,
+        walk4: 0,
+        run4: 0,
+        foot: 30.0,
+    },
 ];
 /// critters 16칸의 발바닥 줄(critters.py "발바닥 y=14").
 pub const CRITTER_FOOT: f32 = 14.0;
@@ -1107,6 +2385,9 @@ pub struct CritterCell<'a> {
     /// 칸 안의 몸 자리(서기 두 칸, `Art::big_body`). 옛 16칸 시트는 칸 전체.
     pub body: Rect,
 }
+
+/// 작은 얼굴의 변(`Art::hand_face`).
+pub const FACE_PX: f32 = 14.0;
 
 impl CritterCell<'_> {
     /// 발바닥이 `feet`(화면 점, 가로는 가운데)에 오게 `scale`배로 그린다.
@@ -1129,6 +2410,12 @@ impl CritterCell<'_> {
 
 impl Art {
     /// 이 critters 줄을 대신하는 새 그림 시트와 그 안의 줄(0 돌아온, 1 물든).
+    /// 그 줄의 큰 시트에 그 잡몹만의 칸(`frame::SPECIAL`)이 있나 — 2장 잡몹(0337). 그림이 없으면 거짓.
+    pub fn has_special(&self, row: u32) -> bool {
+        self.big_sheet(row_base(row).0)
+            .is_some_and(|(_, b, tex, _)| tex.width() >= (frame::SPECIAL + 1) as f32 * b.cell)
+    }
+
     fn big_sheet(&self, base: u32) -> Option<(usize, &BigSheet, &Texture2D, u32)> {
         BIG_SHEETS
             .iter()
@@ -1179,6 +2466,26 @@ impl Art {
             foot: CRITTER_FOOT,
             body: Rect::new(0.0, 0.0, CELL, CELL),
         })
+    }
+
+    /// 이웃의 작은 얼굴(배운 손 0471, 14×14): 돌아온 모습 서기 칸에서 얼굴 자리만 잘라 쓴다 — 새 그림이 아니다.
+    pub fn hand_face(&self, who: crate::world::Who) -> Option<(&Texture2D, Rect)> {
+        use crate::world::Who;
+        let (row, at) = match who {
+            Who::Momo => (MOMO_BLOOM_ROW, vec2(11.0, 8.0)),
+            Who::Kongi => (KONGI_BACK_ROW, vec2(21.0, 17.0)),
+            Who::Susu => (SUSU_ROW, vec2(12.0, 13.0)),
+            Who::Doto => (DOTO_ROW + 1, vec2(18.0, 18.0)),
+            _ => return None,
+        };
+        let c = self.critter(0, row).filter(|_| self.critter_is_big(row))?;
+        let src = Rect::new(
+            c.src.x + at.x,
+            c.src.y + at.y,
+            FACE_PX - 0.02,
+            FACE_PX - 0.02,
+        );
+        Some((c.tex, src))
     }
 
     /// 이 줄에 달리기 네 칸이 있나(`BigSheet::run4`, 시트가 그 칸까지 있어야).
@@ -1368,6 +2675,51 @@ impl Portrait {
         first: 42,
         faces: 1,
     };
+    /// 라미(0338): 칸 43~46(보통·기쁨·걱정·뿌듯함 — 뿌듯함은 결의 자리).
+    pub const RAMI: Portrait = Portrait {
+        first: 43,
+        faces: 4,
+    };
+    /// 작은 들쥐(H-4): 칸 47~50(궁금함·기쁨·걱정·놀람 — 놀람은 결의 자리).
+    pub const PUP: Portrait = Portrait {
+        first: 47,
+        faces: 4,
+    };
+    /// 미루(M5): 칸 51~54(조금 불안한 보통·기쁨·걱정·뿌듯함 — 뿌듯함은 결의 자리).
+    pub const MIRU: Portrait = Portrait {
+        first: 51,
+        faces: 4,
+    };
+    /// 다루(M5): 칸 55~58(고집·뿌듯한 웃음·걱정·다정함 — 고집이 보통 자리, 다정함은 결의 자리).
+    #[allow(dead_code)]
+    pub const DARU: Portrait = Portrait {
+        first: 55,
+        faces: 4,
+    };
+    /// 하미(M6): 칸 59~62(점잖은 보통·흐뭇함·한숨·놀람 — 한숨은 걱정 자리, 놀람은 결의 자리).
+    pub const HAMI: Portrait = Portrait {
+        first: 59,
+        faces: 4,
+    };
+    /// 마리(63~65 — 뻔뻔·뻔뻔·뿔남)·모리(66~68 — 값 부르기·값 부르기·삐침): 표정이 둘이라 보통·기쁨이 같은 얼굴, 걱정 자리가 둘째.
+    pub const MARI: Portrait = Portrait {
+        first: 63,
+        faces: 3,
+    };
+    pub const MORI: Portrait = Portrait {
+        first: 66,
+        faces: 3,
+    };
+    /// 토리(M7, 0485): 칸 69~72(바로잡는 보통·뿌듯함·지침·고집 — 지침은 걱정 자리, 고집은 결의 자리).
+    pub const TORI: Portrait = Portrait {
+        first: 69,
+        faces: 4,
+    };
+    /// 조청 할배(M8, 0485): 칸 73~76(엄함·풀림·지침·놀람 — 풀림은 기쁨 자리, 놀람은 결의 자리).
+    pub const WARDEN: Portrait = Portrait {
+        first: 73,
+        faces: 4,
+    };
 
     pub fn frame(self, face: Face) -> u32 {
         // 모모는 칸이 둘(차가움·괴로움)뿐이라 걱정 = 둘째 칸.
@@ -1387,6 +2739,26 @@ impl Portrait {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 큰 시트 둘째 묶음(M7): 번쩍임(`+ CRITTER_ROWS`)이 첫 묶음 줄과 겹치지 않는다.
+    #[test]
+    fn big_sheet_bands_keep_their_silhouette_rows_apart() {
+        assert_eq!(row_base(MORI_ROW), (MORI_ROW, false));
+        assert_eq!(row_base(MORI_ROW + CRITTER_ROWS), (MORI_ROW, true));
+        assert_eq!(row_base(MANTIS_ROW + CRITTER_ROWS), (MANTIS_ROW, true));
+        for r in UPPER_ROWS {
+            assert_eq!(row_base(r), (r, false));
+            assert_eq!(row_base(r + CRITTER_ROWS), (r, true));
+        }
+        let mut backs: Vec<u32> = BIG_SHEETS.iter().map(|b| b.back).collect();
+        backs.sort();
+        backs.dedup();
+        assert_eq!(backs.len(), BIG_SHEETS.len());
+        for b in BIG_SHEETS {
+            let (base, sil) = row_base(b.back);
+            assert!(base == b.back && !sil, "{}", b.file);
+        }
+    }
 
     /// 줍는 것 시트(`loot.png`)가 표와 맞다: 다섯 칸, 그림은 칸 아래(외곽선이 맨 아랫줄)·가운데에 앉아 있고 키가 `LOOT_H` 그대로다.
     /// 가운데 맞춰 그리기(`draw_loot_art`)가 이 키에 기댄다 — 그림을 다시 만들어 키가 바뀌면 여기서 걸린다.
@@ -1478,6 +2850,242 @@ mod tests {
         let r = rows(DEN_DRILL);
         let (top, bottom) = (r[0], cell - 1 - *r.last().unwrap());
         assert!(top.abs_diff(bottom) <= 1, "드릴은 한가운데({top}·{bottom})");
+    }
+
+    /// 야영 자리의 것 시트(`camp.png`): 여섯 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `CAMP_SIZE` 그대로.
+    #[test]
+    fn camp_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/camp.png"), None).unwrap();
+        let cell = CAMP_CELL as u32;
+        let n = CAMP_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for (f, (w, h)) in CAMP_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 햇볕 언덕의 것 시트(`hill.png`): 열다섯 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `HILL_SIZE` 그대로.
+    #[test]
+    fn hill_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/hill.png"), None).unwrap();
+        let cell = HILL_CELL as u32;
+        let n = HILL_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for (f, (w, h)) in HILL_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 바람 너머의 것 시트(`beyond.png`): 여행자 아홉 칸(셋 × 몸짓 셋) + 큰 것·작은 것 여덟 칸(0486), 모두 칸 맨 아랫줄에 앉고 너비·키가 `BEYOND_SIZE` 그대로.
+    #[test]
+    fn beyond_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/beyond.png"), None).unwrap();
+        let cell = BEYOND_CELL as u32;
+        let n = BEYOND_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        assert_eq!(
+            traveler_cell(crate::errands::PACK_COUNT - 1, BEYOND_SIT) + 1,
+            BEYOND_POST
+        );
+        assert_eq!(BEYOND_PACK + crate::errands::PACK_COUNT as u32, n);
+        for (f, (w, h)) in BEYOND_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 물가 숲의 것 시트(`water.png`): 열일곱 칸, 모두 칸 맨 아랫줄에 앉고 너비·키가 `WATER_SIZE` 그대로.
+    #[test]
+    fn water_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/water.png"), None).unwrap();
+        let cell = WATER_CELL as u32;
+        let n = WATER_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for (f, (w, h)) in WATER_SIZE.iter().enumerate() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+            assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 수관 마을의 것 시트(`canopy.png`): 앉는 칸(0~6·방울·잡동사니 넷)은 맨 아랫줄에 앉고 너비·키가 표 그대로, 다리 조각 여섯은
+    /// 칸 왼쪽 위의 `CANOPY_PIECE` 네모 안에만 있고 그 네모의 위·왼 끝에 닿는다(잘라 이어 붙일 자리). 줄사다리 조각 넷은
+    /// `CANOPY_LADDER_SIZE` 네모의 첫 줄부터 끝 줄까지 차 있다(위아래로 쌓을 자리).
+    #[test]
+    fn canopy_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/canopy.png"), None).unwrap();
+        let cell = CANOPY_CELL as u32;
+        let pieces = (CANOPY_SIZE.len() + CANOPY_PIECE.len()) as u32;
+        assert_eq!(CANOPY_BELL, pieces);
+        assert_eq!(CANOPY_JUNK, CANOPY_BELL + 1);
+        assert_eq!(
+            CANOPY_LADDER_CAP,
+            CANOPY_JUNK + CANOPY_JUNK_SIZE.len() as u32
+        );
+        assert_eq!(CANOPY_LADDER_ROLL, CANOPY_LADDER_CAP + 3);
+        let n = CANOPY_LADDER_CAP + CANOPY_LADDER_SIZE.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for f in 0..n {
+            let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            let seated = CANOPY_SIZE
+                .get(f as usize)
+                .or((f == CANOPY_BELL).then_some(&CANOPY_BELL_SIZE))
+                .or(f
+                    .checked_sub(CANOPY_JUNK)
+                    .and_then(|i| CANOPY_JUNK_SIZE.get(i as usize)));
+            if let Some((w, h)) = seated {
+                assert_eq!(
+                    *rows.last().unwrap(),
+                    cell - 1,
+                    "칸 {f}: 맨 아랫줄에 앉는다"
+                );
+                assert_eq!(rows.len() as f32, *h, "칸 {f}의 키");
+                assert_eq!(cols.len() as f32, *w, "칸 {f}의 너비");
+            } else if f >= CANOPY_LADDER_CAP {
+                let (w, h) = CANOPY_LADDER_SIZE[(f - CANOPY_LADDER_CAP) as usize];
+                assert_eq!(rows[0], 0, "칸 {f}: 첫 줄부터");
+                assert_eq!(rows.len() as f32, h, "칸 {f}: 끝 줄까지 빈 줄 없이");
+                assert!((*cols.last().unwrap() as f32) < w, "칸 {f}의 너비");
+            } else {
+                let (w, h) = CANOPY_PIECE[f as usize - CANOPY_SIZE.len()];
+                assert!((*rows.last().unwrap() as f32) < h, "칸 {f}의 키");
+                assert!((*cols.last().unwrap() as f32) < w, "칸 {f}의 너비");
+            }
+        }
+    }
+
+    /// 잊힌 정원의 것 시트(`garden.png`·`garden_vine.png`, M7): 칸마다 맨 아랫줄에 앉고 너비·키가 표 그대로.
+    #[test]
+    fn garden_cells_match_the_sheet() {
+        for (bytes, cell, sizes) in [
+            (
+                &include_bytes!("../assets/art/garden.png")[..],
+                GARDEN_CELL as u32,
+                &GARDEN_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_vine.png")[..],
+                GARDEN_VINE_CELL as u32,
+                &GARDEN_VINE_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_small.png")[..],
+                GARDEN_SMALL_CELL as u32,
+                &GARDEN_SMALL_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/ending_small.png")[..],
+                ENDING_SMALL_CELL as u32,
+                &ENDING_SMALL_SIZE[..],
+            ),
+            (
+                &include_bytes!("../assets/art/garden_oak.png")[..],
+                GARDEN_OAK_CELL as u32,
+                &GARDEN_OAK_SIZE[..],
+            ),
+        ] {
+            let img = Image::from_file_with_format(bytes, None).unwrap();
+            let n = sizes.len() as u32;
+            assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+            for f in 0..n {
+                let on = |x: u32, y: u32| img.get_pixel(f * cell + x, y).a > 0.5;
+                let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+                let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+                let (w, h) = sizes[f as usize];
+                assert_eq!(
+                    *rows.last().unwrap(),
+                    cell - 1,
+                    "칸 {f}: 맨 아랫줄에 앉는다"
+                );
+                assert_eq!(rows.len() as f32, h, "칸 {f}의 키");
+                assert_eq!(cols.len() as f32, w, "칸 {f}의 너비");
+            }
+        }
+    }
+
+    /// 물가 숲에 남은 것 시트(`water2.png`, 0382): 열 칸, 모두 칸 맨 아랫줄에 앉고 자리·너비·키가 `WATER2_BOX` 그대로
+    /// (그리는 쪽 `water2_rect`가 이 자리를 잘라 쓴다).
+    #[test]
+    fn water2_cells_match_the_sheet() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/water2.png"), None).unwrap();
+        let cell = WATER2_CELL as u32;
+        let n = WATER2_BOX.len() as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * n, cell));
+        for f in 0..WATER2_BOX.len() {
+            let on = |x: u32, y: u32| img.get_pixel(f as u32 * cell + x, y).a > 0.5;
+            let rows: Vec<u32> = (0..cell).filter(|&y| (0..cell).any(|x| on(x, y))).collect();
+            let cols: Vec<u32> = (0..cell).filter(|&x| (0..cell).any(|y| on(x, y))).collect();
+            let r = water2_rect(f as u32);
+            assert_eq!(
+                *rows.last().unwrap(),
+                cell - 1,
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+            assert_eq!(rows[0] as f32, r.y, "칸 {f}의 키");
+            assert_eq!(rows.len() as f32, r.h, "칸 {f}의 키");
+            assert_eq!(
+                cols[0] as f32,
+                r.x - f as f32 * WATER2_CELL,
+                "칸 {f}의 왼쪽"
+            );
+            assert_eq!(cols.len() as f32, r.w, "칸 {f}의 너비");
+        }
+    }
+
+    /// 뿌리 문 시트(`root_door.png`): 세 칸, 모두 칸 맨 아랫줄에 앉는다(벽의 아랫줄에 맞춰 그린다).
+    #[test]
+    fn root_door_cells_sit_on_the_floor() {
+        let img = Image::from_file_with_format(include_bytes!("../assets/art/root_door.png"), None)
+            .unwrap();
+        let cell = ROOT_DOOR_CELL as u32;
+        assert_eq!((img.width() as u32, img.height() as u32), (cell * 3, cell));
+        for f in [ROOT_DOOR_CLOSED, ROOT_DOOR_OPENING, ROOT_DOOR_OPEN] {
+            assert!(
+                (0..cell).any(|x| img.get_pixel(f * cell + x, cell - 1).a > 0.5),
+                "칸 {f}: 맨 아랫줄에 앉는다"
+            );
+        }
     }
 
     fn item_cells_match(img: &Image, heights: &[f32]) {

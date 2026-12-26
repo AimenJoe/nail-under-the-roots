@@ -28,6 +28,8 @@ pub mod stat {
     pub const BOWLS: &str = "stat.bowls";
     /// 강공격 명중(0168·0173).
     pub const HEAVY: &str = "stat.heavy_hits";
+    /// 2장 함께 치기(S11 T3, 저널 0353).
+    pub const TOGETHER: &str = "stat.together";
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +39,8 @@ pub enum Cat {
     Explore,
     Neighbors,
     Village,
+    /// 2장 들판(0353, S7b G5): 지역마다 서넛 — 한 일을 적는다.
+    Wild,
 }
 
 impl Cat {
@@ -49,6 +53,7 @@ impl Cat {
             Cat::Explore => Color::new(0.55, 0.75, 0.45, 1.0),
             Cat::Neighbors => Color::new(0.50, 0.70, 0.85, 1.0),
             Cat::Village => Color::new(0.85, 0.55, 0.75, 1.0),
+            Cat::Wild => Color::new(0.93, 0.84, 0.42, 1.0),
         }
     }
 
@@ -59,6 +64,7 @@ impl Cat {
             Cat::Explore => |s| s.cat_explore,
             Cat::Neighbors => |s| s.cat_neighbors,
             Cat::Village => |s| s.cat_village,
+            Cat::Wild => |s| s.cat_wild,
         }
     }
 }
@@ -76,6 +82,10 @@ pub enum Metric {
     Talents,
     /// 깃발 여럿 중 선 것 수(0273 C: 실에 감겼던 이웃 다섯이 다 돌아옴).
     Flags(&'static [&'static str]),
+    /// 2장 사건(`ventures` 아이디)이 끝났다(0369 — 하는 중을 반으로 세지 않게).
+    Done(&'static str),
+    /// 기록 한 칸에 비트로 쌓는 조각 중 모은 것 수(0477: 새김·풀·씨앗·짐·새 길).
+    Bits(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -748,7 +758,291 @@ pub const GOALS: &[Goal] = &[
         Some("deepest"),
         Light(50)
     ),
+    // 2장 들판(0353, `systems.md` S7b G5 — "같은 것 N번"이 아니라 한 일을 적는다): 문 너머 하나 + 햇볕 언덕 넷
+    // (처음 만난 이 · 포포가 읽은 것 · 처음 맞춘 함께 치기 · 풀린 사건). 참 엔딩 뒤에야 보인다. 보상은 재화만.
+    goal!(
+        "c2_open",
+        Wild,
+        jg_c2_open,
+        jg_c2_open_d,
+        Flag(key::C2_OPEN),
+        1,
+        Some("true_end"),
+        Light(20)
+    ),
+    goal!(
+        "c2_rami",
+        Wild,
+        jg_c2_rami,
+        jg_c2_rami_d,
+        Count(C2_TRACKS),
+        1,
+        Some("c2_open"),
+        Light(30)
+    ),
+    goal!(
+        "c2_seeds",
+        Wild,
+        jg_c2_seeds,
+        jg_c2_seeds_d,
+        Flags(&C2_SEEDS),
+        3,
+        Some("c2_rami"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_together",
+        Wild,
+        jg_c2_together,
+        jg_c2_together_d,
+        Count(stat::TOGETHER),
+        1,
+        Some("c2_rami"),
+        Light(40)
+    ),
+    goal!(
+        "c2_hill",
+        Wild,
+        jg_c2_hill,
+        jg_c2_hill_d,
+        Flag(crate::lore::HOME_KEY),
+        1,
+        Some("c2_rami"),
+        Light(60)
+    ),
+    // 물가 숲(0369): 처음 만난 이 · 포포가 읽은 것 · 지켜 낸 밤 · 배로 다닌 못(언덕 넷과 같은 꼴 — 한 일을 적는다).
+    // 지역의 끝(둑·기둥)은 그 사건을 만들 때 하나 더.
+    goal!(
+        "c2_miru",
+        Wild,
+        jg_c2_miru,
+        jg_c2_miru_d,
+        Count(C2_DRY),
+        1,
+        Some("c2_hill"),
+        Light(30)
+    ),
+    goal!(
+        "c2_creek",
+        Wild,
+        jg_c2_creek,
+        jg_c2_creek_d,
+        Flags(&C2_CREEK),
+        3,
+        Some("c2_miru"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_dawn",
+        Wild,
+        jg_c2_dawn,
+        jg_c2_dawn_d,
+        Done("ferry"),
+        1,
+        Some("c2_miru"),
+        Light(60)
+    ),
+    goal!(
+        "c2_docks",
+        Wild,
+        jg_c2_docks,
+        jg_c2_docks_d,
+        Flags(&crate::lore::DOCK_KEYS),
+        5,
+        Some("c2_dawn"),
+        Light(40)
+    ),
+    // 물가 숲의 끝(0477) — 0369가 비워 둔 줄.
+    goal!(
+        "c2_dam",
+        Wild,
+        jg_c2_dam,
+        jg_c2_dam_d,
+        Done("pillar"),
+        1,
+        Some("c2_dawn"),
+        Light(60)
+    ),
+    // 수관 마을(0477): 처음 만난 이 · 풀린 사건 · 포포가 읽은 것 · 고른 일.
+    goal!(
+        "c2_canopy",
+        Wild,
+        jg_c2_canopy,
+        jg_c2_canopy_d,
+        Count(C2_FALL),
+        1,
+        Some("c2_dam"),
+        Light(30)
+    ),
+    goal!(
+        "c2_lift",
+        Wild,
+        jg_c2_lift,
+        jg_c2_lift_d,
+        Done("lift"),
+        1,
+        Some("c2_canopy"),
+        Light(60)
+    ),
+    goal!(
+        "c2_rings",
+        Wild,
+        jg_c2_rings,
+        jg_c2_rings_d,
+        Bits(crate::errands::RINGS_KEY),
+        3,
+        Some("c2_canopy"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_kid",
+        Wild,
+        jg_c2_kid,
+        jg_c2_kid_d,
+        Count(crate::errands::KID_KEY),
+        1,
+        Some("c2_canopy"),
+        Light(40)
+    ),
+    // 잊힌 정원(0477).
+    goal!(
+        "c2_trail",
+        Wild,
+        jg_c2_trail,
+        jg_c2_trail_d,
+        Done("trail"),
+        1,
+        Some("c2_lift"),
+        Light(30)
+    ),
+    goal!(
+        "c2_yards",
+        Wild,
+        jg_c2_yards,
+        jg_c2_yards_d,
+        Done("yards"),
+        1,
+        Some("c2_trail"),
+        Light(60)
+    ),
+    goal!(
+        "c2_oak",
+        Wild,
+        jg_c2_oak,
+        jg_c2_oak_d,
+        Done("handover"),
+        1,
+        Some("c2_yards"),
+        Light(40)
+    ),
+    goal!(
+        "c2_survey",
+        Wild,
+        jg_c2_survey,
+        jg_c2_survey_d,
+        Bits(crate::errands::SURVEY_KEY),
+        7,
+        Some("c2_oak"),
+        Seeds(5)
+    ),
+    // 바람 너머(0477).
+    goal!(
+        "c2_caught",
+        Wild,
+        jg_c2_caught,
+        jg_c2_caught_d,
+        Done("caught"),
+        1,
+        Some("c2_oak"),
+        Light(30)
+    ),
+    goal!(
+        "c2_packs",
+        Wild,
+        jg_c2_packs,
+        jg_c2_packs_d,
+        Bits(crate::errands::PACKS_KEY),
+        3,
+        Some("c2_caught"),
+        Light(40)
+    ),
+    goal!(
+        "c2_ropes",
+        Wild,
+        jg_c2_ropes,
+        jg_c2_ropes_d,
+        Bits(crate::errands::SEEDS_KEY),
+        6,
+        Some("c2_caught"),
+        Seeds(5)
+    ),
+    goal!(
+        "c2_bridge",
+        Wild,
+        jg_c2_bridge,
+        jg_c2_bridge_d,
+        Done("bridge"),
+        1,
+        Some("c2_caught"),
+        Light(60)
+    ),
+    // 맺음(E-2c, 0447 — `endings.md` 4 "다 보게 하되 강요하지 않는다"): 포포의 물음에 답했다 · 세 답을 다 해 봤다(앨범에서 다시 묻는다).
+    goal!(
+        "c2_home",
+        Wild,
+        jg_c2_home,
+        jg_c2_home_d,
+        Done("home"),
+        1,
+        Some("c2_bridge"),
+        Light(80)
+    ),
+    goal!(
+        "c2_answers",
+        Wild,
+        jg_c2_answers,
+        jg_c2_answers_d,
+        Flags(&C2_ANSWERS),
+        3,
+        Some("c2_home"),
+        Light(40)
+    ),
+    // 다시 걷기(0465) — 지역 하나가 아니라 지나온 네 곳.
+    goal!(
+        "c2_rewalk",
+        Wild,
+        jg_c2_rewalk,
+        jg_c2_rewalk_d,
+        Bits(crate::errands::REWALK_KEY),
+        4,
+        Some("c2_home"),
+        Light(40)
+    ),
 ];
+
+/// 언덕의 첫 사건(`c2.ev.tracks` — `atlas::ev_key("tracks")`와 같은 글, 시험이 본다).
+const C2_TRACKS: &str = "c2.ev.tracks";
+/// 언덕의 낯선 씨앗 셋(`lore::find_key(READS[SEEDS[i]].id)`와 같은 글, 시험이 본다).
+const C2_SEEDS: [&str; 3] = [
+    "c2.find.hill.seed.mouth",
+    "c2.find.hill.seed.grass",
+    "c2.find.hill.seed.edge",
+];
+
+/// 물가 숲의 첫 사건(`c2.ev.dry` — 미루를 만나면 시작, 시험이 본다).
+const C2_DRY: &str = "c2.ev.dry";
+/// 마른 개울의 읽을 것 셋(`lore::DRY` 차례, `find_key`와 같은 글 — 시험이 본다).
+const C2_CREEK: [&str; 3] = [
+    "c2.find.water.pool",
+    "c2.find.water.fish",
+    "c2.find.water.rock",
+];
+
+/// 수관의 첫 사건(`c2.ev.fall` — 하미를 만나면 시작, 시험이 본다).
+const C2_FALL: &str = "c2.ev.fall";
+
+/// 본 답 셋(`endings::seen_key(1..=3)`와 같은 글 — 시험이 본다).
+const C2_ANSWERS: [&str; 3] = ["c2.end.seen.1", "c2.end.seen.2", "c2.end.seen.3"];
 
 /// 실뜨기가 열린 단계(2 = 1단계로 깼다). profile::key::knots_open(Mole)와 같은 문자열.
 pub const KNOTS_OPEN: &str = "knots.Mole";
@@ -802,6 +1096,8 @@ impl Goal {
                 .filter(|k| p.flag(k))
                 .count() as u32,
             Flags(ks) => ks.iter().filter(|k| p.flag(k)).count() as u32,
+            Done(id) => crate::ventures::done(p, id) as u32,
+            Bits(k) => p.count(k).count_ones(),
         };
         n.min(self.goal)
     }
@@ -900,8 +1196,13 @@ fn grant(p: &mut Profile, r: Reward) {
 
 /// 저널로 받은 장신구인가. 깃발이 없어도 그 장신구를 주는 목표를 이미 받았으면 가진 것으로 친다:
 /// 목표의 보상을 나중에 장신구로 바꿔도(momo_deep, 0142) 옛 기록이 그대로 받는다.
+/// 2장 주인의 것(0412)은 그 주인 사건이 끝났으면 가졌다(`equipment::OWNER_CHARMS`).
 fn has_charm(p: &Profile, i: usize) -> bool {
-    p.flag(&key_charm(i)) || GOALS.iter().any(|g| g.reward == Charm(i) && g.claimed(p))
+    p.flag(&key_charm(i))
+        || GOALS.iter().any(|g| g.reward == Charm(i) && g.claimed(p))
+        || crate::equipment::OWNER_CHARMS
+            .iter()
+            .any(|&(v, c)| c == i && crate::ventures::done(p, v))
 }
 
 /// 저널로 받은 장신구(docs/decisions/0050): 받으면 바로 가방에, 그 뒤 런마다 들고 시작한다. 그 캐릭터가 낄 것만(0142).
@@ -934,6 +1235,41 @@ pub fn charm_pool(p: &Profile, ch: crate::equipment::Character) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 2장 주인의 것(0412): 그 주인 사건이 끝나야 가졌고(런마다 가방에), 그 전엔 상자·가게에도 없다. 누구나 낀다.
+    #[test]
+    fn owner_charms_follow_their_keeper() {
+        use crate::equipment::{Character, OWNER_CHARMS};
+        let mut p = Profile::default();
+        for &(v, c) in &OWNER_CHARMS {
+            assert!(crate::equipment::CHARMS[c].journal, "{v}: 기록으로 연다");
+            for ch in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
+                assert!(!owned_charms(&p, ch).contains(&c), "{v}");
+                assert!(!charm_pool(&p, ch).contains(&c), "{v}");
+            }
+            let venture = crate::ventures::get(v).unwrap();
+            assert!(venture.keeper, "{v}: 주인 사건");
+            crate::ventures::start(&mut p, venture);
+            assert!(
+                !owned_charms(&p, Character::Mole).contains(&c),
+                "{v}: 하는 중엔 아직"
+            );
+            crate::ventures::finish(&mut p, venture);
+            for ch in [
+                Character::Mole,
+                Character::Momo,
+                Character::Doto,
+                Character::Kongi,
+            ] {
+                assert!(owned_charms(&p, ch).contains(&c), "{v}");
+            }
+        }
+    }
 
     /// 들어 둔 부탁(들었고 아직 안 돌려줌)은 받을 것 바로 다음, 다른 하는 중인 목표보다 위에 온다. 부탁마다 목표가 하나씩 있다.
     #[test]
@@ -1024,6 +1360,98 @@ mod tests {
         assert_eq!(claim(&mut p, kills), None, "두 번 받지 않는다");
         assert_eq!(kills2.progress(&p), 30);
         assert_eq!(ready_count(&p), 0);
+    }
+
+    /// 2장 들판 묶음(0353): 참 엔딩 전엔 안 보이고, 키 글은 기록이 쓰는 글과 같다.
+    #[test]
+    fn wild_goals_follow_the_chapter_two_records() {
+        use crate::lore::{find_key, READS, SEEDS};
+        assert_eq!(C2_TRACKS, crate::atlas::ev_key("tracks"));
+        for (i, k) in SEEDS.iter().enumerate() {
+            assert_eq!(C2_SEEDS[i], find_key(READS[*k].id));
+        }
+        let seen = |p: &Profile, id: &str| visible(p).iter().any(|g| g.id == id);
+        let mut p = Profile::default();
+        assert!(!seen(&p, "c2_open"), "참 엔딩 전엔 2장이 없다");
+        p.set(key::TRUE_ENDING);
+        assert!(seen(&p, "c2_open") && !seen(&p, "c2_rami"));
+        p.set(key::C2_OPEN);
+        assert!(seen(&p, "c2_rami") && !seen(&p, "c2_hill"));
+        crate::ventures::start(&mut p, crate::ventures::get("tracks").unwrap());
+        assert!(by_id("c2_rami").unwrap().done(&p));
+        for g in ["c2_seeds", "c2_together", "c2_hill"] {
+            assert!(seen(&p, g) && !by_id(g).unwrap().done(&p));
+        }
+        p.add(stat::TOGETHER, 1);
+        p.set(crate::lore::HOME_KEY);
+        assert!(by_id("c2_together").unwrap().done(&p) && by_id("c2_hill").unwrap().done(&p));
+        // 물가 숲(0369): 언덕이 끝나야 보이고, 나루의 밤이 끝나야 다섯 말뚝이 보인다.
+        assert_eq!(C2_DRY, crate::atlas::ev_key("dry"));
+        for (i, k) in C2_ANSWERS.iter().enumerate() {
+            assert_eq!(*k, crate::endings::seen_key(i as u8 + 1));
+        }
+        for (i, k) in crate::lore::DRY.iter().enumerate() {
+            assert_eq!(C2_CREEK[i], find_key(READS[*k].id));
+        }
+        assert!(seen(&p, "c2_miru") && !by_id("c2_miru").unwrap().done(&p));
+        assert!(!seen(&p, "c2_creek") && !seen(&p, "c2_docks"));
+        crate::ventures::start(&mut p, crate::ventures::get("dry").unwrap());
+        assert!(by_id("c2_miru").unwrap().done(&p));
+        assert!(seen(&p, "c2_creek") && seen(&p, "c2_dawn") && !seen(&p, "c2_docks"));
+        crate::ventures::start(&mut p, crate::ventures::get("ferry").unwrap());
+        assert_eq!(
+            by_id("c2_dawn").unwrap().progress(&p),
+            0,
+            "하는 중은 반으로 세지 않는다"
+        );
+        crate::ventures::finish(&mut p, crate::ventures::get("ferry").unwrap());
+        assert!(by_id("c2_dawn").unwrap().done(&p) && seen(&p, "c2_docks"));
+        for k in crate::lore::DOCK_KEYS {
+            p.set(k);
+        }
+        assert!(by_id("c2_docks").unwrap().done(&p));
+        // 수관·정원·바람 너머(0477): 앞 지역의 끝이 다음 지역을 연다 — 앞질러 이름을 말하지 않는다.
+        assert_eq!(C2_FALL, crate::atlas::ev_key("fall"));
+        assert!(!seen(&p, "c2_canopy") && !seen(&p, "c2_home"));
+        let end = |p: &mut Profile, id: &str| {
+            crate::ventures::finish(p, crate::ventures::get(id).unwrap());
+        };
+        for (ev, shut, open) in [
+            ("pillar", "c2_lift", "c2_canopy"),
+            ("fall", "c2_trail", "c2_lift"),
+            ("lift", "c2_yards", "c2_trail"),
+            ("trail", "c2_oak", "c2_yards"),
+            ("yards", "c2_caught", "c2_oak"),
+            ("handover", "c2_bridge", "c2_caught"),
+            ("caught", "c2_home", "c2_bridge"),
+            ("bridge", "c2_answers", "c2_home"),
+            ("home", "c2_answers", "c2_answers"),
+        ] {
+            assert!(!seen(&p, shut), "{shut}는 {ev} 전엔 안 보인다");
+            end(&mut p, ev);
+            assert!(seen(&p, open), "{open}는 {ev} 뒤에 보인다");
+        }
+    }
+
+    /// 비트로 쌓는 조각(0477): 다 모았을 때 딱 목표 수 — 표의 수와 기록의 `*_ALL`이 어긋나지 않게.
+    #[test]
+    fn bit_goals_match_their_records() {
+        use crate::errands as e;
+        for (id, k, all) in [
+            ("c2_rings", e::RINGS_KEY, e::RINGS_ALL as u32),
+            ("c2_survey", e::SURVEY_KEY, e::SURVEY_ALL as u32),
+            ("c2_packs", e::PACKS_KEY, e::PACKS_ALL as u32),
+            ("c2_ropes", e::SEEDS_KEY, e::SEEDS_ALL as u32),
+            ("c2_rewalk", e::REWALK_KEY, e::REWALK_ALL as u32),
+        ] {
+            let g = by_id(id).unwrap();
+            let mut p = Profile::default();
+            assert_eq!(g.goal, all.count_ones(), "{id}");
+            p.set_count(k, all & !1);
+            assert!(!g.done(&p) && g.progress(&p) == g.goal - 1);
+            p.set_count(k, all);
+            assert!(g.done(&p));
+        }
     }
 
     /// 옆 굴 목표(0275 P7)는 엔딩 전에는 보이지 않는다 — 스포일러.

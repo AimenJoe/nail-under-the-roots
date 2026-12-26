@@ -19,6 +19,10 @@ use crate::world::{self, FxKind, World};
 
 // 0169 R3: 한 파일 6,976줄을 그리는 것별로 나눴다. 함수 몸은 그대로, 자식은 `use super::*`로 부모의 가져오기를 함께 쓴다.
 mod actors;
+pub mod atlas;
+mod canopy;
+pub use canopy::{otter_kid_fur, upper_fur};
+pub use ridge::{traveler_fur, ROPE_CREAM};
 mod deep;
 mod descent;
 mod fx;
@@ -26,13 +30,19 @@ pub(crate) use fx::quest_item_shape;
 pub(crate) use hud::icon_mask;
 mod help;
 mod hud;
+mod jay;
 mod lights;
 pub mod minimap;
 pub mod node_icon;
 mod props;
+mod rewalk;
+mod ridge;
 mod shadow;
 mod shock;
 mod sorted;
+mod vines;
+mod warden;
+mod wild;
 pub use actors::*;
 use deep::*;
 use descent::*;
@@ -50,19 +60,22 @@ pub enum VillagePic {
     Spot(crate::village_notes::Spot),
     /// 이웃 아이콘(수첩·등불 탭의 줄, 앨범의 등불 칸 — 사장 2026-11-23): 마을 지도에 선 그 모습 그대로(`draw_neighbor_body`).
     Neighbor(crate::world::Who),
+    /// 2장 사람(앨범의 등불 칸, 0472 — `road_lamps::ALL` 번호).
+    Road(usize),
     /// 텃밭 칸 하나(0304 G1): 흙 + 자라는 것.
     Plot(crate::garden::Plot),
 }
 pub use shadow::*;
 use sorted::*;
+use wild::*;
 
 /// 싸우는 곳의 바닥인가(0346): 길의 굴·가장 깊은 곳의 격자 지도. 굽기와 어둠 뒤 다시 그리는 버섯이 같이 본다.
 pub(super) fn den_floor(w: &World) -> bool {
     w.room.grid.is_some()
-        && matches!(
+        && (matches!(
             w.adv.place,
             crate::adventure::Place::Dungeon | crate::adventure::Place::Deep
-        )
+        ) || w.adv.region == Some(crate::wild::SEED_CELLAR))
 }
 
 fn vw() -> u32 {
@@ -123,7 +136,7 @@ pub struct Renderer {
     /// 구운 지도(terrain.rs, 0062): 열쇠가 같으면 다시 굽지 않는다. 최근 장소 셋을 둔다(돌아가면 바로, 0068).
     terrain: Vec<(u64, Texture2D, std::rc::Rc<crate::terrain::FloorMap>)>,
     /// 지도 밖을 메우는 흙 한 장(지대가 바뀌면 다시 만든다).
-    outside: Option<(crate::biome::Biome, Texture2D)>,
+    outside: Option<((crate::biome::Biome, bool), Texture2D)>,
     /// 굽는 중인 지도(0068): 프레임마다 `BAKE_BUDGET`만큼 굽고, 그동안 월드 화면은 검정이다.
     baking: Option<(u64, crate::terrain::Baker)>,
     /// 빛 더하기(0076): 바탕에 빛을 더한다. 못 만들면(셰이더 실패) 보통 섞기로 그린다.
@@ -141,7 +154,9 @@ pub struct Renderer {
     lamp_shade: Option<Material>,
     /// 내려가는 전환(0156)이 시작된 뒤 흐른 실제 시간. 굽는 동안(월드 시계가 멈춘 동안)에도 흙 부스러기가 움직인다.
     descent_clock: f32,
-    /// 화면을 휘는 충격 고리(0383): 재질과 이번 프레임의 고리들(`begin_world`가 채우고 `present`가 쓴다).
+    /// 걷는 지도의 종이(0343): 기록의 지도 모습이 같으면 다시 굽지 않는다.
+    atlas_paper: std::cell::RefCell<Option<(crate::atlas::Lore, Texture2D)>>,
+    /// 화면을 휘는 충격 고리(0382): 재질과 이번 프레임의 고리들(`begin_world`가 채우고 `present`가 쓴다).
     shock: Option<Material>,
     shocks: [Vec4; shock::SHOCKS],
 }
@@ -193,6 +208,7 @@ impl Renderer {
             },
             lamp_shade: lamp_shade_material(),
             descent_clock: 0.0,
+            atlas_paper: std::cell::RefCell::new(None),
             shock: shock::shock_material(),
             shocks: [Vec4::ZERO; shock::SHOCKS],
         }
@@ -203,7 +219,7 @@ impl Renderer {
     /// 밝은 곳: 해(오른쪽 아래), 모닥불 곁은 모닥불 바깥쪽. 어두운 곳: 모닥불 빛이 닿는 데만, 멀수록 옅게.
     fn draw_sun_shadows(&self, art: &Art, w: &World, alpha: f32) {
         let Some(m) = &self.silhouette else { return };
-        let bright = w.biome.darkness().0 <= 0.0;
+        let bright = w.darkness().0 <= 0.0;
         let center = self.cam.target;
         let fire = campfires(w)
             .into_iter()
@@ -286,7 +302,7 @@ impl Renderer {
             lights: &lights,
             fires: &fires,
             sky,
-            sunlit: w.biome.sunlit(),
+            sunlit: w.sunlit(),
             stamps,
         };
         let dc = Camera2D {
@@ -320,7 +336,7 @@ impl Renderer {
     /// 어둠 지도(0095): 어둠으로 채운 렌더 타깃에 빛 자리(플레이어·야광버섯·모닥불·반딧불·저장 지점·문·출구)마다
     /// 어둠을 빼고, 월드 위에 덮는다. 예전엔 플레이어 둘레 하나만 뚫려 버섯 곁 바닥도 깜깜했다.
     fn draw_light_map(&self, art: &Art, w: &World, alpha: f32, cam: Vec2) {
-        let (dark, radius) = w.biome.darkness();
+        let (dark, radius) = w.darkness();
         if dark <= 0.0 {
             return;
         }
@@ -333,7 +349,7 @@ impl Renderer {
             viewport: None,
         };
         set_camera(&dc);
-        let (sr, sg, sb) = w.biome.shade();
+        let (sr, sg, sb) = w.shade();
         clear_background(Color::new(sr, sg, sb, dark));
         if let Some(m) = &self.cut {
             gl_use_material(m);
@@ -412,49 +428,72 @@ impl Renderer {
         if let Some(art) = &self.art {
             clear_background(w.biome.clear());
             // 시야가 지도보다 넓은 화면: 지도 밖은 굴의 흙으로 메운다(빈 색 대신).
-            if self.outside.as_ref().map(|o| o.0) != Some(w.biome) {
-                let tex = Texture2D::from_image(&crate::terrain::outside_tile(w.biome));
+            let key = (w.biome, w.room.bark);
+            if self.outside.as_ref().map(|o| o.0) != Some(key) {
+                let tex =
+                    Texture2D::from_image(&crate::terrain::outside_tile(w.biome, w.room.bark));
                 tex.set_filter(FilterMode::Nearest);
-                self.outside = Some((w.biome, tex));
+                self.outside = Some((key, tex));
             }
             if let Some((_, tex)) = &self.outside {
                 draw_outside(tex, cam);
             }
             if let Some(g) = &w.room.grid {
+                let dungeon_paths;
                 let paths = match &w.adv.dungeon {
                     Some(d) if w.adv.place == crate::adventure::Place::Dungeon => {
-                        crate::terrain::dungeon_paths(d)
+                        dungeon_paths = crate::terrain::dungeon_paths(d);
+                        &dungeon_paths
                     }
-                    _ => Vec::new(),
+                    // 들판: 길목으로 나가는 흙길(◆4).
+                    _ if w.adv.place == crate::adventure::Place::Wild => w.way_paths.as_slice(),
+                    _ => &[],
                 };
                 let sunny_img = art.sunny.as_ref().map(|s| &s.sheet_img);
-                let water: Vec<Vec2> = w
-                    .room
-                    .streams
-                    .iter()
-                    .map(|s| s.0)
-                    .chain(w.room.pools.iter().copied())
-                    .collect();
+                let water = || {
+                    w.room
+                        .streams
+                        .iter()
+                        .map(|s| s.0)
+                        .chain(w.room.pools.iter().copied())
+                };
                 let den = den_floor(w);
-                let key = crate::terrain::key(g, w.biome, &paths)
+                // 수관 마을의 허공(0384): 허공 칸 + 다리 칸(다리는 그 위에 판자를 따로 그린다).
+                let air = || w.room.air.iter().chain(&w.room.bridges).copied();
+                let key = crate::terrain::key(g, w.biome, paths)
                     ^ u64::from(sunny_img.is_some())
                     ^ (u64::from(den) << 2)
                     ^ (u64::from(art.den_img.is_some()) << 3)
-                    ^ crate::terrain::water_key(&water)
-                    ^ (u64::from(art.plants_img.is_some()) << 1);
+                    ^ crate::terrain::water_key(water())
+                    ^ crate::terrain::water_key(w.room.bed.iter().copied()).rotate_left(7)
+                    ^ crate::terrain::water_key(w.room.deep.iter().copied()).rotate_left(13)
+                    ^ (u64::from(art.plants_img.is_some()) << 1)
+                    ^ ((w.room.cliff as u64) << 2)
+                    ^ crate::terrain::water_key(air()).rotate_left(19)
+                    ^ (u64::from(w.room.bark) << 5)
+                    ^ (u64::from(w.room.ridge) << 6);
                 if let Some(i) = self.terrain.iter().position(|(k, ..)| *k == key) {
-                    let hit = self.terrain.remove(i);
-                    self.terrain.insert(0, hit);
+                    if i > 0 {
+                        let hit = self.terrain.remove(i);
+                        self.terrain.insert(0, hit);
+                    }
                     self.baking = None;
                 } else {
                     if self.baking.as_ref().map(|(k, _)| *k) != Some(key) {
+                        let water = water().collect::<Vec<_>>();
+                        let air = air().collect::<Vec<_>>();
                         self.baking = Some((
                             key,
-                            crate::terrain::Baker::new(g, w.biome, &paths, &campfires(w))
+                            crate::terrain::Baker::new(g, w.biome, paths, &campfires(w))
                                 .in_den(den)
                                 .with_den_art(art.den_img.as_ref())
                                 .with_water(&water)
-                                .with_wild(art.plants_img.as_ref()),
+                                .with_bed(&w.room.bed)
+                                .with_deep(&w.room.deep)
+                                .with_wild(art.plants_img.as_ref())
+                                .with_cliff(w.room.cliff)
+                                .with_air(&air, w.room.bark)
+                                .with_ridge(w.room.ridge),
                         ));
                     }
                     let (_, baker) = self.baking.as_mut().unwrap();
@@ -500,7 +539,12 @@ impl Renderer {
             self.draw_sun_shadows(art, w, alpha);
             draw_drill_trail(Some(art), &w.player, alpha);
             draw_charge_under(&w.player, alpha);
-            draw_jump_aim(w, alpha);
+            // 큰 풀이 있는 곳(2장)에서는 내려앉을 자리도 풀 **위**에(사장 2026-12-09 "착지위치 표시가 풀숲위에서는 가려짐").
+            let over_grass = w.room.grass.is_some();
+            if !over_grass {
+                draw_jump_aim(w, alpha);
+                draw_ledge_aim(w);
+            }
             draw_chain_aim(w, alpha);
             if self.cut.is_some() {
                 draw_mushrooms(art, w, cam);
@@ -514,11 +558,26 @@ impl Renderer {
                 .as_ref()
                 .and(self.terrain.first())
                 .map(|t| t.2.clone());
-            draw_telegraphs(w, alpha, floor);
+            // 큰 풀이 있는 곳(2장)에서는 예고를 풀 **위**에 그린다(S5) — 풀 포기는 정렬 그리기라 그 뒤로 미룬다.
+            if !over_grass {
+                draw_telegraphs(w, alpha, floor.clone());
+            }
             draw_deep_final(w);
             draw_sorted(art, w, alpha, None);
+            draw_nest(w);
+            draw_dream_pen(w, cam);
+            vines::draw_held_cutting(w, alpha);
+            ridge::draw_held_packs(w, alpha);
+            if over_grass {
+                draw_telegraphs(w, alpha, floor);
+                draw_jump_aim(w, alpha);
+                draw_ledge_aim(w);
+            }
             draw_player_fx(&w.player, alpha);
             draw_fx(w);
+            draw_pollen(w, cam);
+            draw_gust(w, cam);
+            jay::draw_acorns_air(w);
             draw_falling_rocks(w);
             draw_waves(w);
             draw_ambient(w, cam, false);
@@ -556,11 +615,12 @@ impl Renderer {
                 draw_projectile(p, alpha);
             }
             for e in &w.enemies {
-                draw_enemy(None, e, alpha, w.time, w.juice.feel.hitstop);
+                draw_enemy(None, e, alpha, w.time, w.juice.feel.hitstop, false);
             }
             draw_drill_trail(None, &w.player, alpha);
             draw_charge_under(&w.player, alpha);
             draw_jump_aim(w, alpha);
+            draw_ledge_aim(w);
             draw_chain_aim(w, alpha);
             draw_player(&w.player, alpha, w.time);
             draw_player_fx(&w.player, alpha);
@@ -604,7 +664,14 @@ impl Renderer {
             }
         }
         let fade = w.fade_alpha();
-        if fade > 0.0 {
+        // 수관 마을의 층 사이(0384): 검정 대신 줄기 속 단면 — 덮개는 검정보다 빨리 찬다.
+        let climb = w.adv.fade.and_then(|f| match f.kind {
+            crate::adventure::Transition::Climb(dir) => Some((dir, f.t)),
+            _ => None,
+        });
+        if let Some((dir, clock)) = climb {
+            canopy::draw_climb(self.art.as_ref(), w, dir, clock, (fade * 1.8).min(1.0));
+        } else if fade > 0.0 {
             draw_rectangle(0.0, 0.0, rw(), rh(), Color::new(0.0, 0.0, 0.0, fade));
         }
         if let Some(d) = w.descent() {
@@ -716,6 +783,15 @@ impl Renderer {
         p - self.view_origin
     }
 
+    /// 월드 자리 → UI 칸 좌표(말풍선): 그림이 화면에 놓이는 셈 그대로 — 지난 프레임의 보간 카메라 정수 부분 + 흔들림
+    /// (`view_origin`)과 화면에서 민 소수점(`subpixel`, 0034). 전엔 말풍선만 보간 안 한 카메라를 반올림해 썼다 — 카메라가
+    /// 움직이면 그림과 1px씩 어긋나 떨려 보였다(◆4 사장 "화면과 같이 움직이면 상호작용 팝업이 떨려 보임").
+    pub fn world_to_ui(&self, p: Vec2) -> Vec2 {
+        let d = miniquad::window::dpi_scale().max(0.01);
+        let (ps, _, _) = crate::view::fit(screen_width() * d, screen_height() * d);
+        p.round() - self.view_origin - (self.subpixel * ps).round() / ps - crate::view::margin()
+    }
+
     /// 컷씬 배우(그림이 있는 이웃). 그림이 없으면 색 동그라미.
     pub fn draw_actor_sprite(&self, row: u32, pos: Vec2, facing: Vec2, moving: bool, color: Color) {
         match self.art.as_ref() {
@@ -733,6 +809,51 @@ impl Renderer {
             return;
         };
         draw_body_fit(ui, r, c.tex, c.src, c.size, c.body);
+    }
+
+    /// 도감 칸(0481)에서 시트만으로 못 서는 몸: 시트 파일이 없는 주인(토리·조청 할배, 0485)은 싸움과 같은
+    /// 코드 그림으로. 그 밖은 `false`(시트로 그린다).
+    pub fn draw_dex_stand_in(&self, ui: &Ui, r: Rect, kind: crate::enemy::Kind) -> bool {
+        use crate::enemy::{Enemy, Kind};
+        // 몸이 차지하는 칸(발 자리 기준): 가운데에 맞추고, 칸을 넘으면 점이 고른 배율까지 줄인다.
+        let jay_sheet = self
+            .art
+            .as_ref()
+            .is_some_and(|a| a.critter_is_big(crate::art::JAY_ROW));
+        let warden_sheet = self
+            .art
+            .as_ref()
+            .is_some_and(|a| a.critter_is_big(crate::art::WARDEN_ROW));
+        let body = match kind {
+            Kind::Jay if jay_sheet => return false,
+            Kind::Warden if warden_sheet => return false,
+            Kind::Jay => Rect::new(-9.0, -13.0, 20.0, 17.0),
+            Kind::Warden => Rect::new(-20.0, -22.0, 40.0, 28.0),
+            _ => return false,
+        };
+        let fit = (r.w / body.w).min(r.h / body.h).min(2.0);
+        let k = (fit * ui.scale).floor().max(1.0);
+        let c = ui.px(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0)) - body.center() * k;
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl
+            .push_model_matrix(Mat4::from_scale_rotation_translation(
+                vec3(k, k, 1.0),
+                Quat::IDENTITY,
+                vec3(c.x.round(), c.y.round(), 0.0),
+            ));
+        let mut e = Enemy::new(kind, Vec2::ZERO);
+        e.facing = vec2(1.0, 0.0);
+        match kind {
+            Kind::Jay => {
+                // 가지에 앉은 모습(날개를 접은 칸).
+                e.spent = true;
+                jay::draw_jay(None, &e, Vec2::ZERO, 0.0);
+            }
+            _ => warden::draw_warden(None, &e, Vec2::ZERO, 0.0),
+        }
+        let gl = unsafe { get_internal_gl() };
+        gl.quad_gl.pop_model_matrix();
+        true
     }
 
     /// 안내 화면의 힌트 그림(0180): 논리 사각형 `r` 안에, 게임 픽셀을 화면 배율 그대로(정수) 찍는다.
@@ -951,6 +1072,16 @@ impl Renderer {
         }
     }
 
+    /// 이웃의 작은 얼굴을 칸 `r` 한가운데에(가방의 배운 손 줄, 0471). 모르는 손은 검은 그림자로.
+    pub fn draw_hand_face(&self, ui: &Ui, r: Rect, who: world::Who, tint: Color) {
+        let Some((tex, src)) = self.art.as_ref().and_then(|a| a.hand_face(who)) else {
+            return;
+        };
+        // 낀 표시 "E"(왼쪽 위)를 비켜 오른쪽 아래로 2px.
+        let at = r.center() - Vec2::splat(art::FACE_PX / 2.0 - 2.0);
+        ui.sprite(tex, src, at.x.round(), at.y.round(), tint);
+    }
+
     pub fn draw_portrait(&self, ui: &Ui, r: Rect, frame: u32) -> bool {
         let Some(tex) = self.art.as_ref().and_then(|a| a.portraits.as_ref()) else {
             return false;
@@ -1061,7 +1192,7 @@ impl Renderer {
         let tl = hud::near_fade(ui, Rect::new(0.0, -1.0, left_end, 22.0));
         let ui = &ui.faded(tl);
         hud_plate(ui, Rect::new(0.0, -1.0, left_end, 13.0));
-        draw_hud_bars(base, w, sheet, tl);
+        draw_hud_bars(base, w, self.art.as_ref(), tl);
         let out = ui.with_outline();
         // 반딧불: 체력 칸 오른쪽. 숫자는 언어 폰트(숫자는 모든 폰트에 있다). 글자 윗부분이 화면 밖으로 잘리지 않게 y ≥ 1.
         let x = 3.0 + w.player.stats.max_hp as f32 * hp_step(sheet) + 5.0;
@@ -1117,6 +1248,7 @@ impl Renderer {
         self.draw_biome_card(base, w);
         self.draw_boss_card(base, w);
         draw_exit_mark(base, w);
+        draw_guard_mark(base, w);
         let ui = &base.pin(0, -1);
         if let Some((r, lines, a)) = toast_box(ui, w) {
             let line_h = crate::ui::FONT_PX + 2.0;
@@ -1135,6 +1267,7 @@ impl Renderer {
         draw_boss_bar(ui, w, left_end);
         draw_deep_bar(ui, w, left_end);
         draw_fight_bar(ui, w, left_end);
+        draw_guard_bar(ui, w, left_end);
         draw_hud_screen(w, base.scale, base.ox, base.oy, gamepad_count);
     }
 
@@ -1183,6 +1316,11 @@ impl Renderer {
             VillagePic::Neighbor(who) => {
                 if let Some(art) = self.art.as_ref() {
                     draw_neighbor_body(art, who, foot, false, true, t);
+                }
+            }
+            VillagePic::Road(i) => {
+                if let Some(art) = self.art.as_ref() {
+                    draw_road_person(art, i, foot, t);
                 }
             }
             VillagePic::Plot(p) => {
@@ -1252,6 +1390,19 @@ impl Renderer {
                 let hub = art.and_then(|a| a.hub.as_ref());
                 props::draw_neighbor_lamp(hub, foot + vec2(0.0, 2.0), t, 3)
             }
+            Spot::Bloom => {
+                for (k, dx) in [-5.0f32, 0.0, 5.0].into_iter().enumerate() {
+                    wild::draw_sprout(foot + vec2(dx, -2.0 - (k % 2) as f32 * 2.0), 3, k, t);
+                }
+            }
+            Spot::Chime => wild::draw_chime(foot + vec2(-3.0, 1.0), t),
+            Spot::LostSeed => wild::draw_sprout(foot + vec2(0.0, -2.0), 1, 1, t),
+            Spot::Survey => vines::draw_survey_note(foot),
+            Spot::Fish => wild::draw_school_note(foot, t),
+            Spot::Rings => canopy::draw_rings_note(foot),
+            Spot::RopeSeeds => ridge::draw_seeds_note(foot, t),
+            Spot::Rewalk => rewalk::draw_rewalk_note(foot),
+            Spot::Packs => ridge::draw_packs_note(foot),
             _ => {}
         }
     }

@@ -7,8 +7,10 @@
 use macroquad::prelude::*;
 
 mod after;
+mod atlas;
 mod dream;
 mod flow;
+mod outing;
 mod pick;
 mod run;
 mod slots;
@@ -144,6 +146,8 @@ enum Scene {
     CharPick,
     /// 저장 슬롯(타이틀, docs/decisions/0078).
     Slots,
+    /// 2장 걷는 지도(T1·P5, 0332): 지역의 나가는 길에서 열린다.
+    Atlas,
 }
 
 /// 장면이 무엇 위에 떠 있나(0235 R21): 월드를 그리는지, 타이틀 바탕을 그리는지, 타이틀 곡인지가 이것 하나로 갈린다.
@@ -191,7 +195,8 @@ impl Scene {
             | Scene::Decor
             | Scene::Tree
             | Scene::DreamPick
-            | Scene::CharPick => Layer::World,
+            | Scene::CharPick
+            | Scene::Atlas => Layer::World,
         }
     }
 }
@@ -221,10 +226,10 @@ enum Back {
 
 /// 런 통계를 기록에 쌓을 때의 기준(저널, docs/decisions/0048). 월드가 새로 만들어지면 0부터.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-struct Tally([u32; 12]);
+struct Tally([u32; 13]);
 
 impl Tally {
-    const KEYS: [&'static str; 12] = [
+    const KEYS: [&'static str; 13] = [
         crate::journal::stat::KILLS,
         crate::journal::stat::EMERGE_KILLS,
         crate::journal::stat::PARRIES,
@@ -237,6 +242,7 @@ impl Tally {
         crate::journal::stat::HEAVY,
         crate::journal::stat::BROKEN,
         crate::journal::stat::BOWLS,
+        crate::journal::stat::TOGETHER,
     ];
 
     fn of(w: &World) -> Self {
@@ -253,6 +259,7 @@ impl Tally {
             w.stats.heavy_hits,
             w.stats.broken,
             w.stats.bowls,
+            w.stats.together,
         ])
     }
 }
@@ -389,6 +396,8 @@ enum Hit {
     LabNudge(usize, i8),
     /// 길 지도: 고를 수 있는 칸(choices 번호).
     RouteNode(usize),
+    /// 걷는 지도의 자리 말풍선(`atlas::SITES` 번호).
+    AtlasSite(usize),
     ShopItem(usize),
     /// 마을 가게 탭(0259).
     ShopTab(usize),
@@ -401,6 +410,8 @@ enum Hit {
     Close,
     /// 컷씬 건너뛰기 안내.
     Skip,
+    /// 컷씬 물음의 답 줄(0443).
+    Choice(usize),
     /// 앨범 칸.
     AlbumItem(usize),
     /// 실뜨기: 단계 내리기·올리기·시작.
@@ -452,6 +463,8 @@ pub struct App {
     title_cursor: usize,
     /// 저장 슬롯(0078): 지금 슬롯 밖의 기록(요약·비었나), 창의 커서·단추(0 이어하기, 1 지우기)·지우기 대기.
     slot_cache: Vec<crate::profile::Profile>,
+    /// 슬롯 창을 열거나 기록을 지울 때만 읽는 이어하기 요약.
+    slot_run_cache: [Option<slots::RunSummary>; crate::profile::SLOTS],
     slots_cursor: usize,
     slots_col: usize,
     slots_armed: Option<usize>,
@@ -468,12 +481,16 @@ pub struct App {
     pause_cursor: usize,
     settings_cursor: usize,
     inv_cursor: usize,
+    /// 배운 손의 수(0471): 늘면 알린다.
+    hands_known: u32,
     journal_cursor: usize,
     bestiary_cursor: usize,
     /// 도감 설명 쪽(0 이야기 · 1 공격 · 2 요령). 칸마다 두 줄로 자르던 것을 쪽으로 나눴다(0051).
     bestiary_page: usize,
     /// 지도 탭에서 보는 층(0316).
     map_layer: usize,
+    /// 지도 탭 "들판 지도"를 둘러본 만큼(게임 px, 지금 자리에서 비킨 것 — ◆4 사장 "일시정지 메뉴에서도 드래그 가능했으면").
+    map_look: Vec2,
     help_cursor: usize,
     help_page: usize,
     /// 상태 탭을 내린 만큼(논리 px)과 내릴 수 있는 끝. 끝은 그릴 때 잰다.
@@ -557,6 +574,8 @@ pub struct App {
     /// 보리에게 말 건 횟수(말이 돌아간다).
     /// 이웃마다 늘 하는 말 차례(0269 R34: 전엔 하나를 같이 써서 이웃 사이를 오가면 순서가 튀었다).
     talk_n: [u32; crate::story::WHO_COUNT],
+    /// 2장 들판의 사람에게 말 건 수(0342) — 한마디를 차례로.
+    folk_n: usize,
     /// 런을 넘어 남는 기록(docs/decisions/0041).
     profile: crate::profile::Profile,
     /// Steam 연결과 업적(0276) — `steam` 기능이 없으면 빈 손.
@@ -573,6 +592,8 @@ pub struct App {
     after_cutscene: AfterCut,
     /// 마을 창(포포의 탭 넷·텃밭 창)의 상태(0307 R42).
     village_ui: village_menu::VillageUi,
+    /// 걷는 지도가 열려 있으면 그 상태(`Scene::Atlas`).
+    atlas: Option<atlas::AtlasUi>,
     /// 재주 창 커서(자리, 갈래).
     tree_cursor: (usize, usize),
     /// 일시정지 재주 탭의 고른 칸(줄, 칸, 0247).
@@ -585,8 +606,9 @@ pub struct App {
     tree_char: Character,
     /// 실의 꿈(0055): 고르기 창의 줄, 꾸고 있는 꿈.
     dream_cursor: usize,
+    dream_view: ui::ListView,
     /// 캐릭터 고르기 창을 무엇 때문에 열었나: None = 뿌리 길(런), Some(줄) = 실의 꿈 그 줄(0247).
-    pick_for: Option<usize>,
+    pick_for: pick::Pick,
     dream: Option<dream::DreamRun>,
     /// 꿈에서 깬 직후 고르기 창이 입력을 받지 않는 남은 시간(싸우던 연타가 다음 꿈을 열지 않게).
     dream_lock: f32,
@@ -694,6 +716,7 @@ impl App {
             slot_cache: (0..crate::profile::SLOTS)
                 .map(crate::profile::load_slot)
                 .collect(),
+            slot_run_cache: [None; crate::profile::SLOTS],
             slots_cursor: 0,
             slots_col: 0,
             slots_armed: None,
@@ -705,10 +728,12 @@ impl App {
             pause_cursor: 0,
             settings_cursor: 0,
             inv_cursor: 0,
+            hands_known: u32::MAX,
             journal_cursor: 0,
             bestiary_cursor: 0,
             bestiary_page: 0,
             map_layer: 0,
+            map_look: Vec2::ZERO,
             help_cursor: 0,
             help_page: 0,
             status_scroll: 0.0,
@@ -764,6 +789,7 @@ impl App {
             shop_ask: None,
             pause_ask: None,
             talk_n: [0; crate::story::WHO_COUNT],
+            folk_n: 0,
             profile: crate::profile::load(),
             steam,
             epic,
@@ -775,13 +801,15 @@ impl App {
             album_rows: Default::default(),
             after_cutscene: AfterCut::Game,
             village_ui: Default::default(),
+            atlas: None,
             tree_cursor: (0, 0),
             pause_tree_cursor: (0, 0),
             tree_fans: Vec::new(),
             tree_open: None,
             tree_char: Character::Mole,
             dream_cursor: 0,
-            pick_for: None,
+            dream_view: Default::default(),
+            pick_for: pick::Pick::Run,
             dream: None,
             dream_lock: 0.0,
             char_cursor: 0,
@@ -805,10 +833,15 @@ impl App {
             place: w.adv.place,
             biome: w.biome,
             stage: w.adv.stage,
+            site: w.adv.region.and_then(crate::atlas::site_of_region),
+            night: w.night > 0.5,
             menu: self.scene != Scene::Game,
             hushed: w.juice.hush && self.scene == Scene::Cutscene,
             deep_fight: w.deep.as_ref().is_some_and(|d| d.done_t.is_none()),
-            boss: self.dream.is_some() || w.enemies.iter().any(|e| e.is_boss() && !e.asleep),
+            boss: self.dream.is_some()
+                || w.enemies
+                    .iter()
+                    .any(|e| e.is_boss() && !e.asleep && !e.spent),
             roused: w.enemies.iter().any(|e| e.is_boss() && e.roused),
         })
     }
@@ -913,6 +946,12 @@ impl App {
         self.current == Scenario::Normal
     }
 
+    /// 이야기의 기록을 슬롯에 적는 때인가(0474): 이야기 런·나들이와 마을. 마을에서 끝나는 2장 장면(맺음의 물음·뿌리 문)도
+    /// 그 자리에서 적는다.
+    fn keeps_story(&self) -> bool {
+        Self::story_record(self.current)
+    }
+
     /// 도움 모드 "포포의 응원"(0041 → 0256): 기록의 항목 넷.
     fn assist(&self) -> crate::assist::Assist {
         crate::assist::Assist::read(&self.profile)
@@ -939,6 +978,8 @@ impl App {
             return false;
         };
         self.write_profile();
+        // 한마디가 마을 모습을 바꿀 수 있다(모모의 방울이 걸린다, 0354).
+        self.sync_village();
         let c = cutscene::talk(&self.world, &[(l.who, l.text, cutscene::Face::Happy)]);
         if self.cutscene.is_none() {
             self.cutscene = Some(c);
@@ -1015,6 +1056,10 @@ impl App {
                     self.sfx.play(crate::sfx::Id::UiConfirm);
                 }
             }
+            // 도착한 곳을 굽고 다 밝아진 뒤에 장면을 시작한다(0473).
+            Scene::Cutscene if self.renderer.baking() || self.world.settle_fade(dt) => {
+                let _ = self.input.take();
+            }
             Scene::Cutscene => {
                 let mut a = self.input.take();
                 // 건너뛰기는 길게 누를 때만(0247): 뒤로 버튼, 터치는 건너뛰기 안내를 짚고 있기.
@@ -1022,6 +1067,14 @@ impl App {
                 let holding =
                     a.back_held || a.press.is_some_and(|p| self.hit_at(p) == Some(Hit::Skip));
                 if a.tap.is_some_and(|p| self.hit_at(p) == Some(Hit::Skip)) {
+                    a.tap = None;
+                }
+                // 물음의 답 줄(0443)을 짚으면 그 줄을 고른다.
+                if let Some(Some(Hit::Choice(i))) = a.tap.map(|p| self.hit_at(p)) {
+                    if let Some(c) = self.cutscene.as_mut() {
+                        c.point_choice(i);
+                        a.confirm = true;
+                    }
                     a.tap = None;
                 }
                 self.skip_hold = if holding { self.skip_hold + dt } else { 0.0 };
@@ -1045,7 +1098,11 @@ impl App {
                     // 컷씬에서 받은 무기는 컷씬이 끝난 뒤 창으로 보여 준다.
                     self.gift_queue.append(&mut self.world.inv.gifts);
                     if c.is_done() {
+                        let (chosen, ask) = (c.chosen(), c.ask());
                         self.cutscene = None;
+                        if let Some(pick) = chosen {
+                            self.answered(ask, pick);
+                        }
                         match std::mem::replace(&mut self.after_cutscene, AfterCut::Game) {
                             AfterCut::Game => self.scene = Scene::Game,
                             AfterCut::Title => {
@@ -1074,6 +1131,11 @@ impl App {
                 } else {
                     self.scene = Scene::Game;
                 }
+            }
+            // 걷는 지도: 걷는 입력이라 메뉴 소리(커서 소리)를 내지 않는다.
+            Scene::Atlas => {
+                let a = self.input.take();
+                self.update_atlas(&a, dt);
             }
             _ => {
                 let a = self.input.take();
@@ -1245,7 +1307,9 @@ impl App {
                 flow::Fall::Respawn { wake_line } => {
                     self.world.begin_respawn();
                     self.death_t = 0.0;
-                    self.after.set_wake(wake_line);
+                    // 깨어난 뒤 한마디는 1장 쉼터의 말이다 — 들판에서는 하지 않는다(0474).
+                    self.after
+                        .set_wake(wake_line && self.world.adv.region.is_none());
                 }
                 flow::Fall::Restart => self.start_game(),
             }
@@ -1256,6 +1320,7 @@ impl App {
             self.pause_tab = TAB_MAP;
             // 지도 키는 늘 "이곳"부터(0316).
             self.map_layer = 0;
+            self.map_look = Vec2::ZERO;
         }
     }
 
@@ -1323,6 +1388,10 @@ impl App {
             self.world.start_ascent();
             return;
         }
+        if let Scenario::DreamRow(row) = s {
+            self.begin_dream_run(row);
+            return;
+        }
         if s != Scenario::Village {
             self.story_after_ascent = None;
         }
@@ -1336,6 +1405,10 @@ impl App {
         self.world = scenario::build(s);
         if s == Scenario::Village {
             self.world = World::village(self.village_state());
+        }
+        // 2장 주인의 꿈(0478)은 빈 방이 아니라 그 주인의 싸움터에서.
+        if let Some(k) = self.dream_keeper() {
+            self.world = World::dream_keeper(k);
         }
         self.world.debug.overlay = self.settings.debug_overlay;
         self.world.debug.hitboxes = hitboxes;
@@ -1389,11 +1462,22 @@ impl App {
     /// 기록(프로필)이 새 월드에 주는 것: 도감·시든 꽃잎, 실뜨기 단계, 저널 보상(장신구 풀), 재주, 보스 깃발과 열린 길.
     /// 시나리오가 만든 월드 위에 얹는다 — `scenario::build`는 기록을 모른다.
     fn seed_run_from_profile(&mut self, s: Scenario, ch: Character) {
+        // 꿈속(0478)의 이야기는 기록이 아니라 그 싸움 바로 앞이다.
+        let told = self.dream_keeper().map(|k| k.story());
+        let told = told.as_ref().unwrap_or(&self.profile);
+        // 2장 사건이 남긴 일(0334): 끝낸 지키기·주저앉은 주인.
+        self.world.adv.facts = crate::ventures::facts(told);
+        self.world.adv.lore = crate::lore::Lore::of(told).walked_by(ch);
+        // 들판에서 바로 시작하는 개발 줄도 돌아갈 마을은 기록의 모습이다(이웃까지).
+        if self.world.adv.region.is_some() && self.world.adv.village.is_none() {
+            self.world.adv.left_village = Some(self.village_state());
+        }
+        self.world.apply_facts();
         // 도감은 런을 넘어 남는다. 시든 꽃잎(0164)도.
         self.world
             .story
             .set_petal_found(self.profile.flag(crate::profile::key::PETAL));
-        for k in crate::species::BESTIARY {
+        for k in (0..crate::species::dex_len(true)).map(crate::species::dex) {
             if self.profile.flag(&crate::profile::key::mob(k)) && !self.world.seen.contains(&k) {
                 self.world.seen.push(k);
             }
@@ -1405,11 +1489,13 @@ impl App {
             0
         });
         self.world.knots = knots;
-        self.world.player.eat_cd_mul = knots.eat_cd_mul();
-        self.world.player.parry_mul = knots.parry_mul();
-        self.world.player.burrow_knot = knots.burrow_cd_mul();
+        self.knots_to_player();
         // 저널 보상(0048): 상자에서 나올 장신구. 통계 기준은 새 월드에서 0부터.
         self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
+        // 수수가 단 주머니(S7b G4, 0412): 장신구 칸 하나 더 — 기록에서.
+        self.world.inv.pockets = crate::lore::charm_pockets(&self.profile);
+        self.hands_known = crate::hands::count(&self.profile);
+        self.sync_hand();
         self.tally = Tally::of(&self.world);
         self.journal_ready = crate::journal::ready_count(&self.profile);
         // 큰 나무의 재주(0047): 튜토리얼만 빼고 모든 시작에(개발 시나리오도 고른 재주로 시험한다).
@@ -1482,6 +1568,14 @@ impl App {
                 self.world.reroll_route();
             }
         }
+    }
+
+    /// 실뜨기 단계가 몸에 주는 것(먹기·받아치기·굴파기의 박자).
+    fn knots_to_player(&mut self) {
+        let knots = self.world.knots;
+        self.world.player.eat_cd_mul = knots.eat_cd_mul();
+        self.world.player.parry_mul = knots.parry_mul();
+        self.world.player.burrow_knot = knots.burrow_cd_mul();
     }
 
     /// 들고 시작하는 무기·장신구(0012·0050·0053): 시나리오별 기본 + 기록으로 받은 것.
@@ -1602,7 +1696,7 @@ impl App {
             flow::First::Village => {
                 self.scene = Scene::Game;
                 if self.story_after_ascent.is_none() {
-                    self.say_story(crate::story::When::Village);
+                    self.village_story();
                 }
             }
             flow::First::Descend => {
@@ -1683,7 +1777,7 @@ impl App {
     }
 
     fn start_game(&mut self) {
-        self.start(self.current);
+        self.start(flow::again(self.current, self.world.adv.region.is_some()));
     }
 
     fn hit_at(&self, screen: Vec2) -> Option<Hit> {
@@ -1935,7 +2029,7 @@ impl App {
             Scene::Tree => self.update_tree(a, tap_hit, dt),
             Scene::DreamPick => self.update_dream_pick(a, tap_hit, dt),
             Scene::CharPick => self.update_char_pick(a, tap_hit),
-            Scene::Game | Scene::Cutscene => {}
+            Scene::Game | Scene::Cutscene | Scene::Atlas => {}
         }
     }
 
@@ -2050,7 +2144,11 @@ impl App {
                 self.renderer
                     .draw_hud(&ui, &self.world, self.input.gamepad_count);
                 // 보스와 싸우는 동안은 힌트 대신 보스 막대(같은 자리).
-                let boss = self.world.enemies.iter().any(|e| e.is_boss() && !e.asleep);
+                let boss = self
+                    .world
+                    .enemies
+                    .iter()
+                    .any(|e| e.is_boss() && !e.asleep && !e.spent);
                 if let Some(g) = &self.gift {
                     self.draw_gift(&ui, g);
                 } else if let Some(h) = self
@@ -2099,6 +2197,7 @@ impl App {
                 }
                 // 말풍선은 마을 숫자(오른쪽 위) 뒤에: 할매·실 고리 곁에서 숫자가 말풍선 위로 찍혔다(0089).
                 if self.gift.is_none() {
+                    self.draw_banter_bubble(&ui);
                     self.draw_interact_bubble(&ui);
                 }
                 if !self.world.player.is_alive() {
@@ -2114,6 +2213,7 @@ impl App {
                 ui.dim();
                 self.draw_route(&ui);
             }
+            Scene::Atlas => self.draw_atlas(&ui),
             Scene::Shop => {
                 // HUD는 그리지 않는다: 창이 화면 위아래 끝까지 와서(0089) 반딧불·씨앗 숫자와 퀵 슬롯이 창 가장자리에 반쯤 비쳤다.
                 // 씨앗은 창 제목 줄에 있다.
@@ -2313,6 +2413,14 @@ impl App {
         }
         let lines = lines.unwrap_or_default();
         let Some(c) = &self.cutscene else { return };
+        // 도착한 곳이 밝아지는 동안(0473)은 대화창을 아직 열지 않는다 — 검은 화면에서 시작하는 장면의 검정만.
+        if self.world.arriving() {
+            if c.fade > 0.0 {
+                let black = Color::new(0.0, 0.0, 0.0, c.fade);
+                draw_rectangle(0.0, 0.0, screen_width(), screen_height(), black);
+            }
+            return;
+        }
         // 0325: 그림 장면은 가운데 320×180 칸 그대로 두고 둘레를 검게, 월드 장면의 대사는 화면 아래 가장자리에 붙인다.
         let base = ui;
         let ui = &if c.illust.is_some() {
@@ -2334,7 +2442,8 @@ impl App {
             // 아래 끝은 화면 밖까지 — 대사가 홈 막대 위로 비켜도(`Ui::pin`) 어둠은 화면 끝에 닿는다.
             let bottom_y = t::VIEW_H + if c.illust.is_some() { 0.0 } else { 16.0 };
             let top_y = 112.0;
-            let mut y = top_y;
+            // 띠 없는 내레이션(`Step::NarrateBare`, 0487)은 어둠을 건너뛴다 — 글은 테두리로 읽힌다.
+            let mut y = if d.bare { bottom_y } else { top_y };
             while y < bottom_y {
                 let k = ((y - top_y) / (b.y - top_y)).clamp(0.0, 1.0);
                 let a = 0.72 * k * k * (3.0 - 2.0 * k);
@@ -2403,6 +2512,58 @@ impl App {
                     FONT_PX,
                     ui::ACCENT,
                 );
+            }
+        }
+        // 물음(0443): 대화창 위 오른쪽에 붙인 답 판(이름표 위) — 위아래로 고르고 확인(커서 없는 UI), 짚어도 된다.
+        // 답은 자르지 않는다: 판은 대화창 폭까지 넓어지고, 그래도 길면 두 줄로.
+        if let Some((answers, cursor)) = c.choice() {
+            const ROW: f32 = 13.0;
+            const PAD: f32 = 20.0;
+            let wrapped: Vec<Vec<String>> = answers
+                .iter()
+                .map(|t| ui::wrap_n(ui, t, CHOICE_W - PAD, FONT_PX, 2))
+                .collect();
+            let widest = wrapped
+                .iter()
+                .flatten()
+                .map(|l| ui.text_w(l, FONT_PX))
+                .fold(0.0, f32::max);
+            // 맨 위의 한 줄(0472): 값과 가진 것 — 답이 아니라 커서가 닿지 않는다.
+            let note = c.note.as_ref().map(|n| ui.fit(n, CHOICE_W - 10.0, FONT_PX));
+            let note_w = note.as_ref().map_or(0.0, |n| ui.text_w(n, FONT_PX) + 10.0);
+            let head = if note.is_some() { ROW + 1.0 } else { 0.0 };
+            let w = (widest + PAD + 2.0).max(note_w).min(CHOICE_W);
+            let rows: usize = wrapped.iter().map(Vec::len).sum();
+            let h = rows as f32 * ROW + 6.0 + head;
+            let panel = Rect::new(312.0 - w, CHOICE_BOTTOM - h, w, h);
+            ui.panel(panel, None);
+            let (dx, dy) = ((ui.ox - base.ox) / ui.scale, (ui.oy - base.oy) / ui.scale);
+            let mut y = panel.y + 3.0 + head;
+            if let Some(n) = &note {
+                ui.text(n, panel.x + 5.0, panel.y + 3.0, FONT_PX, ui::ACCENT);
+                let line = Rect::new(panel.x + 4.0, y - 2.0, w - 8.0, 1.0);
+                ui.rect(line, ui::BORDER);
+            }
+            for (i, lines) in wrapped.iter().enumerate() {
+                let on = i == cursor;
+                if on {
+                    ui.text("▶", panel.x + 4.0, y, FONT_PX, ui::ACCENT);
+                }
+                let tall = lines.len() as f32 * ROW;
+                for (k, l) in lines.iter().enumerate() {
+                    ui.text(
+                        l,
+                        panel.x + 14.0,
+                        y + k as f32 * ROW,
+                        FONT_PX,
+                        if on { ui::TEXT } else { ui::TEXT_DIM },
+                    );
+                }
+                self.hits.push((
+                    Rect::new(panel.x + dx, y - 1.0 + dy, w, tall),
+                    Hit::Choice(i),
+                ));
+                y += tall;
             }
         }
         // 0325: 건너뛰기 안내는 화면 위 가장자리에(그림 장면은 그림 위 그대로).
@@ -2566,7 +2727,18 @@ impl App {
         };
         let k = (g.t / 0.2).min(1.0);
         let at = gift_card_rect();
-        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h);
+        // 다른 캐릭터 것이면(0246) 누구 가방에 갔는지 아래 한 줄. 설명이 칸보다 길면(긴 언어) 자르지 않고 카드가 아래로
+        // `GIFT_MORE_ROWS`줄까지 자란다(QA 0458 — 칸 셋에 갇혀 무기 설명 끝이 "…"로 잘렸다).
+        let owner = match g.item {
+            Card::Gear(item) => self.gift_owner(item),
+            Card::Found(_) => None,
+        };
+        let base_rows = if owner.is_some() { 2 } else { 3 };
+        let desc_w = at.w - 48.0;
+        let need = ui::wrap(ui, desc, desc_w, FONT_PX).len();
+        let rows = need.clamp(base_rows, base_rows + GIFT_MORE_ROWS);
+        let grow = (rows - base_rows) as f32 * 13.0;
+        let r = Rect::new(at.x, at.y + (1.0 - k) * 8.0, at.w, at.h + grow);
         ui.panel(r, None);
         ui.text_center(title, r.x + r.w / 2.0, r.y + 5.0, FONT_PX, ui::ACCENT);
         let icon = Rect::new(r.x + 10.0, r.y + 22.0, 22.0, 22.0);
@@ -2578,18 +2750,12 @@ impl App {
             Card::Found(f) => draw_found_icon(ui, icon, f),
         }
         ui.text(name, icon.right() + 8.0, r.y + 22.0, FONT_PX, ui::TEXT);
-        // 다른 캐릭터 것이면(0246) 설명을 두 줄로 줄이고 누구 가방에 갔는지 아래에.
-        let owner = match g.item {
-            Card::Gear(item) => self.gift_owner(item),
-            Card::Found(_) => None,
-        };
-        let rows = if owner.is_some() { 2 } else { 3 };
         if let Some(o) = owner {
             let note = fill(s.gift_elsewhere, &[&o.name()]);
             let note = ui.fit(&note, r.w - 36.0, FONT_PX);
             ui.text(&note, r.x + 10.0, r.bottom() - 15.0, FONT_PX, ui::ACCENT);
         }
-        let lines = ui::wrap_n(ui, desc, r.right() - icon.right() - 16.0, FONT_PX, rows);
+        let lines = ui::wrap_n(ui, desc, desc_w, FONT_PX, rows);
         for (i, l) in lines.iter().enumerate() {
             ui.text(
                 l,
@@ -2769,7 +2935,7 @@ mod bag_tests {
     fn gift_card_sits_in_the_middle() {
         let r = gift_card_rect();
         assert_eq!(r.x + r.w / 2.0, t::VIEW_W / 2.0);
-        assert!(r.y > 0.0 && r.bottom() < t::VIEW_H);
+        assert!(r.y > 0.0 && r.bottom() + GIFT_MORE_ROWS as f32 * 13.0 + 8.0 < t::VIEW_H);
     }
 
     /// 저장은 한 곳(0269 R31 → 0307 R43): 앱 코드에서 지금 기록을 슬롯에 쓰는 호출은 `App::write` 안 하나뿐이다.
@@ -2832,6 +2998,9 @@ mod bag_tests {
 /// 컷씬 대화창의 글 폭: 대사(초상화 오른쪽)·내레이션(가운데). 대사는 상자 안 글 칸(238)에서 "▼" 자리(12 + 틈 2)를
 /// 오른쪽에 비운다 — 꽉 찬 셋째 줄 끝과 ▼가 겹치지 않고, ▼가 상자 밖으로 나가지 않게(F3 검사, 0271).
 const SAY_TEXT_W: f32 = 234.0;
+/// 컷씬 물음의 답 판(0443): 너비의 끝(대화창 폭)과 아래 끝(대화창 이름표 위).
+const CHOICE_W: f32 = 304.0;
+const CHOICE_BOTTOM: f32 = 114.0;
 const NARRATE_TEXT_W: f32 = 280.0;
 
 /// 대사 글 전체를 대화창 폭으로 나눈 줄(장 경계와 그리기가 같이 쓴다).
@@ -2871,6 +3040,9 @@ fn page_lines(lines: &[String], d: &cutscene::Dialogue) -> Vec<(String, String)>
 fn gift_card_rect() -> Rect {
     Rect::new(56.0, 42.0, 208.0, 86.0)
 }
+
+/// 획득 창이 긴 설명에 아래로 더 자랄 수 있는 줄 수(한 줄 13px — 다 자라도 화면 안).
+const GIFT_MORE_ROWS: usize = 2;
 
 fn draw_found_icon(ui: &Ui, r: Rect, f: crate::world::Found) {
     use crate::world::Found;
