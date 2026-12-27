@@ -306,7 +306,10 @@ impl Tutorial {
     /// 맞혀야 넘어가는 단계의 과녁(허수아비·연습 다람쥐)이 없으면(부쉈거나 잡아 버렸으면) 하나 더.
     /// 허수아비는 바로 앞에, 다람쥐는 떨어진 자리에.
     fn ensure(&self, w: &mut World, kind: Kind) {
-        if w.enemies.iter().any(|e| e.kind == kind && e.alive) {
+        if w.enemies
+            .iter()
+            .any(|e| e.kind == kind && e.alive && !e.asleep)
+        {
             return;
         }
         if kind == Kind::Dummy {
@@ -319,7 +322,7 @@ impl Tutorial {
 }
 
 fn clear_kind(w: &mut World, k: Kind) {
-    for e in w.enemies.iter_mut().filter(|e| e.kind == k) {
+    for e in w.enemies.iter_mut().filter(|e| e.kind == k && !e.asleep) {
         e.alive = false;
     }
 }
@@ -523,6 +526,27 @@ mod tests {
                 .room
                 .ray_len(w.player.pos, (weapon - w.player.pos) / d, 6.0, d);
             assert!(reach >= d - 1.0, "{facing:?}: 곧게 걸어 닿는다");
+        }
+    }
+
+    #[test]
+    fn sleeping_field_chipmunks_are_not_lesson_targets() {
+        let mut w = World::field();
+        let mut tu = Tutorial::new(&mut w);
+        let count = |w: &World, asleep: bool| {
+            w.enemies
+                .iter()
+                .filter(|e| e.alive && e.kind == Kind::Chipmunk && e.asleep == asleep)
+                .count()
+        };
+        let sleeping = count(&w, true);
+        assert!(sleeping > 0);
+        for stage in [Stage::Emerge, Stage::Parry] {
+            tu.enter(stage, 0);
+            tu.update(&mut w, 0.1);
+            assert_eq!(count(&w, false), 1, "{stage:?}");
+            clear_kind(&mut w, Kind::Chipmunk);
+            assert_eq!(count(&w, true), sleeping);
         }
     }
 
