@@ -58,7 +58,9 @@ impl Pilot {
             return a;
         }
         match w.character {
-            Character::Mole => self.melee(&mut a, d, dir, threat, p.burrow_cd <= 0.0),
+            Character::Mole | Character::Kongi => {
+                self.melee(&mut a, d, dir, threat, p.burrow_cd <= 0.0)
+            }
             Character::Momo => {
                 // 멀면 달리다가 멀리뛰기 거리에서 뗀다.
                 if self.running {
@@ -97,7 +99,7 @@ impl Pilot {
         a
     }
 
-    /// 붙어서 치기(나일·모모). `burrow` = 굴파기·회피를 쓸 수 있다.
+    /// 붙어서 치기(나일·모모·콩이). `burrow` = 굴파기·회피·웅크리기를 쓸 수 있다.
     fn melee(&mut self, a: &mut Actions, d: f32, dir: Vec2, threat: bool, burrow: bool) {
         if self.dodge > 0.0 {
             // 땅속(나일): 적 쪽으로 파고들다 떼면 솟구친다.
