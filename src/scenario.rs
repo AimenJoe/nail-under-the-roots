@@ -6429,29 +6429,6 @@ mod tests {
             assert!(x.companion.is_some() == y.companion.is_some());
         }
     }
-}
-
-#[cfg(all(test, feature = "clip"))]
-mod pilot_probe {
-    use super::*;
-    #[test]
-    fn hall_autopilot_stays_in_view() {
-        for run in 0..6 {
-            let mut w = build(Scenario::Hall(crate::equipment::Character::Mole));
-            let mut p = crate::autopilot::Pilot::default();
-            for n in 0..3600 {
-                let a = p.act(&w, crate::input::Actions::default(), crate::tuning::TICK_DT);
-                w.tick(&a);
-                let d = w.adv.dungeon.as_ref().unwrap();
-                let ok = w.adv.cam.is_finite() && d.room(w.adv.current_room).is_some();
-                let inside = d.area(w.adv.current_room).contains(w.player.pos);
-                if !ok || !inside {
-                    panic!("run {run} tick {n}: cam {:?} room {:?} pos {:?} area {:?} place {:?} fade?",
-                        w.adv.cam, w.adv.current_room, w.player.pos, d.area(w.adv.current_room), w.adv.place);
-                }
-            }
-        }
-    }
 
     /// 고르는 일(0354): 부탁받은 막대에 닿으면 한 번 알리고, 언덕 호박벌이 쓰러지면 꽃 그늘(넷째 야영 자리) + 씨앗,
     /// 기록이 이긴 것을 알면 다시 지을 때 호박벌은 없고 그늘은 남는다.
@@ -6516,5 +6493,28 @@ mod pilot_probe {
         v.apply_facts();
         assert!(v.enemies.iter().all(|e| e.kind != Kind::Bumblebee));
         assert_eq!(v.shade, Some(flower));
+    }
+}
+
+#[cfg(all(test, feature = "clip"))]
+mod pilot_probe {
+    use super::*;
+    #[test]
+    fn hall_autopilot_stays_in_view() {
+        for run in 0..6 {
+            let mut w = build(Scenario::Hall(crate::equipment::Character::Mole));
+            let mut p = crate::autopilot::Pilot::default();
+            for n in 0..3600 {
+                let a = p.act(&w, crate::input::Actions::default(), crate::tuning::TICK_DT);
+                w.tick(&a);
+                let d = w.adv.dungeon.as_ref().unwrap();
+                let ok = w.adv.cam.is_finite() && d.room(w.adv.current_room).is_some();
+                let inside = d.area(w.adv.current_room).contains(w.player.pos);
+                if !ok || !inside {
+                    panic!("run {run} tick {n}: cam {:?} room {:?} pos {:?} area {:?} place {:?} fade?",
+                        w.adv.cam, w.adv.current_room, w.player.pos, d.area(w.adv.current_room), w.adv.place);
+                }
+            }
+        }
     }
 }
