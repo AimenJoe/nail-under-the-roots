@@ -888,7 +888,8 @@ impl World {
         }
         // 달리며 모으기(0215, 사장 "땅파기 모으기처럼 구구구 하는 효과"): 모모·도토가 멀리뛰기를 뛸 수 있게 되면(`RUN_MIN` 뒤)
         // 땅이 울기 시작한다 — 땅파기와 같은 소리·흙 고리, 달리는 동안 흔들림과 발밑 흙알. 뛰거나 멈추면 소리를 끊는다.
-        let ready = self.player.jump_aim().is_some_and(|(_, r, _)| r);
+        // 콩이도 같다(0491): 굴러 와 펴기가 나갈 만큼 구르면 운다.
+        let ready = self.player.run_ready();
         if ready != self.run_rumble {
             self.run_rumble = ready;
             if ready {
@@ -1189,6 +1190,16 @@ impl World {
                         9.0
                     };
                     self.juice.fx.push(ring(p, 2.0, r, 0.16, DIRT));
+                }
+                // 굴러 와 펴기(0491): 둘레를 치는 고리 + 쿵 — 모모의 멀리뛰기 밟기와 같은 무게.
+                player::Event::Slam => {
+                    let p = self.player.pos;
+                    let r = self.player.slam_radius();
+                    self.juice.audio.play(sfx::Id::WallHit);
+                    self.juice.feel.add_trauma(t::JUMP_STOMP_SHAKE);
+                    self.juice.fx.push(ring(p, 3.0, r + 3.0, 0.22, WHITE));
+                    self.juice.fx.push(ring(p, 2.0, r, 0.18, DIRT));
+                    burst(&mut self.juice.fx, p, 9, DIRT, 95.0);
                 }
                 player::Event::Roll => {
                     self.stats.drills += 1;

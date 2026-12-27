@@ -59,11 +59,16 @@ impl Player {
             self.burrow_cd = self.burrow_cd_full();
             self.start_swing(0, a.aim, false);
         } else if !a.dodge_held && rolls {
-            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 펴는 자리에서 곁을 민다(0377).
+            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 넉넉히 굴렀으면 펴는 자리 둘레를 치고(0491),
+            // 덜 굴렀으면 제자리에서 펼 때처럼 곁을 밀기만 한다(0377). 다른 둘의 "짧으면 그냥 선다"와 같은 문턱.
             self.burrow_cd = self.burrow_cd_full();
             self.state = State::Free;
             self.events.push(Event::Uncurl);
-            return Some(self.unroll_push());
+            return Some(if time >= t::RUN_MIN {
+                self.roll_slam()
+            } else {
+                self.unroll_push()
+            });
         } else if !a.dodge_held {
             if time >= t::RUN_MIN {
                 self.start_jump();
@@ -75,6 +80,12 @@ impl Player {
             self.state = State::Run { time };
         }
         None
+    }
+
+    /// 달리기·굴러 가기가 떼는 수를 낼 만큼 찼나(`RUN_MIN`): 모모·도토는 멀리뛰기, 콩이는 굴러 와 펴기(0491).
+    /// 월드가 이때부터 땅을 울린다(0215) — 세 캐릭터가 같은 신호를 쓴다.
+    pub fn run_ready(&self) -> bool {
+        matches!(self.state, State::Run { time } if time >= t::RUN_MIN)
     }
 
     /// 달리는 동안 멀리뛰기 조준(0211·0213): (내려앉을 자리까지의 벡터, 지금 떼면 뛰는가, 적에게 붙었나).

@@ -49,21 +49,48 @@ impl Player {
 
     /// 펴는 자리의 밀치기(0377): 다른 캐릭터의 회피처럼(0214 — 모모 착지·도토 도약) 피해 없이 곁의 적을 민다.
     /// 재주 펴며 밀기면 그 센 밀기(피해 1·멈칫·더 넓게)가 대신한다(모모 "발 구르기"가 밀치기를 대신하는 것과 같다).
-    /// 제자리에서 말았다 펼 때도, 굴러 가다 펼 때도(`tick_run`).
+    /// 제자리에서 말았다 펼 때, 덜 구르고 뗄 때(`tick_run`) — 넉넉히 굴렀으면 `roll_slam`.
     pub(super) fn unroll_push(&mut self) -> Strike {
         if !self.talents.curl_push() {
             self.events.push(Event::Shove);
             return self.shove_strike();
         }
+        self.push_strike(t::TAL_PUSH_RADIUS, t::TAL_PUSH_DAMAGE)
+    }
+
+    /// 굴러 와 펴기의 둘레(0491): 밀치기와 같은 둘레, 재주 펴며 밀기면 그 넓은 둘레. 월드의 고리도 이 값.
+    pub fn slam_radius(&self) -> f32 {
+        if self.talents.curl_push() {
+            t::TAL_PUSH_RADIUS
+        } else {
+            t::SHOVE_RADIUS
+        }
+    }
+
+    /// 굴러 와 펴기(0491): 공으로 `RUN_MIN` 넘게 굴러 가다 떼면 펴는 자리 둘레를 친다(`CURL_SLAM_DAMAGE`).
+    /// 구르는 동안은 맞는 몸이라(튕겨 내지 못한다) 그 값을 치르고 얻는 타 — 제자리 펴기는 피해 없는 밀치기 그대로(0214).
+    /// 재주 펴며 밀기는 둘레를 넓힌다. 피해는 재주의 밀기보다 낮아지지 않는다(재주가 손해가 되지 않게).
+    pub(super) fn roll_slam(&mut self) -> Strike {
+        let damage = if self.talents.curl_push() {
+            t::CURL_SLAM_DAMAGE.max(t::TAL_PUSH_DAMAGE)
+        } else {
+            t::CURL_SLAM_DAMAGE
+        };
+        self.events.push(Event::Slam);
+        self.push_strike(self.slam_radius(), damage)
+    }
+
+    /// 펴며 둘레를 치는 타(재주의 센 밀기·굴러 와 펴기가 같이 쓴다): 밀기·멈칫은 등딱지 튕기기의 것.
+    fn push_strike(&mut self, r: f32, damage: i32) -> Strike {
         self.swing_id += 1;
         Strike {
             id: self.swing_id,
             kind: StrikeKind::Stomp,
             shape: Shape::Circle {
                 center: self.pos,
-                r: t::TAL_PUSH_RADIUS,
+                r,
             },
-            damage: t::TAL_PUSH_DAMAGE,
+            damage,
             knockback: t::CURL_BOUNCE_KNOCK,
             stun: t::CURL_BOUNCE_STUN * 0.5,
             hitstop: 0.04,
@@ -292,7 +319,8 @@ mod tests {
         assert!(p.burrow_cd > 0.0);
     }
 
-    /// 펴는 자리의 밀치기(0377): 톡 말았다 펴도, 굴러 가다 펴도 피해 없는 밀치기(0214와 같은 타). 재주 펴며 밀기면 센 밀기.
+    /// 펴는 자리의 밀치기(0377): 톡 말았다 펴도, 덜 구르고 펴도 피해 없는 밀치기(0214와 같은 타). 재주 펴며 밀기면 센 밀기.
+    /// 넉넉히 굴렀다 펴는 쪽은 아래 시험(0491).
     #[test]
     fn uncurl_shoves_and_the_push_talent_shoves_harder() {
         let r = room();
@@ -314,7 +342,7 @@ mod tests {
         );
         assert!(p.events.contains(&Event::Shove));
 
-        // 굴러 가다 떼도.
+        // 굴러 가기에 들어서자마자 떼도(`RUN_MIN`보다 덜 굴렀다).
         let mut q = kongi();
         let roll = Actions {
             dodge_held: true,
@@ -336,6 +364,97 @@ mod tests {
         assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::TAL_PUSH_DAMAGE));
         assert!(matches!(s.shape, Shape::Circle { r, .. } if r == t::TAL_PUSH_RADIUS));
         assert!(!w.events.contains(&Event::Shove));
+    }
+
+    /// 굴러 와 펴기(0491): 공으로 `RUN_MIN` 넘게 굴러 가다 떼면 펴는 자리 둘레를 친다(피해 `CURL_SLAM_DAMAGE`).
+    /// 덜 굴렀거나 제자리에서 말았다 펴면 피해 없는 밀치기 그대로(0214 — 회피 연타가 안전한 공격이 되지 않게).
+    /// 재주 펴며 밀기는 둘레를 넓히고, 굴러 와 펴기의 피해를 깎지 않는다.
+    #[test]
+    fn rolling_then_unrolling_slams_but_a_short_roll_only_shoves() {
+        let r = room();
+        let roll = Actions {
+            dodge_held: true,
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        };
+        // 말고 → 공이 되어 `secs`만큼 구르고 → 뗀다. 펴는 틱의 타와 사건을 돌려준다.
+        let roll_for = |p: &mut Player, secs: f32| -> (Strike, Vec<Event>) {
+            p.update(&press_dodge(), &r, t::TICK_DT);
+            while !matches!(p.state, State::Run { .. }) {
+                p.update(&roll, &r, t::TICK_DT);
+            }
+            let mut rolled = 0.0;
+            while rolled < secs {
+                assert!(
+                    p.update(&roll, &r, t::TICK_DT).is_none(),
+                    "구르는 동안은 타가 없다"
+                );
+                rolled += t::TICK_DT;
+            }
+            assert_eq!(
+                p.run_ready(),
+                rolled >= t::RUN_MIN,
+                "땅이 우는 때 = 치는 때"
+            );
+            let s = p
+                .update(&Actions::default(), &r, t::TICK_DT)
+                .expect("펴는 틱에 타가 나간다");
+            assert!(matches!(p.state, State::Free) && p.burrow_cd > 0.0);
+            (s, p.events.clone())
+        };
+
+        // 넉넉히 굴렀다: 둘레를 친다.
+        for secs in [t::RUN_MIN, 0.5] {
+            let mut p = kongi();
+            let (s, ev) = roll_for(&mut p, secs);
+            assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::CURL_SLAM_DAMAGE));
+            assert!(
+                matches!(s.shape, Shape::Circle { center, r } if r == t::SHOVE_RADIUS && (center - p.pos).length() < 0.01),
+                "펴는 자리 둘레"
+            );
+            assert!(ev.contains(&Event::Slam) && ev.contains(&Event::Uncurl));
+            assert!(!ev.contains(&Event::Shove));
+            assert_eq!(p.slam_radius(), t::SHOVE_RADIUS);
+        }
+
+        // 덜 굴렀다: 밀치기만.
+        let mut p = kongi();
+        let (s, ev) = roll_for(&mut p, t::RUN_MIN * 0.5);
+        assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0));
+        assert!(ev.contains(&Event::Shove) && !ev.contains(&Event::Slam));
+
+        // 제자리에서 오래 쥐었다 펴도 밀치기만(구르지 않았다).
+        let mut p = kongi();
+        p.update(&press_dodge(), &r, t::TICK_DT);
+        let held = Actions {
+            dodge_held: true,
+            ..Default::default()
+        };
+        let mut out = None;
+        for _ in 0..400 {
+            out = p.update(&held, &r, t::TICK_DT);
+            if out.is_some() {
+                break;
+            }
+        }
+        let s = out.expect("다 버티면 편다");
+        assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0));
+        assert!(!p.events.contains(&Event::Slam));
+
+        // 재주 펴며 밀기: 굴러 와 펴기는 더 넓고, 피해는 재주의 밀기보다도 재주 없는 쪽보다도 낮지 않다.
+        let mut w = kongi();
+        w.talents.pick[crate::talents::Slot::Burrow.index()] = 2;
+        let (s, ev) = roll_for(&mut w, 0.5);
+        assert_eq!(s.kind, StrikeKind::Stomp);
+        assert!(s.damage >= t::CURL_SLAM_DAMAGE && s.damage >= t::TAL_PUSH_DAMAGE);
+        assert!(matches!(s.shape, Shape::Circle { r, .. } if r == t::TAL_PUSH_RADIUS));
+        assert!(ev.contains(&Event::Slam));
+        // 재주를 골라도 덜 구르면 제자리 펴기와 같은 센 밀기(피해 1).
+        let mut w = kongi();
+        w.talents.pick[crate::talents::Slot::Burrow.index()] = 2;
+        let (s, ev) = roll_for(&mut w, t::RUN_MIN * 0.5);
+        assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::TAL_PUSH_DAMAGE));
+        assert!(!ev.contains(&Event::Slam));
     }
 
     /// 굴러 박기: 게이지가 차면 공으로 굴러 가며 타격을 낸다. 벽에 닿으면 되비쳐 계속 구르고(스윙 번호가 바뀌어 같은 적을 다시

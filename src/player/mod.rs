@@ -201,6 +201,8 @@ pub enum Event {
     ShellBounce,
     Roll,
     RollWall,
+    /// 콩이가 굴러 와 펴며 둘레를 쳤다(0491, 둘레 `Player::slam_radius`).
+    Slam,
 }
 
 pub struct Player {
