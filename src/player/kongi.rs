@@ -27,7 +27,8 @@ impl Player {
         };
         let early = self.attack_buf > 0.0 && time > 0.1;
         // 쥔 채 방향을 넣고 있으면 공이 되어 굴러 간다(달리기 `State::Run`의 콩이 갈래 — 버티기는 제자리에서만).
-        if c.a.dodge_held && c.move_dir != Vec2::ZERO && time >= t::CURL_TIME && !early {
+        // 넘어가는 때는 톡 누른 말기(`CURL_TIME`)보다 이르다(`CURL_ROLL_START`, 0492) — 떼었거나 방향이 없으면 보지 않는다.
+        if c.a.dodge_held && c.move_dir != Vec2::ZERO && time >= t::CURL_ROLL_START && !early {
             self.state = State::Run { time: 0.0 };
             return None;
         }
@@ -290,7 +291,7 @@ mod tests {
         assert!(q.burrow_cd > cd_tap, "오래 말면 대기도 길다");
     }
 
-    /// 쥔 채 방향을 넣으면(사장 판정 2026-12-10) `CURL_TIME` 뒤 공이 되어 걷기보다 빠르게 굴러 간다 — 그동안은 튕기지 않고,
+    /// 쥔 채 방향을 넣으면(사장 판정 2026-12-10) `CURL_ROLL_START` 뒤 공이 되어 걷기보다 빠르게 굴러 간다 — 그동안은 튕기지 않고,
     /// 떼면 펴고 선다(멀리 뛰지 않는다). 제자리에서 쥐면 예전처럼 버틴다(위 시험).
     #[test]
     fn held_curl_with_a_direction_rolls_fast() {
@@ -302,7 +303,7 @@ mod tests {
             ..Default::default()
         };
         p.update(&press_dodge(), &r, t::TICK_DT);
-        for _ in 0..((t::CURL_TIME / t::TICK_DT) as usize + 2) {
+        for _ in 0..((t::CURL_ROLL_START / t::TICK_DT) as usize + 2) {
             p.update(&go, &r, t::TICK_DT);
         }
         assert!(matches!(p.state, State::Run { .. }), "{:?}", p.state);
@@ -317,6 +318,116 @@ mod tests {
         p.update(&Actions::default(), &r, t::TICK_DT);
         assert!(matches!(p.state, State::Free), "떼면 선다 {:?}", p.state);
         assert!(p.burrow_cd > 0.0);
+    }
+
+    /// 굴러 가기의 초반(0492): 넘어가는 때가 `CURL_ROLL_START`로 이른 것은 **쥔 채 방향을 넣고 있을 때만**.
+    /// 톡 누른 말기는 방향을 넣어도 `CURL_TIME`, 제자리에서 쥐고 버티기는 `CURL_HOLD_MAX` 그대로다.
+    /// 잰 값: 누른 틱부터 굴러 가기까지, 걷기를 따라잡기까지, 굴러 와 펴기를 칠 수 있기까지.
+    #[test]
+    fn roll_starts_early_only_while_held_with_a_direction() {
+        let r = room();
+        let east = vec2(1.0, 0.0);
+        let go = Actions {
+            dodge_held: true,
+            move_dir: east,
+            ..Default::default()
+        };
+        let secs = |ticks: usize| ticks as f32 * t::TICK_DT;
+
+        // 쥔 채 방향: 누른 틱 뒤 `CURL_ROLL_START`쯤에 공이 된다. 그 전까지는 튕겨 내고, 굴러 가면 맞는 몸이다.
+        let mut p = kongi();
+        p.update(&Actions { dodge: true, ..go }, &r, t::TICK_DT);
+        let mut n = 0;
+        while matches!(p.state, State::Curl { .. }) {
+            assert!(p.shell_up() && p.is_invulnerable());
+            p.update(&go, &r, t::TICK_DT);
+            n += 1;
+        }
+        assert!(matches!(p.state, State::Run { .. }), "{:?}", p.state);
+        assert!(!p.shell_up() && !p.is_invulnerable());
+        let start = secs(n);
+        assert!(
+            (start - t::CURL_ROLL_START).abs() <= t::TICK_DT * 1.5,
+            "굴러 가기까지 {start}"
+        );
+        assert!(start < t::CURL_TIME - 0.15, "톡 말기보다 이르다 {start}");
+
+        // 톡 누른 말기는 방향을 넣고 있어도 `CURL_TIME` 그대로(떼었으니 굴러 가지 않는다).
+        let walk = Actions {
+            move_dir: east,
+            ..Default::default()
+        };
+        let mut q = kongi();
+        q.update(&Actions { dodge: true, ..go }, &r, t::TICK_DT);
+        let mut m = 0;
+        while matches!(q.state, State::Curl { .. }) {
+            q.update(&walk, &r, t::TICK_DT);
+            m += 1;
+        }
+        assert!(matches!(q.state, State::Free), "{:?}", q.state);
+        assert!((secs(m) - t::CURL_TIME).abs() < 0.05, "톡 {}", secs(m));
+
+        // 제자리에서 쥐고 버티기는 `CURL_HOLD_MAX` 그대로(방향이 없으니 굴러 가지 않는다).
+        let hold = Actions {
+            dodge_held: true,
+            ..Default::default()
+        };
+        let mut h = kongi();
+        h.update(&press_dodge(), &r, t::TICK_DT);
+        let mut k = 0;
+        while matches!(h.state, State::Curl { .. }) {
+            assert!(h.shell_up());
+            h.update(&hold, &r, t::TICK_DT);
+            k += 1;
+        }
+        assert!(matches!(h.state, State::Free), "{:?}", h.state);
+        assert!(
+            (secs(k) - t::CURL_HOLD_MAX).abs() < 0.05,
+            "버티기 {}",
+            secs(k)
+        );
+
+        // 걷기를 따라잡는 때: 같은 자리에서 한쪽은 걷고 한쪽은 회피를 쥐고 굴러 간다(누른 틱부터 센다).
+        let mut walker = kongi();
+        let mut roller = kongi();
+        roller.update(&Actions { dodge: true, ..go }, &r, t::TICK_DT);
+        walker.update(&walk, &r, t::TICK_DT);
+        let mut ticks = 1;
+        while roller.pos.x < walker.pos.x {
+            roller.update(&go, &r, t::TICK_DT);
+            walker.update(&walk, &r, t::TICK_DT);
+            ticks += 1;
+            assert!(ticks < 200, "따라잡지 못한다");
+        }
+        let catch = secs(ticks);
+
+        // 칠 수 있는 때: 누른 틱부터 굴러 와 펴기가 나갈 만큼(`run_ready`) 구르기까지.
+        let mut s = kongi();
+        s.update(&Actions { dodge: true, ..go }, &r, t::TICK_DT);
+        let mut ticks = 1;
+        while !s.run_ready() {
+            s.update(&go, &r, t::TICK_DT);
+            ticks += 1;
+            assert!(ticks < 200, "칠 수 있게 되지 않는다");
+        }
+        let ready = secs(ticks);
+        let hit = s
+            .update(&Actions::default(), &r, t::TICK_DT)
+            .expect("떼는 틱에 친다");
+        assert_eq!(
+            (hit.kind, hit.damage),
+            (StrikeKind::Stomp, t::CURL_SLAM_DAMAGE)
+        );
+
+        println!(
+            "굴러 가기 {start:.3}s · 걷기를 따라잡는 때 {catch:.3}s · 칠 수 있는 때 {ready:.3}s"
+        );
+        // 0.42초였을 때 같은 시험으로 잰 값은 굴러 가기 0.43초·따라잡기 0.97초·칠 수 있기 0.65초 — 둘 다 반 초 안으로 들어왔다.
+        assert!(catch < 0.5, "따라잡는 때 {catch}");
+        assert!(
+            (ready - (t::CURL_ROLL_START + t::RUN_MIN)).abs() <= t::TICK_DT * 2.5,
+            "칠 수 있는 때 {ready}"
+        );
     }
 
     /// 펴는 자리의 밀치기(0377): 톡 말았다 펴도, 덜 구르고 펴도 피해 없는 밀치기(0214와 같은 타). 재주 펴며 밀기면 센 밀기.
