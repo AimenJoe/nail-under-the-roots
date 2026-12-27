@@ -11,6 +11,65 @@ use crate::illust::Illust;
 use crate::input::{Act, Actions};
 use crate::world::{Cue, World};
 
+mod beat;
+mod beyond;
+mod canopy;
+mod garden;
+mod hill;
+mod prologue;
+mod road;
+mod water;
+pub use beyond::{
+    bridge_end as beyond_bridge_end, bridge_head as beyond_bridge_head, caught as beyond_caught,
+    crossed as beyond_crossed, freed as beyond_freed, gather as beyond_gather,
+    gathered as beyond_gathered, home as beyond_home, home_fire as beyond_home_fire,
+    momo_chat as beyond_momo_chat, new_path as beyond_new_path, offmap as beyond_offmap,
+    pack_returned as beyond_pack_returned, pack_taken as beyond_pack_taken,
+    rope_seed as beyond_rope_seed, seeds_open as beyond_seeds_open,
+    warden_beat as beyond_warden_beat, warden_end as beyond_warden_end,
+    warden_open as beyond_warden_open,
+};
+pub use canopy::{
+    branch_found as canopy_branch_found, doto_chat as canopy_doto_chat, fall as canopy_fall,
+    hami_chat as canopy_hami_chat, home as canopy_home, kid_gift as canopy_kid_gift,
+    knot_begin as canopy_knot_begin, knot_tied as canopy_knot_tied, knots_end as canopy_knots_end,
+    knots_open as canopy_knots_open, lift_arrive as canopy_lift_arrive,
+    lift_open as canopy_lift_open, lift_top as canopy_lift_top, lift_wasps as canopy_lift_wasps,
+    magpie_bargain as canopy_magpie_bargain, magpie_chat as canopy_magpie_chat,
+    magpie_open as canopy_magpie_open, momo_chat as canopy_momo_chat,
+    pull_cheer as canopy_pull_cheer, quarrel as canopy_quarrel,
+    ring_carving as canopy_ring_carving, rings_open as canopy_rings_open,
+    susu_chat as canopy_susu_chat, upper_chat as canopy_upper_chat,
+};
+pub use garden::{
+    doto_chat as garden_doto_chat, drain_found as garden_drain_found, handover as garden_handover,
+    home as garden_home, jay_end as garden_jay_end, jay_open as garden_jay_open,
+    mantis_down as garden_mantis_down, rami_chat as garden_rami_chat,
+    seed_found as garden_seed_found, sown as garden_sown, stone as garden_stone,
+    survey_done as garden_survey_done, survey_open as garden_survey_open,
+    survey_wrong as garden_survey_wrong, tori_chat as garden_tori_chat,
+    tori_seed as garden_tori_seed, trail_open as garden_trail, yard_done as garden_yard,
+};
+pub use hill::{
+    bee_down as hill_bee_down, camp_talk as hill_camp_talk, cave_back as hill_cave_back,
+    charm_found as hill_charm_found, dudu_chat as hill_dudu_chat, herd_cheer, herd_end, herd_open,
+    herd_teach, home as hill_home, momo_first as hill_momo, path_seen as hill_path_seen,
+    paths_ask as hill_paths_ask, rami_board as hill_rami_board, rami_chat as hill_rami_chat,
+    rami_first as hill_rami, reading as hill_reading, stork_end, stork_open,
+};
+pub use prologue::{bag as prologue_bag, ridge as prologue_ridge, root_door as prologue_root_door};
+pub use road::{nail_stand, road_lamp_ask};
+pub use water::{
+    ashore as water_ashore, beaver_open as water_beaver_open, burrow_found as water_burrow_found,
+    daru_chat as water_daru_chat, dawn as water_dawn, fish_found as water_fish_found,
+    fish_seen as water_fish_seen, gate as water_gate, gate_chat as water_gate_chat,
+    home as water_home, jam as water_jam, kongi as water_kongi, miru_chat as water_miru_chat,
+    miru_first as water_miru, momo_chat as water_momo_chat, nail_step as water_nail_step,
+    night as water_night, otter_kid as water_otter_kid, pillar as water_pillar,
+    reading as water_reading, rope as water_rope, seeps as water_seeps,
+    shell_found as water_shell_found, step as water_step, washed as water_washed,
+};
+
 /// 글자가 찍히는 속도(초당 글자 수).
 const CHARS_PER_SEC: f32 = 40.0;
 /// 대화창 한 장의 줄 수. 넘는 글은 "▼" 다음 장으로 이어진다(2026-11-03 사장 "장 넘김으로").
@@ -32,6 +91,8 @@ pub fn page_ends(lines: &[String]) -> Vec<usize> {
 const START_GUARD: f32 = 1.0;
 /// 대사 한 줄이 뜨고 이 시간 안의 확인도 버린다(연타로 줄을 건너뛰지 않게).
 const LINE_GUARD: f32 = 0.3;
+/// 물음이 다 찍힌 뒤 답을 받기까지(0443): 대사를 눌러 넘기던 손이 첫 답을 그냥 고르지 않게.
+const CHOICE_GUARD: f32 = 0.4;
 
 // 초상화 칸 번호는 그림 표(`art.rs`)에(0170 R14: 캐릭터 표가 쓴다).
 pub use crate::art::{Face, Portrait};
@@ -433,6 +494,9 @@ pub enum Step {
     /// 첫 사용처는 2단계 보스 처치 컷씬(docs/decisions/0012). 그때까지 쓰는 스크립트가 없다.
     #[allow(dead_code)]
     Give(usize),
+    /// 장신구를 준다(equipment::CHARMS 번호) — 2장 주인이 물러난 뒤 남기는 것(0412). 앱이 가방에 넣고 획득 창을 띄운다.
+    /// 가졌는지는 기록의 함수(`journal::has_charm`)라 여기서는 창만.
+    GiveCharm(usize),
     Show {
         actor: usize,
         at: Vec2,
@@ -458,6 +522,11 @@ pub enum Step {
         radius: f32,
         secs: f32,
     },
+    /// 밤(0364): `secs` 동안 `World::night`를 `to`(0 = 낮, 1 = 밤)까지. 장면이 끝나면 들판 틱이 기록의 밤(`lore::night_at`)으로 이어 옮긴다.
+    Night {
+        to: f32,
+        secs: f32,
+    },
     /// 음악을 내린다/올린다(0159). 내린 동안은 보스 곡도 아직.
     Hush(bool),
     /// 월드 이펙트 묶음(0159)을 `at`에.
@@ -476,6 +545,18 @@ pub enum Step {
     Illust(Option<Illust>),
     /// 내레이션: 이름·초상화 없이 아래에 글만. 넘기기는 대화와 같다.
     Narrate(Tr),
+    /// 어둠 띠 없는 내레이션(0487): 글만(테두리로 읽힌다) — 카메라가 화면 아래쪽의 무엇을 보여 주는 줄에. 보통 내레이션의
+    /// 아래 어둠은 화면 아래 3분의 1을 덮어, C-7의 먼 둥근 터가 그 밑에 묻혔다.
+    NarrateBare(Tr),
+    /// 물음과 답(0443, `docs/chapter-2/endings.md` 3): 말하는 이의 대화창에 물음이 다 찍히면 그 위에 답 줄 — 위아래 + 확인
+    /// (터치는 줄을 짚는다). 고른 답의 스텝이 바로 뒤에 끼어들고, 고른 번호는 `Cutscene::chosen`으로 앱이 읽는다(월드는 기록을 모른다).
+    /// 건너뛰기는 여기서 멈춘다 — 답은 플레이어가 고른다.
+    Choose {
+        actor: usize,
+        face: Face,
+        ask: Tr,
+        answers: Vec<(Tr, Vec<Step>)>,
+    },
 }
 
 pub struct Cutscene {
@@ -503,9 +584,32 @@ pub struct Cutscene {
     /// 팬·어둠의 출발값.
     pan_from: Vec2,
     gloom_from: f32,
+    /// 밤의 출발값(0364).
+    night_from: f32,
     /// 빛이 떠나는 자리·반지름(0190): 새 자리로 미끄러지듯 옮긴다(한 번에 뛰면 어색했다, 사장).
     gloom_at0: Vec2,
     gloom_r0: f32,
+    /// 물음(`Step::Choose`): 답 줄의 커서, 물음이 다 찍힌 뒤 흐른 시간(눌러 넘기던 손이 바로 답을 고르지 않게), 고른 답.
+    cursor: usize,
+    choice_wait: f32,
+    chosen: Option<u8>,
+    /// 고른 답을 앱이 어디에 적나(0454).
+    ask: Ask,
+    /// 답 판 맨 위의 한 줄(0472: 등불 값과 가진 반딧불).
+    pub note: Option<String>,
+}
+
+/// 물음(`Step::Choose`)의 답을 앱이 어디에 적나(0454): 맺음의 대답(E-2, 0443) · 윗마을 아이에게 보여 준 것.
+/// 월드·장면은 기록을 모르니 장면은 꼬리표만 단다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ask {
+    #[default]
+    Ending,
+    KidGift,
+    /// 줄에 걸린 씨앗(0464): 줄 끝 번호 — 답은 `errands::SEED_ANSWERS` 차례.
+    RopeSeed(u8),
+    /// 2장 사람의 등불(0472, `road_lamps::ALL` 번호): 첫 답이 "나눠 준다".
+    RoadLamp(u8),
 }
 
 /// 렌더용: 지금 열린 대화창.
@@ -521,6 +625,8 @@ pub struct Dialogue {
     pub complete: bool,
     /// 내레이션(이름표·초상화 없음).
     pub narration: bool,
+    /// 내레이션의 아래 어둠 띠를 그리지 않는다(`Step::NarrateBare`).
+    pub bare: bool,
     /// 지금 장(0부터, `LINES_PER_PAGE`줄씩). 다음 장이 있어도 다 찍히면 같은 ▼(누르면 다음 장).
     pub page: usize,
 }
@@ -548,13 +654,64 @@ impl Cutscene {
             fresh: true,
             pan_from: Vec2::ZERO,
             gloom_from: 0.0,
+            night_from: 0.0,
             gloom_at0: Vec2::ZERO,
             gloom_r0: 0.0,
+            cursor: 0,
+            choice_wait: 0.0,
+            chosen: None,
+            ask: Ask::Ending,
+            note: None,
         }
+    }
+
+    /// 물음의 쓰임새를 단다(기본은 맺음의 대답).
+    pub(crate) fn asking(mut self, ask: Ask) -> Self {
+        self.ask = ask;
+        self
+    }
+
+    pub fn ask(&self) -> Ask {
+        self.ask
+    }
+
+    /// 짠 장면 끝에 걸음을 더 붙인다(배우를 장면 뒤에 고친 다음 — `hill::momo_first`).
+    pub(crate) fn push_steps(&mut self, steps: impl IntoIterator<Item = Step>) {
+        self.steps.extend(steps);
     }
 
     pub fn is_done(&self) -> bool {
         self.done
+    }
+
+    /// 고른 답(`Step::Choose`, 0443) — 고르기 전이면 `None`. 한 장면에 물음은 하나.
+    pub fn chosen(&self) -> Option<u8> {
+        self.chosen
+    }
+
+    /// 지금 열린 답 줄(물음이 다 찍힌 뒤): 답 글과 커서.
+    pub fn choice(&self) -> Option<(Vec<&'static str>, usize)> {
+        let Step::Choose { ask, answers, .. } = self.steps.get(self.idx)? else {
+            return None;
+        };
+        let (_, end, _) = self.page_bounds(i18n::tr(*ask).chars().count());
+        if (self.shown as usize) < end {
+            return None;
+        }
+        Some((
+            answers.iter().map(|(t, _)| i18n::tr(*t)).collect(),
+            self.cursor,
+        ))
+    }
+
+    /// 손가락이 답 줄을 짚었다: 커서를 거기로(고르기는 같은 프레임의 확인으로).
+    pub fn point_choice(&mut self, i: usize) {
+        if let Some(Step::Choose { answers, .. }) = self.steps.get(self.idx) {
+            if i < answers.len() {
+                self.cursor = i;
+                self.choice_wait = self.choice_wait.max(CHOICE_GUARD);
+            }
+        }
     }
 
     /// 지금 대사의 장 경계(`page_ends`). 그리는 쪽이 매 프레임 알려 준다(같은 글·같은 언어면 같은 값).
@@ -581,6 +738,8 @@ impl Cutscene {
     fn reset_text(&mut self) {
         self.t = 0.0;
         self.shown = 0.0;
+        self.cursor = 0;
+        self.choice_wait = 0.0;
         self.page = 0;
         self.page_ends.clear();
         self.fresh = true;
@@ -631,7 +790,7 @@ impl Cutscene {
         self.illust_t += dt;
         let advance = match step {
             Step::Say { text, arg, .. } => self.type_text(&say_text(text, arg), a, dt),
-            Step::Narrate(text) => self.type_text(i18n::tr(text), a, dt),
+            Step::Narrate(text) | Step::NarrateBare(text) => self.type_text(i18n::tr(text), a, dt),
             Step::Illust(il) => {
                 self.illust = il;
                 self.illust_t = 0.0;
@@ -659,6 +818,10 @@ impl Cutscene {
             Step::Checkpoint => true,
             Step::Give(i) => {
                 w.inv.gifts.push(crate::world::Gift::Weapon(i));
+                true
+            }
+            Step::GiveCharm(i) => {
+                w.inv.gifts.push(crate::world::Gift::Charm(i));
                 true
             }
             Step::Show { actor, at } => {
@@ -728,6 +891,14 @@ impl Cutscene {
                 };
                 p >= 1.0
             }
+            Step::Night { to, secs } => {
+                if fresh {
+                    self.night_from = w.night;
+                }
+                let p = (self.t / secs.max(0.01)).min(1.0);
+                w.night = self.night_from + (to - self.night_from) * p;
+                p >= 1.0
+            }
             Step::Hush(on) => {
                 w.juice.hush = on;
                 true
@@ -739,6 +910,43 @@ impl Cutscene {
             Step::Card { name, sub, secs } => {
                 w.juice.boss_card = Some((name, sub, secs));
                 true
+            }
+            Step::Choose {
+                ask, ref answers, ..
+            } => {
+                let text = i18n::tr(ask);
+                let (_, end, _) = self.page_bounds(text.chars().count());
+                if self.shown < end as f32 {
+                    self.type_text(text, a, dt);
+                    false
+                } else {
+                    // 가드는 "누르지 않은 시간"을 센다 — 대사를 넘기던 연타가 가드 동안 이어지면 처음부터 다시(QA 0446).
+                    if (a.confirm || a.attack) && self.choice_wait < CHOICE_GUARD {
+                        self.choice_wait = 0.0;
+                    } else {
+                        self.choice_wait += dt;
+                    }
+                    let n = answers.len();
+                    if a.up && self.cursor > 0 {
+                        self.cursor -= 1;
+                        w.juice.audio.play(crate::sfx::Id::UiMove);
+                    }
+                    if a.down && self.cursor + 1 < n {
+                        self.cursor += 1;
+                        w.juice.audio.play(crate::sfx::Id::UiMove);
+                    }
+                    if (a.confirm || a.attack) && self.choice_wait >= CHOICE_GUARD && n > 0 {
+                        let pick = self.cursor.min(n - 1);
+                        let branch = answers[pick].1.clone();
+                        let at = self.idx + 1;
+                        self.steps.splice(at..at, branch);
+                        self.chosen = Some(pick as u8);
+                        w.juice.audio.play(crate::sfx::Id::UiConfirm);
+                        true
+                    } else {
+                        false
+                    }
+                }
             }
         };
         let walked_from = match step {
@@ -798,11 +1006,26 @@ impl Cutscene {
     }
 
     fn finish_fast(&mut self, w: &mut World) {
+        // 이미 물음에 서 있으면 물음 글만 다 찍는다 — 글을 처음부터·커서를 첫 답으로 돌리지 않는다(QA 0446).
+        if let Some(Step::Choose { ask, .. }) = self.steps.get(self.idx) {
+            let total = i18n::tr(*ask).chars().count();
+            let (_, end, _) = self.page_bounds(total);
+            self.shown = self.shown.max(end as f32);
+            return;
+        }
         // 다음 멈춤 자리(Checkpoint)까지만, 없으면 끝까지. 멈춤 자리가 있으면 거기서 다시 재생한다.
+        // 물음(`Step::Choose`)에서도 멈춘다 — 물음 앞까지만 건너뛰고 답은 플레이어가 고른다.
         let stop = self.steps[self.idx..]
             .iter()
-            .position(|s| matches!(s, Step::Checkpoint));
-        let end = stop.map_or(self.steps.len(), |k| self.idx + k + 1);
+            .position(|s| matches!(s, Step::Checkpoint | Step::Choose { .. }));
+        let end = stop.map_or(self.steps.len(), |k| {
+            let at = self.idx + k;
+            if matches!(self.steps[at], Step::Choose { .. }) {
+                at
+            } else {
+                at + 1
+            }
+        });
         let rest: Vec<Step> = self.steps.drain(self.idx..end).collect();
         if stop.is_some() {
             self.reset_text();
@@ -817,6 +1040,7 @@ impl Cutscene {
                 }
                 Step::Hide { actor } => self.actors[actor].visible = false,
                 Step::Give(i) => w.inv.gifts.push(crate::world::Gift::Weapon(i)),
+                Step::GiveCharm(i) => w.inv.gifts.push(crate::world::Gift::Charm(i)),
                 Step::Fade { to_clear, .. } => self.fade = if to_clear { 0.0 } else { 1.0 },
                 Step::Illust(il) => self.illust = il,
                 // 장치(0159)는 끝값만: 카메라는 잡아 둔 자리(또는 플레이어)로, 어둠은 그 값으로, 음악은 그대로.
@@ -837,12 +1061,49 @@ impl Cutscene {
                         radius,
                     };
                 }
+                Step::Night { to, .. } => w.night = to,
                 Step::Hush(on) => w.juice.hush = on,
                 // 남는 것(0164): 건너뛰어도 길의 시든 꽃잎은 둔다(이펙트는 없이). 선 자리(`Leave`)는 흩날리기뿐이라 없다(0194).
                 Step::Cue {
                     cue: Cue::Trail,
                     at,
                 } => w.story.add_petal(at),
+                // 건너뛰어도 뿌리 문은 열린다(0336) — 기록은 이미 열려 있다.
+                Step::Cue {
+                    cue: Cue::RootOpen, ..
+                } => w.open_root_door(),
+                // 판자(0351)는 마지막 값으로 — 건너뛰어도 판자는 선다.
+                Step::Cue {
+                    cue: Cue::Board(up),
+                    ..
+                } => w.board_down = !up,
+                // 배에 오르기·내리기(0365·0366)도 건너뛰면 한다 — 안 그러면 장면 끝의 자리에 남아 버튼으로 다시 타야 했다.
+                Step::Cue { cue: Cue::Boat, .. } => w.take_boat(),
+                Step::Cue { cue: Cue::Lift, .. } => w.take_lift(),
+                Step::Cue {
+                    cue: Cue::Climb, ..
+                } => w.climb_weir(),
+                // 물문(0374)도 건너뛰면 난 채로 — 못가는 바로 빠진다.
+                Step::Cue { cue: Cue::Gate, .. } => w.open_gate(true),
+                // 정원 돌담의 틈(0462)도 건너뛰면 트인 채 — 기록은 이미 적혔다.
+                Step::Cue {
+                    cue: Cue::WallGap, ..
+                } => w.open_wall_gap(),
+                // 등불(0472)도 건너뛰면 켜진 채 — 답은 이미 골랐다.
+                Step::Cue {
+                    cue: Cue::RoadLamp, ..
+                } => w.light_road_lamp(),
+                // 건너뛰어도 남아야 하는 것(QA 0440 뒤): 풀린 할배는 다리 한끝에 앉고, 둥지의 번쩍은 `quarrel`을 끝내고,
+                // 물벽은 나루로 쓸어 간다 — 안 그러면 할배가 가운데 섬에 남고, `quarrel`이 영영 안 끝나고, 걸린 가지를 다시 읽어야 했다.
+                Step::Cue {
+                    cue: Cue::WardenSeat,
+                    ..
+                } => w.seat_warden(),
+                Step::Cue {
+                    cue: Cue::NestGlint,
+                    ..
+                } => w.nest_seen(),
+                Step::Cue { cue: Cue::Wash, .. } => w.wash_away(),
                 _ => {}
             }
         }
@@ -873,10 +1134,11 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: shown >= end,
                     narration: false,
+                    bare: false,
                     page: self.page,
                 })
             }
-            Step::Narrate(text) => {
+            Step::Narrate(text) | Step::NarrateBare(text) => {
                 let text = i18n::tr(*text).to_string();
                 let (_, end, _) = self.page_bounds(text.chars().count());
                 let shown = (self.shown as usize).min(end);
@@ -888,6 +1150,27 @@ impl Cutscene {
                     shown_chars: shown,
                     complete: shown >= end,
                     narration: true,
+                    bare: matches!(self.steps.get(self.idx), Some(Step::NarrateBare(_))),
+                    page: self.page,
+                })
+            }
+            // 물음은 말하는 이의 대화창 — ▼ 대신 답 줄(`choice`)이 뜬다.
+            Step::Choose {
+                actor, face, ask, ..
+            } => {
+                let text = i18n::tr(*ask).to_string();
+                let (_, end, _) = self.page_bounds(text.chars().count());
+                let shown = (self.shown as usize).min(end);
+                let a = &self.actors[*actor];
+                Some(Dialogue {
+                    name: a.name,
+                    color: a.color,
+                    portrait: a.portrait.map(|p| p.frame(*face)),
+                    text,
+                    shown_chars: shown,
+                    complete: false,
+                    narration: false,
+                    bare: false,
                     page: self.page,
                 })
             }
@@ -993,6 +1276,29 @@ pub enum Speaker {
     MumuTainted,
     /// 마을에 남은 Naïl(다른 캐릭터로 걸을 때의 이웃, 0249). `Nail`은 늘 이번 런의 플레이어다.
     NailHome,
+    /// 라미(2장 언덕의 원정대 들쥐, 0342). 몸은 월드가 그린다(`World::folk_here`), 초상화 칸 43~46.
+    Rami,
+    /// 둥지 어귀의 갇힌 무리 가운데 작은 들쥐(H-4, 0347). 초상화·그림은 아직 없다(색 네모 — 몸은 지킬 것의 그림).
+    Pup,
+    /// 미루(2장 물가 숲의 나루지기 수달, M5). 몸은 월드가 그린다(`World::folk_here`), 초상화 칸 51~54.
+    Miru,
+    /// 다루(2장 물가 숲의 둑 목수 비버, M5-2). 몸은 월드가 그린다(둑 위 — `World::folk_here`).
+    Daru,
+    /// 하미(2장 수관 마을의 바구니지기 하늘다람쥐, M6 C-1 — 0384). 몸은 월드가 그린다, 초상화는 아직 없다(색 네모).
+    Hami,
+    /// 까치 내외(2장 수관 마을의 주인, C-4·C-5 — 0410): 몸은 월드의 적이 선다(꼭대기 둥지 양옆), 초상화 칸 63~65·66~68.
+    Mari,
+    Mori,
+    /// 토리(2장 잊힌 정원의 주인 어치, G-3·G-4 — 0423): 몸은 월드의 적이 선다(참나무 밑·가지 위), 초상화는 아직 없다(색 네모).
+    Tori,
+    /// 윗마을 사람(C-2, 0406 — `lore::Folk::Upper`와 같은 번호): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
+    Upper(u8),
+    /// 조청 할배(2장 바람 너머의 주인, B-4~B-6 — 0437): 몸은 월드의 적이 선다(가운데 섬), 초상화는 아직 없다(색 네모).
+    Warden,
+    /// 줄에 걸려 있던 여행자(B-2, 0433 — 0 겨울잠쥐·1 고슴도치·2 들쥐): 몸은 월드가 그린다(고치·코드 그림 대역), 초상화는 없다(색 네모).
+    Traveler(u8),
+    /// 아랫마을의 수달 아이(0448 — 물가 숲의 고르는 일): 몸은 월드가 그린다(대역), 초상화는 없다(색 네모).
+    OtterKid,
 }
 
 fn speaker_actor(w: &World, who: Speaker) -> Actor {
@@ -1042,6 +1348,29 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
             pos: w.player.pos,
             ..story_actor("???", MUMU_SKIN)
         },
+        Speaker::Rami => hidden(i18n::s().name_rami, Portrait::RAMI, RAMI_FUR),
+        Speaker::Pup => hidden(i18n::s().name_pup, Portrait::PUP, RAMI_FUR),
+        Speaker::Miru => hidden(i18n::s().name_miru, Portrait::MIRU, MIRU_FUR),
+        Speaker::Daru => hidden(i18n::s().name_daru, Portrait::DARU, DARU_FUR),
+        Speaker::Hami => hidden(i18n::s().name_hami, Portrait::HAMI, HAMI_FUR),
+        Speaker::Mari => hidden(i18n::s().name_mari, Portrait::MARI, MAGPIE_INK),
+        Speaker::Mori => hidden(i18n::s().name_mori, Portrait::MORI, MAGPIE_INK),
+        Speaker::Tori => hidden(i18n::s().name_tori, Portrait::TORI, JAY_BUFF),
+        Speaker::Warden => hidden(i18n::s().name_warden, Portrait::WARDEN, WARDEN_AMBER),
+        Speaker::Traveler(k) => {
+            story_actor(i18n::s().name_traveler, crate::render::traveler_fur(k))
+        }
+        Speaker::OtterKid => story_actor(i18n::s().name_otter_kid, crate::render::otter_kid_fur()),
+        Speaker::Upper(k) => {
+            let s = i18n::s();
+            let name = match k {
+                crate::lore::UPPER_FIX => s.name_upper_fix,
+                crate::lore::UPPER_CUT => s.name_upper_cut,
+                crate::lore::UPPER_PATH => s.name_upper_path,
+                _ => s.name_upper_kid,
+            };
+            story_actor(name, crate::render::upper_fur(k))
+        }
         Speaker::NailHome => {
             let mole = crate::equipment::Character::Mole;
             Actor {
@@ -1051,6 +1380,25 @@ fn speaker_actor(w: &World, who: Speaker) -> Actor {
         }
     }
 }
+
+/// 조청 할배의 빛(이름표·말풍선 테두리, 0437): 오래 묵은 조청 같은 짙은 호박색.
+const WARDEN_AMBER: Color = Color::new(0.66, 0.42, 0.18, 1.0);
+
+/// 라미의 털빛(이름표·말풍선 테두리, 0342): 볕에 그은 들쥐의 밝은 갈색.
+const RAMI_FUR: Color = Color::new(0.78, 0.58, 0.40, 1.0);
+
+/// 미루의 털빛(이름표·말풍선 테두리, M5): 윤기 나는 밤색 수달 털.
+const MIRU_FUR: Color = Color::new(0.60, 0.40, 0.26, 1.0);
+
+/// 다루의 털빛(이름표·말풍선 테두리, M5-2): 젖은 진갈색 비버 털.
+const DARU_FUR: Color = Color::new(0.50, 0.33, 0.20, 1.0);
+
+/// 하미의 털빛(이름표·말풍선 테두리, M6): 잿빛 하늘다람쥐 등털.
+const HAMI_FUR: Color = Color::new(0.62, 0.60, 0.56, 1.0);
+/// 까치 내외의 깃(초상화가 없을 때의 색 네모 — 검푸른 깃).
+const MAGPIE_INK: Color = Color::new(0.16, 0.20, 0.30, 1.0);
+/// 어치의 몸빛(분홍 섞인 담갈색) — 초상화가 오기 전 대화창의 색 네모.
+const JAY_BUFF: Color = Color::new(0.84, 0.64, 0.54, 1.0);
 
 /// 무무의 살빛(이름표·말풍선 테두리, 0275 P5): 동굴도롱뇽의 옅은 분홍.
 const MUMU_SKIN: Color = Color::new(0.86, 0.72, 0.74, 1.0);
@@ -2665,4 +3013,271 @@ pub fn story_preview(w: &World) -> Cutscene {
     steps.extend(half_ending_steps());
     steps.extend(true_ending_steps(true));
     Cutscene::new(story_actors(w), steps)
+}
+
+#[cfg(test)]
+mod owner_charm_tests {
+    use super::*;
+
+    fn charms_given(c: &Cutscene) -> Vec<usize> {
+        c.steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::GiveCharm(i) => Some(*i),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// 윗마을 아이의 부탁(0454): 물음의 답은 보여 줄 수 있는 것과 같은 수·같은 차례, 장면은 아이 꼬리표를 단다
+    /// (맺음의 대답으로 적히지 않게). 다툼 뒤 아이에게 말을 걸면 이 장면, 보여 준 뒤엔 한마디.
+    #[test]
+    fn the_upper_kid_scene_asks_with_one_answer_per_gift() {
+        use crate::lore::{meet, Folk, Lore, Meet, UPPER_KID};
+        let mut p = crate::profile::Profile::default();
+        for id in ["stork", "beaver", "fall", "quarrel"] {
+            let v = crate::ventures::get(id).unwrap();
+            crate::ventures::start(&mut p, v);
+            crate::ventures::finish(&mut p, v);
+        }
+        let mut w = World::wild(crate::wild::BOUGHS, Some('P'));
+        w.adv.lore = Lore::of(&p);
+        let kid = Folk::Upper(UPPER_KID);
+        let site = Some(crate::atlas::CANOPY);
+        assert_eq!(meet(kid, site, &w.adv.lore), Meet::KidGift);
+        let c = canopy::kid_gift(&w);
+        assert_eq!(c.ask(), Ask::KidGift);
+        let answers = c
+            .steps
+            .iter()
+            .find_map(|st| match st {
+                Step::Choose { answers, .. } => Some(answers.len()),
+                _ => None,
+            })
+            .expect("물음이 있다");
+        assert_eq!(answers, crate::errands::kid_gifts(&w.adv.lore).len());
+        assert_eq!(canopy::upper_chat(&w, UPPER_KID).ask(), Ask::Ending);
+        let l = w.adv.lore;
+        assert!(crate::errands::show_kid(&mut p, &l, 2));
+        w.adv.lore = Lore::of(&p);
+        assert_eq!(meet(kid, site, &w.adv.lore), Meet::UpperChat(UPPER_KID));
+        assert_eq!(
+            w.kid_picture().map(|(g, _)| g),
+            Some(crate::errands::KidGift::Map)
+        );
+    }
+
+    /// 줄에 걸린 씨앗들(0464): 씨앗마다 물음 하나에 답 여섯(다섯 곳 + 모르는 곳, `SEED_ANSWERS` 차례), 장면은 씨앗 꼬리표를 단다
+    /// (맺음의 대답으로 적히지 않게). 앱이 적는 쪽은 맞는 답만 비트를 켠다.
+    #[test]
+    fn each_rope_seed_asks_six_places() {
+        use crate::errands::{seeds_bits, sort_seed, SEED_ANSWERS, SEED_COUNT, SEED_FROM};
+        let w = World::wild(crate::wild::CLIMB, Some('2'));
+        for i in 0..SEED_COUNT {
+            let c = beyond::rope_seed(&w, i);
+            assert_eq!(c.ask(), Ask::RopeSeed(i as u8));
+            let n = c
+                .steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Choose { answers, .. } => Some(answers.len()),
+                    _ => None,
+                })
+                .expect("물음이 있다");
+            assert_eq!(n, SEED_ANSWERS.len());
+        }
+        let mut p = crate::profile::Profile::default();
+        let right = SEED_ANSWERS
+            .iter()
+            .position(|a| *a == SEED_FROM[3])
+            .unwrap();
+        assert!(!sort_seed(
+            &mut p,
+            3,
+            ((right + 1) % SEED_ANSWERS.len()) as u8
+        ));
+        assert_eq!(seeds_bits(&p), 0);
+        assert!(sort_seed(&mut p, 3, right as u8));
+        assert_eq!(seeds_bits(&p), 1 << 3);
+    }
+
+    /// 주인이 물러난 뒤의 장면(0412)이 그 주인의 장신구 하나를 건넨다 — 표(`OWNER_CHARMS`)와 같은 짝.
+    #[test]
+    fn keeper_end_scenes_hand_over_their_charm() {
+        use crate::equipment::{
+            BEAVER_TOOTH, JAY_FEATHER, MAGPIE_RING, OWNER_CHARMS, ROPE_SKEIN, STORK_FEATHER,
+        };
+        let w = World::wild(crate::wild::BOUGHS, Some('1'));
+        for (id, c) in [
+            ("stork", hill::stork_end(&w)),
+            ("beaver", water::gate(&w)),
+            ("magpie", canopy::magpie_bargain(&w)),
+            ("jay", garden::jay_end(&w)),
+            ("warden", beyond::warden_end(&w)),
+        ] {
+            let want = OWNER_CHARMS.iter().find(|(v, _)| *v == id).unwrap().1;
+            assert_eq!(charms_given(&c), vec![want], "{id}");
+        }
+        assert_eq!(
+            [
+                STORK_FEATHER,
+                BEAVER_TOOTH,
+                MAGPIE_RING,
+                JAY_FEATHER,
+                ROPE_SKEIN
+            ],
+            OWNER_CHARMS.map(|(_, c)| c)
+        );
+    }
+}
+
+#[cfg(test)]
+mod choose_tests {
+    use super::*;
+
+    fn says(steps: &[Step]) -> Vec<&'static str> {
+        steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Say { text, .. } => Some(i18n::tr(*text)),
+                Step::Narrate(text) => Some(i18n::tr(*text)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// 물음(0443): 건너뛰기는 물음 앞에서 멈추고, 답 줄은 물음이 다 찍힌 뒤에 — 아래로 둘 내려 고르면 그 갈래가 이어지고
+    /// 고른 번호가 남는다. 다른 갈래는 나오지 않는다.
+    #[test]
+    fn choosing_splices_the_picked_branch_and_skip_stops_at_the_question() {
+        let mut w = World::village(crate::village::State::default());
+        let mut c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        assert!(!c.is_done(), "물음에서 멈춘다");
+        assert!(matches!(c.steps[c.idx], Step::Choose { .. }));
+        assert_eq!(c.chosen(), None);
+        // 물음이 다 찍히기 전엔 답 줄이 없다.
+        assert!(c.choice().is_none());
+        let idle = Actions::default();
+        for _ in 0..600 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+            if c.choice().is_some() {
+                break;
+            }
+        }
+        let (answers, cursor) = c.choice().expect("답 줄");
+        assert_eq!(answers.len(), 3);
+        assert_eq!(cursor, 0);
+        let down = Actions {
+            down: true,
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            c.update(&down, 1.0 / 60.0, &mut w);
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        assert_eq!(c.choice().unwrap().1, 2);
+        for _ in 0..60 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        let ok = Actions {
+            confirm: true,
+            ..Default::default()
+        };
+        c.update(&ok, 1.0 / 60.0, &mut w);
+        assert_eq!(c.chosen(), Some(2));
+        let s = i18n::s();
+        let rest = says(&c.steps[c.idx..]);
+        assert!(
+            rest.contains(&s.home2_3a) && rest.contains(&s.home2_e3),
+            "셋째 갈래"
+        );
+        assert!(rest.contains(&s.home2_n4), "세 답이 다 지나는 꽃씨");
+        assert!(!rest.contains(&s.home2_1a) && !rest.contains(&s.home2_e2));
+        // 고른 뒤엔 건너뛰기가 끝까지 간다.
+        for _ in 0..10 {
+            c.update(&skip, 1.0 / 60.0, &mut w);
+        }
+        assert!(c.is_done());
+        assert_eq!(c.chosen(), Some(2));
+    }
+
+    /// QA 0446: 대사를 넘기던 연타가 답 판까지 이어져도 첫 답이 저절로 골라지지 않는다(가드는 누르지 않은 시간을 센다),
+    /// 물음에서 다시 건너뛰기를 눌러도 커서가 첫 답으로 돌아가지 않는다.
+    #[test]
+    fn mashing_through_the_lines_never_picks_an_answer() {
+        let mut w = World::village(crate::village::State::default());
+        let mut c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
+        let skip = Actions {
+            cancel: true,
+            ..Default::default()
+        };
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        let ok = Actions {
+            confirm: true,
+            ..Default::default()
+        };
+        let idle = Actions::default();
+        // 다섯 틱마다 한 번씩 3초 동안 연타.
+        for i in 0..180 {
+            c.update(if i % 5 == 0 { &ok } else { &idle }, 1.0 / 60.0, &mut w);
+        }
+        assert!(c.choice().is_some(), "답 판이 떠 있다");
+        assert_eq!(c.chosen(), None, "연타로는 고르지 않는다");
+        let down = Actions {
+            down: true,
+            ..Default::default()
+        };
+        c.update(&down, 1.0 / 60.0, &mut w);
+        c.update(&skip, 1.0 / 60.0, &mut w);
+        assert_eq!(
+            c.choice().map(|(_, k)| k),
+            Some(1),
+            "건너뛰기가 커서를 되돌리지 않는다"
+        );
+        for _ in 0..40 {
+            c.update(&idle, 1.0 / 60.0, &mut w);
+        }
+        c.update(&ok, 1.0 / 60.0, &mut w);
+        assert_eq!(c.chosen(), Some(1), "가드가 지나면 고른다");
+    }
+
+    /// 세 답 모두 한마디 뒤 같은 꽃씨 장면을 지나 제 끝 그림 자리로 — 포포는 셋 다 기뻐한다(endings.md 3, A14).
+    #[test]
+    fn every_answer_reaches_the_seed_and_its_own_end() {
+        let w = World::village(crate::village::State::default());
+        let c = beyond::home_fire(
+            &w,
+            &crate::endings::Epilogue::of(&crate::profile::Profile::default()),
+        );
+        let s = i18n::s();
+        let Some(Step::Choose { answers, .. }) =
+            c.steps.iter().find(|st| matches!(st, Step::Choose { .. }))
+        else {
+            panic!("물음");
+        };
+        let ends = [s.home2_e1, s.home2_e2, s.home2_e3];
+        for (k, (_, branch)) in answers.iter().enumerate() {
+            let lines = says(branch);
+            assert!(
+                lines.contains(&s.home2_n2) && lines.contains(&s.home2_d),
+                "{k}"
+            );
+            assert_eq!(lines.last(), Some(&ends[k]), "{k}");
+            let popo_sad = branch.iter().any(|st| {
+                matches!(st, Step::Say { actor, face, .. } if c.actors[*actor].name == s.popo_name && *face == Face::Worried)
+            });
+            assert!(!popo_sad, "{k}");
+        }
+    }
 }

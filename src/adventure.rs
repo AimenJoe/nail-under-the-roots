@@ -41,6 +41,9 @@ pub enum Place {
     Village,
     /// 가장 깊은 곳(0162): 할매와 매듭 셋의 한 방. 콩이를 이기고 출구를 밟으면 온다.
     Deep,
+    /// 2장의 들판(`docs/chapter-2/plan.md` M2 — 지금은 개발 메뉴 "2장 시험" 줄만): 큰 나무 그늘 밖, 손으로 짠 지도 한 장.
+    /// 카메라는 지도 안에서 플레이어를 따른다.
+    Wild,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -55,6 +58,13 @@ pub enum Transition {
     EnterDeep,
     /// 엔딩 뒤 가장 깊은 곳에서 마을로 올라온다(0204). 장소는 이미 마을이라 바꾸지 않고, 단면이 거꾸로 흐른다.
     Ascend,
+    /// 2장: 걸어서 이웃한 곳으로(마을 뿌리 문 ↔ 길머리 ↔ 들판, `adv.way`). 땅 위끼리라 그냥 어두워졌다 밝아진다.
+    Way,
+    /// 2장: 들판의 굴 어귀에서 굴로(0355). 들판 바로 아래라 단면 없이 어두워졌다 밝아진다.
+    EnterCave,
+    /// 2장 수관 마을(0384): 층 사이 길목(`adv.way`)을 오르내린다 — 검정 대신 줄기 속 단면이 흐른다.
+    /// 위로 `1`, 아래로 `-1`, 허공으로 떨어지기 `-2`(잎 사이로 빠르게).
+    Climb(i8),
 }
 
 impl Transition {
@@ -75,6 +85,8 @@ impl Transition {
     pub fn half(self) -> f32 {
         if self == Transition::Ascend {
             t::ASCENT_HALF
+        } else if matches!(self, Transition::Climb(_)) {
+            t::CLIMB_HALF
         } else if self.descends() {
             t::DESCENT_HALF
         } else {
@@ -144,6 +156,114 @@ pub enum AdvEvent {
     RoomEntered,
     /// 싸움방을 비웠다(문이 열렸다, 0265): 앱이 기록·이어하기를 적는다(통계·처음 본 이웃·싸움 뒤 체력).
     RoomCleared,
+    /// 2장 지역의 나가는 길을 밟았다(T1, 0332): 앱이 걷는 지도를 그 자리(`atlas::SITES` 번호)에서 연다.
+    AtlasOpen(usize),
+    /// 뿌리 문으로 들판에 나섰다(0474): 앱이 이 나들이를 이야기 런으로 센다(저장·이어하기·통계).
+    OutingBegins,
+    /// 2장 나들이에서 마을로 돌아왔다(0333): 반딧불·씨앗을 마을에, 텃밭이 자라고, 이어하기를 지운다.
+    OutingHome,
+    /// 2장 사건을 끝내는 일이 일어났다(0334) — 앱이 `ventures::finish_on`으로 기록에.
+    Venture(crate::ventures::Fact),
+    /// 2장 야영 자리 곁에 닿았다(지역 지도 글자 순서의 몇째, 0333): 그 지역이 지도에 "감", 곧장 갈 자리로 적는다.
+    CampReached(usize),
+    /// 2장 지역의 전망 자리에 섰다(P5): 앱이 그 자리를 지도에 "봄"으로 적는다.
+    Vantage(usize),
+    /// 포포가 읽을 것을 다 만졌다(0342, `lore::READS` 번호): 앱이 기록(`c2.find.*`)에 남기고 포포의 말을 튼다.
+    Read(usize),
+    /// 지키기 한가운데의 한 순간(0347, H-4): 앱이 그 사건이 하는 중이면 짧은 말을 튼다.
+    GuardBeat(GuardBeat),
+    /// 조청 할배 싸움 한가운데의 한 순간(0437, B-5·B-6): 앱이 짧은 말을 튼다.
+    WardenBeat(WardenBeat),
+    /// 2장 주인 앞에 섰다(0349, H-5): 앱이 그 사건(`stork`)을 시작하고 장면을 튼다. 끝나면 주인이 깬다.
+    KeeperNear,
+    /// 고르는 일(0354): 라미의 표시 막대(`errands::PATH_MARK` 차례 번호)에 닿았다.
+    PathSeen(usize),
+    /// 고르는 일(0354): 꽃 둔덕의 호박벌을 이겼다 — 그 꽃이 꽃 그늘(쉼 자리)이 된다.
+    BeeDown,
+    /// 정원 숨은 싸움(0462): 돌담 굴 뜰의 사마귀를 이겼다 — 앱이 기록하고 장면 속에서 담돌을 민다(`Cue::WallGap`).
+    MantisDown,
+    /// 들판의 굴(0355)을 끝방까지 다 잡고 나왔다 — 앱이 그 굴이 있는 지역(번호)의 기록(`errands::cave_key`)을 센다.
+    /// 지역을 실어 보낸다: 물구멍(0453)으로 나오면 지금 지역은 이미 물가 숲이다.
+    CaveCleared(usize),
+    /// 동행 수다 하나를 다 했다(0357) — 앱이 기록 `c2.banter.<id>`에.
+    Banter(&'static str),
+    /// 섬의 솟는 구멍이 열렸다(나루의 밤 셋째 토막, 0366): 앱이 처음이면 포포의 장면을 틀고 토막을 적는다.
+    SeepOpen,
+    /// 수관 마을 밑동에 닿았다(C-1, 0384 — 물가 숲을 풀었고 `fall`은 아직): 앱이 `fall`을 시작하고 하미의 장면을 튼다.
+    CanopyArrive,
+    /// 가지 층 광장에 닿았다(C-2, 0406 — `fall`은 끝, `quarrel`은 아직): 앱이 `quarrel`을 시작하고 다투는 마을 장면을 튼다.
+    CanopyPlaza,
+    /// 잊힌 정원의 돌담 어귀에 처음 섰다(G-1, 0417 — 수관을 다 풀었고 `trail`은 아직): 앱이 `trail`을 시작하고 장면을 튼다.
+    GardenArrive,
+    /// 바람 너머 오르막의 첫 줄 앞에 섰다(B-1, 0432 — 정원을 다 읽었고 `offmap`은 아직): 앱이 `offmap`을 시작하고 장면을 튼다.
+    BeyondArrive,
+    /// 첫 줄을 건넌 뒤 가운데 띠의 고치 셋 곁에 섰다(B-2, 0433 — `caught`는 아직): 앱이 `caught`를 시작하고 장면을 튼다.
+    BeyondCaught,
+    /// 줄다리 한끝에 앉은 할배 곁에 섰다(B-7, 0440 — `bridge` 첫 토막): 앱이 토막을 적고 장면을 튼다.
+    BridgeHead,
+    /// 줄다리를 건너 맞은편 끝에 섰다(B-8, 0440 — B-7 뒤): 앱이 `bridge`를 끝내고 장면을 튼다.
+    BridgeEnd,
+    /// 뜰 셋(0418): 볕 드는 뜰의 잠든 화단을 깨웠다·뜰 하나를 끝냈다 — 기록 비트(`vines::YARD_*`·`SUN_BED_BIT + i`).
+    /// 앱이 `lore::record_yard`로 적고 한마디·장면을 튼다.
+    GardenYard(u8),
+    /// 고르는 일(0354): 큰 풀 속의 방울(모모의 부탁)을 주웠다.
+    CharmFound,
+    /// 어치의 씨앗(0427): 정원 담 안쪽 모퉁이의 싹을 찾았다.
+    LostSeed,
+    /// 수달 아이의 조개 목걸이(0448): 마른 못가 모퉁이의 목걸이에 닿았다.
+    ShellFound,
+    /// 물가 숲 생태 조사(0449): 배를 타고 물고기 떼 곁에 처음 갔다 — 앱이 `errands::FISH_SEEN`을 적고 포포가 알아본다.
+    FishSeen,
+    /// 물고기 떼를 따라 숨은 못에 닿았다 — 앱이 `errands::FISH_FOUND`를 적고 포포의 한마디·수첩 한 쪽.
+    FishFound,
+    /// 생태 조사(0428): 돌담 어귀의 엉킨 풀 곁에 처음 섰다 — 앱이 `errands::SURVEY_ASK`를 적고 포포가 말을 꺼낸다.
+    SurveyOpen,
+    /// 수관 생태 조사(0455): 줄기 속 나이테 방에 처음 들어섰다 — 포포가 말을 꺼낸다.
+    RingsOpen,
+    /// 줄에 걸린 씨앗들(0464): 여행자 셋을 푼 뒤 오르막 줄 끝의 씨앗 곁에 처음 섰다 — 포포가 말을 꺼낸다.
+    SeedsOpen,
+    /// 다시 걷기(0465): 지나온 곳의 새 길(`errands::NEW_PATHS` 차례)을 처음 밟았다 — 앱이 적고 장면.
+    NewPath(u8),
+    /// 여행자 셋의 짐(0470): 줄에 걸린 짐을 처음 풀어 들었다 — 포포가 누구 것인지 알아본다.
+    PackTaken,
+    /// 숨은 길(0429): 정원 도랑 ↔ 나루 못의 땅속 물길로 건너왔다 — 앱이 걷는 지도의 길 `errands::DRAIN_PATH`를 연다(처음이면 포포가 한마디).
+    DrainFound,
+    /// 숨은 길(0453): 언덕 굴 끝방의 물구멍으로 물가 숲 웅덩이 곁에 나왔다 — 앱이 걷는 지도의 길 `errands::BURROW_PATH`를 연다.
+    BurrowFound,
+    /// 숨은 길(0460): 수관 가지 층의 끝 가지에서 언덕 북동쪽 잎 더미로 건너뛰었다 — 앱이 걷는 지도의 길 `errands::BRANCH_PATH`를 연다.
+    BranchFound,
+    /// 나룻배에서 못의 배 댈 곳(`World::docks` 번호)에 내려섰다(0369): 앱이 기록 `lore::DOCK_KEYS`에.
+    Docked(usize),
+}
+
+/// 조청 할배 싸움의 한 순간(0437 — `docs/chapter-2/script.md` B-5·B-6).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WardenBeat {
+    /// 2단계(체력 ⅔): 줄을 끊기 시작한다 — "건너오지 마라."
+    Close,
+    /// 3단계(체력 ⅓): 건너편에서 새 줄이 걸린다 — 수수·할배·미루.
+    Rise,
+    /// 새 줄로 이웃 하나가 건너왔다(모모 → 콩이 → 수수 → 도토).
+    Join(crate::world::Who),
+    /// 체력이 다했다: 가장 굵은 줄을 꽁무니에서 뽑아 든다.
+    Spent,
+    /// 굵은 줄을 처음 받아 잡았다 — 포포 "잡았다! 끊지 마! 걸어!"
+    Caught,
+    /// 몇째 줄을 말뚝에 걸었다(1·2 — 셋째는 끝 장면).
+    Tied(u8),
+}
+
+/// 지키기 한가운데의 한 순간(0347).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GuardBeat {
+    /// 둘째 물결이 솟았고 동행이 곁에 있다 — 동행이 함께 치기를 가르친다(맞잡은 손 칸이 가득 찬다).
+    Teach,
+    /// 지키기 동안 처음 함께 치기를 했다 — 숨어 있던 포포가 한마디.
+    Together,
+    /// 연결 자리의 지키기가 시작됐다(M6 `knots`, C-3) — 수수가 줄을 묶기 시작한다. 몇째 자리인지는 앱이 기록에서.
+    Knot,
+    /// 오르는 바구니의 첫 오름이 시작됐다(C-6, 0411) — 말벌 떼가 덮친다, 수수의 "하필 지금!".
+    Lift,
 }
 
 /// 확인 버튼으로 하는 일(쉼터).
@@ -163,6 +283,39 @@ pub enum Interact {
     Exit,
     /// 마을 텃밭 칸(0304 G1, `garden.rs`): 마을 창의 텃밭 탭을 그 칸에 맞춰 연다.
     Garden(usize),
+    /// 2장 야영 자리(S1, 0333): 지역 지도의 모닥불(그 지역 안 몇째)과 그 둘레의 물건 하나(0356).
+    Camp(usize, crate::world::CampThing),
+    /// 2장 들판의 사람(0342): 말 걸기.
+    Meet(crate::lore::Folk),
+    /// 2장 읽을 것(0342, `lore::READS` 번호): 포포가 읽는다.
+    Read(usize),
+    /// 2장 들판의 굴 어귀(0355): 들어가기.
+    Cave,
+    /// 언덕 굴 끝방의 물구멍(숨은 길, 0453): 물가 숲 웅덩이 곁으로 나간다.
+    Burrow,
+    /// 마을 뒤편 열린 뿌리 문(2장, `wild::ROOT_DOOR`): 버튼으로 나간다 — 밟으면 나가던 것을 바꿈(사장 2026-12-09
+    /// "마을 떠날때도 상호작용 버튼이 없네" — 굴 출구·상자처럼 버튼과 말풍선).
+    RootDoor,
+    /// 나룻배(0365, `lore::boat_trip`): 나루의 배에 오르기 · 떠내려가는 배에서 섬으로 내리기.
+    Boat,
+    /// 승강 바구니(0411, `lore::lift_trip`): 가지 층의 틀 앞·꼭대기의 바구니에서 타고 오르내린다.
+    Lift,
+    /// 잊힌 정원의 꼬리표 자리(`trail`, 0417 — `vines::Sprig` 번호): 들고 있는 맞는 씨앗을 심는다.
+    Plant(usize),
+    /// 생태 조사(0428 — `vines::Sprig` 번호): 든 풀 포기를 이 꼬리표 자리에 꽂아 본다(맞으면 제자리, 틀리면 든 채로).
+    Graft(usize),
+    /// 생태 조사(0428 — 지도 글자 차례): 엉킨 풀 포기 하나를 꺾어 든다.
+    Pluck(usize),
+    /// 나이테 방의 벽 새김을 문지른다(0455, 지도 글자 차례).
+    Rub(usize),
+    /// 오르막 줄 끝에 걸린 씨앗을 살핀다(0464, 줄 끝 차례 — 어디 것인지 고르는 물음).
+    Seed(usize),
+    /// 든 짐을 앉아 쉬는 주인에게 돌려준다(0470, 여행자 차례).
+    Pack(usize),
+    /// 2장 사람 곁의 등불(0472, `road_lamps::ALL` 번호): 반딧불을 나눠 줄지 묻는다.
+    Lamp(usize),
+    /// 댈 곳에 맨 줄(미루의 배웅, 0472 — 댈 곳 번호): 당기면 나룻배가 온다.
+    BoatCall(usize),
 }
 
 /// 어두워졌다(반) → 장소를 바꾸고 → 밝아진다(반). 그동안 로직은 멈춘다.
@@ -243,8 +396,21 @@ pub struct Adventure {
     pub heart_sold: bool,
     /// 이번 런(월드)에서 윙크하는 내려가기를 이미 보였나(0327 — 첫 내려가기만, 되풀이하면 늘어진다).
     pub dig_winked: bool,
+    /// 뿌리 문이 이 월드에서 열린 때(`World::time`, 0341) — 열리는 중 칸을 잠깐 보인다. 처음부터 열린 마을은 None.
+    pub root_door_opened: Option<f32>,
     /// 마을이면 그 모습(이웃·꾸미기·나무)과 자리 표시(0045).
     pub village: Option<crate::village::State>,
+    /// 2장 들판에 나가 있는 동안 돌아갈 마을의 모습(뿌리 문으로 돌아오면 이것으로 마을을 다시 세운다).
+    pub left_village: Option<crate::village::State>,
+    /// 2장: 끝난 사건이 남긴 일(지역 번호, 일) — 앱이 기록에서 한 번 넣는다(`ventures::facts`, 0334). 지역을 건너도 들고 간다.
+    /// 지키기를 끝낸 지역은 지키기가 다시 서지 않고, 주인이 주저앉은 지역은 약한 적이 피해 간다.
+    pub facts: Vec<(usize, crate::ventures::Fact)>,
+    /// 2장 들판의 모습(0342): 사건 단계와 읽은 것 — 누가 어디 서고 무엇이 아직 읽을 것인가. 앱이 기록에서 넣는다(`lore::Lore::of`).
+    pub lore: crate::lore::Lore,
+    /// 2장 들판이면 지금 지역(`wild::REGIONS` 번호) — 길목을 찾는다.
+    pub region: Option<usize>,
+    /// 건너가는 중인 길목(어두운 한가운데에서 장소를 바꾼다, `Transition::Way`).
+    pub way: Option<crate::wild::Way>,
     pub marks: Vec<(char, Vec2)>,
     /// 보리 피리(0273 B)의 지난 틱 박자 자리(0..1). 0을 지나면 한 가락 — 그림의 음표(`render::sorted` 흔적)와 같은 주기.
     pipe_phase: f32,
@@ -406,7 +572,12 @@ impl World {
 
     /// 큰 나무 아래 마을(0045). 이웃·꾸미기·나무는 `v`(앱이 기록에서 만든 것)를 따른다.
     pub fn village(v: crate::village::State) -> World {
-        let p = crate::village::parse();
+        let mut p = crate::village::parse();
+        if v.root_door {
+            // 2장: 뒤편 뿌리 문(뒤 벽 맨 아랫줄의 한 칸)이 트인다.
+            let (x, y) = crate::wild::ROOT_DOOR;
+            p.grid.set(x, y, Cell::Floor);
+        }
         let mut w = World::empty();
         let brook = if v.spring {
             crate::village::brook(&p)
@@ -595,14 +766,87 @@ impl World {
 
     /// 확인 버튼이 지금 할 일(쉼터에서 이웃·빈 자리·뿌리 길 곁, 굴에서는 닫힌 보물 상자 곁).
     pub fn interactable(&self) -> Option<Interact> {
-        if !self.player.is_alive() || self.adv.fade.is_some() {
+        // 꿈(0055·0478)에서는 싸우기만 한다.
+        if self.dream || !self.player.is_alive() || self.adv.fade.is_some() {
             return None;
+        }
+        // 나룻배 위(T5, 0367)에서는 내리기만.
+        if self.aboard {
+            return self.boat_near().map(|_| Interact::Boat);
         }
         if let Some(i) = self.chest_near() {
             return Some(Interact::Chest(i));
         }
+        if self.burrow_near() {
+            return Some(Interact::Burrow);
+        }
         if self.exit_near().is_some() {
             return Some(Interact::Exit);
+        }
+        // 야영 물건(모닥불·좌판·지도 돌·표지·끈 막대)은 싸움 중에 쓰지 않는다(사장 "전부 막기", 0390) — 모닥불이면 끝없는 회복·저장이었다.
+        if let Some((i, th)) = self.camp_near() {
+            return (!self.threatened()).then_some(Interact::Camp(i, th));
+        }
+        // 2장 들판(0342): 사람에게 말 걸기, 읽을 것(포포가 읽는 동안은 없다).
+        if self.adv.place == Place::Wild {
+            let p = self.player.pos;
+            let near = |q: Vec2| q.distance(p) < t::INTERACT_RADIUS;
+            // 지키는 동안(S4)은 말을 걸지 않는다(0411) — 지킬 것 곁의 수수(연결 자리·오르는 바구니)를 치려다 말이 열렸다.
+            let guarding = self.guard.as_ref().is_some_and(|g| g.live());
+            // 새 사람들의 등불(0472): 그 사람보다 등불이 가까울 때만.
+            if let Some(i) = self.lamp_near().filter(|_| !guarding) {
+                return Some(Interact::Lamp(i));
+            }
+            if let Some((who, _)) = self
+                .folk_here()
+                .into_iter()
+                .find(|(_, q)| near(*q) && !guarding)
+            {
+                return Some(Interact::Meet(who));
+            }
+            if self.keeper_calm_at().is_some_and(near) {
+                return Some(Interact::Meet(crate::lore::Folk::Dudu));
+            }
+            if self.tori_calm_at().is_some_and(near) {
+                return Some(Interact::Meet(crate::lore::Folk::Tori));
+            }
+            // 싸움 중에는 읽지 않는다(0390): 포포가 다 만질 때까지 손이 묶인다.
+            if self.reading.is_none_or(|r| r.told) && !self.threatened() {
+                if let Some((i, _)) = self.reads_here().into_iter().find(|(_, q)| near(*q)) {
+                    return Some(Interact::Read(i));
+                }
+            }
+            if self.cave_near() {
+                return Some(Interact::Cave);
+            }
+            if self.boat_near().is_some() {
+                return Some(Interact::Boat);
+            }
+            if let Some((i, _)) = self.boat_call_near() {
+                return Some(Interact::BoatCall(i));
+            }
+            if self.lift_near().is_some() {
+                return Some(Interact::Lift);
+            }
+            if let Some(i) = self.bed_near() {
+                return Some(Interact::Plant(i));
+            }
+            if let Some(i) = self.graft_near() {
+                return Some(Interact::Graft(i));
+            }
+            if let Some(i) = self.pluck_near() {
+                return Some(Interact::Pluck(i));
+            }
+            if let Some(i) = self.rub_near() {
+                return Some(Interact::Rub(i));
+            }
+            if let Some(i) = self.seed_near() {
+                return Some(Interact::Seed(i));
+            }
+            if let Some(i) = self.pack_owner_near() {
+                return Some(Interact::Pack(i));
+            }
+            return None;
         }
         let hub = matches!(self.adv.place, Place::Camp | Place::Village);
         if !hub {
@@ -644,6 +888,9 @@ impl World {
             .unwrap_or_default();
         if gates.iter().any(|g| near(*g)) {
             return Some(Interact::Gate);
+        }
+        if self.root_door_near().is_some() {
+            return Some(Interact::RootDoor);
         }
         None
     }
@@ -700,6 +947,15 @@ impl World {
     /// 확인 말풍선을 띄울 자리(이웃·자리·길 위).
     pub fn interact_anchor(&self) -> Option<Vec2> {
         let p = self.player.pos;
+        // 야영 자리의 물건(0356): 그 물건 위에(모닥불은 막혀 있어 조금 넉넉히 — `camp_near`와 같은 거리).
+        if let Some((i, th)) = self.camp_near() {
+            let at = self
+                .camp_things(i)
+                .into_iter()
+                .find(|(t, _)| *t == th)
+                .map_or(self.camps()[i], |(_, q)| q);
+            return Some(at - vec2(0.0, 14.0));
+        }
         let mut best: Option<(f32, Vec2)> = None;
         let mut consider = |q: Vec2, up: f32| {
             let d = (q - p).length();
@@ -709,6 +965,19 @@ impl World {
         };
         for n in &self.neighbors {
             consider(n.pos, if n.who == Who::Bori { 26.0 } else { 16.0 });
+        }
+        for (_, q) in self.folk_here() {
+            consider(q, 18.0);
+        }
+        if let Some(q) = self.keeper_calm_at() {
+            consider(q, 40.0);
+        }
+        // 토리(0424): 말 거는 자리는 밑동 앞, 말풍선은 가지 위의 몸 머리 위.
+        if let Some(q) = self.tori_calm_at() {
+            consider(q, t::TORI_TALK_BELOW + 14.0);
+        }
+        for (_, q) in self.reads_here() {
+            consider(q, 8.0);
         }
         for pr in &self.room.props {
             match pr.kind {
@@ -734,7 +1003,47 @@ impl World {
         if let Some(q) = self.exit_near() {
             consider(q, 14.0);
         }
-        self.interactable().and(best.map(|b| b.1))
+        if let Some(q) = self.burrow_hole() {
+            consider(q, 14.0);
+        }
+        // 굴 어귀·뿌리 문은 닿는 거리가 조금 넉넉하다(`cave_near`·`root_door_near`) — 그 거리 안이면 늘 그 위에.
+        // 전엔 여기서 빠져 말풍선이 안 떴다(사장 2026-12-09 "굴에 내려갈때도 상호작용 버튼이 없네").
+        if self.cave_near() {
+            if let Some(q) = self.cave_mouth() {
+                best = Some((0.0, q - vec2(0.0, 18.0)));
+            }
+        }
+        if let Some(q) = self.root_door_near() {
+            best = Some((0.0, q - vec2(0.0, 26.0)));
+        }
+        // 나룻배(0365·0367): 타는 곳은 배 위, 내리는 곳은 내려설 땅 위. 전엔 여기서 빠져 말풍선이 안 떴다.
+        if let Some(q) = self.boat_near() {
+            if self.aboard || best.is_none() {
+                best = Some((0.0, q - vec2(0.0, 16.0)));
+            }
+        }
+        // 제 자리를 따로 아는 것(0457 — QA: 새김·엉킨 풀·꼬리표·바구니는 위 목록에 빠져 말풍선이 안 떴다):
+        // 잡힌 것 그 자리 위에. 위 목록의 가장 가까운 것과 어긋나지 않게 `interactable`이 고른 것을 그대로 본다.
+        let i = self.interactable()?;
+        let own = match i {
+            Interact::Plant(k) => self.trail_beds().get(k).map(|b| b.0 - vec2(0.0, 10.0)),
+            Interact::Graft(k) => crate::vines::TRAIL_BEDS
+                .get(k)
+                .map(|&(x, y)| crate::map::cell_center(x, y) - vec2(0.0, 10.0)),
+            Interact::Pluck(k) => self.survey_plants().get(k).map(|q| q.0 - vec2(0.0, 10.0)),
+            // 새김은 앞 바닥 자리 — 말풍선은 벽 낯의 그림 위에.
+            Interact::Rub(k) => self.ring_carvings().get(k).map(|q| q.0 - vec2(0.0, 26.0)),
+            Interact::Lift => self.lift_near().map(|q| q - vec2(0.0, 18.0)),
+            Interact::Seed(k) => self.rope_seeds().get(k).map(|q| q.0 - vec2(0.0, 12.0)),
+            Interact::Pack(k) => self
+                .travelers_here()
+                .and_then(|a| a.get(k).copied())
+                .map(|q| q - vec2(0.0, 18.0)),
+            Interact::Lamp(_) => self.road_lamp().map(|(_, q, _)| q - vec2(0.0, 24.0)),
+            Interact::BoatCall(_) => self.boat_call_near().map(|(_, q)| q - vec2(0.0, 14.0)),
+            _ => None,
+        };
+        own.or(best.map(|b| b.1))
     }
 
     /// 틱 앞: 장소를 바꾸는 중이면 진행하고 true(이번 틱 로직은 건너뛴다).
@@ -765,6 +1074,29 @@ impl World {
         true
     }
 
+    /// 장소를 바꾼 뒤의 밝아짐이 아직 남았나.
+    pub fn arriving(&self) -> bool {
+        self.adv.fade.is_some_and(|f| f.swapped)
+    }
+
+    /// 장면이 열려 월드가 멈춘 동안에도 밝아짐은 끝까지 흐른다(0473): 장소를 바꾸는 한가운데에서 난 일이 장면을 틀면 검은 덮개가
+    /// 장면 내내 남았다. 바꾸기 전의 어두워짐은 건드리지 않는다. true = 아직 흐르는 중(장면은 기다린다).
+    pub fn settle_fade(&mut self, dt: f32) -> bool {
+        let Some(f) = self.adv.fade.as_mut().filter(|f| f.swapped) else {
+            return false;
+        };
+        f.t += dt;
+        if f.t < f.kind.half() * 2.0 {
+            return true;
+        }
+        let up = f.kind == Transition::Ascend;
+        self.adv.fade = None;
+        if up {
+            self.surface_burst();
+        }
+        false
+    }
+
     /// 어두운 한가운데: 장소를 바꾸고, 닿은 깊이를 적고, 새 지대로 내려왔으면 이름 카드(0156).
     fn swap_place(&mut self, f: &mut Fade) {
         f.swapped = true;
@@ -781,6 +1113,12 @@ impl World {
             Transition::EnterNode => self.enter_node(),
             Transition::EnterDeep => self.enter_deep(),
             Transition::Ascend => {}
+            Transition::Way => self.take_way(),
+            Transition::EnterCave => self.build_cave(),
+            Transition::Climb(dir) => {
+                self.take_way();
+                self.landed(dir);
+            }
         }
         f.to_m = self.depth_m();
         if f.kind.descends() && self.adv.shown_biome != Some(self.biome) {
@@ -797,6 +1135,7 @@ impl World {
         if self.cell_triggers() {
             self.juice.audio.play(sfx::Id::Heal);
         }
+        self.way_trigger();
         if self.spring_tick() {
             self.juice.audio.play(sfx::Id::Heal);
         }
@@ -994,7 +1333,7 @@ impl World {
     /// 지금 있는 곳의 깊이(m, `depth.rs`).
     pub fn depth_m(&self) -> u32 {
         match self.adv.place {
-            Place::Arena | Place::Field | Place::Village => 0,
+            Place::Arena | Place::Field | Place::Village | Place::Wild => 0,
             Place::Deep => depth::DEEPEST_M,
             Place::Camp => depth::camp(self.adv.stage),
             Place::Dungeon => match (self.adv.node, self.adv.route.as_ref()) {
@@ -1086,12 +1425,10 @@ impl World {
         self.respawn_at_save();
     }
 
-    /// 지금 런을 이어하기에 적을 수 있나(0080·0259): 쉼터를 지난 런의 쉼터·굴에서, 살아 있을 때.
-    /// 가장 깊은 곳·필드(쉼터 전)·쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    /// 지금 런을 이어하기에 적을 수 있나(0387): 쓰러진 동안은 적지 않는다(앞의 것을 그대로 둔다).
+    /// 어느 자리에서 적는지는 앱의 `flow::run_saves_here`가 본다(쉼터·굴, 지역 들판).
     pub fn can_checkpoint(&self) -> bool {
-        self.adv.home == Place::Camp
-            && matches!(self.adv.place, Place::Camp | Place::Dungeon)
-            && self.player.is_alive()
+        self.player.is_alive()
     }
 
     fn touch_save(&mut self) -> bool {
@@ -1155,7 +1492,7 @@ impl World {
         self.build_dungeon(&prm, biome);
     }
 
-    fn build_dungeon(&mut self, prm: &Params, biome: Biome) {
+    pub(crate) fn build_dungeon(&mut self, prm: &Params, biome: Biome) {
         self.sweep_pickups();
         self.adv.seed = self.adv.seed.wrapping_add(0x9E37_79B9);
         let prm = Params { biome, ..*prm };
@@ -1194,7 +1531,7 @@ impl World {
         let Some(v) = self.adv.village.as_ref() else {
             return;
         };
-        let blockers = self
+        let mut blockers: Vec<_> = self
             .adv
             .marks
             .iter()
@@ -1208,7 +1545,30 @@ impl World {
                     .flatten()
             })
             .collect();
+        if v.oak {
+            let (x, y) = crate::garden::OAK_SPOT;
+            let at = crate::map::cell_center(x as usize, y as usize);
+            blockers.push(crate::village::oak_blocker(at));
+        }
         self.room.set_blockers(blockers);
+        // 2장 뿌리 문(0336): 기록이 문을 열었으면 칸도 튼다 — 마을을 새로 지을 때(`village`)뿐 아니라 장면 중에 열려도.
+        if v.root_door {
+            if let Some(g) = self.room.grid.as_mut() {
+                let (x, y) = crate::wild::ROOT_DOOR;
+                g.set(x, y, Cell::Floor);
+            }
+        }
+    }
+
+    /// 뿌리 문을 연다(프롤로그 P-3의 `Cue::RootOpen`, 건너뛰어도). 마을이 아니면 아무것도 안 한다.
+    pub fn open_root_door(&mut self) {
+        if let Some(v) = self.adv.village.as_mut() {
+            if !v.root_door {
+                self.adv.root_door_opened = Some(self.time);
+            }
+            v.root_door = true;
+            self.sync_village_blockers();
+        }
     }
 
     /// 보리의 갈대 피리(0273 B): 부탁을 들어준 마을에서, 보리 바로 곁(`PIPE_HEAR` 안)에 있으면 음표가 `PIPE_EVERY`번
@@ -1329,7 +1689,7 @@ impl World {
     }
 
     /// 맡겨 둔 필드·쉼터로 돌아온다.
-    fn restore_field(&mut self) {
+    pub(crate) fn restore_field(&mut self) {
         self.sweep_pickups();
         if let Some(s) = self.adv.field.take() {
             self.room = s.room;
@@ -1460,13 +1820,21 @@ impl World {
         self.snap_cam();
     }
 
-    fn exit_dungeon(&mut self) {
+    pub(crate) fn exit_dungeon(&mut self) {
         if self.adv.boss_cleared {
             self.adv.depth += 1;
         }
+        let cleared = self.cave.is_some() && self.cave_cleared();
         self.restore_field();
-        self.player.pos = self.adv.entrance_pos + vec2(0.0, 22.0);
+        self.player.pos = match self.cave.as_ref() {
+            Some(c) => self.cave_stand(c.mouth),
+            None => self.adv.entrance_pos + vec2(0.0, 22.0),
+        };
         self.player.prev_pos = self.player.pos;
+        self.leave_cave(true);
+        if let Some(r) = self.adv.region.filter(|_| cleared) {
+            self.adv.events.push(AdvEvent::CaveCleared(r));
+        }
         self.snap_cam();
     }
 
@@ -1487,7 +1855,7 @@ impl World {
         !self.assist && self.adv.home == Place::Camp
     }
 
-    fn respawn_at_save(&mut self) {
+    pub(crate) fn respawn_at_save(&mut self) {
         // 길의 주인에게 쓰러져도 주인은 남는다(0210). 포포의 응원도 주인을 건너뛰게 하지 않는다(0256 — 이야기가 주인을 이겨야 나아간다).
         let strand = self.strands_shown();
         self.clear_fight();
@@ -1503,10 +1871,12 @@ impl World {
         }
         if self.adv.place == Place::Dungeon {
             self.restore_field();
+            self.leave_cave(false);
         }
         if self.adv.place == Place::Field {
             self.reset_field_boss();
         }
+        let wild = self.adv.place == Place::Wild;
         if self.adv.home == Place::Camp {
             // 길은 새로 짠다(같은 쉼터에서 다시 고른다).
             let stage = self.adv.stage;
@@ -1523,6 +1893,12 @@ impl World {
         self.player.hp = self.player.stats.max_hp;
         self.player.pos = self.adv.save_pos;
         self.player.prev_pos = self.player.pos;
+        if wild {
+            // 허공에 가라앉다 쓰러졌으면 그 가라앉기는 끝났다(0390): 쉰 자리에서 깬 뒤 밑동으로 떨어지지 않게.
+            self.air_fall = None;
+            self.wild_respawn();
+        }
+        self.cave_woke();
         // 들고 있던 반딧불·씨앗은 그대로(0259, 사장 "런을 끝내기 전에 모인 재화가 없어지는 게 불합리") — 쓰러짐의 대가는
         // 실뿌리(0210 A)와 지나온 굴·길(길을 새로 짠다)이다. 0210 C(맡기지 않은 반딧불은 다 잃는다)는 걷었다.
         self.adv.events.push(AdvEvent::Woke);
@@ -1541,9 +1917,23 @@ impl World {
         self.snap_cam();
     }
 
+    /// 싸움 중이라 곁의 일(읽기·야영 물건)을 공격 버튼에 주지 않는가(3차 QA, 0390): `fighting`이거나, 깨어난 적이
+    /// 쫓아올 거리(`ENEMY_AGGRO_RADIUS`) 안에 있다 — 들판의 적은 방에 갇히지 않아 `fighting`이 모른다.
+    pub fn threatened(&self) -> bool {
+        let p = self.player.pos;
+        self.fighting()
+            || self
+                .enemies
+                .iter()
+                .any(|e| e.alive && !e.asleep && e.pos.distance(p) < t::ENEMY_AGGRO_RADIUS)
+    }
+
     /// 싸움 한가운데인가: 문이 잠긴 방이거나, 열린 싸움방(0321)의 적에게 쫓기고 있다. 이어하기 저장은 이때를 피한다.
     pub fn fighting(&self) -> bool {
-        self.room.doors_locked() || self.adv.dungeon.as_ref().is_some_and(Dungeon::chasing)
+        self.room.doors_locked()
+            || self.adv.dungeon.as_ref().is_some_and(Dungeon::chasing)
+            || self.guard.as_ref().is_some_and(crate::wild::Guard::live)
+            || self.keeper_awake()
     }
 
     /// 던전: 방이 바뀌면 들르고, 전투방이면 안에 들어선 순간 잠그고 적을 깨운다. 다 잡으면 열고 보상.
@@ -1555,6 +1945,7 @@ impl World {
         }
         let at = dungeon::room_at(self.player.pos);
         let nest = self.node_kind() == Some(NodeKind::Nest);
+        let burrow_ok = self.burrow_opens();
         let Some(d) = self.adv.dungeon.as_mut() else {
             return;
         };
@@ -1708,6 +2099,7 @@ impl World {
             }
         }
         let mut gift_at = None;
+        let mut burrow_at = None;
         let mut hall_cleared = false;
         let mut bounty = None;
         let held = self.adv.fight.as_ref().is_some_and(Fight::holds);
@@ -1760,6 +2152,16 @@ impl World {
                     .push(ring(ep, 4.0, 24.0, 0.5, Color::new(1.0, 0.92, 0.6, 1.0)));
                 clods(&mut self.juice.fx, ep, 10, DIRT, 70.0);
                 puff(&mut self.juice.fx, ep, 3, self.biome.dust(), 7.0, 0.5);
+                // 언덕 굴의 끝방(숨은 길, 0453): 나가는 구멍과 떨어진 바닥에 물구멍이 하나 더 열린다.
+                if burrow_ok {
+                    let (bx, by) = exit_cell(
+                        &self.room,
+                        inside,
+                        room.rect().center(),
+                        &[at, self.player.pos, ep],
+                    );
+                    burrow_at = Some(vec2(bx as f32 * 16.0 + 8.0, by as f32 * 16.0 + 8.0));
+                }
                 if goal == Goal::Boss {
                     self.loot.push(Loot::place(LootKind::RootHeart, at));
                     for _ in 0..t::BOSS_SEEDS {
@@ -1787,6 +2189,9 @@ impl World {
                     }
                 }
             }
+        }
+        if let Some(p) = burrow_at {
+            self.open_burrow(p);
         }
         if hall_cleared {
             for m in &mates {
@@ -2120,7 +2525,7 @@ impl World {
                 (BossFight::Fight, Some(g)) => g,
                 _ => self.room.inner,
             },
-            Place::Camp | Place::Village => self.room.inner,
+            Place::Camp | Place::Village | Place::Wild => self.room.inner,
             // 싸우는 동안만 방에 꼭 묶는다(0313, 사장 2026-12-02 "각 스테이지가 따로따로 방처럼"): 문이 열려 있으면 문이 난 쪽으로
             // 조금 넘겨다본다 — 걸어가는 동안 다음 방이 미리 보여, 방이 "화면 한 장"으로 끊기지 않는다.
             Place::Dungeon if self.room.doors_locked() => self.dungeon_area(),
@@ -4012,5 +4417,53 @@ mod economy_probe {
         );
         println!("반딧불 {}", spread(&mut runs_b));
         println!("런 씨앗 {}", spread(&mut runs_s));
+    }
+
+    /// 2장 들판의 경제 재기(0480): 지역 지도마다 서 있는 적을 다 잡으면, 발견한 굴 하나를 끝까지 돌면 얼마나 들어오나.
+    /// 지키기·주인·읽을 것은 따로 더한다(기록). `cargo test field_economy_probe -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn field_economy_probe() {
+        use crate::world::World;
+        let worth = |k: crate::enemy::Kind| {
+            let (lo, hi) = crate::loot::glowbugs_for(k);
+            (
+                (lo + hi) as f32 / 2.0 * t::KILL_LOOT_KEEP,
+                k.species().seed_chance * t::KILL_LOOT_KEEP,
+            )
+        };
+        for r in 0..crate::wild::REGIONS.len() {
+            let mut w = World::wild(r, None);
+            let foes: Vec<_> = w.enemies.iter().map(|e| e.kind).collect();
+            let (b, s) = foes.iter().fold((0.0, 0.0), |(b, s), k| {
+                let (x, y) = worth(*k);
+                (b + x, s + y)
+            });
+            let site = crate::atlas::site_of_region(r).map(|i| crate::atlas::SITES[i].id);
+            println!(
+                "지도 {r:>2} {site:?}: 적 {:>2} → 반딧불 {b:.0} · 씨앗 {s:.1}",
+                foes.len()
+            );
+            if w.cave_mouth().is_none() {
+                continue;
+            }
+            w.build_cave();
+            let Some(d) = w.adv.dungeon.as_ref() else {
+                continue;
+            };
+            let (mut b, mut s, mut n) = (0.0, t::PACK_SEEDS as f32, 0);
+            for k in d
+                .rooms
+                .iter()
+                .flat_map(|x| x.enemies.iter().chain(x.reserve.iter().flatten()))
+                .map(|e| e.0)
+            {
+                let (x, y) = worth(k);
+                b += x;
+                s += y;
+                n += 1;
+            }
+            println!("     굴(상자·부술 것 말고): 적 {n} → 반딧불 {b:.0} · 씨앗 {s:.1}");
+        }
     }
 }

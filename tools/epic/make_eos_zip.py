@@ -7,13 +7,15 @@
 꼴은 Epic 개발자 포털의 BulkTemplate.zip(2026-11-04 받아 봄): 모든 파일이 zip 맨 위, 언어 표의 아이콘 칸이 파일 이름.
 포털: Epic Online Services → Player & Game Data → Achievements → Create achievement → Bulk Import.
 --egs: 포털 Achievements의 Epic Games Store 탭 일괄 올리기(BulkTemplateEGS.zip, 2026-11-06 받아 봄) — 꼴은 같고
-정의 표 끝에 칸 `user_epic_achievements_xp` 하나가 붙는다. 값은 docs/epic/epic-store-xp.csv(합 1,000, 올린 뒤 못 바꿈).
+정의 표 끝에 칸 `user_epic_achievements_xp` 하나가 붙는다. 값은 docs/epic/epic-store-xp.csv(1장 서른 1,000 + 2장 열 500, 올린 뒤 못 바꿈 — 0479).
+포털은 합이 제품의 허용 XP와 꼭 같아야 받는다: 먼저 포털에서 제품 XP를 1,500으로 늘린다.
 """
 import csv
 import os
 import sys
 import zipfile
 
+TOTAL_XP = 1500  # 1장 1,000 + 2장 500(`src/achievements.rs` 시험 epic_xp_follows_store_rules)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -25,8 +27,8 @@ def egs_definitions(epic):
         rows = list(csv.DictReader(f))
     if set(xp) != {r['name'] for r in rows}:
         sys.exit('epic-store-xp.csv와 achievementDefinitions.csv의 업적이 다르다')
-    if sum(int(v) for v in xp.values()) != 1000:
-        sys.exit('XP 합이 1,000이 아니다')
+    if sum(int(v) for v in xp.values()) != TOTAL_XP:
+        sys.exit(f'XP 합이 {TOTAL_XP}이 아니다')
     lines = ['name,hidden,statThresholds,user_epic_achievements_xp']
     lines += [f"{r['name']},{r['hidden']},{r['statThresholds']},{xp[r['name']]}" for r in rows]
     return '\n'.join(lines) + '\n'

@@ -52,6 +52,13 @@ pub enum Track {
     SideKeeperCalm,
     SideKeeper,
     AmbStream,
+    /// 2장 들판(0482): 지역마다 하나, 나루의 밤은 물가 숲의 밤 곡. 길머리·초록 가장자리는 1장 들길 곡 그대로.
+    Hill,
+    Water,
+    WaterNight,
+    Canopy,
+    Garden,
+    Ridge,
 }
 
 impl Track {
@@ -86,6 +93,12 @@ impl Track {
             Track::SideKeeperCalm => "side_keeper_calm",
             Track::SideKeeper => "side_keeper",
             Track::AmbStream => "amb_stream",
+            Track::Hill => "ch2_hill",
+            Track::Water => "ch2_water",
+            Track::WaterNight => "ch2_water_night",
+            Track::Canopy => "ch2_canopy",
+            Track::Garden => "ch2_garden",
+            Track::Ridge => "ch2_ridge",
         }
     }
 
@@ -118,6 +131,10 @@ pub struct Listen {
     pub place: crate::adventure::Place,
     pub biome: crate::biome::Biome,
     pub stage: u32,
+    /// 들판이면 걷는 지도 위의 자리(`atlas::site_of_region`).
+    pub site: Option<usize>,
+    /// 밤이 반 넘게 내렸다(`World::night` — 나루의 밤, 맺음의 마을 모닥불).
+    pub night: bool,
     /// 게임이 아닌 창(대사·일시정지·가게 …)이 떠 있다 → 음악을 낮춘다.
     pub menu: bool,
     /// 컷씬이 음악을 내렸다(`Step::Hush`, 0159).
@@ -158,12 +175,12 @@ pub fn choose(l: &Listen) -> Choice {
     let side = crate::route::leg(l.stage) == crate::route::Leg::Side;
     let ambience = match l.place {
         Place::Camp | Place::Dungeon if side => Some(Track::AmbStream),
-        Place::Village | Place::Field => Some(Track::AmbMeadow),
+        Place::Village | Place::Field | Place::Wild => Some(Track::AmbMeadow),
         Place::Camp => Some(Track::AmbCave),
         Place::Deep => Some(Track::AmbDeep),
         Place::Dungeon => Some(match l.biome {
             Biome::Meadow => Track::AmbMeadow,
-            Biome::Roots | Biome::Silk => Track::AmbCave,
+            Biome::Roots | Biome::Silk | Biome::Wood | Biome::Wall => Track::AmbCave,
             Biome::Deep => Track::AmbDeep,
             Biome::Water => Track::AmbStream,
         }),
@@ -196,15 +213,21 @@ pub fn choose(l: &Listen) -> Choice {
         match l.place {
             Place::Camp if side => pick(Track::SideCamp, Track::SideCampAlt),
             Place::Dungeon if side => pick(Track::SidePath, Track::SidePathAlt),
+            // 마을의 밤은 맺음의 모닥불뿐(`cutscene::beyond_home_fire`): 1장의 끝 곡이 다시 든다.
+            Place::Village if l.night => Track::Ending,
             Place::Village => pick(Track::VillageSprings, Track::Village),
             Place::Camp if crate::route::leg(l.stage).ends_deep() => Track::Camp,
             Place::Camp => Track::CampCalm,
             // 할매를 놓아준 뒤(엔딩).
             Place::Deep => Track::Ending,
             Place::Field => Track::FieldOverworld,
+            Place::Wild => field_track(l.site, l.night),
             Place::Dungeon | Place::Arena => match l.biome {
                 Biome::Meadow => Track::Field,
-                Biome::Roots => pick(Track::RootsExplorer, Track::Roots),
+                // 나무 속 굴(0456)·돌담 굴(0461): 제 곡이 생기기 전까지 뿌리 지대 곡.
+                Biome::Roots | Biome::Wood | Biome::Wall => {
+                    pick(Track::RootsExplorer, Track::Roots)
+                }
                 Biome::Deep => pick(Track::DeepPool, Track::Deep),
                 Biome::Silk => Track::Silk,
                 Biome::Water => pick(Track::SidePath, Track::SidePathAlt),
@@ -218,9 +241,24 @@ pub fn choose(l: &Listen) -> Choice {
     }
 }
 
+/// 2장 들판의 곡(0482): 지역마다 하나 — 층이 바뀌어도(수관·물가 숲의 여러 지도) 같은 곡이 이어진다.
+/// 길머리·초록 가장자리는 아직 마을 곁이라 1장의 들길 곡, 언덕이 열리면서 처음 곡이 바뀐다.
+fn field_track(site: Option<usize>, night: bool) -> Track {
+    use crate::atlas;
+    match site {
+        Some(atlas::HILL) => Track::Hill,
+        Some(atlas::WATER) if night => Track::WaterNight,
+        Some(atlas::WATER) => Track::Water,
+        Some(atlas::CANOPY) => Track::Canopy,
+        Some(atlas::GARDEN) => Track::Garden,
+        Some(atlas::BEYOND) => Track::Ridge,
+        _ => Track::FieldOverworld,
+    }
+}
+
 /// 모든 곡(시험·패키징이 파일 목록을 만들 때). `file`의 match와 같은 수인지 시험이 본다.
 #[cfg(test)]
-const ALL: [Track; 27] = [
+const ALL: [Track; 33] = [
     Track::Title,
     Track::Village,
     Track::Field,
@@ -248,6 +286,12 @@ const ALL: [Track; 27] = [
     Track::SideKeeperCalm,
     Track::SideKeeper,
     Track::AmbStream,
+    Track::Hill,
+    Track::Water,
+    Track::WaterNight,
+    Track::Canopy,
+    Track::Garden,
+    Track::Ridge,
 ];
 
 /// 다 내려간 뒤에도 놓지 않는 곡. 보스 곡은 싸움 한가운데서 갑자기 필요하다: 그때 풀면(네이티브는 그 자리에서
@@ -459,6 +503,8 @@ mod tests {
             place,
             biome,
             stage: 1,
+            site: None,
+            night: false,
             menu: false,
             hushed: false,
             deep_fight: false,
@@ -569,7 +615,43 @@ mod tests {
         }
     }
 
-    /// 표의 곡마다 두 파일(웹 mp3·네이티브 ogg)이 있다 — 없으면 웹 콘솔에 404, 네이티브는 조용히 빈다.
+    /// 2장 들판(0482): 지역의 모든 지도가 그 지역 곡, 나루의 밤만 밤 곡, 주인과 싸우면 보스 곡. 마을의 밤은 맺음뿐이라 끝 곡.
+    #[test]
+    fn each_field_region_has_its_own_song() {
+        use crate::adventure::Place;
+        use crate::atlas;
+        use crate::biome::Biome;
+        for region in 0..crate::wild::REGIONS.len() {
+            let site = atlas::site_of_region(region);
+            let l = Listen {
+                site,
+                ..game(Place::Wild, Biome::Meadow)
+            };
+            let want = match site {
+                Some(atlas::HILL) => Track::Hill,
+                Some(atlas::WATER) => Track::Water,
+                Some(atlas::CANOPY) => Track::Canopy,
+                Some(atlas::GARDEN) => Track::Garden,
+                Some(atlas::BEYOND) => Track::Ridge,
+                _ => Track::FieldOverworld,
+            };
+            assert_eq!(choose(&l).music, Some(want), "지역 {region}");
+            let night = choose(&Listen { night: true, ..l }).music;
+            let dark = if site == Some(atlas::WATER) {
+                Track::WaterNight
+            } else {
+                want
+            };
+            assert_eq!(night, Some(dark), "지역 {region}의 밤");
+            let fight = choose(&Listen { boss: true, ..l }).music;
+            assert_eq!(fight, Some(Track::Boss));
+        }
+        let mut home = game(Place::Village, Biome::Meadow);
+        assert_eq!(choose(&home).music, Some(Track::VillageSprings));
+        home.night = true;
+        assert_eq!(choose(&home).music, Some(Track::Ending));
+    }
+
     #[test]
     /// 옆 굴(0275 R40): 쉼터·굴·주인 싸움이 제 곡(쉼터·굴은 런마다 번갈아, 주인은 1단계 → 2단계), 밑에는 땅속 물길.
     /// 셋째 길은 그대로(마지막 쉼터 곡·보스 두 단계).
@@ -622,6 +704,7 @@ mod tests {
         assert_eq!(choose(&rise).music, Some(Track::BossRise));
     }
 
+    /// 표의 곡마다 두 파일(웹 mp3·네이티브 ogg)이 있다 — 없으면 웹 콘솔에 404, 네이티브는 조용히 빈다.
     #[test]
     fn every_track_has_both_files() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/music");

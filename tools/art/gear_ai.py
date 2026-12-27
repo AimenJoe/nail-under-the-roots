@@ -3,7 +3,7 @@
 실행: python3 tools/art/gear_ai.py [출력 경로]
 
 원본: `sources/ai/sprites/gear_g1_v1.png`(Naïl 발톱 넷)·`gear_g2_v2.png`(모모의 뒷발 무기 다섯, 파란 바탕)·
-`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g5_v1.png`(콩이 투구 다섯, 파란 바탕, 0372), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
+`gear_g3_v1.png`(도토가 던지는 것 다섯)·`gear_g4_v1.png`(언덕의 무기 셋, 파란 바탕, 0358)·`gear_g5_v1.png`(콩이 투구 다섯, 파란 바탕, 0372)·`gear_g6_v1.png`(콩이의 언덕 투구·물가 숲 굴의 무기 넷, 마젠타, 0452)·`gear_g7_v1.png`(수관 굴의 무기 넷, 마젠타, 0458)·`gear_g8_v1.png`(정원 돌담 굴의 무기 넷, 마젠타, 0463), ✦ 지움. 그림체 판(`ref_hub_style.png`, G2는 파란 바탕 판)만 붙여 받았다
 (`docs/art/hub-sprite-prompts.md` 시트 G).
 **칸 번호 = 무기 번호**(`equipment::WEAPONS`의 자리) — 그림이 없는 무기의 칸은 비워 두고 게임은 옛 코드 그림을 그린다
 (`art::GEAR_H`가 0인 칸): 독 발톱(자리만 남은 줄).
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 
 CELL, FOOT = 16, 14
-COUNT = 20                      # `equipment::WEAPONS`의 줄 수
+COUNT = 36                      # `equipment::WEAPONS`의 줄 수
 SRC = HERE / "sources" / "ai" / "sprites"
 # 무기 번호, 이름, 원본, 상자, 외곽선 안 키, 원본 외곽선 굵기(한 블록 px)
 ITEMS = [
@@ -46,6 +46,31 @@ ITEMS = [
     (17, "snail", "gear_g5_v1.png", (421, 163, 603, 302), 9, 8),
     (18, "helm", "gear_g5_v1.png", (634, 145, 799, 302), 11, 8),
     (19, "cap", "gear_g5_v1.png", (831, 154, 1004, 285), 8, 8),
+    # 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 흰 깃이 있어 파란 바탕으로 받았다(G2와 같은 바꾸기).
+    # 원본이 이미 한 블록 16px의 큰 도트라 안 키를 블록 수 그대로(14) — 한 블록 = 한 점. 12로 줄이면 도꼬마리의
+    # 가시(한 블록 굵기)가 다수결에서 져 사라지고 딱정벌레처럼 보였다(KB `agent-sprite-forge-small-sprite-lessons`).
+    (20, "twig", "gear_g4_v1.png", (79, 160, 288, 416), 14, 16),
+    (21, "feather", "gear_g4_v1.png", (384, 160, 640, 416), 14, 16),
+    # 도꼬마리는 다시 받았다(v2, 2026-12-08): v1은 옆 가시가 좌우 쌍이라 가방 칸에서 벌레(다리)처럼 읽혔다.
+    # v2는 v1을 고친 판이라 그림체는 같고 캔버스만 1344폭(한 블록 21px).
+    (22, "burr", "gear_g4_v2.png", (945, 211, 1239, 546), 14, 21),
+    # 콩이의 언덕 투구 + 물가 숲 굴의 무기 넷(0452, G6 — 마젠타 바탕, 한 블록 8px). 둥근 투구·조개·돌은 옆으로 넓어 키를 낮춘다.
+    (23, "rootcap", "gear_g6_v1.png", (24, 64, 184, 224), 11, 8),
+    (27, "mussel", "gear_g6_v1.png", (232, 80, 384, 208), 9, 8),
+    (24, "pincer", "gear_g6_v1.png", (440, 64, 592, 224), 12, 8),
+    (25, "reed", "gear_g6_v1.png", (656, 56, 776, 224), 12, 8),
+    (26, "skip", "gear_g6_v1.png", (848, 96, 992, 200), 8, 8),
+    # 수관 굴의 무기 넷(0458, G7 — 마젠타 바탕, 한 블록 약 10px). 각반·투구는 옆으로 넓어 키를 낮춘다.
+    (28, "sting", "gear_g7_v1.png", (44, 244, 313, 512), 12, 10),
+    (29, "bough", "gear_g7_v1.png", (380, 244, 628, 512), 10, 10),
+    (30, "samara", "gear_g7_v1.png", (706, 244, 974, 512), 12, 10),
+    (31, "horn", "gear_g7_v1.png", (1031, 244, 1300, 512), 10, 10),
+    # 정원 돌담 굴의 무기 넷(0463, G8 — 마젠타 바탕, 한 블록 16px). 원본 안쪽 블록 수: 낫 23×23·덧신 24×17·진흙 24×13·
+    # 깍정이 24×20 — 너비가 12를 넘지 않게 키를 잡는다(덧신·진흙·깍정이는 옆으로 넓다).
+    (32, "scythe", "gear_g8_v1.png", (56, 56, 472, 473), 12, 16),
+    (33, "goo", "gear_g8_v1.png", (551, 120, 984, 441), 8, 16),
+    (34, "mudball", "gear_g8_v1.png", (1063, 136, 1496, 392), 6, 16),
+    (35, "acorncap", "gear_g8_v1.png", (1575, 72, 2008, 441), 10, 16),
 ]
 
 
@@ -119,7 +144,21 @@ def prep_g2(img, frames):
     return img, frames
 
 
-PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g5_v1.png": prep_g2}
+def prep_g4(img, frames):
+    """파란 바탕 → 마젠타(G2와 같다) + 황새 깃 끝의 검정을 외곽선보다 밝은 먹색으로. 깃 끝(무채색, RGB 합 100쯤)이
+    외곽선(자줏빛 먹)과 같이 "바탕에서 한 블록 안의 어두운 점"이라 벗겨져 깃이 흰 덩어리로 남았다."""
+    img, frames = prep_g2(img, frames)
+    if "feather" in frames:
+        x0, y0, x1, y1 = frames["feather"]
+        a = img[y0:y1, x0:x1].astype(int)
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        tip = (abs(r - g) < 14) & (a.sum(-1) < 200) & (b >= r)
+        img = img.copy()
+        img[y0:y1, x0:x1][tip] = (72, 72, 84)
+    return img, frames
+
+
+PREP = {"gear_g1_v1.png": prep_g1, "gear_g2_v2.png": prep_g2, "gear_g3_v1.png": prep_g3, "gear_g4_v1.png": prep_g4, "gear_g4_v2.png": prep_g2, "gear_g5_v1.png": prep_g2}
 PINK = {"gear_g2_v2.png", "gear_g5_v1.png"}      # 진분홍이 있는 원본: 바탕을 "R≈B인 마젠타"로만 본다(`Source.pink`)
 
 

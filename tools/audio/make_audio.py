@@ -74,6 +74,10 @@ OGA_SFX = [
     ("dodge", "swishes-sound-pack", ["x/swishes/swish-12.wav"], 0.20),
     ("burrow", "shovel-sound", ["shovel_0.ogg"], 0.90),
     ("emerge", "jump-landing-sound", ["jumpland.wav"], 0.45),
+    # 물가 숲(M5-2, 0362): 다루의 꼬리 치기 = 빠르게 치고 짧게 흩어지는 첨벙 둘(변형), 물벽 = 묵직하고 긴 첨벙.
+    # Claude가 숫자로 고름(활성 0.5초 안팎·봉우리 30ms 안·무게중심 3~4kHz / 1.4초·1.6kHz·300Hz 위 72%) — 귀 판정은 사장.
+    ("splash", "40-cc0-water-splash-slime-sfx", ["x/splash_02.ogg", "x/splash_12.ogg"], 0.60),
+    ("wash", "ocean-splash", ["cannon_miss_0.ogg"], 1.50),
 ]
 # 음악: (게임 이름, slug, 파일). 모두 어쿠스틱 곡처럼 스테레오·−19dB RMS·리미터. 옛 곡은 지우지 않고 같이 쓴다(music.rs).
 OGA_MUSIC = [
@@ -96,7 +100,19 @@ OGA_MUSIC = [
     ("side_keeper_calm", "battle-theme-b-for-rpg", "battleThemeB.mp3"),
     # 3차: 쉼터 둘째 곡(런마다 side_camp와 번갈아).
     ("side_camp_alt", "a-small-fire-will-do-calming-loop", "a_small_fire_will_do.wav"),
+    # 2장 들판(0482): 지역마다 하나 + 나루의 밤. 사장이 듣기 페이지에서 골랐다(2026-12-23).
+    ("ch2_hill", "forest-exploration", "forest_exploration_loop.flac"),
+    ("ch2_water", "river-at-8pm", "River at 8pm.mp3"),
+    ("ch2_water_night", "happy-lullaby-song17", "song17.mp3"),
+    ("ch2_canopy", "beautiful-forest-orchestra", "beautiful_forest_16bit_44.1khz_1.ogg"),
+    ("ch2_garden", "yellow-flowers-and-tall-mossy-trees", "flora.ogg"),
+    ("ch2_ridge", "icy-heights", "theme-loop.ogg"),
 ]
+# 원본 끝의 빈 소리를 잘라 고리가 바로 이어지게 한다: 이름 → (초, 줄이는 초).
+# ch2_water 원본은 165.5초 — 여음이 160초에 −60dB 아래로 잦아들고 그 뒤 5.5초는 들리지 않는다.
+OGA_CUT = {"ch2_water": (160.0, 0.3)}
+# 같은 RMS로 맞춰도 귀에는 작은 곡을 더 올린다: 이름 → dB. ch2_water는 여린 앞뒤가 길고 낮은 소리가 많아 들판 곡 가운데 가장 작았다.
+OGA_GAIN = {"ch2_water": 2.0}
 # 환경음(음악 밑에 깔린다, 모노): (게임 이름, slug, 파일, 모양). "loop" = 그대로 고리,
 # "scatter" = 3초 새소리 조각을 AMB_BED초 바탕 위 `SCATTER` 자리에 흩어 둔다(3초마다 같은 소리가 되풀이되지 않게).
 OGA_AMB = [
@@ -213,12 +229,13 @@ def encode_music(name, a, label):
         print(f"{os.path.relpath(path, ROOT)}  {len(a) / SR:.1f}s  {os.path.getsize(path) // 1024}KB  ← {label}")
 
 
-def acoustic_level(a):
+def acoustic_level(a, extra_db=0.0):
     """어쿠스틱 곡은 봉우리가 드물게 튀어 봉우리로만 맞추면 칩튠보다 5dB까지 작다. 칩튠 크기(−19dB RMS)로
-    올리고 넘는 봉우리만 리미터로 누른다. 크기는 가운데(좌우 평균)로 잰다."""
+    올리고 넘는 봉우리만 리미터로 누른다. 크기는 가운데(좌우 평균)로 잰다.
+    `extra_db`만큼 목표보다 더 올린다(`OGA_GAIN`)."""
     mid = a.mean(axis=1) if a.ndim > 1 else a
     rms = np.sqrt((mid ** 2).mean())
-    return limit(a * (10 ** (ACOUSTIC_RMS / 20) / rms))
+    return limit(a * (10 ** ((ACOUSTIC_RMS + extra_db) / 20) / rms))
 
 
 def make_music(chip, acoustic):
@@ -249,7 +266,11 @@ def make_oga(oga, only=()):
             write_sfx(name, [oga_path(oga, slug, f) for f in files], max_s)
     for name, slug, f in OGA_MUSIC:
         if pick(name):
-            encode_music(name, acoustic_level(decode(oga_path(oga, slug, f), 2)), f)
+            a = decode(oga_path(oga, slug, f), 2)
+            if name in OGA_CUT:
+                end, out = OGA_CUT[name]
+                a = fade_edges(a[: int(SR * end)], 0, out * 1000)
+            encode_music(name, acoustic_level(a, OGA_GAIN.get(name, 0.0)), f)
     for name, slug, f, shape in OGA_AMB:
         if not pick(name):
             continue

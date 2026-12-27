@@ -97,6 +97,7 @@ impl Player {
             shake: 0.2,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         }
@@ -191,6 +192,7 @@ impl Player {
             shake: t::ROLL_SHAKE,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: true,
             src: 0,
         })

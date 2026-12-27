@@ -131,7 +131,30 @@ pub const SNAIL: usize = 17;
 pub const HELM: usize = 18;
 pub const CAP: usize = 19;
 
-pub static WEAPONS: [Weapon; 20] = [
+/// 언덕의 무기 셋(0358): 잔가지 발톱·황새 깃 각반·도꼬마리. 주는 곳은 `hill_weapon`.
+/// 번호는 1.0.x로 먼저 나가는 콩이 무기(15~19) 뒤 — 2장은 아직 나가지 않아 옮겨도 기록이 깨지지 않는다(0372).
+pub const TWIG: usize = 20;
+pub const FEATHER: usize = 21;
+pub const BURR: usize = 22;
+/// 콩이의 언덕 무기(0452): 풀뿌리 투구 — 0358 때 콩이가 플레이어블이 아니라 비어 있던 자리.
+pub const ROOTCAP: usize = 23;
+/// 물가 숲 굴의 무기 넷(0452): 가재 집게·갈대 각반·물수제비 돌·말조개 투구. 주는 곳은 `water_weapon`.
+pub const PINCER: usize = 24;
+pub const REED: usize = 25;
+pub const SKIP: usize = 26;
+pub const MUSSEL: usize = 27;
+/// 수관 굴의 무기 넷(0458) — `canopy_weapon`.
+pub const STING: usize = 28;
+pub const BOUGH: usize = 29;
+pub const SAMARA: usize = 30;
+pub const HORN: usize = 31;
+/// 정원 돌담 굴의 무기 넷(0463) — `garden_weapon`.
+pub const SCYTHE: usize = 32;
+pub const GOO: usize = 33;
+pub const CLOD: usize = 34;
+pub const CUP: usize = 35;
+
+pub static WEAPONS: [Weapon; 36] = [
     Weapon {
         name: |s| s.w_sprout,
         desc: |s| s.w_sprout_desc,
@@ -317,7 +340,196 @@ pub static WEAPONS: [Weapon; 20] = [
         key: Some("weapon.cap"),
         found_on_road: false,
     },
+    // 언덕의 무기 셋(0358): 2장 풀뿌리 굴을 그 캐릭터로 처음 끝까지 — `hill_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_twig,
+        desc: |s| s.w_twig_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::TWIG,
+        color: Color::new(0.78, 0.62, 0.40, 1.0),
+        key: Some("weapon.twig"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_feather,
+        desc: |s| s.w_feather_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::FEATHER,
+        color: Color::new(0.96, 0.96, 0.92, 1.0),
+        key: Some("weapon.feather"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_burr,
+        desc: |s| s.w_burr_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::BURRS,
+        color: Color::new(0.66, 0.62, 0.34, 1.0),
+        key: Some("weapon.burr"),
+        found_on_road: false,
+    },
+    // 콩이의 언덕 무기와 물가 숲 굴의 무기 넷(0452) — `hill_weapon`·`water_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_rootcap,
+        desc: |s| s.w_rootcap_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::ROOTCAP,
+        color: Color::new(0.86, 0.70, 0.44, 1.0),
+        key: Some("weapon.rootcap"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_pincer,
+        desc: |s| s.w_pincer_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::PINCER,
+        color: Color::new(0.90, 0.50, 0.26, 1.0),
+        key: Some("weapon.pincer"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_reed,
+        desc: |s| s.w_reed_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::REED,
+        color: Color::new(0.50, 0.76, 0.34, 1.0),
+        key: Some("weapon.reed"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_skip,
+        desc: |s| s.w_skip_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::SKIP,
+        color: Color::new(0.66, 0.70, 0.74, 1.0),
+        key: Some("weapon.skip"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_mussel,
+        desc: |s| s.w_mussel_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::MUSSEL,
+        color: Color::new(0.52, 0.50, 0.32, 1.0),
+        key: Some("weapon.mussel"),
+        found_on_road: false,
+    },
+    // 수관 굴의 무기 넷(0458) — `canopy_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_sting,
+        desc: |s| s.w_sting_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::STING,
+        color: Color::new(0.96, 0.80, 0.26, 1.0),
+        key: Some("weapon.sting"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_bough,
+        desc: |s| s.w_bough_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::BOUGH,
+        color: Color::new(0.58, 0.44, 0.28, 1.0),
+        key: Some("weapon.bough"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_samara,
+        desc: |s| s.w_samara_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::SAMARA,
+        color: Color::new(0.90, 0.62, 0.32, 1.0),
+        key: Some("weapon.samara"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_horn,
+        desc: |s| s.w_horn_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::HORN,
+        color: Color::new(0.30, 0.24, 0.22, 1.0),
+        key: Some("weapon.horn"),
+        found_on_road: false,
+    },
+    // 정원 돌담 굴의 무기 넷(0463) — `garden_weapon`. 번호는 끝에 붙인다.
+    Weapon {
+        name: |s| s.w_scythe,
+        desc: |s| s.w_scythe_desc,
+        kind: WeaponKind::Claw,
+        moveset: &moveset::SCYTHE,
+        color: Color::new(0.56, 0.78, 0.32, 1.0),
+        key: Some("weapon.scythe"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_goo,
+        desc: |s| s.w_goo_desc,
+        kind: WeaponKind::Kick,
+        moveset: &moveset::GOO,
+        color: Color::new(0.74, 0.78, 0.84, 1.0),
+        key: Some("weapon.goo"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_clod,
+        desc: |s| s.w_clod_desc,
+        kind: WeaponKind::Acorn,
+        moveset: &moveset::CLOD,
+        color: Color::new(0.50, 0.36, 0.24, 1.0),
+        key: Some("weapon.clod"),
+        found_on_road: false,
+    },
+    Weapon {
+        name: |s| s.w_cup,
+        desc: |s| s.w_cup_desc,
+        kind: WeaponKind::Bash,
+        moveset: &moveset::CUP,
+        color: Color::new(0.70, 0.52, 0.30, 1.0),
+        key: Some("weapon.cup"),
+        found_on_road: false,
+    },
 ];
+
+/// 햇볕 언덕의 무기(0358): 풀뿌리 굴(`errands::CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다.
+/// 캐릭터마다 하나 — 무기 종류로 고른다(`_` 없는 match: 새 종류는 여기 한 줄). 콩이(박치기)의 풀뿌리 투구는 0452에 채웠다.
+pub fn hill_weapon(kind: WeaponKind) -> Option<usize> {
+    Some(match kind {
+        WeaponKind::Claw => TWIG,
+        WeaponKind::Kick => FEATHER,
+        WeaponKind::Acorn => BURR,
+        WeaponKind::Bash => ROOTCAP,
+    })
+}
+
+/// 물가 숲의 무기(0452): 바위 밑 굴(`errands::WATER_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn water_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => PINCER,
+        WeaponKind::Kick => REED,
+        WeaponKind::Acorn => SKIP,
+        WeaponKind::Bash => MUSSEL,
+    }
+}
+
+/// 수관의 무기(0458): 나무 속 굴(`errands::CANOPY_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn canopy_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => STING,
+        WeaponKind::Kick => BOUGH,
+        WeaponKind::Acorn => SAMARA,
+        WeaponKind::Bash => HORN,
+    }
+}
+
+/// 정원의 무기(0463): 돌담 굴(`errands::GARDEN_CAVE_KEY`)을 그 캐릭터로 처음 끝까지 다녀오면 포포가 건넨다(언덕과 같은 틀).
+pub fn garden_weapon(kind: WeaponKind) -> usize {
+    match kind {
+        WeaponKind::Claw => SCYTHE,
+        WeaponKind::Kick => GOO,
+        WeaponKind::Acorn => CLOD,
+        WeaponKind::Bash => CUP,
+    }
+}
 
 /// 플레이어가 실제로 쓰는 수치. `Stats::compute`로만 만든다.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -357,6 +569,14 @@ pub struct Stats {
     pub lives: u32,
     pub bargain: f32,
     pub charm_slots: usize,
+    /// 2장 주인 장신구(0412): 바람·날갯바람에 밀리는 배율, 부술 것에서 떨어질 확률·구멍 메우기 배율, 떨어진 것을 끄는 거리 배율.
+    pub wind: f32,
+    pub breaker: f32,
+    pub reach: f32,
+    /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
+    pub fall: f32,
+    /// 그물·묶는 줄에 안 걸린다(줄 타래, 0476).
+    pub untied: bool,
 }
 
 impl Stats {
@@ -385,6 +605,11 @@ impl Stats {
         lives: 0,
         bargain: 1.0,
         charm_slots: 0,
+        wind: 1.0,
+        breaker: 1.0,
+        reach: 1.0,
+        fall: 1.0,
+        untied: false,
     };
 
     /// 기본값에 장신구·큰 나무 재주(`talent`, 0246)·뿌리 심장을 더한다. 배율은 곱, 더하기는 합. 너무 극단으로 가지 않게 묶는다.
@@ -419,6 +644,11 @@ impl Stats {
             s.lives += m.lives;
             s.bargain *= m.bargain;
             s.charm_slots += m.charm_slots;
+            s.wind *= m.wind;
+            s.breaker *= m.breaker;
+            s.reach *= m.reach;
+            s.fall *= m.fall;
+            s.untied |= m.untied;
         }
         s.max_hp = (s.max_hp + root_hearts.min(crate::tuning::ROOT_HEART_MAX))
             .clamp(1, crate::tuning::MAX_HP_CAP);
@@ -466,6 +696,14 @@ pub struct Mods {
     pub lives: u32,
     pub bargain: f32,
     pub charm_slots: usize,
+    /// 2장 주인 장신구(0412): 바람 배율(두두의 깃), 부술 것·구멍 배율(다루의 이빨 조각), 줍는 거리 배율(까치 고리).
+    pub wind: f32,
+    pub breaker: f32,
+    pub reach: f32,
+    /// 어치의 푸른 깃(0423): 위에서 떨어지는 것(무너지는 천장 돌)이 떨어지기까지의 시간 배율.
+    pub fall: f32,
+    /// 줄 타래(0476): 흰 실 그물에 느려지지 않고, 쏘아 묶는 줄에 발이 묶이지 않는다.
+    pub untied: bool,
 }
 
 pub const NO_MODS: Mods = Mods {
@@ -493,6 +731,11 @@ pub const NO_MODS: Mods = Mods {
     lives: 0,
     bargain: 1.0,
     charm_slots: 0,
+    wind: 1.0,
+    breaker: 1.0,
+    reach: 1.0,
+    fall: 1.0,
+    untied: false,
 };
 
 /// 장신구: 2칸. 얻는 곳은 상자·상점(맵 단계)·저널. 대부분 누구나 끼고, 모모 것(0142)·도토 것(0195)은 그 캐릭터 런에서만 나온다.
@@ -503,7 +746,8 @@ pub struct Charm {
     pub color: Color,
     /// 이 캐릭터의 런에서만 나온다(상자·가게·저널로 받은 것 모두, 0142). None = 누구나.
     pub only: Option<Character>,
-    /// 저널로 연다(0048): 받기 전에는 상자·가게에 없다.
+    /// 기록으로 연다 — 저널(0048) 또는 2장 주인이 물러난 뒤(`OWNER_CHARMS`, 0412): 받기 전에는 상자·가게에 없고,
+    /// 받은 뒤에는 런마다 가방에 들고 시작한다(`journal::owned_charms`).
     pub journal: bool,
 }
 
@@ -525,8 +769,26 @@ pub const SILK_KNOT: usize = 11;
 pub const MAPLE_SCARF: usize = 14;
 /// 콩깍지(저널 kongi_deep "문 너머로"의 보상, 0372).
 pub const BEAN_POD: usize = 24;
+/// 2장 주인의 것(0412, systems S7): 두두의 깃(언덕) · 다루의 이빨 조각(물가 숲) · 까치 고리(수관 마을).
+pub const STORK_FEATHER: usize = 27;
+pub const BEAVER_TOOTH: usize = 28;
+pub const MAGPIE_RING: usize = 29;
+/// 어치의 푸른 깃(잊힌 정원의 주인 토리, 0423).
+pub const JAY_FEATHER: usize = 30;
+/// 줄 타래(바람 너머의 조청 할배, 0476).
+pub const ROPE_SKEIN: usize = 31;
 
-pub static CHARMS: [Charm; 27] = [
+/// 주인 사건(`ventures`의 `keeper` 줄) → 물러난 뒤 남기는 장신구. 가졌는지는 기록의 함수 — 그 사건이 끝났으면 가졌다
+/// (`journal::has_charm`, 새 깃발 없음 — 0307 R41). 건네는 때는 그 주인의 끝 장면(`Step::GiveCharm`).
+pub const OWNER_CHARMS: [(&str, usize); 5] = [
+    ("stork", STORK_FEATHER),
+    ("beaver", BEAVER_TOOTH),
+    ("magpie", MAGPIE_RING),
+    ("jay", JAY_FEATHER),
+    ("warden", ROPE_SKEIN),
+];
+
+pub static CHARMS: [Charm; 32] = [
     Charm {
         name: |s| s.c_shell,
         desc: |s| s.c_shell_desc,
@@ -869,6 +1131,66 @@ pub static CHARMS: [Charm; 27] = [
         only: Some(Character::Kongi),
         journal: false,
     },
+    // 두두의 깃(0412): 언덕의 주인이 남긴 깃 한 장 — 맴도는 바람·날갯바람에 절반만 밀린다.
+    Charm {
+        name: |s| s.c_stork,
+        desc: |s| s.c_stork_desc,
+        mods: Mods {
+            wind: 0.5,
+            ..NO_MODS
+        },
+        color: Color::new(0.94, 0.92, 0.86, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 다루의 이빨 조각(0412): 부술 것에서 무언가 나올 확률이 두 배, 솟는 구멍을 두 배로 메운다.
+    Charm {
+        name: |s| s.c_tooth,
+        desc: |s| s.c_tooth_desc,
+        mods: Mods {
+            breaker: 2.0,
+            ..NO_MODS
+        },
+        color: Color::new(0.95, 0.55, 0.18, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 까치 고리(0412): 떨어진 것이 두 배 먼 데서 끌려온다.
+    Charm {
+        name: |s| s.c_magpie,
+        desc: |s| s.c_magpie_desc,
+        mods: Mods {
+            reach: 2.0,
+            ..NO_MODS
+        },
+        color: Color::new(0.72, 0.76, 0.82, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 어치의 푸른 깃(0423): 위에서 떨어뜨리던 새의 깃 — 무너지는 천장 돌이 1.5배 천천히 떨어진다(그림자가 일찍 보인다).
+    Charm {
+        name: |s| s.c_jay,
+        desc: |s| s.c_jay_desc,
+        mods: Mods {
+            fall: 1.5,
+            ..NO_MODS
+        },
+        color: Color::new(0.36, 0.56, 0.90, 1.0),
+        only: None,
+        journal: true,
+    },
+    // 줄 타래(0476): 줄을 걸던 이의 줄 — 그물도 묶는 줄도 붙들지 않는다. 감기는 시간을 줄이는 흰 실 매듭과 달리 아예 안 걸린다.
+    Charm {
+        name: |s| s.c_skein,
+        desc: |s| s.c_skein_desc,
+        mods: Mods {
+            untied: true,
+            ..NO_MODS
+        },
+        color: Color::new(0.80, 0.62, 0.36, 1.0),
+        only: None,
+        journal: true,
+    },
 ];
 
 #[cfg(test)]
@@ -926,6 +1248,63 @@ mod tests {
                 .poison,
             claw.poison
         );
+    }
+
+    /// 언덕의 무기(0358·0452)와 물가 숲의 무기(0452): 캐릭터마다 지역마다 제 종류 하나, 얻으면 기록에 남고 길·상자에서는 안 나온다.
+    /// 도꼬마리는 모든 타가 붙고, 잔가지 발톱은 기본 발톱보다 멀리 닿고, 황새 깃 각반의 첫 차기는 뒷발 기본보다 멀리 민다.
+    /// 갈대 각반은 모든 차기가 뒷발 기본보다 멀고, 풀뿌리 투구는 나무껍질 투구보다 덜 밀고 오래 세운다.
+    #[test]
+    fn region_weapons_one_per_character() {
+        let mut seen = std::collections::HashSet::new();
+        for d in &crate::characters::ALL {
+            for w in [
+                hill_weapon(d.weapon_kind).expect("언덕 무기는 넷 다(0452)"),
+                water_weapon(d.weapon_kind),
+                canopy_weapon(d.weapon_kind),
+                garden_weapon(d.weapon_kind),
+            ] {
+                assert!(seen.insert(w), "지역 무기는 겹치지 않는다");
+                let w = &WEAPONS[w];
+                assert_eq!(w.kind, d.weapon_kind);
+                assert!(w.key.is_some() && !w.found_on_road);
+            }
+        }
+        assert!(moveset::BURRS.hits.iter().all(|h| h.burr > 0.0));
+        assert!(moveset::BURRS.heavy().burr > 0.0, "강타 큰 알도 붙는다");
+        assert!(moveset::TWIG.hits[0].range > moveset::CLAWS.hits[0].range);
+        assert!(moveset::FEATHER.hits[0].knockback > 2.0 * moveset::KICKS.hits[0].knockback);
+        for (r, k) in moveset::REED.hits.iter().zip(moveset::KICKS.hits) {
+            assert!(r.range > k.range, "갈대 각반은 모든 차기가 멀다");
+        }
+        for (r, b) in moveset::ROOTCAP.hits.iter().zip(moveset::BASH.hits) {
+            assert!(r.knockback < b.knockback && r.stun > b.stun);
+        }
+        assert_eq!(moveset::PINCER.knack, moveset::Knack::Pull);
+        assert_eq!(moveset::SKIP.knack, moveset::Knack::Skip);
+        assert_eq!(moveset::MUSSEL.knack, moveset::Knack::Slide);
+        // 수관(0458): 솜씨 넷, 가지 각반은 맞고 물러나니 덜 밀고 오래 세운다, 단풍 씨앗은 도토리보다 느리고 짧다.
+        assert_eq!(moveset::STING.knack, moveset::Knack::Rear);
+        assert_eq!(moveset::BOUGH.knack, moveset::Knack::Rebound);
+        assert_eq!(moveset::SAMARA.knack, moveset::Knack::Hover);
+        assert_eq!(moveset::HORN.knack, moveset::Knack::Toss);
+        for (b, k) in moveset::BOUGH.hits.iter().zip(moveset::KICKS.hits) {
+            assert!(b.knockback < k.knockback && b.stun > k.stun);
+        }
+        assert!(crate::tuning::SAMARA_SPEED < crate::tuning::ACORN_SPEED);
+        assert!(crate::tuning::SAMARA_REACH < crate::tuning::ACORN_REACH);
+        // 정원(0463): 솜씨 넷, 낫은 둘째 날이 닿게 앞 두 타를 덜 밀고, 진흙 덩이는 모두 터진다(튀김), 끈끈이 마무리는 덜 날린다.
+        assert_eq!(moveset::SCYTHE.knack, moveset::Knack::Echo);
+        assert_eq!(moveset::GOO.knack, moveset::Knack::Goo);
+        assert_eq!(moveset::CLOD.knack, moveset::Knack::Lob);
+        assert_eq!(moveset::CUP.knack, moveset::Knack::Ring);
+        for (a, b) in moveset::SCYTHE.hits.iter().zip(moveset::CLAWS.hits).take(2) {
+            assert!(a.knockback < b.knockback);
+        }
+        assert!(moveset::GOO.hits[2].knockback < moveset::KICKS.hits[2].knockback);
+        assert!(moveset::CLOD
+            .hits
+            .iter()
+            .all(|h| matches!(h.throw, moveset::Throw::Shot { splash, .. } if splash > 0.0)));
     }
 
     /// 캐릭터의 첫 무기는 그 캐릭터가 쓰는 종류다(0056).

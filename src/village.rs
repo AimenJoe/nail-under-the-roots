@@ -206,6 +206,11 @@ pub fn decor_blocker(i: usize, at: macroquad::prelude::Vec2) -> Option<macroquad
     (i == EXTRA_FIRST).then(|| macroquad::prelude::Rect::new(at.x - 8.0, at.y - 11.0, 16.0, 14.0))
 }
 
+/// 어린 참나무(0430)의 밑동이 막는 자리(칸 가운데 `at` 기준 — 그림의 발은 `at.y + 6`). 줄기를 걸어 지나가지 않게 밑동만.
+pub fn oak_blocker(at: macroquad::prelude::Vec2) -> macroquad::prelude::Rect {
+    macroquad::prelude::Rect::new(at.x - 5.0, at.y - 1.0, 10.0, 8.0)
+}
+
 /// 지도 글자 → 꾸미기 번호.
 pub fn slot_decor(c: char) -> Option<usize> {
     match c {
@@ -276,6 +281,8 @@ pub struct State {
     /// 텃밭 칸(0304 G1)과 마을에 옮겨 심은 꽃 수.
     pub plots: [crate::garden::Plot; crate::garden::PLOTS],
     pub blooms: [Option<crate::garden::Bloom>; crate::garden::FLOWER_SPOTS.len()],
+    /// 텃밭에서 자란 어치의 도토리를 옮겨 심은 어린 참나무(2장, 0430 — `garden::OAK_SPOT`).
+    pub oak: bool,
     pub decor: [bool; DECOR_ALL],
     /// 큰 나무의 잎(0 = 거의 없음 … 4 = 꽃).
     pub growth: u8,
@@ -283,6 +290,10 @@ pub struct State {
     pub tree_ready: bool,
     /// 맡긴(아직 쓰지 않은) 반딧불의 단계 0..4(`glow_level`): 돌 우물 위에 그만큼 반딧불이 떠다닌다(0269, 요구 2.9 A).
     pub glow: u8,
+    /// 2장(`c2.open`): 뒤편 뿌리 문이 열려 길머리로 나간다(`wild::ROOT_DOOR`).
+    pub root_door: bool,
+    /// 언덕에서 찾아 온 모모의 방울(고르는 일, 0354): 모모 자리 곁 막대에 걸려 흔들린다.
+    pub chime: bool,
 }
 
 impl State {
@@ -309,6 +320,7 @@ impl State {
             lamps: std::array::from_fn(|i| crate::lanterns::level(p, i).min(3) as u8),
             plots: crate::garden::plots(p),
             blooms: crate::garden::spots(p),
+            oak: crate::garden::oak(p),
             // 거꾸로 Naïl은 다른 캐릭터로 걸을 때 큰 나무 곁에 남는다(0249).
             nail: walking != Character::Mole,
             susu: crate::quests::susu_visits_village(p),
@@ -323,6 +335,8 @@ impl State {
             ),
             tree_ready: crate::talents::any_affordable(p),
             glow: glow_level(p.count(crate::talents::KEY_LIGHT)),
+            root_door: p.flag(key::C2_OPEN),
+            chime: crate::errands::charm_stage(p) == 3,
         }
     }
 }

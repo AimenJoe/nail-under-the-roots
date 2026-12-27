@@ -35,6 +35,23 @@ pub struct Hazards {
     /// 뻗은 실 한 가닥(0165): 시작·끝·흐른 초. 잠깐 그린다.
     pub thread_lash: Option<(Vec2, Vec2, f32)>,
     pub(super) cocoon_bounce_id: u32,
+    /// 호박벌의 꽃가루 구름(M4-3): 아프지 않다 — 안에 있으면 적은 플레이어를 못 보고, 안의 적은 흐리게 보인다. 시간은 `Cloud::time`.
+    pub pollen: Vec<Cloud>,
+    /// 민달팽이의 끈끈한 자국(0422): 방울마다 자리·지난 초. `SLIME_TIME`이 지나면 마른다. 밟으면 느려진다(`web_tick`).
+    pub slime: Vec<Slime>,
+}
+
+/// 끈끈한 자국 한 방울(0422).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slime {
+    pub pos: Vec2,
+    pub age: f32,
+}
+
+/// `at`이 끈끈한 자국 위인가(몸 반지름 `r`).
+pub fn on_slime(slime: &[Slime], at: Vec2, r: f32) -> bool {
+    let rr = r + t::SLIME_R - 2.0;
+    slime.iter().any(|s| s.pos.distance_squared(at) <= rr * rr)
 }
 
 impl Default for Hazards {
@@ -48,8 +65,17 @@ impl Default for Hazards {
             waves: Vec::new(),
             thread_lash: None,
             cocoon_bounce_id: 0,
+            pollen: Vec::new(),
+            slime: Vec::new(),
         }
     }
+}
+
+/// `at`이 꽃가루 구름 안인가(M4-3).
+pub fn in_pollen(pollen: &[Cloud], at: Vec2) -> bool {
+    pollen
+        .iter()
+        .any(|c| c.pos.distance_squared(at) <= t::POLLEN_R * t::POLLEN_R)
 }
 
 /// 위험물의 수명(0230 R13). 충돌 규칙은 종류마다 다르게 `World`의 틱에 있고, 언제 치우는지만 여기 한 곳.
@@ -62,6 +88,8 @@ impl Hazards {
         self.rocks.clear();
         self.waves.clear();
         self.thread_lash = None;
+        self.pollen.clear();
+        self.slime.clear();
     }
 
     /// 장소가 바뀐다(어두운 한가운데, `swap_place`): 고치까지 전부.
@@ -83,6 +111,8 @@ impl Hazards {
             && self.cocoons.is_empty()
             && self.waves.is_empty()
             && self.thread_lash.is_none()
+            && self.pollen.is_empty()
+            && self.slime.is_empty()
     }
 }
 
@@ -128,13 +158,7 @@ impl World {
                     .then(|| foes[rand::gen_range(0, foes.len())]);
                 // 돌은 플레이어가 걸어서 닿는 칸에만(사장 2026-12-04 "실제 갈 수 있는 지형에서만") — 벽 너머 옆 방·
                 // 기둥 사이·잠긴 문 밖에는 떨어지지 않는다. 닿는 칸은 적 길찾기와 같은 거리 지도(플레이어 칸에서 퍼진 것).
-                if !self
-                    .chase
-                    .as_ref()
-                    .is_some_and(|f| f.fresh(&self.room, self.player.pos))
-                {
-                    self.chase = crate::chase::Flow::build(&self.room, self.player.pos);
-                }
+                crate::chase::Flow::refresh(&mut self.chase, &self.room, self.player.pos);
                 let spot = self.chase.as_ref().and_then(|reach| {
                     foe.and_then(|b| rock_spot(&self.room, reach, b))
                         .or_else(|| rock_spot(&self.room, reach, self.player.pos))
@@ -145,8 +169,10 @@ impl World {
             }
         }
         let mut landed = Vec::new();
+        // 어치의 푸른 깃(0423): 떨어지기까지가 길다.
+        let fall = self.player.stats.fall.max(0.1);
         for r in self.hazards.rocks.iter_mut().filter(|_| !frozen) {
-            r.time += dt;
+            r.time += dt / fall;
             if r.time >= t::ROCK_FALL {
                 landed.push(r.pos);
             }
@@ -325,7 +351,7 @@ impl World {
         {
             for e in self.enemies.iter_mut().filter(|e| e.alive && e.hittable()) {
                 let rr = p.radius() + e.radius();
-                if (e.pos - p.pos).length_squared() <= rr * rr {
+                if (e.pos - p.pos).length_squared() <= rr * rr && p.reaches(&self.room, e.pos) {
                     e.hurt(
                         t::PARRY_REFLECT_DAMAGE,
                         p.vel.normalize_or_zero(),
@@ -383,7 +409,13 @@ impl World {
             self.player.web_stick = (self.player.web_stick - t::TICK_DT).max(0.0);
             self.player.slow = true;
         }
-        if self.room.webs.is_empty() {
+        // 민달팽이의 자국(0422): 그물처럼 느려지고, 벗어나도 잠깐 발에 붙는다(그물보다 짧게).
+        if on_slime(&self.hazards.slime, self.player.pos, self.player.radius()) {
+            self.player.slow = true;
+            self.player.web_stick = self.player.web_stick.max(t::SLIME_STICK);
+        }
+        // 줄 타래(0476)를 끼면 실이 발에 붙지 않는다(곁의 작은 거미도 모른다).
+        if self.room.webs.is_empty() || self.player.stats.untied {
             return;
         }
         let pp = self.player.pos;
@@ -409,6 +441,7 @@ impl World {
     pub(super) fn stream_push_player(&mut self, dt: f32) {
         // 마을의 물길(0275, 우물 곁)은 그림만 — 쉬는 곳이라 밀지 않는다.
         if self.room.streams.is_empty()
+            || self.aboard
             || !self.player.on_foot()
             || !self.player.is_alive()
             || self.adv.place == crate::adventure::Place::Village
@@ -621,6 +654,11 @@ impl World {
                 crate::room::Breakable::RiverStone => {
                     (Color::new(0.42, 0.48, 0.56, 1.0), STREAM_SPRAY)
                 }
+                // 덩굴 마개: 마른 덩굴빛 조각 + 나무 부스러기 먼지.
+                crate::room::Breakable::Vine => (
+                    Color::new(0.74, 0.62, 0.40, 1.0),
+                    Color::new(0.62, 0.50, 0.34, 1.0),
+                ),
                 crate::room::Breakable::SilkBall => (
                     Color::new(0.92, 0.90, 0.98, 1.0),
                     Color::new(0.85, 0.82, 0.92, 1.0),
@@ -639,7 +677,8 @@ impl World {
             if self.dream {
                 continue;
             }
-            let roll = rand::gen_range(0.0, 1.0);
+            // 다루의 이빨 조각(0412): 무언가 나올 확률이 두 배(종류 비율은 그대로).
+            let roll = rand::gen_range(0.0, 1.0) / self.player.stats.breaker;
             let kind = if roll < t::BREAK_SEED {
                 Some(LootKind::Seed)
             } else if roll < t::BREAK_SEED + t::BREAK_BERRY {

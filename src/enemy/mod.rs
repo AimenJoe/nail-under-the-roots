@@ -10,6 +10,7 @@ use crate::tuning as t;
 
 // 0169 R5: 상태 함수를 셋으로 나눴다 — 잡몹의 돌격(melee), 거리 두는 적(ranged), 보스의 수(boss). 본문은 그대로.
 mod boss;
+mod diver;
 mod melee;
 mod ranged;
 pub use ranged::{ripple_radius, tongue_out};
@@ -49,6 +50,42 @@ pub enum Kind {
     Strider,
     /// 넷째 길(옆 굴, 0275 P5)의 주인: 물든 눈먼 늙은 도롱뇽 무무. 물줄기·미끄러져 돌진·꼬리로 물 내리치기.
     Mumu,
+    /// 2장 햇볕 언덕의 주인(P4 시험 줄, `docs/chapter-2/regions.md` "황새 두두"): 길을 잃고 떠밀려 온 황새.
+    /// 부리 찌르기(받아치면 부리가 박힌다)·날개 쓸기·날갯바람·가지 떨구기, 반 아래면 둥지로 가지를 붙잡으러 간다.
+    /// 쓰러뜨려도 죽지 않고 주저앉는다(`Enemy::spent`, A3).
+    Stork,
+    /// 2장 물가 숲의 주인(0373, `regions.md` "주인 — 비버 다루"): 둑 목수 비버 다루. 통나무 굴리기(받아치면 되굴러가 다루를 친다)·
+    /// 나무 쓰러뜨리기(쓰러진 나무는 벽)·갉아 돌진·꼬리 물결, 반 아래면 마당에 물이 차 섬 셋이 된다. 황새처럼 주저앉는다.
+    Beaver,
+    /// 2장 개미(0337, `regions.md` 잡몹 표): 체력 1, 셋~다섯이 줄지어 와 짧게 물고 늘어진다. 털기의 기본.
+    Ant,
+    /// 2장 언덕 잡몹(M4-3, `regions.md` 잡몹 표): 풍뎅이(앞막이·뒤집힘)·작은 거미(줄 곁에 숨었다 뛴다)·호박벌(정예 — 꽃 둘레·꽃가루·박힘).
+    Beetle,
+    Spider,
+    Bumblebee,
+    /// 2장 물가 숲 잡몹(M5-3): 물방개 — 얕은 물에 잠겼다 곁의 땅으로 솟는다(`Behavior::Diver`).
+    DivingBeetle,
+    /// 2장 수관 마을 잡몹(0385, `regions.md` 수관 마을 적 표): 송충이(천장에서 실을 타고 떨어진다)·말벌(날며 번갈아 침 돌진)·
+    /// 하늘소(머리로 3칸 민다 — 벼랑으로, 뒤가 약점).
+    Caterpillar,
+    Wasp,
+    Longhorn,
+    /// 2장 잊힌 정원 잡몹(0422, `regions.md` 정원 적 표): 민달팽이(느리다 — 기어간 자리에 느려지는 자국)·사마귀(정예 — 낫 두 번, 뒷걸음).
+    Slug,
+    Mantis,
+    /// 2장 수관 마을의 주인(0409, `regions.md` "까치 내외 마리와 모리"): 꼭대기 둥지의 까치 둘 — 같은 손(`Behavior::Magpie`).
+    Mari,
+    Mori,
+    /// 2장 바람 너머 잡몹(0433, `regions.md` 바람 너머 적 표): 새끼 거미 — 체력 1, 줄을 타고 내려와 지키는 것을 턴다.
+    Spiderling,
+    /// 줄지기 거미(2장 바람 너머 정예, 0434): 거리를 두고 줄을 쏘아 발을 묶는다 — 두꺼비 혀의 손(`Behavior::Tongue`),
+    /// 받아치면 줄이 되감겨 제가 묶인다.
+    Ropekeeper,
+    /// 2장 잊힌 정원의 주인(0423, `regions.md` "주인 — 어치 토리"): 참나무 밑에 도토리를 묻는 어치 — 날아다니다 내려앉았을 때만 맞는다.
+    Jay,
+    /// 2장 바람 너머의 주인(0437, `regions.md` "주인 — 바람길의 파수자, 조청 할배"): 바람 고개 가운데 섬의 늙은 거미 —
+    /// 줄을 쏘고·다리로 찍고·바람을 불고, 2단계부터 섬을 잇는 줄을 끊는다. 쓰러지지 않는다(`spent` — 그 뒤 굵은 줄을 던진다).
+    Warden,
 }
 
 /// 벽 쿵이 되는 박힘(0396·0399): 벽을 향한 빠르기가 `WALL_SLAM_SPEED` 넘고, 그 몫이 전체의 `WALL_SLAM_ANGLE`배(약 24°) 넘어야 —
@@ -102,6 +139,8 @@ pub enum State {
     Gather { time: f32 },
     /// 가재(0275 P4): 꼬리를 쳐 곧게 뒤로 튄다(맞은 쪽에서 멀어지게). 벽에 박히면 오래 어질어질.
     Flip { time: f32, dir: Vec2 },
+    /// 2장(M4-3): 손을 못 쓰는 동안 — 풍뎅이는 뒤집혀 버둥대고(배가 약점), 호박벌은 꽃줄기에 박혔다. 그 잡몹만의 칸(`frame::SPECIAL`).
+    Down { time: f32 },
 }
 
 /// 플레이어의 타격을 받은 결과(0170 R10). 월드는 이것만 보고 연출·통계·소리를 낸다 — 종 규칙은 전부 `Enemy::receive` 안.
@@ -115,6 +154,8 @@ pub enum Struck {
     Hit { dir: Vec2, broke_guard: bool },
     /// 밀치기만 닿았다(0214): 피해·경직 없이 `dir`로 밀렸다.
     Shoved { dir: Vec2 },
+    /// 물속의 물방개 위를 쳤다(M5-3): 피해 없이 물만 튄다. `flushed`면 놀라 튀어나와 뒤집혔다(강타·솟구치기·여는 타).
+    Splashed { flushed: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,10 +185,34 @@ pub enum Event {
     Ripple(Vec2, bool),
     /// 무무가 꼬리로 물을 내리쳤다(자리, 두 겹인가 — 2단계, 0275 P5). 월드가 큰 물결 고리를 놓는다.
     Slam(Vec2, bool),
+    /// 황새의 날개 쓸기(2장 P4): 둘레 `STORK_SWEEP_R`를 한 번 친다(피함).
+    Sweep(Vec2),
+    /// 황새가 둥지의 가지를 떨군다(2장 P4): 플레이어 둘레에 `STORK_BRANCHES`개(X 원 — 피함).
+    Branches,
+    /// 까치의 날개로 밀기(0409): 그 자리 둘레 `MAGPIE_PUSH_R` 안의 플레이어를 둥지에서 바깥으로 민다(다치지 않는다 — 벼랑으로).
+    Push(Vec2),
     /// 보스가 체력 반 아래에서 2단계로 깨어났다(그 자리, 0233). 한 싸움에 한 번.
     Rouse(Vec2),
     /// 몸의 번쩍이 켜졌다(0326, `STRIKE_CUE_LEAD`): 소리 '팅'.
     Glint,
+    /// 호박벌이 꽃가루 구름을 터뜨렸다(그 자리, M4-3) — 월드가 `hazards.pollen`에 놓는다.
+    Pollen(Vec2),
+    /// 물방개가 물에 잠겼다 / 물에서 솟았다(그 자리, M5-3): 물보라·고리·'철썩'은 월드가.
+    Dive(Vec2),
+    /// 다루가 통나무를 밀었다(놓는 자리, 구르는 쪽 — 네 쪽 가운데 하나, 0373). 월드가 굴린다(`wild::Lodge`).
+    RollLog(Vec2, Vec2),
+    /// 다루가 갉던 나무가 쓰러졌다(밑동, 쓰러지는 쪽, 0373): 원판 셋 자리를 치고 벽으로 남는다.
+    Fell(Vec2, Vec2),
+    /// 어치가 도토리를 떨군다(0423): 플레이어 자리를 차례로 겨눈 원판 `JAY_ACORNS`개 — 놓는 것은 월드가(`jay::Grove`).
+    Acorns,
+    /// 어치가 볕 든 묻을 자리에 덩굴 벽을 일으킨다(0423).
+    Raise,
+    /// 어치가 내려앉아 도토리를 묻었다(그 자리 — 가장 가까운 묻을 자리에, 0423).
+    Cache(Vec2),
+    /// 어치가 가림막을 걷어 올렸다(가림막 자리, 0423).
+    Pull(Vec2),
+    /// 조청 할배가 다리로 찍었다(그 자리, 0437): 둘레 `WARDEN_STOMP_R`를 한 번 친다(피함).
+    Stomp(Vec2),
 }
 
 /// 방에 나타나는 방법(0257): 그 자리에서 깨기 / 땅에서 솟기 / 천장에서 떨어지기.
@@ -205,22 +270,34 @@ pub struct Enemy {
     pub bowl_cd: f32,
     /// 가시뿌리 덤불에 다시 찔리기까지(0258): 걷는 적은 덤불 위에 서 있으면 이 간격으로 찔린다.
     pub thorn_cd: f32,
-    fire_cd: f32,
+    pub(crate) fire_cd: f32,
     /// 남은 독(초)과 다음 독 피해까지 남은 시간.
     pub poison: f32,
     poison_tick: f32,
+    /// 붙은 도꼬마리(남은 초, 0358): 0보다 크면 이 적의 걸음·공격 시계가 `BURR_SLOW`배로 간다.
+    pub burr: f32,
     /// 이번 틱에 독으로 쓰러졌다(월드가 처치로 센다).
     pub died_of_poison: bool,
     /// 필드의 적: 플레이어가 가까이 오거나 맞기 전까지 제자리.
     pub asleep: bool,
+    /// 2장의 주인이 싸움을 그쳤다(A3 — 죽이지 않는다): 제자리에 주저앉아 움직이지도 맞지도 않는다.
+    pub spent: bool,
+    /// 어치(0485): 받아쳐져 바닥을 구르는 중(`JAY_TUMBLE`) — 묻거나 들여다보러 내려앉은 `Down`과 그림이 갈린다. 다음 수를
+    /// 고를 때 걷힌다(`jay_next`). 규칙은 보지 않는다.
+    pub rolled: bool,
+    /// 조청 할배(0485): 풀린 뒤 줄다리 한끝에 앉았다(`World::seat_warden`) — 막 주저앉은 몸과 그림이 갈린다(매듭을 센다).
+    /// 규칙은 보지 않는다.
+    pub seated: bool,
+    /// 자다가 깨는 거리. 보통은 `ENEMY_AGGRO_RADIUS`, 2장 들판의 보이는 적은 월드가 틱마다 넣는다(`WILD_WAKE`).
+    pub aggro: f32,
     /// 던전 방: 이 시간 동안 제자리(들어온 플레이어가 자리 잡게).
     pub wake_delay: f32,
     /// 나타나는 방법과 그 길이(0257, `arrive`). `Wake`면 그냥 깨기를 기다린다.
     pub entry: Entry,
     entry_time: f32,
     /// 대장·모모: 다음 공격 차례, 대장이 부른 횟수, 모모가 남은 이어 뛰기.
-    pattern: u32,
-    summons: u32,
+    pub(crate) pattern: u32,
+    pub(crate) summons: u32,
     chain: u32,
     /// 보스가 몇 번째 만남인가(모모: 1~3, 한 수씩 는다). 다른 적은 1.
     pub level: u8,
@@ -230,6 +307,10 @@ pub struct Enemy {
     pub webbed: f32,
     /// 토끼풀(0165): 지키는 자리의 가운데(아기들의 고치). 늘 여기와 플레이어 사이에 선다.
     pub guard: Option<Vec2>,
+    /// 2장 지키기(S4): 이 싸움에 든 적 — 털기면 지킬 것으로 걷는다(`wild::Raider`, 월드가 `trail`로 걸린다).
+    pub raid: Option<crate::wild::Raider>,
+    /// 2장 보이는 적(S4): 제 자리 — 멀리 끌려가면 돌아가 다시 잔다(`wild::Leash`).
+    pub leash: Option<crate::wild::Leash>,
     /// 잠기지 않는 싸움(0321): 이 적이 깨어난 열린 싸움방(굴의 칸). 문을 넘어 쫓아오고, 그 방은 이 적들이 다 쓰러져야 비워진다.
     pub home: Option<(i32, i32)>,
     /// 문을 넘어 쫓기(0321): 이번 틱에 길을 따라 걸을 쪽 — 플레이어가 안 보일 때만 월드가 준다(0이면 서서 기다린다).
@@ -237,9 +318,15 @@ pub struct Enemy {
     pub trail: Option<Vec2>,
     /// 가재(0275 P4): 다음 꼬리 튀기까지(초). 연달아 맞으면 한 번만 튄다.
     pub flip_cd: f32,
+    /// 처음 놓인 자리(2장 호박벌의 꽃, M4-3 — 이 둘레를 돈다).
+    pub origin: Vec2,
+    /// 호박벌이 꽃 둘레를 도는 각(rad).
+    pub orbit: f32,
     /// 알아챔 "!"(0346, 사장 2026-12-08): 열린 싸움의 적이 처음 문을 넘어 쫓기 시작하면 머리 위에 남은 시간. 한 번만(`alerted`).
     pub alert: f32,
     pub alerted: bool,
+    /// 날아갈 자리(어치 0423): 걷어 올릴 가림막 — 없으면 None. 내려앉을 자리는 `origin`. 둘 다 월드가 틱마다 적는다(`World::grove_aim`).
+    pub goal: Option<Vec2>,
 }
 
 pub struct Projectile {
@@ -249,6 +336,9 @@ pub struct Projectile {
     pub alive: bool,
     /// 패링으로 되돌린 것: 적을 때리고 플레이어는 맞지 않는다.
     pub friendly: bool,
+    /// 2장 T2 탄의 단: 쏜 자리의 단(비트, `Heights::mask`). 0이면 첫 틱에 정한다. 자기 단 밖(비탈로 올라가거나 턱 너머)으로
+    /// 나가면 사라지고, 다른 단의 것은 맞히지 않는다.
+    pub level: u8,
 }
 
 impl Projectile {
@@ -262,6 +352,27 @@ impl Projectile {
         if room.is_solid(self.pos, self.radius()) {
             self.alive = false;
         }
+        if let Some(h) = room.heights.as_ref() {
+            if self.level == 0 {
+                self.level = h.mask(self.prev_pos);
+            }
+            // 비탈(두 단)에서 쏜 것은 들어선 단으로 좁힌다. 어느 단도 겹치지 않으면 땅·옆면에 막혔다.
+            let here = h.mask(self.pos) & self.level;
+            if here == 0 {
+                self.alive = false;
+            } else {
+                self.level = here;
+            }
+        }
+    }
+
+    /// 이 탄이 `at`의 것에 닿을 수 있나(같은 단 — 높낮이가 없거나 단을 아직 모르면 늘).
+    pub fn reaches(&self, room: &Room, at: Vec2) -> bool {
+        self.level == 0
+            || room
+                .heights
+                .as_ref()
+                .is_none_or(|h| h.mask(at) & self.level != 0)
     }
 }
 
@@ -327,7 +438,10 @@ impl Enemy {
     pub fn walks_paths(&self) -> bool {
         self.alive
             && !self.asleep
-            && !self.is_boss()
+            && !self.spent
+            // 보스는 곧게 온다 — 황새(2장 P4)만 싸움터 한가운데 외나무를 돌아온다.
+            // 다루(0373)는 쓰러진 나무·물 찬 마당을 돌아온다.
+            && (!self.is_boss() || matches!(self.sp().behavior, Behavior::Stork | Behavior::Beaver))
             && !self.flying()
             && self.kind.species().speed > 0.0
     }
@@ -342,7 +456,12 @@ impl Enemy {
     pub fn new(kind: Kind, pos: Vec2) -> Self {
         let sp = kind.species();
         let hp = sp.hp;
-        let state = idle_of(sp.behavior);
+        // 물방개는 잠긴 채 시작한다(물 칸 위에 놓인다). 깨어도 `DIVER_UNDER_MIN`이 지나야 솟는다 — 처음 만날 때 덮치지 않는다.
+        let state = if sp.behavior == Behavior::Diver {
+            State::Under { time: 0.0 }
+        } else {
+            idle_of(sp.behavior)
+        };
         Self {
             kind,
             pos,
@@ -368,6 +487,7 @@ impl Enemy {
             last_hit_by: 0,
             fire_cd: sp.fire_every * 0.5,
             poison: 0.0,
+            burr: 0.0,
             poison_tick: t::POISON_TICK,
             died_of_poison: false,
             slam: 0,
@@ -377,6 +497,10 @@ impl Enemy {
             bowl_cd: 0.0,
             thorn_cd: 0.0,
             asleep: false,
+            spent: false,
+            rolled: false,
+            seated: false,
+            aggro: t::ENEMY_AGGRO_RADIUS,
             wake_delay: 0.0,
             entry: Entry::Wake,
             entry_time: 0.0,
@@ -389,10 +513,22 @@ impl Enemy {
             guard: None,
             home: None,
             trail: None,
+            raid: None,
+            leash: None,
             flip_cd: 0.0,
+            origin: pos,
+            orbit: 0.0,
             alert: 0.0,
             alerted: false,
+            goal: None,
         }
+    }
+
+    /// 지금 깨어 곧바로 덮친다(2장 작은 거미가 줄에 닿은 것을 느꼈다, M4-3): 다음 틱에 웅크린다.
+    pub fn wake_now(&mut self) {
+        self.asleep = false;
+        self.wake_delay = 0.0;
+        self.fire_cd = 0.0;
     }
 
     /// 엘리트로(0147). 실뜨기보다 먼저 건다(실뜨기는 배율을 곱한다).
@@ -432,6 +568,20 @@ impl Enemy {
             State::Windup { time } | State::Aim { time } | State::Crouch { time, .. } => {
                 (time, self.windup())
             }
+            // 황새의 날갯바람은 예고 그림 대신 싸움터의 바람 무늬가 알린다(`render/wild.rs`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Stork => return None,
+            // 까치의 잡동사니 물어 오기(0409): 떨어질 자리 X 원이 따로 예고한다(`Yard::branches`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Magpie => return None,
+            // 어치(0423): 도토리는 떨어질 자리 원판이, 덩굴은 일어설 자리가 따로 예고한다(`render/jay.rs`).
+            State::Howl { .. } | State::Thump { .. } if self.sp().behavior == Behavior::Jay => {
+                return None
+            }
+            // 조청 할배(0437): 바람은 싸움터의 바람 무늬가, 줄 끊기는 떠는 줄이 알린다(`render/warden.rs`).
+            State::Howl { .. } if self.sp().behavior == Behavior::Warden => return None,
+            // 다루의 갉기(0373): 갉는 동안 쓰러질 자리 원판 셋이 찬다.
+            State::Gather { time } if self.sp().behavior == Behavior::Beaver => {
+                (time, self.gnaw_time())
+            }
             State::Howl { time } => {
                 let m = if self.sp().behavior == Behavior::Doto {
                     t::DOTO_BURY_MUL
@@ -456,6 +606,8 @@ impl Enemy {
             }
             State::Aim { time } | State::Crouch { time, .. } => (time, self.windup()),
             // 울기(부하 부르기·도토리 묻기)는 맞는 공격이 아니라 빼고, 토끼풀의 발 구르기는 넣는다.
+            // 어치의 덩굴 일으키기(0423)는 맞는 공격이 아니다.
+            State::Thump { .. } if self.sp().behavior == Behavior::Jay => return None,
             State::Thump { time } => (time, self.thump_windup()),
             _ => return None,
         };
@@ -571,9 +723,80 @@ impl Enemy {
         }
     }
 
-    /// 맞을 수 있나(땅속의 모모는 안 맞는다).
+    /// 맞을 수 있나(땅속의 모모는 안 맞는다). 물방개는 잠긴 동안·물속 웅크림·솟는 동안도 안 맞는다(M5-3).
+    /// 번갈아 찌르는 무리(말벌, 0385): 다음 겨눔을 적어도 `gap`초 미룬다.
+    pub fn hold_turn(&mut self, gap: f32) {
+        self.fire_cd = self.fire_cd.max(gap);
+    }
+
+    /// 이 틱(또는 다음 틱)에 겨누기 시작할 차례다.
+    pub fn turn_due(&self, dt: f32) -> bool {
+        self.fire_cd <= dt
+    }
+
+    /// 사마귀의 둘째 베기(0422 — 두 번 베기의 남은 수가 다 쓰인 돌진): 그림의 둘째 베기 칸.
+    pub fn second_slash(&self) -> bool {
+        self.kind == Kind::Mantis && self.chain == 0 && matches!(self.state, State::Charge { .. })
+    }
+
+    /// 천장에 매달려 자는 송충이(0385): 닿지 않는 높이 — 맞지 않고, 그림은 실에 늘어진 칸.
+    pub fn hanging(&self) -> bool {
+        self.asleep && self.kind == Kind::Caterpillar
+    }
+
     pub fn hittable(&self) -> bool {
-        !matches!(self.state, State::Under { .. }) && self.arriving().is_none()
+        // 어치(0423): 날고 있으면 발톱이 닿지 않는다 — 내려앉았을 때(묻기·버둥·들여다보기·가림막에 매달림)만.
+        if self.sp().behavior == Behavior::Jay && self.flying() {
+            return false;
+        }
+        !self.spent
+            && !self.hanging()
+            && !matches!(self.state, State::Under { .. })
+            && !self.submerged()
+            && self.arriving().is_none()
+    }
+
+    /// 물속(잠김·물속 웅크림·자는 동안)의 물방개 위를 친 타(M5-3): 피해는 없고 물만 튄다 — 헛친 게 아니라 "지금은 물속"이 보이게.
+    /// 강타·솟구치기·등딱지를 여는 타는 물을 크게 쳐 놀라 튀어나와 `DIVER_FLUSHED`초 뒤집힌다(기다리지 않고 끌어내는 길).
+    /// 솟는 중(`Leap`)은 물 밖이라 여기 없다 — 그냥 안 맞는다. 닿지 않았으면 None.
+    fn splash_by(&mut self, s: &Strike) -> Option<bool> {
+        let in_water =
+            self.asleep || matches!(self.state, State::Under { .. } | State::Crouch { .. });
+        if self.sp().behavior != Behavior::Diver
+            || !in_water
+            || !self.alive
+            || self.arriving().is_some()
+            || self.last_hit_by == s.id
+            || matches!(
+                s.kind,
+                StrikeKind::Toss | StrikeKind::Shove | StrikeKind::Prick | StrikeKind::Burst
+            )
+            || !s
+                .shape
+                .overlaps_circle(self.pos, self.radius() + t::DIVER_SPLASH_R)
+        {
+            return None;
+        }
+        self.last_hit_by = s.id;
+        self.asleep = false;
+        let flushed = s.crush || matches!(s.kind, StrikeKind::Heavy | StrikeKind::Emerge);
+        if flushed {
+            self.flash = t::HIT_FLASH * 0.5;
+            self.state = State::Down {
+                time: t::DIVER_FLUSHED,
+            };
+        }
+        Some(flushed)
+    }
+
+    /// 물방개가 물속이거나 솟는 중이다(M5-3): 맞지 않고, 그림은 잠긴 칸, 그림자도 없다.
+    pub fn submerged(&self) -> bool {
+        self.sp().behavior == Behavior::Diver
+            && (self.asleep
+                || matches!(
+                    self.state,
+                    State::Under { .. } | State::Crouch { .. } | State::Leap { .. }
+                ))
     }
 
     /// 방에 나타난다(0257): `time`초 동안 솟거나 떨어지고, 끝나면 `Event::Arrived` 뒤 바로 움직인다.
@@ -591,14 +814,35 @@ impl Enemy {
 
     /// 날고 있다(박쥐, 0146): 솟구치기·솟구침 밀어내기가 닿지 않는다. 발톱·드릴은 닿는다.
     pub fn flying(&self) -> bool {
-        self.sp().behavior == Behavior::Swooper
+        match self.sp().behavior {
+            // 말벌(0385): 침이 껍질에 박힌 동안은 땅에 있다.
+            Behavior::Swooper => !matches!(self.state, State::Down { .. }),
+            // 호박벌(M4-3): 꽃줄기에 박힌 동안은 땅에 있다.
+            Behavior::Bumble => !matches!(self.state, State::Down { .. }),
+            // 까치(0409): 받아쳐 바닥에서 버둥대는 동안만 땅에, 물러난 뒤엔 둥지에 앉는다.
+            Behavior::Magpie => !matches!(self.state, State::Down { .. }) && !self.spent,
+            // 어치(0423): 내려앉은 동안(`Down` — 묻기·버둥·들여다보기)과 가림막에 매달린 동안(`Guard`)만 땅에.
+            Behavior::Jay => {
+                !matches!(self.state, State::Down { .. } | State::Guard { .. }) && !self.spent
+            }
+            _ => false,
+        }
     }
 
     /// 체공 높이(그리기용 px). 바닥 = 0. 박쥐는 늘 떠 있고, 내리꽂을 때 낮아진다.
     pub fn height(&self) -> f32 {
         // 천장에서 떨어지는 중(0257): 가만히 놓은 돌처럼 점점 빨리.
         if let Some((Entry::Drop, k)) = self.arriving() {
-            return t::DROP_HEIGHT * (1.0 - k * k);
+            let from = if self.kind == Kind::Caterpillar {
+                t::CATER_HANG
+            } else {
+                t::DROP_HEIGHT
+            };
+            return from * (1.0 - k * k);
+        }
+        // 천장에 매달려 자는 송충이(0385).
+        if self.hanging() {
+            return t::CATER_HANG;
         }
         match self.state {
             State::Leap { time, .. } => {
@@ -613,6 +857,16 @@ impl Enemy {
 
     /// 돌진이 플레이어에게 명중했을 때.
     pub fn on_hit_player(&mut self) {
+        // 사마귀(0422): 첫 베기가 닿아도 둘째 베기가 따라온다(명세 "띠 둘") — 둘째가 닿으면 뒷걸음질.
+        if let (Kind::Mantis, State::Charge { dir, .. }) = (self.kind, self.state) {
+            if self.chain == 0 {
+                self.state = State::Flip {
+                    time: 0.0,
+                    dir: -dir,
+                };
+            }
+            return;
+        }
         if matches!(self.state, State::Charge { .. }) {
             self.state = State::Rest {
                 time: self.sp().rest,
@@ -631,9 +885,24 @@ impl Enemy {
     ) {
         self.prev_pos = self.pos;
         self.flash = (self.flash - dt).max(0.0);
+        if self.spent {
+            return;
+        }
         self.thorn_cd = (self.thorn_cd - dt).max(0.0);
         self.flip_cd = (self.flip_cd - dt).max(0.0);
         self.tick_poison(dt);
+        // 도꼬마리(0358): 붙어 있는 동안 이 적의 시간이 느리게 간다(걸음·예고·쉬기 모두 — 예고가 길어질 뿐 짧아지지 않는다).
+        // 독·깜빡임은 위에서 제 시간으로 이미 셌다. 길의 주인은 덜 느려진다.
+        let dt = if self.burr > 0.0 {
+            self.burr = (self.burr - dt).max(0.0);
+            dt * if self.is_boss() {
+                t::BURR_SLOW_BOSS
+            } else {
+                t::BURR_SLOW
+            }
+        } else {
+            dt
+        };
         let sp = self.sp();
         if sp.behavior == Behavior::Dummy {
             // 허수아비: 넉백만 받고 제자리로 돌아오지 않는다. 경직은 즉시 푼다.
@@ -649,8 +918,12 @@ impl Enemy {
         let dist = to_player.length();
         let dir_to_player = to_player.normalize_or_zero();
         // 보스는 가까이 와도 깨지 않는다(공터에 들어서면 모험이 깨운다).
-        if self.asleep && player_targetable && dist < t::ENEMY_AGGRO_RADIUS && !self.is_boss() {
+        if self.asleep && player_targetable && dist < self.aggro && !self.is_boss() {
             self.asleep = false;
+            // 송충이(0385): 천장에 매달려 자다가 깨면 실을 타고 떨어진다 — 떨어지는 동안은 안 맞고 안 아프다.
+            if self.kind == Kind::Caterpillar {
+                self.arrive(Entry::Drop, t::CATER_DROP_TIME);
+            }
         }
         if self.wake_delay > 0.0 {
             self.wake_delay -= dt;
@@ -668,7 +941,13 @@ impl Enemy {
             room.sweep_circle(from, &mut self.pos, r);
             return;
         }
-        if self.is_boss() && !self.roused && self.alive && self.hurt_half() {
+        // 까치 내외(0409)는 반이 아니라 짝이 물러날 때 깬다(`World::magpie_tick` → `rouse_alone`).
+        if self.is_boss()
+            && !self.roused
+            && self.alive
+            && self.hurt_half()
+            && self.sp().behavior != Behavior::Magpie
+        {
             self.rouse(events);
         }
 
@@ -709,6 +988,11 @@ impl Enemy {
                         | Behavior::Kongi
                         | Behavior::Clover
                         | Behavior::Mumu
+                        | Behavior::Stork
+                        | Behavior::Beaver
+                        | Behavior::Magpie
+                        | Behavior::Jay
+                        | Behavior::Warden
                 ) =>
             {
                 self.tick_boss_approach(&mut c)
@@ -723,6 +1007,7 @@ impl Enemy {
             State::Keep => self.tick_keep(&mut c),
             State::Crouch { time, target } => self.tick_crouch(&mut c, time, target),
             State::Leap { time, from, to } => self.tick_leap(&mut c, time, from, to),
+            State::Under { time } if sp.behavior == Behavior::Diver => self.tick_dive(&mut c, time),
             State::Under { time } => self.tick_under(&mut c, time),
             State::Guard { time } => self.tick_guard(&mut c, time),
             State::Pop { time } => self.tick_pop(&mut c, time),
@@ -730,6 +1015,7 @@ impl Enemy {
             State::Puff { time } => self.tick_puff(&mut c, time),
             State::Aim { time } => self.tick_aim(&mut c, time),
             State::Flip { time, dir } => self.tick_flip(&mut c, time, dir),
+            State::Down { time } => self.tick_down(&mut c, time),
         }
         // 돌진 띠의 채움은 되돌아가지 않는다(플레이어가 물러서 닿는 때가 늦어져도). 다시 겨누는 둘째 물기는 새로.
         if was_charging && matches!(self.state, State::Windup { .. }) {
@@ -810,6 +1096,18 @@ impl Enemy {
         if self.sp().behavior == Behavior::Mumu {
             return t::MUMU_SLAM_WINDUP * self.windup_mul;
         }
+        if self.sp().behavior == Behavior::Beaver {
+            return t::BEAVER_TAIL_WINDUP * self.windup_mul;
+        }
+        if self.sp().behavior == Behavior::Magpie {
+            return t::MAGPIE_PUSH_WINDUP * self.windup_mul;
+        }
+        if self.sp().behavior == Behavior::Jay {
+            return t::JAY_RAISE_WINDUP * self.windup_mul;
+        }
+        if self.sp().behavior == Behavior::Warden {
+            return t::WARDEN_STOMP_WINDUP * self.windup_mul;
+        }
         let base = if self.hurt_half() {
             t::CLOVER_THUMP_WINDUP_HURT
         } else {
@@ -850,9 +1148,53 @@ impl Enemy {
 
     /// 패링에 받아쳐졌다: 구르던 콩이는 멈춰 어질어질(다른 보스는 `hurt`가 다룬다).
     pub fn on_parried(&mut self) {
+        // 사마귀(0422 → 0438): 받아친 첫 칼도 둘째를 끊지 않는다 — "받아치기 둘"을 연습시킨다.
+        // 밀려난 만큼 처음부터 다시 겨눈다(띠가 새로 차오른다). 둘째 칼을 받아치면 여느 멈칫.
+        if self.kind == Kind::Mantis && self.chain > 0 {
+            self.chain -= 1;
+            self.state = State::Windup { time: 0.0 };
+            return;
+        }
         // 토끼풀(0165): 첫 발을 받아치면 둘째 차기가 끊긴다.
         if self.sp().behavior == Behavior::Clover {
             self.chain = 0;
+        }
+        // 까치(0409): 받아친 내리꽂기는 바닥에 떨어져 버둥댄다(`MAGPIE_FLOP`).
+        if self.sp().behavior == Behavior::Magpie
+            && matches!(self.state, State::Charge { .. } | State::Windup { .. })
+        {
+            self.vel = Vec2::ZERO;
+            self.state = State::Down {
+                time: t::MAGPIE_FLOP,
+            };
+            return;
+        }
+        // 어치(0423): 받아친 낮은 활강은 바닥을 구른다(`JAY_TUMBLE` — 명세 "2초 빈틈").
+        if self.sp().behavior == Behavior::Jay
+            && matches!(self.state, State::Charge { .. } | State::Windup { .. })
+        {
+            self.vel = Vec2::ZERO;
+            self.rolled = true;
+            self.state = State::Down {
+                time: t::JAY_TUMBLE,
+            };
+            return;
+        }
+        // 황새(2장 P4): 받아친 부리가 땅에 박힌다 — 다리가 빈다.
+        if self.sp().behavior == Behavior::Stork {
+            self.state = State::Stunned {
+                time: t::STORK_STUCK,
+            };
+            return;
+        }
+        // 풍뎅이·호박벌(M4-3): 받아친 돌진은 뒤집히고(풍뎅이) 박힌다(호박벌).
+        if matches!(self.sp().behavior, Behavior::Beetle | Behavior::Bumble)
+            && matches!(self.state, State::Charge { .. })
+        {
+            self.state = State::Down {
+                time: self.down_time(),
+            };
+            return;
         }
         if matches!(self.sp().behavior, Behavior::Kongi | Behavior::Roller)
             && matches!(self.state, State::Charge { .. })
@@ -864,6 +1206,19 @@ impl Enemy {
         }
     }
 
+    /// 손을 못 쓰는 시간(M4-3): 풍뎅이는 뒤집힘, 호박벌은 꽃줄기에 박힘.
+    pub(super) fn down_time(&self) -> f32 {
+        if self.sp().behavior == Behavior::Bumble {
+            t::BEE_STUCK
+        } else if self.sp().behavior == Behavior::Swooper {
+            t::WASP_STUCK
+        } else if self.sp().behavior == Behavior::Magpie {
+            t::MAGPIE_FLOP
+        } else {
+            t::BEETLE_FLIP
+        }
+    }
+
     /// 체력이 반 아래(보스가 한 수 세진다).
     fn hurt_half(&self) -> bool {
         self.hp * 2 <= self.max_hp
@@ -872,10 +1227,18 @@ impl Enemy {
     /// 보스 2단계로 깨어난다(0233, 한 번): 예고가 짧아지고(`windup_mul`), 걸음·쉬기·멈칫은 `roused`를 보는 곳에서.
     /// 하던 동작은 그대로 잇는다 — 연출은 월드가 `Event::Rouse`로.
     fn rouse(&mut self, events: &mut Vec<Event>) {
+        self.rouse_alone();
+        events.push(Event::Rouse(self.pos));
+    }
+
+    /// 2단계로 깨어난다 — 연출은 부른 쪽이(까치 내외의 남은 하나, 0409: 월드가 짝이 물러난 것을 보고 부른다).
+    pub fn rouse_alone(&mut self) {
+        if self.roused {
+            return;
+        }
         self.roused = true;
         self.windup_mul *= t::BOSS_P2_WINDUP;
         self.flash = t::HIT_FLASH;
-        events.push(Event::Rouse(self.pos));
     }
 
     /// 공격 동작 중(예고 포함): 보스는 맞아도 멈추지 않는다(슈퍼아머). 피하고 빈틈에 때리는 보스.
@@ -906,12 +1269,20 @@ impl Enemy {
                 | Behavior::Kongi
                 | Behavior::Clover
                 | Behavior::Mumu
+                | Behavior::Stork
+                | Behavior::Beaver
+                | Behavior::Magpie
+                | Behavior::Jay
+                | Behavior::Warden
         )
     }
 
     /// 플레이어의 타격 `s`를 받는다(0170 R10): 닿나, 튕기나, 맞으면 어느 쪽으로 밀리고 멈추나, 독·벽 쿵까지 — 종 규칙은 여기 한 곳.
     /// `origin`·`facing`은 플레이어 자리·방향(밀 방향을 정한다).
     pub fn receive(&mut self, s: &Strike, origin: Vec2, facing: Vec2) -> Struck {
+        if let Some(flushed) = self.splash_by(s) {
+            return Struck::Splashed { flushed };
+        }
         if self.last_hit_by == s.id
             || !self.hittable()
             || !s.shape.overlaps_circle(self.pos, self.radius())
@@ -945,6 +1316,24 @@ impl Enemy {
             self.shell_hit();
             return Struck::Deflected;
         }
+        // 풍뎅이(M4-3): 서 있을 때 앞에서 친 발톱은 등껍질에 튕긴다. 뒤집힌 동안은 배라 두 배로 아프다.
+        let beetle = self.sp().behavior == Behavior::Beetle;
+        let down = matches!(self.state, State::Down { .. });
+        if beetle
+            && !down
+            && matches!(s.kind, StrikeKind::Claw(_) | StrikeKind::Bowl)
+            && !s.crush
+            && self
+                .facing
+                .normalize_or_zero()
+                .dot((origin - self.pos).normalize_or_zero())
+                > t::BEETLE_FRONT_COS
+        {
+            self.asleep = false;
+            self.wake_delay = 0.0;
+            self.flash = t::HIT_FLASH * 0.5;
+            return Struck::Deflected;
+        }
         let dir = (self.pos - origin).normalize_or_zero();
         let dir = if dir == Vec2::ZERO {
             facing
@@ -954,13 +1343,40 @@ impl Enemy {
         } else {
             dir
         };
-        self.hurt(s.damage, dir, s.knockback, s.stun);
-        let broke_guard = guarded && self.alive;
-        if broke_guard {
+        // 하늘소(0385): 뒤가 약점 — 몸이 보는 쪽의 반대에서 친 타는 세게.
+        let rear = self.kind == Kind::Longhorn
+            && self
+                .facing
+                .normalize_or_zero()
+                .dot((origin - self.pos).normalize_or_zero())
+                < t::LONGHORN_REAR_COS;
+        let damage = if beetle && down {
+            s.damage * t::BEETLE_BELLY_MUL
+        } else if rear {
+            s.damage * t::LONGHORN_REAR_MUL
+        } else {
+            s.damage
+        };
+        self.hurt(damage, dir, s.knockback, s.stun);
+        // 솟구치기(아래에서)·강타·등딱지를 여는 타는 풍뎅이를 뒤집는다(1장의 등딱지를 여는 손과 같게).
+        let flipped = beetle
+            && !down
+            && self.alive
+            && (s.crush || matches!(s.kind, StrikeKind::Emerge | StrikeKind::Heavy));
+        if flipped {
+            self.state = State::Down {
+                time: t::BEETLE_FLIP,
+            };
+        }
+        let broke_guard = (guarded || flipped) && self.alive;
+        if guarded && self.alive {
             self.break_guard();
         }
         if s.poison > 0.0 && self.alive {
             self.apply_poison(s.poison);
+        }
+        if s.burr > 0.0 && self.alive {
+            self.burr = self.burr.max(s.burr);
         }
         // 벽 쿵(0168): 강공격 넉백으로 벽에 박히면 한 번 더. 콤보 마무리 타도(0402).
         if s.slams_wall() && self.alive {
@@ -987,8 +1403,7 @@ impl Enemy {
             self.poison_tick += t::POISON_TICK;
             self.hp -= 1;
             self.flash = t::HIT_FLASH * 0.5;
-            if self.hp <= 0 {
-                self.alive = false;
+            if self.hp <= 0 && self.fall() {
                 self.died_of_poison = true;
             }
         }
@@ -999,6 +1414,29 @@ impl Enemy {
 
     /// 피격. 넉백 방향은 단위 벡터. 무거운 종은 덜 밀린다. 체공 중엔 떨어진다(그 자리에서 경직).
     /// 대장: 공격 중엔 멈추지 않고, 아닐 때도 짧게만 멈칫한다. 피해 0(패링·밀어내기)은 그대로 멈춘다 — 패링이 보상.
+    /// 가재 집게(0452): `at` 쪽으로 끌려와 몸 사이가 `gap`px 남는 자리에 선다. 속도 = 남은 거리 × 넉백 마찰
+    /// (마찰로 서는 거리가 그 거리), `PINCER_PULL_MAX`까지. 무게(`knock_mul`)만큼 덜 끌려오고, 보스는 끌려오지 않는다.
+    pub fn pull_toward(&mut self, at: Vec2, gap: f32) {
+        if self.is_boss() {
+            return;
+        }
+        // 가재는 맞은 순간 꼬리를 쳐 멀어지려 한다(0275 P4) — 집게에 잡힌 몸은 못 빠져나가고 끌려와 멈칫한다(QA 0459).
+        if self.sp().behavior == Behavior::Pincer && matches!(self.state, State::Flip { .. }) {
+            self.state = State::Stunned {
+                time: t::PINCER_HOLD,
+            };
+        }
+        let to = at - self.pos;
+        let far = to.length() - self.radius() - gap;
+        if far <= 0.0 {
+            self.vel = Vec2::ZERO;
+            return;
+        }
+        let speed =
+            (far * t::KNOCKBACK_FRICTION).min(t::PINCER_PULL_MAX) * self.sp().knock_mul.min(1.0);
+        self.vel = to.normalize_or_zero() * speed;
+    }
+
     pub fn hurt(&mut self, dmg: i32, knock_dir: Vec2, knockback: f32, stun: f32) {
         self.asleep = false;
         self.wake_delay = 0.0;
@@ -1008,7 +1446,11 @@ impl Enemy {
         self.vel = knock_dir * knockback * self.sp().knock_mul * elite;
         if self.is_boss() && dmg > 0 {
             let stun = stun * if self.roused { t::BOSS_P2_STUN } else { 1.0 };
-            if !self.armored() {
+            let stuck = matches!(self.state, State::Stunned { time } if self.sp().behavior == Behavior::Stork && time > stun * t::CHIEF_STUN_MUL)
+                // 받아쳐 바닥에서 버둥대는 까치(0409)는 맞아도 그 시간을 지킨다.
+                || matches!(self.state, State::Down { .. } | State::Guard { .. } if matches!(self.sp().behavior, Behavior::Magpie | Behavior::Jay));
+            if !self.armored() && !stuck {
+                // 황새의 박힌 부리(2장 P4)는 맞아도 빨리 빠지지 않는다 — 위 `stuck`.
                 let left = match self.state {
                     // 벽에 박고 어질어질한 동안은 그 시간을 지킨다(빈틈을 맞아서 줄이지 않는다).
                     State::Rest { time } => time,
@@ -1030,12 +1472,35 @@ impl Enemy {
                 time: 0.0,
                 dir: knock_dir.normalize_or(-self.facing),
             };
+        } else if matches!(self.state, State::Down { .. }) {
+            // 뒤집힌·박힌 동안(M4-3)은 맞아도 그대로 — 남은 시간을 지킨다(빈틈을 맞아서 줄이지 않는다).
         } else {
             self.state = State::Stunned { time: stun };
         }
         if self.hp <= 0 {
-            self.alive = false;
+            self.fall();
         }
+    }
+
+    /// 체력이 다했다. 보통은 쓰러지고(true), 황새(2장 P4)는 쓰러지지 않고 그 자리에 주저앉는다(`spent` — false):
+    /// 이 싸움은 이기는 것이 아니라 바람이 그치는 것이다(`regions.md` "주인 — 황새 두두" 끝).
+    fn fall(&mut self) -> bool {
+        if matches!(
+            self.sp().behavior,
+            Behavior::Stork
+                | Behavior::Beaver
+                | Behavior::Magpie
+                | Behavior::Jay
+                | Behavior::Warden
+        ) {
+            self.hp = 0;
+            self.spent = true;
+            self.vel = Vec2::ZERO;
+            self.state = State::Rest { time: 0.0 };
+            return false;
+        }
+        self.alive = false;
+        true
     }
 
     pub fn state_name(&self) -> &'static str {
@@ -1058,6 +1523,7 @@ impl Enemy {
             State::Thump { .. } => "THUMP",
             State::Gather { .. } => "gather",
             State::Flip { .. } => "FLIP",
+            State::Down { .. } => "DOWN",
         }
     }
 }
@@ -1071,15 +1537,24 @@ fn idle_of(b: Behavior) -> State {
         | Behavior::Kongi
         | Behavior::Clover
         | Behavior::Mumu
+        | Behavior::Stork
+        | Behavior::Beaver
+        | Behavior::Magpie
+        | Behavior::Jay
+        | Behavior::Warden
         | Behavior::Darter
         | Behavior::Roller
+        | Behavior::Beetle
         | Behavior::Pincer => State::Approach,
         Behavior::Shooter
+        | Behavior::Lurker
+        | Behavior::Bumble
         | Behavior::Leaper
         | Behavior::Tongue
         | Behavior::Swooper
         | Behavior::Spore
-        | Behavior::Skater => State::Keep,
+        | Behavior::Skater
+        | Behavior::Diver => State::Keep,
         Behavior::Dummy => State::Rest { time: f32::MAX },
     }
 }
@@ -1087,6 +1562,159 @@ fn idle_of(b: Behavior) -> State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 황새(2장 P4): 받아친 찌르기는 부리가 박혀 `STORK_STUCK` 빈틈 — 그동안 맞아도 빨리 빠지지 않는다.
+    #[test]
+    fn stork_parried_thrust_sticks_the_beak() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.state = State::Charge {
+            time: 0.0,
+            dir: vec2(1.0, 0.0),
+        };
+        e.hurt(0, vec2(-1.0, 0.0), t::PARRY_KNOCKBACK, t::PARRY_STUN);
+        e.on_parried();
+        assert!(matches!(e.state, State::Stunned { time } if time == t::STORK_STUCK));
+        e.hurt(1, vec2(-1.0, 0.0), 100.0, t::PARRY_STUN);
+        assert!(
+            matches!(e.state, State::Stunned { time } if time == t::STORK_STUCK),
+            "맞아도 박힌 채"
+        );
+    }
+
+    /// 반 아래의 황새는 `STORK_GRAB_EVERY`번째 수마다 한 번 둥지로 가지를 붙잡으러 간다(같은 자리에서 두 번은 아니다).
+    #[test]
+    fn roused_stork_goes_for_the_nest_every_few_moves() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.guard = Some(vec2(140.0, 100.0));
+        let mut ev = Vec::new();
+        e.pattern = t::STORK_GRAB_EVERY;
+        assert!(
+            !matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }),
+            "반 위면 안 간다"
+        );
+        e.pattern = t::STORK_GRAB_EVERY;
+        e.roused = true;
+        assert!(matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }));
+        assert!(
+            !matches!(e.stork_next(10.0, &mut ev), State::Gather { .. }),
+            "한 번만"
+        );
+        // 붙잡기는 걷는 동안도 시계가 간다 — 외나무에 막혀도 빈틈은 `STORK_GRAB_TIME`에서 끝난다.
+        e.state = State::Gather { time: 0.0 };
+        let room = Room::new();
+        let mut shots = Vec::new();
+        let mut left = 0;
+        while matches!(e.state, State::Gather { .. }) && left < 1000 {
+            e.update(
+                vec2(60.0, 100.0),
+                true,
+                &room,
+                t::TICK_DT,
+                &mut shots,
+                &mut ev,
+            );
+            left += 1;
+        }
+        let secs = left as f32 * t::TICK_DT;
+        assert!((secs - t::STORK_GRAB_TIME).abs() < 0.05, "{secs}");
+    }
+
+    /// 웅덩이 네 칸(왼쪽)과 그 곁의 마른 땅 — 물방개 시험의 방.
+    fn diver_room() -> Room {
+        let mut room = Room::new();
+        room.pools = vec![
+            vec2(40.0, 100.0),
+            vec2(56.0, 100.0),
+            vec2(40.0, 116.0),
+            vec2(56.0, 116.0),
+        ];
+        room
+    }
+
+    /// 물방개(M5-3): 잠긴 채 시작해 안 맞고, `DIVER_UNDER_MIN` 전에는 솟지 않는다(처음 만날 때 덮치지 않는다).
+    /// 솟을 때는 물속 웅크림(원판 예고) → 땅으로 뛰기 — 그동안도 안 맞고, 내려앉아 버둥대는 동안(`Rest`)부터 맞는다.
+    /// 그 뒤 가장 가까운 물로 걸어가 다시 잠긴다.
+    #[test]
+    fn diving_beetle_surfaces_onto_land_and_goes_back() {
+        let room = diver_room();
+        let mut e = Enemy::new(Kind::DivingBeetle, vec2(48.0, 108.0));
+        let player = vec2(100.0, 108.0);
+        let (mut shots, mut ev) = (Vec::new(), Vec::new());
+        assert!(matches!(e.state, State::Under { .. }) && !e.hittable());
+        let mut tick =
+            |e: &mut Enemy| e.update(player, true, &room, t::TICK_DT, &mut shots, &mut ev);
+        let mut n = 0;
+        while matches!(e.state, State::Under { .. }) && n < 600 {
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            n as f32 * t::TICK_DT >= t::DIVER_UNDER_MIN - 0.05,
+            "일찍 솟았다: {n}틱"
+        );
+        assert!(matches!(e.state, State::Crouch { .. }), "{:?}", e.state);
+        assert!(
+            !e.hittable() && e.telegraph().is_some(),
+            "물속 웅크림은 예고만, 안 맞는다"
+        );
+        while !matches!(e.state, State::Rest { .. }) && n < 1200 {
+            assert!(!e.hittable(), "솟는 동안 안 맞는다: {:?}", e.state);
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            e.hittable() && !diver::swims_at(&room, e.pos),
+            "땅에서 버둥 — 맞는다"
+        );
+        while !matches!(e.state, State::Under { .. }) && n < 2400 {
+            tick(&mut e);
+            n += 1;
+        }
+        assert!(
+            matches!(e.state, State::Under { .. }),
+            "물로 돌아가 잠긴다: {:?}",
+            e.state
+        );
+        assert!(diver::swims_at(&room, e.pos));
+    }
+
+    /// 물방개(M5-3): 물속을 친 발톱은 물만 튄다(피해 없음). 강타·솟구치기는 물을 쳐 끌어내 뒤집는다 — 그때부터 맞는다.
+    #[test]
+    fn diving_beetle_splash_and_flush() {
+        let mut e = Enemy::new(Kind::DivingBeetle, vec2(48.0, 108.0));
+        let hp = e.hp;
+        let claw = strike(StrikeKind::Claw(0), e.pos, 1);
+        assert_eq!(
+            e.receive(&claw, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Splashed { flushed: false }
+        );
+        assert_eq!(e.hp, hp);
+        assert!(matches!(e.state, State::Under { .. }));
+        let mut heavy = strike(StrikeKind::Heavy, e.pos, 2);
+        heavy.id = 8;
+        assert_eq!(
+            e.receive(&heavy, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Splashed { flushed: true }
+        );
+        assert_eq!(e.hp, hp, "끌어내는 타는 피해 없이 뒤집기만");
+        assert!(matches!(e.state, State::Down { .. }) && e.hittable());
+        let mut next = strike(StrikeKind::Claw(0), e.pos, 1);
+        next.id = 9;
+        assert!(matches!(
+            e.receive(&next, vec2(70.0, 108.0), vec2(-1.0, 0.0)),
+            Struck::Hit { .. }
+        ));
+        assert_eq!(e.hp, hp - 1);
+    }
+
+    /// 황새는 체력이 다해도 쓰러지지 않고 주저앉는다(살아 있되 맞지 않고 움직이지 않는다).
+    #[test]
+    fn stork_sits_down_instead_of_falling() {
+        let mut e = Enemy::new(Kind::Stork, vec2(100.0, 100.0));
+        e.hurt(999, vec2(1.0, 0.0), 100.0, t::PARRY_STUN);
+        assert!(e.alive && e.spent && !e.hittable());
+        assert!(e.telegraph().is_none() && e.contact_damage().is_none());
+    }
 
     /// 회피의 밀치기(0214): 피해·번쩍·경직 없이 밀리기만 하고, 하던 공격 예고는 그대로 이어진다.
     #[test]
@@ -1109,6 +1737,7 @@ mod tests {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         };
@@ -1168,6 +1797,7 @@ mod tests {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         }
@@ -2000,6 +2630,146 @@ mod tests {
         );
     }
 
+    /// 풍뎅이(M4-3): 앞에서 친 발톱은 튕기고 옆·뒤는 맞는다. 받아치거나 벽에 박거나 솟구치기에 맞으면 뒤집혀
+    /// `BEETLE_FLIP`초 버둥대고, 그동안은 배라 두 배로 아프다(맞아도 뒤집힌 채).
+    #[test]
+    fn beetle_shell_deflects_front_and_flips_onto_its_belly() {
+        let at = vec2(100.0, 100.0);
+        let mut e = Enemy::new(Kind::Beetle, at);
+        e.facing = vec2(1.0, 0.0);
+        let front = at + vec2(12.0, 0.0);
+        let r = e.receive(&strike(StrikeKind::Claw(1), at, 1), front, vec2(-1.0, 0.0));
+        assert_eq!(r, Struck::Deflected, "앞의 발톱은 튕긴다");
+        assert_eq!(e.hp, 4);
+        let mut s = strike(StrikeKind::Claw(1), at, 1);
+        s.id = 8;
+        let side = at + vec2(0.0, 12.0);
+        assert!(
+            matches!(e.receive(&s, side, vec2(0.0, -1.0)), Struck::Hit { .. }),
+            "옆은 맞는다"
+        );
+        assert_eq!(e.hp, 3);
+        // 받아친 돌진은 뒤집힌다.
+        e.state = State::Charge {
+            time: 0.05,
+            dir: vec2(1.0, 0.0),
+        };
+        e.on_parried();
+        assert_eq!(
+            e.state,
+            State::Down {
+                time: t::BEETLE_FLIP
+            }
+        );
+        // 뒤집힌 동안: 앞에서 쳐도 튕기지 않고 두 배, 맞아도 뒤집힌 채.
+        s.id = 9;
+        let r = e.receive(&s, front, vec2(-1.0, 0.0));
+        assert!(matches!(r, Struck::Hit { .. }), "{r:?}");
+        assert_eq!(e.hp, 3 - t::BEETLE_BELLY_MUL);
+        assert!(matches!(e.state, State::Down { .. }), "{:?}", e.state);
+        // 다 버둥대면 일어나 쉬었다 다시 온다.
+        let room = Room::new();
+        let (mut pr, mut ev) = (Vec::new(), Vec::new());
+        let mut b = Enemy::new(Kind::Beetle, room.center());
+        b.state = State::Down { time: 0.05 };
+        for _ in 0..5 {
+            b.update(
+                room.center() + vec2(200.0, 0.0),
+                true,
+                &room,
+                t::TICK_DT,
+                &mut pr,
+                &mut ev,
+            );
+        }
+        assert!(matches!(b.state, State::Rest { .. }), "{:?}", b.state);
+        // 솟구치기(아래에서)는 뒤집는다.
+        let mut c = Enemy::new(Kind::Beetle, at);
+        c.facing = vec2(1.0, 0.0);
+        let r = c.receive(&strike(StrikeKind::Emerge, at, 1), front, vec2(-1.0, 0.0));
+        assert!(
+            matches!(
+                r,
+                Struck::Hit {
+                    broke_guard: true,
+                    ..
+                }
+            ),
+            "{r:?}"
+        );
+        assert!(matches!(c.state, State::Down { .. }));
+        // 벽에 박으면 뒤집힌다.
+        let mut w = Enemy::new(
+            Kind::Beetle,
+            vec2(room.inner.right() - 10.0, room.center().y),
+        );
+        w.state = State::Charge {
+            time: 0.0,
+            dir: vec2(1.0, 0.0),
+        };
+        let mut ev = Vec::new();
+        for _ in 0..10 {
+            w.update(room.center(), true, &room, t::TICK_DT, &mut pr, &mut ev);
+        }
+        assert!(ev.contains(&Event::WallHit));
+        assert!(matches!(w.state, State::Down { .. }), "{:?}", w.state);
+    }
+
+    /// 호박벌(M4-3): 꽃(`origin`) 둘레를 날고, 플레이어가 가까우면 돌진(띠)과 꽃가루(원판)를 번갈아 한다.
+    /// 돌진 끝엔 늘 꽃줄기에 박혀 `BEE_STUCK`초 — 그동안은 땅에 있다(날지 않는다).
+    #[test]
+    fn bumblebee_circles_its_flower_then_dashes_sticks_and_dusts() {
+        let room = Room::new();
+        let (mut pr, mut ev) = (Vec::new(), Vec::new());
+        let flower = room.center();
+        let mut e = Enemy::new(Kind::Bumblebee, flower);
+        assert!(e.flying());
+        let far = flower + vec2(150.0, 0.0);
+        for _ in 0..120 {
+            e.update(far, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            assert!(
+                e.pos.distance(flower) <= t::BEE_ORBIT_R + 1.0,
+                "꽃 곁을 돈다"
+            );
+        }
+        assert_eq!(e.state, State::Keep, "멀면 덤비지 않는다");
+        // 가까이 오면: 돌진 → 박힘 → 꽃가루, 차례로.
+        let near = flower + vec2(60.0, 0.0);
+        let mut seen = Vec::new();
+        let mut stuck_ground = false;
+        for _ in 0..(60.0 * 8.0) as usize {
+            e.update(near, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            let tag = e.state_name();
+            if seen.last() != Some(&tag) {
+                seen.push(tag);
+            }
+            if matches!(e.state, State::Down { .. }) {
+                stuck_ground |= !e.flying();
+            }
+        }
+        let order: Vec<_> = seen
+            .iter()
+            .filter(|t| matches!(**t, "windup" | "CHARGE" | "DOWN" | "aim"))
+            .copied()
+            .collect();
+        assert!(
+            order.starts_with(&["windup", "CHARGE", "DOWN", "aim"]),
+            "{seen:?}"
+        );
+        assert!(stuck_ground, "박힌 동안은 땅에");
+        assert!(
+            ev.iter().any(|v| matches!(v, Event::Pollen(_))),
+            "꽃가루를 터뜨린다"
+        );
+        // 받아친 돌진도 박힌다.
+        e.state = State::Charge {
+            time: 0.0,
+            dir: vec2(1.0, 0.0),
+        };
+        e.on_parried();
+        assert_eq!(e.state, State::Down { time: t::BEE_STUCK });
+    }
+
     /// 소금쟁이(0275 P4): 물 칸 위에서는 땅보다 훨씬 빨리 미끄러지고, 때가 되면 둘레 예고(Aim) 뒤 물결을 낸다.
     #[test]
     fn strider_skates_fast_on_water_and_ripples() {
@@ -2170,6 +2940,27 @@ mod tests {
         }
         assert!(ev.contains(&Event::Spore));
         assert!((near.pos - at).length() < 0.5);
+    }
+
+    /// 도꼬마리(0358): 붙은 적은 같은 시간에 덜 다가오고(시계가 `BURR_SLOW`배), 붙은 시간이 다하면 떨어진다.
+    #[test]
+    fn burr_slows_the_enemy_then_falls_off() {
+        let room = Room::new();
+        let (mut ev, mut pr) = (Vec::new(), Vec::new());
+        let at = room.center();
+        let player = at + vec2(120.0, 0.0);
+        let mut plain = Enemy::new(Kind::FieldMouse, at);
+        let mut stuck = Enemy::new(Kind::FieldMouse, at);
+        stuck.burr = t::BURR_TIME;
+        for _ in 0..40 {
+            plain.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+            stuck.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+        }
+        assert!((stuck.pos - at).length() < (plain.pos - at).length() * 0.8);
+        for _ in 0..((t::BURR_TIME / t::TICK_DT) as usize) {
+            stuck.update(player, true, &room, t::TICK_DT, &mut pr, &mut ev);
+        }
+        assert_eq!(stuck.burr, 0.0);
     }
 
     #[test]

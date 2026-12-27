@@ -243,23 +243,24 @@ mod imp {
             !self.state.user.is_null() && !self.state.failed
         }
 
+        /// 하나씩 연다 — 포털에 아직 없는 아이디(새 장의 업적)가 하나 섞여도 나머지까지 거절되지 않게(0479).
         pub fn unlock(&mut self, apis: &[&'static str]) {
-            let names: Vec<CString> = apis.iter().filter_map(|a| CString::new(*a).ok()).collect();
-            let mut ptrs: Vec<*const std::os::raw::c_char> =
-                names.iter().map(|c| c.as_ptr()).collect();
-            unsafe {
-                let opts = EOS_Achievements_UnlockAchievementsOptions {
-                    ApiVersion: EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST as i32,
-                    UserId: self.state.user,
-                    AchievementIds: ptrs.as_mut_ptr(),
-                    AchievementsCount: ptrs.len() as u32,
-                };
-                EOS_Achievements_UnlockAchievements(
-                    self.ach,
-                    &opts,
-                    ptr::null_mut(),
-                    Some(on_unlocked),
-                );
+            for name in apis.iter().filter_map(|a| CString::new(*a).ok()) {
+                let mut id = name.as_ptr();
+                unsafe {
+                    let opts = EOS_Achievements_UnlockAchievementsOptions {
+                        ApiVersion: EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST as i32,
+                        UserId: self.state.user,
+                        AchievementIds: &mut id,
+                        AchievementsCount: 1,
+                    };
+                    EOS_Achievements_UnlockAchievements(
+                        self.ach,
+                        &opts,
+                        ptr::null_mut(),
+                        Some(on_unlocked),
+                    );
+                }
             }
         }
     }

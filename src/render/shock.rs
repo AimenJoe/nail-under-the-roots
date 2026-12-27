@@ -80,10 +80,18 @@ pub(super) fn shock_material() -> Option<Material> {
 }
 
 /// 이번 프레임의 고리들(렌더 타깃 점 좌표 x·y, 반지름, 미는 폭). `origin`은 렌더 타깃 왼쪽 위의 월드 자리.
-/// 주인의 충격파(토끼풀 발 구르기·무무 꼬리 물결 `Wave`). 센 것부터 넷까지.
+/// 함께 치기의 충격(`FxKind::Shock`)과 주인의 충격파(토끼풀 발 구르기·무무 꼬리 물결 `Wave`). 센 것부터 넷까지.
 pub(super) fn collect(w: &World, origin: Vec2, mul: f32) -> [Vec4; SHOCKS] {
     let mut v: Vec<Vec4> = Vec::new();
     if mul > 0.0 {
+        for f in &w.juice.fx {
+            if let FxKind::Shock { r1 } = f.kind {
+                let p = (f.time / f.dur.max(0.01)).clamp(0.0, 1.0);
+                let r = r1 * (1.0 - (1.0 - p) * (1.0 - p));
+                let at = f.pos - origin;
+                v.push(vec4(at.x, at.y, r, t::SHOCK_AMP * (1.0 - p) * mul));
+            }
+        }
         // 소금쟁이의 작은 물결은 빼고 주인 것만(토끼풀의 충격파, 무무의 꼬리 물결 — 물결 그림이지만 더 크다).
         for wv in w
             .hazards

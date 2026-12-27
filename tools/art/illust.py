@@ -98,6 +98,17 @@ AI_SCENES = [
     'mem_alone',
     'mem_first_sprout',
     'mem_dyed_thread',
+    'ridge_tree',   # 2장 프롤로그 P-5: 언덕 마루에서 돌아본 큰 나무(0339)
+    'stork_nest',   # 2장 H-6: 제 둥지를 부리로 푸는 황새 두두(0339)
+    'water_gate',   # 2장 W-7: 물문 앞의 수달과 비버(물가 숲 `beaver` 끝)
+    'garden_buried',   # 2장 G-1: 풀에 묻힌 돌담(잊힌 정원 `trail` 첫머리, 0416)
+    'beyond_bridge',   # 2장 B-8: 줄다리 위의 황새(바람 너머 `bridge` 끝, 0444)
+    'canopy_top',   # 2장 C-7: 꼭대기에서 내려다본 숲과 둥근 터(수관 마을 `lift` 끝, 0484)
+    'garden_handover',   # 2장 G-5: 자리를 부르는 어치와 받아 적는 라미(잊힌 정원 `handover`, 0485)
+    'beyond_caught',   # 2장 B-2: 줄에 걸린 것들(바람 너머 `caught` 첫머리, 0486)
+    'beyond_map',   # 2장 E-2 끝: 다 자란 지도(맺음의 첫째 답 「아직 가 보지 못한 곳」, 0488)
+    'ending_lanterns',   # 2장 E-2 끝: 등불이 켜지는 마을(맺음의 둘째 답 「일단 집에」, 0490)
+    'ending_first_line',   # 2장 E-2 끝: 빈 종이의 첫 선(맺음의 셋째 답 「포포가 가고 싶은 데로」, 0490)
 ]
 # 코드로 그리는 것.
 CODE_SCENES = {

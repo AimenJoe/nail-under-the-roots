@@ -7,7 +7,9 @@
 모두 같은 배율 `SCALE`로 줄인다 — 서로의 크기가 원본 그대로 남는다(흙더미가 실뭉치보다 크다). 금 + 틈의 따뜻한 빛 +
 가장자리의 작은 단서(산딸기·싹·반딧불)가 "깨진다·안에 뭐가 있다"를 말한다.
 상자 둘은 옛 원본 `props_v1.png`(0222, 열린 상자는 닫힌 상자와 같은 배율 — 뚜껑만큼 키가 크다).
-칸 순서는 `art::PROP_*`: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌(물길 굴).
+칸 순서는 `art::PROP_*`: 0 흙더미, 1 뿌리혹, 2 돌무더기, 3 실뭉치, 4 상자, 5 열린 상자, 6 젖은 강돌(물길 굴),
+7 덩굴 마개(수관 마을 줄기 속, 2장 M6 — `canopy_rope_v1.png`의 다섯째. 부술 것이라 수관의 것 `canopy_ai.py`가 아니라 여기:
+지대가 바뀌어도 같은 약속(외곽선·반짝·깬 자리 밑동, 0205·0327)을 나눠 쓴다. 뿌리혹(16)보다 조금 작게 — 넷이 한 줄로 길을 막는다).
 """
 import sys
 from pathlib import Path
@@ -22,6 +24,7 @@ from sprite_ai import Source, Spec, convert, seat  # noqa: E402
 CELL, FOOT = 24, 22
 SPRITES = HERE / "sources" / "ai" / "sprites"
 V1, V2 = SPRITES / "props_v1.png", SPRITES / "props_v2.png"
+ROPE = SPRITES / "canopy_rope_v1.png"
 BLOCK = 8.1     # props_v2의 한 블록(원본 px) — 자 두더지 194px / 게임 24px
 SCALE = 0.55    # 블록 → 게임 px. 0.65는 돌무더기가 Naïl 어깨까지 와 길을 막아 보였다(2026-12-03 견줌)
 
@@ -42,13 +45,15 @@ PROPS = [
     ("chest", V1, (718, 37, 852, 148), 12),
     ("chest_open", V1, (887, 3, 1020, 150), 16),
     ("river", V2, RIVER, v2(RIVER)),
+    ("vine", ROPE, (1081, 294, 1260, 468), 14),
 ]
 
 
 def build():
     sheet = np.zeros((CELL, CELL * len(PROPS), 4), np.uint8)
     for c, (name, src, box, h) in enumerate(PROPS):
-        spr = convert(Spec(sources=[Source(src, {name: box}, groups={name: name}, tidy=0.1, strip=8)],
+        strip = 5 if src == ROPE else 8   # 수관 다리 장은 외곽선 블록이 작다
+        spr = convert(Spec(sources=[Source(src, {name: box}, groups={name: name}, tidy=0.1, strip=strip)],
                            palette_ref=(0, name), body_h=h))
         sheet[:, c * CELL:(c + 1) * CELL] = seat(spr[name], CELL, FOOT)
     return sheet

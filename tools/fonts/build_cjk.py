@@ -42,8 +42,8 @@ TARGETS = {
     # 번체는 대만 모양: Ark의 zh_tw 표시가 먼저, 없으면 zh_hant, 그다음 기본. 홍콩·마카오(zh_hk)도 이 폰트 하나로(0144).
     'zh_hant': ('ZH_HANT', ('zh_tw', 'zh_hant'), 'NailCJK-zh-Hant.ttf', 'TC'),
 }
-# Ark에 없는 한자를 Cubic 11에서 메우는 언어.
-CUBIC_FILL = {'zh_hant'}
+# Ark에 없는 한자를 Cubic 11에서 메우는 언어. 간체는 간체·번체 모양이 같은 글자만 빠졌을 때 빌린다(螳螂의 螂·藤, 0422).
+CUBIC_FILL = {'zh_hant', 'zh_hans'}
 CUBIC_OFFSET = (-1, 1)   # fusion-pixel-font assets/configs/dump.yaml cubic-11 rasterize-offset
 
 

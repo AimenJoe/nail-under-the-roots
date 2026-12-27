@@ -416,6 +416,34 @@ pub(super) fn draw_jump_aim(w: &World, alpha: f32) {
     }
 }
 
+/// 턱 쪽으로 누르는 동안 아래 단에 내려앉을 자리(0350 — 한쪽으로만 가는 길은 위에서도 어디로 떨어지는지 보여야 한다):
+/// 그림자 타원이 기다림(`LEDGE_HOLD`)만큼 차오르고, 다 차면 뛴다.
+pub(super) fn draw_ledge_aim(w: &World) {
+    let Some((to, k)) = w.player.ledge_aim() else {
+        return;
+    };
+    let c = (to + vec2(0.0, 6.0)).round();
+    // 그림자(몸 그림자와 같은 짙기)가 차오르고, 크림 테는 늘 다 큰 자리에.
+    let s = 0.3 + 0.7 * k;
+    draw_ellipse(
+        c.x,
+        c.y,
+        6.0 * s,
+        3.0 * s,
+        0.0,
+        Color::new(0.05, 0.04, 0.06, 0.30 + 0.20 * k),
+    );
+    draw_ellipse_lines(
+        c.x,
+        c.y,
+        7.0,
+        3.5,
+        0.0,
+        1.0,
+        Color::new(1.0, 0.92, 0.66, 0.55 + 0.45 * k),
+    );
+}
+
 /// 모모 이어 뛰기 조준(0261): 첫 내려앉을 자리의 고리와 가는 길의 점, 적에게 붙으면 그 적에 꺾쇠.
 pub(super) fn draw_chain_aim(w: &World, alpha: f32) {
     let p = &w.player;
@@ -622,10 +650,113 @@ pub(super) fn draw_projectile(p: &enemy::Projectile, alpha: f32) {
 }
 
 /// 도토가 던진 도토리(0195): 적의 도토리와 같은 그림, 큰 도토리는 두 배 크기. 날아가며 돈다.
+/// 도꼬마리 한 알(0358): 진한 테두리의 올리브 씨에 갈고리 가시 넷. 날아가는 탄과 적에게 붙은 표시가 같이 쓴다.
+fn draw_burr(p: Vec2) {
+    let (x, y) = (p.x.round(), p.y.round());
+    for (dx, dy) in [(-2.0, -2.0), (1.0, -2.0), (-2.0, 1.0), (1.0, 1.0)] {
+        draw_rectangle(x + dx, y + dy, 1.0, 1.0, OUTLINE);
+    }
+    draw_rectangle(x - 1.0, y - 2.0, 2.0, 4.0, OUTLINE);
+    draw_rectangle(x - 2.0, y - 1.0, 4.0, 2.0, OUTLINE);
+    draw_rectangle(
+        x - 1.0,
+        y - 1.0,
+        2.0,
+        2.0,
+        Color::new(0.66, 0.62, 0.34, 1.0),
+    );
+    draw_rectangle(
+        x - 1.0,
+        y - 1.0,
+        1.0,
+        1.0,
+        Color::new(0.84, 0.80, 0.50, 1.0),
+    );
+}
+
+/// 단풍 씨앗(0458): 짙은 갈색 씨 한 알에 날개 하나 — 날개가 씨를 축으로 돈다(맴도는 동안은 천천히 보이게 `spin`으로).
+/// 불투명한 점 그림: 테두리 · 씨 · 날개(밝은 살구빛, 끝 한 점 더 밝게).
+/// 진흙 덩이(0463): 포물선 — 바닥엔 그림자, 덩이는 날아간 몫만큼 떠오른다(가운데서 가장 높이). 흙빛 덩이에 젖은 빛 하나.
+fn draw_clod(pos: Vec2, s: &world::toss::Shot) {
+    let k = (1.0 - s.left / s.lob).clamp(0.0, 1.0);
+    let h = (std::f32::consts::PI * k).sin() * crate::tuning::CLOD_ARC;
+    let g = pos.round();
+    draw_ellipse(
+        g.x,
+        g.y + 1.0,
+        3.0,
+        1.5,
+        0.0,
+        Color::new(0.0, 0.0, 0.0, 0.35),
+    );
+    let p = vec2(g.x, (pos.y - h).round());
+    let r = s.radius.round();
+    draw_circle(p.x, p.y, r + 1.0, OUTLINE);
+    draw_circle(p.x, p.y, r, Color::new(0.46, 0.34, 0.22, 1.0));
+    draw_rectangle(
+        p.x - 2.0,
+        p.y + 1.0,
+        4.0,
+        1.0,
+        Color::new(0.34, 0.24, 0.16, 1.0),
+    );
+    draw_rectangle(
+        p.x - 1.0,
+        p.y - 2.0,
+        2.0,
+        1.0,
+        Color::new(0.70, 0.58, 0.42, 1.0),
+    );
+}
+
+fn draw_samara(pos: Vec2, spin: f32) {
+    let p = pos.round();
+    let a = spin * 14.0;
+    let d = Vec2::from_angle(a);
+    for k in 1..=5 {
+        let q = (p + d * k as f32).round();
+        let side = (q + vec2(-d.y, d.x)).round();
+        draw_rectangle(side.x, side.y, 1.0, 1.0, OUTLINE);
+        draw_rectangle(
+            q.x,
+            q.y,
+            1.0,
+            1.0,
+            if k == 5 { SAMARA_TIP } else { SAMARA_WING },
+        );
+    }
+    draw_circle(p.x, p.y, 2.0, OUTLINE);
+    draw_circle(p.x, p.y, 1.2, SAMARA_SEED);
+}
+
+const SAMARA_WING: Color = Color::new(0.90, 0.66, 0.36, 1.0);
+const SAMARA_TIP: Color = Color::new(0.98, 0.84, 0.56, 1.0);
+const SAMARA_SEED: Color = Color::new(0.46, 0.26, 0.14, 1.0);
+
 pub(super) fn draw_shot(s: &world::toss::Shot, alpha: f32) {
     let pos = lerp(s.prev, s.pos, alpha);
+    if s.lob > 0.0 {
+        draw_clod(pos, s);
+        return;
+    }
     let spin = (pos.x + pos.y) * 0.25;
-    if s.seed {
+    if s.strike.burr > 0.0 && s.splash <= 0.0 {
+        draw_burr(pos);
+    } else if s.samara {
+        draw_samara(pos, s.spin);
+    } else if s.stone {
+        // 물수제비 돌(0452): 납작한 회색 강돌 — 옆으로 긴 타원에 윗면 빛 한 줄. 돌지 않고 수면을 스치듯 납작하게.
+        let p = pos.round();
+        draw_ellipse(p.x, p.y, 3.5, 2.5, 0.0, OUTLINE);
+        draw_ellipse(p.x, p.y, 2.5, 1.5, 0.0, Color::new(0.60, 0.64, 0.68, 1.0));
+        draw_rectangle(
+            p.x - 1.0,
+            p.y - 1.0,
+            2.0,
+            1.0,
+            Color::new(0.84, 0.88, 0.90, 1.0),
+        );
+    } else if s.seed {
         // 해바라기씨(0266): 작은 검은 물방울 꼴에 흰 줄 하나, 날아가는 쪽을 향한다.
         let p = pos.round();
         let d = s.vel.normalize_or(vec2(1.0, 0.0));
@@ -1057,6 +1188,11 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         }
         // 멀리뛰기(0209): 도토가 공중에서 던졌으면 던지기 칸.
         player::State::Jump { thrown: true, .. } => F::STRIKE,
+        // 턱에서 뛰어내리기(2장 T2): 찍기면 치는 칸, 아니면 공중 칸.
+        player::State::Drop { time: dt, .. } if dt < t::LEDGE_CROUCH => F::CROUCH,
+        player::State::Drop { slam: true, .. } => F::STRIKE,
+        player::State::Drop { .. } if big => F::AIR,
+        player::State::Drop { .. } => F::STRIKE,
         player::State::Jump { .. } => {
             if big {
                 F::AIR
@@ -1094,6 +1230,7 @@ pub(super) fn draw_kin_player(art: &Art, p: &Player, row: u32, alpha: f32, time:
         player::State::Charging { .. } if p.kit == crate::equipment::Character::Momo => F::CROUCH,
         player::State::Charging { .. } => F::STRIKE,
         player::State::Recover { .. } => F::CROUCH,
+        player::State::Free if p.land_squash > 0.0 => F::CROUCH,
         _ if p.knocked && p.invuln > crate::lab::tun(crate::lab::K::PLAYER_HURT_INVULN) - 0.25 => {
             F::HURT
         }
@@ -1222,6 +1359,8 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
             let k = (et / t::EMERGE_TIME).clamp(0.0, 1.0);
             (t::EMERGE_POP_HEIGHT * (k * std::f32::consts::PI).sin()).round()
         }
+        // 턱에서 뛰어내리기(2장 T2): 몸만 뜨고 그림자는 땅에(0350 뒤 — 전엔 Naïl만 걷는 칸으로 미끄러졌다).
+        player::State::Drop { .. } => p.height().round(),
         _ => 0.0,
     };
     let (col, row) = match p.state {
@@ -1231,6 +1370,18 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
             (((bt * (12.0 + 16.0 * p.burrow_charge())) as u32) % 2, 2)
         }
         player::State::Emerge { .. } => (art::NAIL_BURST, 0),
+        // 뛰어내리기: 웅크렸다(숙임) → 두 발을 들고 뛴다 → 찍기면 떨어지며 치는 칸.
+        player::State::Drop { time: dt, slam, .. } => {
+            if dt < t::LEDGE_CROUCH {
+                (art::NAIL_DIVE, 0)
+            } else if slam && dt > t::LEDGE_CROUCH + t::LEDGE_DROP_TIME * t::LEDGE_PEAK {
+                (2, 1)
+            } else {
+                (art::NAIL_BURST, 0)
+            }
+        }
+        // 내려앉은 직후 한 번 숙인다(몸이 눌린다).
+        player::State::Free if p.land_squash > 0.0 => (art::NAIL_DIVE, 0),
         player::State::Drill { .. } => (2, 1),
         player::State::Recover { .. } => (3, 1),
         // 한 타 = 들기 → 치기 → (마지막 타) 거두기. 1·2타는 가까운 발·먼 발을 번갈아, 마지막 타는 두 발(0082).
@@ -1287,8 +1438,8 @@ pub(super) fn draw_nail(art: &Art, p: &Player, alpha: f32, time: f32) {
         }
         _ => 0.0,
     };
-    // 모으는 동안 한 줄 웅크린다(0168).
-    let crouch = if matches!(p.state, player::State::Charging { .. }) {
+    // 모으는 동안·턱에서 내려앉은 직후 한 줄 웅크린다(0168).
+    let crouch = if matches!(p.state, player::State::Charging { .. }) || p.land_squash > 0.0 {
         1.0
     } else {
         0.0
@@ -1341,9 +1492,56 @@ pub(super) fn draw_nail_at(art: &Art, pos: Vec2, face_left: bool, time: f32) {
     );
 }
 
+/// 물속 물방개(M5-3) 둘레의 물결: 고리 둘이 천천히 퍼진다. 물속에서 웅크리면(솟기 전) 빨리, 거품이 오른다.
+fn draw_diver_ripples(e: &Enemy, pos: Vec2, time: f32) {
+    let crouch = matches!(e.state, enemy::State::Crouch { .. });
+    diver_ripples(pos, time + e.pos.x * 0.011, crouch);
+}
+
+/// 물방개 물결 그림만(안내 그림도 같이 쓴다). `time`에 몸마다 어긋남을 더해 받는다.
+pub(super) fn diver_ripples(pos: Vec2, time: f32, crouch: bool) {
+    let rate = if crouch { 2.6 } else { 0.7 };
+    let c = crate::world::SPLASH;
+    for k in 0..2 {
+        let ph = (time * rate + k as f32 * 0.5).fract();
+        let w = 5.0 + ph * 7.0;
+        draw_ellipse_lines(
+            pos.x.round(),
+            (pos.y + 2.0).round(),
+            w,
+            w * 0.45,
+            0.0,
+            1.0,
+            Color::new(c.r, c.g, c.b, 0.55 * (1.0 - ph)),
+        );
+    }
+    if crouch {
+        for k in 0..3 {
+            let ph = (time * 3.0 + k as f32 * 0.33).fract();
+            let x = pos.x + (k as f32 - 1.0) * 3.0 + (ph * 7.0 + k as f32).sin();
+            let y = pos.y - 2.0 - ph * 7.0;
+            draw_rectangle(
+                x.round(),
+                y.round(),
+                1.0,
+                1.0,
+                Color::new(c.r, c.g, c.b, 1.0 - ph),
+            );
+        }
+    }
+}
+
 /// 적: 그림(critters.png)이 있으면 종류의 줄에서 상태에 맞는 칸, 없으면 색 원.
 /// 예고(떨림·웅크림·조준)는 칸 4 + 떨림/밝아짐, 공격은 칸 5, 맞음·경직은 칸 6. 번쩍일 때는 흰 실루엣 줄.
-pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, stop: f32) {
+/// `veiled`: 호박벌의 꽃가루 구름 안(M4-3) — 흐리게(안에서는 서로 안 보인다).
+pub(super) fn draw_enemy(
+    art: Option<&Art>,
+    e: &Enemy,
+    alpha: f32,
+    time: f32,
+    stop: f32,
+    veiled: bool,
+) {
     let sp = e.sp();
     let mut pos = lerp(e.prev_pos, e.pos, alpha);
     let r = e.radius();
@@ -1367,7 +1565,21 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             };
         }
     }
-    if let enemy::State::Under { time: ut } = e.state {
+    // 물방개(M5-3): 물속(잠김·물속 웅크림·자는 동안)이면 등과 눈만(칸 `SPECIAL`) + 물결 — 그림자는 없다.
+    let diver = sp.behavior == crate::species::Behavior::Diver;
+    let in_water = diver
+        && (e.asleep
+            || matches!(
+                e.state,
+                enemy::State::Under { .. } | enemy::State::Crouch { .. }
+            ));
+    if in_water && shadow_pass() {
+        return;
+    }
+    if in_water {
+        draw_diver_ripples(e, pos, time);
+    }
+    if let (enemy::State::Under { time: ut }, false) = (e.state, diver) {
         draw_dig_mound(pos, ut, e.windup(), time);
         return;
     }
@@ -1395,6 +1607,21 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         _ => {}
     }
+    // 조청 할배(0437 · 시트 0485): 꽁무니를 돌려 쏘는 칸·앉은 뒤의 칸 고르기가 제 것이라 따로 그린다(`render/warden.rs`).
+    if e.kind == crate::enemy::Kind::Warden {
+        super::warden::draw_warden(art, e, pos, time);
+        return;
+    }
+    // 어치 토리(0423 · 시트 0485): 날 때의 높이·그림자·칸 고르기가 제 것이라 따로 그린다(`render/jay.rs`).
+    if e.kind == crate::enemy::Kind::Jay {
+        super::jay::draw_jay(art, e, pos, time);
+        return;
+    }
+    // 황새: 두두 시트(0338)가 있으면 아래 칸 고르기로, 그림 파일이 없을 때만 코드 그림(`draw_stork`).
+    if e.kind == crate::enemy::Kind::Stork && !art.is_some_and(|a| a.critter_is_big(sp.sheet_row)) {
+        draw_stork(e, pos, time);
+        return;
+    }
     let base = sp.color;
     let mut tint = WHITE;
     // 그림자 패스(0106)에서는 몸만: 거품·별·잔상·고리·Z·체력 점은 빛·표시라 그림자를 드리우지 않는다.
@@ -1412,6 +1639,18 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
                 1.0,
                 Color::new(0.55, 0.9, 0.35, 1.0 - ph),
             );
+        }
+    }
+    if e.burr > 0.0 && e.flash <= 0.0 {
+        // 도꼬마리(0358): 붙어 느려진 적은 칙칙한 풀빛이 돌고, 머리 양옆에 가시 씨 둘이 매달려 천천히 흔들린다.
+        if e.poison <= 0.0 {
+            tint = Color::new(0.86, 0.88, 0.66, 1.0);
+        }
+        for k in (0..2).filter(|_| marks) {
+            let side = k as f32 * 2.0 - 1.0;
+            let sway = ((time * 1.2 + k as f32 * 1.7).sin() * 1.0).round();
+            let q = vec2(pos.x + side * (r * 0.8 + 2.0), pos.y - r * 1.4 + sway).round();
+            draw_burr(q);
         }
     }
     let moving = (e.pos - e.prev_pos).length() > 0.05;
@@ -1519,6 +1758,12 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             frame = F::HOWL;
         }
     }
+    // 털기(2장 S4): 파헤치는 동안 그 잡몹만의 칸이 있으면 그것(개미 = 앞발로 긁기, 0337).
+    if e.raid.is_some_and(|r| r.digging().is_some())
+        && art.is_some_and(|a| a.has_special(sp.sheet_row))
+    {
+        frame = F::SPECIAL;
+    }
     // 토끼풀(0165): 발 구르기 예고는 웅크려 떨고(점점 붉게), 품기는 보랏빛으로 실을 감는다.
     match e.state {
         enemy::State::Thump { time: tt } => {
@@ -1531,6 +1776,11 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             let k = (tt / e.thump_windup()).min(1.0);
             tint = Color::new(1.0, 1.0 - 0.45 * k, 1.0 - 0.45 * k, 1.0);
         }
+        enemy::State::Gather { .. }
+            if matches!(
+                e.kind,
+                crate::enemy::Kind::Stork | crate::enemy::Kind::Beaver
+            ) => {}
         enemy::State::Gather { time: gt } => {
             frame = F::CROUCH;
             tint = Color::new(0.88, 0.82, 1.0, 1.0);
@@ -1558,8 +1808,73 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
             _ => {}
         }
     }
-    if let (enemy::State::Howl { time: ht }, false) = (e.state, e.kind == crate::enemy::Kind::Doto)
-    {
+    // 황새 두두(0338): 제 칸들 — 박힘·날개 쓸기·날갯바람·가지 물기·부리 딱딱(쉬는 동안), 체력이 다하면 주저앉음.
+    // 날갯바람의 바람 줄·가지는 `render/wild.rs`가 그린다(울음 고리는 그리지 않는다).
+    let stork = e.kind == crate::enemy::Kind::Stork;
+    if stork {
+        frame = match e.state {
+            // 막 주저앉은 황새만 주저앉은 칸 — 다시 와 보면(기록이 풀림) 둥지를 다시 짓고 있다(0352).
+            _ if e.spent && !e.asleep => F::DOWN,
+            _ if e.asleep => F::STORK_TWIG,
+            enemy::State::Stunned { .. } => F::STORK_STUCK,
+            enemy::State::Thump { .. } => F::STORK_SWEEP,
+            enemy::State::Howl { .. } => F::STORK_GUST,
+            enemy::State::Gather { .. } => F::STORK_TWIG,
+            enemy::State::Rest { .. } => F::STORK_CLATTER,
+            _ => frame,
+        };
+    }
+    // 다루(0373): 제 칸들 — 꼬리 들기(꼬리 예고)·통나무 밀기(굴리기 예고)·갉기(나무 쓰러뜨리기)·돌진 채비·돌진·팔짱(쉬는 동안),
+    // 맞고 멈칫하면 맞음, 꼬리를 내리면 주저앉음. 기다리는 동안은 둑 위처럼 갉으며 숨 쉰다(Z 없음).
+    if e.kind == crate::enemy::Kind::Beaver {
+        frame = match e.state {
+            _ if e.spent => F::DOWN,
+            _ if e.asleep => {
+                let k = time % 3.2;
+                if k > 1.8 && ((k * 5.0) as u32).is_multiple_of(2) {
+                    F::DARU_GNAW
+                } else {
+                    F::IDLE + ((time * 2.0) as u32) % 2
+                }
+            }
+            enemy::State::Stunned { .. } => F::HURT,
+            enemy::State::Thump { time: tt } if tt > e.thump_windup() * 0.85 => F::STRIKE,
+            enemy::State::Thump { .. } => F::CROUCH,
+            enemy::State::Aim { .. } => F::DARU_PUSH,
+            enemy::State::Gather { .. } => F::DARU_GNAW,
+            enemy::State::Windup { .. } => F::DARU_READY,
+            enemy::State::Charge { .. } => F::DARU_CHARGE,
+            enemy::State::Rest { .. } => F::DARU_ARMS,
+            _ => frame,
+        };
+    }
+    // 마리와 모리(0409): 날며 깡충(걷기 칸) · 내리꽂기 채비·내리꽂기 · 받아쳐지면 바닥에서 버둥(주저앉음 칸을 흔든다) ·
+    // 날갯바람 · 잡동사니 나르기. 물러나면 숨 쉬는 칸. 잡동사니·바람 줄은 `render/wild.rs`.
+    let magpie = matches!(e.kind, crate::enemy::Kind::Mari | crate::enemy::Kind::Mori);
+    if magpie {
+        frame = match e.state {
+            _ if e.spent || e.asleep => F::IDLE + ((time * 2.0) as u32) % 2,
+            enemy::State::Down { .. } => {
+                pos.x += if ((time * 18.0) as i32) % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                };
+                F::DOWN
+            }
+            enemy::State::Stunned { .. } => F::HURT,
+            enemy::State::Windup { .. } => F::CROUCH,
+            enemy::State::Charge { .. } => F::STRIKE,
+            enemy::State::Thump { .. } => F::MAGPIE_GUST,
+            enemy::State::Howl { .. } => F::MAGPIE_CARRY,
+            enemy::State::Approach => F::WALK + ((time * 6.0) as u32) % 2,
+            _ => F::IDLE + ((time * 2.0) as u32) % 2,
+        };
+    }
+    if let (enemy::State::Howl { time: ht }, false) = (
+        e.state,
+        e.kind == crate::enemy::Kind::Doto || stork || magpie,
+    ) {
         // 울음: 퍼지는 고리 둘.
         for k in (0..2).filter(|_| marks) {
             let ph = ((ht * 2.5) + k as f32 * 0.5).fract();
@@ -1606,6 +1921,75 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         (_, enemy::State::Lash { .. } | enemy::State::Puff { .. }) => frame = F::STRIKE,
         _ => {}
     }
+    // 2장 잡몹만의 칸(M4-3): 풍뎅이 뒤집힘·호박벌 박힘(`State::Down`), 숨은 작은 거미(자는 동안).
+    let special = art.is_some_and(|a| a.has_special(sp.sheet_row));
+    // 하늘소(0385): 민 뒤 쉬는 동안은 돌아서 뒤를 드러낸 칸 — 약점이 보인다.
+    if special
+        && e.kind == crate::enemy::Kind::Longhorn
+        && matches!(e.state, enemy::State::Rest { .. })
+    {
+        frame = F::SPECIAL;
+    }
+    // 정원 잡몹(0422): 민달팽이는 뛰어든 뒤 쉬는 동안 자국 웅덩이에 앉은 칸 · 사마귀는 뒷걸음 칸과 둘째 베기 칸.
+    if special && e.kind == crate::enemy::Kind::Slug && matches!(e.state, enemy::State::Rest { .. })
+    {
+        frame = F::SLUG_PUDDLE;
+    }
+    if special && e.kind == crate::enemy::Kind::Mantis {
+        if matches!(e.state, enemy::State::Flip { .. }) {
+            frame = F::MANTIS_BACK;
+        } else if e.second_slash() {
+            frame = F::MANTIS_SLASH2;
+        }
+    }
+    // 바람 너머 잡몹(0433·0434): 줄지기 거미는 받아쳐 제 줄에 감긴 동안 감긴 칸, 새끼 거미는 줄을 타고 내려오는 동안
+    // 거꾸로 매달린 칸 + 위로 뻗은 실 한 가닥(내려앉을수록 옅어진다).
+    if special
+        && e.kind == crate::enemy::Kind::Ropekeeper
+        && matches!(e.state, enemy::State::Stunned { .. })
+    {
+        frame = F::SPECIAL;
+    }
+    if special && e.kind == crate::enemy::Kind::Spiderling {
+        if let Some((enemy::Entry::Drop, k)) = e.arriving() {
+            frame = F::SPECIAL;
+            if marks {
+                draw_rectangle(
+                    pos.x.round(),
+                    pos.y - 10.0 - 120.0,
+                    1.0,
+                    120.0,
+                    Color::new(0.96, 0.93, 0.82, 0.85 * (1.0 - k)),
+                );
+            }
+        }
+    }
+    // 뒤집힘 칸이 없는 적(줄 당기기로 뒤집힌 것 — 0408)·송충이와 바람 너머의 거미 둘(특수 칸이 늘어진·매달린·감긴 칸이다)은
+    // 맞음 칸으로 버둥댄다.
+    let own_down = special
+        && !matches!(
+            e.kind,
+            crate::enemy::Kind::Caterpillar
+                | crate::enemy::Kind::Spiderling
+                | crate::enemy::Kind::Ropekeeper
+        );
+    if !own_down && !diver && matches!(e.state, enemy::State::Down { .. }) {
+        frame = F::HURT;
+        pos.x += if ((time * 16.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+    }
+    if own_down && matches!(e.state, enemy::State::Down { .. }) {
+        frame = F::SPECIAL;
+        // 버둥댄다: 좌우로 1px.
+        pos.x += if ((time * 16.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+    }
     // 알아챔 "!"(0346): 열린 싸움의 적이 처음 쫓기 시작할 때 머리 위에서 톡 튀어 오른다.
     if marks && e.alert > 0.0 {
         let k = 1.0 - e.alert / t::ALERT_TIME;
@@ -1632,7 +2016,74 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
         }
         pos.y -= (e.height() + (time * 5.0 + e.pos.x * 0.02).sin()).round();
     }
-    if e.asleep {
+    if diver {
+        // 물방개(M5-3): 물속이면 잠긴 칸(살랑 떠 있다, 웅크리면 떤다). 내려앉아 쉬는 동안은 버둥(맞음 칸),
+        // 끌어내져 뒤집힌 동안은 뒤집힘 칸 — 둘 다 좌우로 1px.
+        let flail = if ((time * 14.0) as i32) % 2 == 0 {
+            1.0
+        } else {
+            0.0
+        };
+        if in_water {
+            frame = if special { F::SPECIAL } else { F::IDLE };
+            pos.y += ((time * 2.2 + e.pos.x * 0.07).sin() * 0.7).round();
+            if matches!(e.state, enemy::State::Crouch { .. }) {
+                pos.x += if ((time * 30.0) as i32) % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                };
+            }
+        } else if matches!(e.state, enemy::State::Rest { .. }) {
+            frame = F::HURT;
+            pos.x += flail;
+            tint = WHITE;
+        } else if matches!(e.state, enemy::State::Down { .. }) {
+            frame = F::DOWN;
+            pos.x += flail;
+        }
+    }
+    if diver && e.asleep {
+        // 잠긴 물방개는 자는 Z 없이 기다린다(물 위의 등만).
+    } else if special
+        && e.kind == crate::enemy::Kind::Caterpillar
+        && (e.hanging() || matches!(e.arriving(), Some((enemy::Entry::Drop, _))))
+    {
+        // 송충이(0385): 천장에서 실에 늘어져 있다가 떨어진다 — 늘어진 칸, 실은 화면 위로. 떨어지는 동안 실은 옅어진다.
+        frame = F::SPECIAL;
+        let (lift, fade) = match e.arriving() {
+            Some((_, k)) => (e.height(), 1.0 - k),
+            None => (t::CATER_HANG, 1.0),
+        };
+        if e.hanging() {
+            pos.y -= lift.round();
+            // 실 끝에서 살랑 흔들린다.
+            pos.x += ((time * 1.6 + e.pos.y * 0.05).sin() * 0.8).round();
+        }
+        if marks && !shadow_pass() {
+            let top = pos.y - 18.0;
+            draw_rectangle(
+                pos.x.round(),
+                top - 140.0,
+                1.0,
+                140.0,
+                Color::new(0.96, 0.93, 0.82, 0.85 * fade),
+            );
+        }
+    } else if e.asleep && special && e.kind == crate::enemy::Kind::Spider {
+        // 숨은 작은 거미: 줄 곁에 웅크린 칸 — 자는 Z는 없다(숨어 기다린다).
+        frame = F::SPECIAL;
+    } else if e.asleep
+        && matches!(
+            e.kind,
+            crate::enemy::Kind::Stork
+                | crate::enemy::Kind::Beaver
+                | crate::enemy::Kind::Mari
+                | crate::enemy::Kind::Mori
+        )
+    {
+        // 싸움 전의 황새(0349): 자는 게 아니라 둥지에 가지를 끼우는 중 — Z 없이(칸은 아래 황새 칸에서).
+    } else if e.asleep {
         frame = F::IDLE + 1;
         // 자는 중: Z가 떠오른다.
         let ph = (time * 0.8 + e.pos.x * 0.013).fract();
@@ -1698,6 +2149,9 @@ pub(super) fn draw_enemy(art: Option<&Art>, e: &Enemy, alpha: f32, time: f32, st
     if e.shade > 0.0 {
         let fade = (e.shade / 0.8).min(1.0);
         tint = Color::new(tint.r * 0.80, tint.g * 0.70, tint.b, 0.62 * fade);
+    }
+    if veiled {
+        tint.a *= 0.3;
     }
     let flash = e.flash > 0.0;
     let chief = e.kind == crate::enemy::Kind::Chief;
@@ -1857,10 +2311,25 @@ pub(super) fn draw_facing_mark(p: Vec2, facing: Vec2, time: f32) {
 }
 
 /// 두꺼비 혀(0146): 뻗었다가 말려 들어간다. 길이는 맞는 판정과 같은 `enemy::tongue_out`(0253).
-pub(super) fn draw_tongue(w: &World, pos: Vec2, r: f32, dir: Vec2, time: f32) {
-    let start = pos + dir * r;
-    let reach = w.room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH);
+/// 줄지기 거미(0434)는 같은 길로 꼰 크림 줄 — 끝에 작은 고리(`render/ridge.rs draw_shot_rope`).
+pub(super) fn draw_tongue(w: &World, e: &crate::enemy::Enemy, pos: Vec2, dir: Vec2, time: f32) {
+    let start = pos + dir * e.radius();
+    let reach = w.room.ray_len(start, dir, 1.0, e.lash_reach());
     let len = reach * crate::enemy::tongue_out(time);
+    // 조청 할배(0487): 줄은 몸 한가운데가 아니라 꽁무니의 실젖에서 나가 맞는 길의 끝에 닿는다 — 칸 그림의 줄 토막과 게임의
+    // 줄이 따로 보이지 않게(그림의 줄은 지웠다). 맞는 판정의 길(몸 가운데에서 `dir`)은 그대로다.
+    if e.kind == crate::enemy::Kind::Warden {
+        let from = super::warden::spinneret(e, pos);
+        let to = start + dir * len - vec2(0.0, 2.0) - from;
+        if len >= 1.0 {
+            super::ridge::draw_shot_rope(from, to.normalize_or(dir), to.length());
+        }
+        return;
+    }
+    if e.kind == crate::enemy::Kind::Ropekeeper {
+        super::ridge::draw_shot_rope(start - vec2(0.0, 2.0), dir, len);
+        return;
+    }
     let (a, b) = (
         (start - vec2(0.0, 2.0)).round(),
         (start + dir * len - vec2(0.0, 2.0)).round(),
@@ -1943,6 +2412,134 @@ mod tests {
         assert_eq!(
             chain_aim_distance(player::State::Free, 1.0),
             t::CHAIN_HOP_DIST
+        );
+    }
+}
+
+/// 황새 두두(2장 P4)의 코드 그림 — 시트 `dudu.png`(0338)가 없을 때만(그림 파일 없이 돌리는 시험·옛 빌드).
+/// 흰 몸·검은 날개 끝·붉은 부리와 다리. 날개 쓸기 예고는 날개를 펴고, 날갯바람은 날개를 들어 퍼덕이고, 받아친 찌르기는
+/// 부리가 땅에 박혀 고개를 숙이고, 주저앉으면 다리를 접고 앉는다.
+fn draw_stork(e: &Enemy, pos: Vec2, time: f32) {
+    use enemy::State as S;
+    let marks = !shadow_pass();
+    let white = if e.flash > 0.0 {
+        Color::new(1.0, 0.55, 0.55, 1.0)
+    } else {
+        world::FEATHER
+    };
+    let black = Color::new(0.16, 0.15, 0.17, 1.0);
+    let red = Color::new(0.86, 0.30, 0.22, 1.0);
+    let left = e.facing.x < 0.0;
+    let fx = if left { -1.0 } else { 1.0 };
+    let stuck = matches!(e.state, S::Stunned { .. });
+    let sitting = e.spent;
+    let (lift, spread, flap) = match e.state {
+        S::Howl { time: ht } => {
+            let up = (ht / t::STORK_GUST_WARN).min(1.0);
+            (
+                up,
+                1.0,
+                if ht >= t::STORK_GUST_WARN {
+                    (time * 14.0).sin()
+                } else {
+                    0.0
+                },
+            )
+        }
+        S::Thump { time: tt } => (0.2, (tt / e.thump_windup()).min(1.0), 0.0),
+        _ => (0.0, 0.0, 0.0),
+    };
+    let feet = pos + vec2(0.0, e.radius() * 0.6);
+    let leg = if sitting { 0.0 } else { 9.0 };
+    let body = feet - vec2(0.0, leg + 6.0);
+    // 다리 둘(앉으면 접힌다).
+    if leg > 0.0 {
+        let step = if (e.pos - e.prev_pos).length() > 0.05 {
+            (time * 8.0).sin() * 2.0
+        } else {
+            0.0
+        };
+        draw_line(
+            body.x - 2.0,
+            body.y + 4.0,
+            feet.x - 2.0 + step,
+            feet.y,
+            1.0,
+            red,
+        );
+        draw_line(
+            body.x + 2.0,
+            body.y + 4.0,
+            feet.x + 2.0 - step,
+            feet.y,
+            1.0,
+            red,
+        );
+    }
+    // 날개(편 만큼 옆으로, 든 만큼 위로) — 끝은 검다.
+    if spread > 0.0 || lift > 0.0 {
+        for side in [-1.0, 1.0] {
+            let tip = body
+                + vec2(
+                    side * (6.0 + 12.0 * spread),
+                    -2.0 - 10.0 * lift + flap * 4.0,
+                );
+            draw_triangle(body + vec2(0.0, -3.0), body + vec2(0.0, 3.0), tip, white);
+            draw_circle(tip.x.round(), tip.y.round(), 2.0, black);
+        }
+    }
+    // 몸: 흰 타원 + 꼬리의 검은 깃.
+    draw_ellipse(body.x.round(), body.y.round(), 8.0, 5.5, 0.0, white);
+    draw_ellipse(
+        (body.x - fx * 6.0).round(),
+        (body.y + 1.0).round(),
+        3.5,
+        2.5,
+        0.0,
+        black,
+    );
+    // 목과 머리: 박혔으면 고개를 숙여 부리가 땅에 꽂혀 있다.
+    let head = if stuck {
+        body + vec2(fx * 9.0, 5.0)
+    } else if sitting {
+        body + vec2(fx * 4.0, -6.0)
+    } else {
+        body + vec2(fx * 5.0, -11.0)
+    };
+    draw_line(body.x + fx * 3.0, body.y - 2.0, head.x, head.y, 2.0, white);
+    draw_circle(head.x.round(), head.y.round(), 2.5, white);
+    let beak = if stuck {
+        vec2(fx * 2.0, 7.0)
+    } else if matches!(e.state, S::Charge { .. }) {
+        vec2(fx * 10.0, 1.0)
+    } else {
+        vec2(fx * 7.0, 2.0)
+    };
+    draw_line(head.x, head.y, head.x + beak.x, head.y + beak.y, 1.0, red);
+    if !marks {
+        return;
+    }
+    draw_rectangle(
+        (head.x + fx * 0.5).round(),
+        (head.y - 1.0).round(),
+        1.0,
+        1.0,
+        black,
+    );
+    if stuck {
+        // 박힌 부리 둘레의 흙.
+        let tip = head + beak;
+        draw_circle_lines(tip.x.round(), tip.y.round(), 3.0, 1.0, world::DIRT);
+    }
+    if sitting {
+        // 주저앉아 숨을 고른다 — 머리 위로 작은 깃 하나가 오르내린다.
+        let ph = (time * 0.8).fract();
+        draw_rectangle(
+            (head.x - fx * 3.0).round(),
+            (head.y - 4.0 - ph * 6.0).round(),
+            2.0,
+            1.0,
+            Color::new(1.0, 1.0, 1.0, 1.0 - ph),
         );
     }
 }

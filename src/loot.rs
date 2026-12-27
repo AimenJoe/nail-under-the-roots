@@ -94,7 +94,15 @@ impl Loot {
     }
 
     /// 한 틱. `can_take`: 지금 주울 수 있나(산딸기는 체력이 가득이면 아니오). 주웠으면 true.
-    pub fn update(&mut self, dt: f32, player: Vec2, can_take: bool, room: &Room) -> bool {
+    /// `magnet`: 끌려오는 거리(보통 `LOOT_MAGNET_RADIUS`, 까치 고리면 더 — 0412).
+    pub fn update(
+        &mut self,
+        dt: f32,
+        player: Vec2,
+        can_take: bool,
+        magnet: f32,
+        room: &Room,
+    ) -> bool {
         self.prev_pos = self.pos;
         self.age += dt;
         // 튀어 오름(가짜 높이)
@@ -112,9 +120,9 @@ impl Loot {
         let ready = self.age >= t::LOOT_PICKUP_DELAY;
         let to = player - self.pos;
         let dist = to.length();
-        if ready && can_take && dist < t::LOOT_MAGNET_RADIUS {
+        if ready && can_take && dist < magnet {
             // 가까울수록 세게 끌린다.
-            let k = 1.0 - dist / t::LOOT_MAGNET_RADIUS;
+            let k = 1.0 - dist / magnet;
             self.vel += to / dist.max(0.01) * t::LOOT_MAGNET_ACCEL * (0.3 + k) * dt;
             let max = t::LOOT_MAGNET_MAX_SPEED;
             if self.vel.length() > max {
@@ -163,7 +171,13 @@ mod tests {
         assert!(b.contains(l.pos), "나온 자리가 밖이면 안으로");
         l.vel = vec2(-500.0, 0.0);
         for _ in 0..60 {
-            l.update(t::TICK_DT, vec2(300.0, 300.0), true, &room);
+            l.update(
+                t::TICK_DT,
+                vec2(300.0, 300.0),
+                true,
+                t::LOOT_MAGNET_RADIUS,
+                &room,
+            );
             assert!(l.pos.x >= b.x && l.pos.x <= b.right());
         }
     }
@@ -191,6 +205,22 @@ mod tests {
         );
     }
 
+    /// 까치 고리(0412): 끄는 거리가 두 배면 보통 자석 밖의 것도 끌려와 주워진다.
+    #[test]
+    fn a_wider_magnet_reaches_farther_loot() {
+        let room = Room::new();
+        let player = vec2(160.0, 90.0);
+        let from = player + vec2(t::LOOT_MAGNET_RADIUS + 20.0, 0.0);
+        let mut near = Loot::place(LootKind::Glowbug, from);
+        let got =
+            (0..120).any(|_| near.update(t::TICK_DT, player, true, t::LOOT_MAGNET_RADIUS, &room));
+        assert!(!got && near.pos == from, "보통 자석 밖은 그대로");
+        let wide = t::LOOT_MAGNET_RADIUS * 2.0;
+        let mut far = Loot::place(LootKind::Glowbug, from);
+        let got = (0..120).any(|_| far.update(t::TICK_DT, player, true, wide, &room));
+        assert!(got, "두 배 자석은 끌어와 줍는다");
+    }
+
     /// 모든 떨어진 것이 반딧불만큼 끌려와 주워진다. 못 담는 것(can_take = false)은 끌리지 않는다(0207).
     #[test]
     fn every_loot_kind_is_pulled_in_like_glowbugs() {
@@ -205,10 +235,12 @@ mod tests {
             LootKind::RootHeart,
         ] {
             let mut l = Loot::place(kind, from);
-            let got = (0..120).any(|_| l.update(t::TICK_DT, player, true, &room));
+            let got =
+                (0..120).any(|_| l.update(t::TICK_DT, player, true, t::LOOT_MAGNET_RADIUS, &room));
             assert!(got, "{kind:?}는 자석 거리 안에서 주워진다");
             let mut full = Loot::place(kind, from);
-            let got = (0..120).any(|_| full.update(t::TICK_DT, player, false, &room));
+            let got = (0..120)
+                .any(|_| full.update(t::TICK_DT, player, false, t::LOOT_MAGNET_RADIUS, &room));
             assert!(
                 !got && full.pos == from,
                 "{kind:?}: 못 담으면 끌리지 않는다"
