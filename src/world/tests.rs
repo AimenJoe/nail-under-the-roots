@@ -1019,6 +1019,65 @@ fn emerge_push_skips_flying_bats() {
     assert_eq!(es[0].vel, Vec2::ZERO);
 }
 
+/// 굴러 와 펴기(0491): 콩이가 공으로 굴러 가다 떼면 곁의 적이 `CURL_SLAM_DAMAGE`를 입고 밀려난다. 둘레 밖은 그대로.
+/// 제자리에서 말았다 펴면 곁의 적은 밀리기만 한다(피해 없음, 0214).
+#[test]
+fn kongi_roll_slam_hurts_what_stands_around_and_a_plain_uncurl_does_not() {
+    use crate::equipment::Character;
+    let kongi_world = || {
+        let mut w = collision_world(vec2(120.0, 88.0));
+        w.character = Character::Kongi;
+        w.player.kit = Character::Kongi;
+        w.player.moveset = &crate::moveset::BASH;
+        w.player.talents.who = Character::Kongi;
+        w
+    };
+    let press = Actions {
+        dodge: true,
+        dodge_held: true,
+        ..Default::default()
+    };
+    let roll = Actions {
+        dodge_held: true,
+        move_dir: vec2(1.0, 0.0),
+        ..Default::default()
+    };
+
+    let mut w = kongi_world();
+    w.step(&press);
+    while !matches!(w.player.state, player::State::Run { .. }) {
+        w.step(&roll);
+    }
+    while !w.player.run_ready() {
+        w.step(&roll);
+    }
+    let at = w.player.pos;
+    let near = at + vec2(w.player.radius() + 9.0, 0.0);
+    let far = at + vec2(0.0, t::SHOVE_RADIUS + 40.0);
+    w.enemies.push(Enemy::new(Kind::FieldMouse, near));
+    w.enemies.push(Enemy::new(Kind::FieldMouse, far));
+    let hp = w.enemies[0].hp;
+    w.step(&Actions::default());
+    assert_eq!(w.player.state, player::State::Free);
+    assert_eq!(w.enemies[0].hp, hp - t::CURL_SLAM_DAMAGE, "곁의 적");
+    assert!(w.enemies[0].vel.x > 0.0, "바깥으로 밀린다");
+    assert_eq!(w.enemies[1].hp, hp, "둘레 밖");
+
+    let mut w = kongi_world();
+    w.step(&press);
+    let near = w.player.pos + vec2(w.player.radius() + 9.0, 0.0);
+    w.enemies.push(Enemy::new(Kind::FieldMouse, near));
+    let hp = w.enemies[0].hp;
+    for _ in 0..80 {
+        w.step(&Actions::default());
+        if w.player.state == player::State::Free {
+            break;
+        }
+    }
+    assert_eq!(w.player.state, player::State::Free);
+    assert_eq!(w.enemies[0].hp, hp, "제자리 펴기는 피해가 없다");
+}
+
 /// 밀쳐내기(0090): 둘레의 잡몹은 피해 없이 바깥으로 밀리고 멈춘다. 가까울수록 세다. 이미 맞은 적·보스·멀리 있는 적은 그대로.
 #[test]
 fn emerge_pushes_nearby_mobs_outward_without_damage() {
