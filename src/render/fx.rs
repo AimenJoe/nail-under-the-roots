@@ -349,6 +349,18 @@ pub(super) fn draw_ambient(w: &World, cam: Vec2, glow: bool) {
             ),
             // 흰 실 굴은 위에서 따로 그렸다(`draw_silk_fluff`).
             Biome::Silk => return,
+            // 나무 속 굴(0456): 톱밥 가루가 천천히 내려앉는다 — 포자보다 굵고 따뜻한 빛.
+            Biome::Wood => (
+                vec2((t * (0.4 + hs) + hs * 5.0).sin() * 3.0, 4.0 + hs * 3.0),
+                Color::new(0.92, 0.76, 0.52, 0.42),
+                1.0,
+            ),
+            // 돌담 굴(0461): 돌 틈으로 든 볕 속의 먼지 — 아주 천천히 떠돈다, 꽃가루처럼 밝지만 바람이 없다.
+            Biome::Wall => (
+                vec2((t * (0.3 + hs) + hs * 4.0).sin() * 2.0, 1.0 + hs * 1.5),
+                Color::new(1.0, 0.96, 0.82, 0.40),
+                1.0,
+            ),
             // 물안개: 물살 따라 옆으로 천천히, 위아래로 살짝(0275).
             Biome::Water => (
                 vec2(4.0 + hs * 4.0, (t * (0.5 + hs) + hs * 7.0).sin() * 2.0),
@@ -1142,11 +1154,98 @@ pub(super) fn draw_telegraphs(
         );
         draw_tele_disk(r.pos, rad, k);
     }
+    // 섬의 솟는 구멍의 물기둥(0366): 둘레가 차오르면 솟는다 — 원판 + X(피한다, 0187).
+    if let Some(sp) = w.seeps.as_ref() {
+        for h in &sp.holes {
+            if let Some(k) = h.tele() {
+                draw_tele_disk(h.at, t::SEEP_GUSH_R, k);
+            }
+        }
+    }
+    // 떠내려가는 배의 통나무(T4, 0365): 흐르는 쪽(동) 뱃전에서 서쪽 끝까지 띠가 차고(띠 = 받아침, 0187), 굴러오는 동안은
+    // 남은 길만 다 찬 띠로 — 몸은 그 위에(배우보다 먼저 그려진다, 낮은 것).
+    if let Some(d) = w.drift.as_ref() {
+        let (left, right) = (d.deck.0.x + 2.0, d.deck.1.x - 2.0);
+        for l in &d.logs {
+            if l.rolling() {
+                if l.x - t::LOG_HALF_LEN > left + 8.0 {
+                    draw_tele_lane(
+                        vec2(l.x - t::LOG_HALF_LEN, l.y),
+                        vec2(left, l.y),
+                        t::LOG_HALF_THICK + 1.0,
+                        1.0,
+                    );
+                }
+                super::wild::draw_log(vec2(l.x, l.y), w.time * t::LOG_SPEED / 3.0);
+            } else {
+                draw_tele_lane(
+                    vec2(right, l.y),
+                    vec2(left, l.y),
+                    t::LOG_HALF_THICK + 1.0,
+                    l.tele(),
+                );
+            }
+        }
+    }
+    // 오르는 바구니의 곁가지(T4, 0411): 바구니 위끝에서 아래끝까지 세로 띠가 차고(띠 = 받아침 — 위를 보고 친다), 쓸고
+    // 내려오는 동안은 남은 길만 다 찬 띠로 — 몸(잎 달린 가지)은 그 위에.
+    if let Some(l) = w.lift.as_ref() {
+        let (top, bottom) = (l.deck.0.y + 2.0, l.deck.1.y - 2.0);
+        for g in &l.twigs {
+            if g.sweeping() {
+                if g.y + t::TWIG_HALF_H < bottom - 8.0 {
+                    draw_tele_lane(
+                        vec2(g.x, g.y + t::TWIG_HALF_H),
+                        vec2(g.x, bottom),
+                        t::TWIG_HALF_W + 1.0,
+                        1.0,
+                    );
+                }
+            } else {
+                draw_tele_lane(
+                    vec2(g.x, top),
+                    vec2(g.x, bottom),
+                    t::TWIG_HALF_W + 1.0,
+                    g.tele(),
+                );
+            }
+            super::wild::draw_twig(vec2(g.x, g.y), w.time, !g.sweeping());
+        }
+    }
+    // 다루의 굴러가는 통나무(0373): 남은 길 띠 + 몸(낮은 것이라 배우보다 먼저).
+    super::wild::draw_lodge_logs(w);
     // 쓰러진 포자버섯의 구름(0254): 퍼지기 전까지 그 자리에 둘레 예고.
     for c in w.hazards.clouds.iter().filter(|c| c.time < 0.0) {
         let k = crate::enemy::tele_progress(c.time + t::SPORE_DEATH_DELAY, t::SPORE_DEATH_DELAY);
         draw_tele_disk(c.pos, t::SPORE_CLOUD_R, k);
     }
+    // 2장 지키기(S4): 털기가 파헤치는 동안 지킬 것 위에 원판이 찬다 — 가장 많이 찬 것 하나(다 차면 버팀 −1).
+    if let Some(k) = super::wild::guard_dig(w) {
+        draw_tele_disk(
+            w.guard.as_ref().map_or(Vec2::ZERO, |g| g.at),
+            t::GUARD_DISK_R,
+            k,
+        );
+    }
+    // 황새가 떨군 가지(2장 P4): 무너지는 천장과 같은 그림자 + 원판(피함).
+    for b in w.yard.iter().flat_map(|y| &y.branches) {
+        let Some(_) = b.falling() else { continue };
+        let k = crate::enemy::tele_progress(b.time, t::STORK_BRANCH_FALL);
+        let rad = t::STORK_BRANCH_R;
+        draw_ellipse(
+            b.pos.x,
+            b.pos.y,
+            rad * (0.35 + 0.65 * k),
+            rad * (0.35 + 0.65 * k) * 0.7,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.18 + 0.27 * k),
+        );
+        draw_tele_disk(b.pos, rad, k);
+    }
+    // 어치의 도토리(0423): 같은 피함 원판.
+    super::jay::draw_acorn_tells(w);
+    // 조청 할배(0437): 날아오는 굵은 줄(띠 — 받아친다)·바람 줄기.
+    super::warden::draw_warden_tells(w);
     for e in w.enemies.iter().filter(|e| e.alive && !e.asleep) {
         let sp = e.sp();
         let pos = lerp(e.prev_pos, e.pos, alpha);
@@ -1164,6 +1263,12 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Swooper
                         | Behavior::Pincer
                         | Behavior::Mumu
+                        | Behavior::Stork
+                        | Behavior::Beaver
+                        | Behavior::Magpie
+                        | Behavior::Jay
+                        | Behavior::Beetle
+                        | Behavior::Bumble
                 ) =>
             {
                 // 채움은 몸이 닿는 순간 다 찬다(`Enemy::lane_fill`, 2026-11-07) — 예고 끝(돌진 시작)이 아니라.
@@ -1189,6 +1294,12 @@ pub(super) fn draw_telegraphs(
                         | Behavior::Swooper
                         | Behavior::Pincer
                         | Behavior::Mumu
+                        | Behavior::Stork
+                        | Behavior::Beaver
+                        | Behavior::Magpie
+                        | Behavior::Jay
+                        | Behavior::Beetle
+                        | Behavior::Bumble
                 ) =>
             {
                 if let (Some(left), Some(fill)) = (e.lane_left(), e.lane_fill()) {
@@ -1197,11 +1308,15 @@ pub(super) fn draw_telegraphs(
                 }
             }
             enemy::State::Lash { time, dir } => {
-                actors::draw_tongue(w, pos, e.radius(), dir, time);
+                actors::draw_tongue(w, e, pos, dir, time);
             }
             enemy::State::Aim { .. } if sp.behavior == Behavior::Skater => {
                 // 소금쟁이(0275 P4): 물결 고리가 다 퍼질 둘레(물 위면 크다) — 둘레 공격이라 원판(피함).
                 draw_tele_disk(pos, crate::enemy::ripple_radius(w.room.water_at(e.pos)), k);
+            }
+            enemy::State::Aim { .. } if sp.behavior == Behavior::Bumble => {
+                // 호박벌(M4-3): 꽃가루 구름이 덮을 자리 — 둘레(원판).
+                draw_tele_disk(pos, t::POLLEN_R, k);
             }
             enemy::State::Aim { .. } if sp.behavior == Behavior::Spore => {
                 // 포자버섯: 구름이 덮을 자리.
@@ -1216,25 +1331,54 @@ pub(super) fn draw_telegraphs(
                     draw_aim_lane(w, pos, dir, e.radius(), t::MUMU_JET_RANGE, k);
                 }
             }
+            enemy::State::Aim { .. } if sp.behavior == Behavior::Beaver => {
+                // 다루의 통나무(0373): 밀어 놓을 자리에서 굴러갈 데까지 — 곧게 오는 것이라 띠(받아침).
+                let dir = e.facing.normalize_or(vec2(0.0, 1.0));
+                let at = e.pos + dir * (e.radius() + t::BEAVER_LOG_R + 2.0);
+                let reach = w.log_reach(at, dir);
+                draw_tele_lane(
+                    at + dir * t::BEAVER_LOG_R,
+                    at + dir * (t::BEAVER_LOG_R + reach),
+                    t::BEAVER_LOG_HALF,
+                    k,
+                );
+            }
             enemy::State::Aim { .. } => {
                 // 두꺼비 혀는 닿는 데까지만, 도토리는 멀리.
-                let reach = if sp.behavior == Behavior::Tongue {
-                    t::TOAD_TONGUE_REACH
+                let reach = if matches!(sp.behavior, Behavior::Tongue | Behavior::Warden) {
+                    e.lash_reach()
                 } else {
                     150.0
                 };
                 draw_aim_lane(w, pos, e.facing, e.radius(), reach, k);
             }
+            // 어치의 덩굴 일으키기(0423)는 일어설 자리가 따로 알린다(`render/jay.rs draw_grove_ground`).
+            enemy::State::Thump { .. } if sp.behavior == Behavior::Jay => {}
             enemy::State::Thump { .. } => {
                 // 토끼풀 발 구르기(0165)·무무의 꼬리 내리치기(0275 P5): 고리가 닿을 둘레.
-                let r = if sp.behavior == Behavior::Mumu {
-                    t::MUMU_WAVE_R
-                } else {
-                    t::CLOVER_WAVE_R
+                // 황새의 날개 쓸기(2장 P4)는 날개가 닿는 둘레.
+                let r = match sp.behavior {
+                    Behavior::Mumu | Behavior::Beaver => t::MUMU_WAVE_R,
+                    Behavior::Stork => t::STORK_SWEEP_R,
+                    // 까치의 날갯바람(0409): 바람이 닿는 둘레 — 둥지 쪽(가운데)에 붙어 있으면 덜 밀린다.
+                    Behavior::Magpie => t::MAGPIE_PUSH_R,
+                    // 조청 할배(0437)의 다리 찍기.
+                    Behavior::Warden => t::WARDEN_STOMP_R,
+                    _ => t::CLOVER_WAVE_R,
                 };
                 draw_tele_disk(pos, r, k);
             }
-            enemy::State::Gather { time } if time < t::CLOVER_THREAD_AT => {
+            enemy::State::Gather { .. } if sp.behavior == Behavior::Beaver => {
+                // 다루가 갉는 나무가 쓰러질 원판 셋(0373) — 둘레 공격이라 원판 + X(피한다).
+                let dir = e.facing.normalize_or(vec2(0.0, 1.0));
+                for at in crate::wild::fell_spots(e.pos, dir) {
+                    draw_tele_disk(at, t::BEAVER_FELL_R, k);
+                }
+            }
+            enemy::State::Gather { time }
+                if time < t::CLOVER_THREAD_AT
+                    && !matches!(sp.behavior, Behavior::Stork | Behavior::Warden) =>
+            {
                 let k = (time / t::CLOVER_THREAD_AT).min(1.0);
                 draw_aim_lane(w, pos, e.facing, e.radius(), 150.0, k);
             }
@@ -1375,6 +1519,29 @@ pub(super) fn draw_falling_rocks(w: &World) {
 }
 
 /// 포자 구름(0146): 처음 잠깐(아프지 않을 때)은 옅게 부풀고, 끝에 흐려진다. 안의 점들이 천천히 돈다.
+/// 호박벌의 꽃가루 구름(M4-3): 바닥 패스는 **불투명한 가루 점만** — 구름의 넓이(노란 빛)는 더하기 빛 패스(`lights.rs`)가 맡는다.
+/// 반투명 노랑을 풀밭에 보통 섞기로 칠하면 탁한 갈색 덩어리가 된다(KB "빛은 더해서"). 포자 구름(보라·테두리)과 색·모양으로 갈린다.
+pub(super) fn draw_pollen_cloud(c: &world::Cloud, time: f32) {
+    let grow = (c.time / 0.4).min(1.0);
+    let k = c.time / t::POLLEN_TIME;
+    // 끝으로 갈수록 가루 수가 준다(반투명으로 흐리지 않는다).
+    let left = 1.0 - ((k - 0.6) / 0.4).clamp(0.0, 1.0);
+    let r = t::POLLEN_R * (0.5 + 0.5 * grow);
+    let n = (28.0 * left) as usize;
+    for i in 0..n {
+        let ph = (time * 0.25 + i as f32 * 0.137).fract();
+        let ang = i as f32 * 2.399 + time * 0.5;
+        let d = (i as f32 * 0.61).fract().sqrt();
+        let p = c.pos + vec2(ang.cos(), ang.sin() * 0.7) * r * d;
+        let col = if i % 3 == 0 {
+            Color::new(1.0, 0.97, 0.72, 1.0)
+        } else {
+            Color::new(0.98, 0.82, 0.30, 1.0)
+        };
+        draw_rectangle(p.x.round(), (p.y - ph * 3.0).round(), 1.0, 1.0, col);
+    }
+}
+
 pub(super) fn draw_cloud(c: &world::Cloud, time: f32) {
     // 아직 예고 중(쓰러진 포자버섯, 0254): 그림은 `draw_telegraphs`의 원판.
     if c.time < 0.0 {
@@ -1489,6 +1656,43 @@ pub(super) fn draw_fx(w: &World) {
             }
             // 깨진 밑동은 바닥 높이 — 정렬 그리기 전에 `draw_wrecks`가 그렸다.
             FxKind::Wreck { .. } => {}
+            // 화면 굽힘은 올리는 패스가(`render/shock.rs`).
+            FxKind::Shock { .. } => {}
+            // 벤 풀잎: 길쭉한 세 점이 돈다(눕기·비스듬·서기). 땅에 닿으면 누운 채 옅어진다. 바닥엔 작은 그림자.
+            FxKind::Blade { color, z, turn, .. } => {
+                let a = if p > 0.7 { (1.0 - p) / 0.3 } else { 1.0 };
+                let c = Color::new(color.r, color.g, color.b, a);
+                if z > 0.5 {
+                    draw_rectangle(
+                        pos.x,
+                        pos.y + 1.0,
+                        2.0,
+                        1.0,
+                        Color::new(0.0, 0.0, 0.0, 0.18 * a),
+                    );
+                }
+                let y = (pos.y - z).round();
+                let x = pos.x.round();
+                let k = if z <= 0.0 {
+                    0
+                } else {
+                    ((turn.rem_euclid(std::f32::consts::PI)) / (std::f32::consts::PI / 4.0)) as i32
+                };
+                match k {
+                    1 => {
+                        draw_rectangle(x - 1.0, y + 1.0, 1.0, 1.0, c);
+                        draw_rectangle(x, y, 1.0, 1.0, c);
+                        draw_rectangle(x + 1.0, y - 1.0, 1.0, 1.0, c);
+                    }
+                    2 => draw_rectangle(x, y - 1.0, 1.0, 3.0, c),
+                    3 => {
+                        draw_rectangle(x - 1.0, y - 1.0, 1.0, 1.0, c);
+                        draw_rectangle(x, y, 1.0, 1.0, c);
+                        draw_rectangle(x + 1.0, y + 1.0, 1.0, 1.0, c);
+                    }
+                    _ => draw_rectangle(x - 1.0, y, 3.0, 1.0, c),
+                }
+            }
             // 꽃잎(0159): 2×2 점 둘이 흔들림에 따라 가로·세로로 바뀌며 팔랑인다.
             FxKind::Petal { color, phase } => {
                 if f.time < 0.0 {
@@ -1605,7 +1809,7 @@ pub(super) fn draw_light_shafts(w: &World, cam: Vec2, k: f32) {
 /// 뽑았을 때는 떨어지는 0.8초 동안 카메라가 움직이면 물방울이 화면에 붙어 따라다녔다(빛줄기·떠다니는 입자처럼 월드에).
 pub(super) fn draw_overhead_falls(w: &World, cam: Vec2) {
     let drip = match w.biome {
-        Biome::Roots | Biome::Silk => false,
+        Biome::Roots | Biome::Silk | Biome::Wood | Biome::Wall => false,
         Biome::Deep | Biome::Water => true,
         Biome::Meadow => return,
     };

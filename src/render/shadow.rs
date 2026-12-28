@@ -264,7 +264,7 @@ pub(super) fn cast_lights(
     cam: Vec2,
     fire_silhouettes: bool,
 ) -> Vec<LightSrc> {
-    let (dark, radius) = w.biome.darkness();
+    let (dark, radius) = w.darkness();
     if dark <= 0.0 && fire_silhouettes {
         return Vec::new();
     }
@@ -299,7 +299,7 @@ pub(super) fn draw_cast_shadows(w: &World, alpha: f32, lights: &[LightSrc]) {
     }
     for (foot, size, is_player) in casters {
         // 가장 센 빛 둘만(0149): 버섯이 많은 방에서 빛마다 하나씩 그리면 발밑에서 별처럼 뾰족하게 뻗었다.
-        for (k, dir) in lamp_casts(lights, foot, is_player, w.biome.sunlit())
+        for (k, dir) in lamp_casts(lights, foot, is_player, w.sunlit())
             .into_iter()
             .flatten()
         {

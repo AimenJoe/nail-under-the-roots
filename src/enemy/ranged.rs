@@ -15,6 +15,17 @@ pub fn tongue_out(time: f32) -> f32 {
 }
 
 impl Enemy {
+    /// 뻗는 것이 닿는 거리: 두꺼비 혀 `TOAD_TONGUE_REACH`, 줄지기 거미의 줄 `ROPE_REACH`(0434).
+    pub fn lash_reach(&self) -> f32 {
+        if self.kind == Kind::Ropekeeper {
+            t::ROPE_REACH
+        } else if self.kind == Kind::Warden {
+            t::WARDEN_ROPE_REACH
+        } else {
+            t::TOAD_TONGUE_REACH
+        }
+    }
+
     /// 두꺼비 혀(0146): 지금 뻗은 혀 줄이 `ppos`(반지름 `pr`)에 닿나. 벽에 막히면 거기까지.
     /// 뻗는 동안(`TOAD_EXTEND_TIME`)만 맞힌다 — 혀끝이 닿는 게 보인 뒤에 맞는다(0253). 말려 들어갈 때는 안 맞는다.
     pub fn tongue_reaches(&self, room: &Room, ppos: Vec2, pr: f32) -> bool {
@@ -25,7 +36,7 @@ impl Enemy {
             return false;
         }
         let start = self.pos + dir * self.radius();
-        let reach = room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH) * tongue_out(time);
+        let reach = room.ray_len(start, dir, 1.0, self.lash_reach()) * tongue_out(time);
         reach > 0.0
             && combat::dist_to_segment(ppos, start, start + dir * reach)
                 <= pr + t::TOAD_TONGUE_WIDTH
@@ -40,7 +51,7 @@ impl Enemy {
             return false;
         }
         let start = self.pos + dir * self.radius();
-        let reach = room.ray_len(start, dir, 1.0, t::TOAD_TONGUE_REACH);
+        let reach = room.ray_len(start, dir, 1.0, self.lash_reach());
         combat::dist_to_segment(ppos, start, start + dir * reach) <= pr + t::TOAD_TONGUE_WIDTH
     }
 
@@ -55,6 +66,12 @@ impl Enemy {
         if sp.behavior == Behavior::Skater {
             return self.tick_skate(c);
         }
+        if sp.behavior == Behavior::Bumble {
+            return self.tick_bumble(c);
+        }
+        if sp.behavior == Behavior::Diver {
+            return self.tick_wade(c);
+        }
         if player_targetable {
             self.facing = dir_to_player;
             let (near, far) = sp.keep;
@@ -62,7 +79,10 @@ impl Enemy {
                 self.pos -= dir_to_player * self.speed() * dt;
             } else if dist > far {
                 self.pos += dir_to_player * self.speed() * dt;
-            } else if matches!(sp.behavior, Behavior::Leaper | Behavior::Swooper) {
+            } else if matches!(
+                sp.behavior,
+                Behavior::Leaper | Behavior::Lurker | Behavior::Swooper
+            ) {
                 // 청설모·박쥐: 거리 안에서는 옆으로 돈다(가만히 있지 않는다).
                 let side = vec2(-dir_to_player.y, dir_to_player.x);
                 self.pos += side * self.speed() * 0.6 * dt;
@@ -73,7 +93,7 @@ impl Enemy {
             }
             if self.fire_cd <= 0.0 {
                 self.state = match sp.behavior {
-                    Behavior::Leaper => State::Crouch {
+                    Behavior::Leaper | Behavior::Lurker => State::Crouch {
                         time: 0.0,
                         target: player_pos,
                     },
@@ -100,6 +120,9 @@ impl Enemy {
                 to: self.pos + reach,
             };
             events.push(Event::Leap);
+            if sp.behavior == Behavior::Diver {
+                events.push(Event::Dive(self.pos));
+            }
         } else {
             self.state = State::Crouch { time, target };
         }
@@ -167,10 +190,23 @@ impl Enemy {
         let projectiles = &mut *c.projectiles;
         let sp = self.sp();
         let time = time + dt;
+        if sp.behavior == Behavior::Beaver {
+            // 다루(0373): 겨눈 줄은 바꾸지 않는다(네 쪽 — `beaver_next`). 다 밀면 통나무가 구르고, 다루는 굴러가는 것을 지켜본다.
+            if time >= self.windup() {
+                let at = self.pos + self.facing * (self.radius() + t::BEAVER_LOG_R + 2.0);
+                events.push(Event::RollLog(at, self.facing));
+                self.state = State::Rest {
+                    time: t::BEAVER_LOG_WATCH,
+                };
+            } else {
+                self.state = State::Aim { time };
+            }
+            return;
+        }
         if player_targetable {
             self.aim_toward(dir_to_player, time, dt);
         }
-        if time >= self.windup() && sp.behavior == Behavior::Tongue {
+        if time >= self.windup() && matches!(sp.behavior, Behavior::Tongue | Behavior::Warden) {
             // 두꺼비: 겨눈 쪽으로 혀를 내민다(맞았는지는 월드가 이 틱에 본다).
             events.push(Event::Tongue);
             self.fire_cd = sp.fire_every;
@@ -181,6 +217,11 @@ impl Enemy {
         } else if time >= self.windup() && sp.behavior == Behavior::Skater {
             // 소금쟁이: 제자리에서 물결 고리(월드가 놓는다). 물 위면 크게 퍼진다.
             events.push(Event::Ripple(self.pos, c.room.water_at(self.pos)));
+            self.fire_cd = sp.fire_every;
+            self.state = State::Rest { time: sp.rest };
+        } else if time >= self.windup() && sp.behavior == Behavior::Bumble {
+            // 호박벌(M4-3): 제자리에 꽃가루 구름(월드가 놓는다) — 그 안에서는 서로 안 보인다.
+            events.push(Event::Pollen(self.pos));
             self.fire_cd = sp.fire_every;
             self.state = State::Rest { time: sp.rest };
         } else if time >= self.windup() && sp.behavior == Behavior::Spore {
@@ -217,6 +258,7 @@ impl Enemy {
                         vel: dir * sp.shot_speed,
                         alive: true,
                         friendly: false,
+                        level: 0,
                     });
                 }
             }
@@ -268,6 +310,33 @@ impl Enemy {
         }
         if self.fire_cd <= 0.0 {
             self.state = State::Aim { time: 0.0 };
+        }
+    }
+
+    /// 호박벌(M4-3): 제 꽃(`origin`) 둘레를 돈다. 플레이어가 `trigger` 안이면 때가 될 때마다 돌진(띠)과 꽃가루(원판)를 번갈아.
+    /// 꽃에서 너무 멀어지면(쫓다가) 돌아온다.
+    pub(super) fn tick_bumble(&mut self, c: &mut Ctx<'_>) {
+        let dt = c.dt;
+        let sp = self.sp();
+        self.orbit += t::BEE_ORBIT_SPEED * dt;
+        let ring = self.origin + Vec2::from_angle(self.orbit) * t::BEE_ORBIT_R;
+        let to = ring - self.pos;
+        if to.length() > 1.0 {
+            self.pos += to.normalize() * self.speed().min(to.length() / dt) * dt;
+        }
+        if !c.targetable || c.dist > sp.trigger {
+            self.facing = to.normalize_or(self.facing);
+            return;
+        }
+        self.facing = c.dir_to_player;
+        self.fire_cd -= dt;
+        if self.fire_cd <= 0.0 {
+            self.pattern += 1;
+            self.state = if self.pattern.is_multiple_of(2) {
+                State::Aim { time: 0.0 }
+            } else {
+                State::Windup { time: 0.0 }
+            };
         }
     }
 }

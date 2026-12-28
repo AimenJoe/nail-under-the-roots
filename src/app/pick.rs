@@ -6,14 +6,100 @@ use macroquad::prelude::*;
 use super::{App, Hit, Scene};
 use crate::characters::CharacterDef;
 use crate::cutscene::Face;
+use crate::equipment::Character;
 use crate::i18n::{self, fill};
 use crate::input::{Actions, Verb};
 use crate::ui::{self, Ui, FONT_PX};
 
+/// 고르기 창을 왜 열었나(고른 뒤 할 일).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Pick {
+    /// 마을 뿌리 길: 굴로 내려간다(1장 런).
+    #[default]
+    Run,
+    /// 실의 꿈(0247): 꿈 목록의 줄 번호.
+    Dream(usize),
+    /// 마을 뿌리 문(0475): 들판으로 나선다.
+    Door,
+    /// 야영 자리의 짐 보따리(0475): 그 자리에서 바꾼다(야영 번호).
+    Camp(usize),
+}
+
 impl App {
     /// 고르기 창의 칸들: 이 기록으로 고를 수 있는 캐릭터만(잠긴 캐릭터는 칸이 없다).
+    /// 2장 들판으로 나설 때·야영 자리에서는 그 자리를 걸을 수 있는 이만(0475).
     pub(super) fn pick_list(&self) -> Vec<&'static CharacterDef> {
-        crate::characters::available(&self.profile).collect()
+        let site = match self.pick_for {
+            Pick::Run | Pick::Dream(_) => {
+                return crate::characters::available(&self.profile).collect()
+            }
+            Pick::Door => Some(crate::atlas::HEAD),
+            Pick::Camp(_) => crate::lore::site_of(self.world.adv.region),
+        };
+        let lore = crate::lore::Lore::of(&self.profile);
+        site.map(|s| crate::walkers::choices(s, &lore))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|c| c.def())
+            .collect()
+    }
+
+    /// 고르기 창을 연다.
+    pub(super) fn open_pick(&mut self, what: Pick) {
+        self.pick_for = what;
+        self.char_cursor = self.picked_index();
+        self.world.freeze();
+        self.scene = Scene::CharPick;
+    }
+
+    /// 창의 제목·안내(내려가기 · 꿈 · 나서기).
+    fn pick_words(&self) -> (&'static str, &'static str) {
+        let s = i18n::s();
+        match self.pick_for {
+            Pick::Run => (s.pick_title, s.pick_hint),
+            Pick::Dream(_) => (s.pick_title_dream, s.dream_hint),
+            Pick::Door | Pick::Camp(_) => (s.pick_title_out, s.pick_hint_out),
+        }
+    }
+
+    /// 들판에서 걷는 이를 바꾼다(0475): 월드는 그대로 두고 몸·재주·가방만 — 장면을 새로 시작하지 않는다(나들이의 재화·
+    /// 지역의 모습이 이어진다). 체력은 가득, 들고 있던 재화·기 게이지는 그대로.
+    pub(super) fn swap_walker(&mut self, ch: Character) {
+        if ch == self.world.character {
+            return;
+        }
+        self.remember_gear();
+        self.profile
+            .set_count(crate::profile::key::CHAR_PICK, ch.def().code as u32);
+        // 이번 나들이에서 주운 장신구는 짐 속에 그대로(기록이 주는 것은 `fill_inventory`가 다시 넣는다).
+        let carried: Vec<usize> = (0..crate::equipment::CHARMS.len())
+            .filter(|&c| self.inventory.has_charm(c))
+            .collect();
+        let old = &self.world.player;
+        let mut p = crate::player::Player::new(old.pos);
+        (p.facing, p.sp, p.kit) = (old.facing, old.sp, ch);
+        self.world.player = p;
+        self.world.character = ch;
+        self.world.inv.charms.clear();
+        crate::input::set_dodge_name(ch.def().act_dodge);
+        self.apply_assist();
+        self.knots_to_player();
+        self.world.player.talents = self.talents();
+        self.world.inv.charm_pool = crate::journal::charm_pool(&self.profile, ch);
+        self.fill_inventory(self.current, ch, ch.starting_weapon(), true);
+        for c in carried {
+            if !self.inventory.has_charm(c) {
+                self.inventory.add_charm(c);
+            }
+        }
+        self.apply_equipped();
+        self.world.refresh_stats();
+        self.world.player.hp = self.world.player.stats.max_hp;
+        self.sync_lore();
+        if self.world.adv.village.is_some() {
+            self.sync_village();
+            self.world.neighbors = crate::world::World::village(self.village_state()).neighbors;
+        }
     }
 
     /// 기록에 남은 캐릭터의 칸 번호.
@@ -41,22 +127,39 @@ impl App {
             self.char_cursor = i;
         }
         if go {
-            self.profile.set_count(
-                crate::profile::key::CHAR_PICK,
-                list[self.char_cursor.min(list.len() - 1)].code as u32,
-            );
+            let Some(d) = list.get(self.char_cursor.min(n - 1)) else {
+                self.scene = Scene::Game;
+                return;
+            };
+            let what = std::mem::take(&mut self.pick_for);
+            if matches!(what, Pick::Door | Pick::Camp(_)) {
+                self.swap_walker(d.id);
+                self.scene = Scene::Game;
+                self.sfx.play(crate::sfx::Id::UiConfirm);
+                if let Pick::Camp(k) = what {
+                    // 바꾼 자리가 이어하기의 자리다(쉰 것과 같게 — 다음에 켜면 이 사람으로).
+                    self.world.rest_at(k);
+                    self.save_progress(true);
+                } else {
+                    self.write_profile();
+                    self.world.use_root_door();
+                }
+                return;
+            }
+            self.profile
+                .set_count(crate::profile::key::CHAR_PICK, d.code as u32);
             self.write_profile();
-            match self.pick_for.take() {
-                Some(row) => self.begin_dream_run(row),
-                None => self.village_route(),
+            match what {
+                Pick::Dream(row) => self.begin_dream_run(row),
+                _ => self.village_route(),
             }
             return;
         }
         if a.cancel || matches!(tap_hit, Some(Hit::Close)) {
             // 꿈에서 왔으면 꿈 고르기 창으로 돌아간다.
-            self.scene = match self.pick_for.take() {
-                Some(_) => Scene::DreamPick,
-                None => Scene::Game,
+            self.scene = match std::mem::take(&mut self.pick_for) {
+                Pick::Dream(_) => Scene::DreamPick,
+                _ => Scene::Game,
             };
         }
     }
@@ -84,19 +187,12 @@ impl App {
             i18n::Lang::Ja | i18n::Lang::ZhHans | i18n::Lang::ZhHant
         );
         let hang = if n > 2 && cjk { FONT_PX } else { 0.0 };
-        let dream = self.pick_for.is_some();
+        let (title, hint) = self.pick_words();
         if n >= 4 {
-            self.draw_char_roster(ui, &list, dream, hang);
+            self.draw_char_roster(ui, &list, hang);
             return;
         }
-        ui.panel(
-            panel,
-            Some(if dream {
-                s.pick_title_dream
-            } else {
-                s.pick_title
-            }),
-        );
+        ui.panel(panel, Some(title));
         self.close_button(ui, panel);
         let cw = (panel.w - 6.0 * (n as f32 + 1.0)) / n as f32;
         for (i, d) in list.iter().enumerate() {
@@ -146,33 +242,18 @@ impl App {
                 ui::TEXT_DIM,
             );
         }
-        let hint = super::vfill(
-            if dream { s.dream_hint } else { s.pick_hint },
-            &[Verb::Confirm, Verb::Back],
-        );
+        let hint = super::vfill(hint, &[Verb::Confirm, Verb::Back]);
         ui.hint_strip(&hint, panel, 300.0);
     }
 
     /// 넷부터(콩이, 0372): 칸이 좁아 소개가 들어가지 않는다 — 칸에는 초상화·이름·끝까지 횟수만, 고른 캐릭터의 소개는 아래
     /// 넓은 상자 하나에(칸 폭과 상관없이 글이 들어가고, 캐릭터가 더 늘어도 같은 꼴).
-    fn draw_char_roster(
-        &mut self,
-        ui: &Ui,
-        list: &[&'static CharacterDef],
-        dream: bool,
-        hang: f32,
-    ) {
+    fn draw_char_roster(&mut self, ui: &Ui, list: &[&'static CharacterDef], hang: f32) {
         let s = i18n::s();
+        let (title, hint) = self.pick_words();
         let n = list.len();
         let panel = Rect::new(2.0, 2.0, 316.0, 162.0);
-        ui.panel(
-            panel,
-            Some(if dream {
-                s.pick_title_dream
-            } else {
-                s.pick_title
-            }),
-        );
+        ui.panel(panel, Some(title));
         self.close_button(ui, panel);
         let cw = (panel.w - 6.0 * (n as f32 + 1.0)) / n as f32;
         for (i, d) in list.iter().enumerate() {
@@ -223,10 +304,7 @@ impl App {
                 ui::TEXT,
             );
         }
-        let hint = super::vfill(
-            if dream { s.dream_hint } else { s.pick_hint },
-            &[Verb::Confirm, Verb::Back],
-        );
+        let hint = super::vfill(hint, &[Verb::Confirm, Verb::Back]);
         ui.hint_strip(&hint, panel, 300.0);
     }
 }

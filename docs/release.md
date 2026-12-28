@@ -47,7 +47,7 @@
 | 증상 | 원인 | 처방 |
 |---|---|---|
 | `release` 워크플로가 돌았는데 Release가 없다 | `docs/releases/v<버전>.md`가 없거나 태그가 이미 있다(로그에 "릴리스하지 않는다") | 파일을 넣어 다시 push(패치 하나 더 올려도 된다). 태그가 이미 있으면 버전을 다시 올린다 — **태그를 지우지 않는다** |
-| APK가 기기에서 "패키지가 유효하지 않음" | 서명 키가 바뀌었다(Secrets `ANDROID_DEBUG_KEYSTORE_B64` 없음 → 캐시 키 → 새 키) | Secrets 확인. 키가 바뀐 APK는 앱을 지우고 설치 |
+| APK가 기기에서 "패키지가 유효하지 않음" | 서명 키가 바뀌었다(Secrets `ANDROID_DEBUG_KEYSTORE_B64` 없음 → 새 키) | Secrets 확인. 키가 바뀐 APK는 앱을 지우고 설치 |
 | 웹은 올라갔는데 APK가 없다 | `build-android`만 실패(cargo-quad-apk·NDK·아이콘) | 로그를 본다. `CARGO_QUAD_APK_REV`·`android/res/mipmap-*`·`third_party/miniquad` 변경 여부 |
 | 페이지의 버전이 옛것 | `site.js`가 Releases API를 못 읽었다(비율 제한) | HTML의 `data-latest-version`을 올려 두었으면 그 값이 보인다. 올렸는지 확인 |
 | 세션에서 태그 push가 안 된다 | 세션 git 프록시는 태그를 받지 않는다 | 그래서 CI가 태그를 만든다. 손으로 만들지 않는다 |

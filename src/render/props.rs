@@ -69,11 +69,8 @@ pub(super) fn floor_decor(w: &World, cam: Vec2) -> Vec<(f32, f32, Decor)> {
     let den = super::den_floor(w);
     let (cx0, cy0, cx1, cy1) = match &w.room.grid {
         Some(_) => {
-            let (x0, y0) = (
-                (cam.x / 16.0).floor() as i32 - 1,
-                (cam.y / 16.0).floor() as i32 - 1,
-            );
-            (x0, y0, x0 + 23, y0 + 14)
+            let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
+            (x0, y0, x1, y1)
         }
         None => {
             let r = w.room.inner;
@@ -296,11 +293,23 @@ pub(super) fn draw_grid_art(
             },
         );
     }
-    let (x0, y0) = (
-        (cam.x / 16.0).floor() as i32 - 1,
-        (cam.y / 16.0).floor() as i32 - 1,
-    );
-    let (x1, y1) = (x0 + 23, y0 + 14);
+    // 들판의 것(굴 안 — 들판에서 들어온 굴(0355)에서는 그리지 않는다).
+    if w.adv.place == crate::adventure::Place::Wild {
+        draw_grass_bed(w, cam);
+        super::wild::draw_seeps(w);
+        if w.drift.is_none() {
+            draw_guard(w);
+        }
+        draw_herd_home(w);
+        draw_yard(w);
+        draw_reads(w);
+        super::wild::draw_errands(w);
+        super::wild::draw_cave_mouth(w);
+        super::vines::draw_drains(w);
+        super::wild::draw_camp_things(w);
+        super::wild::draw_otter_houses(w);
+    }
+    let ((x0, y0), (x1, y1)) = crate::view::cells(cam);
     // 특별한 칸
     for cy in y0..y1 {
         for cx in x0..x1 {
@@ -389,6 +398,214 @@ pub(super) fn draw_grid_art(
         }
     }
     draw_door_signs(w);
+    draw_height_rims(w, cam);
+    draw_root_door(w);
+}
+
+/// 마을 뒤편 뿌리 문(`wild::ROOT_DOOR`, 그림 `art::ROOT_DOOR_*`, 0341): 벽의 맨 아랫줄에 앉힌다. 닫힌 문은 1장 마을에도
+/// 늘 보이고(큰 나무 뒤의 닫힌 문 — 2장의 복선), `c2.open`이면 열림. 장면 속에서 열리면(`Adventure::root_door_opened`)
+/// `ROOT_DOOR_SWING`초 동안 열리는 중 칸. 그림이 없으면 옛 코드 그림(열렸을 때만).
+fn draw_root_door(w: &World) {
+    if w.adv.place != crate::adventure::Place::Village {
+        return;
+    }
+    let open = w.adv.village.is_some_and(|v| v.root_door);
+    let (cx, cy) = crate::wild::ROOT_DOOR;
+    let feet = vec2(cx as f32 * 16.0 + 8.0, (cy + 1) as f32 * 16.0);
+    let frame = match (open, w.adv.root_door_opened) {
+        (false, _) => crate::art::ROOT_DOOR_CLOSED,
+        (true, Some(at)) if w.time - at < ROOT_DOOR_SWING => crate::art::ROOT_DOOR_OPENING,
+        (true, _) => crate::art::ROOT_DOOR_OPEN,
+    };
+    if crate::art::draw_root_door_art(frame, feet) || !open {
+        return;
+    }
+    draw_root_door_fallback(cx, cy);
+}
+
+/// 뿌리 문이 열리는 동안 열리는 중 칸을 보이는 시간(초) — 콩이가 미는 흙먼지(`Cue::RootOpen`)와 같은 길이쯤.
+const ROOT_DOOR_SWING: f32 = 0.5;
+
+/// 뿌리 문 그림이 없을 때(옛 코드 대역): 어두운 굴 어귀 + 뿌리 테. 불투명 색만(보통 섞기의 반투명은 풀 위에서 얼룩이 된다 —
+/// KB `guides/pixel-art-without-an-artist.md`).
+fn draw_root_door_fallback(cx: usize, cy: usize) {
+    let (x0, y0) = (cx as f32 * 16.0, cy as f32 * 16.0);
+    let dark = Color::new(0.09, 0.07, 0.07, 1.0);
+    let root = Color::new(0.47, 0.33, 0.21, 1.0);
+    let root_hi = Color::new(0.64, 0.48, 0.31, 1.0);
+    // 어귀: 위가 둥근 어둠(아래로 갈수록 넓다).
+    for (dy, inset) in [(1.0, 5.0), (2.0, 3.0), (3.0, 2.0)] {
+        draw_rectangle(x0 + inset, y0 + dy, 16.0 - inset * 2.0, 1.0, dark);
+    }
+    draw_rectangle(x0 + 2.0, y0 + 4.0, 12.0, 12.0, dark);
+    // 뿌리 테: 양옆 기둥 + 위 아치, 빛 받는 왼쪽·위는 밝게.
+    draw_rectangle(x0 + 1.0, y0 + 4.0, 1.0, 12.0, root_hi);
+    draw_rectangle(x0 + 14.0, y0 + 4.0, 1.0, 12.0, root);
+    draw_rectangle(x0 + 2.0, y0 + 2.0, 1.0, 2.0, root_hi);
+    draw_rectangle(x0 + 13.0, y0 + 2.0, 1.0, 2.0, root);
+    draw_rectangle(x0 + 3.0, y0 + 1.0, 2.0, 1.0, root_hi);
+    draw_rectangle(x0 + 11.0, y0 + 1.0, 2.0, 1.0, root);
+    draw_rectangle(x0 + 5.0, y0, 6.0, 1.0, root_hi);
+    // 늘어진 잔뿌리 둘.
+    draw_rectangle(x0 + 6.0, y0 + 1.0, 1.0, 3.0, root);
+    draw_rectangle(x0 + 10.0, y0 + 1.0, 1.0, 2.0, root);
+}
+
+/// 2장 T2 높낮이: 턱 칸의 내려서는 쪽 가장자리에 밝은 점선 입술(3점 켜고 1점 끔) + 그 너머 어두운 한 줄(옆면으로 꺾이는 자리),
+/// 비탈 칸에는 가로 계단 줄 셋. 불투명색으로(보통 섞기의 반투명은 풀 위에서 얼룩이 된다) — 색만이 아니라 점선 모양으로도
+/// 내려설 수 있는 벼랑이 다른 벼랑과 갈린다(KB `guides/pixel-art-without-an-artist.md`). 굽기 그림은 높이를 모르니 위에 그린다
+/// (시험 줄 — 본편은 굽기로 옮긴다).
+fn draw_height_rims(w: &World, cam: Vec2) {
+    let Some(h) = &w.room.heights else { return };
+    // 보이는 칸(둘레 한 칸 여유)만 — 전엔 지도 전체의 턱·울타리·비탈을 점 하나씩 프레임마다 그려 햇볕 언덕(96×48)이
+    // 버벅였다(◆4 사장 — 한 프레임에 꼭짓점 1.8MB, 물가 숲의 열네 배).
+    let ((vx0, vy0), (vx1, vy1)) = crate::view::cells(cam);
+    let seen = |x: i32, y: i32| x >= vx0 - 1 && x <= vx1 + 1 && y >= vy0 - 1 && y <= vy1 + 1;
+    // 0350 — 턱의 앞면은 막힌 벼랑과 같은 그림이라 점선 한 줄로는 안 읽혔다. "열린 풀 입술 = 뛸 수 있다,
+    // 무언가 서 있다 = 못 간다"(KB 높낮이 노트): 뛸 턱은 풀이 앞면 위로 둥글게 늘어지고 덩굴이 내려가며,
+    // 막힌 벼랑 끝에는 말뚝 울타리가 선다. 모두 불투명 점(바닥 패스).
+    let grass = Color::new(0.38, 0.61, 0.31, 1.0);
+    let grass_hi = Color::new(0.50, 0.80, 0.37, 1.0);
+    let grass_lo = Color::new(0.27, 0.47, 0.26, 1.0);
+    let shade = Color::new(0.17, 0.10, 0.10, 1.0);
+    let vine = Color::new(0.22, 0.40, 0.22, 1.0);
+    // 가장자리 자리(u: 가장자리를 따라 0..16, v: 바깥쪽으로 0.. — 음수는 칸 안) → 화면 점.
+    let at = |x0: f32, y0: f32, dir: Vec2, u: f32, v: f32| match (dir.x as i32, dir.y as i32) {
+        (0, 1) => vec2(x0 + u, y0 + 16.0 + v),
+        (0, -1) => vec2(x0 + u, y0 - 1.0 - v),
+        (1, 0) => vec2(x0 + 16.0 + v, y0 + u),
+        _ => vec2(x0 - 1.0 - v, y0 + u),
+    };
+    // 둥근 풀 자락: 4px마다 3·5·5·3으로 늘어진다(구운 벼랑 위끝의 풀보다 길게 — 아래에서도 "부드러운 턱"으로).
+    const TUFT: [i32; 4] = [3, 5, 5, 3];
+    for d in h.drops().iter().filter(|d| seen(d.from.0, d.from.1)) {
+        let (x0, y0) = (d.from.0 as f32 * 16.0, d.from.1 as f32 * 16.0);
+        let px = |u: i32, v: i32, c: Color| {
+            let q = at(x0, y0, d.dir, u as f32, v as f32);
+            draw_rectangle(q.x, q.y, 1.0, 1.0, c);
+        };
+        for u in 0..16 {
+            let len = TUFT[(u % 4) as usize];
+            px(u, -1, grass_hi);
+            for v in 0..len {
+                px(u, v, if v + 1 == len { grass_lo } else { grass });
+            }
+            px(u, len, shade);
+        }
+        // 앞면(아래로 보이는 쪽)에만 덩굴 둘: 칸마다 자리와 길이를 조금씩.
+        if d.dir.y > 0.0 {
+            let seed = (d.from.0 * 7 + d.from.1 * 3).rem_euclid(4);
+            for (u, len) in [(2 + seed, 6 + seed % 2), (10 - seed / 2, 8 - seed % 3)] {
+                for v in 5..5 + len {
+                    px(u, v, vine);
+                }
+                px(u - 1, 5 + len / 2, grass);
+                px(u + 1, 4 + len, grass);
+            }
+        }
+    }
+    // 막힌 벼랑 끝: 말뚝 울타리(말뚝 둘 + 처진 새끼줄). 이웃 칸과 줄이 이어진다.
+    let post = Color::new(0.47, 0.31, 0.19, 1.0);
+    let post_hi = Color::new(0.66, 0.46, 0.28, 1.0);
+    let rope = Color::new(0.86, 0.76, 0.54, 1.0);
+    let rope_lo = Color::new(0.62, 0.52, 0.36, 1.0);
+    for r in h.rims().iter().filter(|r| seen(r.at.0, r.at.1)) {
+        let (x0, y0) = (r.at.0 as f32 * 16.0, r.at.1 as f32 * 16.0);
+        if r.dir.y != 0.0 {
+            // 가로 가장자리: 말뚝 밑동은 가장자리 줄(남쪽이면 칸 아래끝, 북쪽이면 위끝).
+            let base = if r.dir.y > 0.0 { y0 + 15.0 } else { y0 + 1.0 };
+            {
+                let x = x0 + 7.0;
+                draw_rectangle(x - 1.0, base - 5.0, 4.0, 7.0, shade);
+                draw_rectangle(x, base - 4.0, 2.0, 5.0, post);
+                draw_rectangle(x, base - 4.0, 1.0, 5.0, post_hi);
+            }
+            for i in 0..16 {
+                let x = x0 + i as f32;
+                let near = (x - (x0 + 7.5)).abs();
+                if near < 2.0 {
+                    continue;
+                }
+                // 말뚝 사이(16px)에서 새끼줄이 한가운데로 갈수록 처진다.
+                let y = base - 4.0
+                    + if near > 6.0 {
+                        2.0
+                    } else if near > 3.5 {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                draw_rectangle(x, y, 1.0, 1.0, rope);
+                draw_rectangle(x, y + 1.0, 1.0, 1.0, rope_lo);
+            }
+        } else {
+            // 세로 가장자리: 말뚝이 위아래로 늘어서고 줄은 말뚝 머리를 잇는다.
+            let x = if r.dir.x > 0.0 { x0 + 13.0 } else { x0 + 1.0 };
+            {
+                let base = y0 + 10.0;
+                draw_rectangle(x - 1.0, base - 5.0, 4.0, 7.0, shade);
+                draw_rectangle(x, base - 4.0, 2.0, 5.0, post);
+                draw_rectangle(x, base - 4.0, 1.0, 5.0, post_hi);
+            }
+            for i in 0..16 {
+                let y = y0 + i as f32 - 3.0;
+                if (i as f32 - 7.0).abs() < 2.0 {
+                    continue;
+                }
+                draw_rectangle(x + 2.0, y, 1.0, 1.0, rope);
+            }
+        }
+    }
+    // 비탈(0344 — 가는 줄 셋은 길로 안 읽혔다): 다져진 흙 디딤 + 통나무 턱. 오르는 쪽이 위아래면 가로 계단(4px마다),
+    // 옆이면 세로 계단. 칸이 이어지면 계단도 이어진다. 끝(벽 곁)은 돌로 막는다.
+    let tread = Color::new(0.70, 0.56, 0.38, 1.0);
+    let tread_hi = Color::new(0.80, 0.67, 0.47, 1.0);
+    let log = Color::new(0.47, 0.31, 0.19, 1.0);
+    let log_hi = Color::new(0.66, 0.46, 0.28, 1.0);
+    let edge = Color::new(0.56, 0.54, 0.50, 1.0);
+    let open = |p: Vec2| !w.room.is_solid(p, 0.0);
+    for p in h
+        .slopes()
+        .filter(|p| seen((p.x / 16.0) as i32, (p.y / 16.0) as i32))
+    {
+        let (x0, y0) = (p.x - 8.0, p.y - 8.0);
+        let (l, r) = (p - vec2(16.0, 0.0), p + vec2(16.0, 0.0));
+        let slope = |q: Vec2| h.mask(q).count_ones() == 2;
+        // 비탈 띠의 놓임으로: 세로로 늘어선 띠는 옆으로 건너고, 가로 띠는 위아래로 오른다. 한 칸짜리는 양옆 단으로.
+        let upright = if slope(p - vec2(0.0, 16.0)) || slope(p + vec2(0.0, 16.0)) {
+            false
+        } else if slope(l) || slope(r) {
+            true
+        } else {
+            !(open(l) && open(r) && h.level(l) != h.level(r))
+        };
+        draw_rectangle(x0, y0, 16.0, 16.0, tread);
+        if upright {
+            for k in 0..4 {
+                let y = y0 + k as f32 * 4.0;
+                draw_rectangle(x0, y, 16.0, 1.0, tread_hi);
+                draw_rectangle(x0, y + 2.0, 16.0, 2.0, log);
+                draw_rectangle(x0, y + 2.0, 16.0, 1.0, log_hi);
+            }
+            for (side, dx) in [(-16.0, 0.0), (16.0, 15.0)] {
+                if !open(p + vec2(side, 0.0)) {
+                    draw_rectangle(x0 + dx, y0, 1.0, 16.0, edge);
+                }
+            }
+        } else {
+            for k in 0..4 {
+                let x = x0 + k as f32 * 4.0;
+                draw_rectangle(x, y0, 1.0, 16.0, tread_hi);
+                draw_rectangle(x + 2.0, y0, 2.0, 16.0, log);
+                draw_rectangle(x + 2.0, y0, 1.0, 16.0, log_hi);
+            }
+            for (side, dy) in [(-16.0, 0.0), (16.0, 15.0)] {
+                if !open(p + vec2(0.0, side)) {
+                    draw_rectangle(x0, y0 + dy, 16.0, 1.0, edge);
+                }
+            }
+        }
+    }
 }
 
 /// 저장 지점: 빛나는 버섯 고리(버섯만, 빛은 `draw_save_lights`). 고리 자국은 짙게(실제 균환처럼).
@@ -782,6 +999,7 @@ fn prop_frame(b: crate::room::Breakable) -> u32 {
         Breakable::RockPile => 2,
         Breakable::SilkBall => 3,
         Breakable::RiverStone => art::PROP_RIVER_STONE,
+        Breakable::Vine => art::PROP_VINE,
     }
 }
 
@@ -849,7 +1067,7 @@ fn draw_breakable_code(b: crate::room::Breakable, cx: f32, foot: f32, c: Vec2, t
         |x: f32, y: f32, rx: f32, ry: f32| draw_ellipse(x, y, rx + 1.0, ry + 1.0, 0.0, OUTLINE);
     match b {
         Breakable::Mound => rim(cx, foot - 3.0, 6.5, 4.5),
-        Breakable::Gall => rim(cx, foot - 4.0, 5.7, 5.5),
+        Breakable::Gall | Breakable::Vine => rim(cx, foot - 4.0, 5.7, 5.5),
         Breakable::RockPile | Breakable::RiverStone => {
             rim(cx - 3.0, foot - 2.0, 3.5, 2.5);
             rim(cx + 3.0, foot - 2.0, 3.5, 2.5);
@@ -870,8 +1088,8 @@ fn draw_breakable_code(b: crate::room::Breakable, cx: f32, foot: f32, c: Vec2, t
             px(cx + 2.0, foot - 5.0, Color::new(0.5, 0.48, 0.5, 1.0));
             px(cx + 1.0, foot - 1.0, lo);
         }
-        Breakable::Gall => {
-            // 뿌리혹: 불그죽죽한 혹, 어두운 뿌리 줄이 감겨 있다. 살짝 숨 쉰다.
+        Breakable::Gall | Breakable::Vine => {
+            // 뿌리혹(덩굴 마개도 그림이 없으면 이 꼴): 불그죽죽한 혹, 어두운 뿌리 줄이 감겨 있다. 살짝 숨 쉰다.
             let k = 1.0 + 0.04 * (time * 2.0 + c.x * 0.1).sin();
             let (lo, hi) = (
                 Color::new(0.40, 0.22, 0.18, 1.0),
@@ -1820,6 +2038,17 @@ pub(super) fn draw_decor_sunny(sunny: &art::Sunny, i: usize, at: Vec2, time: f32
     }
 }
 
+/// 아직 반딧불이 없는 등불(0472 — 2장 사람 곁의 빈 등불): 막대와 유리만, 빛은 없다.
+pub(super) fn draw_empty_lamp(hub: Option<&Texture2D>, at: Vec2) {
+    let (x, y) = (at.x.round(), at.y.round());
+    if let Some(hub) = hub {
+        art::draw_hub(hub, art::HUB_LAMP, vec2(x, y), WHITE);
+        return;
+    }
+    draw_rectangle(x, y - 8.0, 1.0, 8.0, Color::new(0.88, 0.90, 0.86, 1.0));
+    draw_ellipse(x, y - 9.0, 3.0, 2.0, 0.0, OUTLINE);
+}
+
 /// 이웃 곁에 걸린 등불 하나(0304). 그림은 `hub.png`의 등(막대에 걸린 유리 등, 시트 E1) — 유리 속 반딧불 빛만 코드가 얹는다.
 /// 그림이 없으면 예전 코드 그림(막대 + 숨 쉬는 빛). `at` = 막대 발.
 pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, bugs: u8) {
@@ -1870,6 +2099,28 @@ pub(super) fn draw_neighbor_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, b
         let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
         let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
         draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.82, 1.0));
+    }
+}
+
+/// 2장 사람의 켜진 등불(0472): 유리 속 반딧불은 불투명한 점으로만 — 둘레의 빛은 더하기 패스가 맡는다
+/// (`lights::draw_world_lights`). 볕 드는 들판에서 반투명 노랑을 겹치면 올리브색 얼룩이 된다(KB "빛은 더해서").
+pub(super) fn draw_road_lamp(hub: Option<&Texture2D>, at: Vec2, time: f32, lit: u8) {
+    draw_empty_lamp(hub, at);
+    let g = (at.round() + art::HUB_LAMP_GLASS).round();
+    let r = if lit >= 2 { 2.0 } else { 1.0 };
+    draw_rectangle(
+        g.x - r,
+        g.y - r,
+        r * 2.0 + 1.0,
+        r * 2.0 + 1.0,
+        Color::new(1.0, 0.86, 0.36, 1.0),
+    );
+    // 도는 반딧불: 첫 등불 하나, 둘째 등불 셋.
+    let bugs = if lit >= 2 { 3 } else { 1 };
+    for k in 0..bugs {
+        let a = time * 1.3 + k as f32 * std::f32::consts::TAU / bugs as f32;
+        let p = (g + vec2(a.cos() * 1.5, (a * 1.7).sin() * 1.5)).round();
+        draw_rectangle(p.x, p.y, 1.0, 1.0, Color::new(1.0, 1.0, 0.86, 1.0));
     }
 }
 
@@ -2163,6 +2414,8 @@ pub(super) fn draw_room_art(art: &Art, w: &World) {
             crate::biome::Biome::Deep => roll < 0.8,
             crate::biome::Biome::Silk => roll < 0.6,
             crate::biome::Biome::Water => roll < 0.35,
+            crate::biome::Biome::Wood => roll < 0.45,
+            crate::biome::Biome::Wall => roll < 0.25,
         };
         let src = if roots {
             tile_src(2, 1)
@@ -2519,7 +2772,7 @@ fn draw_charm_drop(at: Vec2, c: Color) {
 
 /// 환경 어둠: 플레이어 주변만 밝고 바깥은 어둡다. 빛나는 버섯은 어둠 위에 다시.
 pub(super) fn draw_darkness(art: &Art, w: &World, alpha: f32, cam: Vec2) {
-    let (dark, radius) = w.biome.darkness();
+    let (dark, radius) = w.darkness();
     if dark <= 0.0 {
         return;
     }
@@ -2732,6 +2985,8 @@ pub(super) fn draw_crop(
             }
         }
         Plot::Ripe(Crop::Flower(b)) => draw_bloom(sunny, plants, b, 0, foot - vec2(0.0, 1.0), sway),
+        // 다 자란 어치의 도토리(0430): 마을로 옮겨 심을 어린 참나무 그대로.
+        Plot::Ripe(Crop::Acorn) => super::vines::draw_sapling(foot),
     }
 }
 

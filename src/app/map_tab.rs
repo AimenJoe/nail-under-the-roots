@@ -14,6 +14,9 @@ pub(super) struct MapLayer {
     pub draw: fn(&mut App, &Ui, Rect),
 }
 
+/// 층 "들판 지도"의 번호(둘러보기가 있는 층).
+const ATLAS_LAYER: usize = 2;
+
 pub(super) const MAP_LAYERS: &[MapLayer] = &[
     MapLayer {
         name: |s| s.map_layer_here,
@@ -25,6 +28,13 @@ pub(super) const MAP_LAYERS: &[MapLayer] = &[
         name: |s| s.map_layer_road,
         open: |w| w.adv.route.is_some(),
         draw: |app, ui, r| app.draw_map_road(ui, r),
+    },
+    // 들판 지도(포포가 그린 손 지도, 0332): 2장 들판·들판의 굴, 그리고 뿌리 문이 열린 마을에서 — 읽기만, 걷기는 지도 돌에서
+    // (사장 2026-12-09 "일시정지 메뉴의 지도에서는 포포의 지도를 볼수없는게 이상함").
+    MapLayer {
+        name: |s| s.map_layer_atlas,
+        open: |w| w.adv.region.is_some() || w.adv.village.as_ref().is_some_and(|v| v.root_door),
+        draw: |app, ui, r| app.draw_map_atlas(ui, r),
     },
 ];
 
@@ -111,11 +121,21 @@ impl App {
     pub(super) fn update_map_tab(&mut self, a: &Actions, tap_hit: Option<Hit>) {
         let open = open_layers(&self.world);
         let d = a.down as i32 - a.up as i32;
+        let was = step_layer(&open, self.map_layer, 0);
         self.map_layer = step_layer(&open, self.map_layer, d);
         if let Some(Hit::MapLayer(i)) = tap_hit {
             if open.contains(&i) {
                 self.map_layer = i;
             }
+        }
+        // 들판 지도는 둘러본다(걷지는 않는다): 끌기·휠·오른쪽 스틱 — 걷는 지도와 같은 손짓. 층을 바꾸면 제자리로.
+        if self.map_layer != was {
+            self.map_look = Vec2::ZERO;
+        } else if self.map_layer == ATLAS_LAYER {
+            let scale = self.last_ui.0.max(0.01);
+            self.map_look += a.pan / scale
+                + vec2(0.0, a.wheel as f32 * t::ATLAS_LOOK_WHEEL)
+                + a.aim * t::ATLAS_LOOK_SPEED * get_frame_time().min(0.1);
         }
     }
 
@@ -149,9 +169,15 @@ impl App {
         let biome = tr(self.world.biome.name());
         let title = match self.world.adv.place {
             // 실의 꿈은 빈 아레나에서 싸운다 — 층이 아니라 꿈의 이름을 적는다.
-            Place::Arena if self.world.dream => s.dream_title.to_string(),
+            _ if self.world.dream => s.dream_title.to_string(),
             Place::Arena => fill(s.map_floor, &[&biome]),
             Place::Field => fill(s.map_field, &[&biome]),
+            Place::Wild => self
+                .world
+                .adv
+                .region
+                .and_then(crate::atlas::region_name)
+                .map_or_else(|| fill(s.map_field, &[&biome]), |name| name(s).to_owned()),
             Place::Camp => fill(s.map_camp, &[&self.world.adv.stage]),
             Place::Village => s.village_name.to_string(),
             Place::Deep => s.node_deepest.to_string(),
@@ -171,10 +197,12 @@ impl App {
         let area = Rect::new(c.x, c.y + 16.0, c.w, c.h - 32.0);
         self.draw_room_map(ui, area);
         // 아레나(실의 꿈·개발 방)는 방 하나라 풀이가 없다.
-        let note = if self.world.adv.place == Place::Arena {
-            ""
-        } else {
-            s.map_legend
+        // 라미·토리의 배웅(0472)이 있는 들판이면 풀이 대신 못 본 곳을 알린다.
+        let note = match self.world.unseen_spots() {
+            _ if self.world.adv.place == Place::Arena => "",
+            Some(v) if v.is_empty() => s.map_all_seen,
+            Some(_) => s.map_not_seen,
+            None => s.map_legend,
         };
         ui.text(
             &ui.fit(note, c.w, FONT_PX),
@@ -249,6 +277,43 @@ impl App {
         }
     }
 
+    /// 층 "들판 지도": 걷는 지도의 종이를 제 크기로, 지금 있는 자리(마을이면 길머리)를 가운데에 + 가 본 자리 이름.
+    fn draw_map_atlas(&mut self, ui: &Ui, c: Rect) {
+        let s = i18n::s();
+        ui.text(
+            &ui.fit(s.atlas_title, c.w, FONT_PX),
+            c.x,
+            c.y,
+            FONT_PX,
+            ui::ACCENT,
+        );
+        let lore = crate::atlas::Lore::of(&self.profile);
+        let here = crate::lore::site_of(self.world.adv.region).unwrap_or(crate::atlas::HEAD);
+        let area = Rect::new(c.x, c.y + 14.0, c.w, c.h - 14.0);
+        let cam =
+            self.renderer
+                .draw_atlas_inset(ui, &lore, area, here, self.map_look, get_time() as f32);
+        // 종이 끝에 닿은 만큼은 버린다(반대로 밀면 바로 돌아오게) — 걷는 지도와 같이.
+        self.map_look = crate::render::atlas::inset_look(area, here, self.map_look);
+        for (i, site) in crate::atlas::SITES.iter().enumerate() {
+            if lore.know[i] < crate::atlas::Know::Known {
+                continue;
+            }
+            let p = vec2(area.x, area.y) + site.at - cam;
+            let y = p.y + crate::render::atlas::NAME_BELOW;
+            let name = (site.name)(s);
+            let half = ui.text_w(name, FONT_PX) / 2.0;
+            if p.x - half < area.x
+                || p.x + half > area.right()
+                || y < area.y
+                || y + FONT_PX > area.bottom()
+            {
+                continue;
+            }
+            ui.text_center(name, p.x, y, FONT_PX, Color::new(0.30, 0.22, 0.15, 0.9));
+        }
+    }
+
     /// 아레나·필드: 지금 지도 전체를 칸에 맞게 줄여서. 벽·소품·특별한 칸·적·나.
     pub(super) fn draw_room_map(&self, ui: &Ui, area: Rect) {
         use crate::map::Cell;
@@ -305,6 +370,14 @@ impl App {
                 crate::world::enemy_color(e.kind),
             );
         }
+        // 아직 못 본 곳(0472, 배웅): 숨 쉬는 노란 점 — 적의 점(2)보다 크고, 꺼지는 순간에도 어두운 테가 자리를 지킨다.
+        let big = (get_time() * 1.5).fract() < 0.6;
+        for q in self.world.unseen_spots().unwrap_or_default() {
+            let p = m(q);
+            ui.rect(Rect::new(p.x - 2.5, p.y - 2.5, 5.0, 5.0), ui::BORDER);
+            let r = if big { 1.5 } else { 0.5 };
+            ui.rect(Rect::new(p.x - r, p.y - r, r * 2.0, r * 2.0), ui::ACCENT);
+        }
         let p = m(self.world.player.pos);
         ui.rect(Rect::new(p.x - 1.5, p.y - 1.5, 3.0, 3.0), WHITE);
     }
@@ -324,6 +397,8 @@ mod tests {
         assert_eq!(step_layer(&[0, 2, 3], 2, 1), 3, "2장: 층이 늘어도 같은 틀");
         // 첫 층("이곳")은 어디서든 열려 있다.
         assert!((MAP_LAYERS[0].open)(&World::field()));
+        // 들판 지도는 1장 필드에서는 닫혀 있다.
+        assert!(!(MAP_LAYERS[2].open)(&World::field()));
     }
 
     /// 범례: 지금 방·안 가 본 방은 늘, 나머지는 지도에 나온 것만. 폭이 모자라면 줄을 바꾼다.

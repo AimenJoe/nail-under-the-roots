@@ -26,3 +26,8 @@
 - `cargo test`, 다섯 언어 글자 테스트. 간체 `概`가 폰트에 없어 문장을 바꿨다.
 - 키 옮기기(2026-10-25): 토큰 없이 한 번 돌려 캐시 복원·지문 확인(83:EF:43:…)이 되는 것을 먼저 봤다. 사장이 `SECRETS_TOKEN`을 넣은 뒤 다시 돌려 성공했다. 워크플로 파일은 지웠다.
 - 확인(2026-10-25, build-android 89c5aaf 수동 실행): 로그 "keystore: from secret ANDROID_DEBUG_KEYSTORE_B64", 인증서 SHA-256 83:EF:43:…(v0.1.0~v0.1.2와 같음), versionCode 3.
+
+## 후속 (2026-12-27): 키를 캐시에서 뺀다
+- `build-android.yml`·`build-android-web.yml`에서 `android-debug-keystore-v1` 캐시 단계를 지웠다. 순서는 Secret → 새로 생성(경고)이다.
+- 왜: Secret만으로 모든 빌드가 같은 키로 서명된다. 서명 키는 한 곳에만 둔다.
+- 키는 바꾸지 않는다. 바꾸면 이미 깐 사람이 앱을 지우고 다시 깔아야 하고, 그때 기록도 지워진다.

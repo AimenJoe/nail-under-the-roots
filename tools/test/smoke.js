@@ -4,7 +4,8 @@
 //   python3 tools/web/assemble.py dist local dev
 //   node tools/test/smoke.js dist [출력 폴더] [개발 목록 이름,... | none]
 // CI: .github/workflows/smoke-web.yml. 이름은 src/scenario.rs LIST의 name(타이틀 "개발"의 묶음 탭 안 줄).
-const { chromium, devices } = require('playwright');
+const { devices } = require('playwright');
+const { launchBrowser } = require('./browser');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -63,7 +64,7 @@ function serve() {
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve();
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await launchBrowser();
   const failures = [];
   const check = (cond, msg) => { if (!cond) { failures.push(msg); console.error('FAIL ' + msg); } else console.log('ok   ' + msg); };
 

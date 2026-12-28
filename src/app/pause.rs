@@ -103,8 +103,10 @@ pub(super) enum PauseItem {
 
 impl PauseItem {
     /// 고르면 바로 하지 않고 한 번 묻는 항목(사장 2026-11-03): 런을 버리거나 화면을 떠난다.
-    fn asks(self) -> Option<(Tr, Tr)> {
+    /// `out`면 2장 나들이 — "다시 시작"은 마을로 돌아간다(0474).
+    fn asks(self, out: bool) -> Option<(Tr, Tr)> {
         match self {
+            PauseItem::Restart if out => Some((|s| s.pm_restart_ask_out, |s| s.pm_restart)),
             PauseItem::Restart => Some((|s| s.pm_restart_ask, |s| s.pm_restart)),
             PauseItem::Title => Some((|s| s.pm_title_ask, |s| s.pm_title)),
             _ => None,
@@ -206,6 +208,9 @@ pub(super) fn draw_charm_icon(ui: &Ui, r: Rect, c: usize) {
     );
 }
 
+/// 가방의 배운 손 줄 테두리(손 칸의 빛깔을 가라앉힌 것, 0471).
+const HAND_EDGE: Color = Color::new(0.62, 0.44, 0.42, 1.0);
+
 impl App {
     /// 일시정지 입력(0248 R30): 탭 넘기기(Q·E·탭 누르기, 좌우 — 좌우를 칸 옮기기에 쓰는 탭은 그 탭이 끝에서 넘긴다)만 여기,
     /// 탭 안의 입력은 탭 표 `PAUSE_TABS`의 `update`.
@@ -267,7 +272,7 @@ impl App {
         let Some(&(_, item)) = chosen.and_then(|i| PAUSE_MENU.get(i)) else {
             return;
         };
-        if item.asks().is_some() {
+        if item.asks(false).is_some() {
             // 커서는 "아니오"에서 시작한다: 확인을 두 번 눌러 실수로 런을 버리지 않게.
             self.pause_ask = Some((item, false));
         } else {
@@ -315,10 +320,21 @@ impl App {
         }
     }
 
+    /// 가방 맨 아랫줄의 칸 수(배운 손, 0471): 하나도 안 배웠으면 줄이 없다.
+    fn hand_cells(&self) -> usize {
+        if crate::hands::any_learned(&self.profile) {
+            crate::hands::HANDS.len()
+        } else {
+            0
+        }
+    }
+
     /// 가방 탭: 칸 옮기기(좌우 끝에서 더 밀면 옆 탭 — `Some(±1)`), 확인으로 끼기.
     fn update_bag(&mut self, a: &Actions, tap_hit: Option<Hit>, stayed: bool) -> Option<i8> {
         let cols = self.inventory.cols;
-        let n = self.inventory.slots.len();
+        let items = self.inventory.slots.len();
+        // 맨 아랫줄(0471): 배운 손 — 하나라도 배운 뒤에만 보인다.
+        let n = items + self.hand_cells();
         // 좌우로 막 들어왔으면 들어온 쪽 끝 칸(같은 줄)에서 시작한다.
         if !stayed {
             if a.left || a.right {
@@ -347,15 +363,26 @@ impl App {
         if a.up && self.inv_cursor >= cols {
             self.inv_cursor -= cols;
         }
-        if a.down && self.inv_cursor + cols < n {
-            self.inv_cursor += cols;
+        if a.down && self.inv_cursor / cols < (n - 1) / cols {
+            // 아랫줄이 짧으면 그 끝 칸으로.
+            self.inv_cursor = (self.inv_cursor + cols).min(n - 1);
         }
+        self.inv_cursor = self.inv_cursor.min(n - 1);
         let mut equip = a.confirm;
         if let Some(Hit::InvSlot(i)) = tap_hit {
             equip = self.inv_cursor == i;
             self.inv_cursor = i;
         }
-        if equip {
+        if equip && self.inv_cursor >= items {
+            let ch = self.world.character;
+            if crate::hands::choose(&mut self.profile, self.inv_cursor - items, ch) {
+                self.sync_hand();
+                self.save_profile();
+                self.sfx.play(crate::sfx::Id::Claw(1));
+            } else {
+                self.sfx.play(crate::sfx::Id::Deny);
+            }
+        } else if equip {
             match self.inventory.slots[self.inv_cursor] {
                 Some(Item::Weapon(w)) => {
                     // 캐릭터가 쓸 수 있는 종류만.
@@ -427,7 +454,7 @@ impl App {
 
     /// 도감 탭: 고르기·설명 쪽 넘기기.
     fn update_bestiary(&mut self, a: &Actions, tap_hit: Option<Hit>) {
-        let n = crate::species::BESTIARY.len();
+        let n = crate::species::dex_len(self.field_dex());
         if a.up {
             self.bestiary_cursor = (self.bestiary_cursor + n - 1) % n;
         }
@@ -497,7 +524,8 @@ impl App {
         );
         (PAUSE_TABS[self.pause_tab].draw)(self, ui, content);
         if let Some((item, yes)) = self.pause_ask {
-            if let Some((q, label)) = item.asks() {
+            let out = flow::again(self.current, self.world.adv.region.is_some()) != self.current;
+            if let Some((q, label)) = item.asks(out) {
                 self.draw_ask(ui, panel, tr(q), tr(label), s.ask_cancel, yes);
             }
         }
@@ -684,9 +712,15 @@ impl App {
         }
     }
 
+    /// 2장 도감 줄이 서는 기록인가(0481): 뿌리 문이 열린 뒤.
+    fn field_dex(&self) -> bool {
+        self.profile.flag(crate::profile::key::C2_OPEN)
+    }
+
     /// 도감 탭: 왼쪽 목록(만난 이웃만 이름, 아니면 ???), 오른쪽 그림 + 말로 된 능력 + 이야기·공격·요령.
     pub(super) fn draw_bestiary(&mut self, ui: &Ui, c: Rect) {
-        use crate::species::{self, BESTIARY};
+        use crate::species::{self, dex, dex_name};
+        let n = species::dex_len(self.field_dex());
         let s = i18n::s();
         let seen = &self.world.seen;
         // 목록이 아래 "만난 이웃 n/m" 줄에 닿지 않게. 다 안 들어가면 고른 줄을 따라 넘긴다(▲▼).
@@ -700,16 +734,28 @@ impl App {
         // (포르투갈어·프랑스어·러시아어 이름이 "Esquilo-listra…"처럼 잘렸다, 0089).
         // ▲▼ 폭은 글꼴에서 잰다(일본어·중국어 글꼴은 12px라 9px 칸 밖으로 나왔다, 0146).
         let arrow_w = ui.text_w("▼", FONT_PX).max(9.0);
-        let arrows = if fits < BESTIARY.len() { arrow_w } else { 0.0 };
-        let list_w = BESTIARY
-            .iter()
+        let arrows = if fits < n { arrow_w } else { 0.0 };
+        // 오른쪽 능력 말("とてもがんじょう")이 잘리지 않을 만큼은 남긴다: 그림 칸 40 + 이름표 + 가장 긴 말(0481).
+        let widest = |t: &[&str]| t.iter().map(|x| ui.text_w(x, FONT_PX)).fold(0.0, f32::max);
+        let words_w = 40.0
+            + widest(&[s.best_hp, s.best_pow, s.best_spd])
+            + 6.0
+            + widest(&[
+                s.w_hp_1, s.w_hp_2, s.w_hp_3, s.w_hp_4, s.w_pow_1, s.w_pow_2, s.w_spd_1, s.w_spd_2,
+                s.w_spd_3, s.w_spd_4,
+            ])
+            + 1.0;
+        let list_w = (0..n)
+            .map(dex)
             .filter(|k| seen.contains(k))
-            .map(|k| ui.text_w(tr(k.species().name), FONT_PX) + 8.0 + arrows)
+            .map(|k| ui.text_w(tr(dex_name(k, &self.profile)), FONT_PX) + 8.0 + arrows)
             .fold(74.0, f32::max)
-            .min(100.0);
+            .min(100.0)
+            .min(c.w - 8.0 - words_w)
+            .max(74.0);
         let first = self
             .bestiary_view
-            .window(self.bestiary_cursor, BESTIARY.len(), fits, row_h);
+            .window(self.bestiary_cursor, n, fits, row_h);
         let ax = c.x + list_w - arrow_w;
         if first > 0 {
             ui.text("▲", ax, c.y + 1.0, FONT_PX, ui::TEXT_DIM);
@@ -718,7 +764,7 @@ impl App {
                 Hit::Scroll(-1),
             ));
         }
-        if first + fits < BESTIARY.len() {
+        if first + fits < n {
             let y = c.y + (fits - 1) as f32 * row_h + 1.0;
             ui.text("▼", ax, y, FONT_PX, ui::TEXT_DIM);
             self.hits.push((
@@ -726,12 +772,13 @@ impl App {
                 Hit::Scroll(1),
             ));
         }
-        for (i, k) in BESTIARY.iter().enumerate().skip(first).take(fits) {
+        for i in first..(first + fits).min(n) {
+            let k = dex(i);
             let r = Rect::new(c.x, c.y + (i - first) as f32 * row_h, list_w, row_h - 1.0);
-            let known = seen.contains(k);
-            let hinted = *k == crate::enemy::Kind::Momo && self.world.story.petal_found();
+            let known = seen.contains(&k);
+            let hinted = k == crate::enemy::Kind::Momo && self.world.story.petal_found();
             let name = if known {
-                tr(k.species().name)
+                tr(dex_name(k, &self.profile))
             } else {
                 s.best_unknown
             };
@@ -755,15 +802,14 @@ impl App {
             );
             self.hits.push((r, Hit::BestiaryItem(i)));
         }
-        let n_seen = BESTIARY.iter().filter(|k| seen.contains(k)).count();
-        ui.text(
-            &fill(s.best_count, &[&n_seen, &BESTIARY.len()]),
-            c.x,
-            c.bottom() - FONT_PX,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        let k = BESTIARY[self.bestiary_cursor.min(BESTIARY.len() - 1)];
+        let n_seen = (0..n).filter(|i| seen.contains(&dex(*i))).count();
+        // 목록보다 넓으면 수만: 글이 네 줄인 쪽에서 설명 끝줄과 겹쳤다(0481).
+        let mut count = fill(s.best_count, &[&n_seen, &n]);
+        if ui.text_w(&count, FONT_PX) > list_w {
+            count = format!("{n_seen} / {n}");
+        }
+        ui.text(&count, c.x, c.bottom() - FONT_PX, FONT_PX, ui::TEXT_DIM);
+        let k = dex(self.bestiary_cursor.min(n - 1));
         let x = c.x + list_w + 8.0;
         let w = c.right() - x;
         if !seen.contains(&k) {
@@ -787,11 +833,11 @@ impl App {
         let frame = ((get_time() * 2.0) as u32) % 2;
         if k == crate::enemy::Kind::Chief {
             self.renderer.draw_chief_icon(ui, inner, frame);
-        } else {
+        } else if !self.renderer.draw_dex_stand_in(ui, inner, k) {
             self.renderer.draw_critter(ui, inner, sp.sheet_row, frame);
         }
         let tx = pic.right() + 6.0;
-        ui.text(tr(sp.name), tx, c.y, FONT_PX, ui::ACCENT);
+        ui.text(tr(dex_name(k, &self.profile)), tx, c.y, FONT_PX, ui::ACCENT);
         let (hp, pow, spd) = species::words(sp);
         let words = [(s.best_hp, hp), (s.best_pow, pow), (s.best_spd, spd)];
         for (i, (label, v)) in words.iter().enumerate() {
@@ -888,41 +934,165 @@ impl App {
             }
             self.hits.push((r, Hit::InvSlot(i)));
         }
+        let items = self.inventory.slots.len();
+        let hands = self.hand_cells();
+        self.inv_cursor = self.inv_cursor.min(items + hands - 1);
+        let held = crate::hands::held(&self.profile, self.world.character);
+        for (k, hand) in crate::hands::HANDS.iter().enumerate().take(hands) {
+            let r = Rect::new(
+                x0 + k as f32 * (slot + gap),
+                y0 + 3.0 * (slot + gap),
+                slot,
+                slot,
+            );
+            ui.rect(r, ui::PANEL_LIGHT);
+            // 손의 줄은 테두리가 손 칸의 빛깔 — 위의 가방 칸과 다른 줄로 읽히게.
+            let edge = if items + k == self.inv_cursor {
+                ui::ACCENT
+            } else {
+                HAND_EDGE
+            };
+            ui.rect_lines(r, edge);
+            if crate::hands::learned(&self.profile, k) {
+                let tint = if crate::hands::usable(&self.profile, k, self.world.character) {
+                    WHITE
+                } else {
+                    Color::new(0.45, 0.42, 0.50, 1.0)
+                };
+                self.renderer.draw_hand_face(ui, r, hand.who, tint);
+                if held == Some(k) {
+                    ui.text("E", r.x + 2.0, r.y + 1.0, FONT_PX, ui::ACCENT);
+                }
+            } else {
+                ui.text_center("?", r.center().x, r.y + 5.0, FONT_PX, ui::TEXT_DIM);
+            }
+            self.hits.push((r, Hit::InvSlot(items + k)));
+        }
         let s = i18n::s();
         let desc_x = x0 + cols as f32 * (slot + gap) + 8.0;
         let desc_w = c.right() - desc_x;
+        let bottom = c.bottom();
+        if let Some(k) = self.inv_cursor.checked_sub(items) {
+            let hand = &crate::hands::HANDS[k];
+            let known = crate::hands::learned(&self.profile, k);
+            let own = known && !crate::hands::usable(&self.profile, k, self.world.character);
+            let title = if known {
+                format!("{} · {}", tr(hand.name), s.h_hands)
+            } else {
+                s.h_hands.to_string()
+            };
+            ui.text(
+                &ui.fit(&title, desc_w, FONT_PX),
+                desc_x,
+                y0,
+                FONT_PX,
+                if known { ui::ACCENT } else { ui::TEXT_DIM },
+            );
+            let text = match (known, own) {
+                (false, _) => s.hand_unknown,
+                (_, true) => s.hand_self,
+                _ => tr(hand.desc),
+            };
+            // 6px 덜(도감과 같다, 0089): 일본어 금칙이 앞 줄로 당긴 작은 글자가 판 끝에 닿았다.
+            let desc = ui::wrap(ui, text, desc_w - 6.0, FONT_PX);
+            let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0));
+            let mut y = y0 + 16.0;
+            for l in desc.iter() {
+                ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
+                y += fit.pitch;
+            }
+            if known && !own {
+                let hint = if held == Some(k) {
+                    s.charm_unequip
+                } else {
+                    s.charm_equip
+                };
+                let hint = vfill(hint, &[Verb::Confirm]);
+                ui.text(&hint, desc_x, y + fit.under, FONT_PX, ui::ACCENT);
+            }
+        } else {
+            self.draw_bag_item(ui, desc_x, desc_w, y0, bottom);
+        }
+        if hands == 0 {
+            ui.text(
+                &ui.fit(
+                    &fill(
+                        s.slots,
+                        &[
+                            &self.inventory.owner.name(),
+                            &self.inventory.slots.iter().filter(|x| x.is_some()).count(),
+                            &self.inventory.slots.len(),
+                        ],
+                    ),
+                    cols as f32 * (slot + gap),
+                    FONT_PX,
+                ),
+                x0,
+                y0 + 3.0 * (slot + gap) + 2.0,
+                FONT_PX,
+                ui::TEXT_DIM,
+            );
+        }
+        // 퀵 아이템(가방 칸과 따로, HUD 왼쪽 아래와 같은 것). 손의 줄이 있으면 그 아래로.
+        let items_y = 3.0 * (slot + gap) + if hands > 0 { slot + 3.0 } else { 16.0 };
+        let bag = &self.world.inv.bag;
+        ui.text(
+            &ui.fit(
+                &fill(
+                    s.bag_items,
+                    &[&bag.berries, &t::BERRY_MAX, &bag.worms, &t::WORM_MAX],
+                ),
+                desc_x - x0 - 4.0,
+                FONT_PX,
+            ),
+            x0,
+            y0 + items_y,
+            FONT_PX,
+            ui::TEXT_DIM,
+        );
+    }
+
+    /// 고른 가방 칸(무기·장신구·빈 칸)의 자세히 칸.
+    fn draw_bag_item(&self, ui: &Ui, desc_x: f32, desc_w: f32, y0: f32, bottom: f32) {
+        let s = i18n::s();
         match &self.inventory.slots[self.inv_cursor] {
             Some(Item::Weapon(w)) => {
                 let wp = &WEAPONS[*w];
                 ui.text(tr(wp.name), desc_x, y0, FONT_PX, ui::ACCENT);
-                let mut y = y0 + 16.0;
-                for l in ui::wrap(ui, tr(wp.desc), desc_w, FONT_PX).iter() {
-                    ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
-                    y += 14.0;
-                }
                 let ms = wp.moveset;
                 let last = &ms.hits[ms.last()];
                 // 언어마다 길이가 달라 칸 폭에서 두 줄까지(한 줄로 자르면 영어·포르투갈어에서 "마지막 타 피해"가 잘렸다, 0084·0089).
                 let combo = fill(s.bag_combo, &[&ms.hits.len(), &last.damage]);
                 let lines = ui::wrap_n(ui, &combo, desc_w, FONT_PX, 2);
+                let extra = 13.0 * (lines.len().clamp(1, 2) - 1) as f32;
+                let desc = ui::wrap(ui, tr(wp.desc), desc_w, FONT_PX);
+                // 다섯 줄 설명 + 두 줄 연타면 안내가 가방 아래로 나갔다(포르투갈어 단풍 씨앗, 0459) — 그때만 줄 사이를 좁힌다.
+                let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0) - extra);
+                let mut y = y0 + 16.0;
+                for l in desc.iter() {
+                    ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
+                    y += fit.pitch;
+                }
                 for (k, l) in lines.iter().enumerate() {
-                    ui.text(l, desc_x, y + 4.0 + k as f32 * 13.0, FONT_PX, ui::TEXT_DIM);
+                    let ly = y + fit.under + k as f32 * 13.0;
+                    ui.text(l, desc_x, ly, FONT_PX, ui::TEXT_DIM);
                 }
                 let hint = if self.inventory.equipped == Some(*w) {
                     s.equipped.to_string()
                 } else {
                     vfill(s.equip_hint, &[Verb::Confirm])
                 };
-                let extra = 13.0 * (lines.len().clamp(1, 2) - 1) as f32;
-                ui.text(&hint, desc_x, y + 18.0 + extra, FONT_PX, ui::ACCENT);
+                ui.text(&hint, desc_x, y + fit.hint + extra, FONT_PX, ui::ACCENT);
             }
             Some(Item::Charm(c)) => {
                 let ch = &CHARMS[*c];
                 ui.text(tr(ch.name), desc_x, y0, FONT_PX, ui::ACCENT);
+                let desc = ui::wrap(ui, tr(ch.desc), desc_w, FONT_PX);
+                let fit = BagFit::of(desc.len(), bottom - (y0 + 16.0));
                 let mut y = y0 + 16.0;
-                for l in ui::wrap(ui, tr(ch.desc), desc_w, FONT_PX).iter() {
+                for l in desc.iter() {
                     ui.text(l, desc_x, y, FONT_PX, ui::TEXT);
-                    y += 14.0;
+                    y += fit.pitch;
                 }
                 ui.text(
                     &fill(
@@ -933,7 +1103,7 @@ impl App {
                         ],
                     ),
                     desc_x,
-                    y + 4.0,
+                    y + fit.under,
                     FONT_PX,
                     ui::TEXT_DIM,
                 );
@@ -943,7 +1113,7 @@ impl App {
                     s.charm_equip
                 };
                 let hint = vfill(hint, &[Verb::Confirm]);
-                ui.text(&hint, desc_x, y + 18.0, FONT_PX, ui::ACCENT);
+                ui.text(&hint, desc_x, y + fit.hint, FONT_PX, ui::ACCENT);
             }
             None => {
                 ui.text(s.empty_slot, desc_x, y0, FONT_PX, ui::TEXT_DIM);
@@ -961,40 +1131,6 @@ impl App {
                 }
             }
         }
-        ui.text(
-            &ui.fit(
-                &fill(
-                    s.slots,
-                    &[
-                        &self.inventory.owner.name(),
-                        &self.inventory.slots.iter().filter(|x| x.is_some()).count(),
-                        &self.inventory.slots.len(),
-                    ],
-                ),
-                cols as f32 * (slot + gap),
-                FONT_PX,
-            ),
-            x0,
-            y0 + 3.0 * (slot + gap) + 2.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
-        // 퀵 아이템(가방 칸과 따로, HUD 왼쪽 아래와 같은 것)
-        let bag = &self.world.inv.bag;
-        ui.text(
-            &ui.fit(
-                &fill(
-                    s.bag_items,
-                    &[&bag.berries, &t::BERRY_MAX, &bag.worms, &t::WORM_MAX],
-                ),
-                desc_x - x0 - 4.0,
-                FONT_PX,
-            ),
-            x0,
-            y0 + 3.0 * (slot + gap) + 16.0,
-            FONT_PX,
-            ui::TEXT_DIM,
-        );
     }
 
     /// 저널 탭(0048): 왼쪽 목록(◆ 받을 수 있음, ■ 받았음, □ 하는 중), 오른쪽 갈래·글·보상·상태.
@@ -1288,6 +1424,40 @@ fn draw_reward_icon(ui: &Ui, r: crate::journal::Reward, x: f32, y: f32) {
     }
 }
 
+/// 가방 자세히 칸의 설명 줄 사이와 그 아래 두 줄(연타·칸 수, 안내) 자리. 보통은 14px 줄 사이,
+/// 안내 글자의 아래끝이 칸 밖으로 나가면 그때만 12px로 좁힌다(0459 — 다섯 줄 설명 + 두 줄 연타).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct BagFit {
+    pitch: f32,
+    under: f32,
+    hint: f32,
+}
+
+impl BagFit {
+    /// `lines` = 설명 줄 수, `room` = 설명 첫 줄 위에서 칸 아래끝까지(연타 둘째 줄 몫은 뺀 높이).
+    fn of(lines: usize, room: f32) -> BagFit {
+        let roomy = BagFit {
+            pitch: 14.0,
+            under: 4.0,
+            hint: 18.0,
+        };
+        let snug = BagFit {
+            pitch: 12.0,
+            under: 2.0,
+            hint: 15.0,
+        };
+        let ends = |f: BagFit| lines as f32 * f.pitch + f.hint + BAG_GLYPH_H;
+        if ends(roomy) <= room {
+            roomy
+        } else {
+            snug
+        }
+    }
+}
+
+/// 글자 한 줄이 차지하는 높이(윗끝에서 아래끝까지, `FONT_PX` 기준 — 0346의 기준선 11/12).
+const BAG_GLYPH_H: f32 = 11.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1303,5 +1473,19 @@ mod tests {
             .map(|t| (t.name)(ko))
             .collect();
         assert_eq!(lr, vec![ko.tab_talents, ko.tab_bag]);
+    }
+
+    #[test]
+    fn bag_details_stay_inside_the_bag() {
+        // 내용 칸은 패널 156 - 38 = 118, 설명 첫 줄은 그 위에서 18 아래 → 100.
+        let room = 118.0 - 18.0;
+        for lines in 1..=5 {
+            for extra in [0.0, 13.0] {
+                let f = BagFit::of(lines, room - extra);
+                let bottom = lines as f32 * f.pitch + f.hint + BAG_GLYPH_H;
+                assert!(bottom <= room - extra, "{lines}줄 + 연타 {extra}: {bottom}");
+            }
+        }
+        assert_eq!(BagFit::of(3, room).pitch, 14.0, "넉넉하면 늘 쓰던 줄 사이");
     }
 }

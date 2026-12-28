@@ -30,6 +30,18 @@ impl Player {
     /// 달리기: 입력 쪽으로 빠르게. 움직이는 동안만 도움닫기가 찬다. 떼면 멀리뛰기(짧으면 그냥 선다).
     pub(super) fn tick_run(&mut self, c: &Ctx<'_>, time: f32) -> Option<Strike> {
         let a = c.a;
+        // 줄에 발이 묶이면(0434) 달리기가 끝난다 — 떼어도 멀리 뛰지 못한다(특기로 끊는 것은 선 채로).
+        if self.bound > 0.0 {
+            self.burrow_cd = self.burrow_cd_full();
+            self.state = State::Free;
+            return None;
+        }
+        // 2장 T2: 달리다 턱 쪽으로 가면 기다리지 않고 바로 뛰어내린다.
+        if let Some(d) = self.ledge {
+            self.burrow_cd = self.burrow_cd_full();
+            self.start_drop(d, false);
+            return None;
+        }
         let moving = c.move_dir != Vec2::ZERO;
         let time = if moving { time + c.dt } else { time };
         let rolls = self.rolls_on();
@@ -47,11 +59,20 @@ impl Player {
             self.burrow_cd = self.burrow_cd_full();
             self.start_swing(0, a.aim, false);
         } else if !a.dodge_held && rolls {
-            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 펴는 자리에서 곁을 민다(0377).
+            // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 넉넉히 굴렀으면 펴는 자리 둘레를 치고(0491),
+            // 덜 굴렀으면 제자리에서 펼 때처럼 곁을 밀기만 한다(0377). 다른 둘의 "짧으면 그냥 선다"와 같은 문턱.
+            // 덜 굴렀고 톡 누른 말기가 아직 남았으면 그만큼 다시 말려서 끝낸다 — 펴기(밀치기)는 그 말기가 끝날 때(0492 보충).
+            if self.curl_again(time) {
+                return None;
+            }
             self.burrow_cd = self.burrow_cd_full();
             self.state = State::Free;
             self.events.push(Event::Uncurl);
-            return Some(self.unroll_push());
+            return Some(if time >= t::RUN_MIN {
+                self.roll_slam()
+            } else {
+                self.unroll_push()
+            });
         } else if !a.dodge_held {
             if time >= t::RUN_MIN {
                 self.start_jump();
@@ -63,6 +84,12 @@ impl Player {
             self.state = State::Run { time };
         }
         None
+    }
+
+    /// 달리기·굴러 가기가 떼는 수를 낼 만큼 찼나(`RUN_MIN`): 모모·도토는 멀리뛰기, 콩이는 굴러 와 펴기(0491).
+    /// 월드가 이때부터 땅을 울린다(0215) — 세 캐릭터가 같은 신호를 쓴다.
+    pub fn run_ready(&self) -> bool {
+        matches!(self.state, State::Run { time } if time >= t::RUN_MIN)
     }
 
     /// 달리는 동안 멀리뛰기 조준(0211·0213): (내려앉을 자리까지의 벡터, 지금 떼면 뛰는가, 적에게 붙었나).
@@ -206,6 +233,7 @@ impl Player {
             shake: 0.0,
             finisher: false,
             poison: 0.0,
+            burr: 0.0,
             crush: false,
             src: 0,
         }
@@ -291,6 +319,33 @@ mod tests {
             }
         }
         (strikes, events, p.pos.x - x0)
+    }
+
+    /// QA(0434): 달리던 모모·도토가 줄에 발이 묶이면 달리기가 끝나고, 떼어도 멀리 뛰지 못한다(턱에서 내려뛰기도 못 한다).
+    #[test]
+    fn qa_bound_runner_cannot_jump_away() {
+        for kit in [Character::Momo, Character::Doto] {
+            let (mut p, room) = player(kit);
+            p.update(&act(true, true, false), &room, t::TICK_DT);
+            while !matches!(p.state, State::Run { .. }) {
+                p.update(&act(false, true, false), &room, t::TICK_DT);
+            }
+            for _ in 0..((t::RUN_MIN / t::TICK_DT) as usize + 2) {
+                p.update(&act(false, true, false), &room, t::TICK_DT);
+            }
+            p.bound = t::ROPE_BIND;
+            let at = p.pos;
+            for _ in 0..30 {
+                p.update(&Actions::default(), &room, t::TICK_DT);
+                assert!(
+                    !matches!(p.state, State::Jump { .. } | State::Drop { .. }),
+                    "{kit:?}: 묶인 채 뛰었다 {:?}",
+                    p.state
+                );
+            }
+            assert_eq!(p.state, State::Free, "{kit:?}");
+            assert!(p.pos.distance(at) < 4.0, "{kit:?}: 제자리");
+        }
     }
 
     /// 톡 누르면 지금과 같다: 깡충만, 달리기 없이 대기가 돈다(회피는 누르는 순간 나가고 늦어지지 않는다).

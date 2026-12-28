@@ -7,6 +7,7 @@ use crate::profile;
 use crate::scenario::Scenario;
 use crate::suspend::{RunSave, Slot};
 use crate::world::World;
+use macroquad::prelude::{vec2, Vec2};
 
 /// 이번 런 통계(상태 탭·저널 셈의 바탕). 이름은 저장 글의 키다 — 바꾸지 않는다.
 fn stat_fields(w: &World) -> [(&'static str, u32); 11] {
@@ -86,18 +87,27 @@ impl App {
             charms_found: w.inv.charms_found.clone(),
             route: w.adv.route_done.map(|(l, i)| (l as u32, i as u32)),
             // 쉼터에서 적으면 0(이어하면 가득). 길 가운데서 적으면 그때의 체력.
-            hp: if w.adv.route_done.is_some() {
+            hp: if w.adv.route_done.is_some() || w.adv.region.is_some() {
                 w.player.hp.max(1) as u32
             } else {
                 0
             },
+            // 들판의 굴(0355) 안에서 적으면 어귀 — 굴에 있는 동안 `save_pos`가 어귀다(0474).
+            outing: w.adv.region.map(|r| {
+                let at = w.adv.save_pos.max(Vec2::ZERO);
+                (r as u32, at.x as u32, at.y as u32)
+            }),
         }
     }
 
     /// 지금 런을 적는다(첫 시작 런만, 0080): 쉼터를 지난 런이면 쉼터·굴 어디서든(0259) — 자리는 마지막 쉼터, 길은 지난 칸까지,
-    /// 재화·가방은 지금 것. 적을 수 있는 때는 `World::can_checkpoint` 한 곳.
+    /// 재화·가방은 지금 것. 자리는 `flow::run_saves_here`, 쓰러진 동안은 `World::can_checkpoint`가 막는다.
     pub(super) fn checkpoint_run(&mut self) {
-        if !self.recording() || !self.world.can_checkpoint() {
+        let w = &self.world;
+        if !self.recording()
+            || !super::flow::run_saves_here(w.adv.home, w.adv.place, w.adv.region.is_some())
+            || !w.can_checkpoint()
+        {
             return;
         }
         let r = self.capture_run();
@@ -136,7 +146,14 @@ impl App {
         let w = &mut self.world;
         w.character = ch;
         w.player.kit = ch;
-        w.resume_camp(r.stage, r.seed, r.depth);
+        match r.outing {
+            // 2장 나들이(0333): 그 지역의 깰 자리에서. 마을 모습은 기록에서(돌아갈 때 쓴다).
+            Some((region, x, y)) => {
+                let home = crate::village::State::of(&self.profile, ch);
+                w.resume_outing(region as usize, vec2(x as f32, y as f32), home);
+            }
+            None => w.resume_camp(r.stage, r.seed, r.depth),
+        }
         w.adv.events.clear();
         w.inv.seeds = r.seeds;
         w.inv.glowbugs = r.glowbugs;
@@ -167,9 +184,9 @@ impl App {
         // 길 가운데서 적은 런(0259): 지난 칸부터, 그때의 체력으로.
         if let Some((l, i)) = r.route {
             w.resume_route((l as usize, i as usize));
-            if r.hp > 0 {
-                w.player.hp = (r.hp as i32).min(w.player.stats.max_hp);
-            }
+        }
+        if (r.route.is_some() || r.outing.is_some()) && r.hp > 0 {
+            w.player.hp = (r.hp as i32).min(w.player.stats.max_hp);
         }
         w.player.sp = r.sp_milli as f32 / 1000.0;
         let mut inv = Inventory::new(w.character, &[]);

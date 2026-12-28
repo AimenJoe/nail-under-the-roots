@@ -340,6 +340,7 @@ impl Player {
                 },
             finisher: idx == self.moveset.last(),
             poison: h.poison,
+            burr: h.burr,
             crush: h.crush,
             src: 0,
         }
@@ -398,6 +399,7 @@ impl Player {
             shake: h.shake,
             finisher: true,
             poison: h.poison,
+            burr: h.burr,
             crush: h.crush,
             src: 0,
         }

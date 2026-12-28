@@ -34,6 +34,16 @@ SINGLE = [
     ("charms_ai", None, "charms.png", 16),
     ("quests_ai", None, "quests.png", 16),
     ("den_ai", None, "den.png", 24),
+    ("camp_ai", None, "camp.png", 32),
+    ("hill_ai", None, "hill.png", 32),
+    ("beyond_ai", None, "beyond.png", 32),
+    ("water_ai", None, "water.png", 48),
+    ("canopy_ai", None, "canopy.png", 48),
+    ("garden_ai", None, "garden.png", 48),
+    ("garden_ai", "vine", "garden_vine.png", 24),
+    ("garden_ai", "small", "garden_small.png", 16),
+    ("garden_ai", "oak", "garden_oak.png", 64),
+    ("ending_small_ai", None, "ending_small.png", 16),
     ("dig_ai", "nail", "dig_nail.png", 73),
     ("dig_ai", "momo", "dig_momo.png", 73),
     ("dig_ai", "doto", "dig_doto.png", 73),
@@ -49,7 +59,8 @@ def targets():
     for mod, table in (("neighbors_ai", "SHEETS"), ("mobs_ai", "MOBS")):
         m = importlib.import_module(mod)
         for name in getattr(m, table):
-            if (HERE / "sources" / "ai" / "sprites" / f"{name}_v1.png").exists():
+            src = getattr(m, "src_path", lambda n: HERE / "sources" / "ai" / "sprites" / f"{n}_v1.png")(name)
+            if src.exists():
                 yield mod, name, f"{name}.png", None
 
 

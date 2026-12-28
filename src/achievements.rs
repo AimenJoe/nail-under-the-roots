@@ -1,4 +1,4 @@
-//! Steam 업적(0276 S2): 저널(발자국) 목표에서 고른 서른. 조건·이름·설명은 그 목표의 것(열한 언어 그대로) —
+//! Steam 업적(0276 S2): 저널(발자국) 목표에서 고른 서른 + 2장 열(0479). 조건·이름·설명은 그 목표의 것(열한 언어 그대로) —
 //! 업적만 따로 세는 수는 없다. 기록이 바뀔 때 `fresh`로 새로 이룬 것만 골라 `steam::Steam`이 연다.
 //! 이미 이룬 옛 기록도 처음 켤 때 한꺼번에 열린다(Steam은 이미 열린 업적을 다시 열어도 아무 일 없다).
 //!
@@ -18,7 +18,8 @@ pub struct Achievement {
     /// 이루기 전까지 숨김(이야기·엔딩 뒤). 게임은 읽지 않는다 — 파트너 사이트 등록표(`docs/steam/achievements.md`)를 만드는 시험만.
     #[cfg_attr(not(test), allow(dead_code))]
     pub hidden: bool,
-    /// Epic Games Store 업적 XP(0276 E3): 합이 정확히 1,000, 하나에 5~200, 5의 배수(동 5~45·은 50~95·금 100~200).
+    /// Epic Games Store 업적 XP(0276 E3): 1장 서른의 합이 정확히 1,000, 2장 열의 합이 500(0479 — 포털에서 제품 XP를 1,500으로
+    /// 늘린 뒤 올린다). 하나에 5~200, 5의 배수(동 5~45·은 50~95·금 100~200).
     /// 올린 뒤에는 못 바꾼다 — 시험 `epic_xp_follows_store_rules`. 게임은 읽지 않는다(등록 자료를 만드는 시험만).
     #[cfg_attr(not(test), allow(dead_code))]
     pub xp: u16,
@@ -33,9 +34,14 @@ const fn a(api: &'static str, goal: &'static str, hidden: bool, xp: u16) -> Achi
     }
 }
 
-/// 서른: 이야기 열여섯(엔딩 뒤 것은 숨김) · 싸움 여섯 · 탐험 셋 · 이웃 셋 · 마을 둘.
+/// 1장의 업적 수(`ALL`의 앞쪽 — 이미 Epic에 나가 있어 줄도 XP도 바꾸지 않는다). 그 뒤는 2장.
+#[cfg(test)]
+const CHAPTER_ONE: usize = 30;
+
+/// 1장 서른: 이야기 열여섯(엔딩 뒤 것은 숨김) · 싸움 여섯 · 탐험 셋 · 이웃 셋 · 마을 둘.
 /// 갈아 넣는 수(처치 1000 같은)는 넣지 않는다 — 저널의 둘째 단계 정도까지만(0276 조사: 반복보다 이야기·발견).
-pub const ALL: [Achievement; 30] = [
+/// 2장 열(0479): 문 너머 · 지역의 끝 다섯 · 맺음 · 함께 치기 · 곁일 둘. 참 엔딩 뒤라 다 숨김.
+pub const ALL: [Achievement; 40] = [
     // 이야기
     a("ACH_TUTORIAL", "tutorial", false, 10),
     a("ACH_BORI_BACK", "bori", false, 25),
@@ -71,6 +77,17 @@ pub const ALL: [Achievement; 30] = [
     // 마을
     a("ACH_VILLAGE_DECOR", "decor2", false, 20),
     a("ACH_FIRST_KNOT", "knot", false, 25),
+    // 2장 들판(0479)
+    a("ACH_ROOT_DOOR", "c2_open", true, 15),
+    a("ACH_HILL_HOME", "c2_hill", true, 45),
+    a("ACH_FIGHT_TOGETHER", "c2_together", true, 25),
+    a("ACH_CREEK_BACK", "c2_dam", true, 50),
+    a("ACH_CANOPY_LIFT", "c2_lift", true, 50),
+    a("ACH_GARDEN_OAK", "c2_oak", true, 50),
+    a("ACH_GARDEN_SURVEY", "c2_survey", true, 30),
+    a("ACH_WIND_BRIDGE", "c2_bridge", true, 75),
+    a("ACH_FIELD_ENDING", "c2_home", true, 100),
+    a("ACH_NEW_PATHS", "c2_rewalk", true, 60),
 ];
 
 /// 지금 기록에서 이룬 업적.
@@ -282,11 +299,13 @@ mod tests {
         std::fs::write("docs/epic/epic-store-xp.csv", exp).unwrap();
     }
 
-    /// Epic Games Store XP 규칙(Epic 업적 문서 2026-11-04): 합 1,000, 하나에 5~200, 5의 배수. 이야기 끝(참 엔딩)이 금.
+    /// Epic Games Store XP 규칙(Epic 업적 문서 2026-11-04): 합 1,000(+ 2장 500, 0479), 하나에 5~200, 5의 배수. 이야기 끝(참 엔딩)이 금.
     #[test]
     fn epic_xp_follows_store_rules() {
-        let total: u32 = ALL.iter().map(|x| x.xp as u32).sum();
-        assert_eq!(total, 1000, "Epic 업적 XP 합은 정확히 1,000");
+        let sum = |xs: &[Achievement]| xs.iter().map(|x| x.xp as u32).sum::<u32>();
+        let (one, two) = ALL.split_at(CHAPTER_ONE);
+        assert_eq!(sum(one), 1000, "나가 있는 1장의 XP 합은 정확히 1,000");
+        assert_eq!(sum(two), 500, "2장의 XP 합은 포털에서 늘리는 만큼(0479)");
         for x in &ALL {
             assert!(
                 (5..=200).contains(&x.xp) && x.xp % 5 == 0,
@@ -303,7 +322,7 @@ mod tests {
     /// 지운 업적은 딴 사람에게서도 사라진다(Steamworks 업적 문서). 새 업적은 `ALL`과 이 목록 끝에 함께 더한다.
     #[test]
     fn api_names_are_frozen() {
-        const FROZEN: [&str; 30] = [
+        const FROZEN: [&str; 40] = [
             "ACH_TUTORIAL",
             "ACH_BORI_BACK",
             "ACH_MOMO_FIRST_WIN",
@@ -334,6 +353,16 @@ mod tests {
             "ACH_DREAM_RUSH",
             "ACH_VILLAGE_DECOR",
             "ACH_FIRST_KNOT",
+            "ACH_ROOT_DOOR",
+            "ACH_HILL_HOME",
+            "ACH_FIGHT_TOGETHER",
+            "ACH_CREEK_BACK",
+            "ACH_CANOPY_LIFT",
+            "ACH_GARDEN_OAK",
+            "ACH_GARDEN_SURVEY",
+            "ACH_WIND_BRIDGE",
+            "ACH_FIELD_ENDING",
+            "ACH_NEW_PATHS",
         ];
         let now: Vec<&str> = ALL.iter().map(|x| x.api).collect();
         assert!(now.len() >= FROZEN.len(), "업적을 지우지 않는다(Archive)");
@@ -366,6 +395,9 @@ mod tests {
             "ACH_MOMO_BOWLING",
         ] {
             assert!(ALL.iter().find(|x| x.api == api).unwrap().hidden, "{api}");
+        }
+        for x in &ALL[CHAPTER_ONE..] {
+            assert!(x.hidden, "2장은 참 엔딩 뒤다: {}", x.api);
         }
     }
 }

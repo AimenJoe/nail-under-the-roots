@@ -35,6 +35,16 @@
 | 28 | `ACH_DREAM_RUSH` | 예 | **끝나지 않는 실** — 넷을 이어서 꾸는 꿈을 끝까지 깬다. | **Endless Thread** — Clear the dream of all four in a row. |
 | 29 | `ACH_VILLAGE_DECOR` |  | **북적이는 마을** — 포포의 꾸미기 6개를 다 산다. | **Bustling Village** — Buy all 6 of Popo's decorations. |
 | 30 | `ACH_FIRST_KNOT` |  | **첫 매듭** — 실뜨기 1단계로 가장 깊은 곳에 닿는다. | **First Knot** — Reach the deepest place on Cat's Cradle level 1. |
+| 31 | `ACH_ROOT_DOOR` | 예 | **뿌리 문 너머** — 큰 나무 뒤의 뿌리 문을 지나 들판에 선다. | **Past the Root Door** — Go through the root door behind the great tree and stand in the fields. |
+| 32 | `ACH_HILL_HOME` | 예 | **원정대 귀환** — 길 잃은 무리를 찾아 길머리로 돌아온다. | **The Expedition Returns** — Find the lost flock and come back to the trailhead. |
+| 33 | `ACH_FIGHT_TOGETHER` | 예 | **맞잡은 손** — 모모와 처음으로 함께 친다. | **Hand in Hand** — Strike together with Momo for the first time. |
+| 34 | `ACH_CREEK_BACK` | 예 | **돌아온 개울** — 물가 숲의 물을 막은 둑을 찾아가 마른 개울에 물을 돌려준다. | **The Creek Comes Back** — Find the dam in Waterside Wood and give the dry creek its water. |
+| 35 | `ACH_CANOPY_LIFT` | 예 | **다시 오르는 바구니** — 윗마을과 아랫마을을 잇는 새 승강대를 세운다. | **Going Up Again** — Build a new lift that joins the upper village and the lower. |
+| 36 | `ACH_GARDEN_OAK` | 예 | **건네받은 자리** — 정원 참나무 곁에서, 오래 자리를 지킨 이의 이야기를 듣는다. | **A Place Handed On** — By the garden's oak, hear out the one who has long kept its places. |
+| 37 | `ACH_GARDEN_SURVEY` | 예 | **꼬리표대로** — 돌담 어귀에 엉킨 풀 일곱을 꼬리표 자리에 갈라 꽂는다. | **By Their Tags** — Sort the seven tangled plants by the stone wall into their tagged spots. |
+| 38 | `ACH_WIND_BRIDGE` | 예 | **바람 속 다리** — 바람 고개를 지나 줄다리 맞은편 끝에 선다. | **A Bridge in the Wind** — Cross the windy pass and stand at the far end of the rope bridge. |
+| 39 | `ACH_FIELD_ENDING` | 예 | **이제 어디로** — 바람 너머까지 다녀와서 포포의 물음에 답한다. | **Where To Next** — Make it all the way Beyond the Wind and back, and answer Popo's question. |
+| 40 | `ACH_NEW_PATHS` | 예 | **다시 걷는 길** — 다녀온 뒤에 난 새 길 넷을 걸어 본다. | **Walking It Again** — Walk the four new paths made since your trip. |
 
 ## 모든 언어
 
@@ -457,3 +467,143 @@
 - german: **Erster Knoten** — Erreiche den tiefsten Grund auf Stufe 1 des Fadenspiels.
 - russian: **Первый узелок** — Дойди до самой глуби на 1-м уровне верёвочек.
 - polish: **Pierwszy supełek** — Dotrzyj do najgłębszego miejsca na 1. poziomie kociej kołyski.
+
+### `ACH_ROOT_DOOR`
+- koreana: **뿌리 문 너머** — 큰 나무 뒤의 뿌리 문을 지나 들판에 선다.
+- english: **Past the Root Door** — Go through the root door behind the great tree and stand in the fields.
+- japanese: **根の扉のむこう** — 大きな木のうしろの根の扉をぬけて、野原に立つ。
+- schinese: **根门之外** — 穿过大树后面的根门，站到原野上。
+- tchinese: **根門之外** — 穿過大樹後面的根門，站到原野上。
+- brazilian: **Além da porta de raiz** — Passe pela porta de raiz atrás da Grande Árvore e pise nos campos.
+- french: **Après la porte** — Passe la porte des racines derrière le Grand Arbre, vers les champs.
+- spanish: **Tras la puerta** — Cruza la puerta de raíces detrás del gran árbol y pisa los campos.
+- latam: **Tras la puerta** — Cruza la puerta de raíces detrás del gran árbol y pisa los campos.
+- german: **Hinter der Wurzeltür** — Geh durch die Wurzeltür hinter dem Großen Baum und betritt die Felder.
+- russian: **За корневой дверью** — Пройди через корневую дверь за Великим Древом и выйди в поля.
+- polish: **Za korzenne drzwi** — Przejdź przez korzenne drzwi za Wielkim Drzewem i stań na polach.
+
+### `ACH_HILL_HOME`
+- koreana: **원정대 귀환** — 길 잃은 무리를 찾아 길머리로 돌아온다.
+- english: **The Expedition Returns** — Find the lost flock and come back to the trailhead.
+- japanese: **遠征隊帰還** — 迷子の群れを見つけて、道の口にもどる。
+- schinese: **远征队归来** — 找到迷路的一群，回到路口。
+- tchinese: **遠征隊歸來** — 找到迷路的一群，回到路口。
+- brazilian: **A expedição volta** — Encontre o bando perdido e volte ao início da trilha.
+- french: **Retour de l'expédition** — Retrouve la troupe égarée et reviens au départ du sentier.
+- spanish: **Vuelve la expedición** — Encuentra a la manada perdida y vuelve al inicio del sendero.
+- latam: **Vuelve la expedición** — Encuentra a la manada perdida y vuelve al inicio del sendero.
+- german: **Expedition zurück** — Finde die verirrte Schar und kehr zum Wegbeginn zurück.
+- russian: **Возвращение** — Найди заблудившуюся стайку и вернись к началу тропы.
+- polish: **Powrót wyprawy** — Odnajdź zagubione stadko i wróć na początek szlaku.
+
+### `ACH_FIGHT_TOGETHER`
+- koreana: **맞잡은 손** — 모모와 처음으로 함께 친다.
+- english: **Hand in Hand** — Strike together with Momo for the first time.
+- japanese: **つないだ手** — はじめてモモといっしょに打つ。
+- schinese: **牵着的手** — 第一次和茉茉一起出手。
+- tchinese: **牽著的手** — 第一次和茉茉一起出手。
+- brazilian: **De mãos dadas** — Ataque junto com a Momo pela primeira vez.
+- french: **Main dans la main** — Frappe ensemble avec Momo pour la première fois.
+- spanish: **Mano con mano** — Ataca junto a Momo por primera vez.
+- latam: **Mano con mano** — Ataca junto a Momo por primera vez.
+- german: **Hand in Hand** — Schlag zum ersten Mal gemeinsam mit Momo zu.
+- russian: **Рука об руку** — Впервые ударь вместе с Момо.
+- polish: **Ramię w ramię** — Pierwszy raz uderz razem z Momo.
+
+### `ACH_CREEK_BACK`
+- koreana: **돌아온 개울** — 물가 숲의 물을 막은 둑을 찾아가 마른 개울에 물을 돌려준다.
+- english: **The Creek Comes Back** — Find the dam in Waterside Wood and give the dry creek its water.
+- japanese: **もどってきた小川** — 水辺の森の堤をさがし、かれた小川に水を返す。
+- schinese: **回来的小河** — 找到挡住水边森林河水的堤坝，把水还给干了的小河。
+- tchinese: **回來的小河** — 找到擋住水邊森林河水的堤壩，把水還給乾了的小河。
+- brazilian: **O riacho que voltou** — Ache a represa do Bosque da Beira-d'Água e devolva a água ao riacho.
+- french: **Le ruisseau revenu** — Trouve le barrage du Bois du bord de l'eau et rends l'eau au ruisseau.
+- spanish: **El arroyo que volvió** — Halla la presa del Bosque Ribereño y devuelve el agua al arroyo.
+- latam: **El arroyo que volvió** — Halla la presa del Bosque Ribereño y devuelve el agua al arroyo.
+- german: **Der Bach ist zurück** — Finde den Damm im Uferwald und gib dem trockenen Bach sein Wasser.
+- russian: **Ручей вернулся** — Найди плотину в Прибрежном лесу и верни воду ручью.
+- polish: **Strumień wrócił** — Znajdź tamę w Nadwodnym Lesie i oddaj wodę strumieniowi.
+
+### `ACH_CANOPY_LIFT`
+- koreana: **다시 오르는 바구니** — 윗마을과 아랫마을을 잇는 새 승강대를 세운다.
+- english: **Going Up Again** — Build a new lift that joins the upper village and the lower.
+- japanese: **また上がるかご** — 上の村と下の村をつなぐ新しい昇降台を立てる。
+- schinese: **重新上升的吊篮** — 搭起连接上村和下村的新升降台。
+- tchinese: **重新上升的吊籃** — 搭起連接上村和下村的新升降台。
+- brazilian: **O cesto sobe de novo** — Construa um elevador novo que una a vila de cima e a de baixo.
+- french: **Le panier remonte** — Bâtis un nouvel ascenseur entre le village d'en haut et celui d'en bas.
+- spanish: **La cesta vuelve a subir** — Construye un elevador nuevo que una la aldea de arriba y la de abajo.
+- latam: **La cesta vuelve a subir** — Construye un elevador nuevo que una la aldea de arriba y la de abajo.
+- german: **Der Korb fährt wieder** — Bau einen neuen Aufzug, der das obere und das untere Dorf verbindet.
+- russian: **Снова вверх** — Построй подъёмник между верхней и нижней деревнями.
+- polish: **Kosz znów jedzie w górę** — Zbuduj nową windę, która połączy górną wioskę z dolną.
+
+### `ACH_GARDEN_OAK`
+- koreana: **건네받은 자리** — 정원 참나무 곁에서, 오래 자리를 지킨 이의 이야기를 듣는다.
+- english: **A Place Handed On** — By the garden's oak, hear out the one who has long kept its places.
+- japanese: **受けついだ場所** — 庭のカシの木のそばで、種番の話を聞く。
+- schinese: **接过来的位置** — 在庭园的橡树旁，听完那位久守此处者的话。
+- tchinese: **接過來的位置** — 在庭園的橡樹旁，聽完那位久守此處者的話。
+- brazilian: **Lugar passado** — Junto ao carvalho do jardim, ouça o guardião das sementes.
+- french: **Une place transmise** — Près du chêne du jardin, écoute le gardien des graines.
+- spanish: **Un lugar heredado** — Junto al roble del jardín, escucha al guardián de semillas.
+- latam: **Un lugar heredado** — Junto al roble del jardín, escucha al guardián de semillas.
+- german: **Ein übergebener Platz** — Hör an der Eiche im Garten dem Samenhüter zu.
+- russian: **Переданное место** — У дуба в саду выслушай того, кто так долго хранил эти места.
+- polish: **Przekazane miejsce** — Przy dębie w ogrodzie wysłuchaj strażnika nasion.
+
+### `ACH_GARDEN_SURVEY`
+- koreana: **꼬리표대로** — 돌담 어귀에 엉킨 풀 일곱을 꼬리표 자리에 갈라 꽂는다.
+- english: **By Their Tags** — Sort the seven tangled plants by the stone wall into their tagged spots.
+- japanese: **札のとおりに** — 石垣のそばの草七つを、札のとおりに分けてさす。
+- schinese: **照着木牌** — 把石墙入口处缠在一起的七棵草，分别插到木牌的位置。
+- tchinese: **照著木牌** — 把石牆入口處纏在一起的七棵草，分別插到木牌的位置。
+- brazilian: **Pelas etiquetas** — Separe as sete plantas junto ao muro pelas etiquetas.
+- french: **Selon les étiquettes** — Trie les sept plantes emmêlées près du mur, chacune à son étiquette.
+- spanish: **Según las etiquetas** — Separa las siete plantas enredadas junto al muro, cada una en su etiqueta.
+- latam: **Según las etiquetas** — Separa las siete plantas enredadas junto al muro, cada una en su etiqueta.
+- german: **Nach den Schildern** — Sortier die sieben Pflanzen an der Mauer nach Schildern.
+- russian: **По биркам** — Разбери семь трав у стены по местам с бирками.
+- polish: **Według zawieszek** — Rozdziel siedem splątanych roślin przy murze według zawieszek.
+
+### `ACH_WIND_BRIDGE`
+- koreana: **바람 속 다리** — 바람 고개를 지나 줄다리 맞은편 끝에 선다.
+- english: **A Bridge in the Wind** — Cross the windy pass and stand at the far end of the rope bridge.
+- japanese: **風の中の橋** — 風の峠をこえて、つり橋の向こうの端に立つ。
+- schinese: **风中的桥** — 越过风口，站到绳桥的另一头。
+- tchinese: **風中的橋** — 越過風口，站到繩橋的另一頭。
+- brazilian: **Uma ponte no vento** — Atravesse o passo do vento e chegue à outra ponta da ponte de cordas.
+- french: **Un pont dans le vent** — Franchis le col du vent et gagne l'autre bout du pont de cordes.
+- spanish: **Un puente en el viento** — Cruza el paso del viento y llega al otro extremo del puente de cuerdas.
+- latam: **Un puente en el viento** — Cruza el paso del viento y llega al otro extremo del puente de cuerdas.
+- german: **Eine Brücke im Wind** — Überquer den Windpass und stell dich ans andere Ende der Seilbrücke.
+- russian: **Мост на ветру** — Пройди перевал ветров и верёвочный мост до конца.
+- polish: **Most na wietrze** — Przejdź przez przełęcz wiatru i stań na drugim końcu mostu z lin.
+
+### `ACH_FIELD_ENDING`
+- koreana: **이제 어디로** — 바람 너머까지 다녀와서 포포의 물음에 답한다.
+- english: **Where To Next** — Make it all the way Beyond the Wind and back, and answer Popo's question.
+- japanese: **これから、どこへ** — 風の向こうまで行って帰り、ポポの問いに答える。
+- schinese: **接下来去哪儿** — 一路走到风的彼方再回来，回答波波的问题。
+- tchinese: **接下來去哪裡** — 一路走到風的彼方再回來，回答波波的問題。
+- brazilian: **E agora, pra onde?** — Vá até Além do Vento, volte e responda à pergunta do Popo.
+- french: **Et maintenant, où ?** — Pousse jusqu'à Par-delà le vent, reviens, et réponds à la question de Popo.
+- spanish: **¿Y ahora adónde?** — Llega hasta Más Allá del Viento, vuelve y responde a la pregunta de Popo.
+- latam: **¿Y ahora adónde?** — Llega hasta Más Allá del Viento, vuelve y responde a la pregunta de Popo.
+- german: **Und wohin jetzt?** — Geh bis Jenseits des Windes und zurück und beantworte Popos Frage.
+- russian: **А теперь куда?** — Дойди до места «За ветром», вернись и ответь на вопрос Попо.
+- polish: **No to dokąd teraz?** — Dojdź do miejsca Za Wiatrem i wróć, a potem odpowiedz na pytanie Popo.
+
+### `ACH_NEW_PATHS`
+- koreana: **다시 걷는 길** — 다녀온 뒤에 난 새 길 넷을 걸어 본다.
+- english: **Walking It Again** — Walk the four new paths made since your trip.
+- japanese: **もう一度歩く道** — 帰ってきてからできた、新しい道四つを歩いてみる。
+- schinese: **再走一遍** — 走一走回来以后才有的四条新路。
+- tchinese: **再走一遍** — 走一走回來以後才有的四條新路。
+- brazilian: **Andar de novo** — Ande pelos quatro caminhos novos que surgiram depois da viagem.
+- french: **Marcher de nouveau** — Parcours les quatre nouveaux chemins apparus après le voyage.
+- spanish: **Volver a andar** — Recorre los cuatro caminos nuevos que surgieron tras el viaje.
+- latam: **Volver a andar** — Recorre los cuatro caminos nuevos que surgieron tras el viaje.
+- german: **Noch einmal gehen** — Geh die vier neuen Wege, die seit deiner Reise entstanden sind.
+- russian: **Пройтись ещё раз** — Пройди по четырём новым путям после похода.
+- polish: **Jeszcze raz pieszo** — Przejdź czterema nowymi drogami, które powstały po wyprawie.
