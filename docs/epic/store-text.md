@@ -20,7 +20,7 @@
 | `product-logo-960x540.png` | 960×540 PNG ≤1MB, 투명 | Store Settings → Product configuration → Product details |
 | `offer-landscape-2560x1440.png` | 2560×1440 | Offers → Images: 일반(general) + 라이브러리(library) — "copy"로 같은 그림을 써도 된다 |
 | `offer-portrait-1200x1600.png` | 1200×1600 | 같은 곳(가로·세로 하나씩 필수) |
-| `carousel-1…16-*.png` | 1920×1080 ≤4MB | Pages → Product home → Media carousel(최소 1개, 영상 1개를 권장) — **영어 화면만**(아래) |
+| `carousel-1…17-*.png` | 1920×1080 ≤4MB | Pages → Product home → Media carousel(최소 1개, 영상 1개를 권장) — **영어 화면만**(아래) |
 | `social-1200x1200.jpg` | 1200×1200 JPG | Pages → Social preview(선택) |
 
 
@@ -130,6 +130,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 | `14-garden` | 잊힌 정원 — 자란 덩굴·심는 자리 | `M7 잊힌 정원: 볕 드는 뜰` 걸음 `garden`의 1 |
 | `15-ridge` | 바람 부는 틈을 건너는 줄 | `M8 바람 너머: 여행자 셋의 짐` 걸음 `ridge`의 3 |
 | `16-warden` | 바람 고개의 주인 — 묶는 줄과 바람 | `M9 꿈: 조청 할배` 칸 245 |
+| `17-pond` | 못의 나룻배 — 긴 배에 앉은 나일과 포포, 물살과 섬(2026-12-28 더함, 0496 — **1.1.1이 나간 뒤에 올린다**: 1.1.0 게임의 배는 이 그림과 다르다) | `M5 물가 숲: 숨은 못의 물고기 떼`를 `POND=1 STEPS=tools/site/steps_boat.js`로, `h_e01` |
 
 - 주인 싸움 셋(9·10·16)은 "M9 꿈" 줄이라 오른쪽 아래에 옅은 시계(★ 0:08.3)가 있다. 눈에 거슬리면 그 장만 이야기 줄(`M4 황새` 등)에서 다시 찍는다.
 - **못의 나룻배 장면은 없다** — 배에 탄 모습 그림을 새로 받는 중이다(0494, 사장 2026-12-28 "배에 탄 모습을 그리는게 더 젛지 않을까?"). 받으면 그 그림으로 찍어 한 장 더한다.

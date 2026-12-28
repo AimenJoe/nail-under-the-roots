@@ -94,7 +94,13 @@ pub(super) fn draw_sorted(art: &Art, w: &World, alpha: f32, shade: Option<Shade>
     let mut list: Vec<(f32, Drawable)> = Vec::new();
     collect_room(w, alpha, ground, &mut list);
     let pp = lerp(w.player.prev_pos, w.player.pos, alpha);
-    list.push((pp.y + 6.0, Drawable::Player));
+    // 배에 탔으면(0496) 모는 이는 고물의 동행(몸이 큰 콩이)보다 앞에: 자리의 y가 같아 그리는 차례가 갈리던 것을 정한다.
+    let fore = if w.aboard && w.pilot.is_some() {
+        1.0
+    } else {
+        0.0
+    };
+    list.push((pp.y + 6.0 + fore, Drawable::Player));
     collect_folk(w, alpha, ground, &mut list);
     if let Some(v) = &w.adv.village {
         collect_village(art, w, v, ground, &mut list);
@@ -756,6 +762,10 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                 draw_nail(art, &w.player, alpha, w.time);
                 gl.quad_gl.pop_model_matrix();
             }
+            // 나룻배에 탔다(0496): 앉은 그림으로.
+            None if w.aboard && w.pilot.is_some() => {
+                super::wild::draw_rider_player(art, w, alpha);
+            }
             None => {
                 draw_nail(art, &w.player, alpha, w.time);
                 // 줄지기 거미의 줄에 묶인 발(0434).
@@ -808,6 +818,10 @@ fn draw_one(art: &Art, w: &World, alpha: f32, d: Drawable) {
                     }
                 });
                 match (hide, read) {
+                    // 나룻배에 탔다(0496): 뱃머리 쪽에 앉은 그림.
+                    _ if w.aboard
+                        && w.pilot.is_some()
+                        && super::wild::draw_rider_popo(q, n.face_left) => {}
                     (_, Some(c)) => {
                         let feet = vec2(q.x, (q.y - 9.0).round() + art::CRITTER_FOOT);
                         c.draw(feet, Vec2::ONE, n.face_left, WHITE);

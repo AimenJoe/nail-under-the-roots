@@ -16,6 +16,7 @@
 | 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | `sheets/daru.png`·`sheets/miru.png`·`sheets/kongi.png`·`sprites/kits_v1.png` | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
 | 7 | 수달 아이 시트(1×3) · 선반의 조개 하나 — 고르는 일 ① 조개 목걸이(0448) | `sheets/miru.png`·`sprites/ref/ref_redo_style.png` / `sprites/ref/ref_hub_style.png` | `sprites/otter_kid_v1.png`·`sprites/ending_small_shell_v1.png` | `neighbors_ai.py` 한 줄 · 선반 작은 것 변환기 표 한 칸 |
 | 8 | 선반의 물고기 비늘 하나 — 고르는 일 ② 숨은 못의 물고기 떼(0449) | `sprites/ref/ref_hub_style.png` | `sprites/ending_small_scale_v1.png` | 선반 작은 것 변환기 표 한 칸 |
+| 9 | 배에 탄 모습 한 장(빈 긴 배 · 앉은 Naïl · 앉은 포포) | `sheets/nail_v2.png` · `sheets/popo.png` · 지금 게임의 나룻배(9-1) | `sprites/boat_riders_v1.png`·`sprites/boat_riders_together_v1.png` — **받음(2026-12-28)** | 못의 나룻배(0494)의 배와 탄 이를 바꾼다 — **붙임(2026-12-28, 0496)**: `tools/art/boat_ai.py` → `assets/art/boat.png`(배는 가로만 1.2배, 앉은 둘은 서 있는 그림과 머리 너비가 같게). `_together_`는 본보기라 변환하지 않는다 |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
 
 타일(둑·선착·물목·수위 두 장)은 먼저 팩(Sunnyside 물가)과 코드로 짜 보고, 모자라면 그때 목록을 낸다.
@@ -589,4 +590,25 @@ bright white highlight and two or three soft curved growth rings shown as broad 
 SIMPLE and BOLD: about half as tall as the mole in the reference, at most 4 colors, every part at least 3 blocks
 thick, a COMPLETE closed shape with the dark outline all the way around it. It lies on short green grass, so do not
 use green. Background: solid pure MAGENTA (#FF00FF), centered, no text, no shadows, no glow.
+```
+
+## 9. 나룻배에 앉은 모습 — 못의 나룻배(0494)
+지금은 서 있는 몸을 배에 얹고 앞 뱃전으로 다리를 가린다. 둘이 넉넉히 앉는 긴 배와, 앉은 Naïl·포포를 따로 받아 배에 앉힌다.
+바탕은 마젠타가 아니라 **초록(#00FF00)**이다.
+
+### 9-1. 빈 긴 배 · 앉은 Naïl · 앉은 포포 → `sprites/boat_riders_v1.png`
+**받음(2026-12-28)** — 함께 받은 `sprites/boat_riders_together_v1.png`(둘이 긴 배에 탄 한 장)는 앉는 자리와 배 길이의 본보기다.
+첨부 셋을 차례로: ① Naïl 캐릭터 시트(`sheets/nail_v2.png`) ② 포포 캐릭터 시트(`sheets/popo.png`) ③ 지금 게임의 나룻배를 키운 그림.
+```
+Draw a pixel art sprite sheet for a cute top-down action game: a little wooden ferry boat and two animals sitting in it.
+Image 1 is Naïl the baby mole and image 2 is Popo the raccoon: keep their faces, fur, colors, Naïl's orange scarf and big pink claws, and the pencil behind Popo's ear. Image 3 is the boat used in the game now: keep its light wood and its simple shape, but make it LONGER so that two animals fit inside with room to spare.
+Style: BIG chunky pixels, dark plum 1px outline, soft 3-4 tone shading, light from the top-left. The game shrinks this a lot, so keep shapes bold and avoid thin lines and tiny details.
+
+One row, three separate pictures, well apart, all at the same scale and with the same pixel block size, all facing RIGHT in a 3/4 top-down view:
+(1) The EMPTY boat: long and flat-bottomed, seen from the side and a little from above. We see the near side wall, the open inside and two seat boards. Pointed bow on the right. About three times as wide as one animal, and its near side wall is about one third of an animal's height.
+(2) Naïl SITTING, ready to be placed in the rear half of the boat: looking to the right, both claws held forward in front of the chest as if gripping a pole. Do NOT draw the pole.
+(3) Popo SITTING, ready to be placed in the front half of the boat: looking to the right, happy, one paw resting forward as if on the edge of the boat, the striped tail curled close to the body.
+For (2) and (3): draw the head, body and folded legs as one complete compact shape. No feet hanging down. Sitting height is about three quarters of standing height.
+
+Background: solid pure GREEN (#00FF00). No water, no ground, no shadows, no text, no grid lines, no glow. Do not use green anywhere in the pictures. Every picture is a complete closed shape with the dark outline all the way around, and nothing touches the image edge.
 ```
