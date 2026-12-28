@@ -598,7 +598,11 @@ impl World {
                 crate::errands::School::start()
             }
         });
-        let p = self.player.pos;
+        // 배에 탔으면 배 한가운데에서 잰다 — 모는 이의 자리(`BOAT_SEATS`)가 바뀌어도 알아보는 거리는 그대로(0495).
+        let p = match self.pilot {
+            Some(boat) if self.aboard => boat.pos,
+            _ => self.player.pos,
+        };
         school.tick(p, stage == 1 && self.aboard, t::TICK_DT);
         let near = school.pos.distance(p);
         let home = school.home();
