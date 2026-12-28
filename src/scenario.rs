@@ -235,7 +235,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 235] = [
+pub const LIST: [Entry; 236] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1145,6 +1145,13 @@ pub const LIST: [Entry; 235] = [
         desc: "나루의 밤이 끝난 뒤(`ferry` 끝) 나루 기슭(`4`)에서 — 낮. 선착 끝에 나룻배가 매여 있다(말뚝). 곁에서 버튼 「배에 오르기」 → 걷기 입력이 배를 몬다(걷기의 0.8배, 손을 떼면 조금 미끄러진다), 포포는 뱃머리에. 못 위쪽 물살은 동쪽, 가운데 물살은 서쪽으로 배를 민다. 남동쪽은 갈대밭 미로 — 한가운데 모래톱에 말뚝(댈 곳). 섬 서쪽·동쪽 기슭에도 말뚝. 말뚝 곁에서 「배에서 내리기」. 타고 있는 동안은 적이 닿지 않는다. 안내 탭 끝 「나룻배」. 확인: 몰기가 손에 붙는지(미끄러짐·빠르기), 물살이 읽히는지, 갈대에 걸리는 게 답답하지 않은지, 말뚝이 멀리서 보이는지.",
         scenario: Scenario::Ch2Ferry(Some('4')),
         prep: Some(prep_c2_water_pond),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "확인: 셋이 탄 나룻배",
+        desc: "둑 위에 오른 기록(`weir` 끝 — 콩이가 동행)으로 나루 기슭(`4`)에서(0494). 선착 끝 나룻배에 오르면 Naïl이 가운데에서 장대를 쥐고, 포포는 뱃머리에, 콩이는 고물에 앉는다. 확인: 셋 다 배 안에 앉아 보이는지(발이 배 밑·배 밖 물 위로 나오지 않는다), 왼쪽·오른쪽으로 돌 때 자리가 튀지 않는지, 멎어 일렁일 때도 같은지.",
+        scenario: Scenario::Ch2Ferry(Some('4')),
+        prep: Some(prep_c2_water_climbed),
     },
     Entry {
         cat: Cat::Ch2,

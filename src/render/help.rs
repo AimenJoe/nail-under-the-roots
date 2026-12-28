@@ -2329,7 +2329,15 @@ fn pic_boat(c: PicCtx) {
         );
     }
     if ph < go + 0.3 {
-        nail(art, 0, 0, boat + vec2(-2.0, 1.0), false);
+        // 탄 자리와 앞 뱃전은 게임과 같다(0494 — 발이 배 밑으로 나오지 않게).
+        let (sx, sy) = t::BOAT_SEATS[0];
+        nail(art, 0, 0, boat + vec2(sx, sy), false);
+        crate::art::draw_water_art_rows(
+            crate::art::WATER_BOAT,
+            boat + vec2(0.0, 7.0),
+            false,
+            t::BOAT_FRONT_ROW,
+        );
     } else {
         let walk = ((ph - go - 0.3) / 0.8).min(1.0);
         let at = vec2(shore + 8.0 + walk * 18.0, y - 6.0);

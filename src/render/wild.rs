@@ -2524,7 +2524,7 @@ pub(super) fn draw_boat_front(w: &World, at: Vec2) {
         crate::art::WATER_BOAT,
         boat_feet(w, p, at),
         p.face_left,
-        38.0,
+        t::BOAT_FRONT_ROW,
     );
 }
 
@@ -2554,7 +2554,8 @@ pub(super) fn draw_pilot_boat(w: &World, alpha: f32) {
     if !crate::art::draw_water_art(crate::art::WATER_BOAT, feet, p.face_left, WHITE) {
         draw_dry_boat(at);
     }
-    // 장대(타고 있을 때): 탄 이 손에서 고물 쪽 물로 비스듬히.
+    // 장대(타고 있을 때): 탄 이 손에서 고물 쪽 물로 비스듬히. 탄 이·앞 뱃전 뒤에 그려 거의 가린다(1.1.0과 같다 — 보이게
+    // 앞에 그려 보니 뱃몸과 같은 빛이라 안 읽히고 머리 위로 솟은 끝은 더듬이 같았다, 0494 "하지 않은 것").
     if w.aboard {
         let (stand, _) = crate::wild::Pilot::seat(at, p.face_left);
         let back = if p.face_left { 1.0 } else { -1.0 };

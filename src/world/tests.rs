@@ -6750,6 +6750,70 @@ fn the_fish_school_leads_the_boat_to_the_hidden_pond() {
     assert_eq!(count(&w, AdvEvent::FishFound), 0, "찾은 뒤엔 그만");
 }
 
+/// 셋이 탄 나룻배(0494): 모는 이·포포·동행(콩이)이 배의 세 자리(`Pilot::seats`)에 앉고, 배가 돌면 자리도 뒤집힌다 —
+/// 동행의 자리가 따로 셈해져 뱃몸 밖으로 나가 있던 것을 한 표로 모았다.
+#[test]
+fn three_aboard_sit_at_the_boat_seats() {
+    use crate::wild::Pilot;
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam", "ferry", "weir"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.enemies.clear();
+    w.tick(&Actions::default());
+    assert_eq!(
+        w.companion.as_ref().map(|c| c.who),
+        Some(Who::Kongi),
+        "둑 위에 오른 뒤엔 콩이가 동행"
+    );
+    let boat = w.pilot.expect("나루의 밤 뒤엔 배").pos;
+    w.player.pos = boat;
+    w.use_boat();
+    assert!(w.aboard);
+    let sit = |w: &World, left: bool| {
+        let b = w.pilot.unwrap();
+        assert_eq!(b.face_left, left);
+        let s = Pilot::seats(b.pos, left);
+        assert!(
+            w.player.pos.distance(s[0]) < 0.01,
+            "모는 이 {}",
+            w.player.pos
+        );
+        let n = w.npc.as_ref().unwrap().pos;
+        assert!(n.distance(s[1]) < 1.0, "포포는 뱃머리 자리 {n} {}", s[1]);
+        let c = w.companion.as_ref().unwrap().pos;
+        assert!(c.distance(s[2]) < 0.01, "동행은 고물 자리 {c} {}", s[2]);
+        // 셋 다 배 몸(`BOAT_HALF`) 안: 배 밖 물 위에 서지 않는다.
+        for q in [w.player.pos, n, c] {
+            assert!(
+                (q.x - b.pos.x).abs() < t::BOAT_HALF.0 && (q.y - b.pos.y).abs() <= t::BOAT_HALF.1,
+                "배 안 {} (배 {})",
+                q,
+                b.pos
+            );
+        }
+    };
+    for _ in 0..60 {
+        w.tick(&Actions::default());
+    }
+    sit(&w, false);
+    let left = Actions {
+        move_dir: vec2(-1.0, 0.0),
+        ..Default::default()
+    };
+    for _ in 0..6 {
+        w.tick(&left);
+    }
+    for _ in 0..90 {
+        w.tick(&Actions::default());
+    }
+    sit(&w, true);
+}
+
 /// 물고기 떼(0449)를 진짜 배(장대 배의 몰기·갈대에 부딪힘)로 따라가면 갈대밭 미로의 숨은 못에 닿는다 — 배가 미로의
 /// 두 칸 물길을 지나는지, 떼가 기다리고 이끄는 자리들이 배로 닿는 자리인지.
 #[test]
