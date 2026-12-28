@@ -2794,6 +2794,42 @@ mod tests {
         }
     }
 
+    /// 나룻배에 탄 이들(0494): 자리마다 몸의 아랫단이 배 그림의 뱃몸 안, 앞 뱃전이 덮는 줄(`BOAT_FRONT_ROW`부터)에 든다 —
+    /// 벗어나면 발이 배 밑으로 나오거나 물 위에 선 것처럼 보인다. 1.1.0의 자리(모는 이 (-2, 1)·포포 (9, 0)·동행 (-11, 0))는
+    /// 셋 다 여기서 걸린다. 배 그림을 다시 받거나 자리를 고치면 이 시험이 먼저 본다.
+    #[test]
+    fn boat_riders_sit_inside_the_hull() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/water.png"), None).unwrap();
+        let cell = WATER_CELL as i32;
+        let solid = |x: i32, y: i32| {
+            (0..cell).contains(&x)
+                && (0..cell).contains(&y)
+                && img
+                    .get_pixel((WATER_BOAT as i32 * cell + x) as u32, y as u32)
+                    .a
+                    > 0.5
+        };
+        // 몸의 아랫단 = 자리에서 8px 아래(발끝), 다리 반 너비 4px. 배 그림은 발밑(`at + (0, 7)`)이 칸 맨 아랫줄이라
+        // 자리 (x, y)는 칸의 (24 + x, 40 + y). 멎으면 그림만 1px 오르내린다(`boat_feet`) — 그때도 든다.
+        const DROP: f32 = 8.0;
+        const HALF: i32 = 4;
+        let inside = |(x, y): (f32, f32)| {
+            (-1..=1).all(|bob| {
+                let row = (40.0 + y + DROP) as i32 - bob;
+                let col = (24.0 + x) as i32;
+                row >= crate::tuning::BOAT_FRONT_ROW as i32
+                    && (col - HALF..=col + HALF).all(|c| solid(c, row))
+            })
+        };
+        for (k, seat) in crate::tuning::BOAT_SEATS.iter().enumerate() {
+            assert!(inside(*seat), "자리 {k} {seat:?}: 몸 아랫단이 뱃몸 밖");
+        }
+        for old in [(-2.0, 1.0), (9.0, 0.0), (-11.0, 0.0)] {
+            assert!(!inside(old), "1.1.0의 자리 {old:?}는 걸려야 한다");
+        }
+    }
+
     /// 무기 시트(`gear.png`)가 표와 맞다: 칸 수 = 무기 수(`WEAPONS`), `GEAR_H`가 0인 칸은 비어 있고 나머지는 칸 아래·가운데에
     /// 앉아 키가 표 그대로다. 무기를 더하거나 그림을 다시 만들어 어긋나면 여기서 걸린다.
     #[test]

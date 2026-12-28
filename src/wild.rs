@@ -3410,8 +3410,10 @@ impl Pilot {
         let want = dir.clamp_length_max(1.0) * t::BOAT_SPEED;
         let k = (t::BOAT_GRIP * dt).min(1.0);
         self.vel += (want - self.vel) * k;
-        if self.vel.x.abs() > 4.0 {
-            self.face_left = self.vel.x < 0.0;
+        // 뱃머리는 모는 쪽을 본다(0494). 빠르기로 정하던 때는, 손을 놓고 미끄러지다 기슭에 되튀면 배가 돌아앉았다
+        // (탄 이들도 자리를 바꿔 앉는다).
+        if dir.x.abs() > 0.2 {
+            self.face_left = dir.x < 0.0;
         }
         let step = (self.vel + pond.flow_at(self.pos) * t::BOAT_CURRENT) * dt;
         let mut bumped = false;
@@ -3439,10 +3441,17 @@ impl Pilot {
         self.vel = Vec2::ZERO;
     }
 
-    /// 탄 이가 서는 자리(배 바닥 한가운데 — 돌아도 자리가 튀지 않게)·곁에 앉는 이(뱃머리 쪽).
-    pub fn seat(at: Vec2, face_left: bool) -> (Vec2, Vec2) {
+    /// 탄 이들의 자리(0494): 모는 이(배 바닥 한가운데 — 돌아도 자리가 덜 튀게) · 뱃머리의 포포 · 고물의 동행.
+    /// 수치는 `tuning::BOAT_SEATS` — 배 그림 안쪽에 든다.
+    pub fn seats(at: Vec2, face_left: bool) -> [Vec2; 3] {
         let s = if face_left { -1.0 } else { 1.0 };
-        (at + vec2(-s * 2.0, 1.0), at + vec2(s * 9.0, 0.0))
+        t::BOAT_SEATS.map(|(x, y)| at + vec2(s * x, y))
+    }
+
+    /// 탄 이가 서는 자리 · 곁에 앉는 이(뱃머리 쪽).
+    pub fn seat(at: Vec2, face_left: bool) -> (Vec2, Vec2) {
+        let [stand, mate, _] = Pilot::seats(at, face_left);
+        (stand, mate)
     }
 
     /// 댈 곳에 닿았나: 배 한가운데가 그 자리 `DOCK_REACH` 안.
@@ -4257,6 +4266,47 @@ mod tests {
             p.steer(Vec2::ZERO, &pond, dt);
         }
         assert!(p.vel.length() < 1.0, "곧 선다");
+    }
+
+    /// 뱃머리는 모는 쪽을 본다(0494): 손을 놓고 미끄러지다 기슭에 되튀어도 배가 돌아앉지 않는다 — 빠르기로 정하던 때는
+    /// 되튄 틱부터 반대쪽을 봤다(탄 이들도 자리를 바꿔 앉았다). 반대쪽으로 몰면 그때 돈다.
+    #[test]
+    fn pilot_keeps_its_heading_when_it_bounces_off_the_bank() {
+        let rows = ["########", "#::::::#", "#::::::#", "#::::::#", "########"];
+        let pond = Pond::parse(&rows);
+        let dt = 1.0 / 60.0;
+        assert!(!Pilot::at(Vec2::ZERO).face_left, "처음엔 오른쪽");
+        // 왼쪽으로 몰다 서쪽 기슭 바로 앞에서 손을 놓는다 — 미끄러지다 부딪혀 되튄다(댈 곳에 다가가며 흔히 이런다).
+        let mut p = Pilot::at(crate::map::cell_center(5, 2));
+        let bank = TILE + t::BOAT_HALF.0;
+        while p.pos.x > bank + 5.0 {
+            p.steer(vec2(-1.0, 0.0), &pond, dt);
+        }
+        assert!(
+            p.face_left && p.vel.x < -t::BOAT_BUMP,
+            "왼쪽으로 달린다 {}",
+            p.vel
+        );
+        let mut bounced = false;
+        for _ in 0..180 {
+            p.steer(Vec2::ZERO, &pond, dt);
+            bounced |= p.vel.x > 4.0;
+            assert!(p.face_left, "되튀어도 뱃머리는 그대로 {}", p.vel);
+        }
+        assert!(bounced, "기슭에 되튀었다(이 시험이 보려는 순간)");
+        // 위아래로만 몰아도 뱃머리는 그대로, 오른쪽으로 몰면 돈다.
+        p.steer(vec2(0.0, 1.0), &pond, dt);
+        assert!(p.face_left);
+        p.steer(vec2(1.0, 0.0), &pond, dt);
+        assert!(!p.face_left, "모는 쪽으로 돈다");
+        // 자리 셋은 뱃머리를 따라 좌우로 뒤집힌다.
+        let (r, l) = (
+            Pilot::seats(Vec2::ZERO, false),
+            Pilot::seats(Vec2::ZERO, true),
+        );
+        for k in 0..3 {
+            assert_eq!((r[k].x, r[k].y), (-l[k].x, l[k].y), "자리 {k}");
+        }
     }
 
     /// 배는 물 칸으로만: 땅·얕은 물·갈대에 몸이 걸리면 그 축은 멈춘다(되튄다), 물살은 민다.
