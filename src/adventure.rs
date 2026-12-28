@@ -791,24 +791,12 @@ impl World {
         if self.adv.place == Place::Wild {
             let p = self.player.pos;
             let near = |q: Vec2| q.distance(p) < t::INTERACT_RADIUS;
-            // 지키는 동안(S4)은 말을 걸지 않는다(0411) — 지킬 것 곁의 수수(연결 자리·오르는 바구니)를 치려다 말이 열렸다.
-            let guarding = self.guard.as_ref().is_some_and(|g| g.live());
             // 새 사람들의 등불(0472): 그 사람보다 등불이 가까울 때만.
-            if let Some(i) = self.lamp_near().filter(|_| !guarding) {
+            if let Some(i) = self.lamp_near().filter(|_| !self.guarding()) {
                 return Some(Interact::Lamp(i));
             }
-            if let Some((who, _)) = self
-                .folk_here()
-                .into_iter()
-                .find(|(_, q)| near(*q) && !guarding)
-            {
+            if let Some((who, _, _)) = self.meet_near() {
                 return Some(Interact::Meet(who));
-            }
-            if self.keeper_calm_at().is_some_and(near) {
-                return Some(Interact::Meet(crate::lore::Folk::Dudu));
-            }
-            if self.tori_calm_at().is_some_and(near) {
-                return Some(Interact::Meet(crate::lore::Folk::Tori));
             }
             // 싸움 중에는 읽지 않는다(0390): 포포가 다 만질 때까지 손이 묶인다.
             if self.reading.is_none_or(|r| r.told) && !self.threatened() {
@@ -895,6 +883,34 @@ impl World {
         None
     }
 
+    /// 지키는 동안(S4)인가: 그동안은 말을 걸지 않는다(0411) — 지킬 것 곁의 수수(연결 자리·오르는 바구니)를 치려다 말이 열렸다.
+    fn guarding(&self) -> bool {
+        self.guard.as_ref().is_some_and(|g| g.live())
+    }
+
+    /// 곁에서 말을 걸 들판 사람(0342): 닿는 거리 안에서 **가장 가까운** 이 — 누구 · 선 자리 · 말풍선을 띄울 높이.
+    /// 전엔 `folk_here`의 차례로 먼저 닿는 이를 골라, 둘이 가까이 선 자리(고개 밑 야영의 까치 내외)에서 모리 앞에 서도
+    /// 마리가 열렸다(0493). 마을의 이웃 고르기(0404)와 같은 규칙. 말풍선(`interact_anchor`)도 이 한 곳을 본다.
+    /// 풀린 주인(외나무의 두두 · 참나무의 토리)도 같은 줄에 선다 — 그 둘은 지키는 동안에도 말을 건다(전과 같다).
+    fn meet_near(&self) -> Option<(crate::lore::Folk, Vec2, f32)> {
+        use crate::lore::Folk;
+        let p = self.player.pos;
+        let mut all: Vec<(Folk, Vec2, f32)> = Vec::new();
+        if !self.guarding() {
+            all.extend(self.folk_here().into_iter().map(|(who, q)| (who, q, 18.0)));
+        }
+        if let Some(q) = self.keeper_calm_at() {
+            all.push((Folk::Dudu, q, 40.0));
+        }
+        // 토리(0424): 말 거는 자리는 밑동 앞, 말풍선은 가지 위의 몸 머리 위.
+        if let Some(q) = self.tori_calm_at() {
+            all.push((Folk::Tori, q, t::TORI_TALK_BELOW + 14.0));
+        }
+        all.into_iter()
+            .filter(|(_, q, _)| q.distance(p) < t::INTERACT_RADIUS)
+            .min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)))
+    }
+
     /// 곁에 있는 닫힌 보물 상자(방 소품 번호).
     fn chest_near(&self) -> Option<usize> {
         let p = self.player.pos;
@@ -966,15 +982,9 @@ impl World {
         for n in &self.neighbors {
             consider(n.pos, if n.who == Who::Bori { 26.0 } else { 16.0 });
         }
-        for (_, q) in self.folk_here() {
-            consider(q, 18.0);
-        }
-        if let Some(q) = self.keeper_calm_at() {
-            consider(q, 40.0);
-        }
-        // 토리(0424): 말 거는 자리는 밑동 앞, 말풍선은 가지 위의 몸 머리 위.
-        if let Some(q) = self.tori_calm_at() {
-            consider(q, t::TORI_TALK_BELOW + 14.0);
+        // 들판 사람은 버튼이 잡는 그 사람 하나만(`meet_near` — 끝의 `own` 갈래가 그 머리 위로 굳힌다, 0493).
+        if let Some((_, q, up)) = self.meet_near() {
+            consider(q, up);
         }
         for (_, q) in self.reads_here() {
             consider(q, 8.0);
@@ -1041,6 +1051,8 @@ impl World {
                 .map(|q| q - vec2(0.0, 18.0)),
             Interact::Lamp(_) => self.road_lamp().map(|(_, q, _)| q - vec2(0.0, 24.0)),
             Interact::BoatCall(_) => self.boat_call_near().map(|(_, q)| q - vec2(0.0, 14.0)),
+            // 말을 걸 사람: 읽을 것·자리가 더 가까워도 말풍선은 열릴 그 사람 머리 위에(0493).
+            Interact::Meet(_) => self.meet_near().map(|(_, q, up)| q - vec2(0.0, up)),
             _ => None,
         };
         own.or(best.map(|b| b.1))

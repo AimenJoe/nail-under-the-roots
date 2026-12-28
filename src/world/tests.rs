@@ -6093,6 +6093,61 @@ fn gathered_folk_stand_round_the_camp_then_by_the_posts() {
     }
 }
 
+/// 사람마다 자기 앞에서 자기가 열린다(0493, QA): 고개 밑 야영에서 모리 앞에 서도 마리와 말이 열렸다 — `folk_here`의 차례로
+/// 먼저 닿는 이를 골라서. 이제 닿는 거리 안에서 가장 가까운 이가 열리고, 말풍선도 그 사람 머리 위에 뜬다.
+/// 모인 여덟(오르막의 야영 둘레)과 말뚝 곁 넷(바람 고개) 모두, 네 쪽 어디에 서든.
+#[test]
+fn each_of_the_folk_opens_from_right_in_front_of_them() {
+    use crate::adventure::Interact;
+    use crate::lore::Lore;
+    use crate::ventures::Stage;
+    let p = gather_profile(Stage::Doing);
+    let mut camp = World::wild(crate::wild::CLIMB, Some('6'));
+    camp.adv.lore = Lore::of(&p);
+    let mut pass = World::wild(crate::wild::PASS, Some('1'));
+    pass.adv.lore = Lore::of(&p);
+    for (w, want) in [(&mut camp, 8), (&mut pass, 4)] {
+        let folk = w.folk_here();
+        assert_eq!(folk.len(), want, "{folk:?}");
+        // 한 사람 곁(`STEP`)에 서면 다른 사람도 닿는 거리에 드는 자리가 있어야 이 시험이 뜻이 있다(차례로 고르면 틀리는 자리):
+        // 야영의 까치 내외는 16px, 말뚝 곁의 내외는 22px 떨어져 선다.
+        const STEP: f32 = 6.0;
+        assert!(
+            folk.iter().enumerate().any(|(i, (_, q))| folk[i + 1..]
+                .iter()
+                .any(|(_, r)| q.distance(*r) < t::INTERACT_RADIUS + STEP)),
+            "가까이 선 둘이 없다"
+        );
+        for (who, q) in &folk {
+            let mut stood = 0;
+            for off in [
+                vec2(0.0, STEP),
+                vec2(0.0, -STEP),
+                vec2(STEP, 0.0),
+                vec2(-STEP, 0.0),
+            ] {
+                w.player.pos = *q + off;
+                // 야영 물건이 더 가까이 잡히는 쪽은 그 물건이 먼저다(0356) — 그 쪽은 건너뛴다.
+                if matches!(w.interactable(), Some(Interact::Camp(..))) {
+                    continue;
+                }
+                stood += 1;
+                assert_eq!(
+                    w.interactable(),
+                    Some(Interact::Meet(*who)),
+                    "{who:?} 곁({off:?})에서 다른 것이 열린다"
+                );
+                assert_eq!(
+                    w.interact_anchor(),
+                    Some(*q - vec2(0.0, 18.0)),
+                    "{who:?}: 말풍선이 열릴 사람 머리 위가 아니다"
+                );
+            }
+            assert!(stood >= 2, "{who:?} 곁에 설 자리가 없다");
+        }
+    }
+}
+
 /// 말뚝 곁 넷(0436 → 0438, QA): `gather` 하는 중에 바람 고개에 들어서면 첫 화면부터 서 있다 — 들어선 틱의 `Fact::Pass`를
 /// 기다리지 않는다(밝아진 뒤 0.3초 늦게 튀어나왔다). 모이기 전이면 없다.
 #[test]
