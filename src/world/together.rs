@@ -400,8 +400,8 @@ impl World {
         if self.aboard {
             // 나룻배(0367): 동행은 배에 같이 탄다 — 고물 쪽에 앉는다(콩이는 물에 들어가지 않는다).
             if let Some(b) = self.pilot {
-                c.pos = crate::wild::Pilot::seats(b.pos, b.face_left)[2];
-                c.prev_pos = crate::wild::Pilot::seats(b.prev, b.face_left)[2];
+                c.pos = crate::wild::Pilot::seats(b.pos, b.face_left, true)[2];
+                c.prev_pos = crate::wild::Pilot::seats(b.prev, b.face_left, true)[2];
                 c.face_left = b.face_left;
             }
             c.kick = None;

@@ -1175,12 +1175,13 @@ impl World {
         }
         let pp = self.player.pos;
         let sights = self.sights();
+        let crew = self.boat_crew();
         let Some(n) = self.npc.as_mut() else { return };
         // 나룻배(T5, 0367): 포포는 뱃머리 쪽에 앉아 함께 간다.
         if self.aboard {
             if let Some(p) = self.pilot {
                 // 배가 돌면 뱃머리 쪽으로 옮겨 앉는다 — 배에 붙은 자리(배 기준)를 서서히 옮긴다(튀지 않게).
-                let want = wild::Pilot::seat(Vec2::ZERO, p.face_left).1;
+                let want = wild::Pilot::seat(Vec2::ZERO, p.face_left, crew).1;
                 let off = n.pos - p.prev;
                 let off = if off.length() > 24.0 {
                     want
@@ -1871,14 +1872,20 @@ impl World {
         true
     }
 
+    /// 배에 동행이 같이 탔나(0496): 셋이면 모는 이가 가운데로 당겨 앉는다(`Pilot::seats`).
+    pub fn boat_crew(&self) -> bool {
+        self.companion.is_some()
+    }
+
     /// 탄 이를 배에 붙인다(`tick_player`가 플레이어를 움직인 뒤): 장대를 쥐고 선 자리, 틱 사이는 배와 함께 잇는다.
     pub(super) fn pin_aboard(&mut self) {
         if !self.aboard {
             return;
         }
         let Some(p) = self.pilot else { return };
-        let (stand, _) = wild::Pilot::seat(p.pos, p.face_left);
-        let (was, _) = wild::Pilot::seat(p.prev, p.face_left);
+        let crew = self.boat_crew();
+        let (stand, _) = wild::Pilot::seat(p.pos, p.face_left, crew);
+        let (was, _) = wild::Pilot::seat(p.prev, p.face_left, crew);
         self.player.pos = stand;
         self.player.prev_pos = was;
         self.player.face_left = p.face_left;

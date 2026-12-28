@@ -16,7 +16,7 @@
 | 5 | 일러스트 `water_gate` — 물문 앞의 수달과 비버(맺음 장면) | `sheets/daru.png`·`sheets/miru.png`·`sheets/kongi.png`·`sprites/kits_v1.png` | `illust/water_gate.png` | `ai_illust.py` `AI_SCENES` |
 | 7 | 수달 아이 시트(1×3) · 선반의 조개 하나 — 고르는 일 ① 조개 목걸이(0448) | `sheets/miru.png`·`sprites/ref/ref_redo_style.png` / `sprites/ref/ref_hub_style.png` | `sprites/otter_kid_v1.png`·`sprites/ending_small_shell_v1.png` | `neighbors_ai.py` 한 줄 · 선반 작은 것 변환기 표 한 칸 |
 | 8 | 선반의 물고기 비늘 하나 — 고르는 일 ② 숨은 못의 물고기 떼(0449) | `sprites/ref/ref_hub_style.png` | `sprites/ending_small_scale_v1.png` | 선반 작은 것 변환기 표 한 칸 |
-| 9 | 배에 탄 모습 한 장(빈 긴 배 · 앉은 Naïl · 앉은 포포) | `sheets/nail_v2.png` · `sheets/popo.png` · 지금 게임의 나룻배(9-1) | `sprites/boat_riders_v1.png`·`sprites/boat_riders_together_v1.png` — **받음(2026-12-28)** | 못의 나룻배(0494)의 배와 탄 이를 바꾼다 — 아직 붙이지 않음 |
+| 9 | 배에 탄 모습 한 장(빈 긴 배 · 앉은 Naïl · 앉은 포포) | `sheets/nail_v2.png` · `sheets/popo.png` · 지금 게임의 나룻배(9-1) | `sprites/boat_riders_v1.png`·`sprites/boat_riders_together_v1.png` — **받음(2026-12-28)** | 못의 나룻배(0494)의 배와 탄 이를 바꾼다 — **붙임(2026-12-28, 0496)**: `tools/art/boat_ai.py` → `assets/art/boat.png`(배는 가로만 1.2배, 앉은 둘은 서 있는 그림과 머리 너비가 같게). `_together_`는 본보기라 변환하지 않는다 |
 | — | 콩이 동행 걷기 | 없음 — 지금 `kongi.png` 걷기 넷을 쓴다 | | |
 
 타일(둑·선착·물목·수위 두 장)은 먼저 팩(Sunnyside 물가)과 코드로 짜 보고, 모자라면 그때 목록을 낸다.

@@ -33,7 +33,9 @@ INK = (23, 19, 15, 255)
 EN_SHOTS = ROOT / "docs" / "epic" / "shots"
 CAROUSEL = ["meadow", "hall", "boss", "village", "water", "doto",
             # 2026-12-28(v1.1.0 뒤): 뿌리 문 너머 들판의 열 장 — 걷기·함께 치기·주인 싸움·마을·지키기(찍은 줄·칸은 docs/epic/store-text.md).
-            "hill", "together", "stork", "beaver", "canopy", "magpies", "lift", "garden", "ridge", "warden"]
+            "hill", "together", "stork", "beaver", "canopy", "magpies", "lift", "garden", "ridge", "warden",
+            # 2026-12-28(0496): 못의 나룻배 — 긴 배에 앉은 둘.
+            "pond"]
 
 
 def text_layer(text: str, px: int, color, outline=INK, bold: bool = True) -> Image.Image:

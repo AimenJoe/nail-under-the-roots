@@ -1654,7 +1654,10 @@ fn ferry_pond_boat_boards_sails_and_lands() {
     }
     let p1 = w.pilot.unwrap();
     assert!(p1.pos.x > home.at.x + 60.0, "배가 간다 {}", p1.pos);
-    assert!(w.player.pos.distance(p1.pos) < 6.0, "탄 이는 배 위");
+    // 둘이 탔으니 모는 이는 고물 쪽 자리(0496).
+    let seat = crate::wild::Pilot::seat(p1.pos, p1.face_left, false).0;
+    assert!(w.player.pos.distance(seat) < 0.01, "탄 이는 배 위");
+    assert!((w.player.pos.x - p1.pos.x).abs() < t::BOAT_HALF.0);
     assert!(
         w.npc.as_ref().unwrap().pos.distance(p1.pos) < 14.0,
         "포포도 배 위"
@@ -6777,7 +6780,7 @@ fn three_aboard_sit_at_the_boat_seats() {
     let sit = |w: &World, left: bool| {
         let b = w.pilot.unwrap();
         assert_eq!(b.face_left, left);
-        let s = Pilot::seats(b.pos, left);
+        let s = Pilot::seats(b.pos, left, true);
         assert!(
             w.player.pos.distance(s[0]) < 0.01,
             "모는 이 {}",
@@ -6899,6 +6902,7 @@ fn the_fish_are_noticed_from_the_middle_of_the_boat() {
     w.player.pos = w.pilot.unwrap().pos;
     w.use_boat();
     assert!(w.aboard, "배에 오른다");
+    let from = w.pilot.unwrap().pos;
     let mut near = f32::MAX;
     for _ in 0..60 * 20 {
         w.tick(&Actions {
@@ -6914,6 +6918,13 @@ fn the_fish_are_noticed_from_the_middle_of_the_boat() {
         seen(&w),
         "동쪽으로만 몰아도 알아본다: 가장 가까울 때 {near:.1}px, 문턱 {}",
         t::FISH_NOTICE_R
+    );
+    // 밀자마자는 아니다(0496): 선착을 떠나 좀 저어 나간 뒤에 — 배에서 내리는 말풍선(`DOCK_REACH`)이 걷힌 다음.
+    let went = w.pilot.unwrap().pos.distance(from);
+    assert!(
+        went >= 20.0,
+        "장면은 {went:.1}px 저어 나간 뒤에(선착에서 떼까지 {:.1}px)",
+        school.distance(from)
     );
 }
 
