@@ -183,6 +183,29 @@ pub fn is_deep(c: char) -> bool {
     matches!(c, DEEP_MARK | DOCK_MARK | REED_MARK | FLOW_EAST | FLOW_WEST)
 }
 
+/// 얹힌 배(`BOAT_MARK`)를 그릴 자리: 글자 칸의 동쪽·서쪽 옆 칸이 깊은 물이면 그쪽으로 `BOAT_MOOR_SHIFT` 내어 놓는다
+/// (선착 끝의 배 — 뱃머리가 물에 나가 있다). 물이 곁에 없으면(마른 개울 가·둑 밑) 칸 한가운데 그대로.
+/// 그림만 옮긴다: 배에 오르는 자리(`World::boat_at`)는 글자 칸 그대로.
+pub fn moored_boat_at(rows: &[&str], at: Vec2) -> Vec2 {
+    let (cx, cy) = (
+        (at.x / crate::map::TILE).floor() as i32,
+        (at.y / crate::map::TILE).floor() as i32,
+    );
+    let deep = |dx: i32| {
+        usize::try_from(cy)
+            .ok()
+            .and_then(|y| rows.get(y))
+            .and_then(|r| usize::try_from(cx + dx).ok().and_then(|x| r.chars().nth(x)))
+            .is_some_and(is_deep)
+    };
+    let lean = match (deep(1), deep(-1)) {
+        (true, false) => 1.0,
+        (false, true) => -1.0,
+        _ => 0.0,
+    };
+    at + vec2(lean * crate::tuning::BOAT_MOOR_SHIFT, 0.0)
+}
+
 /// 깊은 물 칸 전부(칸 가운데, `is_deep` — 0368 굽기가 더 어둡게 그린다).
 pub fn deep_cells(rows: &[&str]) -> Vec<Vec2> {
     rows.iter()
@@ -4248,6 +4271,40 @@ mod tests {
             "차는 묶음은 물결이 끝나면 막는다: {f}"
         );
         assert!(s2.basins[0].full && s2.basins[0].level() == 1.0);
+    }
+
+    /// 선착 끝에 얹힌 배는 물 쪽으로 내어 그린다 — 긴 배의 고물이 선착 끝 풀밭을 덮지 않게. 물이 곁에 없는 배는 그대로.
+    #[test]
+    fn the_moored_boat_leans_out_over_the_water() {
+        let marks = |r: usize| {
+            let rows = REGIONS[r].rows;
+            cells_of(rows, BOAT_MARK)
+                .into_iter()
+                .map(|at| (at, moored_boat_at(rows, at)))
+                .collect::<Vec<_>>()
+        };
+        let pier = marks(FERRY);
+        assert_eq!(pier.len(), 1, "나루의 선착 끝에 배가 하나");
+        let (at, drawn) = pier[0];
+        assert_eq!(
+            drawn,
+            at + vec2(t::BOAT_MOOR_SHIFT, 0.0),
+            "선착은 서쪽에서 뻗어 나온다"
+        );
+        // 고물(그림의 왼쪽 끝)이 선착 끝 칸의 서쪽 옆 칸을 반 넘게 덮지 않는다.
+        // 배 그림은 몸(`BOAT_HALF`)보다 양끝이 6px씩 길다(`art::tests::boat_cells_fit`).
+        let stern = drawn.x - (t::BOAT_HALF.0 + 6.0);
+        let west = at.x - crate::map::TILE / 2.0;
+        assert!(west - stern <= crate::map::TILE * 0.75, "{}", west - stern);
+        // 물이 곁에 없는 배(마른 개울 가·둑 밑)는 제자리.
+        let mut dry = 0;
+        for r in (0..REGIONS.len()).filter(|r| *r != FERRY) {
+            for (at, drawn) in marks(r) {
+                assert_eq!(at, drawn, "지역 {r}");
+                dry += 1;
+            }
+        }
+        assert!(dry >= 1);
     }
 
     /// 나룻배(T5, 0367): 누른 쪽으로 붙되 걷기의 0.8배를 넘지 않고, 손을 떼면 미끄러지다 선다.
