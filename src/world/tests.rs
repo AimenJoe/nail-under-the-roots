@@ -1082,9 +1082,17 @@ fn kongi_roll_slam_hurts_what_stands_around_and_a_plain_uncurl_does_not() {
     w.enemies.push(Enemy::new(Kind::FieldMouse, near));
     w.enemies.push(Enemy::new(Kind::FieldMouse, far));
     let hp = w.enemies[0].hp;
+    let sp = w.player.sp;
     w.step(&Actions::default());
     assert_eq!(w.player.state, player::State::Free);
     assert_eq!(w.enemies[0].hp, hp - t::CURL_SLAM_DAMAGE, "곁의 적");
+    // 맞힌 적 하나만큼 특기 게이지가 찬다 — 필살기 타격과 같은 통(`gain_special_sp`, 0267).
+    assert!(
+        (w.player.sp - sp - t::SPECIAL_SP_PER_HIT).abs() < 1e-4,
+        "게이지 {} → {}",
+        sp,
+        w.player.sp
+    );
     assert!(w.enemies[0].vel.x > 0.0, "바깥으로 밀린다");
     assert_eq!(w.enemies[1].hp, hp, "둘레 밖");
 

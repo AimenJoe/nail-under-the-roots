@@ -2463,6 +2463,48 @@ mod tests {
         assert!(matches!(g.state, State::Stunned { .. }) && !g.guarding());
     }
 
+    /// 둘레를 치는 타(`Stomp` — 콩이의 굴러 와 펴기 0491·재주의 센 밀기, 모모의 밟기)는 등딱지에도 풍뎅이의 앞 껍질에도
+    /// 튕기지 않는다: 버티는 등딱지는 맞고 열리고, 풍뎅이는 앞에서 맞아도 다친다(뒤집히지는 않는다).
+    #[test]
+    fn stomp_is_not_deflected_by_a_shell_or_a_beetle_front() {
+        let at = vec2(100.0, 100.0);
+        let slam = strike(StrikeKind::Stomp, at, t::CURL_SLAM_DAMAGE);
+        let mut g = Enemy::new(Kind::Kongi, at);
+        g.state = State::Guard { time: 0.2 };
+        assert!(g.guarding());
+        let hp = g.hp;
+        let r = g.receive(&slam, at + vec2(12.0, 0.0), vec2(-1.0, 0.0));
+        assert!(
+            matches!(
+                r,
+                Struck::Hit {
+                    broke_guard: true,
+                    ..
+                }
+            ),
+            "{r:?}"
+        );
+        assert_eq!(g.hp, hp - t::CURL_SLAM_DAMAGE);
+        assert!(!g.guarding(), "등딱지가 열린다");
+
+        let mut b = Enemy::new(Kind::Beetle, at);
+        b.facing = vec2(1.0, 0.0);
+        let hp = b.hp;
+        let r = b.receive(&slam, at + vec2(12.0, 0.0), vec2(-1.0, 0.0));
+        assert!(
+            matches!(
+                r,
+                Struck::Hit {
+                    broke_guard: false,
+                    ..
+                }
+            ),
+            "{r:?}"
+        );
+        assert_eq!(b.hp, hp - t::CURL_SLAM_DAMAGE);
+        assert!(!matches!(b.state, State::Down { .. }), "뒤집지는 않는다");
+    }
+
     /// 엘리트(0147): 체력 셋 배, 예고가 짧고 덜 밀린다. 실뜨기는 그 위에 곱한다.
     #[test]
     fn elite_is_tougher_and_knots_stack() {

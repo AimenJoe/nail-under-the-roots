@@ -136,7 +136,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     - Items: sixteen weapons and five charms, earned by play only; a third charm slot.
     - Story: new scenes and short choices, optional favors, lantern stories for five new people, 25 journal goals, five boss rematches, 10 achievements.
     - Finished regions can also be walked as Momo, Doto or Kongi. Chapter 1 saves carry over.
-    - Balance: Kongi, a playable character, now strikes nearby foes when unrolling after rolling as a ball.
+    - Balance: Kongi, a playable character, starts rolling as a ball sooner and now strikes nearby foes when unrolling after the roll.
     - No new currencies, purchases, ads, online play or data collection. All text in 11 languages.
 
 #### 1.1.0 플레이어용 패치 노트(상점 소식·패치 노트 칸)
@@ -154,7 +154,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     Side by side
     - Momo, Kongi, Susu and Doto fight at your side. Fill the hand gauge and press special to strike together.
     - Regions whose story is finished can be walked as Momo, Doto or Kongi.
-    - Kongi hits back: roll as a ball, then unroll to strike everything around.
+    - Kongi hits back: roll as a ball, then unroll to strike nearby foes. The roll also starts sooner.
 
     More to find
     - Four hidden burrows with sixteen new weapons, a charm from each region's keeper and a third charm slot.
@@ -177,7 +177,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
     나란히
     - 모모·콩이·수수·도토가 곁에서 싸웁니다. 손 칸이 차면 특기 버튼으로 함께 칩니다.
     - 이야기를 다 푼 지역은 모모·도토·콩이로도 걸을 수 있습니다.
-    - 콩이는 공으로 굴러 가다 몸을 펴면 둘레의 적을 칩니다.
+    - 콩이는 공으로 굴러 가다 몸을 펴면 둘레의 적을 칩니다. 구르기도 전보다 빨리 시작됩니다.
 
     더 찾을 것
     - 숨은 굴 4곳과 새 무기 16개, 지역의 주인이 건네는 장신구, 장신구 셋째 칸.
