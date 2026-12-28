@@ -261,13 +261,15 @@ impl World {
         );
         w.player.pos = at;
         w.player.prev_pos = at;
-        w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
         w.adv.place = Place::Wild;
         w.adv.home = Place::Wild;
         w.adv.save_pos = at;
         w.adv.entrance_pos = at;
         w.adv.shown_biome = Some(r.biome);
         w.adv.region = Some(region);
+        // 포포의 자리는 지역 번호가 있어야 정한다(섬 기슭의 배 자리를 읽는다).
+        let side = w.popo_arrive_off(at);
+        w.npc = Some(Npc::standing(Who::Popo, at + side));
         // 찬 물 묶음(0370)까지 막는 자리에 — 지역 번호가 있어야 지도를 읽는다.
         w.wild_walls();
         w.vantage = crate::atlas::VANTAGES
@@ -941,11 +943,12 @@ impl World {
                 .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
         });
         next.trail.behind = behind;
+        let side = next.popo_arrive_off(at);
         if let Some(npc) = next.npc.as_mut() {
             // 포포는 곁에서 함께 건너온다 — 건너온 쪽(뒤)에서.
             npc.pos = match behind {
                 Some(b) => at + (b - at).clamp_length_max(20.0) + vec2(0.0, 4.0),
-                None => at + vec2(-24.0, 4.0),
+                None => at + side,
             };
             npc.prev_pos = npc.pos;
         }
@@ -1790,7 +1793,22 @@ impl World {
         (self.adv.region == Some(wild::FERRY))
             .then(|| self.wild_mark('3'))
             .flatten()
-            .map(|q| q + vec2(-20.0, 4.0))
+            .map(|q| q + vec2(t::BOAT_ISLE_OFF.0, t::BOAT_ISLE_OFF.1))
+    }
+
+    /// 막 들어선 자리 `at`에서 포포가 서는 곁(플레이어 기준 — 늘 서쪽 뒤). 나루 섬의 서쪽 기슭만은 그 자리에 배가 얹혀 있어
+    /// (`isle_boat_at`) 배 위에 선 것처럼 보인다 — 그때만 뭍 쪽(동쪽)에 선다.
+    fn popo_arrive_off(&self, at: Vec2) -> Vec2 {
+        let west = vec2(-24.0, 4.0);
+        let on_boat = self.isle_boat_at().is_some_and(|b| {
+            let d = at + west - b;
+            d.x.abs() < t::BOAT_HALF.0 + 12.0 && d.y.abs() < 12.0
+        });
+        if on_boat {
+            vec2(-west.x, west.y)
+        } else {
+            west
+        }
     }
 
     /// 배를 타고 갈 곳: 기록이 정한 길(`lore::boat_trip`), 아니면 구멍을 다 막아 날이 샌 섬에서 나루의 선착으로(0366 —

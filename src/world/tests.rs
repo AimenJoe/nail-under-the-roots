@@ -1582,6 +1582,21 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
     w.adv.lore = Lore::of(&p);
     w.enemies.clear();
     let boat = w.isle_boat_at().unwrap();
+    // 긴 배(0496)는 물 쪽으로 나가 있다: 배 끝이 내려선 자리(`3`)의 몸에 닿지 않고, 풀밭 끝 칸에 서서 오른다.
+    let shore = w.wild_mark('3').unwrap();
+    let r = crate::tuning::PLAYER_RADIUS;
+    assert!(
+        boat.x + crate::tuning::BOAT_HALF.0 + 6.0 <= shore.x - r,
+        "배 끝이 내려선 자리를 덮지 않는다"
+    );
+    let stand = shore + vec2(-crate::map::TILE, 0.0);
+    assert!(
+        !w.room
+            .blocked_by(Rect::new(stand.x - r, stand.y - r, r * 2.0, r * 2.0)),
+        "풀밭 끝 칸에 설 수 있다"
+    );
+    w.player.pos = stand;
+    assert!(w.boat_near().is_some(), "풀밭 끝에서 배에 닿는다");
     w.player.pos = boat + vec2(6.0, 0.0);
     assert!(w.boat_near().is_some(), "날이 새면 섬의 배에 오른다");
     w.take_boat();
@@ -1611,6 +1626,35 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
     assert!(m.boat_near().is_some());
     m.take_boat();
     assert_eq!(m.adv.way.and_then(|w| w.arrive), Some('3'));
+}
+
+/// 섬 서쪽 기슭에 내려서면(0496 붙임) 포포는 얹힌 배 위가 아니라 뭍 쪽에 선다 — 다른 자리에서는 늘 서쪽 뒤.
+#[test]
+fn popo_does_not_stand_on_the_isle_boat() {
+    let half = crate::tuning::BOAT_HALF.0 + 6.0;
+    let w = World::wild(crate::wild::FERRY, Some('3'));
+    let boat = w.isle_boat_at().unwrap();
+    let n = w.npc.as_ref().unwrap().pos;
+    assert!((n.x - boat.x).abs() > half + 6.0, "배 몸 밖에 선다");
+    assert!(n.x > w.player.pos.x, "뭍 쪽(동쪽)에");
+    assert!(
+        !w.room.blocked_by(Rect::new(n.x - 4.0, n.y - 4.0, 8.0, 8.0)),
+        "설 수 있는 칸"
+    );
+    // 배로 건너와도(떠내려가는 배 → 섬) 같다.
+    let mut d = World::wild(crate::wild::DRIFT, None);
+    d.adv.way = Some(crate::wild::Way {
+        mark: ' ',
+        to: crate::wild::Spot::Region(crate::wild::FERRY),
+        arrive: Some('3'),
+    });
+    d.take_way();
+    let n = d.npc.as_ref().unwrap().pos;
+    assert!((n.x - d.isle_boat_at().unwrap().x).abs() > half + 6.0);
+    // 선착에 내려서면 서쪽 뒤 그대로.
+    let w = World::wild(crate::wild::FERRY, Some('4'));
+    let n = w.npc.as_ref().unwrap().pos;
+    assert_eq!(n, w.player.pos + vec2(-24.0, 4.0));
 }
 
 /// 장대로 모는 나룻배(T5, 0367): 나루의 밤이 끝나면 못의 선착 곁에 배 — 타고 몰고(포포는 뱃머리에), 댈 곳에서 내린다.
