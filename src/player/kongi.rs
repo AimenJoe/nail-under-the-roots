@@ -11,6 +11,7 @@ impl Player {
         self.attack_buf = 0.0;
         self.combo_timer = 0.0;
         self.vel = Vec2::ZERO;
+        self.curl_back = false;
         self.state = State::Curl { time: 0.0 };
         self.events.push(Event::Curl);
     }
@@ -20,7 +21,10 @@ impl Player {
     pub(super) fn tick_curl(&mut self, c: &Ctx<'_>, was: f32) -> Option<Strike> {
         let time = was + c.dt;
         self.pos += c.move_dir * self.speed() * t::CURL_MOVE * c.dt;
-        let limit = if c.a.dodge_held {
+        // 덜 구르고 떼어 다시 말린 것(`curl_again`)은 톡의 남은 시간만 간다: 회피를 또 눌러도 버티기로 늘어나지 않고
+        // 다시 굴러 가지도 않는다 — 말기와 구르기를 번갈아 이어 가며 튕겨 내는 시간을 늘릴 수 없다(0492 보충).
+        let held = c.a.dodge_held && !self.curl_back;
+        let limit = if held {
             self.talents.curl_hold().max(t::CURL_TIME)
         } else {
             t::CURL_TIME
@@ -28,7 +32,7 @@ impl Player {
         let early = self.attack_buf > 0.0 && time > 0.1;
         // 쥔 채 방향을 넣고 있으면 공이 되어 굴러 간다(달리기 `State::Run`의 콩이 갈래 — 버티기는 제자리에서만).
         // 넘어가는 때는 톡 누른 말기(`CURL_TIME`)보다 이르다(`CURL_ROLL_START`, 0492) — 떼었거나 방향이 없으면 보지 않는다.
-        if c.a.dodge_held && c.move_dir != Vec2::ZERO && time >= t::CURL_ROLL_START && !early {
+        if held && c.move_dir != Vec2::ZERO && time >= t::CURL_ROLL_START && !early {
             self.state = State::Run { time: 0.0 };
             return None;
         }
@@ -37,6 +41,20 @@ impl Player {
         }
         self.state = State::Curl { time };
         None
+    }
+
+    /// 굴러 가기에 든 지 얼마 안 되어 떼었다(0492 보충): 톡 누른 말기(`CURL_TIME`)가 아직 남았으면 그만큼 다시 말려 끝낸다.
+    /// `rolled`: 굴러 간 초. 굴러 가기는 누른 지 `CURL_ROLL_START`에 시작하니 지금은 말기 시계로 `CURL_ROLL_START + rolled`.
+    /// 방향을 넣고 0.2초 넘게 눌렀다 뗀 "조금 긴 톡"은 그 자리에서 펴져, 튕겨 내는 시간이 0.42초에서 0.2초로 뚝 떨어졌다.
+    /// 넉넉히 굴렀으면(`RUN_MIN` — 굴러 와 펴기) 여기 오지 않는다. 다시 말린 뒤에는 `curl_back`이 굴러 가기를 막는다.
+    pub(super) fn curl_again(&mut self, rolled: f32) -> bool {
+        let time = t::CURL_ROLL_START + rolled;
+        if rolled >= t::RUN_MIN || time >= t::CURL_TIME {
+            return false;
+        }
+        self.curl_back = true;
+        self.state = State::Curl { time };
+        true
     }
 
     /// 몸을 편다. `held`: 정한 시간보다 더 말고 있던 초 — 그만큼 대기가 는다(등딱지 속에 숨어 지내지는 못한다).
@@ -453,7 +471,7 @@ mod tests {
         );
         assert!(p.events.contains(&Event::Shove));
 
-        // 굴러 가기에 들어서자마자 떼도(`RUN_MIN`보다 덜 굴렀다).
+        // 굴러 가기에 들어서자마자 떼도(`RUN_MIN`보다 덜 굴렀다) — 톡의 남은 시간만큼 다시 말렸다가 밀치며 편다(0492 보충).
         let mut q = kongi();
         let roll = Actions {
             dodge_held: true,
@@ -488,7 +506,8 @@ mod tests {
             move_dir: vec2(1.0, 0.0),
             ..Default::default()
         };
-        // 말고 → 공이 되어 `secs`만큼 구르고 → 뗀다. 펴는 틱의 타와 사건을 돌려준다.
+        // 말고 → 공이 되어 `secs`만큼 구르고 → 뗀다. 펴는 틱의 타와 사건을 돌려준다. 넉넉히 굴렀으면 뗀 틱에 펴고,
+        // 덜 굴렀으면 톡의 남은 시간만큼 다시 말렸다가(그동안은 튕겨 낸다) 편다(0492 보충).
         let roll_for = |p: &mut Player, secs: f32| -> (Strike, Vec<Event>) {
             p.update(&press_dodge(), &r, t::TICK_DT);
             while !matches!(p.state, State::Run { .. }) {
@@ -507,9 +526,28 @@ mod tests {
                 rolled >= t::RUN_MIN,
                 "땅이 우는 때 = 치는 때"
             );
-            let s = p
-                .update(&Actions::default(), &r, t::TICK_DT)
-                .expect("펴는 틱에 타가 나간다");
+            let mut out = p.update(&Actions::default(), &r, t::TICK_DT);
+            if rolled >= t::RUN_MIN {
+                assert!(out.is_some(), "넉넉히 굴렀으면 뗀 틱에 편다");
+            } else {
+                assert!(out.is_none(), "덜 굴렀으면 뗀 틱에는 펴지 않는다");
+                let mut back = 0.0;
+                while out.is_none() {
+                    assert!(
+                        matches!(p.state, State::Curl { .. }) && p.shell_up(),
+                        "다시 말린 동안은 튕겨 낸다 {:?}",
+                        p.state
+                    );
+                    out = p.update(&Actions::default(), &r, t::TICK_DT);
+                    back += t::TICK_DT;
+                }
+                let rest = t::CURL_TIME - t::CURL_ROLL_START - rolled;
+                assert!(
+                    (back - rest).abs() <= t::TICK_DT * 2.5,
+                    "다시 말린 시간 {back} — 톡의 남은 시간 {rest}"
+                );
+            }
+            let s = out.expect("펴는 틱에 타가 나간다");
             assert!(matches!(p.state, State::Free) && p.burrow_cd > 0.0);
             (s, p.events.clone())
         };
@@ -566,6 +604,170 @@ mod tests {
         let (s, ev) = roll_for(&mut w, t::RUN_MIN * 0.5);
         assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::TAL_PUSH_DAMAGE));
         assert!(!ev.contains(&Event::Slam));
+    }
+
+    /// "조금 긴 톡"(0492 보충): 방향을 넣고 0.2초 넘게 눌렀다 떼면 굴러 가기에 들었다 그 자리에서 펴져, 튕겨 내는 시간이
+    /// 톡의 0.42초에서 0.2초로 뚝 떨어졌다. 이제 덜 구르고 떼면 톡의 남은 시간만큼 다시 말린다 — 누른 길이를 한 틱씩 늘려도
+    /// 튕겨 내는 시간은 조금씩만 준다(한 틱에 세 틱 0.05초까지 — 전엔 한 틱에 0.23초가 떨어졌다). 넉넉히 구른(`RUN_MIN`)
+    /// 굴러 와 펴기는 그대로 뗀 틱에 둘레를 친다.
+    #[test]
+    fn a_slightly_long_tap_curls_back_for_the_rest_of_the_tap() {
+        let r = room();
+        let east = vec2(1.0, 0.0);
+        let go = Actions {
+            dodge_held: true,
+            move_dir: east,
+            ..Default::default()
+        };
+        let steer = Actions {
+            move_dir: east,
+            ..Default::default()
+        };
+        // 방향을 넣은 채 `press`틱 누르고 뗀다(방향은 그대로). (튕겨 낸 틱 수, 펴는 틱의 타, 굴러 간 틱 수)
+        let run = |press: usize| -> (usize, Strike, usize) {
+            let mut p = kongi();
+            let (mut shell, mut rolled) = (0, 0);
+            let mut out = p.update(&Actions { dodge: true, ..go }, &r, t::TICK_DT);
+            let mut n = 1;
+            while out.is_none() {
+                shell += p.shell_up() as usize;
+                rolled += matches!(p.state, State::Run { .. }) as usize;
+                assert!(n < 200, "펴지 않는다 {:?}", p.state);
+                out = p.update(if n < press { &go } else { &steer }, &r, t::TICK_DT);
+                n += 1;
+            }
+            assert!(matches!(p.state, State::Free) && p.burrow_cd > 0.0);
+            (shell, out.unwrap(), rolled)
+        };
+        let secs = |ticks: usize| ticks as f32 * t::TICK_DT;
+        let tap = run(3);
+        assert!(
+            (secs(tap.0) - t::CURL_TIME).abs() < 0.04,
+            "톡 {}",
+            secs(tap.0)
+        );
+        let mut was = tap.0;
+        for press in 1..=40 {
+            let (shell, s, rolled) = run(press);
+            assert!(
+                shell <= was && was - shell <= 3,
+                "누른 {:.3}초: 튕겨 내는 시간이 {:.3} → {:.3}초로 뛴다",
+                secs(press),
+                secs(was),
+                secs(shell)
+            );
+            was = shell;
+            if secs(rolled) >= t::RUN_MIN {
+                // 넉넉히 굴렀다: 굴러 와 펴기 — 다시 말리지 않고, 튕겨 낸 것은 굴러 가기 전까지뿐.
+                assert_eq!((s.kind, s.damage), (StrikeKind::Stomp, t::CURL_SLAM_DAMAGE));
+                assert!((secs(shell) - t::CURL_ROLL_START).abs() < 0.04);
+            } else {
+                // 덜 굴렀거나 구르지 않았다: 밀치기만 — 튕겨 낸 시간과 굴러 간 시간을 더하면 톡 하나.
+                assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0));
+                assert!(
+                    (secs(shell + rolled) - t::CURL_TIME).abs() < 0.04,
+                    "누른 {:.3}초: 말기 {:.3} + 구르기 {:.3}",
+                    secs(press),
+                    secs(shell),
+                    secs(rolled)
+                );
+            }
+        }
+        // 잰 값(결정 0492 보충 · PR 글): 누른 길이마다 튕겨 내는 시간.
+        for press in [6, 12, 15, 18, 21, 24, 30] {
+            let (shell, s, rolled) = run(press);
+            println!(
+                "누른 {:.2}초 → 튕겨 냄 {:.3}초 · 굴러 감 {:.3}초 · 펴는 타 {:?} {}",
+                secs(press),
+                secs(shell),
+                secs(rolled),
+                s.kind,
+                s.damage
+            );
+        }
+        let (shell, _, _) = run(18);
+        assert!(
+            (secs(shell) - 0.33).abs() < 0.03,
+            "0.30초 → {}",
+            secs(shell)
+        );
+    }
+
+    /// 다시 말린 동안(0492 보충) 회피를 또 눌러도 말기와 구르기를 번갈아 이어 갈 수 없다: 다시 굴러 가지 않고, 쥐어도 버티기로
+    /// 늘어나지 않고, 톡 하나의 시간에 펴져 대기가 돈다 — 튕겨 내는 시간의 합은 톡 하나를 넘지 않는다.
+    #[test]
+    fn curling_back_cannot_be_chained_into_more_rolls() {
+        let r = room();
+        let east = vec2(1.0, 0.0);
+        let go = Actions {
+            dodge_held: true,
+            move_dir: east,
+            ..Default::default()
+        };
+        let press = Actions { dodge: true, ..go };
+        let steer = Actions {
+            move_dir: east,
+            ..Default::default()
+        };
+        // 다시 말린 뒤의 손: 계속 쥐기 · 틱마다 새로 누르기 · 두 틱 쥐고 한 틱 떼기를 되풀이.
+        for h in 0..3 {
+            let mut p = kongi();
+            p.update(&press, &r, t::TICK_DT);
+            while !matches!(p.state, State::Run { .. }) {
+                p.update(&go, &r, t::TICK_DT);
+            }
+            let mut shell = (t::CURL_ROLL_START / t::TICK_DT).round() as usize;
+            // 굴러 가기에 든 다음 틱에 뗀다 → 다시 말린다.
+            assert!(p.update(&steer, &r, t::TICK_DT).is_none());
+            assert!(matches!(p.state, State::Curl { .. }), "{:?}", p.state);
+            let mut out = None;
+            let mut k = 0;
+            while out.is_none() {
+                assert!(
+                    matches!(p.state, State::Curl { .. }),
+                    "손 {h}: 다시 굴러 간다 {:?}",
+                    p.state
+                );
+                shell += 1;
+                let act = match h {
+                    0 => &go,
+                    1 => &press,
+                    _ if k % 3 == 2 => &steer,
+                    _ => &press,
+                };
+                out = p.update(act, &r, t::TICK_DT);
+                k += 1;
+                assert!(k < 60, "손 {h}: 버티기로 늘어난다");
+            }
+            let s = out.unwrap();
+            assert_eq!((s.kind, s.damage), (StrikeKind::Shove, 0), "손 {h}");
+            assert!(matches!(p.state, State::Free) && p.burrow_cd > 0.0);
+            assert!(
+                shell as f32 * t::TICK_DT <= t::CURL_TIME + t::TICK_DT,
+                "손 {h}: 튕겨 낸 시간 {}",
+                shell as f32 * t::TICK_DT
+            );
+            // 펴진 뒤에는 대기 — 바로 또 눌러도 말리지 않는다.
+            for _ in 0..6 {
+                p.update(&press, &r, t::TICK_DT);
+                assert!(!p.shell_up(), "손 {h}: 대기 중에 다시 말린다");
+            }
+            // 대기가 돌고 새로 말면 여느 때처럼 굴러 간다(막힘이 남지 않는다).
+            for _ in 0..600 {
+                p.update(&Actions::default(), &r, t::TICK_DT);
+            }
+            p.update(&press, &r, t::TICK_DT);
+            let mut n = 0;
+            while matches!(p.state, State::Curl { .. }) && n < 60 {
+                p.update(&go, &r, t::TICK_DT);
+                n += 1;
+            }
+            assert!(
+                matches!(p.state, State::Run { .. }),
+                "손 {h}: {:?}",
+                p.state
+            );
+        }
     }
 
     /// 굴러 박기: 게이지가 차면 공으로 굴러 가며 타격을 낸다. 벽에 닿으면 되비쳐 계속 구르고(스윙 번호가 바뀌어 같은 적을 다시

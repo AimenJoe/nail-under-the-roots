@@ -61,6 +61,10 @@ impl Player {
         } else if !a.dodge_held && rolls {
             // 콩이는 멀리 뛰지 않는다: 떼면 몸을 펴고 선다 — 넉넉히 굴렀으면 펴는 자리 둘레를 치고(0491),
             // 덜 굴렀으면 제자리에서 펼 때처럼 곁을 밀기만 한다(0377). 다른 둘의 "짧으면 그냥 선다"와 같은 문턱.
+            // 덜 굴렀고 톡 누른 말기가 아직 남았으면 그만큼 다시 말려서 끝낸다 — 펴기(밀치기)는 그 말기가 끝날 때(0492 보충).
+            if self.curl_again(time) {
+                return None;
+            }
             self.burrow_cd = self.burrow_cd_full();
             self.state = State::Free;
             self.events.push(Event::Uncurl);
