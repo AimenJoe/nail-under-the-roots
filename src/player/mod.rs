@@ -275,6 +275,8 @@ pub struct Player {
     pub armed: bool,
     attack_buf: f32,
     dodge_buf: f32,
+    /// 콩이: 덜 구르고 떼어 다시 말린 웅크리기인가(0492 보충) — 그 말기는 톡의 남은 시간만 가고, 다시 굴러 가지 못한다.
+    curl_back: bool,
     /// 특기 누름 버퍼(0263): 후딜레이 캔슬을 회피처럼 — 활성 구간 중에 눌러도 캔슬 자리가 오면 나간다.
     special_buf: f32,
     /// 마지막으로 게이지를 번 타의 단위(`Strike::sp_key`, 0267): 같은 스윙·같은 던지기가 둘째 적부터는 `SP_CROWD`배.
@@ -367,6 +369,7 @@ impl Player {
             armed: true,
             attack_buf: 0.0,
             dodge_buf: 0.0,
+            curl_back: false,
             special_buf: 0.0,
             sp_key: u32::MAX,
             special_sp: 0.0,
