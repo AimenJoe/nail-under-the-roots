@@ -6039,6 +6039,22 @@ fn gathered_folk_stand_round_the_camp_then_by_the_posts() {
             assert!(q.distance(*r) >= 16.0, "{f:?}·{g:?} 겹침");
         }
     }
+    // 야영 물건이 대화보다 먼저 잡힌다. 모모 앞에서는 말이, 지도 돌에서는 지도가 열려야 한다.
+    let map = things
+        .iter()
+        .find(|(th, _)| *th == CampThing::Map)
+        .unwrap()
+        .1;
+    w.player.pos = map;
+    assert!(matches!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Camp(0, CampThing::Map))
+    ));
+    w.player.pos = w.wild_mark(crate::lore::MOMO_PASS_MARK).unwrap();
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Meet(Folk::Momo))
+    );
     // 장면은 모인 사람을 차례로 비추고, 말을 걸면 그 사람이 한 말을 다시(모모는 고개 밑 한마디 그대로).
     let _ = crate::cutscene::beyond_gather(&w);
     let l = Lore::of(&p);
