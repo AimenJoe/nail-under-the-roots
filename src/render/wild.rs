@@ -3003,8 +3003,10 @@ pub(super) fn draw_otter_houses(w: &World) {
         }
     } else if !gone && w.pilot.is_none() {
         // 나루의 밤이 끝난 뒤엔 못을 다니는 배(`draw_pilot_boat`)가 대신한다.
+        let rows = w.adv.region.map(|r| crate::wild::REGIONS[r].rows);
         for at in w.errand_marks(crate::wild::BOAT_MARK) {
-            draw_dry_boat(at);
+            // 선착 끝의 배는 물 쪽으로 내어 놓는다(고물이 풀밭을 덮지 않게).
+            draw_dry_boat(rows.map_or(at, |rows| crate::wild::moored_boat_at(rows, at)));
         }
     }
 }
