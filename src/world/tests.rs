@@ -6861,6 +6861,62 @@ fn a_boat_following_the_fish_reaches_the_hidden_pond() {
     assert!(s.home(), "닿은 곳은 숨은 못");
 }
 
+/// 물고기 떼를 알아보는 거리는 배 한가운데에서 잰다(0495): 모는 이의 자리를 뱃몸 안으로 올린 뒤(0494) 그 5px만큼 판정이 밀려,
+/// 선착에서 곧장 동쪽으로만 몰면 장면이 안 떴다(가장 가까울 때 84px, 문턱 80). 앉는 자리가 어디든 판정은 배를 보고,
+/// 그 길(가장 가까울 때 꼭 다섯 칸)에서도 알아본다.
+#[test]
+fn the_fish_are_noticed_from_the_middle_of_the_boat() {
+    use crate::adventure::AdvEvent;
+    let mut p = crate::profile::Profile::default();
+    let ferry = crate::ventures::get("ferry").unwrap();
+    crate::ventures::start(&mut p, ferry);
+    crate::ventures::finish(&mut p, ferry);
+    let fresh = || {
+        let mut w = World::wild(crate::wild::FERRY, Some('4'));
+        w.adv.lore = crate::lore::Lore::of(&p);
+        w.tick(&Actions::default());
+        assert!(w.pilot.is_some(), "나루의 밤 뒤엔 배");
+        w
+    };
+    let seen = |w: &World| w.adv.events.contains(&AdvEvent::FishSeen);
+    // 재는 곳: 배는 문턱 안, 모는 이는 문턱 밖 → 알아본다. 거꾸로면 아니다.
+    let school = crate::errands::School::start().pos;
+    let (inside, outside) = (t::FISH_NOTICE_R - 2.0, t::FISH_NOTICE_R + 20.0);
+    let mut w = fresh();
+    w.aboard = true;
+    w.pilot.as_mut().unwrap().pos = school - vec2(inside, 0.0);
+    w.player.pos = school - vec2(outside, 0.0);
+    w.errand_tick();
+    assert!(seen(&w), "배가 문턱 안이면 모는 이의 자리와 상관없이");
+    let mut w = fresh();
+    w.aboard = true;
+    w.pilot.as_mut().unwrap().pos = school - vec2(outside, 0.0);
+    w.player.pos = school - vec2(inside, 0.0);
+    w.errand_tick();
+    assert!(!seen(&w), "배가 문턱 밖이면 아니다");
+    // 진짜 배로: 선착에서 타고 동쪽으로만.
+    let mut w = fresh();
+    w.player.pos = w.pilot.unwrap().pos;
+    w.use_boat();
+    assert!(w.aboard, "배에 오른다");
+    let mut near = f32::MAX;
+    for _ in 0..60 * 20 {
+        w.tick(&Actions {
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        });
+        near = near.min(w.school.expect("떼").pos.distance(w.pilot.unwrap().pos));
+        if seen(&w) {
+            break;
+        }
+    }
+    assert!(
+        seen(&w),
+        "동쪽으로만 몰아도 알아본다: 가장 가까울 때 {near:.1}px, 문턱 {}",
+        t::FISH_NOTICE_R
+    );
+}
+
 /// 나이테 방(0455): 다툼 전엔 새김이 없고, 둥근 방에 들어서면 한 번 알리고, 말을 꺼낸 뒤에만 곁에서 문지르고, 드러낸 것은 다시 안 뜬다.
 #[test]
 fn the_ring_room_carvings_are_rubbed_one_by_one() {

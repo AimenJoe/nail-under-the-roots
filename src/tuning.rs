@@ -614,7 +614,9 @@ pub const RINGS_LOOK_BACK: f32 = 26.0;
 /// 배가 따라잡아 곁에서 같이 간다) · 포포가 떼를 알아보는 거리 · 숨은 못의 떼 곁에 닿았다고 보는 거리.
 pub const FISH_LEAD_R: f32 = 64.0;
 pub const FISH_SPEED: f32 = BOAT_SPEED * 0.75;
-pub const FISH_NOTICE_R: f32 = 80.0;
+/// 선착에서 곧장 동쪽으로 몰면 떼와 가장 가까울 때가 꼭 다섯 칸(80px)이다 — 문턱이 그 값이면 자리 1px에 장면이 갈린다.
+/// 한 칸 넉넉히(0495). 재는 곳은 배 한가운데(`World::fish_tick`).
+pub const FISH_NOTICE_R: f32 = 96.0;
 pub const FISH_FOUND_R: f32 = 40.0;
 /// 볕 드는 뜰의 잠든 화단(0418): 이만큼 다가가면 핀다.
 pub const YARD_BED_R: f32 = 14.0;
