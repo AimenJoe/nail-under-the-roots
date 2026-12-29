@@ -53,7 +53,8 @@
      바꿀 때마다 **같은 프로세스(pid) · 같은 액티비티 객체(`dumpsys activity`의 "Local Activity <해시>") · 앞에 있나**,
      웹뷰 셸은 페이지를 다시 열지 않았는지(logcat "page start")까지.
    - 또 띄우기: `am start -n <패키지>/.MainActivity`(런처 인텐트가 아닌 길) 뒤에도 같은 프로세스·같은 객체·액티비티 하나.
-   - 화면 `4-settings.png`·`5-again.png`, 걸음마다의 결과 `settings.txt`.
+   - 끝으로 확인 키를 한 번 눌러 화면이 바뀌는지 적는다(아직 그리고 입력을 받나 — 장면에 따라 안 바뀔 수 있어 경고만).
+   - 화면 `4-settings.png`·`5-again.png`·`6-key.png`, 걸음마다의 결과 `settings.txt`.
 8. **`android-smoke.yml`을 손으로 돌릴 수 있다**: `run_id`에 `build-android` 실행 번호를 주면 그 실행의 APK 아티팩트를 켜 본다.
    전에는 `release/**`에 올라간 개발판 APK만 켜 볼 수 있어, 합치기 전에는 네이티브 고침을 켜 볼 길이 없었다.
 
@@ -67,6 +68,31 @@
   해시와 셸이 이미 찍는 logcat "page start" 줄 수로 본다.
 - miniquad를 "두 번 시작해도 되게" 고치지 않는다. 전역 상태를 다 되돌려야 해서 크고, 다시 만들지 않으면 필요가 없다.
 - `resourcesUnused`(API 36 — "자원을 쓰지 않으니 어떤 설정에도 다시 만들지 않는다")는 쓰지 않는다. Android 16부터만 듣는다.
+
+## 확인(2026-12-29, 에뮬레이터 — 작업 갈래에서 손으로 돌린 실행)
+
+| 무엇 | 실행 | 결과 |
+|---|---|---|
+| **고치기 전** 네이티브 개발판 APK(`dev` 릴리스, `fd1b66a`) + 새 시험 | android-smoke 52635756164 | **실패(재현)** — 어두운 테마를 켜는 순간 `pid 2157 → 없음`. 또 띄우기도 `pid 2157 → 6465`(새 프로세스) |
+| 이 고침으로 묶은 네이티브 APK(build-android 52635750603) | android-smoke 52636924206 · 52637711584 | 통과 — 여덟 걸음·또 띄우기 모두 같은 pid·같은 액티비티 객체, 액티비티 하나 |
+| 웹뷰 셸(새 목록) | build-android-web 52635753442 · 52637714319 | 통과 — 위와 같고 "page start"도 늘지 않았다 |
+| 묶인 APK의 매니페스트 | 두 빌드의 `check_manifest.sh` | 네이티브 APK·AAB에서 뽑은 APK·웹뷰 셸 모두 `configChanges=0xd000ffff launchMode=singleTask` |
+
+- 설정을 다 바꾼 뒤 확인 키를 누르면 두 앱 다 여는 장면의 글이 다음 줄로 넘어갔다(`5-again.png` → `6-key.png`) — 남아 있기만 한 것이
+  아니라 그리고 입력을 받는다.
+- 도구 캐시: 열쇠가 스크립트 해시로 바뀌어 첫 빌드는 새로 지었다(`Cache not found … cargo-quad-apk-Linux-c3a113b0…`).
+- `aapt2`(러너의 android-36)는 목록의 열아홉 값을 다 받았다. Android 문서의 표에는 `assetsPaths`가 없지만 깃발
+  `0x80000000`(`ActivityInfo.CONFIG_ASSETS_PATHS`)으로 묶였다.
+- 로컬: `cargo test` 862 통과(0 실패, 6 건너뜀). PR의 `build`(fmt·clippy·test·wasm) 통과.
+
+보지 않은 것
+
+- **실제 기기.** 에뮬레이터(네이티브 API 31 x86_64 + ARM 번역, 웹뷰 API 35)에서만 봤다.
+- **언어 바꾸기**를 켜서 보지 못했다(에뮬레이터에서 adb로 바꿀 길이 마땅치 않다) — 매니페스트에 `locale`·`layoutDirection`이
+  있는 것만 봤다. 배경 화면의 색(`assetsPaths`)·패드를 꽂고 빼기(`keyboard`·`navigation`)도 켜서 보지 않았다.
+- **고치기 전 웹뷰 셸**에 새 시험을 돌려 보지 않았다(글자 크기·굵기에서 다시 만들어지는 것을 빨간불로 보지는 못했다).
+- 운영판·상점판(Play) 빌드는 돌리지 않았다 — 같은 워크플로·같은 도구라 같은 매니페스트가 나오지만, 그 갈래의 실행은
+  배포 때 처음 돈다(그때 `check_manifest.sh`가 본다).
 
 ## 되돌릴 자리
 
