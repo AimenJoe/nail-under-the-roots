@@ -1590,13 +1590,34 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
         "배 끝이 내려선 자리를 덮지 않는다"
     );
     let stand = shore + vec2(-crate::map::TILE, 0.0);
-    assert!(
-        !w.room
-            .blocked_by(Rect::new(stand.x - r, stand.y - r, r * 2.0, r * 2.0)),
-        "풀밭 끝 칸에 설 수 있다"
-    );
+    assert!(!w.room.is_solid(stand, r), "풀밭 끝 칸에 설 수 있다");
     w.player.pos = stand;
     assert!(w.boat_near().is_some(), "풀밭 끝에서 배에 닿는다");
+    // 버튼이 실제로 배를 잡는다: 배에 닿는 설 수 있는 자리 어디서든 미루(배 뒤쪽에 앉았다)가 아니라 "배에 오르기".
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Boat),
+        "풀밭 끝"
+    );
+    let mut spots = 0;
+    for dy in -40..=40 {
+        for dx in -80..=40 {
+            let q = boat + vec2(dx as f32, dy as f32);
+            if w.room.is_solid(q, r) {
+                continue;
+            }
+            w.player.pos = q;
+            if w.boat_near().is_some() {
+                spots += 1;
+                assert_eq!(
+                    w.interactable(),
+                    Some(crate::adventure::Interact::Boat),
+                    "{dx},{dy}"
+                );
+            }
+        }
+    }
+    assert!(spots > 200, "배에 닿는 자리가 넉넉하다({spots})");
     w.player.pos = boat + vec2(6.0, 0.0);
     assert!(w.boat_near().is_some(), "날이 새면 섬의 배에 오른다");
     w.take_boat();
@@ -1637,10 +1658,7 @@ fn popo_does_not_stand_on_the_isle_boat() {
     let n = w.npc.as_ref().unwrap().pos;
     assert!((n.x - boat.x).abs() > half + 6.0, "배 몸 밖에 선다");
     assert!(n.x > w.player.pos.x, "뭍 쪽(동쪽)에");
-    assert!(
-        !w.room.blocked_by(Rect::new(n.x - 4.0, n.y - 4.0, 8.0, 8.0)),
-        "설 수 있는 칸"
-    );
+    assert!(!w.room.is_solid(n, 4.0), "설 수 있는 칸");
     // 배로 건너와도(떠내려가는 배 → 섬) 같다.
     let mut d = World::wild(crate::wild::DRIFT, None);
     d.adv.way = Some(crate::wild::Way {
@@ -1651,10 +1669,32 @@ fn popo_does_not_stand_on_the_isle_boat() {
     d.take_way();
     let n = d.npc.as_ref().unwrap().pos;
     assert!((n.x - d.isle_boat_at().unwrap().x).abs() > half + 6.0);
-    // 선착에 내려서면 서쪽 뒤 그대로.
-    let w = World::wild(crate::wild::FERRY, Some('4'));
+    // 섬에서 쓰러져 다시 서도, 그 자리를 이어 해도 같다(`wild_respawn`).
+    let shore = d.wild_mark('3').unwrap();
+    d.adv.save_pos = shore;
+    d.npc.as_mut().unwrap().pos = shore;
+    d.wild_respawn();
+    let n = d.npc.as_ref().unwrap().pos;
+    assert!(
+        (n.x - d.isle_boat_at().unwrap().x).abs() > half + 6.0,
+        "다시 서도 배 몸 밖"
+    );
+    assert!(n.x > shore.x, "뭍 쪽(동쪽)에");
+    let mut e = World::wild(crate::wild::WATERWOOD, None);
+    e.resume_outing(crate::wild::FERRY, shore, crate::village::State::default());
+    let n = e.npc.as_ref().unwrap().pos;
+    assert_eq!(e.player.pos, shore);
+    assert!(
+        (n.x - e.isle_boat_at().unwrap().x).abs() > half + 6.0,
+        "이어 해도 배 몸 밖"
+    );
+    // 선착에 내려서면 서쪽 뒤 그대로 — 거기서 다시 서도.
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
     let n = w.npc.as_ref().unwrap().pos;
     assert_eq!(n, w.player.pos + vec2(-24.0, 4.0));
+    w.wild_respawn();
+    let n = w.npc.as_ref().unwrap().pos;
+    assert_eq!(n, w.adv.save_pos + vec2(-24.0, 4.0));
 }
 
 /// 장대로 모는 나룻배(T5, 0367): 나루의 밤이 끝나면 못의 선착 곁에 배 — 타고 몰고(포포는 뱃머리에), 댈 곳에서 내린다.

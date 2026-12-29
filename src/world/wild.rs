@@ -687,8 +687,10 @@ impl World {
         self.apply_facts();
         self.sync_keeper();
         let at = self.adv.save_pos;
+        // 섬 서쪽 기슭에서 깨면 포포는 얹힌 배 위가 아니라 뭍 쪽에(들어설 때와 같은 규칙).
+        let side = self.popo_arrive_off(at);
         if let Some(npc) = self.npc.as_mut() {
-            npc.pos = at + vec2(-24.0, 4.0);
+            npc.pos = at + side;
         }
         if let Some(c) = self.companion.as_mut() {
             *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
@@ -1369,9 +1371,10 @@ impl World {
                     return None;
                 }
                 // 날이 샌 섬(0366): 나루지기는 젖은 채 섬 기슭의 배에 걸터앉아 있다(W-4 끝) — 나루로 돌아가면 선착 곁 그대로.
+                // 앉는 곳은 배 뒤쪽: 뭍에서 버튼이 미루가 아니라 배를 잡게.
                 if who == crate::lore::Folk::Miru {
                     if let Some(b) = isle {
-                        return Some((who, b + vec2(14.0, -2.0)));
+                        return Some((who, b + vec2(t::BOAT_ISLE_SEAT.0, t::BOAT_ISLE_SEAT.1)));
                     }
                 }
                 // 셋을 다 묶은 뒤(C-3 끝): 도토·수수는 옛 승강대 틀 앞에 선다(가지 층의 제자리 글자일 때만 — 오르는 바구니의
@@ -1796,7 +1799,7 @@ impl World {
             .map(|q| q + vec2(t::BOAT_ISLE_OFF.0, t::BOAT_ISLE_OFF.1))
     }
 
-    /// 막 들어선 자리 `at`에서 포포가 서는 곁(플레이어 기준 — 늘 서쪽 뒤). 나루 섬의 서쪽 기슭만은 그 자리에 배가 얹혀 있어
+    /// 막 들어선(또는 쓰러져 다시 선) 자리 `at`에서 포포가 서는 곁(플레이어 기준 — 늘 서쪽 뒤). 나루 섬의 서쪽 기슭만은 그 자리에 배가 얹혀 있어
     /// (`isle_boat_at`) 배 위에 선 것처럼 보인다 — 그때만 뭍 쪽(동쪽)에 선다.
     fn popo_arrive_off(&self, at: Vec2) -> Vec2 {
         let west = vec2(-24.0, 4.0);
