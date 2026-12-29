@@ -166,6 +166,8 @@ pub enum Scenario {
     Ch2Ferry(Option<char>),
     /// 2장 M5-4: 떠내려가는 배(`wild::DRIFT`, 나루의 밤 둘째 토막 — 0365).
     Ch2Drift,
+    /// 2장 M5-4: 섬의 구멍 셋 가운데 둘은 막혔고 마지막 하나는 한 번만 치면 막힌다 — 날이 샌 섬의 배(0496 붙임) 확인.
+    Ch2IsleDawn,
     /// 2장 M6: 수관 마을의 층 지도(`wild::LAYERS`의 지역 번호)와 설 표시 자리(0384).
     Ch2Canopy(usize, Option<char>),
     /// `Ch2Canopy`와 같되 잡몹 없이(길·그림만 볼 줄 — 다시 걷기 0465: 가지 층의 하늘소가 새 다리 곁에서 허공으로 밀어낸다).
@@ -235,7 +237,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 236] = [
+pub const LIST: [Entry; 237] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1138,6 +1140,13 @@ pub const LIST: [Entry; 236] = [
         desc: "떠내려가는 배가 섬에 닿은 뒤(`ferry` 둘째 토막을 넘김) 나루 지도 섬의 서쪽 기슭(`3`)에서 — 밤. 들어서면 구멍 셋이 열리고 포포가 가리킨다(처음 한 번). 열린 구멍마다 3초 뒤부터 7초마다 가재·소금쟁이가 솟고(한꺼번에 넷까지), 4.8초마다 둘레가 차오르다(원판 + X) 물기둥이 선다(피해 1·밀림). 구멍을 치면 흙이 메워진다 — 평타 셋, 강타·솟구침은 둘 몫. 셋 다 막으면 솟은 것은 흩어지고 날이 샌다 → 미루가 섬 기슭의 배에 걸터앉아 둑 얘기 → 배로 나루의 선착에. 안내 탭 끝 「솟는 구멍」. 확인: 구멍이 \"쳐야 할 것\"으로 읽히는지, 물기둥 예고가 피할 만한지, 막는 손맛, 날이 새는 장면.",
         scenario: Scenario::Ch2Ferry(Some('3')),
         prep: Some(prep_c2_water_isle),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "확인: 날이 샌 섬의 배",
+        desc: "섬의 구멍을 본 기록(`ferry` 셋째 토막)으로 섬에서 — 구멍 둘은 이미 막혔고, 바로 아래 마지막 구멍은 한 번만 치면 막힌다(2분 동안은 물것도 물기둥도 없다). 치면 날이 새고 미루가 서쪽 기슭의 배(0496 붙임 — 뱃머리만 풀밭 끝에 걸치고 몸은 물 위)에 걸터앉아 둑 얘기 → 장면 끝에 배로 나루의 선착에. 치기 전에 서쪽 기슭을 먼저 본다(밤의 배). 확인: 얹힌 배가 풀밭(내려선 자리·포포)을 덮지 않는지, 날이 샌 뒤 미루가 배에 앉아 보이는지, 장면 끝에 선착으로 건너가는지.",
+        scenario: Scenario::Ch2IsleDawn,
+        prep: Some(prep_c2_water_isle_seen),
     },
     Entry {
         cat: Cat::Ch2,
@@ -2118,6 +2127,12 @@ fn prep_c2_water_isle(p: &mut crate::profile::Profile) {
     assert!(crate::lore::record_ferry_part(p, 2));
 }
 
+/// "확인: 날이 샌 섬의 배": 섬의 구멍이 열리는 것까지 봤다(`ferry` 셋째 토막).
+fn prep_c2_water_isle_seen(p: &mut crate::profile::Profile) {
+    prep_c2_water_isle(p);
+    assert!(crate::lore::record_ferry_part(p, 3));
+}
+
 /// "M5 물가 숲: 나룻배 몰기": 섬에 닿은 뒤 구멍을 다 막아 나루의 밤이 끝났다(`ferry` 끝, 0367).
 fn prep_c2_water_pond(p: &mut crate::profile::Profile) {
     prep_c2_water_isle(p);
@@ -2876,6 +2891,29 @@ pub fn build(s: Scenario) -> World {
         }
         Scenario::Ch2Ferry(start) => World::wild(crate::wild::FERRY, start),
         Scenario::Ch2Drift => World::wild(crate::wild::DRIFT, None),
+        Scenario::Ch2IsleDawn => {
+            let mut w = World::wild(crate::wild::FERRY, Some('3'));
+            let mut last = None;
+            if let Some(sp) = w.seeps.as_mut() {
+                let n = sp.holes.len();
+                for (i, h) in sp.holes.iter_mut().enumerate() {
+                    h.fill = crate::tuning::SEEP_FILL - u8::from(i + 1 == n);
+                    // 자리를 보는 줄이다: 남은 구멍도 한동안 조용하다(물것·물기둥 없음).
+                    h.spawn_at = 120.0;
+                    h.gush_in = 120.0;
+                    last = Some(h.at);
+                }
+                sp.clock = Some(0.0);
+            }
+            if let Some(at) = last {
+                let at = at + vec2(0.0, -14.0);
+                w.player.pos = at;
+                w.player.prev_pos = at;
+                w.player.facing = vec2(0.0, 1.0);
+                w.snap_cam();
+            }
+            w
+        }
         Scenario::Ch2Stork(half) => ch2_stork(half),
         Scenario::Ch2Together(full) => ch2_together(full),
         Scenario::Ch2KongiTogether => ch2_kongi_together(),
