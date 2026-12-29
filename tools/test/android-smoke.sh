@@ -4,7 +4,7 @@
 # 패키지를 주지 않으면 APK에서 읽는다(aapt2 — 개발판은 io.github.aimenjoe.dev.nail, 0286). 하는 일: 깔기 → 켜기 → 20초 뒤 화면·살아 있나
 # → Enter 둘(타이틀 → 시작) → 15초 뒤 화면·살아 있나 → 홈 키로 내려 보냈다가 다시 켜기(0298: 게임 중이면 일시정지 창이 떠 있어야
 # 한다 — 화면 3-back.png) → 켜 둔 채 기기 설정 바꾸기(0497: 어두운 테마·글자 크기·글자 굵기·화면 배율 — 화면 4-settings.png)
-# → 런처 말고 다른 길로 또 띄우기(0497 singleTask — 화면 5-again.png) → logcat.
+# → 런처 말고 다른 길로 또 띄우기(0497 singleTask — 화면 5-again.png) → 확인을 눌러 화면이 바뀌나(6-key.png) → logcat.
 # 켜고 20초 뒤 죽어 있거나, 내려갔다 돌아온 뒤 죽어 있거나, 설정이 바뀌거나 또 띄웠을 때 액티비티가 다시 만들어지면 실패(종료 코드 1).
 # Rust 패닉은 logcat의 RustStdoutStderr·"panicked", 라이브러리를 못 찾으면 "UnsatisfiedLinkError",
 # 네이티브 크래시는 "Fatal signal"·"backtrace"로 남는다.
@@ -34,12 +34,16 @@ sleep "$WAIT"
 adb exec-out screencap -p > "$OUT/1-title.png"
 first=$(alive)
 echo "after launch: $first" | tee "$OUT/alive.txt"
-for _ in 1 2; do
+# 확인 누르기: 키보드 Enter, 웹뷰 셸은 패드 A.
+press() {
   if [ "${SMOKE_PAD:-}" = 1 ]; then
     adb shell input gamepad keyevent KEYCODE_BUTTON_A
   else
     adb shell input keyevent 66
   fi
+}
+for _ in 1 2; do
+  press
   sleep 2
 done
 sleep 15
@@ -108,6 +112,16 @@ if [ "$count" -gt 1 ]; then
   [ -n "$changed" ] || changed="또 띄우기: 액티비티가 $count개다"
 fi
 adb exec-out screencap -p > "$OUT/5-again.png"
+# 남아 있기만 한 것이 아니라 아직 그리고 입력을 받는지: 확인을 한 번 누르고 화면이 달라졌나(가만한 장면도 글이 넘어간다).
+# 장면에 따라 확인이 아무것도 안 바꿀 수 있어 실패로 치지 않고 적어만 둔다(화면 6-key.png).
+press
+sleep 3
+adb exec-out screencap -p > "$OUT/6-key.png"
+if cmp -s "$OUT/5-again.png" "$OUT/6-key.png"; then
+  echo "::warning::$PKG — 설정을 바꾼 뒤 확인을 눌러도 화면이 그대로다(5-again.png = 6-key.png) — 멈춘 것인지 화면을 본다" | tee -a "$OUT/settings.txt"
+else
+  echo "ok   확인을 누르니 화면이 바뀌었다(아직 그리고 입력을 받는다)" | tee -a "$OUT/settings.txt"
+fi
 echo "after settings: $(alive)" | tee -a "$OUT/alive.txt"
 adb logcat -d > "$OUT/logcat.txt"
 grep -inE "panicked|RustStdoutStderr|UnsatisfiedLinkError|Fatal signal|backtrace|SIGSEGV|SIGABRT|AndroidRuntime|nail|chromium.*Console" "$OUT/logcat.txt" | head -200 > "$OUT/crash.txt" || true
