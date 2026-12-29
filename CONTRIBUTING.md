@@ -48,5 +48,5 @@ CI(`deploy-web.yml`)는 fmt·clippy·test·wasm 빌드를 다시 돈다. 로컬�
 
 ## 하지 않는 것
 - 마일스톤(1.0 뒤로는 장 — `docs/decisions/0310`) 밖의 큰 기능을 사장 지시 없이 먼저 만들지 않는다. 마이너 버전은 마일스톤을 마쳤을 때만.
-- `web/*.js` 복사본·`cargo-quad-apk` 커밋(`build-android.yml`의 `CARGO_QUAD_APK_REV`)·`third_party/miniquad`는 의도적으로만 바꾼다. 바꾸면 CI 로그를 본다.
+- `web/*.js` 복사본·`cargo-quad-apk` 커밋(`tools/android/quad_apk.sh`의 `rev`)·`third_party/miniquad`는 의도적으로만 바꾼다. 바꾸면 CI 로그를 본다.
 - 외부 URL 핫링크, 라이선스 미확인 에셋, 코드 안의 글 리터럴.

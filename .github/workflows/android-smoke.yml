@@ -3,6 +3,8 @@
 # 빌드·apksigner·aapt2 검사를 다 지나도 켜자마자 죽는 것(개발판 libdev.so, 0286)은 켜 봐야 잡힌다.
 # 이 파일이나 스크립트를 고쳐 release/**에 push하면 돈다. 그 push가 APK를 다시 만드는 것이면(build-android의 경로)
 # 그 커밋의 개발판 APK가 올라오길 기다리고, 아니면 지금 올라가 있는 개발판 APK를 켠다.
+# 손으로 돌릴 수도 있다(0497): Actions → android-smoke → Run workflow. `run_id`에 build-android 실행 번호를 주면 그 실행의
+# APK 아티팩트(작업 갈래에서 손으로 돌린 빌드 — release/**에 합치기 전의 APK)를 켜 보고, 비우면 지금 올라가 있는 개발판 APK를 켠다.
 name: android-smoke
 
 on:
@@ -11,9 +13,16 @@ on:
     paths:
       - .github/workflows/android-smoke.yml
       - tools/test/android-smoke.sh
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'build-android 실행 번호(그 실행의 nail-apk-* 아티팩트를 켜 본다). 비우면 미리 보기 릴리스 dev의 nail-dev.apk'
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read   # 다른 실행의 아티팩트 받기(run_id)
 
 jobs:
   smoke:
@@ -23,9 +32,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - name: Wait for this commit's dev APK if this push rebuilds it, then download
+      - name: Download the APK of a build-android run
+        if: inputs.run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
-          if git diff --name-only HEAD~1 HEAD | grep -qE '^(src/|assets/|android/|third_party/|Cargo\.(toml|lock)$|\.cargo/|\.github/workflows/build-android\.yml$)'; then
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'nail-apk-*' --dir apk
+          find apk -name '*.apk' -exec ls -la {} +
+          cp "$(find apk -name '*.apk' | head -1)" app.apk
+      - name: Wait for this commit's dev APK if this push rebuilds it, then download
+        if: inputs.run_id == ''
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && git diff --name-only HEAD~1 HEAD | grep -qE '^(src/|assets/|android/|third_party/|Cargo\.(toml|lock)$|\.cargo/|tools/android/(quad_apk|check_manifest)\.sh$|\.github/workflows/build-android\.yml$)'; then
             for i in $(seq 1 40); do
               tag=$(git ls-remote origin refs/tags/dev | cut -f1)
               [ "$tag" = "$GITHUB_SHA" ] && { echo "dev APK is this commit"; break; }
