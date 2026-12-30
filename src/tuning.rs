@@ -2066,6 +2066,10 @@ pub const BOAT_ISLE_OFF: (f32, f32) = (-40.0, 4.0);
 /// 날이 샌 섬에서 미루가 걸터앉는 자리(섬 기슭의 배 자리에서, px): 배 뒤쪽(고물, 물 위) — 뭍 어디에 서도 말 걸기 거리
 /// (`INTERACT_RADIUS`) 밖이라 버튼이 늘 배를 잡는다("배에 오르기"). 뱃머리에 앉았을 땐 풀밭 끝에서 미루가 먼저 잡혔다.
 pub const BOAT_ISLE_SEAT: (f32, f32) = (-18.0, -2.0);
+/// 들어서거나 다시 서는 자리 곁에 따라온 이를 세울 때(`World::arrive_beside`, 0498): 그 몸이 설 수 있는지 보는 반지름 ·
+/// 먼저 선 이와 띄울 거리.
+pub const ARRIVE_BODY: f32 = 5.0;
+pub const ARRIVE_APART: f32 = 12.0;
 /// 기슭에 부딪으면 되튀는 몫·부딪힘으로 치는 빠르기.
 pub const BOAT_BOUNCE: f32 = 0.25;
 pub const BOAT_BUMP: f32 = 30.0;

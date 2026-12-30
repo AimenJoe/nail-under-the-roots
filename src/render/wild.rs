@@ -2991,17 +2991,15 @@ pub(super) fn draw_otter_houses(w: &World) {
             draw_log_jam(&cells);
         }
     }
-    // 나룻배(0365): 나루의 밤에 밧줄이 풀리면(첫 토막을 넘김) 선착에서 떠나고, 섬에 닿은 뒤엔 섬의 서쪽 기슭(`3`)에 얹혀 있다.
+    // 나룻배(0365): 나루의 밤에 떠내려가 섬에 닿은 뒤엔(둘째 토막을 넘김) 섬의 서쪽 기슭(`3`)에 얹혀 있다.
     // 날이 새면(나루의 밤 끝) 다시 선착에.
-    let l = &w.adv.lore;
-    let night = l.stage("ferry") == crate::ventures::Stage::Doing;
+    // 밧줄이 풀린 뒤(첫 토막) 아직 오르지 않은 동안은 선착에 그대로 — 거기서 오른다(`lore::boat_on_isle`, 0498).
     // 구멍을 다 막아 날이 샌 뒤(0366)에도 이 월드에서는 섬에 있다 — 장면 끝에 미루가 장대로 나루에 민다(`World::boat_isle`).
-    let gone = w.adv.region == Some(crate::wild::FERRY) && night && l.ferry_part() >= 1;
-    if w.boat_isle || (gone && l.ferry_part() >= 2) {
+    if w.boat_isle || crate::lore::boat_on_isle(w.adv.region, &w.adv.lore) {
         if let Some(at) = w.isle_boat_at() {
             draw_dry_boat(at);
         }
-    } else if !gone && w.pilot.is_none() {
+    } else if w.pilot.is_none() {
         // 나루의 밤이 끝난 뒤엔 못을 다니는 배(`draw_pilot_boat`)가 대신한다.
         let rows = w.adv.region.map(|r| crate::wild::REGIONS[r].rows);
         for at in w.errand_marks(crate::wild::BOAT_MARK) {
