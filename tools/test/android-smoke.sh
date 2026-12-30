@@ -131,13 +131,16 @@ fi
 adb exec-out screencap -p > "$OUT/5-again.png"
 # 남아 있기만 한 것이 아니라 아직 그리고 입력을 받는지: 확인을 한 번 누르고 화면이 달라졌나(가만한 장면도 글이 넘어간다).
 # 같다·다르다만 보면 안 된다: 여는 장면에는 먼지가 떠다녀 가만히 둬도 점 백여 개가 바뀐다 — 입력이 안 먹어도 "달라졌다"가 된다.
-# 그래서 먼저 누르지 않고 3초 사이의 달라진 점을 세고(5-again → 5-still), 누른 뒤 3초의 것(5-still → 6-key)과 견준다.
-# 글이 넘어가면 점 천수백 개가 바뀐다. 가만히 둘 때의 네 배 + 화면의 1/700을 넘으면 입력이 먹은 것으로 본다.
+# 그래서 먼저 누르지 않고 3초씩 두 번 달라진 점을 세고(5-again → 5-mid → 5-still, 큰 쪽), 누른 뒤 3초의 것(5-still → 6-key)과
+# 견준다. 여는 장면은 가만히 70~150점 · 글이 넘어가면 1,700~1,800점, 타이틀은 안개가 흘러 가만히 15,000점 · 창이 열리면
+# 50,000점(640×320). 가만히 둘 때의 두 배 + 화면의 1/700을 넘으면 입력이 먹은 것으로 본다.
 # 장면에 따라 확인이 아무것도 안 바꿀 수 있어 실패로 치지는 않고 적어만 둔다.
 HERE=$(cd "$(dirname "$0")" && pwd)
 raw() { adb exec-out screencap > "$OUT/$1.raw"; }
 moved() { python3 "$HERE/framediff.py" "$OUT/$1.raw" "$OUT/$2.raw" 2>/dev/null || true; }
 raw 5-again
+sleep 3
+raw 5-mid
 sleep 3
 raw 5-still
 adb exec-out screencap -p > "$OUT/5-still.png"
@@ -145,12 +148,14 @@ press
 sleep 3
 raw 6-key
 adb exec-out screencap -p > "$OUT/6-key.png"
-read -r idle total <<< "$(moved 5-again 5-still)" || true
+read -r idle total <<< "$(moved 5-again 5-mid)" || true
+read -r idle2 _ <<< "$(moved 5-mid 5-still)" || true
 read -r key _ <<< "$(moved 5-still 6-key)" || true
-rm -f "$OUT"/5-again.raw "$OUT"/5-still.raw "$OUT"/6-key.raw
-if [ -z "${idle:-}" ] || [ -z "${key:-}" ] || [ -z "${total:-}" ]; then
+rm -f "$OUT"/5-again.raw "$OUT"/5-mid.raw "$OUT"/5-still.raw "$OUT"/6-key.raw
+if [ -n "${idle:-}" ] && [ -n "${idle2:-}" ] && [ "$idle2" -gt "$idle" ]; then idle=$idle2; fi
+if [ -z "${idle:-}" ] || [ -z "${idle2:-}" ] || [ -z "${key:-}" ] || [ -z "${total:-}" ]; then
   echo "note 화면을 재지 못했다 — 확인 키로 입력을 받는지는 5-still.png · 6-key.png를 본다" | tee -a "$OUT/settings.txt"
-elif [ "$key" -gt $((idle * 4 + total / 700)) ]; then
+elif [ "$key" -gt $((idle * 2 + total / 700)) ]; then
   echo "ok   확인을 누르니 화면이 가만히 둘 때보다 크게 바뀌었다(가만히 ${idle}점 → 누른 뒤 ${key}점 — 아직 그리고 입력을 받는다)" | tee -a "$OUT/settings.txt"
 elif [ "$idle" -eq 0 ] && [ "$key" -eq 0 ]; then
   echo "::warning::$PKG — 설정을 바꾼 뒤 확인을 눌러도 화면이 그대로다(5-still.png = 6-key.png) — 멈춘 것인지 화면을 본다" | tee -a "$OUT/settings.txt"
