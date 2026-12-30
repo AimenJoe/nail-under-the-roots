@@ -149,6 +149,47 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
+### (초안) 1.1.1 — 긴 나룻배 (빌드·날짜는 올릴 때 적는다. 1.1.0을 아직 올리지 않았으면 아래 1.1.0 글 끝에 이 판의 것을 붙여 1.1.1로 낸다. Android 고침은 PC 상점 글에 넣지 않는다. 캐러셀 `17-pond`는 이 판이 나간 뒤에 올린다)
+    Version 1.1.1: a new, longer ferry picture with seated riders, and fixes.
+    Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
+
+    - Art: the pond ferry is redrawn longer; the player character and the companion Popo sit inside it instead of standing, and a second companion rides at the stern.
+    - Fixes: moored boats rest on the water instead of covering the bank; a companion notices the school of fish from slightly farther away; the boat stays drawn at the pier until boarded during the night scene, also after quitting and continuing; companions stand on open ground beside the player when entering an area or getting back up, not inside bushes, walls or deep water.
+    - No new enemies, characters, items, currencies or purchases.
+
+#### 1.1.1 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.1.1 — The Long Ferry
+
+    The ferry
+    - The ferry on the Waterside Wood pond is longer and has new art. Naïl sits in the middle, Popo sits at the bow, and a friend who came along rides at the stern.
+    - Boats moored at the pier and on the island shore rest out on the water with only the bow on land, so they no longer cover the grass where you stand to board.
+    - Popo spots the school of fish from a little farther off as you row toward it.
+
+    Fixes
+    - During the night at the ferry landing, the boat stays at the pier until you board it. Quitting and continuing at that point no longer leaves a "Board the boat" prompt over empty water.
+    - At dawn on the island, the prompt picks the boat right away.
+    - When you enter a region or get back up after falling, Popo and your friend stand on open ground beside you instead of inside bushes or deep water.
+
+    Your save carries over.
+
+한국어:
+
+    버전 1.1.1 — 긴 나룻배
+
+    나룻배
+    - 물가 숲의 못을 건너는 나룻배가 새 그림으로 길어졌습니다. 나일은 배 가운데에, 포포는 뱃머리에 앉고, 함께 온 친구는 고물에 탑니다.
+    - 선착 끝과 섬 기슭에 댄 배가 물 쪽으로 나앉았습니다. 뱃머리만 뭍에 걸쳐, 오르려고 서는 풀밭을 덮지 않습니다.
+    - 배를 저어 다가갈 때 포포가 물고기 떼를 조금 더 넉넉한 거리에서 알아봅니다.
+
+    고침
+    - 나루의 밤에 밧줄이 풀린 뒤에도 배에 오를 때까지 선착 끝에 배가 보입니다. 그 사이에 게임을 닫았다 이어 해도 빈 물 앞에 "배에 오르기"만 뜨지 않습니다.
+    - 날이 샌 섬에서 배 곁에 서면 바로 배에 오를 수 있습니다.
+    - 들판에 들어서거나 쓰러졌다 다시 설 때, 포포와 함께 온 친구가 덤불이나 깊은 물 속이 아니라 설 수 있는 곁에 섭니다.
+
+    기록은 그대로 이어집니다.
+
 ### (초안) 1.1.0 — 2장 (빌드·날짜는 올릴 때 적는다. 소개 글의 "뿌리 문 너머" 문단도 포털에 옮겨 붙일 것. **업적 10개를 더하고 총 XP를 1,000 → 1,500으로 늘려야 한다** — `docs/decisions/0479`)
     Version 1.1.0: Chapter 2, a new story chapter included at no extra cost, which opens after the true ending.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the same cartoon animal fights with no blood or gore; beaten foes run off or calm down. The IARC answers are unchanged.
