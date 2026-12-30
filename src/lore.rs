@@ -950,6 +950,14 @@ pub fn boat_trip(region: Option<usize>, l: &Lore) -> Option<(usize, char)> {
     }
 }
 
+/// 나루 지도의 나룻배 그림이 섬 서쪽 기슭에 얹혀 있는가(0365·0498) — 나루의 밤에 떠내려가는 배가 섬에 닿은 뒤(둘째 토막을
+/// 넘김)부터 날이 샐 때까지. 그 밖엔 선착 끝에 있다. 밧줄이 풀린 뒤(첫 토막) 아직 배에 오르지 않은 동안도 선착이다 —
+/// 그때 선착 끝에서 배에 오르니(`boat_trip`) 버튼이 뜨는 자리에 배가 보여야 한다. 전엔 첫 토막부터 선착의 배를 그리지 않아,
+/// 밧줄 장면(W-4b) 도중에 닫고 이어 하거나 떠내려가는 배에서 쓰러져 돌아오면 빈 물에 "배에 오르기"만 떴다.
+pub fn boat_on_isle(region: Option<usize>, l: &Lore) -> bool {
+    region == Some(wild::FERRY) && l.stage("ferry") == Stage::Doing && l.ferry_part() >= 2
+}
+
 /// 섬의 솟는 구멍이 열리는가(0366): 나루의 밤에 떠내려가는 배가 섬에 닿은 뒤(둘째 토막을 넘김)부터 날이 샐 때까지.
 pub fn seeps_open(region: Option<usize>, l: &Lore) -> bool {
     region == Some(wild::FERRY) && l.stage("ferry") == Stage::Doing && l.ferry_part() >= 2
@@ -1830,6 +1838,10 @@ mod tests {
         assert!(!guard_open(ferry, &l(&p)) && guard_gone(ferry, &l(&p)));
         // 둘째 토막(0365): 나루의 배에 오르면 떠내려가는 배 — 거기서는 짐을 지킨다, 내릴 곳은 아직 없다.
         assert_eq!(boat_trip(ferry, &l(&p)), Some((wild::DRIFT, 'P')));
+        assert!(
+            !boat_on_isle(ferry, &l(&p)),
+            "오를 배는 선착에 보인다(0498)"
+        );
         assert!(guard_open(drift, &l(&p)) && !guard_gone(drift, &l(&p)));
         assert_eq!(boat_trip(drift, &l(&p)), None);
         assert!(night_at(Some(WATER), &l(&p)), "날이 새기 전까지 밤");
@@ -1843,7 +1855,9 @@ mod tests {
         // 셋째 토막(0366): 섬의 구멍이 열린다 — 기슭에 있으면 선착에서 섬으로(갇히지 않게).
         assert!(seeps_open(ferry, &l(&p)) && !seeps_open(drift, &l(&p)));
         assert_eq!(boat_trip(ferry, &l(&p)), Some((wild::FERRY, '3')));
+        assert!(boat_on_isle(ferry, &l(&p)) && !boat_on_isle(drift, &l(&p)));
         assert!(record_ferry_part(&mut p, 3));
+        assert!(boat_on_isle(ferry, &l(&p)), "날이 샐 때까지 섬에");
         assert!(seeps_open(ferry, &l(&p)), "구멍을 본 뒤에도");
         assert_eq!(
             ventures::finish_on(&mut p, WATER, ventures::Fact::Dawn).map(|v| v.id),
@@ -1853,6 +1867,7 @@ mod tests {
         assert!(guard_gone(drift, &l(&p)));
         assert!(!seeps_open(ferry, &l(&p)), "날이 새면 닫힌다");
         assert_eq!(boat_trip(ferry, &l(&p)), None);
+        assert!(!boat_on_isle(ferry, &l(&p)), "날이 새면 선착으로");
     }
 
     /// 언덕의 주인(0349): 둥지 어귀의 일 전엔 없고, 그 뒤 기다림 → 앞에 서면(`record_keeper_near`) 싸움 → 끝나면 풀림.

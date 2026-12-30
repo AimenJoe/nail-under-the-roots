@@ -261,7 +261,6 @@ impl World {
         );
         w.player.pos = at;
         w.player.prev_pos = at;
-        w.npc = Some(Npc::standing(Who::Popo, at + vec2(-24.0, 4.0)));
         w.adv.place = Place::Wild;
         w.adv.home = Place::Wild;
         w.adv.save_pos = at;
@@ -270,6 +269,9 @@ impl World {
         w.adv.region = Some(region);
         // 찬 물 묶음(0370)까지 막는 자리에 — 지역 번호가 있어야 지도를 읽는다.
         w.wild_walls();
+        // 포포의 자리는 지역 번호(섬 기슭의 배 자리)와 막는 자리가 있어야 정한다(0498).
+        let side = w.popo_arrive_off(at);
+        w.npc = Some(Npc::standing(Who::Popo, at + side));
         w.vantage = crate::atlas::VANTAGES
             .iter()
             .find(|(reg, _, _)| *reg == region)
@@ -406,12 +408,14 @@ impl World {
         self.player.prev_pos = at;
         self.adv.save_pos = at;
         self.camp_at = Some(camp);
+        let popo = at + self.popo_arrive_off(at);
+        let comp = self.companion_arrive_at(at, self.npc.is_some().then_some(popo));
         if let Some(npc) = self.npc.as_mut() {
-            npc.pos = at + vec2(-24.0, 4.0);
+            npc.pos = popo;
             npc.prev_pos = npc.pos;
         }
         if let Some(c) = self.companion.as_mut() {
-            *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
+            *c = wild::Companion::new(c.who, comp);
         }
         self.trail = Default::default();
         self.snap_cam();
@@ -598,7 +602,11 @@ impl World {
                 crate::errands::School::start()
             }
         });
-        let p = self.player.pos;
+        // 배에 탔으면 배 한가운데에서 잰다 — 모는 이의 자리(`BOAT_SEATS`)가 바뀌어도 알아보는 거리는 그대로(0495).
+        let p = match self.pilot {
+            Some(boat) if self.aboard => boat.pos,
+            _ => self.player.pos,
+        };
         school.tick(p, stage == 1 && self.aboard, t::TICK_DT);
         let near = school.pos.distance(p);
         let home = school.home();
@@ -681,11 +689,16 @@ impl World {
         self.apply_facts();
         self.sync_keeper();
         let at = self.adv.save_pos;
+        // 섬 서쪽 기슭에서 깨면 포포는 얹힌 배 위가 아니라 뭍 쪽에(들어설 때와 같은 규칙).
+        // 좁은 길목에서는 곁이 덤불·벽·물이다 — 설 수 있는 곁을 찾는다(`arrive_beside`, 0498).
+        let popo = at + self.popo_arrive_off(at);
+        let comp = self.companion_arrive_at(at, self.npc.is_some().then_some(popo));
         if let Some(npc) = self.npc.as_mut() {
-            npc.pos = at + vec2(-24.0, 4.0);
+            npc.pos = popo;
+            npc.prev_pos = popo;
         }
         if let Some(c) = self.companion.as_mut() {
-            *c = wild::Companion::new(c.who, at + vec2(16.0, 4.0));
+            *c = wild::Companion::new(c.who, comp);
         }
     }
 
@@ -937,12 +950,15 @@ impl World {
                 .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
         });
         next.trail.behind = behind;
+        // 포포는 곁에서 함께 건너온다 — 건너온 쪽(뒤)에서. 그 곁이 막혔으면 설 수 있는 곁으로(`arrive_beside`, 0498).
+        let popo = match behind {
+            Some(b) => {
+                next.arrive_beside(at, (b - at).clamp_length_max(20.0) + vec2(0.0, 4.0), None)
+            }
+            None => at + next.popo_arrive_off(at),
+        };
         if let Some(npc) = next.npc.as_mut() {
-            // 포포는 곁에서 함께 건너온다 — 건너온 쪽(뒤)에서.
-            npc.pos = match behind {
-                Some(b) => at + (b - at).clamp_length_max(20.0) + vec2(0.0, 4.0),
-                None => at + vec2(-24.0, 4.0),
-            };
+            npc.pos = popo;
             npc.prev_pos = npc.pos;
         }
         // 동행(T3)과 맞잡은 손 칸도 함께 건너온다(마을에는 동행이 따라 들어오지 않는다).
@@ -951,9 +967,8 @@ impl World {
         // 바람 고개(0437)에서 건너온 이웃은 고개에 남는다(싸움의 동행 — 기록이 세운 것이 아니다).
         let joiner = self.pass.is_some() && !self.companion_lore;
         if matches!(way.to, wild::Spot::Region(_)) && !joiner {
-            next.companion = self
-                .companion
-                .map(|c| wild::Companion::new(c.who, at + vec2(16.0, 4.0)));
+            let comp = next.companion_arrive_at(at, next.npc.is_some().then_some(popo));
+            next.companion = self.companion.map(|c| wild::Companion::new(c.who, comp));
             next.companion_lore = self.companion_lore;
         }
         // 나들이에서 길머리로 돌아왔다(C-8 뒤, 0414): 방울이 한 번 운다 — "다녀왔다고".
@@ -1171,12 +1186,13 @@ impl World {
         }
         let pp = self.player.pos;
         let sights = self.sights();
+        let crew = self.boat_crew();
         let Some(n) = self.npc.as_mut() else { return };
         // 나룻배(T5, 0367): 포포는 뱃머리 쪽에 앉아 함께 간다.
         if self.aboard {
             if let Some(p) = self.pilot {
                 // 배가 돌면 뱃머리 쪽으로 옮겨 앉는다 — 배에 붙은 자리(배 기준)를 서서히 옮긴다(튀지 않게).
-                let want = wild::Pilot::seat(Vec2::ZERO, p.face_left).1;
+                let want = wild::Pilot::seat(Vec2::ZERO, p.face_left, crew).1;
                 let off = n.pos - p.prev;
                 let off = if off.length() > 24.0 {
                     want
@@ -1361,9 +1377,10 @@ impl World {
                     return None;
                 }
                 // 날이 샌 섬(0366): 나루지기는 젖은 채 섬 기슭의 배에 걸터앉아 있다(W-4 끝) — 나루로 돌아가면 선착 곁 그대로.
+                // 앉는 곳은 배 뒤쪽: 뭍에서 버튼이 미루가 아니라 배를 잡게.
                 if who == crate::lore::Folk::Miru {
                     if let Some(b) = isle {
-                        return Some((who, b + vec2(14.0, -2.0)));
+                        return Some((who, b + vec2(t::BOAT_ISLE_SEAT.0, t::BOAT_ISLE_SEAT.1)));
                     }
                 }
                 // 셋을 다 묶은 뒤(C-3 끝): 도토·수수는 옛 승강대 틀 앞에 선다(가지 층의 제자리 글자일 때만 — 오르는 바구니의
@@ -1785,7 +1802,55 @@ impl World {
         (self.adv.region == Some(wild::FERRY))
             .then(|| self.wild_mark('3'))
             .flatten()
-            .map(|q| q + vec2(-20.0, 4.0))
+            .map(|q| q + vec2(t::BOAT_ISLE_OFF.0, t::BOAT_ISLE_OFF.1))
+    }
+
+    /// 막 들어선(또는 쓰러져 다시 선) 자리 `at`에서 포포가 서는 곁(플레이어 기준 — 늘 서쪽 뒤). 그 자리가 설 수 없는 데면
+    /// (`arrive_beside` — 나루 섬 서쪽 기슭의 얹힌 배 위, 덤불·벽·깊은 물·허공) 반대쪽부터 찾는다.
+    fn popo_arrive_off(&self, at: Vec2) -> Vec2 {
+        self.arrive_beside(at, vec2(-24.0, 4.0), None) - at
+    }
+
+    /// 막 들어선(또는 쓰러져 다시 선) 자리 `at`에서 동행이 서는 곁(동쪽 앞). 포포(`popo`)와 겹치지 않게.
+    pub(super) fn companion_arrive_at(&self, at: Vec2, popo: Option<Vec2>) -> Vec2 {
+        self.arrive_beside(at, vec2(16.0, 4.0), popo)
+    }
+
+    /// 들어서거나 다시 서는 자리 `at` 곁에 따라온 이를 세울 자리(0498): 바라는 곁 `want`에 설 수 없으면 — 벽·덤불·깊은 물
+    /// (막는 자리 `wild_walls`까지)·허공·다른 단·플레이어와 사이가 막힌 데·섬 기슭에 얹힌 배 위(`isle_boat_at`, 0496)·
+    /// 먼저 선 이 `avoid`의 자리 — 반대 옆 · 위아래 · 더 가까운 곁 차례로 찾고, 다 안 되면 `at`(플레이어 자리, 걸으면 따라 나온다).
+    /// 전엔 늘 `at + want`라 좁은 길목에서는 덤불 속에 섰고, 따라오는 걸음으로도 못 빠져나오는 자리가 있었다.
+    pub(super) fn arrive_beside(&self, at: Vec2, want: Vec2, avoid: Option<Vec2>) -> Vec2 {
+        let boat = self.isle_boat_at();
+        let free = |q: Vec2| {
+            !self.room.is_solid(q, t::ARRIVE_BODY)
+                && !self.room.over_air(q)
+                && self.room.same_level(at, q)
+                && self.room.clear_line(at, q)
+                && !boat.is_some_and(|b| {
+                    let d = q - b;
+                    d.x.abs() < t::BOAT_HALF.0 + 12.0 && d.y.abs() < 12.0
+                })
+                && !avoid.is_some_and(|a| a.distance(q) < t::ARRIVE_APART)
+        };
+        let (x, y) = (want.x, want.y);
+        let n = x.abs().max(y.abs());
+        [
+            vec2(x, y),
+            vec2(-x, y),
+            vec2(x, -y),
+            vec2(-x, -y),
+            vec2(0.0, n),
+            vec2(0.0, -n),
+            vec2(x * 0.5, y),
+            vec2(-x * 0.5, y),
+            vec2(0.0, n * 0.5),
+            vec2(0.0, -n * 0.5),
+        ]
+        .into_iter()
+        .map(|off| at + off)
+        .find(|q| free(*q))
+        .unwrap_or(at)
     }
 
     /// 배를 타고 갈 곳: 기록이 정한 길(`lore::boat_trip`), 아니면 구멍을 다 막아 날이 샌 섬에서 나루의 선착으로(0366 —
@@ -1867,14 +1932,20 @@ impl World {
         true
     }
 
+    /// 배에 동행이 같이 탔나(0496): 셋이면 모는 이가 가운데로 당겨 앉는다(`Pilot::seats`).
+    pub fn boat_crew(&self) -> bool {
+        self.companion.is_some()
+    }
+
     /// 탄 이를 배에 붙인다(`tick_player`가 플레이어를 움직인 뒤): 장대를 쥐고 선 자리, 틱 사이는 배와 함께 잇는다.
     pub(super) fn pin_aboard(&mut self) {
         if !self.aboard {
             return;
         }
         let Some(p) = self.pilot else { return };
-        let (stand, _) = wild::Pilot::seat(p.pos, p.face_left);
-        let (was, _) = wild::Pilot::seat(p.prev, p.face_left);
+        let crew = self.boat_crew();
+        let (stand, _) = wild::Pilot::seat(p.pos, p.face_left, crew);
+        let (was, _) = wild::Pilot::seat(p.prev, p.face_left, crew);
         self.player.pos = stand;
         self.player.prev_pos = was;
         self.player.face_left = p.face_left;

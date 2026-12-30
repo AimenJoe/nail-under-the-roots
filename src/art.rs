@@ -73,6 +73,9 @@ pub struct Art {
     /// 물가 숲에 남은 것(`water2.png`, 0382) — 전역 칸(`WATER2`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub water2: Option<Texture2D>,
+    /// 못의 나룻배와 앉은 둘(`boat.png`, 0496) — 전역 칸(`BOAT`)은 약한 사본이라 여기서 붙잡는다.
+    #[allow(dead_code)]
+    pub boat: Option<Texture2D>,
     /// 수관 마을의 것(`canopy.png`, M6) — 전역 칸(`CANOPY`)은 약한 사본이라 여기서 붙잡는다.
     #[allow(dead_code)]
     pub canopy: Option<Texture2D>,
@@ -440,8 +443,7 @@ pub const HILL_SIZE: [(f32, f32); 15] = [
 pub const WATER_CELL: f32 = 48.0;
 /// 수달네 집(문 칸 아래 가운데에 발).
 pub const WATER_HOUSE: u32 = 0;
-/// 나룻배(장대가 안에 누워 있다).
-pub const WATER_BOAT: u32 = 1;
+// 칸 1은 옛 나룻배(두 칸 너비) — 0496에서 긴 배(`boat.png`, `BOAT_*`)로 바꿔 쓰지 않는다. 칸 번호를 지키려고 시트에는 남긴다.
 /// 통나무: 아랫마을 개울 아래를 막은 더미(M5-2 `jam` 전) · 떠내려오는 통나무(`ferry` ②).
 pub const WATER_LOG: u32 = 2;
 /// 물문 닫힘·열림(`beaver` 끝, 아직 쓰지 않는다).
@@ -697,6 +699,8 @@ thread_local! {
     /// 바람 너머의 것 그림의 약한 손잡이(주인은 `Art::beyond`).
     static BEYOND: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     static WATER: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
+    /// 못의 나룻배 그림의 약한 손잡이(주인은 `Art::boat`).
+    static BOAT: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 물가 숲에 남은 것 그림의 약한 손잡이(주인은 `Art::water2`).
     static WATER2: std::cell::RefCell<Option<Texture2D>> = const { std::cell::RefCell::new(None) };
     /// 수관 마을의 것 그림의 약한 손잡이(주인은 `Art::canopy`).
@@ -852,25 +856,32 @@ pub fn draw_water_art(frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
     })
 }
 
-/// 물가 숲의 것 그림의 아래쪽(칸의 `row0`줄부터 끝까지)만 — 탄 이의 다리를 배의 앞 뱃전이 가리게(0367).
-pub fn draw_water_art_rows(frame: u32, feet: Vec2, flip: bool, row0: f32) -> bool {
-    WATER.with(|t| {
+/// 못의 나룻배와 배에 앉은 둘(0496, `assets/art/boat.png`, `tools/art/boat_ai.py`): 64×48 칸 한 줄, 모두 칸 바닥·가운데에 앉는다.
+/// 뱃머리·얼굴이 오른쪽 — 왼쪽을 보면 뒤집는다.
+pub const BOAT_CELL: (f32, f32) = (64.0, 48.0);
+/// 배(빈 긴 배).
+pub const BOAT_HULL: u32 = 0;
+/// 배의 앞 뱃전(가까운 뱃몸): 탄 이들 위에 한 번 더 그려 앉은 엉덩이·다리를 가린다.
+pub const BOAT_FRONT: u32 = 1;
+/// 배에 앉은 Naïl(두 발톱을 앞으로 — 장대를 쥔 손)·앉은 포포.
+pub const BOAT_NAIL_SIT: u32 = 2;
+pub const BOAT_POPO_SIT: u32 = 3;
+
+/// 나룻배 시트의 칸 하나: 발밑 `feet`(칸 아래 가운데)에. 그림이 없으면 false(코드 그림으로).
+pub fn draw_boat_art(frame: u32, feet: Vec2, flip: bool) -> bool {
+    BOAT.with(|t| {
         let t = t.borrow();
         let Some(tex) = t.as_ref() else {
             return false;
         };
+        let (cw, ch) = BOAT_CELL;
         draw_texture_ex(
             tex,
-            (feet.x - WATER_CELL / 2.0).round(),
-            (feet.y - (WATER_CELL - 1.0)).round() + row0,
+            (feet.x - cw / 2.0).round(),
+            (feet.y - (ch - 1.0)).round(),
             WHITE,
             DrawTextureParams {
-                source: Some(inset(Rect::new(
-                    frame as f32 * WATER_CELL,
-                    row0,
-                    WATER_CELL,
-                    WATER_CELL - row0,
-                ))),
+                source: Some(inset(Rect::new(frame as f32 * cw, 0.0, cw, ch))),
                 flip_x: flip,
                 ..Default::default()
             },
@@ -1493,6 +1504,7 @@ impl Art {
                 "art/beyond.png",
                 "art/water.png",
                 "art/water2.png",
+                "art/boat.png",
                 "art/canopy.png",
                 "art/garden.png",
                 "art/garden_vine.png",
@@ -1610,6 +1622,11 @@ impl Art {
             h.set_filter(FilterMode::Nearest);
         }
         WATER2.with(|c| *c.borrow_mut() = water2.as_ref().map(|t| t.weak_clone()));
+        let boat = crate::loading::texture("art/boat.png").await.ok();
+        if let Some(h) = &boat {
+            h.set_filter(FilterMode::Nearest);
+        }
+        BOAT.with(|c| *c.borrow_mut() = boat.as_ref().map(|t| t.weak_clone()));
         let canopy = crate::loading::texture("art/canopy.png").await.ok();
         if let Some(h) = &canopy {
             h.set_filter(FilterMode::Nearest);
@@ -1738,6 +1755,7 @@ impl Art {
             beyond,
             water,
             water2,
+            boat,
             canopy,
             garden,
             garden_vine,
@@ -2791,6 +2809,108 @@ mod tests {
             );
             let (l, r) = (cols[0], cell - 1 - *cols.last().unwrap());
             assert!(l.abs_diff(r) <= 2, "칸 {f}: 가운데({l}·{r})");
+        }
+    }
+
+    /// 나룻배 시트(`boat.png`, 0496): 네 칸 다 칸 바닥에 앉고, 배는 몸(`BOAT_HALF`)보다 조금 길고(뱃머리·고물 끝만 몸 밖),
+    /// 앞 뱃전 칸은 배 칸의 아래쪽 조각이다(같은 점). 앉은 둘은 서 있는 그림보다 크지 않다.
+    #[test]
+    fn boat_cells_fit() {
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/boat.png"), None).unwrap();
+        let (cw, ch) = (BOAT_CELL.0 as u32, BOAT_CELL.1 as u32);
+        assert_eq!((img.width() as u32, img.height() as u32), (cw * 4, ch));
+        let on = |f: u32, x: u32, y: u32| img.get_pixel(f * cw + x, y).a > 0.5;
+        let size = |f: u32| {
+            let rows: Vec<u32> = (0..ch).filter(|&y| (0..cw).any(|x| on(f, x, y))).collect();
+            let cols: Vec<u32> = (0..cw).filter(|&x| (0..ch).any(|y| on(f, x, y))).collect();
+            assert_eq!(*rows.last().unwrap(), ch - 1, "칸 {f}: 맨 아랫줄에 앉는다");
+            let (l, r) = (cols[0], cw - 1 - *cols.last().unwrap());
+            assert!(l.abs_diff(r) <= 2, "칸 {f}: 가운데({l}·{r})");
+            (cols.len() as f32, rows.len() as f32)
+        };
+        let (bw, bh) = size(BOAT_HULL);
+        let half = crate::tuning::BOAT_HALF.0;
+        assert!(
+            bw / 2.0 > half && bw / 2.0 - half <= 8.0,
+            "배 그림 너비 {bw} · 몸 반 너비 {half}"
+        );
+        assert!(bh <= 28.0, "배 그림 키 {bh}");
+        size(BOAT_FRONT);
+        for x in 0..cw {
+            for y in 0..ch {
+                if on(BOAT_FRONT, x, y) {
+                    assert_eq!(
+                        img.get_pixel(BOAT_FRONT * cw + x, y),
+                        img.get_pixel(BOAT_HULL * cw + x, y),
+                        "앞 뱃전 ({x}, {y})"
+                    );
+                }
+            }
+        }
+        for f in [BOAT_NAIL_SIT, BOAT_POPO_SIT] {
+            let (w, h) = size(f);
+            assert!(
+                (16.0..=22.0).contains(&w) && (20.0..=25.0).contains(&h),
+                "칸 {f}: {w}×{h}"
+            );
+        }
+    }
+
+    /// 나룻배에 탄 이들(0494 → 0496): 자리마다 몸 그림의 발밑 줄이 앞 뱃전(`BOAT_FRONT`)에 가려지고(뱃전 윗선에서 한두 줄
+    /// 아래 — 엉덩이가 배 안에 든다), 그 바로 위는 뱃전 위로 드러난다(파묻히지 않는다). 둘이 탄 자리·셋이 탄 자리 다.
+    /// 배 그림을 다시 받거나 자리를 고치면 이 시험이 먼저 본다.
+    #[test]
+    fn boat_riders_sit_inside_the_hull() {
+        use crate::tuning as t;
+        let img =
+            Image::from_file_with_format(include_bytes!("../assets/art/boat.png"), None).unwrap();
+        let (cw, ch) = (BOAT_CELL.0 as i32, BOAT_CELL.1 as i32);
+        let cell = |f: u32, x: i32, y: i32| {
+            (0..cw).contains(&x)
+                && (0..ch).contains(&y)
+                && img.get_pixel((f as i32 * cw + x) as u32, y as u32).a > 0.5
+        };
+        // 배 그림의 발밑(`at + (0, 7)`)이 칸 맨 아랫줄이니, 자리 (x, y)의 몸 발밑 줄은 칸의 (cw/2 + x, ch - 1 - 7 + y + BOAT_SIT_FOOT).
+        let foot = |(x, y): (f32, f32)| {
+            (
+                cw / 2 + x as i32,
+                ch - 1 - 7 + (y + t::BOAT_SIT_FOOT) as i32,
+            )
+        };
+        let check = |name: &str, seat: (f32, f32)| {
+            let (col, row) = foot(seat);
+            for bob in -1..=1 {
+                let r = row - bob;
+                for c in col - 3..=col + 3 {
+                    assert!(cell(BOAT_HULL, c, r), "{name} {seat:?}: 발밑이 뱃몸 밖");
+                }
+                assert!(
+                    cell(BOAT_FRONT, col, r),
+                    "{name} {seat:?}: 발밑 줄을 앞 뱃전이 가린다"
+                );
+                assert!(
+                    !cell(BOAT_FRONT, col, r - 4),
+                    "{name} {seat:?}: 뱃전에 파묻혔다"
+                );
+            }
+        };
+        for (k, seat) in t::BOAT_SEATS.iter().enumerate() {
+            check(&format!("셋 자리 {k}"), *seat);
+        }
+        for (k, seat) in t::BOAT_SEATS_PAIR.iter().enumerate() {
+            check(&format!("둘 자리 {k}"), *seat);
+        }
+        // 가장자리 자리의 몸(반 너비 9)도 배 그림의 좌우 끝 안.
+        let cols: Vec<i32> = (0..cw)
+            .filter(|&x| (0..ch).any(|y| cell(BOAT_HULL, x, y)))
+            .collect();
+        for seat in t::BOAT_SEATS.iter().chain(&t::BOAT_SEATS_PAIR) {
+            let (col, _) = foot(*seat);
+            assert!(
+                col - 9 >= cols[0] - 3 && col + 9 <= *cols.last().unwrap(),
+                "{seat:?}: 몸이 배 밖"
+            );
         }
     }
 

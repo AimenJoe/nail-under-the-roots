@@ -2,7 +2,11 @@
 # x86_64 에뮬레이터(ARM 번역)에 깔아 켜고·시작해 보고, 화면 둘·살아 있나·logcat을 아티팩트로 남긴다.
 # 빌드·apksigner·aapt2 검사를 다 지나도 켜자마자 죽는 것(개발판 libdev.so, 0286)은 켜 봐야 잡힌다.
 # 이 파일이나 스크립트를 고쳐 release/**에 push하면 돈다. 그 push가 APK를 다시 만드는 것이면(build-android의 경로)
-# 그 커밋의 개발판 APK가 올라오길 기다리고, 아니면 지금 올라가 있는 개발판 APK를 켠다.
+# 그 커밋의 build-android 실행이 끝나길 기다려 그 실행의 APK 아티팩트를 켜고, 아니면 지금 올라가 있는 개발판 APK를 켠다.
+# (dev 태그를 보고 릴리스에서 받지 않는다: 빌드는 태그를 먼저 옮기고 몇 초 뒤에 APK를 갈아 끼운다 — 그 틈에 받으면 404이거나
+# 옛 APK다. 2026-12-29 #77을 합친 push가 그 틈에 걸렸다, 0497 붙임.)
+# 손으로 돌릴 수도 있다(0497): Actions → android-smoke → Run workflow. `run_id`에 build-android 실행 번호를 주면 그 실행의
+# APK 아티팩트(작업 갈래에서 손으로 돌린 빌드 — release/**에 합치기 전의 APK)를 켜 보고, 비우면 지금 올라가 있는 개발판 APK를 켠다.
 name: android-smoke
 
 on:
@@ -11,9 +15,16 @@ on:
     paths:
       - .github/workflows/android-smoke.yml
       - tools/test/android-smoke.sh
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'build-android 실행 번호(그 실행의 nail-apk-* 아티팩트를 켜 본다). 비우면 미리 보기 릴리스 dev의 nail-dev.apk'
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read   # 다른 실행의 아티팩트 받기(run_id)
 
 jobs:
   smoke:
@@ -23,18 +34,44 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - name: Wait for this commit's dev APK if this push rebuilds it, then download
+      - name: Download the APK of a build-android run
+        if: inputs.run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
-          if git diff --name-only HEAD~1 HEAD | grep -qE '^(src/|assets/|android/|third_party/|Cargo\.(toml|lock)$|\.cargo/|\.github/workflows/build-android\.yml$)'; then
-            for i in $(seq 1 40); do
-              tag=$(git ls-remote origin refs/tags/dev | cut -f1)
-              [ "$tag" = "$GITHUB_SHA" ] && { echo "dev APK is this commit"; break; }
-              echo "dev tag at ${tag:0:7}, waiting for ${GITHUB_SHA:0:7}…"; sleep 30
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'nail-apk-*' --dir apk
+          find apk -name '*.apk' -exec ls -la {} +
+          cp "$(find apk -name '*.apk' | head -1)" app.apk
+      - name: This commit's APK from its build-android run if this push rebuilds it, else the dev APK
+        if: inputs.run_id == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && git diff --name-only HEAD~1 HEAD | grep -qE '^(src/|assets/|android/|third_party/|Cargo\.(toml|lock)$|\.cargo/|tools/android/(quad_apk|check_manifest)\.sh$|\.github/workflows/build-android\.yml$)'; then
+            # 같은 push가 띄운 build-android 실행을 찾아 끝나길 기다린다(30초씩 60번 = 30분).
+            run=""; status=""; conclusion=""
+            for i in $(seq 1 60); do
+              line=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-android.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
+                --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion)"' || true)
+              set -- $line
+              run=${1:-}; status=${2:-}; conclusion=${3:-}
+              [ "$status" = completed ] && break
+              echo "build-android ${run:-(아직 없다)} ${status:-} — ${GITHUB_SHA:0:7}의 APK를 기다린다…"; sleep 30
             done
+            if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+              echo "::error::${GITHUB_SHA:0:7}의 build-android 실행(${run:-없음})이 APK를 내지 못했다(${status:-못 찾음} ${conclusion:-}) — 켜 볼 APK가 없다"
+              exit 1
+            fi
+            echo "build-android $run 의 APK를 켠다(${GITHUB_SHA:0:7})"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'nail-apk-*' --dir apk
+            find apk -name '*.apk' -exec ls -la {} +
+            cp "$(find apk -name '*.apk' | head -1)" app.apk
           else
             echo "this push does not rebuild the APK — using the dev APK as it is ($(git ls-remote origin refs/tags/dev | cut -c1-7))"
+            # 다른 push의 빌드가 마침 APK를 갈아 끼우는 중이면 잠깐 404다 — 몇 번 다시 받는다.
+            curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors -o app.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/dev/nail-dev.apk"
           fi
-          curl -fsSL -o app.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/dev/nail-dev.apk"
           ls -la app.apk
       - name: Enable KVM
         run: |

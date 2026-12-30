@@ -183,6 +183,29 @@ pub fn is_deep(c: char) -> bool {
     matches!(c, DEEP_MARK | DOCK_MARK | REED_MARK | FLOW_EAST | FLOW_WEST)
 }
 
+/// 얹힌 배(`BOAT_MARK`)를 그릴 자리: 글자 칸의 동쪽·서쪽 옆 칸이 깊은 물이면 그쪽으로 `BOAT_MOOR_SHIFT` 내어 놓는다
+/// (선착 끝의 배 — 뱃머리가 물에 나가 있다). 물이 곁에 없으면(마른 개울 가·둑 밑) 칸 한가운데 그대로.
+/// 그림만 옮긴다: 배에 오르는 자리(`World::boat_at`)는 글자 칸 그대로.
+pub fn moored_boat_at(rows: &[&str], at: Vec2) -> Vec2 {
+    let (cx, cy) = (
+        (at.x / crate::map::TILE).floor() as i32,
+        (at.y / crate::map::TILE).floor() as i32,
+    );
+    let deep = |dx: i32| {
+        usize::try_from(cy)
+            .ok()
+            .and_then(|y| rows.get(y))
+            .and_then(|r| usize::try_from(cx + dx).ok().and_then(|x| r.chars().nth(x)))
+            .is_some_and(is_deep)
+    };
+    let lean = match (deep(1), deep(-1)) {
+        (true, false) => 1.0,
+        (false, true) => -1.0,
+        _ => 0.0,
+    };
+    at + vec2(lean * crate::tuning::BOAT_MOOR_SHIFT, 0.0)
+}
+
 /// 깊은 물 칸 전부(칸 가운데, `is_deep` — 0368 굽기가 더 어둡게 그린다).
 pub fn deep_cells(rows: &[&str]) -> Vec<Vec2> {
     rows.iter()
@@ -1345,6 +1368,8 @@ const DAM_LEVELS: [&str; 42] = [
 // 콩이 `K`(나루의 밤 뒤, W-5 — 0371) · 동쪽 기슭의 둑길 `>`(둑 허리로)와 그 길로 돌아오면 서는 `5`.
 // 남서쪽 기슭의 땅속 물길 어귀 `v`(정원 도랑으로 — 숨은 길, 0429)와 그 길로 나오면 서는 `6`.
 // 동쪽 기슭은 배로만 닿는 땅 — 둑길 `>`로 둑 허리에 이어진다(`weir`, 0371).
+// 갈대밭 미로의 세로 물길은 세 칸 너비(0496 — 긴 배의 몸 `BOAT_HALF`가 42px이라 두 칸 물길은 못 지난다): 서쪽 것은 막다른 길,
+// 동쪽 것이 모래톱 둘레의 숨은 못으로 내려간다.
 #[rustfmt::skip]
 const FERRY_ROWS: [&str; 48] = [
     "################################################################",
@@ -1378,10 +1403,10 @@ const FERRY_ROWS: [&str; 48] = [
     "##.................Q::::::::::::::::::::|||||||||||||||:::::::##",
     "##.................~::::::::::::::::::::::::::::::::|||:::::::##",
     "##...T..............~:::::::::::::::::::::::::::::::|||::::::###",
-    "##............1.....~:::::::::~~~~~:::::||||::||||::|||::::::###",
-    "##...................~:::::::~.....~::::||||::||||::|||:::::####",
-    "##...................~:::::$:~.w...~::::||||::||||::|||:::::####",
-    "##..............w.....~::::::~...R.~::::||||||||||::|||::::#####",
+    "##............1.....~:::::::::~~~~~:::::||||:::||:::|||::::::###",
+    "##...................~:::::::~.....~::::||||:::||:::|||:::::####",
+    "##...................~:::::$:~.w...~::::||||:::||:::|||:::::####",
+    "##..............w.....~::::::~...R.~::::|||||||||:::|||::::#####",
     "##........T......w...##::::::~.....~::::|||::::$:::::||:::######",
     "##................w.###:::::::~~~~~:::::|||::::::::::||:::######",
     "##.................#####::::::::::::::::||||||...||||||::#######",
@@ -3410,8 +3435,10 @@ impl Pilot {
         let want = dir.clamp_length_max(1.0) * t::BOAT_SPEED;
         let k = (t::BOAT_GRIP * dt).min(1.0);
         self.vel += (want - self.vel) * k;
-        if self.vel.x.abs() > 4.0 {
-            self.face_left = self.vel.x < 0.0;
+        // 뱃머리는 모는 쪽을 본다(0494). 빠르기로 정하던 때는, 손을 놓고 미끄러지다 기슭에 되튀면 배가 돌아앉았다
+        // (탄 이들도 자리를 바꿔 앉는다).
+        if dir.x.abs() > 0.2 {
+            self.face_left = dir.x < 0.0;
         }
         let step = (self.vel + pond.flow_at(self.pos) * t::BOAT_CURRENT) * dt;
         let mut bumped = false;
@@ -3439,10 +3466,22 @@ impl Pilot {
         self.vel = Vec2::ZERO;
     }
 
-    /// 탄 이가 서는 자리(배 바닥 한가운데 — 돌아도 자리가 튀지 않게)·곁에 앉는 이(뱃머리 쪽).
-    pub fn seat(at: Vec2, face_left: bool) -> (Vec2, Vec2) {
+    /// 탄 이들의 자리(0494 → 0496): 모는 이 · 뱃머리의 포포 · 고물의 동행. 동행이 없으면(`crew`가 거짓) 모는 이가 고물 쪽으로
+    /// 물러앉는다 — 셋째 값은 그때 쓰지 않는다. 수치는 `tuning::BOAT_SEATS`·`BOAT_SEATS_PAIR` — 배 그림 안쪽에 든다.
+    pub fn seats(at: Vec2, face_left: bool, crew: bool) -> [Vec2; 3] {
         let s = if face_left { -1.0 } else { 1.0 };
-        (at + vec2(-s * 2.0, 1.0), at + vec2(s * 9.0, 0.0))
+        let mut seats = t::BOAT_SEATS;
+        if !crew {
+            seats[0] = t::BOAT_SEATS_PAIR[0];
+            seats[1] = t::BOAT_SEATS_PAIR[1];
+        }
+        seats.map(|(x, y)| at + vec2(s * x, y))
+    }
+
+    /// 모는 이의 자리 · 곁에 앉는 이(뱃머리 쪽).
+    pub fn seat(at: Vec2, face_left: bool, crew: bool) -> (Vec2, Vec2) {
+        let [stand, mate, _] = Pilot::seats(at, face_left, crew);
+        (stand, mate)
     }
 
     /// 댈 곳에 닿았나: 배 한가운데가 그 자리 `DOCK_REACH` 안.
@@ -4234,12 +4273,54 @@ mod tests {
         assert!(s2.basins[0].full && s2.basins[0].level() == 1.0);
     }
 
+    /// 선착 끝에 얹힌 배는 물 쪽으로 내어 그린다 — 긴 배의 고물이 선착 끝 풀밭을 덮지 않게. 물이 곁에 없는 배는 그대로.
+    #[test]
+    fn the_moored_boat_leans_out_over_the_water() {
+        let marks = |r: usize| {
+            let rows = REGIONS[r].rows;
+            cells_of(rows, BOAT_MARK)
+                .into_iter()
+                .map(|at| (at, moored_boat_at(rows, at)))
+                .collect::<Vec<_>>()
+        };
+        let pier = marks(FERRY);
+        assert_eq!(pier.len(), 1, "나루의 선착 끝에 배가 하나");
+        let (at, drawn) = pier[0];
+        assert_eq!(
+            drawn,
+            at + vec2(t::BOAT_MOOR_SHIFT, 0.0),
+            "선착은 서쪽에서 뻗어 나온다"
+        );
+        // 고물(그림의 왼쪽 끝)이 선착 끝 칸의 서쪽 옆 칸을 반 넘게 덮지 않는다.
+        // 배 그림은 몸(`BOAT_HALF`)보다 양끝이 6px씩 길다(`art::tests::boat_cells_fit`).
+        let stern = drawn.x - (t::BOAT_HALF.0 + 6.0);
+        let west = at.x - crate::map::TILE / 2.0;
+        assert!(west - stern <= crate::map::TILE * 0.75, "{}", west - stern);
+        // 물이 곁에 없는 배(마른 개울 가·둑 밑)는 제자리.
+        let mut dry = 0;
+        for r in (0..REGIONS.len()).filter(|r| *r != FERRY) {
+            for (at, drawn) in marks(r) {
+                assert_eq!(at, drawn, "지역 {r}");
+                dry += 1;
+            }
+        }
+        assert!(dry >= 1);
+    }
+
     /// 나룻배(T5, 0367): 누른 쪽으로 붙되 걷기의 0.8배를 넘지 않고, 손을 떼면 미끄러지다 선다.
     #[test]
     fn pilot_speeds_up_slides_and_stops() {
-        let rows = ["########", "#::::::#", "#::::::#", "#::::::#", "########"];
+        // 긴 배(0496, 몸 42px)가 달리다 설 만큼 넓은 못.
+        let rows = [
+            "##############",
+            "#::::::::::::#",
+            "#::::::::::::#",
+            "#::::::::::::#",
+            "##############",
+        ];
         let pond = Pond::parse(&rows);
-        let mut p = Pilot::at(crate::map::cell_center(1, 2) + vec2(8.0, 0.0));
+        let mut p = Pilot::at(crate::map::cell_center(2, 2) + vec2(8.0, 0.0));
+        assert!(pond.fits(p.pos), "배가 못 안에서 시작한다");
         let dt = 1.0 / 60.0;
         let mut top = 0.0f32;
         for _ in 0..30 {
@@ -4257,6 +4338,51 @@ mod tests {
             p.steer(Vec2::ZERO, &pond, dt);
         }
         assert!(p.vel.length() < 1.0, "곧 선다");
+    }
+
+    /// 뱃머리는 모는 쪽을 본다(0494): 손을 놓고 미끄러지다 기슭에 되튀어도 배가 돌아앉지 않는다 — 빠르기로 정하던 때는
+    /// 되튄 틱부터 반대쪽을 봤다(탄 이들도 자리를 바꿔 앉았다). 반대쪽으로 몰면 그때 돈다.
+    #[test]
+    fn pilot_keeps_its_heading_when_it_bounces_off_the_bank() {
+        let rows = ["########", "#::::::#", "#::::::#", "#::::::#", "########"];
+        let pond = Pond::parse(&rows);
+        let dt = 1.0 / 60.0;
+        assert!(!Pilot::at(Vec2::ZERO).face_left, "처음엔 오른쪽");
+        // 왼쪽으로 몰다 서쪽 기슭 바로 앞에서 손을 놓는다 — 미끄러지다 부딪혀 되튄다(댈 곳에 다가가며 흔히 이런다).
+        let mut p = Pilot::at(crate::map::cell_center(5, 2));
+        let bank = TILE + t::BOAT_HALF.0;
+        while p.pos.x > bank + 5.0 {
+            p.steer(vec2(-1.0, 0.0), &pond, dt);
+        }
+        assert!(
+            p.face_left && p.vel.x < -t::BOAT_BUMP,
+            "왼쪽으로 달린다 {}",
+            p.vel
+        );
+        let mut bounced = false;
+        for _ in 0..180 {
+            p.steer(Vec2::ZERO, &pond, dt);
+            bounced |= p.vel.x > 4.0;
+            assert!(p.face_left, "되튀어도 뱃머리는 그대로 {}", p.vel);
+        }
+        assert!(bounced, "기슭에 되튀었다(이 시험이 보려는 순간)");
+        // 위아래로만 몰아도 뱃머리는 그대로, 오른쪽으로 몰면 돈다.
+        p.steer(vec2(0.0, 1.0), &pond, dt);
+        assert!(p.face_left);
+        p.steer(vec2(1.0, 0.0), &pond, dt);
+        assert!(!p.face_left, "모는 쪽으로 돈다");
+        // 자리 셋은 뱃머리를 따라 좌우로 뒤집힌다.
+        for crew in [false, true] {
+            let (r, l) = (
+                Pilot::seats(Vec2::ZERO, false, crew),
+                Pilot::seats(Vec2::ZERO, true, crew),
+            );
+            for k in 0..3 {
+                assert_eq!((r[k].x, r[k].y), (-l[k].x, l[k].y), "자리 {k}");
+            }
+            // 모는 이는 포포보다 고물 쪽, 동행은 그보다 더 고물 쪽.
+            assert!(r[0].x < r[1].x && (!crew || r[2].x < r[0].x), "{r:?}");
+        }
     }
 
     /// 배는 물 칸으로만: 땅·얕은 물·갈대에 몸이 걸리면 그 축은 멈춘다(되튄다), 물살은 민다.

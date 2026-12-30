@@ -2260,9 +2260,14 @@ pub(super) fn draw_companion(
     if hop.is_none() && w.companion_seated() {
         return;
     }
-    let q = lerp(c.prev_pos, c.pos, alpha);
+    let riding = hop.is_none() && w.aboard;
+    let mut q = lerp(c.prev_pos, c.pos, alpha);
     // 걷기 칸은 틱에 0.3px(초에 18px) 넘게 갈 때만 — 곁 자리에 거의 다 와서 천천히 다가가는 동안은 선 칸(0380).
-    let moving = (c.pos - c.prev_pos).length() > 0.3;
+    // 배에 탄 동안(0496)은 배와 같이 움직일 뿐 걷지 않는다 — 선 칸으로 가만히, 다리가 뱃전에 가려지게 조금 내려.
+    let moving = (c.pos - c.prev_pos).length() > 0.3 && !riding;
+    if riding {
+        q.y += crate::tuning::BOAT_STAND_DROP;
+    }
     let lift = if c.pose > 0.0 && c.who != world::Who::Kongi {
         -2.0
     } else {
@@ -2517,49 +2522,72 @@ fn boat_feet(w: &World, p: crate::wild::Pilot, at: Vec2) -> Vec2 {
     at + vec2(0.0, 7.0 + bob)
 }
 
-/// 나룻배의 앞쪽(T5, 0367): 그림의 아래 열 줄을 탄 이·포포 위에 한 번 더 — 3/4에서 가까운 뱃몸이 다리를 가린다.
+/// 나룻배의 앞쪽(T5, 0367 → 0496): 가까운 뱃전(`art::BOAT_FRONT`)을 탄 이들 위에 한 번 더 — 3/4에서 가까운 뱃몸이 앉은
+/// 엉덩이와 다리를 가린다. 뱃전의 윗선은 휘어 있어(가운데가 낮다) 줄 하나로 자르지 않고 따로 뽑은 칸을 쓴다.
 pub(super) fn draw_boat_front(w: &World, at: Vec2) {
     let Some(p) = w.pilot else { return };
-    crate::art::draw_water_art_rows(
-        crate::art::WATER_BOAT,
-        boat_feet(w, p, at),
-        p.face_left,
-        38.0,
-    );
+    crate::art::draw_boat_art(crate::art::BOAT_FRONT, boat_feet(w, p, at), p.face_left);
 }
 
-/// 못을 다니는 나룻배(T5, 0367): 물 위의 배 그림(`art::WATER_BOAT`) — 뱃머리가 가는 쪽, 물에 살짝 일렁인다.
-/// 물살 뒤·탄 이 앞에 그린다(`sorted::draw_ground_hazards`): 탄 이는 배 바닥에 서서 장대를 쥔다.
+/// 배에 탄 플레이어(0496): Naïl은 앉은 그림(장대를 쥔 두 발톱), 다른 캐릭터는 앉은 그림이 없어 서 있는 첫 칸으로 가만히 —
+/// 배가 움직여도 걷는 칸이 나오지 않게. 다리는 앞 뱃전이 가린다.
+pub(super) fn draw_rider_player(art: &Art, w: &World, alpha: f32) {
+    let p = &w.player;
+    let pos = lerp(p.prev_pos, p.pos, alpha);
+    let row = match p.kit {
+        crate::equipment::Character::Mole => {
+            let feet = vec2(pos.x, pos.y.round() + t::BOAT_SIT_FOOT);
+            if !crate::art::draw_boat_art(crate::art::BOAT_NAIL_SIT, feet, p.face_left) {
+                super::actors::draw_nail_at(art, pos, p.face_left, w.time);
+            }
+            return;
+        }
+        crate::equipment::Character::Momo => art::MOMO_BLOOM_ROW,
+        crate::equipment::Character::Doto => art::DOTO_BACK_ROW,
+        crate::equipment::Character::Kongi => art::KONGI_BACK_ROW,
+    };
+    let low = pos + vec2(0.0, t::BOAT_STAND_DROP);
+    super::actors::draw_critter_at(art, row, low, p.face_left, false, w.time);
+}
+
+/// 배에 탄 포포(0496): 앉은 그림. 그림이 없으면 false(서 있는 그림으로).
+pub(super) fn draw_rider_popo(pos: Vec2, face_left: bool) -> bool {
+    let feet = vec2(pos.x, pos.y.round() + t::BOAT_SIT_FOOT);
+    crate::art::draw_boat_art(crate::art::BOAT_POPO_SIT, feet, face_left)
+}
+
+/// 못을 다니는 나룻배(T5, 0367): 물 위의 배 그림(`art::BOAT_HULL`, 0496의 긴 배) — 뱃머리가 가는 쪽, 물에 살짝 일렁인다.
+/// 물살 뒤·탄 이 앞에 그린다(`sorted::draw_ground_hazards`).
 pub(super) fn draw_pilot_boat(w: &World, alpha: f32) {
     let Some(p) = w.pilot else { return };
     let at = lerp(p.prev, p.pos, alpha);
     let feet = boat_feet(w, p, at);
-    // 물에 잠긴 테: 배 밑의 짙은 물그림자 한 줄 + 옆 물결 점.
+    let back = if p.face_left { 1.0 } else { -1.0 };
+    // 물에 잠긴 테: 배 밑의 짙은 물그림자 한 줄(뱃몸 바닥은 고물 쪽으로 치우쳐 있다) + 옆 물결 점.
     draw_rectangle(
-        (at.x - 14.0).round(),
+        (at.x + back * 6.0 - 17.0).round(),
         (feet.y - 1.0).round(),
-        28.0,
+        34.0,
         2.0,
         HULL_WET,
     );
     let moving = p.vel.length() > 12.0;
     if moving {
-        let back = if p.face_left { 1.0 } else { -1.0 };
         for k in 0..3 {
             let ph = (w.time * 6.0 + k as f32).rem_euclid(3.0);
-            let x = at.x + back * (16.0 + ph * 3.0 + k as f32 * 3.0);
-            draw_rectangle(x.round(), (feet.y - 2.0 + k as f32).round(), 2.0, 1.0, FOAM);
+            let x = at.x + back * (28.0 + ph * 3.0 + k as f32 * 3.0);
+            draw_rectangle(x.round(), (feet.y - 4.0 + k as f32).round(), 2.0, 1.0, FOAM);
         }
     }
-    if !crate::art::draw_water_art(crate::art::WATER_BOAT, feet, p.face_left, WHITE) {
+    if !crate::art::draw_boat_art(crate::art::BOAT_HULL, feet, p.face_left) {
         draw_dry_boat(at);
     }
-    // 장대(타고 있을 때): 탄 이 손에서 고물 쪽 물로 비스듬히.
+    // 장대(타고 있을 때): 모는 이 손에서 고물 쪽 물로 비스듬히. 탄 이·앞 뱃전 뒤에 그려 거의 가린다(1.1.0과 같다 — 보이게
+    // 앞에 그려 보니 뱃몸과 같은 빛이라 안 읽히고 머리 위로 솟은 끝은 더듬이 같았다, 0494 "하지 않은 것").
     if w.aboard {
-        let (stand, _) = crate::wild::Pilot::seat(at, p.face_left);
-        let back = if p.face_left { 1.0 } else { -1.0 };
+        let (stand, _) = crate::wild::Pilot::seat(at, p.face_left, w.boat_crew());
         let sway = (w.time * 3.0).sin() * 1.5 * (p.vel.length() / t::BOAT_SPEED).min(1.0);
-        let top = stand + vec2(-back * 2.0, -17.0);
+        let top = stand + vec2(-back * 2.0, -14.0);
         let foot = stand + vec2(back * (12.0 + sway), 6.0);
         let n = (foot - top).length().ceil() as i32;
         for k in 0..=n {
@@ -2739,7 +2767,7 @@ fn draw_drift_wake(lo: Vec2, hi: Vec2, shift: f32, time: f32) {
 /// 떠내려가는 배가 덮는 네모(뱃머리·고물·뱃전·바깥 뱃몸까지)에 `c` 둘레 `r`가 닿는가(0366 — 더하기 빛을 거른다).
 pub(super) fn under_boat(w: &World, c: Vec2, r: f32) -> bool {
     if let Some(p) = w.pilot {
-        if (c.x - p.pos.x).abs() < 17.0 + r && c.y + r > p.pos.y - 12.0 && c.y - r < p.pos.y + 8.0 {
+        if (c.x - p.pos.x).abs() < 28.0 + r && c.y + r > p.pos.y - 20.0 && c.y - r < p.pos.y + 8.0 {
             return true;
         }
     }
@@ -2963,20 +2991,20 @@ pub(super) fn draw_otter_houses(w: &World) {
             draw_log_jam(&cells);
         }
     }
-    // 나룻배(0365): 나루의 밤에 밧줄이 풀리면(첫 토막을 넘김) 선착에서 떠나고, 섬에 닿은 뒤엔 섬의 서쪽 기슭(`3`)에 얹혀 있다.
+    // 나룻배(0365): 나루의 밤에 떠내려가 섬에 닿은 뒤엔(둘째 토막을 넘김) 섬의 서쪽 기슭(`3`)에 얹혀 있다.
     // 날이 새면(나루의 밤 끝) 다시 선착에.
-    let l = &w.adv.lore;
-    let night = l.stage("ferry") == crate::ventures::Stage::Doing;
+    // 밧줄이 풀린 뒤(첫 토막) 아직 오르지 않은 동안은 선착에 그대로 — 거기서 오른다(`lore::boat_on_isle`, 0498).
     // 구멍을 다 막아 날이 샌 뒤(0366)에도 이 월드에서는 섬에 있다 — 장면 끝에 미루가 장대로 나루에 민다(`World::boat_isle`).
-    let gone = w.adv.region == Some(crate::wild::FERRY) && night && l.ferry_part() >= 1;
-    if w.boat_isle || (gone && l.ferry_part() >= 2) {
+    if w.boat_isle || crate::lore::boat_on_isle(w.adv.region, &w.adv.lore) {
         if let Some(at) = w.isle_boat_at() {
             draw_dry_boat(at);
         }
-    } else if !gone && w.pilot.is_none() {
+    } else if w.pilot.is_none() {
         // 나루의 밤이 끝난 뒤엔 못을 다니는 배(`draw_pilot_boat`)가 대신한다.
+        let rows = w.adv.region.map(|r| crate::wild::REGIONS[r].rows);
         for at in w.errand_marks(crate::wild::BOAT_MARK) {
-            draw_dry_boat(at);
+            // 선착 끝의 배는 물 쪽으로 내어 놓는다(고물이 풀밭을 덮지 않게).
+            draw_dry_boat(rows.map_or(at, |rows| crate::wild::moored_boat_at(rows, at)));
         }
     }
 }
@@ -3123,7 +3151,7 @@ fn water_art(frame: u32, feet: Vec2) -> bool {
 
 /// 마른 개울 가에 얹힌 나룻배(`wild::BOAT_MARK`, 대역): 물이 없어 자갈에 비스듬히 박혔다 + 걸쳐 둔 장대.
 fn draw_dry_boat(at: Vec2) {
-    if water_art(crate::art::WATER_BOAT, at + vec2(0.0, 7.0)) {
+    if crate::art::draw_boat_art(crate::art::BOAT_HULL, at + vec2(0.0, 7.0), false) {
         return;
     }
     let c = at.round() + vec2(0.0, 2.0);

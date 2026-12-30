@@ -1,6 +1,6 @@
 [package]
 name = "nail"
-version = "1.1.0"
+version = "1.1.1"
 authors = ["Beardworks"]
 edition = "2021"
 description = "Naïl: Under the Roots — 귀여운 탑다운 액션 로그라이트"
@@ -66,12 +66,16 @@ assets = "assets"
 res = "android/res"
 icon = "@mipmap/ic_launcher"
 # 앱 스토어 업데이트 판정용 정수. 배포할 때마다 올린다.
-version_code = 107
+version_code = 108
 
 [package.metadata.android.activity_attributes]
 "android:screenOrientation" = "sensorLandscape"
 # targetSdk 31+에서 intent-filter가 있는 액티비티는 exported를 꼭 적어야 설치된다(없으면 "패키지가 잘못됨", 0074).
 "android:exported" = "true"
+# 런처 말고 다른 길(설치 화면의 "열기"·다른 앱의 인텐트)로 또 띄워도 액티비티는 하나(0497): 기본값 standard면 켜진 것 위에
+# 둘째 액티비티가 만들어지고, miniquad는 한 프로세스에서 두 번 시작하지 못해 꺼진다. 웹뷰 셸(android-web)과 같다.
+# android:configChanges는 cargo-quad-apk가 굳혀 둬 여기 적지 못한다(두 번 적힌다) — tools/android/quad_apk.sh가 고친다.
+"android:launchMode" = "singleTask"
 
 [profile.release]
 opt-level = "z"

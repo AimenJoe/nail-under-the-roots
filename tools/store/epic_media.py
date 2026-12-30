@@ -31,7 +31,11 @@ INK = (23, 19, 15, 255)
 # 상점 캐러셀에 넣을 스크린숏: 영어 화면(Epic은 영어로 읽히지 않는 글이 든 그림을 받지 않는다 — 검토 2026-11-13).
 # tools/store/shots_en.js로 찍어 고른 것(960×540 = 게임 320×180의 3배 → 2배 하면 1920×1080). 공식 페이지의 s_*.png는 한국어라 쓰지 않는다.
 EN_SHOTS = ROOT / "docs" / "epic" / "shots"
-CAROUSEL = ["meadow", "hall", "boss", "village", "water", "doto"]
+CAROUSEL = ["meadow", "hall", "boss", "village", "water", "doto",
+            # 2026-12-28(v1.1.0 뒤): 뿌리 문 너머 들판의 열 장 — 걷기·함께 치기·주인 싸움·마을·지키기(찍은 줄·칸은 docs/epic/store-text.md).
+            "hill", "together", "stork", "beaver", "canopy", "magpies", "lift", "garden", "ridge", "warden",
+            # 2026-12-28(0496): 못의 나룻배 — 긴 배에 앉은 둘.
+            "pond"]
 
 
 def text_layer(text: str, px: int, color, outline=INK, bold: bool = True) -> Image.Image:

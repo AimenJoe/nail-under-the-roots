@@ -20,7 +20,7 @@
 | `product-logo-960x540.png` | 960×540 PNG ≤1MB, 투명 | Store Settings → Product configuration → Product details |
 | `offer-landscape-2560x1440.png` | 2560×1440 | Offers → Images: 일반(general) + 라이브러리(library) — "copy"로 같은 그림을 써도 된다 |
 | `offer-portrait-1200x1600.png` | 1200×1600 | 같은 곳(가로·세로 하나씩 필수) |
-| `carousel-1…6-*.png` | 1920×1080 ≤4MB | Pages → Product home → Media carousel(최소 1개, 영상 1개를 권장) — **영어 화면만**(아래) |
+| `carousel-1…17-*.png` | 1920×1080 ≤4MB | Pages → Product home → Media carousel(최소 1개, 영상 1개를 권장) — **영어 화면만**(아래) |
 | `social-1200x1200.jpg` | 1200×1200 JPG | Pages → Social preview(선택) |
 
 
@@ -116,6 +116,29 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 **2026-12-01 "저번에도 비디오가 안 올라갔던 것 같은데"**: 원인은 KB에 적혀 있었다(`guides/game-trailer-from-web-build.md` 함정) — **휴대폰(iPhone 사파리)에서 대화 앱·파일 앱의 파일을 바로 고르면 올리기 진행 막대가 조금 차고 멈췄다. 기기에 다운로드한 뒤 다시 고르니 올라갔다(2026-11-17). 영상 파일 탓이 아니었다**(해시가 원본과 같았다). PC 브라우저가 가장 무난하다. 대화 앱으로 받은 그림은 줄어들어 "1920×1080이어야 한다"로 거절되니 그림은 레포의 raw 주소로 받는다. — 처음에 Claude가 이 기록을 찾지 못하고 파일을 의심해 규격과 견줬는데, 그때 찾은 다른 점 셋(소리 192kbps → 규격 320 · H.264 레벨 5.0 → 4.2 · 검은 첫 칸)은 원인이 아니라 **미리 맞춘 것**이다. 영상 원본은 비공개 에셋 레포의 Release `media` 첨부(세션에서는 첨부를 올릴 수 없다 — 사장이 끌어다 놓는다).
 순서대로 `carousel-1-meadow` → `2-hall` → `3-boss` → `4-village` → `5-water` → `6-doto`. **2026-12-01 새 나일로 다시 만듦**(v1.0.2) — `docs/epic/shots`는 공식 페이지 영어 장 `site/img/s_*_en.png`(`tools/site/shots.js`로 찍음)와 물길 굴 한 장(같은 도구의 클립 칸). 세로 표지 `offer-portrait`의 나일도 새 걷는 띠. 영상(트레일러)과 덮개도 같은 날 새 나일로 다시 만들었다(사장 "트레일러 다시 만들어") — 29.4초, 장면·구간은 `tools/store/trailer.py`의 `SCENES`, 마을은 자라는 네 단계를 같은 자리에서 이어 붙임(사장 "점점 기물이 많아지는 식으로"), 덮개는 **영상의 처음 카드**(타이틀 그림 + 로고, `trailer.py --cover` — 사장 2026-12-01 "그냥 타이틀 같은 느낌으로": 영상이 이 카드로 시작하니 덮개와 영상이 이어진다), 대안 `video-cover-alt-*`는 넓은 방 36번 칸(×2).
 **1.0.3·1.0.4 때는 다시 찍지 않았다**(사장 2026-12-04 "저 정도면 괜찮네? 실제 키 캐릭터나 이런 것들은 변경 없는 것이니까 마이너"): 달라진 것은 굴 미니맵·빛 그림자·문 자리·예고 색·부술 것 그림 정도. 다음에 다시 찍는 때는 캐릭터·장면이 바뀔 때(2장 v1.1.0, Steam 상점 열 때).
+**2026-12-28(v1.1.0 뒤) — 들판 열 장을 더했다**(사장 "스토어용 이미지나 동영상은? 에픽스토어 스토어설정에 넣을 녀석들 업데이트 해야하지 않을까?" · "너무 컨텐츠 갯수에 목숨걸지 말고, 이런 저런 재미가 있다는 식으로"): `carousel-7`~`16`. 앞의 여섯 장은 그대로 둔다(1장 화면은 그 뒤로 바뀌지 않았다). 모두 12-25 그림이 들어간 뒤의 영어 화면이고, 그림 속 글은 게임 화면의 것뿐이다(장 번호 같은 개발 용어 없음). 걷는 장면은 개발판을 `tools/site/steps_field.js`로, 싸우는 장면은 찍기 전용 빌드(`--features clip`)를 `tools/store/trailer_capture.js`로 찍은 칸에서 골랐다 — 다시 찍으면 흐름이 달라지니 칸을 보고 다시 고른다.
+
+| 그림 | 무엇 | 찍은 줄 · 칸 |
+|---|---|---|
+| `7-hill` | 햇볕 언덕을 걷는다 — 야영 자리·말풍선 수다·큰 풀 | `M4 사라진 발자국` 걸음 `hill`의 3 |
+| `8-together` | 모모와 함께 치기 | `T3 동행: 손 칸 가득`, 특기 키 한 번(`KEYS="-:1.2,KeyL:0.15,-:9"`), 칸 36 |
+| `9-stork` | 언덕의 주인 황새 | `M9 꿈: 두두` 칸 128 |
+| `10-beaver` | 물가 숲의 주인 비버 — 물이 찬 마당 | `M9 꿈: 다루` 칸 340 |
+| `11-canopy` | 나무 위 마을 | `M6 다투는 마을 뒤` 걸음 `canopy`의 5 |
+| `12-magpies` | 수관의 주인 까치 내외(친구 하나와 함께) | `M6 꼭대기: 까치 내외(시험대)` 칸 60 |
+| `13-lift` | 오르는 바구니 지키기 | `M6 오르는 바구니(T4)` `ENTERS=4` 칸 80 |
+| `14-garden` | 잊힌 정원 — 자란 덩굴·심는 자리 | `M7 잊힌 정원: 볕 드는 뜰` 걸음 `garden`의 1 |
+| `15-ridge` | 바람 부는 틈을 건너는 줄 | `M8 바람 너머: 여행자 셋의 짐` 걸음 `ridge`의 3 |
+| `16-warden` | 바람 고개의 주인 — 묶는 줄과 바람 | `M9 꿈: 조청 할배` 칸 245 |
+| `17-pond` | 못의 나룻배 — 긴 배에 앉은 나일과 포포, 물살과 섬(2026-12-28 더함, 0496 — **1.1.1이 나간 뒤에 올린다**: 1.1.0 게임의 배는 이 그림과 다르다) | `M5 물가 숲: 숨은 못의 물고기 떼`를 `POND=1 STEPS=tools/site/steps_boat.js`로, `h_e01` |
+
+- 주인 싸움 셋(9·10·16)은 "M9 꿈" 줄이라 오른쪽 아래에 옅은 시계(★ 0:08.3)가 있다. 눈에 거슬리면 그 장만 이야기 줄(`M4 황새` 등)에서 다시 찍는다.
+- **못의 나룻배 장면은 없다** — 배에 탄 모습 그림을 새로 받는 중이다(0494, 사장 2026-12-28 "배에 탄 모습을 그리는게 더 젛지 않을까?"). 받으면 그 그림으로 찍어 한 장 더한다.
+- 다 넣지 않아도 된다. 싸움·걷기·친구·마을이 번갈아 나오게 고른다면: 영상 → `1-meadow` → `8-together` → `11-canopy` → `3-boss` → `7-hill` → `10-beaver` → `4-village` → `15-ridge` → `13-lift` → `2-hall` → `14-garden` → `16-warden`(나머지는 예비).
+- 포털에 올리는 것은 사장 몫이다(이 그림들은 레포에만 있다 — raw 주소로 받는다, 위 "휴대폰에서 올리기" 함정 참고).
+
+**영상도 2026-12-28에 새로 만들었다**(같은 요청) — 52.0초 · 23MB, 1920×1080 H.264 High@4.2 30fps · AAC 스테레오 48kHz(목표 320kbps, 잰 평균 285kbps) · -17.1 LUFS · 꼭대기 -1.1dBFS, 첫 칸은 타이틀 카드(검지 않다). 차례: 타이틀 카드 → 굴 아래의 싸움 다섯(들판 무리 · 넓은 방 · 물든 아르마딜로 · 모모로 싸우기 · 물길 굴의 주인) → 뿌리 문 너머 열(모모와 함께 치기 · 황새 · 콩이와 함께 치기 · 비버 · 나무 위 마을 걷기 · 오르는 바구니 · 까치 내외 · 어치 · 줄 건너기 · 바람 고개의 주인) → 자라는 마을 네 단계 → "Out now" 카드. 글자는 앞뒤 카드의 로고와 "Out now"뿐이다(장 번호 없음). 장면·구간·찍은 줄은 `tools/store/trailer.py`의 `SCENES`·`FIELD_TAKES`. 1장 장면도 같은 날 다시 찍었다(옛 칸이 남아 있지 않았다). 덮개 `video-cover-1920x1080`은 그대로다(영상의 처음 카드 — 다시 만들어도 같은 그림). 못의 나룻배 장면은 영상에도 없다(위와 같은 까닭). 공식 페이지용 짧은 클립(`trailer.py --site`)은 다시 만들지 않았다 — 지금 만들면 같은 장면 목록(들판 포함)으로 나온다.
+
 **게임 화면은 영어로**(Epic 검토 2026-11-13 반려: "Media Carousel 그림에 영어가 아닌 글" — 처음엔 한국어 공식 페이지 스크린숏을 썼다). 원본은 `docs/epic/shots/*.png`(960×540, `tools/store/shots_en.js`가 en-US로 찍은 것에서 고름) → `epic_media.py`가 ×2. 다른 언어 화면을 보이고 싶으면 그 언어의 현지화(Localization) 페이지에만 넣는다. Epic은 영상 하나를 권한다(1920×1080 MP4, 30·60fps, ≤300MB, AAC 스테레오 48kHz) — 트레일러는 따로.
 
 ## IARC 등급 (2026-11-06 설문, Epic Games Store에서)
@@ -125,6 +148,47 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
+
+### (초안) 1.1.1 — 긴 나룻배 (빌드·날짜는 올릴 때 적는다. 1.1.0을 아직 올리지 않았으면 아래 1.1.0 글 끝에 이 판의 것을 붙여 1.1.1로 낸다. Android 고침은 PC 상점 글에 넣지 않는다. 캐러셀 `17-pond`는 이 판이 나간 뒤에 올린다)
+    Version 1.1.1: a new, longer ferry picture with seated riders, and fixes.
+    Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
+
+    - Art: the pond ferry is redrawn longer; the player character and the companion Popo sit inside it instead of standing, and a second companion rides at the stern.
+    - Fixes: moored boats rest on the water instead of covering the bank; a companion notices the school of fish from slightly farther away; the boat stays drawn at the pier until boarded during the night scene, also after quitting and continuing; companions stand on open ground beside the player when entering an area or getting back up, not inside bushes, walls or deep water.
+    - No new enemies, characters, items, currencies or purchases.
+
+#### 1.1.1 플레이어용 패치 노트(상점 소식·패치 노트 칸)
+영어:
+
+    Version 1.1.1 — The Long Ferry
+
+    The ferry
+    - The ferry on the Waterside Wood pond is longer and has new art. Naïl sits in the middle, Popo sits at the bow, and a friend who came along rides at the stern.
+    - Boats moored at the pier and on the island shore rest out on the water with only the bow on land, so they no longer cover the grass where you stand to board.
+    - Popo spots the school of fish from a little farther off as you row toward it.
+
+    Fixes
+    - During the night at the ferry landing, the boat stays at the pier until you board it. Quitting and continuing at that point no longer leaves a "Board the boat" prompt over empty water.
+    - At dawn on the island, the prompt picks the boat right away.
+    - When you enter a region or get back up after falling, Popo and your friend stand on open ground beside you instead of inside bushes or deep water.
+
+    Your save carries over.
+
+한국어:
+
+    버전 1.1.1 — 긴 나룻배
+
+    나룻배
+    - 물가 숲의 못을 건너는 나룻배가 새 그림으로 길어졌습니다. 나일은 배 가운데에, 포포는 뱃머리에 앉고, 함께 온 친구는 고물에 탑니다.
+    - 선착 끝과 섬 기슭에 댄 배가 물 쪽으로 나앉았습니다. 뱃머리만 뭍에 걸쳐, 오르려고 서는 풀밭을 덮지 않습니다.
+    - 배를 저어 다가갈 때 포포가 물고기 떼를 조금 더 넉넉한 거리에서 알아봅니다.
+
+    고침
+    - 나루의 밤에 밧줄이 풀린 뒤에도 배에 오를 때까지 선착 끝에 배가 보입니다. 그 사이에 게임을 닫았다 이어 해도 빈 물 앞에 "배에 오르기"만 뜨지 않습니다.
+    - 날이 샌 섬에서 배 곁에 서면 바로 배에 오를 수 있습니다.
+    - 들판에 들어서거나 쓰러졌다 다시 설 때, 포포와 함께 온 친구가 덤불이나 깊은 물 속이 아니라 설 수 있는 곁에 섭니다.
+
+    기록은 그대로 이어집니다.
 
 ### (초안) 1.1.0 — 2장 (빌드·날짜는 올릴 때 적는다. 소개 글의 "뿌리 문 너머" 문단도 포털에 옮겨 붙일 것. **업적 10개를 더하고 총 XP를 1,000 → 1,500으로 늘려야 한다** — `docs/decisions/0479`)
     Version 1.1.0: Chapter 2, a new story chapter included at no extra cost, which opens after the true ending.

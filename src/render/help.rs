@@ -2306,7 +2306,8 @@ fn pic_boat(c: PicCtx) {
     );
     draw_rectangle(post.x, post.y, 2.0, 10.0, Color::new(0.62, 0.45, 0.27, 1.0));
     let ph = time % 4.2;
-    let (from, dock) = (26.0, shore - 20.0);
+    // 긴 배(0496, 반 너비 27px)가 판 왼끝과 말뚝 사이에 든다.
+    let (from, dock) = (36.0, shore - 33.0);
     let go = 2.6;
     let k = (ph / go).min(1.0);
     let k = 1.0 - (1.0 - k) * (1.0 - k);
@@ -2315,11 +2316,11 @@ fn pic_boat(c: PicCtx) {
     if ph < go {
         // 물거품이 고물 뒤로.
         for i in 0..3 {
-            let bx = boat.x - 18.0 - ((time * 6.0 + i as f32) % 3.0) * 3.0 - i as f32 * 3.0;
+            let bx = boat.x - 29.0 - ((time * 6.0 + i as f32) % 3.0) * 3.0 - i as f32 * 3.0;
             draw_rectangle(bx.round(), boat.y + 5.0 + i as f32, 2.0, 1.0, ripple);
         }
     }
-    if !crate::art::draw_water_art(crate::art::WATER_BOAT, boat + vec2(0.0, 7.0), false, WHITE) {
+    if !crate::art::draw_boat_art(crate::art::BOAT_HULL, boat + vec2(0.0, 7.0), false) {
         draw_rectangle(
             boat.x - 14.0,
             boat.y - 2.0,
@@ -2329,7 +2330,17 @@ fn pic_boat(c: PicCtx) {
         );
     }
     if ph < go + 0.3 {
-        nail(art, 0, 0, boat + vec2(-2.0, 1.0), false);
+        // 탄 자리·앉은 그림·앞 뱃전은 게임과 같다(0494 → 0496).
+        let (sx, sy) = t::BOAT_SEATS_PAIR[0];
+        let seat = boat + vec2(sx, sy);
+        if !crate::art::draw_boat_art(
+            crate::art::BOAT_NAIL_SIT,
+            seat + vec2(0.0, t::BOAT_SIT_FOOT),
+            false,
+        ) {
+            nail(art, 0, 0, seat, false);
+        }
+        crate::art::draw_boat_art(crate::art::BOAT_FRONT, boat + vec2(0.0, 7.0), false);
     } else {
         let walk = ((ph - go - 0.3) / 0.8).min(1.0);
         let at = vec2(shore + 8.0 + walk * 18.0, y - 6.0);

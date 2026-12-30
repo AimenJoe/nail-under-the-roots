@@ -130,13 +130,15 @@ impl World {
         self.nest = c.nest;
         self.yard = c.yard.clone();
         self.adv.entrance_pos = c.entrance_pos;
+        // 어귀 곁이 덤불·벽이면 설 수 있는 곁으로(`arrive_beside`, 0498).
+        let popo = self.arrive_beside(at, vec2(-20.0, 4.0), None);
+        let comp = self.companion_arrive_at(at, npc.is_some().then_some(popo));
         self.npc = npc.map(|mut n| {
-            n.pos = at + vec2(-20.0, 4.0);
+            n.pos = popo;
             n.prev_pos = n.pos;
             n
         });
-        self.companion =
-            companion.map(|k| crate::wild::Companion::new(k.who, at + vec2(16.0, 4.0)));
+        self.companion = companion.map(|k| crate::wild::Companion::new(k.who, comp));
         if exit {
             self.adv.save_pos = c.save_pos;
             self.cave = None;

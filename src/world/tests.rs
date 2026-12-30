@@ -1582,6 +1582,42 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
     w.adv.lore = Lore::of(&p);
     w.enemies.clear();
     let boat = w.isle_boat_at().unwrap();
+    // 긴 배(0496)는 물 쪽으로 나가 있다: 배 끝이 내려선 자리(`3`)의 몸에 닿지 않고, 풀밭 끝 칸에 서서 오른다.
+    let shore = w.wild_mark('3').unwrap();
+    let r = crate::tuning::PLAYER_RADIUS;
+    assert!(
+        boat.x + crate::tuning::BOAT_HALF.0 + 6.0 <= shore.x - r,
+        "배 끝이 내려선 자리를 덮지 않는다"
+    );
+    let stand = shore + vec2(-crate::map::TILE, 0.0);
+    assert!(!w.room.is_solid(stand, r), "풀밭 끝 칸에 설 수 있다");
+    w.player.pos = stand;
+    assert!(w.boat_near().is_some(), "풀밭 끝에서 배에 닿는다");
+    // 버튼이 실제로 배를 잡는다: 배에 닿는 설 수 있는 자리 어디서든 미루(배 뒤쪽에 앉았다)가 아니라 "배에 오르기".
+    assert_eq!(
+        w.interactable(),
+        Some(crate::adventure::Interact::Boat),
+        "풀밭 끝"
+    );
+    let mut spots = 0;
+    for dy in -40..=40 {
+        for dx in -80..=40 {
+            let q = boat + vec2(dx as f32, dy as f32);
+            if w.room.is_solid(q, r) {
+                continue;
+            }
+            w.player.pos = q;
+            if w.boat_near().is_some() {
+                spots += 1;
+                assert_eq!(
+                    w.interactable(),
+                    Some(crate::adventure::Interact::Boat),
+                    "{dx},{dy}"
+                );
+            }
+        }
+    }
+    assert!(spots > 200, "배에 닿는 자리가 넉넉하다({spots})");
     w.player.pos = boat + vec2(6.0, 0.0);
     assert!(w.boat_near().is_some(), "날이 새면 섬의 배에 오른다");
     w.take_boat();
@@ -1611,6 +1647,54 @@ fn ferry_isle_seeps_open_spawn_gush_and_bring_dawn() {
     assert!(m.boat_near().is_some());
     m.take_boat();
     assert_eq!(m.adv.way.and_then(|w| w.arrive), Some('3'));
+}
+
+/// 섬 서쪽 기슭에 내려서면(0496 붙임) 포포는 얹힌 배 위가 아니라 뭍 쪽에 선다 — 다른 자리에서는 늘 서쪽 뒤.
+#[test]
+fn popo_does_not_stand_on_the_isle_boat() {
+    let half = crate::tuning::BOAT_HALF.0 + 6.0;
+    let w = World::wild(crate::wild::FERRY, Some('3'));
+    let boat = w.isle_boat_at().unwrap();
+    let n = w.npc.as_ref().unwrap().pos;
+    assert!((n.x - boat.x).abs() > half + 6.0, "배 몸 밖에 선다");
+    assert!(n.x > w.player.pos.x, "뭍 쪽(동쪽)에");
+    assert!(!w.room.is_solid(n, 4.0), "설 수 있는 칸");
+    // 배로 건너와도(떠내려가는 배 → 섬) 같다.
+    let mut d = World::wild(crate::wild::DRIFT, None);
+    d.adv.way = Some(crate::wild::Way {
+        mark: ' ',
+        to: crate::wild::Spot::Region(crate::wild::FERRY),
+        arrive: Some('3'),
+    });
+    d.take_way();
+    let n = d.npc.as_ref().unwrap().pos;
+    assert!((n.x - d.isle_boat_at().unwrap().x).abs() > half + 6.0);
+    // 섬에서 쓰러져 다시 서도, 그 자리를 이어 해도 같다(`wild_respawn`).
+    let shore = d.wild_mark('3').unwrap();
+    d.adv.save_pos = shore;
+    d.npc.as_mut().unwrap().pos = shore;
+    d.wild_respawn();
+    let n = d.npc.as_ref().unwrap().pos;
+    assert!(
+        (n.x - d.isle_boat_at().unwrap().x).abs() > half + 6.0,
+        "다시 서도 배 몸 밖"
+    );
+    assert!(n.x > shore.x, "뭍 쪽(동쪽)에");
+    let mut e = World::wild(crate::wild::WATERWOOD, None);
+    e.resume_outing(crate::wild::FERRY, shore, crate::village::State::default());
+    let n = e.npc.as_ref().unwrap().pos;
+    assert_eq!(e.player.pos, shore);
+    assert!(
+        (n.x - e.isle_boat_at().unwrap().x).abs() > half + 6.0,
+        "이어 해도 배 몸 밖"
+    );
+    // 선착에 내려서면 서쪽 뒤 그대로 — 거기서 다시 서도.
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
+    let n = w.npc.as_ref().unwrap().pos;
+    assert_eq!(n, w.player.pos + vec2(-24.0, 4.0));
+    w.wild_respawn();
+    let n = w.npc.as_ref().unwrap().pos;
+    assert_eq!(n, w.adv.save_pos + vec2(-24.0, 4.0));
 }
 
 /// 장대로 모는 나룻배(T5, 0367): 나루의 밤이 끝나면 못의 선착 곁에 배 — 타고 몰고(포포는 뱃머리에), 댈 곳에서 내린다.
@@ -1654,7 +1738,10 @@ fn ferry_pond_boat_boards_sails_and_lands() {
     }
     let p1 = w.pilot.unwrap();
     assert!(p1.pos.x > home.at.x + 60.0, "배가 간다 {}", p1.pos);
-    assert!(w.player.pos.distance(p1.pos) < 6.0, "탄 이는 배 위");
+    // 둘이 탔으니 모는 이는 고물 쪽 자리(0496).
+    let seat = crate::wild::Pilot::seat(p1.pos, p1.face_left, false).0;
+    assert!(w.player.pos.distance(seat) < 0.01, "탄 이는 배 위");
+    assert!((w.player.pos.x - p1.pos.x).abs() < t::BOAT_HALF.0);
     assert!(
         w.npc.as_ref().unwrap().pos.distance(p1.pos) < 14.0,
         "포포도 배 위"
@@ -6750,6 +6837,70 @@ fn the_fish_school_leads_the_boat_to_the_hidden_pond() {
     assert_eq!(count(&w, AdvEvent::FishFound), 0, "찾은 뒤엔 그만");
 }
 
+/// 셋이 탄 나룻배(0494): 모는 이·포포·동행(콩이)이 배의 세 자리(`Pilot::seats`)에 앉고, 배가 돌면 자리도 뒤집힌다 —
+/// 동행의 자리가 따로 셈해져 뱃몸 밖으로 나가 있던 것을 한 표로 모았다.
+#[test]
+fn three_aboard_sit_at_the_boat_seats() {
+    use crate::wild::Pilot;
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam", "ferry", "weir"] {
+        let v = crate::ventures::get(id).unwrap();
+        crate::ventures::start(&mut p, v);
+        crate::ventures::finish(&mut p, v);
+    }
+    let mut w = World::wild(crate::wild::FERRY, Some('4'));
+    w.adv.lore = crate::lore::Lore::of(&p);
+    w.enemies.clear();
+    w.tick(&Actions::default());
+    assert_eq!(
+        w.companion.as_ref().map(|c| c.who),
+        Some(Who::Kongi),
+        "둑 위에 오른 뒤엔 콩이가 동행"
+    );
+    let boat = w.pilot.expect("나루의 밤 뒤엔 배").pos;
+    w.player.pos = boat;
+    w.use_boat();
+    assert!(w.aboard);
+    let sit = |w: &World, left: bool| {
+        let b = w.pilot.unwrap();
+        assert_eq!(b.face_left, left);
+        let s = Pilot::seats(b.pos, left, true);
+        assert!(
+            w.player.pos.distance(s[0]) < 0.01,
+            "모는 이 {}",
+            w.player.pos
+        );
+        let n = w.npc.as_ref().unwrap().pos;
+        assert!(n.distance(s[1]) < 1.0, "포포는 뱃머리 자리 {n} {}", s[1]);
+        let c = w.companion.as_ref().unwrap().pos;
+        assert!(c.distance(s[2]) < 0.01, "동행은 고물 자리 {c} {}", s[2]);
+        // 셋 다 배 몸(`BOAT_HALF`) 안: 배 밖 물 위에 서지 않는다.
+        for q in [w.player.pos, n, c] {
+            assert!(
+                (q.x - b.pos.x).abs() < t::BOAT_HALF.0 && (q.y - b.pos.y).abs() <= t::BOAT_HALF.1,
+                "배 안 {} (배 {})",
+                q,
+                b.pos
+            );
+        }
+    };
+    for _ in 0..60 {
+        w.tick(&Actions::default());
+    }
+    sit(&w, false);
+    let left = Actions {
+        move_dir: vec2(-1.0, 0.0),
+        ..Default::default()
+    };
+    for _ in 0..6 {
+        w.tick(&left);
+    }
+    for _ in 0..90 {
+        w.tick(&Actions::default());
+    }
+    sit(&w, true);
+}
+
 /// 물고기 떼(0449)를 진짜 배(장대 배의 몰기·갈대에 부딪힘)로 따라가면 갈대밭 미로의 숨은 못에 닿는다 — 배가 미로의
 /// 두 칸 물길을 지나는지, 떼가 기다리고 이끄는 자리들이 배로 닿는 자리인지.
 #[test]
@@ -6795,6 +6946,70 @@ fn a_boat_following_the_fish_reaches_the_hidden_pond() {
         s
     );
     assert!(s.home(), "닿은 곳은 숨은 못");
+}
+
+/// 물고기 떼를 알아보는 거리는 배 한가운데에서 잰다(0495): 모는 이의 자리를 뱃몸 안으로 올린 뒤(0494) 그 5px만큼 판정이 밀려,
+/// 선착에서 곧장 동쪽으로만 몰면 장면이 안 떴다(가장 가까울 때 84px, 문턱 80). 앉는 자리가 어디든 판정은 배를 보고,
+/// 그 길(가장 가까울 때 꼭 다섯 칸)에서도 알아본다.
+#[test]
+fn the_fish_are_noticed_from_the_middle_of_the_boat() {
+    use crate::adventure::AdvEvent;
+    let mut p = crate::profile::Profile::default();
+    let ferry = crate::ventures::get("ferry").unwrap();
+    crate::ventures::start(&mut p, ferry);
+    crate::ventures::finish(&mut p, ferry);
+    let fresh = || {
+        let mut w = World::wild(crate::wild::FERRY, Some('4'));
+        w.adv.lore = crate::lore::Lore::of(&p);
+        w.tick(&Actions::default());
+        assert!(w.pilot.is_some(), "나루의 밤 뒤엔 배");
+        w
+    };
+    let seen = |w: &World| w.adv.events.contains(&AdvEvent::FishSeen);
+    // 재는 곳: 배는 문턱 안, 모는 이는 문턱 밖 → 알아본다. 거꾸로면 아니다.
+    let school = crate::errands::School::start().pos;
+    let (inside, outside) = (t::FISH_NOTICE_R - 2.0, t::FISH_NOTICE_R + 20.0);
+    let mut w = fresh();
+    w.aboard = true;
+    w.pilot.as_mut().unwrap().pos = school - vec2(inside, 0.0);
+    w.player.pos = school - vec2(outside, 0.0);
+    w.errand_tick();
+    assert!(seen(&w), "배가 문턱 안이면 모는 이의 자리와 상관없이");
+    let mut w = fresh();
+    w.aboard = true;
+    w.pilot.as_mut().unwrap().pos = school - vec2(outside, 0.0);
+    w.player.pos = school - vec2(inside, 0.0);
+    w.errand_tick();
+    assert!(!seen(&w), "배가 문턱 밖이면 아니다");
+    // 진짜 배로: 선착에서 타고 동쪽으로만.
+    let mut w = fresh();
+    w.player.pos = w.pilot.unwrap().pos;
+    w.use_boat();
+    assert!(w.aboard, "배에 오른다");
+    let from = w.pilot.unwrap().pos;
+    let mut near = f32::MAX;
+    for _ in 0..60 * 20 {
+        w.tick(&Actions {
+            move_dir: vec2(1.0, 0.0),
+            ..Default::default()
+        });
+        near = near.min(w.school.expect("떼").pos.distance(w.pilot.unwrap().pos));
+        if seen(&w) {
+            break;
+        }
+    }
+    assert!(
+        seen(&w),
+        "동쪽으로만 몰아도 알아본다: 가장 가까울 때 {near:.1}px, 문턱 {}",
+        t::FISH_NOTICE_R
+    );
+    // 밀자마자는 아니다(0496): 선착을 떠나 좀 저어 나간 뒤에 — 배에서 내리는 말풍선(`DOCK_REACH`)이 걷힌 다음.
+    let went = w.pilot.unwrap().pos.distance(from);
+    assert!(
+        went >= 20.0,
+        "장면은 {went:.1}px 저어 나간 뒤에(선착에서 떼까지 {:.1}px)",
+        school.distance(from)
+    );
 }
 
 /// 나이테 방(0455): 다툼 전엔 새김이 없고, 둥근 방에 들어서면 한 번 알리고, 말을 꺼낸 뒤에만 곁에서 문지르고, 드러낸 것은 다시 안 뜬다.
@@ -7554,4 +7769,166 @@ fn the_pass_posts_stand_and_block() {
     assert!(World::wild(crate::wild::CLIMB, None)
         .pass_posts()
         .is_empty());
+}
+
+/// 0498: 짐을 지킨 뒤 밧줄 장면(W-4b) 도중에 닫고 이어 하면(또는 떠내려가는 배에서 쓰러져 나루에서 깨면) 선착 끝에서
+/// 배에 오른다 — 그 자리에 배 그림이 있어야 한다. 전엔 첫 토막부터 선착의 배를 그리지 않아 빈 물에 "배에 오르기"만 떴다.
+#[test]
+fn the_dock_shows_the_boat_while_it_offers_boarding() {
+    use crate::lore::Lore;
+    use crate::ventures;
+    let mut p = crate::profile::Profile::default();
+    for id in ["dry", "jam"] {
+        ventures::start(&mut p, ventures::get(id).unwrap());
+    }
+    ventures::finish(&mut p, ventures::get("jam").unwrap());
+    assert!(crate::lore::record_ferry_night(&mut p));
+    assert!(crate::lore::record_ferry_part(&mut p, 1));
+    // 이어하기: 나루의 야영 자리에서 다시 선다.
+    let mut w = World::wild(crate::wild::WATERWOOD, None);
+    w.adv.lore = Lore::of(&p);
+    let camp = World::wild(crate::wild::FERRY, None).camps()[0] + vec2(0.0, 18.0);
+    w.resume_outing(crate::wild::FERRY, camp, crate::village::State::default());
+    assert_eq!(w.adv.region, Some(crate::wild::FERRY));
+    assert_eq!(w.adv.lore.ferry_part(), 1, "기록은 건너와도 그대로");
+    let pier = w.errand_marks(crate::wild::BOAT_MARK)[0];
+    w.player.pos = pier + vec2(-6.0, 0.0);
+    assert_eq!(w.boat_near(), Some(pier), "선착 끝에서 배에 오른다");
+    assert!(
+        !crate::lore::boat_on_isle(w.adv.region, &w.adv.lore) && !w.boat_isle && w.pilot.is_none(),
+        "그 배는 선착 끝에 그려진다(`render/wild.rs`의 나룻배 갈래)"
+    );
+    w.take_boat();
+    assert_eq!(
+        w.adv.way.map(|y| y.to),
+        Some(crate::wild::Spot::Region(crate::wild::DRIFT)),
+        "떠내려가는 배로"
+    );
+    // 버튼이 떠내려가는 배로 태우는 동안은 언제나 선착에 배가 있다(기록의 어느 토막이든).
+    for part in 0..=3 {
+        let mut q = crate::profile::Profile::default();
+        for id in ["dry", "jam"] {
+            ventures::start(&mut q, ventures::get(id).unwrap());
+        }
+        ventures::finish(&mut q, ventures::get("jam").unwrap());
+        crate::lore::record_ferry_night(&mut q);
+        for k in 1..=part {
+            crate::lore::record_ferry_part(&mut q, k);
+        }
+        let l = Lore::of(&q);
+        let ferry = Some(crate::wild::FERRY);
+        if matches!(crate::lore::boat_trip(ferry, &l), Some((r, _)) if r == crate::wild::DRIFT) {
+            assert!(!crate::lore::boat_on_isle(ferry, &l), "토막 {part}");
+        }
+    }
+}
+
+/// 0498: 들어서거나 쓰러져 다시 설 때 포포·동행은 설 수 있는 곁에 선다 — 좁은 길목에서 덤불·벽·깊은 물 속에 서지 않는다.
+/// 지역마다 내려서는 자리(숫자 글자·시작 자리)와 야영 자리 전부(114자리)를 돈다. 전엔 늘 서쪽 뒤(-24, 4)·동쪽 앞(16, 4)이라
+/// 여덟 자리에서 막힌 칸에 섰고, 씨앗 굴 `2`·도랑 `6`·물가 숲 `8`에서는 따라오는 걸음으로도 못 나왔다.
+#[test]
+fn followers_arrive_beside_the_walker_on_open_ground() {
+    use crate::wild::REGIONS;
+    let open = |w: &World, q: Vec2| !w.room.is_solid(q, 4.0) && !w.room.over_air(q);
+    let check = |w: &World, at: Vec2, what: &str| {
+        let n = w.npc.as_ref().expect("포포").pos;
+        assert!(open(w, n), "{what}: 포포가 막힌 칸에 섰다 {n:?}");
+        assert!(n.distance(at) <= 26.0, "{what}: 포포는 곁에 {n:?}");
+        assert!(w.room.clear_line(at, n), "{what}: 포포와 사이가 막혔다");
+        if let Some(c) = w.companion.as_ref() {
+            assert!(open(w, c.pos), "{what}: 동행이 막힌 칸에 섰다 {:?}", c.pos);
+            assert!(c.pos.distance(at) <= 26.0, "{what}: 동행은 곁에");
+            assert!(
+                c.pos == at || c.pos.distance(n) >= crate::tuning::ARRIVE_APART,
+                "{what}: 포포와 겹쳤다"
+            );
+        }
+    };
+    let mut spots = 0;
+    for region in 0..REGIONS.len() {
+        let p = crate::map::parse(REGIONS[region].rows);
+        let mut at: Vec<(String, Vec2)> = p
+            .marks
+            .iter()
+            .filter(|(m, _)| m.is_ascii_digit())
+            .map(|(m, q)| (m.to_string(), *q))
+            .collect();
+        at.push(("시작".into(), p.start));
+        let w0 = World::wild(region, None);
+        for (i, c) in w0.camps().iter().enumerate() {
+            at.push((format!("야영 {i}"), *c + vec2(0.0, 18.0)));
+        }
+        for (name, at) in at {
+            spots += 1;
+            // 글자가 없는 지도의 기본 시작 자리처럼 설 수 없는 자리는 다시 서는 자리가 아니다.
+            if !open(&w0, at) {
+                continue;
+            }
+            let what = format!("지역 {region} {name}");
+            // 쓰러져 다시 선다(이어하기도 이 길 — `resume_outing`).
+            let mut w = World::wild(region, None);
+            w.companion = Some(crate::wild::Companion::new(Who::Kongi, at));
+            w.player.pos = at;
+            w.adv.save_pos = at;
+            w.wild_respawn();
+            check(&w, at, &format!("{what} 다시 서기"));
+            // 그 글자에서 시작한다(지을 때).
+            if let Some(m) = name.chars().next().filter(char::is_ascii_digit) {
+                let w = World::wild(region, Some(m));
+                check(&w, w.player.pos, &format!("{what} 들어서기"));
+            }
+        }
+    }
+    assert!(spots > 100, "자리를 다 돌았다({spots})");
+    // 길목으로 건너와도: 지역 사이 길마다, 동행과 함께.
+    for from in 0..REGIONS.len() {
+        for way in REGIONS[from].ways {
+            let crate::wild::Spot::Region(to) = way.to else {
+                continue;
+            };
+            let mut w = World::wild(from, None);
+            w.companion = Some(crate::wild::Companion::new(Who::Kongi, w.player.pos));
+            w.companion_lore = false;
+            w.adv.way = Some(*way);
+            w.take_way();
+            if w.adv.region != Some(to) || !open(&w, w.player.pos) {
+                continue;
+            }
+            check(&w, w.player.pos, &format!("지역 {from} → {to} 건너오기"));
+        }
+    }
+}
+
+/// 0498: 곁이 다 막힌 외길에서는 플레이어 자리에 겹쳐 선다(걸으면 따라 나온다) — 벽 속보다 낫다.
+#[test]
+fn followers_fall_back_to_the_walkers_spot_when_boxed_in() {
+    let mut w = World::wild(crate::wild::HILL, None);
+    let at = w.player.pos;
+    // 플레이어 둘레를 막는 네모로 둘러싼다(한 칸만 남기고).
+    let mut walls = Vec::new();
+    for (dx, dy) in [
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (0, 1),
+        (-1, -1),
+        (1, -1),
+        (-1, 1),
+        (1, 1),
+    ] {
+        walls.push(Rect::new(
+            at.x - 8.0 + dx as f32 * 16.0,
+            at.y - 8.0 + dy as f32 * 16.0,
+            16.0,
+            16.0,
+        ));
+    }
+    w.room.set_blockers(walls);
+    assert!(!w.room.is_solid(at, 4.0), "선 자리는 비었다");
+    assert!(
+        w.room.is_solid(at + vec2(-24.0, 4.0), 4.0),
+        "서쪽 뒤는 막혔다"
+    );
+    assert_eq!(w.arrive_beside(at, vec2(-24.0, 4.0), None), at, "포포");
+    assert_eq!(w.companion_arrive_at(at, Some(at)), at, "동행");
 }
