@@ -237,7 +237,7 @@ pub struct Entry {
     pub prep: Option<fn(&mut crate::profile::Profile)>,
 }
 
-pub const LIST: [Entry; 237] = [
+pub const LIST: [Entry; 238] = [
     Entry {
         cat: Cat::Tools,
         name: "대화 검수",
@@ -1132,6 +1132,13 @@ pub const LIST: [Entry; 237] = [
         name: "M5 물가 숲: 떠내려가는 배",
         desc: "밧줄이 풀린 뒤(`ferry` 첫 토막을 넘김)의 나룻배 위에서 — 나루의 선착 끝 배에 오르면 오는 곳. 한 화면에 배(12×6칸)가 멎어 있고 위아래 강가·물이 흐른다(서쪽으로). 짐 곁이라 바로 지키기(버팀 5, 90초 — 무리를 다 잡아도 섬에 닿아야 끝): 가재·소금쟁이가 배 가장자리로 뛰어오르고, 7초 뒤부터 6.5초마다 흐르는 쪽(동) 뱃전에서 띠가 차고 통나무가 굴러온다 — 비키거나, 동쪽을 보고 닿기 직전에 치면 쪼개진다. 통나무는 줄에 선 적도 친다. 끝나면 \"배가 섬 기슭에 얹힌다\" → 나루 지도 섬의 서쪽 기슭(`3`)으로. 안내 탭 끝 「떠내려오는 통나무」. 확인: 흐르는 둘레에 눈이 어지럽지 않은지, 통나무 예고가 읽히는지, 쪼개기가 손에 붙는지, 90초가 길지 않은지.",
         scenario: Scenario::Ch2Drift,
+        prep: Some(prep_c2_water_drift),
+    },
+    Entry {
+        cat: Cat::Ch2,
+        name: "확인: 밧줄이 풀린 뒤의 선착",
+        desc: "밧줄이 풀린 뒤(`ferry` 첫 토막을 넘김) 나루 기슭(`4`)에서 — 밤(0498). 밧줄 장면(W-4b) 도중에 닫고 이어 했거나 떠내려가는 배에서 쓰러져 나루에서 깬 자리다. 선착 끝에 나룻배가 그대로 있고, 곁에서 버튼 「배에 오르기」 → 떠내려가는 배로. 확인: 버튼이 뜨는 자리에 배 그림이 있는지(전엔 빈 물에 버튼만 떴다).",
+        scenario: Scenario::Ch2Ferry(Some('4')),
         prep: Some(prep_c2_water_drift),
     },
     Entry {
