@@ -14,7 +14,14 @@
   };
   // 페이지는 장 번호를 쓰지 않는다(0499): 릴리스 글 머리의 "2장, "·"Chapter 2: "는 떼고 보여 준다
   // (낸 Release 본문이 옛 글 그대로여도 소식 칸에는 안 나온다).
-  const unchapter = (t) => t.replace(/^(["“]?)(?:\d+장[,:]?\s*|Chapter \d+[:,]?\s*)/i, "$1");
+  // 번호 뒤에 쉼표·쌍점·띄어쓰기가 있을 때만("10장의 그림"은 그대로).
+  const unchapter = (t) => t.replace(/^(["“]?)(?:\d+장|Chapter \d+)(?:[,:]\s*|\s+)/i, "$1");
+  // 영어 한 줄의 머리만: 따옴표로 싼 제목이 있으면 그 제목, 없으면 첫 문장(마침표 뒤에 따옴표가 와도 끊는다).
+  const lead = (t) => {
+    const q = t.match(/^["“]([^"”]+)["”]/);
+    const s = q ? q[1] : (t.match(/^(.*?[.!?]["”]?)(?:\s|$)/) || [0, t])[1];
+    return s.trim().replace(/\.$/, "");
+  };
   // 소식 캐시(api.beardworks.io — beardworks 레포 ops/, 10분 캐시)부터, 안 되면 GitHub 직접. 브라우저가 GitHub를
   // 직접 부르면 익명 한도(IP당 시간 60회)에 걸려 IP를 나눠 쓰는 곳에서 막힌다. 둘 다 안 되면 적어 둔 값.
   const getJson = (url, headers) => fetch(url, { headers }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
@@ -50,7 +57,7 @@
           let text = subtitle(r.body);
           if (lang === "en") {
             const m = (r.body || "").match(/\*\*English \(short\)\*\*:\s*(.+)/);
-            if (m) text = m[1].split(". ")[0].replace(/\.$/, "");
+            if (m) text = lead(m[1]);
           }
           a.textContent = unchapter(text) || r.name || r.tag_name;
           li.append(v, d, a);
@@ -59,6 +66,15 @@
       }
     })
     .catch(() => {});
+})();
+
+(() => {
+  // 위 막대 높이를 CSS에 알려 준다(scroll-padding-top): 좁은 화면에서는 메뉴가 두세 줄이라 높이가 달라진다.
+  const top = document.querySelector(".top");
+  if (!top) return;
+  const set = () => document.documentElement.style.setProperty("--top-h", `${top.offsetHeight}px`);
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(top); else window.addEventListener("resize", set);
 })();
 
 (() => {
