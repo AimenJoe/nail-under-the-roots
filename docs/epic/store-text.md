@@ -149,7 +149,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 ## 업데이트마다 content notes (한국 판매, 0276 E5)
 한국에 팔면 **모든 업데이트에 content notes**(무엇이 바뀌었나)를 낸다 — 등급에 걸리는 변화면 Epic이 게임위로 보낸다(Epic "Game Rating Korea" 원문, 2026-11-04 KB `reference/game-business/selling-an-indie-game-rules-and-numbers.md`). 포털에서 어느 칸에 넣는지는 아직 화면으로 확인 못 함 — 업데이트를 검토에 낼 때 묻는 칸에. **2,000자 안**(포털이 받지 않는다 — 1.0.4 첫 글이 2,700자라 줄였다, 2026-12-04), 줄마다 `- 갈래: 내용.` 한 꼴로. 영어로 쓰고, 등급 설문 답(폭력·결제·이용자 간 소통·확률형 아이템)이 바뀌었는지를 꼭 적는다.
 
-### (초안) 1.1.1 — 긴 나룻배 (빌드·날짜는 올릴 때 적는다. 1.1.0을 아직 올리지 않았으면 아래 1.1.0 글 끝에 이 판의 것을 붙여 1.1.1로 낸다. Android 고침은 PC 상점 글에 넣지 않는다. 캐러셀 `17-pond`는 이 판이 나간 뒤에 올린다)
+### 2026-12-30 — 1.1.1 긴 나룻배 (빌드 `1.1.1-d6af03c-windows`·`-macos`, 2026-12-30 store-deploy 실행 run 52650927912 — 플랫폼·라벨·출시는 사장이 포털에서, 앞 빌드 1.1.0-31392d3. Android 고침은 PC 상점 글에 넣지 않는다. 캐러셀 `17-pond`는 이 판을 포털에서 낸 뒤에 올린다)
     Version 1.1.1: a new, longer ferry picture with seated riders, and fixes.
     Rating: no changes to violence, language, in-game purchases, user interaction or randomized items. The IARC answers are unchanged.
 
@@ -190,7 +190,7 @@ About 칸 그림은 폭 700px 이상이면 되므로 캐러셀 그림을 다시 
 
     기록은 그대로 이어집니다.
 
-### (초안) 1.1.0 — 2장 (빌드·날짜는 올릴 때 적는다. 소개 글의 "뿌리 문 너머" 문단도 포털에 옮겨 붙일 것. **업적 10개를 더하고 총 XP를 1,000 → 1,500으로 늘려야 한다** — `docs/decisions/0479`)
+### 2026-12-28 — 1.1.0 2장 (빌드 `1.1.0-31392d3-windows`·`-macos`, 2026-12-28 store-deploy 실행 run 52198258490. 소개 글의 "뿌리 문 너머" 문단도 포털에 옮겨 붙일 것. **업적 10개를 더하고 총 XP를 1,000 → 1,500으로 늘려야 한다** — `docs/decisions/0479`)
     Version 1.1.0: Chapter 2, a new story chapter included at no extra cost, which opens after the true ending.
     Rating: no changes to language, in-game purchases, user interaction or randomized items. Violence: the same cartoon animal fights with no blood or gore; beaten foes run off or calm down. The IARC answers are unchanged.
 
