@@ -12,6 +12,9 @@
     const i = first.indexOf("—");
     return i >= 0 ? first.slice(i + 1).trim() : "";
   };
+  // 페이지는 장 번호를 쓰지 않는다(0499): 릴리스 글 머리의 "2장, "·"Chapter 2: "는 떼고 보여 준다
+  // (낸 Release 본문이 옛 글 그대로여도 소식 칸에는 안 나온다).
+  const unchapter = (t) => t.replace(/^(["“]?)(?:\d+장[,:]?\s*|Chapter \d+[:,]?\s*)/i, "$1");
   // 소식 캐시(api.beardworks.io — beardworks 레포 ops/, 10분 캐시)부터, 안 되면 GitHub 직접. 브라우저가 GitHub를
   // 직접 부르면 익명 한도(IP당 시간 60회)에 걸려 IP를 나눠 쓰는 곳에서 막힌다. 둘 다 안 되면 적어 둔 값.
   const getJson = (url, headers) => fetch(url, { headers }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
@@ -49,7 +52,7 @@
             const m = (r.body || "").match(/\*\*English \(short\)\*\*:\s*(.+)/);
             if (m) text = m[1].split(". ")[0].replace(/\.$/, "");
           }
-          a.textContent = text || r.name || r.tag_name;
+          a.textContent = unchapter(text) || r.name || r.tag_name;
           li.append(v, d, a);
           news.append(li);
         }
@@ -132,6 +135,9 @@
     { k: "bori", n: 4, c: 40, f: 0.2, d: 36 },
     { k: "kongi", n: 4, c: 40, f: 0.16, d: 27 },
     { k: "clover", n: 4, c: 40, f: 0.16, d: 22 },
+    { k: "rami", n: 4, c: 32, f: 0.14, d: 24 },
+    { k: "miru", n: 4, c: 32, f: 0.13, d: 21 },
+    { k: "hami", n: 4, c: 32, f: 0.15, d: 25 },
   ];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const out = new Set();
