@@ -32,7 +32,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { background: var(--core); scroll-behavior: smooth; }
+/* 메뉴로 간 구역이 붙어 있는 위 막대에 가리지 않게: 막대 높이(--top-h, site.js가 잰다 — 좁은 화면에서는 두세 줄)만큼 띄운다. */
+html { background: var(--core); scroll-behavior: smooth; scroll-padding-top: var(--top-h, 3.2rem); }
 body {
   margin: 0; background: var(--soil); color: var(--text);
   font-family: var(--f-body); font-size: 17px; line-height: 1.7; overflow-x: hidden;
@@ -63,6 +64,8 @@ p { margin: 0; }
 .top nav a { color: var(--muted); text-decoration: none; }
 .top nav a:hover { color: var(--text); }
 .top nav .lang { color: var(--glow); }
+/* 좁은 화면: 메뉴 사이를 좁혀 줄 수를 줄인다(한국어는 한 줄에 든다 — 붙어 있는 막대가 화면을 덜 가린다). */
+@media (max-width: 560px) { .top nav { gap: .3rem .8rem; font-size: .9rem; } }
 
 /* 첫 화면: 타이틀 바탕 한 장(땅 위 + 굴 단면 + 큰 나무). 글은 하늘 쪽에 둥근 그늘(게임 타이틀과 같은 0152) */
 /* 아래 "땅속으로 ▼" 자리(scroll-hint)를 비워 둔다: 가로로 눕힌 폰처럼 글이 화면보다 길면 hero가 글에 맞춰 늘어나는데, 안내가 hero 바닥에 붙어 마지막 줄(버전)과 겹쳤다. */
