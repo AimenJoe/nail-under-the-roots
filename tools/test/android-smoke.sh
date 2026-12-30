@@ -4,7 +4,7 @@
 # 패키지를 주지 않으면 APK에서 읽는다(aapt2 — 개발판은 io.github.aimenjoe.dev.nail, 0286). 하는 일: 깔기 → 켜기 → 20초 뒤 화면·살아 있나
 # → Enter 둘(타이틀 → 시작) → 15초 뒤 화면·살아 있나 → 홈 키로 내려 보냈다가 다시 켜기(0298: 게임 중이면 일시정지 창이 떠 있어야
 # 한다 — 화면 3-back.png) → 켜 둔 채 기기 설정 바꾸기(0497: 어두운 테마·글자 크기·글자 굵기·화면 배율 — 화면 4-settings.png)
-# → 런처 말고 다른 길로 또 띄우기(0497 singleTask — 화면 5-again.png) → 가만한 화면이 확인을 누르면 바뀌나(5-still.png → 6-key.png) → logcat.
+# → 런처 말고 다른 길로 또 띄우기(0497 singleTask — 화면 5-again.png) → 확인을 누르면 가만히 둘 때보다 크게 바뀌나(5-still.png → 6-key.png, 점 수는 framediff.py) → logcat.
 # 켜고 20초 뒤 죽어 있거나, 내려갔다 돌아온 뒤 죽어 있거나, 설정이 바뀌거나 또 띄웠을 때 액티비티가 다시 만들어지면 실패(종료 코드 1).
 # Rust 패닉은 logcat의 RustStdoutStderr·"panicked", 라이브러리를 못 찾으면 "UnsatisfiedLinkError",
 # 네이티브 크래시는 "Fatal signal"·"backtrace"로 남는다.
@@ -130,21 +130,32 @@ if [ "$count" -gt 1 ]; then
 fi
 adb exec-out screencap -p > "$OUT/5-again.png"
 # 남아 있기만 한 것이 아니라 아직 그리고 입력을 받는지: 확인을 한 번 누르고 화면이 달라졌나(가만한 장면도 글이 넘어간다).
-# 먼저 누르지 않고 같은 3초를 두고 한 장 더 찍는다(5-still.png) — 저절로 움직이는 장면이면 입력이 안 먹어도 화면은 달라지니,
-# 그때는 "입력을 받는다"고 적지 않는다. 장면에 따라 확인이 아무것도 안 바꿀 수도 있어 실패로 치지 않고 적어만 둔다(6-key.png).
+# 같다·다르다만 보면 안 된다: 여는 장면에는 먼지가 떠다녀 가만히 둬도 점 백여 개가 바뀐다 — 입력이 안 먹어도 "달라졌다"가 된다.
+# 그래서 먼저 누르지 않고 3초 사이의 달라진 점을 세고(5-again → 5-still), 누른 뒤 3초의 것(5-still → 6-key)과 견준다.
+# 글이 넘어가면 점 천수백 개가 바뀐다. 가만히 둘 때의 네 배 + 화면의 1/700을 넘으면 입력이 먹은 것으로 본다.
+# 장면에 따라 확인이 아무것도 안 바꿀 수 있어 실패로 치지는 않고 적어만 둔다.
+HERE=$(cd "$(dirname "$0")" && pwd)
+raw() { adb exec-out screencap > "$OUT/$1.raw"; }
+moved() { python3 "$HERE/framediff.py" "$OUT/$1.raw" "$OUT/$2.raw" 2>/dev/null || true; }
+raw 5-again
 sleep 3
+raw 5-still
 adb exec-out screencap -p > "$OUT/5-still.png"
-if ! cmp -s "$OUT/5-again.png" "$OUT/5-still.png"; then
-  echo "note 화면이 저절로 바뀐다(5-again.png ≠ 5-still.png — 아직 그린다). 이 장면에서는 확인 키로 입력을 받는지 가릴 수 없다" | tee -a "$OUT/settings.txt"
+press
+sleep 3
+raw 6-key
+adb exec-out screencap -p > "$OUT/6-key.png"
+read -r idle total <<< "$(moved 5-again 5-still)" || true
+read -r key _ <<< "$(moved 5-still 6-key)" || true
+rm -f "$OUT"/5-again.raw "$OUT"/5-still.raw "$OUT"/6-key.raw
+if [ -z "${idle:-}" ] || [ -z "${key:-}" ] || [ -z "${total:-}" ]; then
+  echo "note 화면을 재지 못했다 — 확인 키로 입력을 받는지는 5-still.png · 6-key.png를 본다" | tee -a "$OUT/settings.txt"
+elif [ "$key" -gt $((idle * 4 + total / 700)) ]; then
+  echo "ok   확인을 누르니 화면이 가만히 둘 때보다 크게 바뀌었다(가만히 ${idle}점 → 누른 뒤 ${key}점 — 아직 그리고 입력을 받는다)" | tee -a "$OUT/settings.txt"
+elif [ "$idle" -eq 0 ] && [ "$key" -eq 0 ]; then
+  echo "::warning::$PKG — 설정을 바꾼 뒤 확인을 눌러도 화면이 그대로다(5-still.png = 6-key.png) — 멈춘 것인지 화면을 본다" | tee -a "$OUT/settings.txt"
 else
-  press
-  sleep 3
-  adb exec-out screencap -p > "$OUT/6-key.png"
-  if cmp -s "$OUT/5-still.png" "$OUT/6-key.png"; then
-    echo "::warning::$PKG — 설정을 바꾼 뒤 확인을 눌러도 화면이 그대로다(5-still.png = 6-key.png) — 멈춘 것인지 화면을 본다" | tee -a "$OUT/settings.txt"
-  else
-    echo "ok   가만히 있던 화면이 확인을 누르니 바뀌었다(아직 그리고 입력을 받는다)" | tee -a "$OUT/settings.txt"
-  fi
+  echo "note 확인을 눌러도 가만히 둘 때만큼만 바뀌었다(가만히 ${idle}점 → 누른 뒤 ${key}점) — 이 장면에서는 입력을 받는지 가릴 수 없다" | tee -a "$OUT/settings.txt"
 fi
 echo "after settings: $(alive)" | tee -a "$OUT/alive.txt"
 adb logcat -d > "$OUT/logcat.txt"
