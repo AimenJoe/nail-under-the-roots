@@ -1,5 +1,6 @@
 /* Naïl: Under the Roots 공식 페이지(0069, 다시 짬 0155).
    한 가지 이야기: 스크롤하면 땅 위(노을) → 굴(흙) → 뿌리 지대 → 어두운 심층 → 가장 깊은 곳으로 내려간다.
+   뿌리 지대 끝에서 한 번 뿌리 문 너머(땅 위의 들판, .layer-field — 이끼빛)가 열렸다가 다시 깊어진다(0499: 땅속과 땅 위가 한 게임).
    층마다 바탕색이 짙어지고, 옆의 깊이 눈금에서 나일이 같이 내려간다(site.js). 그림은 도트 그대로(pixelated).
    움직임(반딧불·걷는 스프라이트)은 prefers-reduced-motion이면 멈춘다. */
 @font-face {
@@ -24,6 +25,8 @@
   --petal: #f3a7c0;
   --thread: #a879d8;
   --spore: #6fc6e8;
+  --field: #1d2717;
+  --field-2: #243320;
   --f-pixel: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --f-body: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
   color-scheme: dark;
@@ -120,6 +123,14 @@ p { margin: 0; }
 .parade .w2 { --delay: 1.4s; }
 @keyframes walk { to { left: 100%; } }
 
+/* 한눈에: 첫 화면 바로 아래, 게임의 크기를 다섯 칸으로 */
+.glance { background: var(--soil); padding-block: 1.8rem .2rem; }
+.glance ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--soil-3); border: 1px solid var(--soil-3); }
+.glance li { background: var(--soil-2); padding: .75rem .9rem .8rem; display: grid; gap: .05rem; align-content: start; min-width: 0; }
+.glance .k { font-family: var(--f-pixel); color: var(--moss); font-size: .85rem; letter-spacing: .06em; }
+.glance b { font-family: var(--f-pixel); font-weight: 400; font-size: 1.55rem; line-height: 1.25; color: var(--glow); }
+.glance span:not(.k) { color: var(--muted); font-size: .88rem; line-height: 1.45; }
+
 /* 층: 내려갈수록 어둡다 */
 .section { position: relative; padding-block: 4.2rem; }
 .section > .wrap { position: relative; z-index: 2; }
@@ -128,8 +139,24 @@ p { margin: 0; }
 .layer-roots + .layer-deep { border-top: 0; }
 .layer-deep { background: linear-gradient(#141218, var(--deep)); }
 .layer-core { background: var(--core); }
+/* 뿌리 문 너머: 뿌리 지대와 심층 사이에 열리는 땅 위. 흙빛에서 이끼빛으로 밝아졌다가 심층의 어둠으로 닫힌다 */
+.layer-field { background: linear-gradient(#1a1714, var(--field) 9rem, var(--field-2) 55%, var(--field) calc(100% - 7rem), #141218); }
+.layer-field .tag { color: var(--glow); }
+.layer-field .head p:not(.tag) { color: #c3c8b0; }
+.layer-field .zone { background: rgba(156, 196, 110, .06); border-color: rgba(156, 196, 110, .18); }
+.layer-field .zone .shot, .layer-field .frame { border-color: #3d4a2c; }
+.layer-field .frame figcaption { background: #1c2616; }
+.layer-field .zone p { color: #c3c8b0; }
+.layer-field .zone:nth-child(2) .z-n { background: var(--spore); }
+.layer-field .zone:nth-child(3) .z-n { background: var(--moss); }
+.layer-field .zone:nth-child(4) .z-n { background: var(--petal); }
+.layer-field .zone:nth-child(5) .z-n { background: #d6dde8; }
+.layer-field .split .copy p:not(.tag) { color: #c3c8b0; }
+.layer-field .note { color: #c3c8b0; border-left-color: var(--moss); }
+.field-map { margin-top: 2.2rem; }
+.field-map + .gallery { margin-top: 1.6rem; }
 /* 층 사이의 흙 가장자리(계단 모양) */
-.layer-roots::before, .layer-deep::before, .layer-core::before {
+.layer-roots::before, .layer-field::before, .layer-deep::before, .layer-core::before {
   content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; pointer-events: none;
   background: linear-gradient(135deg, transparent 50%, currentColor 50%) 0 0 / 24px 12px repeat-x;
 }
@@ -137,6 +164,7 @@ p { margin: 0; }
 .layer-roots::before { color: #1a1714; }
 .layer-deep::before { color: #141218; }
 .layer-core::before { color: var(--core); }
+.layer-field::before { color: #1a1714; }
 .layer-roots + .layer-roots::before, .layer-deep + .layer-deep::before, .layer-core + .layer-core::before { display: none; }
 #story { padding-top: 3rem; }
 
@@ -181,6 +209,8 @@ kbd {
 .note b { color: var(--thread); font-weight: 600; }
 .gallery { display: grid; grid-template-columns: 1fr; gap: 1rem; }
 @media (min-width: 640px) { .gallery { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 861px) { .gallery.trio { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 640px) and (max-width: 860px) { .gallery.trio > :last-child { grid-column: 1 / -1; } }
 
 /* 이웃 */
 .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
@@ -190,6 +220,7 @@ kbd {
 .cast h3 { font-size: 1.1rem; color: var(--text); }
 .cast .who { color: var(--petal); font-size: .85rem; font-family: var(--f-pixel); }
 .cast p { color: var(--muted); font-size: .93rem; line-height: 1.55; }
+.cast-sub { margin: 2.2rem 0 1rem; color: var(--moss); font-size: 1.15rem; }
 
 /* 두 캐릭터 */
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -267,6 +298,9 @@ footer a { color: var(--muted); }
   .split, .fight, .zone { grid-template-columns: 1fr; gap: 1.1rem; }
   .duo, .duo.trio, .duo.quad { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; }
+  .glance ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .glance li:last-child { grid-column: 1 / -1; }
+  .glance b { font-size: 1.35rem; }
   body { font-size: 16px; }
   .hero { min-height: auto; display: block; padding-bottom: 0; }
   .hero-bg { position: relative; height: auto; aspect-ratio: 16 / 9; }

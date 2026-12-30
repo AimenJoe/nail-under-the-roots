@@ -1,4 +1,4 @@
-// 공식 페이지 2장 구역(#field)의 다섯 장(s_hill·s_water·s_canopy·s_garden·s_ridge + `_en`)을 찍는 걸음(tools/site/shots.js의 STEPS).
+// 공식 페이지 땅 위 구역(#field)의 지역 다섯 장(지도·함께 치기·나룻배·주인 넉 장은 steps_atlas.js 머리말)(s_hill·s_water·s_canopy·s_garden·s_ridge + `_en`)을 찍는 걸음(tools/site/shots.js의 STEPS).
 //   FIELD=<아래 이름> ENTRY='<줄 이름>' LOCALES=ko-KR,en-US STEPS=tools/site/steps_field.js node tools/site/shots.js dist <폴더>
 // 2026-12-22에 찍은 것 — 고른 장을 site/img로 옮긴다:
 //   hill    'M4 사라진 발자국' 의 4      water   'M5 물가 숲: 나룻배 몰기' 의 0      canopy  'M6 다투는 마을 뒤' 의 5

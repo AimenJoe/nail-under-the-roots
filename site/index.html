@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Naïl: Under the Roots · 귀여운 탑다운 액션 로그라이트 (무료)</title>
-<meta name="description" content="아기 두더지 나일이 시든 큰 나무의 뿌리를 따라 땅속으로 내려가는 귀여운 탑다운 액션 로그라이트. 받아치기와 박자로 싸운다. 웹 브라우저·Android·PC(Windows·macOS·Linux)에서 무료, 11개 언어.">
+<meta name="description" content="아기 두더지 나일이 시든 큰 나무의 뿌리를 따라 땅속으로 내려가고, 뿌리 문 너머 땅 위의 들판을 걸어서 넘는 귀여운 탑다운 액션 로그라이트. 받아치기와 박자로 싸운다. 웹 브라우저·Android·PC(Windows·macOS·Linux)에서 무료, 11개 언어.">
 <link rel="icon" href="img/favicon.png" type="image/png">
 <link rel="alternate" hreflang="ko" href="https://nail.beardworks.io/">
 <link rel="alternate" hreflang="en" href="https://nail.beardworks.io/en/">
@@ -32,7 +32,7 @@
    ],
    "url": "https://nail.beardworks.io/",
    "image": "https://nail.beardworks.io/img/og.png",
-   "description": "아기 두더지 나일이 시든 큰 나무의 뿌리를 따라 땅속으로 내려가는 귀여운 탑다운 액션 로그라이트. 받아치기와 박자로 싸운다. 웹 브라우저·Android·PC(Windows·macOS·Linux)에서 무료, 11개 언어.",
+   "description": "아기 두더지 나일이 시든 큰 나무의 뿌리를 따라 땅속으로 내려가고, 뿌리 문 너머 땅 위의 들판을 걸어서 넘는 귀여운 탑다운 액션 로그라이트. 받아치기와 박자로 싸운다. 웹 브라우저·Android·PC(Windows·macOS·Linux)에서 무료, 11개 언어.",
    "genre": [
     "Action roguelite",
     "Top-down action"
@@ -112,9 +112,9 @@
     <a class="brand" href="./"><img class="px" src="img/favicon.png" alt="" width="24" height="24">Naïl</a>
     <nav aria-label="페이지 안">
       <a href="#fight">싸움</a>
-      <a href="#zones">지대</a>
+      <a href="#zones">땅속</a>
+      <a href="#field">땅 위</a>
       <a href="#cast">이웃들</a>
-      <a href="#field">2장</a>
       <a href="#play">해 보기</a>
       <a href="#news">소식</a>
       <a class="lang" href="en/" hreflang="en" lang="en">English</a>
@@ -128,6 +128,7 @@
     <li data-for="top">땅 위</li>
     <li data-for="story">굴</li>
     <li data-for="zones">뿌리</li>
+    <li data-for="field">뿌리 문 너머</li>
     <li data-for="deep">심층</li>
     <li data-for="play">가장 깊은 곳</li>
   </ol>
@@ -166,6 +167,18 @@
     <span class="sprite walker w2" style="background-image: url(img/sp_popo.png); --n: 4; --s: 64px"></span>
   </div>
 
+  <section class="glance" aria-label="한눈에">
+    <div class="wrap">
+      <ul>
+        <li><span class="k">땅속</span><b>4개 지대</b><span>매번 새로 파이는 굴</span></li>
+        <li><span class="k">땅 위</span><b>5개 지역</b><span>걸어서 넘는 들판</span></li>
+        <li><span class="k">캐릭터</span><b>4명</b><span>나일 · 모모 · 도토 · 콩이</span></li>
+        <li><span class="k">도감</span><b>35종</b><span>적과 길·지역의 주인</span></li>
+        <li><span class="k">언어</span><b>11개</b><span>웹 · Android · PC</span></li>
+      </ul>
+    </div>
+  </section>
+
   <section class="layer-burrow section" id="story" data-depth="story">
     <div class="wrap split">
       <figure class="frame"><img class="px" src="img/i_mother_burrow.png" alt="둥근 굴 안에서 엄마 두더지가 아기 두더지 나일에게 코를 맞대고 있다. 굴 입구로 빛이 들어온다" width="640" height="360" loading="lazy"></figure>
@@ -174,6 +187,7 @@
         <h2>땅속 이웃들이 하나씩 홀려 간다</h2>
         <p>올봄 큰 나무는 잎을 거의 틔우지 못했다. 뿌리를 타고 번진 보라색 실은 땅속 이웃들을 하나씩 감아, 길을 막게 만들었다.</p>
         <p>나일은 엄마 굴을 떠나 길잡이 라쿤 <b>포포</b>와 함께 뿌리를 따라 내려간다. 홀린 이웃을 쓰러뜨리면 실이 풀리고, 이웃이 깨어난다.</p>
+        <p>가장 깊은 곳까지 다녀오면 큰 나무 뒤의 <b>뿌리 문</b>이 열린다. 문 너머는 햇볕이 드는 땅 위다. 발자국이 끊긴 언덕, 물이 마른 개울, 다투는 나무 위 마을. 이번에는 깨어난 이웃들과 함께 걸어서 넘는다.</p>
       </div>
     </div>
   </section>
@@ -198,6 +212,7 @@
           <li><span class="keys"><kbd>K</kbd></span><b>달리기 → 멀리뛰기</b><span>모모·도토는 회피를 꾹 쥐면 달리고, 떼면 정해진 거리만큼 멀리 뛰어 내려앉는다. 공중에서는 맞지 않는다.</span></li>
           <li><span class="keys"><kbd>K</kbd></span><b>웅크리기</b><span>콩이는 회피 대신 몸을 만다. 말린 등딱지에 닿은 공격과 탄은 튕겨 나가고 게이지가 찬다. 쥐고 있으면 더 오래 말고, 쥔 채 방향을 넣으면 공이 되어 빠르게 굴러 간다. 펼 때는 곁의 적을 밀친다.</span></li>
           <li><span class="keys"><kbd>L</kbd></span><b>드릴</b><span>게이지가 차면 화면 한 폭을 가로지르는 필살기.</span></li>
+          <li><span class="keys"><kbd>L</kbd></span><b>함께 치기</b><span>땅 위에서는 친구가 곁에서 함께 싸운다. 박자에 맞춘 타와 받아치기로 손 칸이 차면 친구 곁에서 필살기 버튼. 모모는 띄운 적을 한 줄로 차 보내고, 콩이는 공이 되어 굴러가고, 수수와는 줄을 걸어 당기고, 도토의 큰 도토리는 쳐서 6조각으로 쪼갠다.</span></li>
         </ul>
       </div>
     </div>
@@ -206,7 +221,7 @@
   <section class="layer-roots section" id="zones" data-depth="zones">
     <div class="wrap">
       <header class="head">
-        <p class="tag">지대</p>
+        <p class="tag">땅속</p>
         <h2>내려갈수록 어두워지는 4개 지대</h2>
         <p>지대마다 사는 동물이 다르고, 바닥이 위험해진다. 실제 동물의 습성에서 꺼낸 적들이다.</p>
       </header>
@@ -271,13 +286,75 @@
     </div>
   </section>
 
+  <section class="layer-field section" id="field" data-depth="field">
+    <div class="flies" data-flies="7"></div>
+    <div class="wrap">
+      <header class="head">
+        <p class="tag">땅 위</p>
+        <h2>뿌리 문 너머, 걸어서 넘는 5개 지역</h2>
+        <p>가장 깊은 곳까지 다녀오면 큰 나무 뒤의 뿌리 문이 열린다. 문 너머는 굴이 아니라 한 장으로 이어진 들판이다. 지역마다 놀이가 다르고, 저마다 풀어야 할 일과 그곳의 주인이 있다.</p>
+      </header>
+      <ol class="zones">
+        <li class="zone">
+          <img class="px shot" src="img/s_hill.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">1</span>햇볕 언덕</h3>
+            <p>키 큰 풀과 맴도는 바람. 바람을 등지고 사라진 발자국을 따라간다. 앞이 단단한 <b>풍뎅이</b>, 줄을 건드리면 깨는 <b>작은 거미</b>, 꽃을 지키는 <b>호박벌</b>.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="img/s_water.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">2</span>물가 숲</h3>
+            <p>말라 버린 개울에서 시작한다. <b>물목</b>을 쳐서 물을 채우고 빼고, 못은 <b>나룻배</b>를 몰아 건넌다. 물속에 숨은 <b>물방개</b>는 센 타로 끌어낸다.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="img/s_canopy.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">3</span>수관 마을</h3>
+            <p>밑동에서 줄기 속, 가지 위까지 층층이 오르는 나무 위의 마을. 밧줄 다리 옆은 허공이지만, 떨어져도 폭신한 잎 더미다. <b>송충이</b>·<b>말벌</b>·<b>하늘소</b>.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="img/s_garden.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">4</span>잊힌 정원</h3>
+            <p>볕을 쬐면 자라고 그늘이면 시드는 <b>덩굴</b>. 가림막을 여닫아 길을 놓고 벽을 눕힌다. 느린 <b>민달팽이</b>와 풀 사이의 <b>사마귀</b>.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="img/s_ridge.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">5</span>바람 너머</h3>
+            <p>허공에 걸린 줄을 바람이 잦아든 틈에 건넌다. 포포의 지도에도 아직 없는 땅.</p>
+          </div>
+        </li>
+      </ol>
+      <div class="split field-map">
+        <figure class="frame"><img class="px" src="img/s_atlas.png" alt="포포가 그린 손 지도. 종이 위에 초록 가장자리와 햇볕 언덕이 물감으로 칠해져 있고 언덕 곁으로 개울이 흐른다. 그 사이 흙길을 나일과 포포가 걷는다" width="960" height="540" loading="lazy"></figure>
+        <div class="copy">
+          <p class="tag">지도 · 야영</p>
+          <h3>포포가 그려 가는 지도</h3>
+          <p>지역 사이는 포포가 그리는 손 지도 위를 걸어서 넘는다. 가 본 곳에는 색이 들고, 이야기로만 들은 곳은 흐린 윤곽과 쪽지로 남는다. 모닥불에서 쉬면 체력이 가득 차고 그 자리가 적힌다. 쓰러져도 마지막으로 쉰 모닥불에서 다시 서고, 실뿌리는 감기지 않는다. 모닥불 곁에는 포포의 좌판과 지도 돌이 있다.</p>
+        </div>
+      </div>
+      <div class="gallery trio">
+        <figure class="frame"><img class="px" src="img/s_together.png" alt="풀밭에서 나일 곁의 모모가 적을 차 보내고, 맞은 자리에 흰 물보라가 인다. 뒤에는 포포가 따라온다" width="960" height="540" loading="lazy"><figcaption>친구와 함께 치기</figcaption></figure>
+        <figure class="frame"><img class="px" src="img/s_boat.png" alt="깊은 못 위의 긴 나룻배에 나일과 포포가 앉아 있다. 곁에 나무가 선 작은 섬이 있고 물살이 흐른다" width="960" height="540" loading="lazy"><figcaption>못을 건너는 나룻배</figcaption></figure>
+        <figure class="frame"><img class="px" src="img/s_keeper.png" alt="꽃 핀 언덕의 둥지 곁에서 나일이 날개를 편 황새 두두와 맞선다. 위에 두두의 체력 막대가 있다" width="960" height="540" loading="lazy"><figcaption>지역의 주인</figcaption></figure>
+      </div>
+      <p class="note">이야기를 다 푼 지역은 모모·도토·콩이로도 걸을 수 있다. 숨은 굴 4곳에는 캐릭터마다 그 지역의 무기가 있다.</p>
+    </div>
+  </section>
+
   <section class="layer-deep section" id="cast" data-depth="deep">
     <div class="flies" data-flies="8"></div>
     <div class="wrap">
       <header class="head">
         <p class="tag">이웃들</p>
         <h2>깨운 이웃은 마을로 돌아온다</h2>
-        <p>길 끝마다 실에 홀린 이웃이 길을 막고 있다. 깨운 이웃은 큰 나무 아래 마을에서 다시 산다.</p>
+        <p>길 끝마다 실에 홀린 이웃이 길을 막고 있다. 깨운 이웃은 큰 나무 아래 마을에서 다시 살고, 땅 위에서는 곁에서 함께 걷는다.</p>
       </header>
       <ul class="cast">
         <li><img class="px" src="img/p_nail.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">아기 두더지</p><h3>나일</h3><p>오늘 처음으로 혼자 굴을 나선다. 발톱과 굴파기가 특기.</p></div></li>
@@ -289,6 +366,16 @@
         <li><img class="px" src="img/p_clover.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">어미 굴토끼</p><h3>토끼풀</h3><p>모모의 엄마. 옛 굴 가장 안쪽에서 실에 감긴 채 아기들을 지킨다.</p></div></li>
         <li><img class="px" src="img/p_halmae.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">가장 깊은 곳</p><h3>누룩 할매</h3><p>가장 깊은 곳에서 오래 기다려 온 할매. 왜 기다렸는지는 거기까지 내려가 본 이만 안다.</p></div></li>
         <li><img class="px" src="img/p_susu.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">땅강아지 장인</p><h3>수수</h3><p>첫 쉼터 그루터기 곁. 새싹 발톱을 만들어 준다.</p></div></li>
+      </ul>
+      <h3 class="cast-sub">땅 위에서 만나는 이들</h3>
+      <ul class="cast">
+        <li><img class="px" src="img/p_rami.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">보리네 원정대 들쥐</p><h3>라미</h3><p>햇볕 언덕 어귀에서 서성이는 길잡이. 돌아오지 못한 이들의 발자국을 함께 따라간다.</p></div></li>
+        <li><img class="px" src="img/p_miru.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">수달 나루지기</p><h3>미루</h3><p>물가 숲 아랫마을의 나루지기. 물길로 먹고살아서, 개울이 마르자 누구보다 급하다.</p></div></li>
+        <li><img class="px" src="img/p_daru.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">비버 둑 목수</p><h3>다루</h3><p>물가 숲의 주인. 한번 쌓기 시작하면 멈출 줄을 모른다.</p></div></li>
+        <li><img class="px" src="img/p_hami.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">하늘다람쥐 바구니지기</p><h3>하미</h3><p>수관 마을의 어른. 내려가자는 쪽과 말자는 쪽 사이에 서 있다.</p></div></li>
+        <li><img class="px" src="img/p_mari.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">까치 내외</p><h3>마리와 모리</h3><p>수관 꼭대기 둥지의 주인. 반짝이는 건 다 모은다.</p></div></li>
+        <li><img class="px" src="img/p_tori.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">어치</p><h3>토리</h3><p>잊힌 정원의 주인. 씨앗을 묻은 자리를 하나도 잊지 못한다.</p></div></li>
+        <li><img class="px" src="img/p_warden.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">늙은 거미</p><h3>조청 할배</h3><p>바람길의 마지막 줄을 지키는 파수자. 매듭으로 센다.</p></div></li>
       </ul>
       <div class="split">
         <figure class="frame"><img class="px" src="img/s_village.png" alt="큰 나무 아래 마을. 모닥불 곁의 나일 둘레에 돌아온 이웃들이 모여 있고 이웃 곁마다 건넨 등불이 걸려 있다. 아래에는 반딧불이 떠다니는 돌 우물과 뿌리 길 곁 텃밭이 있다" width="960" height="540" loading="lazy"></figure>
@@ -332,57 +419,9 @@
       <div class="split">
         <figure class="frame"><img class="px" src="img/s_doto.png" alt="풀밭 넓은 방에서 도토가 들쥐 떼 사이를 달린다. 바닥에 도토리를 묻어 둔 흙무더기와 가시뿌리 덤불, 포자버섯이 보인다" width="960" height="540" loading="lazy"></figure>
         <div class="copy">
-          <p>모모·도토·콩이는 길에서 깨우고 나면 마을 뿌리 길에서 골라 데리고 내려갈 수 있다. 캐릭터마다 재주·장신구·기록·엔딩 줄이 따로 있다.</p>
+          <p>모모·도토·콩이는 길에서 깨우고 나면 마을 뿌리 길에서 골라 데리고 내려갈 수 있다. 땅 위에서는 곁에서 함께 걷고, 이야기를 다 푼 지역은 그들로도 걷는다. 캐릭터마다 재주·장신구·기록·엔딩 줄이 따로 있다.</p>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="layer-deep section" id="field" data-depth="deep">
-    <div class="wrap">
-      <header class="head">
-        <p class="tag">2장</p>
-        <h2>뿌리 문 너머, 땅 위로</h2>
-        <p>참 엔딩을 본 뒤 큰 나무 뒤의 뿌리 문이 열린다. 여기서부터는 굴이 아니라 걸어 다니는 들판이다. 지역 사이는 포포가 그려 가는 지도 위를 걸어서 넘고, 모닥불에서 쉬어 간다. 친구가 곁에서 함께 싸운다.</p>
-      </header>
-      <ol class="zones">
-        <li class="zone">
-          <img class="px shot" src="img/s_hill.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">1</span>햇볕 언덕</h3>
-            <p>키 큰 풀과 맴도는 바람. 바람을 등지고 사라진 발자국을 따라간다. 앞이 단단한 <b>풍뎅이</b>, 줄을 건드리면 깨는 <b>작은 거미</b>, 꽃을 지키는 <b>호박벌</b>.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="img/s_water.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">2</span>물가 숲</h3>
-            <p>말라 버린 개울에서 시작한다. <b>물목</b>을 쳐서 물을 채우고 빼고, 못은 <b>나룻배</b>를 몰아 건넌다. 물속에 숨은 <b>물방개</b>는 센 타로 끌어낸다.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="img/s_canopy.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">3</span>수관 마을</h3>
-            <p>밑동에서 줄기 속, 가지 위까지 층층이 오르는 나무 위의 마을. 밧줄 다리 옆은 허공이지만, 떨어져도 폭신한 잎 더미다. <b>송충이</b>·<b>말벌</b>·<b>하늘소</b>.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="img/s_garden.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">4</span>잊힌 정원</h3>
-            <p>볕을 쬐면 자라고 그늘이면 시드는 <b>덩굴</b>. 가림막을 여닫아 길을 놓고 벽을 눕힌다. 느린 <b>민달팽이</b>와 풀 사이의 <b>사마귀</b>.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="img/s_ridge.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">5</span>바람 너머</h3>
-            <p>허공에 걸린 줄을 바람이 잦아든 틈에 건넌다. 포포의 지도에도 아직 없는 땅.</p>
-          </div>
-        </li>
-      </ol>
-      <p class="note">이야기를 다 푼 지역은 모모·도토·콩이로도 걸을 수 있다. 숨은 굴 4곳에는 캐릭터마다 그 지역의 무기가 있다.</p>
     </div>
   </section>
 
@@ -390,12 +429,14 @@
     <div class="wrap">
       <header class="head">
         <p class="tag">더 있는 것</p>
-        <h2>오래 내려갈 이유</h2>
+        <h2>오래 머물 이유</h2>
       </header>
       <ul class="more">
         <li><b>큰 나무의 재주</b><span>맡긴 반딧불로 깨우는 영구 재주. 뿌리·가지·잎 3갈래에 8칸씩, 나무는 캐릭터마다 따로다.</span></li>
         <li><b>실뜨기 1~10단계</b><span>깰 때마다 한 단계씩 열리는 어려움. 캐릭터마다 따로.</span></li>
-        <li><b>실의 꿈</b><span>이긴 길의 주인, 들판의 주인과 꿈속에서 다시 싸우기.</span></li>
+        <li><b>실의 꿈</b><span>이긴 길의 주인, 땅 위 지역의 주인과 꿈속에서 다시 싸우기.</span></li>
+        <li><b>배운 손</b><span>지역을 풀면 거기서 함께 걷던 이웃의 손이 남는다. 끼워 두면 혼자 걸을 때도 그 이웃이 뛰어와 한 수 거든다.</span></li>
+        <li><b>숨은 굴 · 숨은 길 · 생태 조사</b><span>땅 위 지역마다 찾아야 보이는 굴과 샛길, 들여다볼 것이 있다. 지나쳐도 이야기는 나아간다.</span></li>
         <li><b>이웃의 부탁</b><span>마을 이웃의 작은 부탁을 들어주면 굴에서 찾아다 줄 것이 생긴다. 돌려주면 마을에 흔적이 남는다.</span></li>
         <li><b>발자국 · 도감 · 앨범</b><span>런을 넘는 목표와 보상(이웃의 옛이야기 한 장도), 만난 적 35종, 본 그림과 이야기.</span></li>
         <li><b>안내</b><span>메뉴의 안내 탭에서 콤보·강타·받아치기·예고 읽기를 움직이는 그림으로 다시 본다.</span></li>
@@ -409,7 +450,7 @@
       <div class="copy">
         <p class="tag">소리</p>
         <h2>장소마다 두 곡, 그 밑에 숲과 굴의 소리</h2>
-        <p>같은 곳도 런마다 곡이 바뀐다. 마을은 피아노·바이올린과 고토, 굴은 레트로 칩튠과 고요한 앰비언트가 번갈아 든다. 트인 들길과 꽃 핀 굴, 첫 쉼터와 마지막 쉼터는 곡이 다르고, 보스가 체력 반 아래에서 깨어나면 곡도 넘어간다. 음악 밑에는 새소리·물방울·땅 울림이 깔리고, 대사와 메뉴에서는 음악이 살짝 물러난다.</p>
+        <p>같은 곳도 런마다 곡이 바뀐다. 마을은 피아노·바이올린과 고토, 굴은 레트로 칩튠과 고요한 앰비언트가 번갈아 든다. 트인 들길과 꽃 핀 굴, 첫 쉼터와 마지막 쉼터는 곡이 다르고, 보스가 체력 반 아래에서 깨어나면 곡도 넘어간다. 땅 위는 지역마다 곡이 따로 있고, 나루의 밤에는 밤의 곡이 든다. 음악 밑에는 새소리·물방울·땅 울림이 깔리고, 대사와 메뉴에서는 음악이 살짝 물러난다.</p>
       </div>
       <ul class="credits">
         <li><b>Prologue Theme · First Light Particles</b><span>Cleyton Kauffman · Yoiyami · 타이틀</span></li>
@@ -419,7 +460,7 @@
         <li><b>RPG Overworld · Cave explorer · The Seeing Pool</b><span>KarateStudios · mutantleg · Umplix · 들길·굴</span></li>
         <li><b>Encounter With The Witches</b><span>Juhani Junkala · 깨어난 보스</span></li>
         <li><b>The Relic Under the Ice · Lament for a Warrior's Soul · Goodbye to Friends</b><span>Umplix · RandomMind · Écrivain · 실 지대·가장 깊은 곳·엔딩</span></li>
-        <li><b>Forest Exploration · River at 8pm · Happy Lullaby · Beautiful Forest · Yellow Flowers and Tall Mossy Trees · Icy Heights</b><span>Tsorthan Grove · RawGames · cynicmusic · nene · Écrivain · 2장 들판</span></li>
+        <li><b>Forest Exploration · River at 8pm · Happy Lullaby · Beautiful Forest · Yellow Flowers and Tall Mossy Trees · Icy Heights</b><span>Tsorthan Grove · RawGames · cynicmusic · nene · Écrivain · 땅 위 5개 지역</span></li>
         <li><b>효과음·환경음</b><span>Kenney · Juhani Junkala · artisticdude 외</span></li>
         <li><b>직접 만든 소리</b><span>박자의 '똑'·받아치기·반딧불·보리의 피리 등 · 코드로 합성</span></li>
       </ul>
@@ -512,7 +553,7 @@
       <div class="copy">
         <p class="tag">정식 출시</p>
         <h2>v1.0 — 11월 10일, 나일의 생일에</h2>
-        <p>2026년 11월 10일, 나일의 생일에 v1.0으로 정식 출시했다. 지금은 4갈래 길과 가장 깊은 곳, 2장의 들판 5곳, 플레이어블 4명, 11개 언어 — 웹·Android·PC에서 지금 바로 할 수 있다. PC 상점판은 <a href="https://store.epicgames.com/p/nail-under-the-roots-e118b5" target="_blank" rel="noopener">Epic Games Store</a>에 페이지가 열렸고, Steam 판은 준비 중이다. 느낀 점은 언제든 <a href="https://github.com/AimenJoe/nail-under-the-roots/issues">의견·버그 알리기</a>로.</p>
+        <p>2026년 11월 10일, 나일의 생일에 v1.0으로 정식 출시했다. 땅속의 4갈래 길과 가장 깊은 곳, 땅 위의 5개 지역, 플레이어블 4명, 11개 언어 — 웹·Android·PC에서 지금 바로 할 수 있다. PC 상점판은 <a href="https://store.epicgames.com/p/nail-under-the-roots-e118b5" target="_blank" rel="noopener">Epic Games Store</a>에 페이지가 열렸고, Steam 판은 준비 중이다. 느낀 점은 언제든 <a href="https://github.com/AimenJoe/nail-under-the-roots/issues">의견·버그 알리기</a>로.</p>
       </div>
       <dl class="facts">
         <div><dt>장르</dt><dd>탑다운 액션 로그라이트</dd></div>
@@ -532,6 +573,7 @@
     <div class="wrap">
       <header class="head"><p class="tag">자주 묻는 것</p><h2>궁금한 것</h2></header>
       <div class="faq">
+        <details><summary>로그라이트인가요, 모험인가요?</summary><p>둘 다다. 땅속은 매번 새로 파이는 굴을 내려가는 로그라이트이고, 땅 위는 걸은 길이 지도에 남는 모험이다. 땅 위에서는 쓰러져도 마지막으로 쉰 모닥불에서 다시 선다.</p></details>
         <details><summary>기록은 어디에 저장되나요?</summary><p>웹은 그 브라우저에, Android·PC·iOS 앱은 기기에 저장된다. 저장 슬롯은 3개다. 브라우저 데이터를 지우면 웹 기록도 지워진다. iPhone에서 홈 화면에 추가한 앱은 Safari와 기록을 따로 둔다.</p></details>
         <details><summary>게임패드가 되나요?</summary><p>된다. PC·폰 브라우저와 Android에서 패드를 쓸 수 있다. 패드가 붙은 Android 핸드헬드를 염두에 두고 만들었다. 직접 설치한 iOS 앱에서도 된다.</p></details>
         <details><summary>폰에서도 되나요?</summary><p>된다. 화면에 이동 스틱과 버튼이 나온다. 다만 키보드·패드가 가장 편하다.</p></details>
@@ -545,7 +587,7 @@
       <header class="head"><p class="tag">소식</p><h2>업데이트</h2></header>
       <ul class="news" data-news>
         <li><span class="v">v1.1.1</span><span class="d">2026-12-30</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.1">긴 나룻배: 못의 나룻배가 길어져 나일과 포포가 배 안에 앉아 건너고, 댄 배는 물 쪽으로 나앉았으며, 다시 설 때 친구들이 설 수 있는 곁에 서고, Android에서 기기 설정을 바꿔도 게임이 꺼지지 않는다</a></li>
-        <li><span class="v">v1.1.0</span><span class="d">2026-12-28</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.0">2장, 뿌리 문 너머: 참 엔딩 뒤 땅 위로 열리는 들판 5곳과 포포가 그려 가는 지도, 곁에서 함께 싸우는 친구와 모닥불 야영, 숨은 굴 4곳의 무기 16개, 지역의 주인 5명</a></li>
+        <li><span class="v">v1.1.0</span><span class="d">2026-12-28</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.0">뿌리 문 너머: 큰 나무 뒤 뿌리 문 밖의 들판 5개 지역과 포포가 그려 가는 지도, 곁에서 함께 싸우는 친구와 모닥불 야영, 숨은 굴 4곳의 무기 16개, 지역의 주인 5명</a></li>
         <li><span class="v">v1.0.9</span><span class="d">2026-12-14</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.9">이웃의 부탁을 여럿 함께: 부탁을 여럿 들어 두고 굴마다 그 지대에 맞는 것을 찾으며, 수수가 마을 모닥불 곁에도 오고, 앨범 크게 보기에서 그림을 넘긴다</a></li>
         <li><span class="v">v1.0.8</span><span class="d">2026-12-12</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.8">싸움의 빛과 손질: 센 타와 받아치기가 어두운 굴을 잠깐 밝히고, 강타 넉백이 벽에 박히지 않으며, 여러 언어의 잘린 글을 고치고, iPhone·iPad에서 앱을 내리면 멈추고 저장한다</a></li>
         <li><span class="v">v1.0.7</span><span class="d">2026-12-10</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.7">넷째 캐릭터 콩이: 셋째 길에서 콩이를 깨우면 마을 뿌리 길에서 골라 데리고 내려간다 — 박치기·웅크리기·굴러 박기, 투구 다섯·장신구 셋·저널 둘·콩이만의 끝 장면</a></li>

@@ -132,6 +132,9 @@
     { k: "bori", n: 4, c: 40, f: 0.2, d: 36 },
     { k: "kongi", n: 4, c: 40, f: 0.16, d: 27 },
     { k: "clover", n: 4, c: 40, f: 0.16, d: 22 },
+    { k: "rami", n: 4, c: 32, f: 0.14, d: 24 },
+    { k: "miru", n: 4, c: 32, f: 0.13, d: 21 },
+    { k: "hami", n: 4, c: 32, f: 0.15, d: 25 },
   ];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const out = new Set();
