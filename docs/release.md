@@ -31,7 +31,7 @@
 
 ## 릴리스 절차(v0.3.8에서 그대로 한 것)
 1. 작업 브랜치에 고친 것이 모두 커밋·push돼 있고, 사장이 "v<버전>으로 배포"를 말했다.
-2. `git fetch origin main && git merge-base --is-ancestor origin/main HEAD` — main이 내 브랜치의 조상인지. 아니면 먼저 main을 합친다.
+2. `git fetch origin main && git merge-base --is-ancestor origin/main HEAD` — main이 내 브랜치의 조상인지. 아니면 먼저 main을 합친다. **main에 스쿼시로 합친 다음 판은 늘 조상이 아니다**(v1.1.1에서 `release/v1.1 → main`이 17곳에서 부딪쳤다): main의 tree가 갈래의 어느 커밋의 tree와 같은지 먼저 본다(`git rev-parse origin/main^{tree}` = 지난 판을 낸 갈래 커밋의 tree). 같으면 main에만 있는 내용이 없으니 갈래에서 `git merge -s ours origin/main`으로 조상 관계만 잇는다 — 그 커밋을 담은 PR은 **merge commit으로** 합친다(스쿼시하면 이음이 사라진다). 같지 않으면 main에만 있는 고침이 있다는 뜻이니 `-s ours`를 쓰지 말고 보통 합치기로 푼다.
 3. 올린다:
    - `Cargo.toml`: `version = "0.x.y"`, `[package.metadata.android] version_code = <xy>`.
    - `docs/releases/v0.x.y.md`: 제목 `# Naïl: Under the Roots v0.x.y — <한 줄>`, "## 바뀐 것"(플레이어가 느끼는 말로, 결정 번호 없이), "## 해 보기"(웹·APK), "## 출처"(앞 판 복사), 끝에 `**English (short)**:` 한 문단. 앞 판 파일을 복사해 고치는 게 빠르다.

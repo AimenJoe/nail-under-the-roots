@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Naïl: Under the Roots · Cute top-down action roguelite (free)</title>
-<meta name="description" content="A cute top-down action roguelite about a baby mole following the roots of a withering great tree underground. Fight with parries and rhythm. Free in your browser, on Android and on PC (Windows, macOS, Linux), in 11 languages.">
+<meta name="description" content="A cute top-down action roguelite about a baby mole who follows the roots of a withering great tree underground, then walks the open land beyond the root door. Fight with parries and rhythm. Free in your browser, on Android and on PC (Windows, macOS, Linux), in 11 languages.">
 <link rel="icon" href="../img/favicon.png" type="image/png">
 <link rel="alternate" hreflang="ko" href="https://nail.beardworks.io/">
 <link rel="alternate" hreflang="en" href="https://nail.beardworks.io/en/">
@@ -32,7 +32,7 @@
    ],
    "url": "https://nail.beardworks.io/en/",
    "image": "https://nail.beardworks.io/img/og.png",
-   "description": "A cute top-down action roguelite about a baby mole following the roots of a withering great tree underground. Fight with parries and rhythm. Free in your browser, on Android and on PC (Windows, macOS, Linux), in 11 languages.",
+   "description": "A cute top-down action roguelite about a baby mole who follows the roots of a withering great tree underground, then walks the open land beyond the root door. Fight with parries and rhythm. Free in your browser, on Android and on PC (Windows, macOS, Linux), in 11 languages.",
    "genre": [
     "Action roguelite",
     "Top-down action"
@@ -112,9 +112,9 @@
     <a class="brand" href="./"><img class="px" src="../img/favicon.png" alt="" width="24" height="24">Naïl</a>
     <nav aria-label="On this page">
       <a href="#fight">Fight</a>
-      <a href="#zones">Zones</a>
+      <a href="#zones">Underground</a>
+      <a href="#field">Above ground</a>
       <a href="#cast">Neighbors</a>
-      <a href="#field">Chapter 2</a>
       <a href="#play">Play</a>
       <a href="#news">News</a>
       <a class="lang" href="../" hreflang="ko" lang="ko">한국어</a>
@@ -127,6 +127,7 @@
     <li data-for="top">Surface</li>
     <li data-for="story">Burrow</li>
     <li data-for="zones">Roots</li>
+    <li data-for="field">Root door</li>
     <li data-for="deep">Depths</li>
     <li data-for="play">Deepest</li>
   </ol>
@@ -165,6 +166,18 @@
     <span class="sprite walker w2" style="background-image: url(../img/sp_popo.png); --n: 4; --s: 64px"></span>
   </div>
 
+  <section class="glance" aria-label="At a glance">
+    <div class="wrap">
+      <ul>
+        <li><span class="k">Underground</span><b>4 zones</b><span>Burrows dug anew every run</span></li>
+        <li><span class="k">Above ground</span><b>5 regions</b><span>Open land to cross on foot</span></li>
+        <li><span class="k">Heroes</span><b>4</b><span>Naïl · Momo · Doto · Kongi</span></li>
+        <li><span class="k">Bestiary</span><b>35</b><span>Foes and keepers</span></li>
+        <li><span class="k">Languages</span><b>11</b><span>Web · Android · PC</span></li>
+      </ul>
+    </div>
+  </section>
+
   <section class="layer-burrow section" id="story" data-depth="story">
     <div class="wrap split">
       <figure class="frame"><img class="px" src="../img/i_mother_burrow.png" alt="Inside a round burrow, a mother mole touches noses with baby Naïl as light falls through the entrance" width="640" height="360" loading="lazy"></figure>
@@ -173,6 +186,7 @@
         <h2>One by one, the neighbors are taken</h2>
         <p>This spring the great tree barely put out any leaves. Purple threads crept along its roots and wrapped the underground folk one by one, turning them against anyone who passes.</p>
         <p>Naïl leaves home and follows the roots down with <b>Popo</b>, a raccoon guide. Beat a tangled neighbor and the threads come loose, and they wake up.</p>
+        <p>Come back from the very bottom and the <b>root door</b> behind the great tree opens. Beyond it lies sunlit land: a hill where the footprints stop, a creek gone dry, a village in a tree that cannot agree. This time you cross it on foot, with the neighbors you woke.</p>
       </div>
     </div>
   </section>
@@ -197,6 +211,7 @@
           <li><span class="keys"><kbd>K</kbd></span><b>Run → long jump</b><span>Momo and Doto run while you hold dodge, and leap a set distance when you let go. Nothing hits them in the air.</span></li>
           <li><span class="keys"><kbd>K</kbd></span><b>Curl</b><span>Kongi curls up instead of dodging. Attacks and shots that touch the rolled-up shell bounce off and fill the gauge. Hold to stay curled longer, or hold and steer to roll off fast as a ball. Unrolling shoves nearby foes away.</span></li>
           <li><span class="keys"><kbd>L</kbd></span><b>Drill</b><span>When the gauge is full, dash a whole screen across.</span></li>
+          <li><span class="keys"><kbd>L</kbd></span><b>Striking together</b><span>Above ground a friend fights at your side. On-beat swings and parries fill the hand gauge; when it is full, press special beside them. Momo kicks lifted foes away in a line, Kongi rolls off as a ball, Susu hooks a line you pull together, and Doto's big acorn is yours to smash into six pieces.</span></li>
         </ul>
       </div>
     </div>
@@ -205,7 +220,7 @@
   <section class="layer-roots section" id="zones" data-depth="zones">
     <div class="wrap">
       <header class="head">
-        <p class="tag">Zones</p>
+        <p class="tag">Underground</p>
         <h2>Four zones, darker the deeper you go</h2>
         <p>Each zone has its own creatures and its own dangerous ground. Their tricks come from how the real animals live.</p>
       </header>
@@ -270,13 +285,75 @@
     </div>
   </section>
 
+  <section class="layer-field section" id="field" data-depth="field">
+    <div class="flies" data-flies="7"></div>
+    <div class="wrap">
+      <header class="head">
+        <p class="tag">Above ground</p>
+        <h2>Beyond the root door: five regions to cross on foot</h2>
+        <p>Come back from the very bottom and a door in the roots behind the great tree opens. Beyond it there are no burrows, only one stretch of open land. Each region plays its own way, with its own trouble to untangle and its own keeper.</p>
+      </header>
+      <ol class="zones">
+        <li class="zone">
+          <img class="px shot" src="../img/s_hill_en.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">1</span>Sunny Hill</h3>
+            <p>Tall grass and circling winds. Follow the lost footprints with the wind at your back. <b>Chafers</b> with a hard front, <b>little spiders</b> that wake when you touch a thread, <b>bumblebees</b> guarding their flowers.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="../img/s_water_en.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">2</span>Waterside Wood</h3>
+            <p>It starts at a creek gone dry. Strike the <b>sluices</b> to raise and drain the water, and steer a small <b>ferry</b> across the pond. <b>Diving beetles</b> hide underwater until a heavy hit drags them out.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="../img/s_canopy_en.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">3</span>Canopy Village</h3>
+            <p>A village up in a tree: climb from the foot through the trunk to the branches. Beside the rope bridges there is only air, but a soft pile of leaves waits below. <b>Caterpillars</b>, <b>wasps</b> and <b>longhorn beetles</b>.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="../img/s_garden_en.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">4</span>Forgotten Garden</h3>
+            <p><b>Vines</b> grow in the sun and wither in the shade. Open and close the screens to lay paths and bring walls down. Slow <b>slugs</b>, and <b>mantises</b> waiting in the grass.</p>
+          </div>
+        </li>
+        <li class="zone">
+          <img class="px shot" src="../img/s_ridge_en.png" alt="" width="960" height="540" loading="lazy">
+          <div>
+            <h3><span class="z-n">5</span>Beyond the Wind</h3>
+            <p>Cross ropes strung over open air when the wind drops. Land that is not on Popo's map yet.</p>
+          </div>
+        </li>
+      </ol>
+      <div class="split field-map">
+        <figure class="frame"><img class="px" src="../img/s_atlas_en.png" alt="A hand-drawn map by Popo: the Green Verge and Sunny Hill painted on paper, a creek running past the hill, with Naïl and Popo walking the dirt road between them" width="960" height="540" loading="lazy"></figure>
+        <div class="copy">
+          <p class="tag">Map · campfires</p>
+          <h3>A map Popo draws as you go</h3>
+          <p>You cross between regions by walking over Popo's hand-drawn map. Places you have been get their colors; places you have only heard of stay faint outlines and notes. Rest at a campfire to fill your health and mark the spot. Fall, and you wake at the last fire you rested at, with no rootlet wound round your paw. Popo's stall and a map stone wait by every fire.</p>
+        </div>
+      </div>
+      <div class="gallery trio">
+        <figure class="frame"><img class="px" src="../img/s_together_en.png" alt="In a meadow, Momo at Naïl's side kicks a foe away in a white burst, with Popo following behind" width="960" height="540" loading="lazy"><figcaption>Striking together</figcaption></figure>
+        <figure class="frame"><img class="px" src="../img/s_boat_en.png" alt="Naïl and Popo sit in a long ferry on a deep pond, beside a small island with a tree and a running current" width="960" height="540" loading="lazy"><figcaption>A ferry across the pond</figcaption></figure>
+        <figure class="frame"><img class="px" src="../img/s_keeper_en.png" alt="By a nest on a flowering hill, Naïl faces Dudu the stork with its wings spread; Dudu's health bar is at the top" width="960" height="540" loading="lazy"><figcaption>A region's keeper</figcaption></figure>
+      </div>
+      <p class="note">Regions whose story is finished can also be walked as Momo, Doto or Kongi. Four hidden burrows hold a weapon of that region for each hero.</p>
+    </div>
+  </section>
+
   <section class="layer-deep section" id="cast" data-depth="deep">
     <div class="flies" data-flies="8"></div>
     <div class="wrap">
       <header class="head">
         <p class="tag">Neighbors</p>
         <h2>Wake them, and they come home</h2>
-        <p>At the end of each path a tangled neighbor blocks the way. Once awake, they settle in the village under the great tree.</p>
+        <p>At the end of each path a tangled neighbor blocks the way. Once awake, they settle in the village under the great tree, and above ground they walk at your side.</p>
       </header>
       <ul class="cast">
         <li><img class="px" src="../img/p_nail.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Baby mole</p><h3>Naïl</h3><p>Leaving the burrow alone for the first time. Good with claws and digging.</p></div></li>
@@ -288,6 +365,16 @@
         <li><img class="px" src="../img/p_clover.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Mother rabbit</p><h3>Clover</h3><p>Momo's mother. Bound in thread at the back of the old warren, still guarding her babies.</p></div></li>
         <li><img class="px" src="../img/p_halmae.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">At the very bottom</p><h3>Granny Nuruk</h3><p>She has waited a long time at the very bottom. Only those who make it down there learn why.</p></div></li>
         <li><img class="px" src="../img/p_susu.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Mole cricket smith</p><h3>Susu</h3><p>By the stump at the first camp. Makes you Sprout Claws.</p></div></li>
+      </ul>
+      <h3 class="cast-sub">Folk you meet above ground</h3>
+      <ul class="cast">
+        <li><img class="px" src="../img/p_rami.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Field mouse of Bori's expedition</p><h3>Rami</h3><p>A guide hovering at the edge of Sunny Hill. Follows the footprints of those who never came back, with you.</p></div></li>
+        <li><img class="px" src="../img/p_miru.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Otter ferry-keeper</p><h3>Miru</h3><p>Ferry-keeper of the lower village in Waterside Wood. Lives off the waterways, so a dry creek worries Miru more than anyone.</p></div></li>
+        <li><img class="px" src="../img/p_daru.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Beaver dam builder</p><h3>Daru</h3><p>Keeper of Waterside Wood. Once the building starts, there is no stopping it.</p></div></li>
+        <li><img class="px" src="../img/p_hami.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Flying squirrel basket-keeper</p><h3>Hami</h3><p>An elder of Canopy Village, standing between those who want to go down and those who do not.</p></div></li>
+        <li><img class="px" src="../img/p_mari.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Magpie couple</p><h3>Mari and Mori</h3><p>Keepers of the nest at the very top of the canopy. They collect anything that shines.</p></div></li>
+        <li><img class="px" src="../img/p_tori.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Jay</p><h3>Tori</h3><p>Keeper of the Forgotten Garden. Cannot forget a single spot where a seed is buried.</p></div></li>
+        <li><img class="px" src="../img/p_warden.png" alt="" width="88" height="88" loading="lazy"><div><p class="who">Old spider</p><h3>Grandpa Jocheong</h3><p>The warden who keeps the last ropes on the windy road. Counts in knots.</p></div></li>
       </ul>
       <div class="split">
         <figure class="frame"><img class="px" src="../img/s_village_en.png" alt="The village under the great tree. Returned neighbors gather around Naïl by the campfire, a lantern hanging beside each one; below, a stone well with glowbugs drifting over it and the garden plots by the root path" width="960" height="540" loading="lazy"></figure>
@@ -331,57 +418,9 @@
       <div class="split">
         <figure class="frame"><img class="px" src="../img/s_doto_en.png" alt="Doto runs through a pack of field mice in a grassy wide hall; a mound where an acorn is buried, thorny roots and spore caps around" width="960" height="540" loading="lazy"></figure>
         <div class="copy">
-          <p>Wake Momo, Doto and Kongi on their paths and you can pick them on the village root path and take them down. Each hero has their own talents, charms, records and ending lines.</p>
+          <p>Wake Momo, Doto and Kongi on their paths and you can pick them on the village root path and take them down. Above ground they walk at your side, and regions whose story is finished can be walked as them too. Each hero has their own talents, charms, records and ending lines.</p>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="layer-deep section" id="field" data-depth="deep">
-    <div class="wrap">
-      <header class="head">
-        <p class="tag">Chapter 2</p>
-        <h2>Beyond the root door, above ground</h2>
-        <p>After the true ending, a door in the roots behind the great tree opens. From here on you walk open land, not burrows. Cross between regions on a map Popo draws as you go, and rest at campfires. A friend fights at your side.</p>
-      </header>
-      <ol class="zones">
-        <li class="zone">
-          <img class="px shot" src="../img/s_hill_en.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">1</span>Sunny Hill</h3>
-            <p>Tall grass and circling winds. Follow the lost footprints with the wind at your back. <b>Chafers</b> with a hard front, <b>little spiders</b> that wake when you touch a thread, <b>bumblebees</b> guarding their flowers.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="../img/s_water_en.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">2</span>Waterside Wood</h3>
-            <p>It starts at a creek gone dry. Strike the <b>sluices</b> to raise and drain the water, and steer a small <b>ferry</b> across the pond. <b>Diving beetles</b> hide underwater until a heavy hit drags them out.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="../img/s_canopy_en.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">3</span>Canopy Village</h3>
-            <p>A village up in a tree: climb from the foot through the trunk to the branches. Beside the rope bridges there is only air, but a soft pile of leaves waits below. <b>Caterpillars</b>, <b>wasps</b> and <b>longhorn beetles</b>.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="../img/s_garden_en.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">4</span>Forgotten Garden</h3>
-            <p><b>Vines</b> grow in the sun and wither in the shade. Open and close the screens to lay paths and bring walls down. Slow <b>slugs</b>, and <b>mantises</b> waiting in the grass.</p>
-          </div>
-        </li>
-        <li class="zone">
-          <img class="px shot" src="../img/s_ridge_en.png" alt="" width="960" height="540" loading="lazy">
-          <div>
-            <h3><span class="z-n">5</span>Beyond the Wind</h3>
-            <p>Cross ropes strung over open air when the wind drops. Land that is not on Popo's map yet.</p>
-          </div>
-        </li>
-      </ol>
-      <p class="note">Regions whose story is finished can also be walked as Momo, Doto or Kongi. Four hidden burrows hold a weapon of that region for each hero.</p>
     </div>
   </section>
 
@@ -389,12 +428,14 @@
     <div class="wrap">
       <header class="head">
         <p class="tag">Also inside</p>
-        <h2>Reasons to keep digging</h2>
+        <h2>Reasons to stay a while</h2>
       </header>
       <ul class="more">
         <li><b>Great Tree talents</b><span>Permanent skills woken with banked glowbugs. Three branches of eight steps — Roots, Branches, Leaves — and each hero has their own tree.</span></li>
         <li><b>Cat's Cradle 1–10</b><span>Difficulty steps that open one by one as you clear. Tracked per hero.</span></li>
-        <li><b>Thread Dream</b><span>Fight the bosses you beat again, inside a dream.</span></li>
+        <li><b>Thread Dream</b><span>Fight the path keepers and the region keepers you beat again, inside a dream.</span></li>
+        <li><b>Learned hands</b><span>Free a region and the hand of the neighbor who walked it with you stays. Wear it, and even when you walk alone that neighbor leaps in to do their part.</span></li>
+        <li><b>Hidden burrows · hidden paths · field surveys</b><span>Every region above ground has a burrow and a side path to find and something to look into. Walk past them and the story still moves on.</span></li>
         <li><b>Neighbors' requests</b><span>Do a village neighbor a small favor and there is something to find in the burrows. Bring it back and the village keeps a trace of it.</span></li>
         <li><b>Pawprints · Bestiary · Album</b><span>Goals across runs and their rewards (a neighbor's old tale among them), 35 creatures to meet, the pictures and tales you saw.</span></li>
         <li><b>Help</b><span>The Help tab in the menu shows combos, heavy strikes, parries and how to read warnings as moving pictures.</span></li>
@@ -408,7 +449,7 @@
       <div class="copy">
         <p class="tag">Sound</p>
         <h2>Two songs for every place, with the forest and the burrows underneath</h2>
-        <p>The same place can sound different from run to run. The village trades piano and violin for koto; burrows trade retro chiptune for quiet ambient. The open path and the flower burrow have their own songs, so do the first camp and the last, and when a boss wakes up below half health the music turns with it. Birdsong, dripping water and a low rumble sit under the music, and the music steps back during dialogue and menus.</p>
+        <p>The same place can sound different from run to run. The village trades piano and violin for koto; burrows trade retro chiptune for quiet ambient. The open path and the flower burrow have their own songs, so do the first camp and the last, and when a boss wakes up below half health the music turns with it. Above ground every region has a song of its own, and the ferry landing has one for the night. Birdsong, dripping water and a low rumble sit under the music, and the music steps back during dialogue and menus.</p>
       </div>
       <ul class="credits">
         <li><b>Prologue Theme · First Light Particles</b><span>Cleyton Kauffman · Yoiyami · title</span></li>
@@ -418,7 +459,7 @@
         <li><b>RPG Overworld · Cave explorer · The Seeing Pool</b><span>KarateStudios · mutantleg · Umplix · open path, burrows</span></li>
         <li><b>Encounter With The Witches</b><span>Juhani Junkala · a boss that wakes up</span></li>
         <li><b>The Relic Under the Ice · Lament for a Warrior's Soul · Goodbye to Friends</b><span>Umplix · RandomMind · Écrivain · silk burrow, the deepest place, ending</span></li>
-        <li><b>Forest Exploration · River at 8pm · Happy Lullaby · Beautiful Forest · Yellow Flowers and Tall Mossy Trees · Icy Heights</b><span>Tsorthan Grove · RawGames · cynicmusic · nene · Écrivain · chapter 2 regions</span></li>
+        <li><b>Forest Exploration · River at 8pm · Happy Lullaby · Beautiful Forest · Yellow Flowers and Tall Mossy Trees · Icy Heights</b><span>Tsorthan Grove · RawGames · cynicmusic · nene · Écrivain · the five regions above ground</span></li>
         <li><b>Sound effects & ambience</b><span>Kenney · Juhani Junkala · artisticdude and others</span></li>
         <li><b>Our own sounds</b><span>the beat tick, parries, glowbugs, Bori's pipe and more · synthesized in code</span></li>
       </ul>
@@ -511,7 +552,7 @@
       <div class="copy">
         <p class="tag">Release</p>
         <h2>v1.0 — November 10, Naïl's birthday</h2>
-        <p>On November 10, 2026, Naïl's birthday, the game reached v1.0. It now has four paths and the deepest place, the five open regions of Chapter 2, four playable characters and 11 languages — play now on the web, Android and PC. The PC store version now has a page on the <a href="https://store.epicgames.com/p/nail-under-the-roots-e118b5" target="_blank" rel="noopener">Epic Games Store</a>, and the Steam version is on its way. Tell us what you think any time via <a href="https://github.com/AimenJoe/nail-under-the-roots/issues">feedback &amp; bug reports</a>.</p>
+        <p>On November 10, 2026, Naïl's birthday, the game reached v1.0. Four paths underground and the deepest place, five open regions above ground, four playable characters and 11 languages — play now on the web, Android and PC. The PC store version now has a page on the <a href="https://store.epicgames.com/p/nail-under-the-roots-e118b5" target="_blank" rel="noopener">Epic Games Store</a>, and the Steam version is on its way. Tell us what you think any time via <a href="https://github.com/AimenJoe/nail-under-the-roots/issues">feedback &amp; bug reports</a>.</p>
       </div>
       <dl class="facts">
         <div><dt>Genre</dt><dd>Top-down action roguelite</dd></div>
@@ -531,6 +572,7 @@
     <div class="wrap">
       <header class="head"><p class="tag">FAQ</p><h2>Questions</h2></header>
       <div class="faq">
+        <details><summary>Is it a roguelite or an adventure?</summary><p>Both. Underground it is a roguelite: you go down burrows that are dug anew every run. Above ground it is an adventure where the roads you walk stay on the map, and a fall only sends you back to the last campfire you rested at.</p></details>
         <details><summary>Where is my progress saved?</summary><p>On the web, in that browser; on Android, PC and the iOS app, on the device. There are three save slots. Clearing browser data also clears web progress. On iPhone, a home-screen app keeps its progress separate from Safari.</p></details>
         <details><summary>Does it support gamepads?</summary><p>Yes, in desktop and phone browsers and on Android. It was built with Android handhelds with built-in controls in mind. The sideloaded iOS app supports them too.</p></details>
         <details><summary>Can I play on my phone?</summary><p>Yes. A move stick and buttons appear on screen, though a keyboard or gamepad is the most comfortable.</p></details>
@@ -544,7 +586,7 @@
       <header class="head"><p class="tag">News</p><h2>Updates</h2></header>
       <ul class="news" data-news>
         <li><span class="v">v1.1.1</span><span class="d">2026-12-30</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.1">The long ferry: the pond ferry is longer and Naïl and Popo sit inside it, moored boats rest out on the water, friends stand on open ground when you get back up, and on Android the game survives changes to device settings</a></li>
-        <li><span class="v">v1.1.0</span><span class="d">2026-12-28</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.0">Chapter 2, Beyond the Root Door: five outdoor regions that open after the true ending, a map Popo draws as you walk, friends fighting at your side and campfires to rest at, 16 weapons in four hidden burrows, and five region keepers</a></li>
+        <li><span class="v">v1.1.0</span><span class="d">2026-12-28</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.1.0">Beyond the Root Door: five outdoor regions that open after the true ending, a map Popo draws as you walk, friends fighting at your side and campfires to rest at, 16 weapons in four hidden burrows, and five region keepers</a></li>
         <li><span class="v">v1.0.9</span><span class="d">2026-12-14</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.9">Favors side by side: take on several neighbor requests at once and find the one that fits each burrow, Susu now waits by the village campfire too, and the album flips through pictures in full view</a></li>
         <li><span class="v">v1.0.8</span><span class="d">2026-12-12</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.8">Light in the fight: heavy hits and parries briefly light up dark burrows, hard knockback no longer lodges anyone in walls, cut-off text in several languages now fits, and iPhone and iPad pause and save when you leave the app</a></li>
         <li><span class="v">v1.0.7</span><span class="d">2026-12-10</span><a href="https://github.com/AimenJoe/nail-under-the-roots/releases/tag/v1.0.7">Kongi joins: wake Kongi on the third path and pick the armadillo on the village root path — headbutts, a bouncing curl and Rolling Ram, five helmets, three charms, two journal goals and an ending of Kongi's own</a></li>

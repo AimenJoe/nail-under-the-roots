@@ -35,6 +35,14 @@ PORTRAITS = {
     "susu": 33,
     "kongi": 36,
     "clover": 39,
+    # 땅 위에서 만나는 이들(라미 0338 · 미루·다루 M5 · 하미·마리 M6 · 토리·조청 할배 0485).
+    "rami": 43,
+    "miru": 51,
+    "daru": 55,
+    "hami": 59,
+    "mari": 63,
+    "tori": 69,
+    "warden": 73,
 }
 # 스포일러가 없는 일러스트만(타이틀 바탕·오프닝의 엄마 굴).
 ILLUSTS = ["title", "mother_burrow"]
@@ -55,6 +63,10 @@ SPRITES = {
     "bori": ("chief.png", 0, 10, 4),
     "kongi": ("kongi.png", 0, 8, 4),
     "clover": ("clover.png", 0, 8, 4),
+    # 땅 위의 이웃 셋(걷기 네 칸 = 줄 0의 6~9, art.rs의 시트 설명).
+    "rami": ("rami.png", 0, 6, 4),
+    "miru": ("miru.png", 0, 6, 4),
+    "hami": ("hami.png", 0, 6, 4),
     "rat": ("field_mouse.png", 0, 2, 2),
     "squirrel": ("chipmunk.png", 0, 2, 2),
     "shrew": ("shrew.png", 0, 2, 2),
@@ -75,7 +87,7 @@ def shifted(cell: Image.Image, dx: int) -> Image.Image:
 
 
 CELLS = {"nail.png": 32, "momo.png": 32, "doto.png": 40, "popo.png": 32, "bat.png": 32, "susu.png": 32,
-         "chief.png": 40, "kongi.png": 40, "clover.png": 40}
+         "chief.png": 40, "kongi.png": 40, "clover.png": 40, "rami.png": 32, "miru.png": 32, "hami.png": 32}
 
 
 def main() -> None:
